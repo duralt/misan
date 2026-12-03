@@ -92,6 +92,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mis sanes'), findsOneWidget);
     expect(find.text('Hola de nuevo, Yokasta'), findsOneWidget);
+    // El aviso tiene su propio reloj de 3 s: se deja correr antes de cerrar.
+    await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
 
