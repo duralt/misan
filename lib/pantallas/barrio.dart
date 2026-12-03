@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/fila_miembro.dart';
+import '../widgets/selector_secciones.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import 'reglas.dart';
@@ -29,8 +31,16 @@ String _boletoTexto(San san, Boleto b) =>
     san.numerosDe(b.miembro) > 1 ? '${b.miembro.corto} · número ${b.n}' : b.miembro.corto;
 
 /// El san que se rifa en cada entrega (San del barrio).
-class PantallaSanBarrio extends StatelessWidget {
+class PantallaSanBarrio extends StatefulWidget {
   const PantallaSanBarrio({super.key});
+
+  @override
+  State<PantallaSanBarrio> createState() => _EstadoPantallaSanBarrio();
+}
+
+class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
+  /// 0 = Entregas, 1 = Miembros.
+  int _vista = 0;
 
   String _cabecera(San san) {
     final int dia = san.calendario!.dias.first;
@@ -71,40 +81,75 @@ class PantallaSanBarrio extends StatelessWidget {
           final ColorScheme c = t.colorScheme;
           final List<Rifa> hechas = estado.rifasDe(san);
           final List<Boleto> faltan = estado.bolsaDe(san);
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+          final Widget cuerpo = _vista == 0
+              ? ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: <Widget>[
+                    _proxima(context, san),
+                    Grupo(
+                      titulo: 'Faltan por cobrar (${faltan.length})',
+                      hijos: <Widget>[
+                        if (faltan.isEmpty)
+                          const Fila(titulo: 'Ya cobraron todos')
+                        else
+                          for (final Boleto b in faltan)
+                            Fila(
+                              inicio: AvatarPersona(b.miembro, tam: 32),
+                              titulo: _boletoTexto(san, b),
+                              marca: b.miembro == Gente.yokasta ? 'Tú' : null,
+                            ),
+                      ],
+                    ),
+                    if (hechas.isNotEmpty)
+                      Grupo(
+                        titulo: 'Ya cobraron',
+                        hijos: <Widget>[for (final Rifa r in hechas) _filaCobro(context, san, r)],
+                      ),
+                  ],
+                )
+              : _miembros(san, hechas);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
                   _cabecera(san),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
-              _proxima(context, san),
-              Grupo(
-                titulo: 'Faltan por cobrar (${faltan.length})',
-                hijos: <Widget>[
-                  if (faltan.isEmpty)
-                    const Fila(titulo: 'Ya cobraron todos')
-                  else
-                    for (final Boleto b in faltan)
-                      Fila(
-                        inicio: AvatarPersona(b.miembro, tam: 32),
-                        titulo: _boletoTexto(san, b),
-                        marca: b.miembro == Gente.yokasta ? 'Tú' : null,
-                      ),
-                ],
+              SelectorSecciones(
+                etiquetas: const <String>['Entregas', 'Miembros'],
+                actual: _vista,
+                alElegir: (int v) => setState(() => _vista = v),
               ),
-              if (hechas.isNotEmpty)
-                Grupo(
-                  titulo: 'Ya cobraron',
-                  hijos: <Widget>[for (final Rifa r in hechas) _filaCobro(context, san, r)],
-                ),
+              Expanded(child: cuerpo),
             ],
           );
         },
       ),
+    );
+  }
+
+  /// Los miembros del san, con la misma fila que en los otros sanes.
+  Widget _miembros(San san, List<Rifa> hechas) {
+    String detalle(Miembro m) {
+      for (final Rifa r in hechas) {
+        if (r.salieron.any((Boleto b) => b.miembro == m)) return 'Cobró el ${fechaCorta(r.fecha)}';
+      }
+      return 'Falta por cobrar · cobra en ${m.cuenta.banco}';
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: <Widget>[
+        Grupo(
+          hijos: <Widget>[
+            for (final Participacion p in san.participaciones)
+              FilaMiembro(miembro: p.miembro, subtitulo: detalle(p.miembro)),
+          ],
+        ),
+      ],
     );
   }
 

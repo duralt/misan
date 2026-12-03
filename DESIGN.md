@@ -4,7 +4,7 @@ world: libreta-de-quincena
 palette: flamboyan
 mode: operate
 platform: adaptive
-version: 0.7
+version: 0.7.2
 replaces: "Cristal nativo" (DISENO_v2.md, retirado el 3 dic 2026); verde libreta de la v0.2
 ---
 
@@ -101,7 +101,7 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 ## Piezas de la 0.4
 
 - **Bienvenida:** el único momento de marca a pantalla completa. Fondo larimar hondo, la ronda en asientos claros (1 y 2 llenos, 3 coral, el resto con borde) que se llenan de izquierda a derecha, «MiSan» en 44/700 y botón principal blanco.
-- **Registro y creación de san:** barra fina de tramos (6 en el registro, 3 al crear un san) con «Paso n de N» arriba, título de 20, y el botón principal de ancho completo abajo, apagado hasta que el paso esté bien. Si la persona viene de una invitación, una franja larimar claro dice «Entrando a {san}».
+- **Registro y creación de san:** barra fina de tramos (6 en el registro, del 1 al 6: teléfono, código, datos, cuenta, términos y PIN con «Último paso»; 3 al crear un san) con «Paso n de N» arriba (el lector lo dice una sola vez), título de 20, y el botón principal de ancho completo abajo, apagado hasta que el paso esté bien. Si la persona viene de una invitación, una franja larimar claro dice «Entrando a {san}».
 - **Cajas del código:** seis cajas de 48×56, radio 10, sobre un solo campo oculto (`oneTimeCode`). La caja activa lleva borde de 2 en larimar; con error, borde de 2 en rojo y el mensaje con ícono debajo.
 - **Teclado del PIN:** 3×4, teclas de 72 dp sin círculos, cifras de 28 sp tabulares. Abajo a la izquierda la huella (si aplica) y a la derecha borrar. Seis puntos de 14 dp arriba. Lo comparten la pantalla de bloqueo y el cierre del registro. Si el PIN es incorrecto, el teclado tiembla 300 ms y el mensaje lleva ícono.
 - **Hoja del estado de cuenta:** una hoja A4 dibujada a 595×842 puntos, papel blanco con raya fina, dentro de un `FittedBox` y un `InteractiveViewer` (se acerca pellizcando). Tabla de fecha, cuota, monto, estado y quién confirmó; totales; código de verificación y pie. Sin sombra.
@@ -112,6 +112,18 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 - **Gorrito navideño:** la marca lleva gorrito de Santa (carmín `#A4243B`, borde y pompón blancos, sombra `#7E1B2E`) del 1 de diciembre al 6 de enero.
 - **Calendario de cobros (san por números):** cada fecha es una tarjeta de papel alto con la fecha en Plex tabular, una línea por quien cobra («Yokasta R. · 4 números · RD$40,000») y el total al pie. La fecha ya cobrada lleva el candado y «Cobrada y confirmada»; la próxima, borde coral. La fila de Yokasta va en barro claro (`#F8DED2`, texto `#8A3A1E`). Quien cobra en partes lleva «cobra en N fechas».
 - **Quién le paga a quién:** lista agrupada por quien recibe («Para Pedro A. (RD$40,000)»), con avatar, nombre y monto en Plex tabular. Arriba, «N transferencias · RD$total». Un interruptor de vista previa cambia a «todos pagan a la organizadora».
+
+## Lo tuyo primero (0.7.2)
+
+- **Una sola fuente:** `estado.pagosDeYokasta()` (en `datos.dart`) lista lo que Yokasta paga en cada san, con fecha, monto, a quién y estado. Inicio («Te toca») y Pagos («Tus pagos») salen de ella, así que nunca se contradicen.
+- **Inicio:** «Te toca» solo lleva lo de la persona, por fecha: pagar la cuota familiar, «Recibes RD$20,000 el mar 15 dic» (confirma pagos si hay, si no muestra lo confirmado) y pagar la cuota de Contabilidad. «Para organizar (N)» va debajo, por fecha y lo que no tiene fecha al final: rifar la entrega, cobrar cuotas, aprobar un cambio. Se ven 3; «Ver N más» abre el resto. «Tus sanes» muestra los 4 en el orden de la pestaña Sanes; Contabilidad y barrio usan el mismo resumen (`ResumenSanNumeros`, `ResumenSanBarrio`).
+- **Pagos:** tres grupos. «Te van a pagar» (entrega del barrio, cuota de la oficina, cobro de Contabilidad, por fecha), «Tus pagos» (lo que viene, de los 4 sanes; si está pendiente se toca y lleva a pagar) y «Ya pagaste» (los 4 pagos confirmados más recientes, sin las cuotas propias).
+- **Esqueleto de un san:** los cuatro detalles (oficina, familiar, Contabilidad, barrio) van en este orden: AppBar, resumen, `SelectorSecciones` a lo ancho y contenido. Oficina y familiar: Turnos · Cuotas · Miembros; Contabilidad: Cobros · Este mes · Miembros; barrio: Entregas · Miembros. La fila de miembro es la misma (`FilaMiembro`).
+- **Barra de cuotas:** confirmados, por confirmar (acento), atrasados (relleno `errorFondo` y borde de 1.5 en `error`) y pendientes. La leyenda dice «faltan 3 (1 atrasada)» y el lector la lee entera. En Turnos, «Al día · 9 de 10»; con atrasados lleva el ícono del chip y «Darío S. está atrasado», que abre Cuotas con «Deben».
+- **Recordar a los N:** abre una hoja (radio 20 arriba) con quiénes deben, la burbuja del mensaje y «Enviar a N por WhatsApp»; quien no tiene WhatsApp lleva «Invitar a {nombre} por WhatsApp». No se envía nada hasta tocar el botón.
+- **Pagar tu cuota:** «Cómo se paga» (3 pasos en cuadritos de 24×24), copiar el monto, y «Enviar» apagado hasta que haya captura, con «Sube la captura para enviar.» encima.
+- **Contabilidad › Este mes:** «Lo tuyo» (recibes, le pasas, le pagas), calculado con `planDePagos`, y la línea «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
+- **Recordatorios automáticos:** el nombre de la fila de Perfil y de la pantalla; «MiSan Plus · RD$199 al mes por san»; recordar a mano es gratis.
 
 ## Plataformas
 

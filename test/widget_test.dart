@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/pagar.dart';
+import 'package:misan/widgets/monto.dart';
+import 'package:misan/widgets/selector_secciones.dart';
 import 'package:misan/pantallas/validar.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/avatar.dart';
@@ -457,6 +459,226 @@ void main() {
       }
     }
   }
+
+  // ---------- 0.7.2 ----------
+
+  Finder monto(int valor) =>
+      find.byWidgetPredicate((Widget w) => w is MontoRD && w.valor == valor);
+
+  testWidgets('Inicio y Pagos cuentan lo mismo: cada «Pagar…» tiene su fila en Pagos',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/inicio');
+    final List<PagoDeYokasta> porPagar = estado
+        .pagosDeYokasta()
+        .where((PagoDeYokasta p) => p.estado == EstadoPagoYo.porPagar)
+        .toList();
+    expect(porPagar.length, greaterThanOrEqualTo(1));
+    for (final PagoDeYokasta p in porPagar) {
+      expect(find.text('Pagar tu cuota de ${rd(p.monto)}'), findsOneWidget);
+      expect(find.textContaining('vence ${fechaCorta(p.fecha)}'), findsWidgets);
+    }
+    await cerrar(tester);
+    await abrir(tester, '/pagos');
+    for (final PagoDeYokasta p in porPagar) {
+      final String cuando =
+          p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
+      expect(find.text('${p.san.nombre} · cuota del $cuando'), findsOneWidget);
+      expect(monto(p.monto), findsWidgets);
+    }
+    await cerrar(tester);
+  });
+
+  testWidgets('Pagos muestra la cuota de Contabilidad y la del barrio, y «Ya pagaste»',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/pagos');
+    expect(find.text('Te van a pagar'), findsOneWidget);
+    expect(find.text('Tus pagos'), findsOneWidget);
+    expect(find.text('Ya pagaste'), findsOneWidget);
+    expect(find.text('San de Contabilidad · cuota del 27 dic'), findsOneWidget);
+    expect(monto(4000), findsWidgets);
+    expect(find.text('San del barrio · cuota del sáb 5 dic'), findsOneWidget);
+    expect(find.text('Tu propia cuota · la recoges tú'), findsOneWidget);
+    expect(find.textContaining('Entrega del sáb 5 dic · San del barrio'), findsOneWidget);
+    expect(find.textContaining('Cobro del dom 27 dic · San de Contabilidad'), findsOneWidget);
+    expect(find.text('San de la oficina · cuota del 30 nov'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('Inicio muestra los 4 sanes en el orden de la pestaña Sanes',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/inicio');
+    final List<String> orden = <String>[
+      oficina.nombre,
+      familiar.nombre,
+      contabilidad.nombre,
+      barrio.nombre,
+    ];
+    final List<double> ys = <double>[];
+    for (final String n in orden) {
+      // «Tus sanes»: la fila del san lleva su nombre como título; en Te toca solo hay subtítulos.
+      final Finder f = find.text(n);
+      expect(f, findsWidgets, reason: n);
+      ys.add(tester.getTopLeft(f.last).dy);
+    }
+    for (int i = 1; i < ys.length; i++) {
+      expect(ys[i], greaterThan(ys[i - 1]), reason: orden[i]);
+    }
+    await cerrar(tester);
+  });
+
+  testWidgets('«Te toca» solo lleva lo de Yokasta y «Para organizar» muestra 3 como máximo',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/inicio');
+    expect(find.text('Te toca'), findsOneWidget);
+    expect(find.textContaining('Recibes RD\$20,000 el mar 15 dic'), findsOneWidget);
+    expect(find.text('Rifar la entrega del sáb 5 dic'), findsOneWidget);
+    if (estado.cambio == EstadoCambio.pendiente) {
+      expect(find.text('Aprobar un cambio de turno'), findsOneWidget);
+    }
+    // Lo de organizar no está mezclado con «Te toca»: ni confirmar pagos ni cobrar cuotas.
+    expect(find.textContaining('Confirmar'), findsNothing);
+    final Finder titulo = find.textContaining('Para organizar (');
+    expect(titulo, findsOneWidget);
+    final int n = int.parse(RegExp(r'\((\d+)\)').firstMatch(
+        tester.widget<Text>(titulo).data!)!.group(1)!);
+    final int visibles = <String>['Rifar la entrega', 'Cobrar ', 'Aprobar un cambio']
+        .where((String t) => find.textContaining(t).evaluate().isNotEmpty)
+        .length;
+    expect(visibles, lessThanOrEqualTo(3));
+    if (n > 3) expect(find.textContaining('Ver '), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('el registro empieza en «Paso 1 de 6»', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/registro/telefono');
+    expect(find.text('Paso 1 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/codigo');
+    expect(find.text('Paso 2 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/datos');
+    expect(find.text('Paso 3 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/cuenta');
+    expect(find.text('Paso 4 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/terminos');
+    expect(find.text('Paso 5 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/seguridad');
+    expect(find.text('Último paso'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Pagar: Enviar está apagado sin captura y se enciende con ella',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await tester.pumpWidget(MaterialApp(
+      theme: construirTema(paletaMarca, Brightness.light),
+      home: PantallaPagar(san: contabilidad),
+    ));
+    await tester.pump();
+    expect(find.text('Cómo se paga'), findsOneWidget);
+    expect(find.text('Transfiere RD\$4,000 desde tu banco a esta cuenta.'), findsOneWidget);
+    expect(find.text('Ana Lucía F. confirma que le llegó.'), findsOneWidget);
+    FilledButton enviar() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enviar para que confirmen'));
+    expect(enviar().onPressed, isNull);
+    expect(find.text('Sube la captura para enviar.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Subir captura'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Subir captura'));
+    await tester.pump();
+    expect(enviar().onPressed, isNotNull);
+    expect(find.text('Sube la captura para enviar.'), findsNothing);
+    await tester.scrollUntilVisible(find.byTooltip('Copiar monto'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byTooltip('Copiar monto'));
+    await tester.pump();
+    expect(find.text('Monto copiado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await cerrar(tester);
+  });
+
+  testWidgets('«Recordar a los N» abre la hoja y no envía hasta tocar el botón',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/san/oficina');
+    final int deben = estado.debenOficina;
+    await tester.tap(find.text('Recordar a los $deben'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recordar la cuota del 15 dic'), findsOneWidget);
+    expect(find.textContaining('Hola, '), findsOneWidget);
+    expect(find.textContaining('Enviamos el recordatorio'), findsNothing);
+    final int conWa = estado.cuotasOficina
+        .where((CuotaMiembro q) =>
+            (q.estado == EstadoCuota.pendiente ||
+                q.estado == EstadoCuota.atrasado ||
+                q.estado == EstadoCuota.noLlego) &&
+            q.miembro.aceptoWhatsApp)
+        .length;
+    await tester.scrollUntilVisible(find.text('Enviar a $conWa por WhatsApp'), 100,
+        scrollable: find.descendant(
+            of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first);
+    await tester.tap(find.text('Enviar a $conWa por WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Enviamos el recordatorio a'), findsOneWidget);
+    expect(find.textContaining('invítalo'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  for (final String ruta in <String>[
+    '/san/oficina',
+    '/san/familiar',
+    '/san/contabilidad',
+    '/san/barrio',
+  ]) {
+    testWidgets('$ruta usa el mismo selector de secciones', (WidgetTester tester) async {
+      telefono(tester);
+      await abrir(tester, ruta);
+      expect(find.byType(SelectorSecciones), findsOneWidget);
+      expect(find.byType(TabBar), findsNothing);
+      await cerrar(tester);
+    });
+  }
+
+  testWidgets('la barra de cuotas dice cuántas están atrasadas', (WidgetTester tester) async {
+    telefono(tester);
+    final SemanticsHandle h = tester.ensureSemantics();
+    await abrir(tester, '/cuotas');
+    expect(find.bySemanticsLabel(RegExp(r'\(1 atrasada\)')), findsWidgets);
+    expect(find.textContaining('(1 atrasada)'), findsOneWidget);
+    h.dispose();
+    await cerrar(tester);
+  });
+
+  testWidgets('Turnos dice «Al día» y señala a quien está atrasado', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/san/oficina');
+    expect(find.text('Al día'), findsOneWidget);
+    expect(find.text('Darío S. está atrasado'), findsOneWidget);
+    await tester.tap(find.text('Darío S. está atrasado'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Deben'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Contabilidad › Este mes tiene «Lo tuyo»', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/san/contabilidad/mes');
+    expect(find.text('Lo tuyo'), findsOneWidget);
+    expect(find.textContaining('pasan por ti para'), findsOneWidget);
+    expect(find.textContaining('Recibes de'), findsOneWidget);
+    await cerrar(tester);
+  });
 
   // Antes de entrar siempre se ve la marca, aunque el teléfono esté en modo oscuro.
   const List<String> rutasDeMarca = <String>[

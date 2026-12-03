@@ -7,44 +7,72 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/selector_secciones.dart';
 
-/// El san «por números» (San de Contabilidad): tres pestañas, Cobros, Este mes y Miembros.
-class PantallaSanNumeros extends StatelessWidget {
+/// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
+/// Este mes y Miembros.
+class PantallaSanNumeros extends StatefulWidget {
   const PantallaSanNumeros({super.key, this.pestana = 0});
 
   final int pestana;
 
   @override
+  State<PantallaSanNumeros> createState() => _EstadoPantallaSanNumeros();
+}
+
+class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
+  late int _vista;
+
+  @override
+  void initState() {
+    super.initState();
+    _vista = widget.pestana.clamp(0, 2).toInt();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final San san = contabilidad;
-    return DefaultTabController(
-      length: 3,
-      initialIndex: pestana,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(san.nombre),
-          leading: Navigator.of(context).canPop()
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  tooltip: 'Volver',
-                  onPressed: () => volver(context, '/sanes'),
-                ),
-          bottom: const TabBar(
-            tabs: <Widget>[
-              Tab(text: 'Cobros'),
-              Tab(text: 'Este mes'),
-              Tab(text: 'Miembros'),
-            ],
+    final ThemeData t = Theme.of(context);
+    final Widget cuerpo;
+    switch (_vista) {
+      case 0:
+        cuerpo = _PestanaCobros(san: san);
+        break;
+      case 1:
+        cuerpo = _PestanaMes(san: san);
+        break;
+      default:
+        cuerpo = _PestanaMiembros(san: san);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(san.nombre),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/sanes'),
+              ),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${san.nFechas} fechas · '
+              'cada número cobra ${rd(san.cobroPorNumero)}',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
           ),
-        ),
-        body: TabBarView(
-          children: <Widget>[
-            _PestanaCobros(san: san),
-            _PestanaMes(san: san),
-            _PestanaMiembros(san: san),
-          ],
-        ),
+          SelectorSecciones(
+            etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
+            actual: _vista,
+            alElegir: (int v) => setState(() => _vista = v),
+          ),
+          Expanded(child: cuerpo),
+        ],
       ),
     );
   }
@@ -77,22 +105,12 @@ class _PestanaCobros extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData t = Theme.of(context);
-    final ColorScheme c = t.colorScheme;
     final List<DateTime> fechas = san.fechasCobro;
     final List<List<Cobro>> cobros = san.cobros;
     final int prox = san.proximaFecha;
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text(
-            '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${san.nFechas} fechas · '
-            'cada número cobra ${rd(san.cobroPorNumero)}',
-            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-          ),
-        ),
         for (int i = 0; i < fechas.length; i++)
           _FilaFecha(san: san, indice: i, fecha: fechas[i], cobran: cobros[i], proxima: i == prox),
       ],
@@ -257,7 +275,6 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
       cobranEsaFecha: san.cobros[prox],
       todosVia: _comoOrganizadora ? PagoVia.organizadora : null,
     );
-    final Miembro org = san.organizadora;
     // Lo que se recoge es la suma de las cuotas de todos; lo que pasa por la organizadora
     // son sus pagos hacia quien cobra por ella (no se suma dos veces).
     final int recogen = san.participaciones
@@ -298,10 +315,11 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
             child: Text(
-              '${rd(pasan)} pasan por ${org.corto} hacia quien cobra por ella',
+              _lineaPasan(san, pasan, porOrgLista),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
+        _grupoLoTuyo(context, san, plan, porOrgLista),
         Grupo(
           hijos: <Widget>[
             MergeSemantics(
@@ -338,6 +356,50 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
         ),
       ],
     );
+  }
+
+  /// «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
+  String _lineaPasan(San san, int pasan, List<Miembro> quienes) {
+    final String por = san.organizadora == Gente.yokasta ? 'ti' : san.organizadora.corto;
+    final String para = quienes.isEmpty
+        ? 'quien cobra por ella'
+        : (quienes.length == 1
+            ? quienes.first.corto
+            : '${quienes.first.corto} y ${quienes.length - 1} más');
+    final String cobra = quienes.length > 1 ? 'que cobran' : 'que cobra';
+    return '${rd(pasan)} pasan por $por para $para, $cobra a través de la organizadora.';
+  }
+
+  /// «Lo tuyo»: lo que recibe, lo que pasa y lo que paga quien usa la app en esta fecha.
+  Widget _grupoLoTuyo(
+      BuildContext context, San san, List<Transferencia> plan, List<Miembro> porOrgLista) {
+    final Miembro yo = Gente.yokasta;
+    final List<Transferencia> recibe = plan.where((Transferencia x) => x.para == yo).toList();
+    final List<Transferencia> paga = plan.where((Transferencia x) => x.de == yo).toList();
+    final List<Widget> filas = <Widget>[];
+    if (recibe.isNotEmpty) {
+      final int n = <Miembro>{for (final Transferencia x in recibe) x.de}.length;
+      filas.add(Fila(
+        titulo: n == 1 ? 'Recibes de 1 persona' : 'Recibes de $n personas',
+        fin: Text(rd(recibe.fold(0, (int a, Transferencia x) => a + x.monto)),
+            style: _cifras(Theme.of(context).textTheme.bodyLarge!)),
+      ));
+    }
+    // Primero lo que pasa por ti, después lo que pagas.
+    final List<Transferencia> ordenadas = <Transferencia>[
+      ...paga.where((Transferencia x) => porOrgLista.contains(x.para)),
+      ...paga.where((Transferencia x) => !porOrgLista.contains(x.para)),
+    ];
+    for (final Transferencia x in ordenadas) {
+      final bool pasa = porOrgLista.contains(x.para);
+      filas.add(Fila(
+        titulo: pasa ? 'Le pasas a ${x.para.corto}' : 'Le pagas a ${x.para.corto}',
+        subtitulo: pasa ? 'Lo que recoges para ${x.para.corto}' : null,
+        fin: Text(rd(x.monto), style: _cifras(Theme.of(context).textTheme.bodyLarge!)),
+      ));
+    }
+    if (filas.isEmpty) return const SizedBox.shrink();
+    return Grupo(titulo: 'Lo tuyo', hijos: filas);
   }
 
   Widget _grupoPara(

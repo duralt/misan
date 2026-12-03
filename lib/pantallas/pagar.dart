@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,8 +27,6 @@ class PantallaPagar extends StatefulWidget {
 }
 
 class _EstadoPantallaPagar extends State<PantallaPagar> {
-  bool _errorCaptura = false;
-
   Miembro get _recibe => familiar.turnoProximo.miembro;
 
   void _copiar(CuentaCobro cuenta) {
@@ -36,14 +36,11 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
 
   void _agregarCaptura() {
     estado.adjuntarCaptura();
-    setState(() => _errorCaptura = false);
+    setState(() {});
   }
 
   void _enviar() {
-    if (!estado.capturaAdjunta) {
-      setState(() => _errorCaptura = true);
-      return;
-    }
+    if (!estado.capturaAdjunta) return;
     estado.enviarPagoFamiliar();
     final NavigatorState nav = Navigator.of(context);
     if (nav.canPop()) {
@@ -53,6 +50,8 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     }
     avisar(context, 'Enviado. Le avisamos a ${_recibe.corto} para que confirme.');
   }
+
+  Fila _filaMonto(int monto) => filaMontoCopiable(context, monto);
 
   Fila _dato(String etiqueta, String valor, {Widget? extra}) {
     return Fila(
@@ -109,6 +108,11 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[
+              _PasosDePago(
+                monto: familiar.cuota,
+                aQuien: recibe.corto,
+                quienes: 1,
+              ),
               Grupo(
                 titulo: 'Este turno recibe ${recibe.nombre}',
                 hijos: <Widget>[
@@ -137,7 +141,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
               Grupo(
                 titulo: 'Cuota del ${fechaConDia(familiar.fechaCuota)}',
                 hijos: <Widget>[
-                  Fila(titulo: 'Monto', fin: MontoRD(familiar.cuota, tam: 20)),
+                  _filaMonto(familiar.cuota),
                 ],
               ),
               Grupo(
@@ -166,14 +170,6 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                     ),
                 ],
               ),
-              if (_errorCaptura && !captura)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(
-                    'Agrega la captura de la transferencia',
-                    style: t.textTheme.labelMedium!.copyWith(color: c.error),
-                  ),
-                ),
             ],
           );
         },
@@ -182,15 +178,14 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
           if (estado.pagoFamiliar != PagoFamiliar.pendiente) return const SizedBox.shrink();
+          final bool captura = estado.capturaAdjunta;
           return BarraInferior(
             hijos: <Widget>[
               Expanded(
-                child: FilledButton(
-                  onPressed: _enviar,
-                  child: Text(
-                    'Enviar para que ${recibe.nombre.split(' ').first} confirme',
-                    textAlign: TextAlign.center,
-                  ),
+                child: _BotonEnviar(
+                  texto: 'Enviar para que ${recibe.nombre.split(' ').first} confirme',
+                  habilitado: captura,
+                  alEnviar: _enviar,
                 ),
               ),
             ],
@@ -214,14 +209,10 @@ class _PagarNumeros extends StatefulWidget {
 
 class _EstadoPagarNumeros extends State<_PagarNumeros> {
   bool _captura = false;
-  bool _error = false;
   bool _enviado = false;
 
   void _enviar(List<Transferencia> pagos) {
-    if (!_captura) {
-      setState(() => _error = true);
-      return;
-    }
+    if (!_captura) return;
     setState(() => _enviado = true);
     final String quienes = pagos.map((Transferencia x) => x.para.corto).join(' y ');
     final NavigatorState nav = Navigator.of(context);
@@ -277,6 +268,11 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
+                _PasosDePago(
+                  monto: pagos.fold(0, (int a, Transferencia x) => a + x.monto),
+                  aQuien: pagos.map((Transferencia x) => x.para.corto).join(' y '),
+                  quienes: pagos.length,
+                ),
                 for (final Transferencia x in pagos) _cuenta(context, x),
                 Grupo(
                   titulo: 'Comprobante',
@@ -287,10 +283,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                         child: SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
-                            onPressed: () => setState(() {
-                              _captura = true;
-                              _error = false;
-                            }),
+                            onPressed: () => setState(() => _captura = true),
                             icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
                             label: const Text('Subir captura'),
                           ),
@@ -307,14 +300,6 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                       ),
                   ],
                 ),
-                if (_error && !_captura)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Text(
-                      'Agrega la captura de la transferencia',
-                      style: t.textTheme.labelMedium!.copyWith(color: c.error),
-                    ),
-                  ),
               ],
             ),
       bottomNavigationBar: _enviado || pagos.isEmpty
@@ -322,9 +307,10 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
           : BarraInferior(
               hijos: <Widget>[
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () => _enviar(pagos),
-                    child: const Text('Enviar para que confirmen', textAlign: TextAlign.center),
+                  child: _BotonEnviar(
+                    texto: 'Enviar para que confirmen',
+                    habilitado: _captura,
+                    alEnviar: () => _enviar(pagos),
                   ),
                 ),
               ],
@@ -359,7 +345,120 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
           ),
         ),
         dato('Titular', Text(cuenta.titular, style: estilo)),
-        Fila(titulo: 'Monto', fin: MontoRD(x.monto, tam: 20)),
+        filaMontoCopiable(context, x.monto),
+      ],
+    );
+  }
+}
+
+/// Fila «Monto» con un botón para copiar la cifra (sin «RD$» ni comas).
+Fila filaMontoCopiable(BuildContext context, int monto) {
+  return Fila(
+    titulo: 'Monto',
+    fin: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MontoRD(monto, tam: 20),
+        IconButton(
+          icon: const Icon(Icons.copy_rounded),
+          tooltip: 'Copiar monto',
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: '$monto'));
+            avisar(context, 'Monto copiado');
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+/// «Cómo se paga»: tres pasos, para que se sepa que la transferencia se hace primero en el banco.
+class _PasosDePago extends StatelessWidget {
+  const _PasosDePago({required this.monto, required this.aQuien, required this.quienes});
+
+  final int monto;
+  final String aQuien;
+
+  /// Cuántas personas reciben (con dos, «confirman que les llegó»).
+  final int quienes;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> pasos = <String>[
+      'Transfiere ${rd(monto)} desde tu banco a esta cuenta.',
+      'Sube la captura de la transferencia.',
+      quienes == 1 ? '$aQuien confirma que le llegó.' : '$aQuien confirman que les llegó.',
+    ];
+    return Grupo(
+      titulo: 'Cómo se paga',
+      hijos: <Widget>[
+        for (int i = 0; i < pasos.length; i++)
+          Fila(inicio: _Numerito('${i + 1}'), titulo: pasos[i]),
+      ],
+    );
+  }
+}
+
+class _Numerito extends StatelessWidget {
+  const _Numerito(this.numero);
+
+  final String numero;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    return ExcludeSemantics(
+      child: Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: k.contorno),
+        ),
+        child: Text(
+          numero,
+          style: TextStyle(
+            fontFamily: familiaLetra,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: k.tinta,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «Enviar»: apagado hasta que haya captura, con la razón encima del botón.
+class _BotonEnviar extends StatelessWidget {
+  const _BotonEnviar({required this.texto, required this.habilitado, required this.alEnviar});
+
+  final String texto;
+  final bool habilitado;
+  final VoidCallback alEnviar;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (!habilitado)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Sube la captura para enviar.',
+              textAlign: TextAlign.center,
+              style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
+            ),
+          ),
+        FilledButton(
+          onPressed: habilitado ? alEnviar : null,
+          child: Text(texto, textAlign: TextAlign.center),
+        ),
       ],
     );
   }

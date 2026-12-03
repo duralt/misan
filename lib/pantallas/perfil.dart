@@ -116,7 +116,8 @@ class PantallaPerfil extends StatelessWidget {
                         ),
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                          titulo: 'Recordatorios por WhatsApp',
+                          titulo: 'Recordatorios automáticos',
+                          subtitulo: 'MiSan Plus · RD\$199 al mes por san',
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
                         ),
@@ -174,7 +175,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.7.1', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.7.2', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

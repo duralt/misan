@@ -27,7 +27,7 @@ const List<String> _bancos = <String>[
 class PantallaCuenta extends StatefulWidget {
   const PantallaCuenta({super.key, this.registro = false});
 
-  /// Paso 5 del registro: otro título, el botón dice «Seguir» y sigue a los términos.
+  /// Paso 4 del registro: otro título, el botón dice «Seguir» y sigue a los términos.
   final bool registro;
 
   @override
@@ -173,7 +173,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
             if (widget.registro)
-              const CabezaRegistro(paso: 5, titulo: '¿Dónde quieres recibir tu turno?'),
+              const CabezaRegistro(paso: 4, titulo: '¿Dónde quieres recibir tu turno?'),
             Text(
               'Aquí te pagan cuando te toca recibir. MiSan no mueve dinero: solo le muestra esta cuenta a quien te tiene que pagar.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),

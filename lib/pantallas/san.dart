@@ -9,10 +9,13 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';
+import '../widgets/fila_miembro.dart';
 import '../widgets/monto.dart';
+import '../widgets/selector_secciones.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
 import 'estado_cuenta.dart';
+import 'hoja_recordar.dart';
 import 'miembro.dart';
 import 'pagos.dart';
 import 'reglas.dart';
@@ -68,29 +71,6 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     }
   }
 
-  /// Quienes deben: pendientes, atrasados y los que no llegaron. Es la misma cuenta
-  /// que el chip «Deben» (`estado.debenOficina`).
-  List<Miembro> _deben() {
-    return estado.cuotasOficina
-        .where((CuotaMiembro q) =>
-            q.estado == EstadoCuota.pendiente ||
-            q.estado == EstadoCuota.atrasado ||
-            q.estado == EstadoCuota.noLlego)
-        .map((CuotaMiembro q) => q.miembro)
-        .toList();
-  }
-
-  void _recordarGrupo() {
-    final List<Miembro> deben = _deben();
-    final int conWhatsApp = deben.where((Miembro m) => m.aceptoWhatsApp).length;
-    final List<Miembro> sin = deben.where((Miembro m) => !m.aceptoWhatsApp).toList();
-    String texto = 'Enviamos el recordatorio a $conWhatsApp por WhatsApp.';
-    if (sin.isNotEmpty) {
-      texto = '$texto ${sin.map((Miembro m) => m.corto).join(' y ')} no tiene WhatsApp: invítalo.';
-    }
-    avisar(context, texto);
-  }
-
   // ---------- piezas ----------
 
   Widget? _barraInferior(San san) {
@@ -101,7 +81,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       return BarraInferior(hijos: <Widget>[
         Expanded(
           child: FilledButton(
-            onPressed: n == 0 ? null : _recordarGrupo,
+            onPressed: n == 0 ? null : () => mostrarHojaRecordar(context, san),
             child: Text(
               n == 0 ? 'Nadie debe' : (n == 1 ? 'Recordar a 1 persona' : 'Recordar a los $n'),
               textAlign: TextAlign.center,
@@ -205,6 +185,47 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     );
   }
 
+  /// «Al día · 9 de 10». Con atrasados, una línea con el ícono del chip «Atrasado» que abre
+  /// Cuotas con el filtro «Deben».
+  Widget _filaAlDia(San san, int atrasados) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan k = context.col;
+    final List<Miembro> quienes = <Miembro>[
+      for (final CuotaMiembro q in estado.cuotasOficina)
+        if (san.id == 'oficina' && q.estado == EstadoCuota.atrasado) q.miembro,
+    ];
+    final Widget? pie = quienes.isEmpty
+        ? null
+        : Row(
+            children: <Widget>[
+              Icon(Icons.error_outline_rounded, size: 16, color: k.error),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  quienes.length == 1
+                      ? '${quienes.first.corto} está atrasado'
+                      : '${quienes.first.corto} y ${quienes.length - 1} más están atrasados',
+                  style: t.textTheme.bodyMedium!.copyWith(color: k.error),
+                ),
+              ),
+            ],
+          );
+    return Fila(
+      titulo: 'Al día',
+      fin: Text(
+        '${san.numeros - atrasados} de ${san.numeros}',
+        style: t.textTheme.bodyLarge,
+      ),
+      pie: pie,
+      alTocar: pie == null
+          ? null
+          : () => setState(() {
+                _vista = 1;
+                _filtro = 0;
+              }),
+    );
+  }
+
   Widget _vistaTurnos(San san) {
     final List<Turno> turnos = estado.turnosDe(san);
     final List<Turno> pasados = turnos.where((Turno t) => t.numero < san.proximo).toList();
@@ -248,13 +269,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         Grupo(
           hijos: <Widget>[
             Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, tam: 17)),
-            Fila(
-              titulo: 'Sin atrasos',
-              fin: Text(
-                '${san.numeros - atrasados} de ${san.numeros}',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ),
+            _filaAlDia(san, atrasados),
           ],
         ),
         Grupo(
@@ -409,6 +424,22 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     );
   }
 
+  Widget _tramo(Color color, {Color? borde}) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 1.5),
+        child: Container(
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
+            border: borde == null ? null : Border.all(color: borde, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _vistaCuotasAdmin(San san) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
@@ -446,11 +477,14 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       ];
     }
 
-    final List<Color> colores = <Color>[
-      for (int i = 0; i < nConfirmados; i++) c.secondary,
-      for (int i = 0; i < nPorConfirmar; i++) context.col.acento,
-      for (int i = 0; i < pendientes.length; i++) c.outlineVariant,
-      for (int i = 0; i < atrasadas.length; i++) c.error,
+    final ColoresMiSan k = context.col;
+    // La barra: confirmados, por confirmar, atrasados (relleno y borde de error) y pendientes.
+    final List<Widget> tramos = <Widget>[
+      for (int i = 0; i < nConfirmados; i++) _tramo(c.secondary),
+      for (int i = 0; i < nPorConfirmar; i++) _tramo(k.acento),
+      for (int i = 0; i < atrasadas.length; i++)
+        _tramo(k.errorFondo, borde: k.error),
+      for (int i = 0; i < pendientes.length; i++) _tramo(c.outlineVariant),
     ];
 
     final List<Widget> filas = <Widget>[];
@@ -477,7 +511,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final String encabezado = 'Cuota del ${san.fechaCuota} · $quienRecibe';
     final StringBuffer linea = StringBuffer('$nConfirmados de ${san.numeros} confirmados');
     if (nPorConfirmar > 0) linea.write(' · $nPorConfirmar por confirmar');
-    if (falta > 0) linea.write(' · faltan $falta');
+    if (falta > 0) {
+      linea.write(' · faltan $falta');
+      if (atrasadas.isNotEmpty) {
+        linea.write(
+            ' (${atrasadas.length} ${atrasadas.length == 1 ? 'atrasada' : 'atrasadas'})');
+      }
+    }
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -517,26 +557,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ),
               const SizedBox(height: 12),
               Semantics(
-                label: '$nConfirmados de ${san.numeros} confirmados',
-                child: ExcludeSemantics(
-                  child: Row(
-                    children: <Widget>[
-                      for (final Color color in colores)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                            child: Container(
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                label: linea.toString(),
+                child: ExcludeSemantics(child: Row(children: tramos)),
               ),
               const SizedBox(height: 8),
               Text(linea.toString(), style: t.textTheme.bodyMedium),
@@ -618,16 +640,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         Grupo(
           hijos: <Widget>[
             for (final Turno t in turnos)
-              Fila(
-                inicio: AvatarPersona(t.miembro),
-                titulo: t.miembro.nombre,
-                marca: t.numero == san.tuNumero ? 'Tú' : null,
+              FilaMiembro(
+                miembro: t.miembro,
                 subtitulo: 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}',
-                flecha: true,
                 alTocar: () => _verHistorial(t.miembro),
-                fin: t.miembro.aceptoWhatsApp
-                    ? null
-                    : const EstadoTexto.cuota(EstadoCuota.pendiente, texto: 'Sin WhatsApp'),
               ),
           ],
         ),
@@ -713,21 +729,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: SegmentedButton<int>(
-                  segments: const <ButtonSegment<int>>[
-                    ButtonSegment<int>(value: 0, label: Text('Turnos')),
-                    ButtonSegment<int>(value: 1, label: Text('Cuotas')),
-                    ButtonSegment<int>(value: 2, label: Text('Miembros')),
-                  ],
-                  selected: <int>{_vista},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (Set<int> s) {
-                    ocultarAviso();
-                    setState(() => _vista = s.first);
-                  },
-                ),
+              SelectorSecciones(
+                etiquetas: const <String>['Turnos', 'Cuotas', 'Miembros'],
+                actual: _vista,
+                alElegir: (int v) {
+                  ocultarAviso();
+                  setState(() => _vista = v);
+                },
               ),
               Expanded(child: cuerpo),
             ],

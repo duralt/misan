@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
 
 class PantallaRecordatorios extends StatelessWidget {
@@ -24,7 +25,7 @@ class PantallaRecordatorios extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recordatorios por WhatsApp'),
+        title: const Text('Recordatorios automáticos'),
         leading: Navigator.of(context).canPop()
             ? null
             : IconButton(
@@ -45,7 +46,7 @@ class PantallaRecordatorios extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
-                    'Con MiSan Plus, MiSan les escribe por ti a los miembros del San de la oficina.',
+                    'Recordar a mano es gratis: toca «Recordar» en el san. Con MiSan Plus, MiSan les escribe solo a los miembros del San de la oficina.',
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
@@ -105,36 +106,9 @@ class PantallaRecordatorios extends StatelessWidget {
                 hijos: <Widget>[
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: c.surfaceContainerLowest,
-                          border: Border.all(color: c.outlineVariant),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan',
-                                style: t.textTheme.bodyMedium,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '9:00 a. m.',
-                              style: t.textTheme.labelMedium!
-                                  .copyWith(color: c.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
+                    child: const BurbujaMensaje(
+                      texto:
+                          'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan',
                     ),
                   ),
                 ],

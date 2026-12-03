@@ -59,10 +59,9 @@ class CabezaRegistro extends StatelessWidget {
             ),
           ),
         if (progreso) ...<Widget>[
-          Semantics(
-            label: texto,
-            child: ExcludeSemantics(
-              child: Row(
+          // La barra no se lee: el texto de abajo ya dice «Paso n de 6» (una sola vez).
+          ExcludeSemantics(
+            child: Row(
                 children: <Widget>[
                   for (int i = 1; i <= total; i++)
                     Expanded(
@@ -78,7 +77,6 @@ class CabezaRegistro extends StatelessWidget {
                 ],
               ),
             ),
-          ),
           const SizedBox(height: 8),
           Text(texto, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           const SizedBox(height: 16),

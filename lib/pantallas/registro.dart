@@ -11,7 +11,7 @@ import '../widgets/iconos.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
 
-// ---------- Paso 2: teléfono ----------
+// ---------- Paso 1: teléfono ----------
 
 class PantallaRegistroTelefono extends StatefulWidget {
   const PantallaRegistroTelefono({super.key, this.entrar = false});
@@ -59,7 +59,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     return PasoRegistro(
-      paso: 2,
+      paso: 1,
       progreso: !widget.entrar,
       titulo: 'Tu número de celular',
       detalle: widget.entrar
@@ -114,7 +114,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   }
 }
 
-// ---------- Paso 3: código ----------
+// ---------- Paso 2: código ----------
 
 class PantallaRegistroCodigo extends StatefulWidget {
   const PantallaRegistroCodigo({super.key, this.entrar = false});
@@ -225,7 +225,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     final ColorScheme c = t.colorScheme;
     final bool sinIntentos = _intentos <= 0;
     return PasoRegistro(
-      paso: 3,
+      paso: 2,
       progreso: !widget.entrar,
       titulo: 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
       detalle: 'Lo mandamos por ${estado.registro.canalCodigo}.',
@@ -294,7 +294,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
   }
 }
 
-// ---------- Paso 4: datos ----------
+// ---------- Paso 3: datos ----------
 
 const List<String> _paises = <String>[
   'Haití',
@@ -374,7 +374,7 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
     final ColorScheme c = t.colorScheme;
     final bool esCedula = _tipo == TipoDocumento.cedula;
     return PasoRegistro(
-      paso: 4,
+      paso: 3,
       titulo: 'Tus datos',
       boton: 'Seguir',
       alBoton: _listo ? _seguir : null,
@@ -454,7 +454,7 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
   }
 }
 
-// ---------- Paso 6: términos ----------
+// ---------- Paso 5: términos ----------
 
 class PantallaRegistroTerminos extends StatefulWidget {
   const PantallaRegistroTerminos({super.key});
@@ -489,7 +489,7 @@ class _EstadoRegistroTerminos extends State<PantallaRegistroTerminos> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return PasoRegistro(
-      paso: 6,
+      paso: 5,
       titulo: 'Antes de empezar',
       boton: 'Aceptar y seguir',
       alBoton: _terminos && _datos
