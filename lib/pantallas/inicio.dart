@@ -76,6 +76,17 @@ class PantallaInicio extends StatelessWidget {
 
   List<Widget> _teToca(BuildContext context) {
     final List<Widget> filas = <Widget>[];
+    final DateTime? entrega = estado.proximaEntrega(barrio);
+    if (entrega != null && estado.listoParaRifar(barrio)) {
+      filas.add(Fila(
+        inicio: const CuadritoIcono(IconoMiSan.cuota),
+        titulo: 'Rifar la entrega del ${fechaCorta(entrega)}',
+        subtitulo:
+            '${barrio.nombre} · ${barrio.participaciones.length - estado.faltanPorPagar(barrio)} de ${barrio.participaciones.length} pagaron',
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+      ));
+    }
     final int porConfirmar = estado.porConfirmarOficina;
     if (porConfirmar > 0) {
       filas.add(Fila(

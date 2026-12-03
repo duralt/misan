@@ -199,6 +199,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
   }
 
   Future<void> _sortear() async {
+    if (_san.orden == OrdenSan.rifaCadaEntrega) {
+      // No hay orden que sortear al empezar: se rifa en cada entrega.
+      Navigator.of(context).pushNamed('/san/barrio');
+      return;
+    }
     if (_san.orden == OrdenSan.sorteo) {
       await cargarCon(context,
           mensaje: 'Repartiendo las fechas…', duracion: const Duration(milliseconds: 1500));
@@ -554,9 +559,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                   ),
                 FilledButton(
                   onPressed: _lleno ? _sortear : null,
-                  child: Text(san.porNumeros
-                      ? 'Repartir las fechas'
-                      : (san.orden == OrdenSan.sorteo ? 'Sortear ahora' : 'Poner el orden')),
+                  child: Text(san.orden == OrdenSan.rifaCadaEntrega
+                      ? 'Empezar a rifar'
+                      : (san.porNumeros
+                          ? 'Repartir las fechas'
+                          : (san.orden == OrdenSan.sorteo ? 'Sortear ahora' : 'Poner el orden'))),
                 ),
               ],
             ),

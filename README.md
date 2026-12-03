@@ -22,7 +22,7 @@ flutter build apk
 Entrada: `/` (pantalla de carga con la ronda llenándose, luego pasa a `/bienvenida`). No se guarda sesión: cada vez que se abre o se recarga, empieza por la entrada. Todas las rutas directas siguen funcionando para saltar a cualquier pantalla.
 Entrar con cuenta (sin contraseñas: número, código y PIN): `/entrar`, `/entrar/codigo`, `/entrar/pin`, y `/entrar/pin-nuevo` para «¿Olvidaste tu PIN?» (últimos 4 dígitos de la cédula de muestra: `5673`).
 Inicio y pestañas: `/inicio`, `/sanes`, `/pagos`, `/perfil`.
-Sanes: `/san/oficina`, `/san/familiar`, `/san/primas`, `/san/contabilidad` (por números: pestañas Cobros, Este mes y Miembros; también `/san/contabilidad/mes` y `/san/contabilidad/miembros`), `/cuotas`, `/cambio`, `/orden`, `/miembro`, `/estado`.
+Sanes: `/san/oficina`, `/san/familiar`, `/san/primas`, `/san/barrio` (se rifa en cada entrega: próxima entrega, quién falta por cobrar y ya cobraron; la rifa con la app y la del papelito son hojas), `/san/contabilidad` (por números: pestañas Cobros, Este mes y Miembros; también `/san/contabilidad/mes` y `/san/contabilidad/miembros`), `/cuotas`, `/cambio`, `/orden`, `/miembro`, `/estado`.
 Pagos: `/validar`, `/pagar`, `/cuenta`, `/recordatorios`, `/avisos`, `/notificaciones`.
 Crear e invitar: `/nuevo` (3 pasos), `/invitar`, `/invitacion`, `/unirme`, `/u/K7M2QX9P` (el enlace; `/u/R9T4ALMC` es la invitación a un san por números; un código que empieza con `APRO` es de un san donde se aprueba a cada persona).
 Registro: `/bienvenida`, `/registro/telefono`, `/registro/codigo`, `/registro/datos`, `/registro/cuenta`, `/registro/terminos`, `/registro/seguridad`.

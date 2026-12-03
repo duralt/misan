@@ -181,6 +181,70 @@ void main() {
       await cerrar(tester);
     });
 
+    testWidgets('/san/barrio y la hoja del papelito a ${tam.width.toInt()}',
+        (WidgetTester tester) async {
+      pantalla(tester, tam);
+      await abrir(tester, '/san/barrio');
+      expect(find.text('Próxima entrega · sáb 5 dic'), findsOneWidget);
+      expect(find.text('8 de 8 pagaron'), findsOneWidget);
+      expect(find.text('Rifar la entrega del sáb 5 dic'), findsOneWidget);
+      expect(find.text('La rifamos con papelito'), findsOneWidget);
+      expect(find.text('Faltan por cobrar (5)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('La rifamos con papelito'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Quién salió en el papelito?'), findsOneWidget);
+      expect(find.text('Esto queda en la libreta y no se puede cambiar.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Anotar')).onPressed,
+          isNull);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('/san/barrio: ya cobraron, tachados, a ${tam.width.toInt()}',
+        (WidgetTester tester) async {
+      pantalla(tester, tam);
+      await abrir(tester, '/san/barrio');
+      await tester.scrollUntilVisible(find.text('Ya cobraron'), 150,
+          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+          find.textContaining('Rifa con la app · clave BARRIO-2026-11-28-6'), 150,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('Rifa con papelito, anotada por Yokasta R.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('/nuevo con la opción de rifa a ${tam.width.toInt()}', (WidgetTester tester) async {
+      pantalla(tester, tam);
+      await abrir(tester, '/nuevo');
+      await tester.enterText(find.byType(TextField).first, 'San del barrio');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).last, '1000');
+      await tester.pump();
+      await tester.tap(find.text('Seguir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seguir'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Se rifa en cada entrega'), 150,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Se rifa en cada entrega'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('¿Cuándo se rifa?'), 150,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Cuando se reúna el dinero'), findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.text('Con la rifa al reunir el dinero, todos le pagan a la organizadora'), 150,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Unos días antes de cada fecha'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Días antes'), 150,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Días antes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
     testWidgets('/san/contabilidad: las tres pestañas a ${tam.width.toInt()}',
         (WidgetTester tester) async {
       pantalla(tester, tam);
@@ -343,6 +407,7 @@ void main() {
     '/invitacion',
     '/u/K7M2QX9P',
     '/san/primas',
+    '/san/barrio',
     '/san/contabilidad',
     '/san/contabilidad/mes',
     '/san/contabilidad/miembros',
@@ -438,5 +503,33 @@ void main() {
     expect(c.estado, EstadoCuota.pendiente);
     expect(c.detalle, 'Le pediste otra captura');
     expect(e.debenOficina, 4);
+  });
+
+  // Va al final: rifar cambia el estado compartido de la maqueta.
+  testWidgets('/san/barrio: la rifa con la app muestra el resultado y queda en la libreta',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/san/barrio');
+    await tester.tap(find.text('Rifar la entrega del sáb 5 dic'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Rifando entre los que faltan por cobrar…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.scrollUntilVisible(find.textContaining('Clave de la rifa'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Salió Junior Matos'), findsOneWidget);
+    expect(find.text('Clave de la rifa: BARRIO-2026-12-05-5 · quedaban 5'), findsOneWidget);
+    expect(find.text('La rifa no se repite: queda en la libreta.'), findsOneWidget);
+    expect(find.text('Le toca RD\$8,000. Les avisamos a todos.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Listo'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Entregar RD\$8,000 a Junior M.'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Faltan por cobrar (4)'), findsOneWidget);
+    expect(find.text('0 de 8 pagaron'), findsOneWidget);
+    expect(find.text('Faltan 8 por pagar para rifar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
   });
 }

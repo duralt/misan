@@ -79,12 +79,50 @@ class PantallaSanes extends StatelessWidget {
     );
   }
 
+  /// El san que se rifa en cada entrega: cuántos faltan por cobrar y cuándo es la próxima rifa.
+  Widget _grupoBarrio(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = barrio;
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final DateTime? f = estado.proximaEntrega(san);
+        final int faltan = estado.bolsaDe(san).length;
+        return Grupo(
+          hijos: <Widget>[
+            Fila(
+              titulo: san.nombre,
+              fin: Text(
+                'Se rifa · administras',
+                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+              ),
+              flecha: true,
+              alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+            ),
+            SeparadorGrupo(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Text(
+                  f == null
+                      ? 'Ya cobraron todos'
+                      : 'Faltan $faltan por cobrar · próxima entrega ${fechaCorta(f)}',
+                  style: t.textTheme.bodyMedium,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          const BandaPestana(titulo: 'Sanes', subtitulo: '3 sanes · administras 2'),
+          const BandaPestana(titulo: 'Sanes', subtitulo: '4 sanes · administras 3'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
@@ -92,6 +130,7 @@ class PantallaSanes extends StatelessWidget {
                 _grupoSan(context, oficina),
                 _grupoSan(context, familiar),
                 _grupoNumeros(context),
+                _grupoBarrio(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Wrap(

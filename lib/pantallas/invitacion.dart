@@ -194,7 +194,10 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             ],
             Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
             for (final String linea in san.lineasExtras) Fila(titulo: linea),
-            Fila(titulo: 'El orden ${san.ordenTexto.substring(0, 1).toLowerCase()}${san.ordenTexto.substring(1)}'),
+            Fila(
+                titulo: san.orden == OrdenSan.rifaCadaEntrega
+                    ? san.ordenTexto
+                    : 'El orden ${san.ordenTexto.substring(0, 1).toLowerCase()}${san.ordenTexto.substring(1)}'),
             Fila(
               titulo: san.gracia == 0
                   ? 'Sin días de gracia'

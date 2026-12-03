@@ -9,7 +9,11 @@ enum EstadoTurno { recibio, proximo, futuro }
 
 enum EstadoCuota { confirmado, porConfirmar, pendiente, atrasado, noLlego, propia }
 
-enum OrdenSan { sorteo, papelitos, acuerdo }
+enum OrdenSan { sorteo, papelitos, acuerdo, rifaCadaEntrega }
+
+/// Cuándo se rifa en «se rifa en cada entrega»: al reunir el dinero (todos le pagan a la
+/// organizadora) o unos días antes (cada quien le paga directo al que salió).
+enum CuandoRifa { alReunir, diasAntes }
 
 enum PagoFamiliar { pendiente, enviado, confirmado }
 
@@ -244,7 +248,13 @@ class SanNuevo {
     this.topeNumeros = 1,
     this.numerosPorFecha = 1,
     this.numerosOcupados = 0,
+    this.cuandoRifa = CuandoRifa.alReunir,
+    this.diasAntesRifa = 2,
   });
+
+  /// Solo si [orden] es `rifaCadaEntrega`.
+  final CuandoRifa cuandoRifa;
+  final int diasAntesRifa;
 
   final String nombre;
   final int cuota;
@@ -325,6 +335,8 @@ class SanNuevo {
         return 'Se saca con papelitos, en persona';
       case OrdenSan.acuerdo:
         return 'Lo acuerdan entre todos';
+      case OrdenSan.rifaCadaEntrega:
+        return 'Se rifa en cada entrega';
     }
   }
 
@@ -610,6 +622,8 @@ class San {
     List<Participacion>? participaciones,
     this.calendario,
     this.primerPago,
+    this.cuandoRifa = CuandoRifa.alReunir,
+    this.diasAntesRifa = 2,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -653,6 +667,16 @@ class San {
   /// Calendario y primer pago (solo «por números»; en «igual» salen de [turnos]).
   final Calendario? calendario;
   final DateTime? primerPago;
+
+  /// Solo si [orden] es `rifaCadaEntrega`.
+  final CuandoRifa cuandoRifa;
+  final int diasAntesRifa;
+
+  bool get seRifa => orden == OrdenSan.rifaCadaEntrega;
+
+  /// Clave de una rifa: `{CODIGO}-{AAAA-MM-DD}-{cuántos quedaban}`, p. ej. BARRIO-2026-12-05-5.
+  String claveDeRifa(DateTime fecha, int quedaban) =>
+      '$clave-${fecha.year}-${_dos(fecha.month)}-${_dos(fecha.day)}-$quedaban';
 
   bool get porNumeros => modalidad == ModalidadSan.porNumeros;
 
@@ -987,6 +1011,112 @@ int pasaPorLaOrganizadora(
   return aporte <= 0 ? reenvia : (aporte >= reenvia ? 0 : reenvia - aporte);
 }
 
+// ---------- Se rifa en cada entrega ----------
+
+String _dos(int n) => n < 10 ? '0$n' : '$n';
+
+/// Un boleto de la bolsa: uno por cada número que lleva la persona (n de 1 a sus números).
+class Boleto {
+  const Boleto(this.miembro, this.n);
+  final Miembro miembro;
+  final int n;
+
+  @override
+  bool operator ==(Object otro) => otro is Boleto && otro.miembro == miembro && otro.n == n;
+
+  @override
+  int get hashCode => Object.hash(miembro.nombre, n);
+}
+
+/// Una rifa ya hecha. No se borra ni se repite: no hay deshacer.
+class Rifa {
+  const Rifa({
+    required this.fecha,
+    required this.salieron,
+    required this.clave,
+    this.conPapelito = false,
+    this.anotadaPor,
+  });
+
+  final DateTime fecha;
+  final List<Boleto> salieron;
+
+  /// Clave de la rifa con la app; vacía si fue con papelito.
+  final String clave;
+  final bool conPapelito;
+  final Miembro? anotadaPor;
+}
+
+/// Todos los boletos de un san: uno por cada número de cada participante.
+List<Boleto> boletosDe(San san) => <Boleto>[
+      for (final Participacion p in san.participaciones)
+        for (int n = 1; n <= p.numeros; n++) Boleto(p.miembro, n),
+    ];
+
+/// Los boletos que todavía no han salido en las [hechas].
+List<Boleto> bolsa(San san, List<Rifa> hechas) {
+  final Set<Boleto> salidos = <Boleto>{for (final Rifa r in hechas) ...r.salieron};
+  return <Boleto>[for (final Boleto b in boletosDe(san)) if (!salidos.contains(b)) b];
+}
+
+/// Saca [cuantos] boletos distintos de la [bolsa]. Misma clave y misma bolsa dan el mismo
+/// resultado en cualquier plataforma, sin importar el orden en que venga la bolsa:
+/// antes de rifar se ordena por nombre y luego por número.
+List<Boleto> rifarEntrega({
+  required List<Boleto> bolsa,
+  required int cuantos,
+  required String clave,
+}) {
+  final List<Boleto> lista = List<Boleto>.of(bolsa)
+    ..sort((Boleto a, Boleto b) {
+      final int c = a.miembro.nombre.compareTo(b.miembro.nombre);
+      return c != 0 ? c : a.n.compareTo(b.n);
+    });
+  final int k = cuantos < lista.length ? cuantos : lista.length;
+  final _Xorshift32 r = _Xorshift32(semillaDeClave(clave));
+  for (int i = 0; i < k; i++) {
+    final int j = i + r.siguiente() % (lista.length - i);
+    final Boleto t = lista[i];
+    lista[i] = lista[j];
+    lista[j] = t;
+  }
+  return lista.sublist(0, k < 0 ? 0 : k);
+}
+
+/// Los que cobran en una fecha de rifa, como números por persona.
+List<Cobro> cobranDe(List<Boleto> salieron) {
+  final List<Cobro> r = <Cobro>[];
+  for (final Boleto b in salieron) {
+    final int i = r.indexWhere((Cobro c) => c.miembro == b.miembro);
+    if (i < 0) {
+      r.add(Cobro(b.miembro, 1));
+    } else {
+      r[i] = Cobro(b.miembro, r[i].numeros + 1);
+    }
+  }
+  return r;
+}
+
+/// Rifa al reunir el dinero, antes de rifar: cada quien le transfiere su cuota completa a
+/// la organizadora (ella no se transfiere a sí misma).
+List<Transferencia> pagosAlReunir(San san) => <Transferencia>[
+      for (final Participacion p in san.participaciones)
+        if (p.miembro != san.organizadora)
+          Transferencia(p.miembro, san.organizadora, san.cuotaDe(p.miembro)),
+    ];
+
+/// Rifa al reunir el dinero, después de rifar: la organizadora le entrega a cada ganador su
+/// cobro completo (el ganador ya pagó su cuota). Si gana ella, no hay entrega.
+List<Transferencia> entregasDeRifa(San san, List<Boleto> salieron) => <Transferencia>[
+      for (final Cobro c in cobranDe(salieron))
+        if (c.miembro != san.organizadora)
+          Transferencia(san.organizadora, c.miembro, c.numeros * san.cobroPorNumero),
+    ];
+
+/// Rifa unos días antes: el plan de siempre, con los ganadores como los que cobran.
+List<Transferencia> pagosDiasAntes(San san, List<Boleto> salieron) =>
+    planDePagos(san: san, cobranEsaFecha: cobranDe(salieron), todosVia: PagoVia.directo);
+
 /// Once personas inventadas que completan el San de Contabilidad (28 participantes).
 class GenteConta {
   GenteConta._();
@@ -1259,8 +1389,47 @@ final San contabilidad = San(
   primerPago: DateTime(2026, 11, 27),
 );
 
-San sanPorId(String id) =>
-    id == 'familiar' ? familiar : (id == 'contabilidad' ? contabilidad : oficina);
+/// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir
+/// el dinero. Las tres entregas que ya hubo salen de [rifarEntrega] (ver `EstadoApp.rifasDe`).
+final San barrio = San(
+  id: 'barrio',
+  nombre: 'San del barrio',
+  rol: Rol.administras,
+  cuota: 1000,
+  frecuencia: 'semanal',
+  numeros: 8,
+  ganancia: 0,
+  entrega: 8000,
+  fechaCuota: '5 dic',
+  proximo: 4,
+  tuNumero: 0,
+  administradora: 'Yokasta R.',
+  gracia: 1,
+  orden: OrdenSan.rifaCadaEntrega,
+  ordenFecha: '7 nov',
+  ordenPor: 'Yokasta R.',
+  clave: 'BARRIO',
+  turnos: <Turno>[],
+  cuotas: <CuotaMiembro>[],
+  pagoVia: PagoVia.organizadora,
+  cuandoRifa: CuandoRifa.alReunir,
+  participaciones: <Participacion>[
+    Participacion(Gente.yokasta, 1),
+    Participacion(Gente.ana, 1),
+    Participacion(Gente.ramon, 1),
+    Participacion(Gente.massiel, 1),
+    Participacion(Gente.pedro, 1),
+    Participacion(Gente.wanda, 1),
+    Participacion(Gente.junior, 1),
+    Participacion(Gente.yudelka, 1),
+  ],
+  calendario: const Calendario(Frecuencia.semanal, <int>[6]),
+  primerPago: DateTime(2026, 11, 14),
+);
+
+San sanPorId(String id) => id == 'familiar'
+    ? familiar
+    : (id == 'contabilidad' ? contabilidad : (id == 'barrio' ? barrio : oficina));
 
 const String _letrasClave = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -1416,6 +1585,113 @@ class EstadoApp extends ChangeNotifier {
   final List<bool> _canales = <bool>[true, true, false, false];
   String _correo = '';
   final List<bool> _tipos = <bool>[true, true, true, true];
+
+  // ---------- Se rifa en cada entrega ----------
+
+  final Map<String, List<Rifa>> _rifas = <String, List<Rifa>>{};
+  final Map<String, Set<Miembro>> _pagaronRifa = <String, Set<Miembro>>{};
+
+  /// Las rifas ya hechas, de la más vieja a la más nueva. En «San del barrio» ya hubo tres
+  /// (14, 21 y 28 nov), sacadas con [rifarEntrega] y su clave; la del 21 fue con papelito.
+  List<Rifa> rifasDe(San san) {
+    return List<Rifa>.unmodifiable(_rifas.putIfAbsent(san.id, () {
+      if (san.id != 'barrio') return <Rifa>[];
+      final List<Rifa> hechas = <Rifa>[];
+      final List<DateTime> fechas = san.fechasCobro;
+      for (int i = 0; i < 3; i++) {
+        final List<Boleto> resta = bolsa(san, hechas);
+        final String clave = san.claveDeRifa(fechas[i], resta.length);
+        final bool papelito = i == 1;
+        hechas.add(Rifa(
+          fecha: fechas[i],
+          salieron: rifarEntrega(bolsa: resta, cuantos: san.numerosPorFecha, clave: clave),
+          clave: papelito ? '' : clave,
+          conPapelito: papelito,
+          anotadaPor: papelito ? Gente.yokasta : null,
+        ));
+      }
+      return hechas;
+    }));
+  }
+
+  /// Los boletos que faltan por cobrar.
+  List<Boleto> bolsaDe(San san) => bolsa(san, rifasDe(san));
+
+  /// La próxima entrega, o nulo si ya cobraron todos.
+  DateTime? proximaEntrega(San san) {
+    final int n = rifasDe(san).length;
+    return n >= san.nFechas ? null : san.fechasCobro[n];
+  }
+
+  /// Quiénes ya le pagaron a la organizadora para la próxima entrega.
+  Set<Miembro> pagaronDe(San san) {
+    rifasDe(san);
+    return _pagaronRifa.putIfAbsent(
+      san.id,
+      () => <Miembro>{for (final Participacion p in san.participaciones) p.miembro},
+    );
+  }
+
+  int faltanPorPagar(San san) => san.participaciones.length - pagaronDe(san).length;
+
+  bool listoParaRifar(San san) =>
+      proximaEntrega(san) != null && faltanPorPagar(san) == 0 && bolsaDe(san).isNotEmpty;
+
+  /// Rifa con la app. No se puede repetir ni deshacer: si no está lista, no hace nada.
+  Rifa? rifarAhora(San san) {
+    final DateTime? fecha = proximaEntrega(san);
+    if (fecha == null || !listoParaRifar(san)) return null;
+    final List<Boleto> resta = bolsaDe(san);
+    final String clave = san.claveDeRifa(fecha, resta.length);
+    final Rifa r = Rifa(
+      fecha: fecha,
+      salieron: rifarEntrega(bolsa: resta, cuantos: san.numerosPorFecha, clave: clave),
+      clave: clave,
+    );
+    _guardarRifa(san, r);
+    return r;
+  }
+
+  /// Rifa con papelito: se anota quién salió. Queda registrada con quién la anotó.
+  Rifa? anotarPapelito(San san, Boleto salio) {
+    final DateTime? fecha = proximaEntrega(san);
+    if (fecha == null || !listoParaRifar(san) || !bolsaDe(san).contains(salio)) return null;
+    final Rifa r = Rifa(
+      fecha: fecha,
+      salieron: <Boleto>[salio],
+      clave: '',
+      conPapelito: true,
+      anotadaPor: san.organizadora,
+    );
+    _guardarRifa(san, r);
+    return r;
+  }
+
+  void _guardarRifa(San san, Rifa r) {
+    _rifas[san.id] = <Rifa>[...rifasDe(san), r];
+    _pagaronRifa[san.id] = <Miembro>{};
+    notifyListeners();
+  }
+
+  /// Avisos de la bandeja por las rifas hechas en esta sesión.
+  List<Aviso> get _avisosDeRifa {
+    final List<Rifa> hechas = rifasDe(barrio);
+    final List<Aviso> r = <Aviso>[];
+    for (int i = 3; i < hechas.length; i++) {
+      final Rifa x = hechas[i];
+      r.add(Aviso(
+        id: 'rifa-${x.fecha.month}-${x.fecha.day}',
+        tipo: TipoAviso.turno,
+        grupo: GrupoAviso.hoy,
+        texto: 'Salió ${x.salieron.map((Boleto b) => b.miembro.corto).join(' y ')} '
+            'en la rifa del ${fechaCorta(x.fecha)}',
+        hora: 'ahora',
+        cuando: DateTime(2026, 12, 3, 23, 59),
+        ruta: '/san/barrio',
+      ));
+    }
+    return r;
+  }
 
   // ---------- Cuotas del san de la oficina ----------
 
@@ -1697,6 +1973,7 @@ class EstadoApp extends ChangeNotifier {
     final bool wandaPorConfirmar = cuotasOficina.any((CuotaMiembro c) =>
         c.miembro == Gente.wanda && c.estado == EstadoCuota.porConfirmar);
     final List<Aviso> lista = <Aviso>[
+      ..._avisosDeRifa,
       if (wandaPorConfirmar)
         Aviso(
           id: 'wanda-captura',

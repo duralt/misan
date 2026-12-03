@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import 'barrio.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/captura.dart';
@@ -11,10 +12,13 @@ import '../widgets/monto.dart';
 
 /// Pagar la cuota del san familiar: transfieres a quien recibe este turno y subes la captura.
 class PantallaPagar extends StatefulWidget {
-  const PantallaPagar({super.key, this.san});
+  const PantallaPagar({super.key, this.san, this.entrega});
 
   /// Un san «por números»: se pagan una o dos cuentas, según el plan del mes.
   final San? san;
+
+  /// Entregarle la rifa al que salió: se ve la cuenta del ganador.
+  final ArgumentosEntrega? entrega;
 
   @override
   State<PantallaPagar> createState() => _EstadoPantallaPagar();
@@ -66,7 +70,9 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
   @override
   Widget build(BuildContext context) {
     final San? otro = widget.san;
-    if (otro != null && otro.porNumeros) return _PagarNumeros(san: otro);
+    if (otro != null && (otro.porNumeros || widget.entrega != null)) {
+      return _PagarNumeros(san: otro, entrega: widget.entrega);
+    }
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final Miembro recibe = _recibe;
@@ -197,9 +203,10 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
 
 /// Pagar la cuota de un san por números: una o dos cuentas, cada una con su monto.
 class _PagarNumeros extends StatefulWidget {
-  const _PagarNumeros({required this.san});
+  const _PagarNumeros({required this.san, this.entrega});
 
   final San san;
+  final ArgumentosEntrega? entrega;
 
   @override
   State<_PagarNumeros> createState() => _EstadoPagarNumeros();
@@ -231,11 +238,13 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final San san = widget.san;
-    final List<Transferencia> pagos = estado.pagosDeLaSesion(san);
-    final DateTime fecha = san.fechasCobro[san.proximaFecha];
+    final ArgumentosEntrega? ent = widget.entrega;
+    final List<Transferencia> pagos =
+        ent != null ? <Transferencia>[ent.pago] : estado.pagosDeLaSesion(san);
+    final DateTime fecha = ent?.fecha ?? san.fechasCobro[san.proximaFecha];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pagar tu cuota'),
+        title: Text(ent != null ? 'Entregar la rifa' : 'Pagar tu cuota'),
         leading: Navigator.of(context).canPop()
             ? null
             : IconButton(
@@ -263,7 +272,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
-                    '${san.nombre} · cuota del ${fechaCorta(fecha)}. '
+                    '${san.nombre} · ${ent != null ? 'entrega' : 'cuota'} del ${fechaCorta(fecha)}. '
                     '${pagos.length == 1 ? 'Transfieres a una cuenta.' : 'Tu cuota se divide entre dos cuentas.'}',
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),

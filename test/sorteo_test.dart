@@ -77,4 +77,26 @@ void main() {
     <String>['Rosaura Guzmán:6', 'Pedro Almonte:4'],
     ]);
   });
+
+  test('rifarEntrega: San del barrio, entrega por entrega, resultado literal', () {
+    // La misma cadena de claves de la app: BARRIO-AAAA-MM-DD-cuántos quedaban.
+    final List<Boleto> todos = boletosDe(barrio);
+    final List<Boleto> resta = List<Boleto>.of(todos);
+    final List<String> salieron = <String>[];
+    for (final String f in <String>['2026-11-14', '2026-11-21', '2026-11-28', '2026-12-05']) {
+      final String clave = 'BARRIO-$f-${resta.length}';
+      final List<Boleto> r = rifarEntrega(bolsa: resta, cuantos: 1, clave: clave);
+      salieron.add(r.single.miembro.nombre);
+      resta.remove(r.single);
+    }
+    expect(salieron, <String>['Ana Lucía Féliz', 'Pedro Almonte', 'Yokasta Rodríguez', 'Junior Matos']);
+    // Con 5 boletos y dos que salen, con la clave de la próxima entrega.
+    final List<Boleto> cinco = todos.take(5).toList();
+    expect(
+      rifarEntrega(bolsa: cinco, cuantos: 2, clave: 'BARRIO-2026-12-05-5')
+          .map((Boleto b) => b.miembro.nombre)
+          .toList(),
+      <String>['Ana Lucía Féliz', 'Ramón Peña'],
+    );
+  });
 }

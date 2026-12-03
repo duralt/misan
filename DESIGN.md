@@ -103,3 +103,13 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 ## Plataformas
 
 Android (APK) y web instalable en iPhone. Material 3 en ambas. En la web, la semántica de accesibilidad se activa al iniciar para que VoiceOver lea la app; por eso los avisos con acción se cierran solos explícitamente (`persist: false`).
+
+## Se rifa en cada entrega (0.6)
+
+Otra forma de ordenar el san: no hay orden fijo. En cada entrega se rifa entre los que faltan por cobrar (una bolsa con un boleto por número) y quien sale queda tachado. Pantalla `/san/barrio`:
+
+- **Próxima entrega:** «N de M pagaron», avatares con los que faltan atenuados, botón principal «Rifar la entrega del …» (apagado con «Faltan N por pagar para rifar») y botón de texto «La rifamos con papelito».
+- **Faltan por cobrar (N)** y **Ya cobraron**: las filas de quienes ya cobraron van con línea encima del nombre y, debajo, en pequeño, la clave de la rifa o quién anotó el papelito.
+- **Rifa con la app:** hoja a pantalla completa; los nombres se resaltan en coral hasta parar en el ganador (2.2 s, frenando). La animación solo muestra el resultado de `rifarEntrega`. Con `disableAnimations` el resultado sale directo. Muestra la clave `CODIGO-AAAA-MM-DD-quedaban` y la nota «La rifa no se repite: queda en la libreta.»
+- **Papelito:** hoja con la lista de los que faltan, confirmación «Esto queda en la libreta y no se puede cambiar.»
+- Nada de esto se puede deshacer ni repetir. La semilla es la misma de siempre (FNV-1a + xorshift32) y el resultado es idéntico en Chrome y en la VM.

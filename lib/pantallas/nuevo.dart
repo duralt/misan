@@ -58,6 +58,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int _primero = 0;
   int _gracia = 2;
   OrdenSan _orden = OrdenSan.sorteo;
+  CuandoRifa _cuando = CuandoRifa.alReunir;
+  int _diasAntes = 2;
   bool _entranSolos = true;
   bool _hayExtras = false;
   int _mesExtra = 12;
@@ -77,6 +79,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int get _cuotaValor => int.tryParse(_cuota.text.trim()) ?? 0;
 
   bool get _porNumeros => _modalidad == ModalidadSan.porNumeros;
+
+  bool get _seRifa => _orden == OrdenSan.rifaCadaEntrega;
+
+  /// Con la rifa al reunir el dinero, todos le pagan a la organizadora.
+  PagoVia get _via =>
+      _seRifa && _cuando == CuandoRifa.alReunir ? PagoVia.organizadora : _pagoVia;
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
 
@@ -166,11 +174,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       primerPago: _primerPago,
       organiza: Gente.yokasta,
       orden: _orden,
+      cuandoRifa: _cuando,
+      diasAntesRifa: _diasAntes,
       entranSolos: _entranSolos,
       gracia: _gracia,
       codigo: generarClave(),
       modalidad: _modalidad,
-      pagoVia: _pagoVia,
+      pagoVia: _via,
       topeNumeros: _porNumeros ? _tope : 1,
       numerosPorFecha: _porNumeros ? _porFecha : 1,
     );
@@ -263,7 +273,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final int ejemplo = _tope < 4 ? _tope : 4;
       linea = 'Cupo: $cupo números · cada número cobra ${rd(cobro)}. '
           'Quien lleve $ejemplo paga ${rd(_valorNumero * ejemplo)} cada fecha y cobra '
-          '${rd(cobro * ejemplo)}.';
+          '${rd(cobro * ejemplo)}.'
+          '${_seRifa ? ' En cada entrega salen $_porFecha números de la bolsa.' : ''}';
     } else {
       final int entrega = _cuotaValor * _participantes;
       linea = entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
@@ -565,8 +576,53 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             elegida: _orden == OrdenSan.acuerdo,
             alTocar: () => setState(() => _orden = OrdenSan.acuerdo),
           ),
+          OpcionSeleccion(
+            icono: IconoMiSan.sorteo,
+            titulo: 'Se rifa en cada entrega',
+            detalle: 'Cada vez que se reúne el dinero se rifa entre los que faltan; quien sale queda tachado',
+            elegida: _seRifa,
+            alTocar: () => setState(() => _orden = OrdenSan.rifaCadaEntrega),
+          ),
         ],
       ),
+      if (_seRifa) ...<Widget>[
+        const SizedBox(height: 24),
+        Semantics(
+          header: true,
+          child: Text('¿Cuándo se rifa?', style: t.textTheme.titleMedium),
+        ),
+        const SizedBox(height: 8),
+        Grupo(
+          margen: EdgeInsets.zero,
+          sangria: 72,
+          hijos: <Widget>[
+            OpcionSeleccion(
+              icono: IconoMiSan.cuenta,
+              titulo: 'Cuando se reúna el dinero',
+              detalle: 'Todos le pagan a la organizadora; después de la rifa ella le entrega al que salió.',
+              elegida: _cuando == CuandoRifa.alReunir,
+              alTocar: () => setState(() => _cuando = CuandoRifa.alReunir),
+            ),
+            OpcionSeleccion(
+              icono: IconoMiSan.recordatorio,
+              titulo: 'Unos días antes de cada fecha',
+              detalle: 'Así cada quien le paga directo al que salió.',
+              elegida: _cuando == CuandoRifa.diasAntes,
+              alTocar: () => setState(() => _cuando = CuandoRifa.diasAntes),
+            ),
+            if (_cuando == CuandoRifa.diasAntes)
+              Fila(
+                titulo: 'Días antes',
+                fin: PasoContador(
+                  valor: _diasAntes,
+                  minimo: 1,
+                  maximo: 7,
+                  alCambiar: (int v) => setState(() => _diasAntes = v),
+                ),
+              ),
+          ],
+        ),
+      ],
       if (_orden == OrdenSan.sorteo) ...<Widget>[
         const SizedBox(height: 12),
         Text(
@@ -582,6 +638,26 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         child: Text('¿A quién se le paga?', style: t.textTheme.titleMedium),
       ),
       const SizedBox(height: 8),
+      if (_seRifa && _cuando == CuandoRifa.alReunir) ...<Widget>[
+        Grupo(
+          margen: EdgeInsets.zero,
+          sangria: 72,
+          hijos: <Widget>[
+            OpcionSeleccion(
+              icono: IconoMiSan.persona,
+              titulo: 'A la organizadora',
+              detalle: 'Todos te pagan a ti y tú le pagas a quien cobra.',
+              elegida: true,
+              alTocar: () {},
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Con la rifa al reunir el dinero, todos le pagan a la organizadora',
+          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ] else
       Grupo(
         margen: EdgeInsets.zero,
         sangria: 72,

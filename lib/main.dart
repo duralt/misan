@@ -9,6 +9,7 @@ import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
 import 'pantallas/entrar.dart';
 import 'pantallas/cuenta.dart';
+import 'pantallas/barrio.dart';
 import 'pantallas/estado_cuenta.dart';
 import 'pantallas/invitacion.dart';
 import 'pantallas/invitar.dart';
@@ -118,8 +119,13 @@ class MisanApp extends StatelessWidget {
       case '/pagar':
         {
           final Object? args = settings.arguments;
-          pantalla = args is San ? PantallaPagar(san: args) : const PantallaPagar();
+          pantalla = args is ArgumentosEntrega
+              ? PantallaPagar(san: args.san, entrega: args)
+              : (args is San ? PantallaPagar(san: args) : const PantallaPagar());
         }
+        break;
+      case '/san/barrio':
+        pantalla = const PantallaSanBarrio();
         break;
       case '/san/contabilidad':
         pantalla = const PantallaSanNumeros();

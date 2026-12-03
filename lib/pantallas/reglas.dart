@@ -37,7 +37,9 @@ class _HojaReglas extends StatelessWidget {
           ? 'Cada quincena, el 15 y el 30, cada miembro aporta ${rd(san.cuota)}.'
           : 'Cada sábado, cada miembro aporta ${rd(san.cuota)}.',
       'En cada fecha, el turno que toca recibe ${rd(san.entrega)}.',
-      'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si la administradora lo aprueba.',
+      san.seRifa
+          ? 'El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.'
+          : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si la administradora lo aprueba.',
       'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
       'Sin ganancia: nadie cobra comisión.',
       _gracia(san),
@@ -81,6 +83,29 @@ class _HojaReglas extends StatelessWidget {
             Text(
               'En una misma fecha pueden cobrar varias personas hasta completar lo que se recogió: por ejemplo, '
               'RD\$100,000 entre tres personas, 40,000 + 40,000 + 20,000. MiSan arma solo quién le paga a quién.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text('Rifa en cada entrega', style: t.textTheme.titleMedium),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'En un san que se rifa en cada entrega no hay orden fijo: hay una bolsa con un boleto por número '
+              'y, en cada entrega, se rifa entre los que faltan por cobrar. Quien sale queda tachado hasta que todos hayan cobrado.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Se rifa cuando se reúne el dinero (todos le pagan a la organizadora y ella le entrega al que salió) '
+              'o unos días antes de cada fecha (cada quien le paga directo al que salió).',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla. '
+              'Si se rifa con papelito, queda anotado quién lo anotó.',
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
