@@ -157,9 +157,16 @@ void main() {
       await abrir(tester, '/nuevo');
       await tester.tap(find.text('Por números'));
       await tester.pump();
-      expect(find.text('Tope de números por persona'), findsOneWidget);
-      expect(find.text('Fechas de cobro'), findsOneWidget);
-      expect(find.text('Números que cobran en cada fecha'), findsOneWidget);
+      // La lista es perezosa: se baja hasta cada pieza.
+      for (final String texto in <String>[
+        'Tope de números por persona',
+        'Fechas de cobro',
+        'Números que cobran en cada fecha',
+      ]) {
+        await tester.scrollUntilVisible(find.text(texto), 150);
+        expect(find.text(texto), findsOneWidget);
+      }
+      await tester.scrollUntilVisible(find.textContaining('Cupo:'), 150);
       expect(
         find.textContaining(
             'Cupo: 100 números · cada número cobra RD\$10,000. Quien lleve 4 paga RD\$4,000 cada fecha y cobra RD\$40,000.'),
