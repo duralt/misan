@@ -79,7 +79,6 @@ class ResumenSanBarrio extends StatelessWidget {
             Fila(
               titulo: san.nombre,
               tituloFuerte: true,
-          tituloFuerte: true,
               fin: Text(
                 'Se rifa · administras',
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
