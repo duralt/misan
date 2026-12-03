@@ -59,10 +59,14 @@ jobs:
       - name: Compilar web
         run: |
           set -o pipefail
-          if ! flutter build web --release --base-href /misan/ 2>&1 | tee build.log; then
+          if ! flutter build web --release --base-href /misan/ --no-web-resources-cdn 2>&1 | tee build.log; then
             grep -E "Error|error:|\.dart:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           fi
+      - name: Comprobar que CanvasKit va en nuestro sitio
+        run: |
+          ls -la build/web/canvaskit | head -20
+          test -f build/web/canvaskit/canvaskit.wasm || { echo "::error::falta build/web/canvaskit/canvaskit.wasm"; exit 1; }
       - name: Fijar la versión en la caché del navegador
         run: |
           set -e
@@ -71,11 +75,15 @@ jobs:
           test -f main.dart.js
           mv main.dart.js "main.$sha.dart.js"
           n=$(grep -o 'main\.dart\.js' flutter_bootstrap.js | wc -l)
-          if [ "$n" -ne 1 ]; then
-            echo "::error::main.dart.js aparece $n veces en flutter_bootstrap.js (debe ser 1)"
+          echo "main.dart.js aparece $n vez/veces en flutter_bootstrap.js:"
+          grep -n -o '.\{0,50\}main\.dart\.js.\{0,30\}' flutter_bootstrap.js || true
+          if [ "$n" -lt 1 ]; then
+            echo "::error::main.dart.js no aparece en flutter_bootstrap.js"
             exit 1
           fi
-          sed -i "s/main\.dart\.js/main.$sha.dart.js/" flutter_bootstrap.js
+          # Se cambian todas las referencias a la vez para que ninguna apunte al nombre viejo.
+          sed -i "s/main\.dart\.js/main.$sha.dart.js/g" flutter_bootstrap.js
+          echo "::notice::referencias a main.dart.js cambiadas en flutter_bootstrap.js: $n"
           if [ -f flutter_service_worker.js ]; then
             sed -i "s/\"main\.dart\.js\"/\"main.$sha.dart.js\"/g" flutter_service_worker.js
           fi
@@ -97,6 +105,8 @@ jobs:
           fi
           grep -q "main.$sha.dart.js" flutter_bootstrap.js
           grep -q "flutter_bootstrap.js?v=$sha" index.html
+          sed -i "s/__SHA__/$sha/" index.html
+          ! grep -q "__SHA__" index.html
           echo "::notice::caché fijada con $sha"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
