@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/captura.dart';
+import '../widgets/estado.dart';
+import '../widgets/grupo.dart';
+import '../widgets/iconos.dart';
+import '../widgets/iniciales.dart';
+
+/// Argumentos de la ruta /miembro.
+class ArgumentosMiembro {
+  const ArgumentosMiembro({required this.sanId, required this.miembro});
+
+  final String sanId;
+  final Miembro miembro;
+}
+
+/// Historial de cuotas de una persona en un san.
+class PantallaMiembro extends StatelessWidget {
+  const PantallaMiembro({super.key, this.sanId = 'oficina', this.miembro = Gente.junior});
+
+  final String sanId;
+  final Miembro miembro;
+
+  Widget _cifra(BuildContext context, String valor, String etiqueta) {
+    final ThemeData t = Theme.of(context);
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(valor, style: t.textTheme.titleLarge!.copyWith(fontSize: 24)),
+          const SizedBox(height: 2),
+          Text(
+            etiqueta,
+            style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Referencia de muestra, siempre la misma para la misma cuota.
+  String _referencia(int i) => '88${(412093 + i * 7919 + miembro.nombre.length * 131) % 1000000}'
+      .padRight(8, '0')
+      .substring(0, 8);
+
+  Widget _fila(BuildContext context, San san, CuotaHistorial q, int i) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final bool soyYo = miembro == Gente.yokasta;
+    final String fecha = fechaConDia(q.fecha);
+    Widget? pie;
+    String? subtitulo;
+    switch (q.estado) {
+      case EstadoCuota.confirmado:
+        final Turno recibe = san.turnos.firstWhere((Turno u) => u.fecha == q.fecha);
+        pie = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    q.confirmo == 'tú'
+                        ? 'Confirmaste tú · ${q.confirmadoEn}'
+                        : 'Confirmó ${q.confirmo} · ${q.confirmadoEn}',
+                    style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+            if (q.conCaptura)
+              TextButton(
+                onPressed: () => mostrarCaptura(
+                  context,
+                  monto: san.cuota,
+                  cuentaDestino: recibe.miembro.cuenta.enmascarada,
+                  referencia: _referencia(i),
+                  cuando: q.confirmadoEn ?? '',
+                ),
+                child: const Text('Ver captura'),
+              ),
+          ],
+        );
+        break;
+      case EstadoCuota.propia:
+        subtitulo = soyYo ? 'Tu turno: cuenta como pagada' : 'Su turno: cuenta como pagada';
+        break;
+      case EstadoCuota.atrasado:
+        subtitulo = 'Debe esta cuota';
+        break;
+      case EstadoCuota.noLlego:
+        subtitulo = 'Marcaron que el pago no llegó';
+        break;
+      case EstadoCuota.porConfirmar:
+        subtitulo = 'Envió la captura; falta que la confirmen';
+        break;
+      case EstadoCuota.pendiente:
+        subtitulo = 'Vence el ${q.fecha}';
+        break;
+    }
+    return Fila(
+      titulo: fecha,
+      subtitulo: subtitulo,
+      pie: pie,
+      fin: q.estado == EstadoCuota.propia
+          ? EstadoTexto.cuota(q.estado, texto: soyYo ? 'Tu turno' : 'Su turno')
+          : EstadoTexto.cuota(q.estado,
+              texto: q.estado == EstadoCuota.confirmado && q.conAtraso
+                  ? 'Con atraso'
+                  : null),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = sanPorId(sanId);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Historial'),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/sanes'),
+              ),
+      ),
+      body: ListenableBuilder(
+        listenable: estado,
+        builder: (BuildContext context, Widget? _) {
+          final List<Turno> turnos = estado.turnosDe(san);
+          final Turno turno = turnos.firstWhere(
+            (Turno u) => u.miembro == miembro,
+            orElse: () => turnos.first,
+          );
+          final List<CuotaHistorial> filas = estado.historialDe(san, miembro);
+          final int total = filas.length;
+          final int confirmadas = filas.where((CuotaHistorial q) => q.confirmada).length;
+          final int aTiempo =
+              filas.where((CuotaHistorial q) => q.confirmada && !q.conAtraso).length;
+          final int conAtraso = filas.where((CuotaHistorial q) => q.conAtraso).length;
+          final CuentaCobro cuenta = miembro == Gente.yokasta ? estado.cuenta : miembro.cuenta;
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: <Widget>[
+                    Iniciales(miembro.iniciales, tam: 56),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Semantics(
+                            header: true,
+                            child: Text(miembro.nombre, style: t.textTheme.titleLarge),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Turno ${turno.numero} · recibe el ${turno.fecha}',
+                            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                          ),
+                          Text(
+                            'Cobra en ${cuenta.banco} ${cuenta.enmascarada}',
+                            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                child: Text(san.nombre,
+                    style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _cifra(context, '$confirmadas de $total', 'cuotas confirmadas'),
+                    _cifra(context, '$aTiempo', 'a tiempo'),
+                    _cifra(context, '$conAtraso', 'con atraso'),
+                  ],
+                ),
+              ),
+              Grupo(
+                titulo: 'Cuotas',
+                hijos: <Widget>[
+                  for (int i = 0; i < filas.length; i++) _fila(context, san, filas[i], i),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  'Lo confirmado queda en la libreta y no se borra.',
+                  style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

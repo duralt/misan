@@ -19,6 +19,52 @@ class PantallaInicio extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        ListenableBuilder(
+          listenable: estado,
+          builder: (BuildContext context, Widget? _) {
+            final int sinLeer = estado.sinLeer;
+            return Semantics(
+              label: sinLeer == 0
+                  ? 'Notificaciones'
+                  : (sinLeer == 1
+                      ? 'Notificaciones, 1 sin leer'
+                      : 'Notificaciones, $sinLeer sin leer'),
+              button: true,
+              excludeSemantics: true,
+              child: Tooltip(
+                message: 'Notificaciones',
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pushNamed('/notificaciones'),
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        const IconoMS(IconoMiSan.campana, tam: 24, color: Paleta.blanco),
+                        if (sinLeer > 0)
+                          Positioned(
+                            top: 10,
+                            right: 11,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: Paleta.coral,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Paleta.larimar, width: 2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
         IconButton(
           icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
           tooltip: 'Nuevo san',
@@ -102,7 +148,7 @@ class PantallaInicio extends StatelessWidget {
         filas.add(Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuota),
           titulo: 'Pagar tu cuota de ${rd(familiar.cuota)}',
-          subtitulo: 'San familiar · a $quien · vence el viernes 5 dic',
+          subtitulo: 'San familiar · a $quien · vence el ${fechaConDia(familiar.fechaCuota)}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/pagar'),
         ));
@@ -111,7 +157,7 @@ class PantallaInicio extends StatelessWidget {
         filas.add(Fila(
           inicio: const CuadritoIcono(IconoMiSan.candado),
           titulo: 'Esperando que $quien confirme tu pago',
-          subtitulo: 'San familiar · cuota del vie 5 dic',
+          subtitulo: 'San familiar · cuota del ${fechaConDia(familiar.fechaCuota)}',
           fin: TextButton(
             onPressed: estado.simularConfirmacionFamiliar,
             child: const Text('Simular confirmación'),
@@ -185,7 +231,7 @@ class PantallaInicio extends StatelessWidget {
         children: <Widget>[
           BandaPestana(
             titulo: 'Mis sanes',
-            subtitulo: 'Miércoles 3 de diciembre · la quincena cierra el 15',
+            subtitulo: 'Jueves 3 de diciembre · la quincena cierra el 15',
             acciones: <Widget>[_acciones(context)],
           ),
           Expanded(
@@ -234,13 +280,17 @@ class PantallaInicio extends StatelessWidget {
                       titulo: 'Actividad',
                       sangria: 72,
                       hijos: <Widget>[
-                        if (pago != PagoFamiliar.pendiente)
+                        if (pago == PagoFamiliar.confirmado)
                           _actividad(
                             IconoMiSan.verificado,
                             '$quien confirmó tu cuota',
-                            pago == PagoFamiliar.enviado
-                                ? 'San familiar · aparece cuando ella confirme'
-                                : 'San familiar · hoy, 10:20 a. m.',
+                            'San familiar · hoy, 10:20 a. m.',
+                          )
+                        else if (pago == PagoFamiliar.enviado)
+                          _actividad(
+                            IconoMiSan.comprobante,
+                            'Enviaste tu cuota a $quien · falta que confirme',
+                            'San familiar · hoy, 10:02 a. m.',
                           ),
                         _actividad(IconoMiSan.comprobante, 'Wanda E. te envió la cuota del 15 dic',
                             'San de la oficina · hoy, 9:40 a. m.'),

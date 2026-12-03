@@ -18,6 +18,11 @@ enum IconoMiSan {
   persona,
   ayuda,
   verificado,
+  campana,
+  huella,
+  invitacion,
+  documento,
+  telefono,
 }
 
 class IconoMS extends StatelessWidget {
@@ -245,6 +250,96 @@ class _PintorIcono extends CustomPainter {
           ..lineTo(11, 14)
           ..lineTo(15, 10);
         canvas.drawPath(cot, trazo);
+        break;
+      case IconoMiSan.campana:
+        final Path cuerpo = Path()
+          ..moveTo(6, 16)
+          ..lineTo(6, 11)
+          ..arcToPoint(const Offset(18, 11), radius: const Radius.circular(6), clockwise: true)
+          ..lineTo(18, 16)
+          ..lineTo(19.5, 18)
+          ..lineTo(4.5, 18)
+          ..close();
+        canvas.drawPath(cuerpo, trazo);
+        final Path lengua = Path()
+          ..moveTo(10, 20.5)
+          ..arcToPoint(const Offset(14, 20.5), radius: const Radius.circular(2), clockwise: false);
+        canvas.drawPath(lengua, trazo);
+        linea(12, 3.5, 12, 5);
+        break;
+      case IconoMiSan.huella:
+        // Tres cúpulas de crestas, cada una con sus dos patas.
+        void cresta(double r, double cy, double pataIzq, double pataDer) {
+          canvas.drawArc(
+            Rect.fromCircle(center: Offset(12, cy), radius: r),
+            math.pi,
+            math.pi,
+            false,
+            trazo,
+          );
+          linea(12 - r, cy, 12 - r, cy + pataIzq);
+          linea(12 + r, cy, 12 + r, cy + pataDer);
+        }
+        cresta(8, 11, 3, 1.5);
+        cresta(5, 12, 5.5, 3.5);
+        cresta(2, 13, 6, 3);
+        break;
+      case IconoMiSan.invitacion:
+        // El sobre se recorta donde va el enlace, sin depender del fondo.
+        final Path sobreFuera = Path.combine(
+          PathOperation.difference,
+          Path()..addRect(const Rect.fromLTWH(-2, -2, 28, 28)),
+          Path()..addOval(Rect.fromCircle(center: const Offset(18, 17), radius: 5.2)),
+        );
+        canvas.save();
+        canvas.clipPath(sobreFuera);
+        canvas.drawRRect(caja(3, 5, 21, 18, 2), trazo);
+        final Path solapa = Path()
+          ..moveTo(3.5, 6.5)
+          ..lineTo(12, 12.5)
+          ..lineTo(20.5, 6.5);
+        canvas.drawPath(solapa, trazo);
+        canvas.restore();
+        canvas.save();
+        canvas.translate(18, 17);
+        canvas.rotate(-math.pi / 4);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: const Offset(-2, 0), width: 5.2, height: 3.2),
+            const Radius.circular(1.6),
+          ),
+          trazo,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: const Offset(2, 0), width: 5.2, height: 3.2),
+            const Radius.circular(1.6),
+          ),
+          trazo,
+        );
+        canvas.restore();
+        break;
+      case IconoMiSan.documento:
+        final Path hoja = Path()
+          ..moveTo(6, 3)
+          ..lineTo(14, 3)
+          ..lineTo(19, 8)
+          ..lineTo(19, 21)
+          ..lineTo(6, 21)
+          ..close();
+        canvas.drawPath(hoja, trazo);
+        final Path esquina = Path()
+          ..moveTo(14, 3)
+          ..lineTo(14, 8)
+          ..lineTo(19, 8);
+        canvas.drawPath(esquina, trazo);
+        linea(9, 13, 16, 13);
+        linea(9, 17, 16, 17);
+        break;
+      case IconoMiSan.telefono:
+        canvas.drawRRect(caja(7, 2.5, 17, 21.5, 2.5), trazo);
+        linea(10.5, 5.5, 13.5, 5.5);
+        linea(11, 18.5, 13, 18.5);
         break;
     }
     canvas.restore();

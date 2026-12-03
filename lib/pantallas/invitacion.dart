@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/grupo.dart';
+import '../widgets/iniciales.dart';
+
+/// La tarjeta «Fulanito te invitó…» con «¿Estás de acuerdo?». Es la misma desde la
+/// bandeja (/invitacion), desde el enlace (/u/<código>) y desde /unirme.
+class TarjetaInvitacion extends StatefulWidget {
+  const TarjetaInvitacion({super.key, required this.san});
+
+  final SanNuevo san;
+
+  @override
+  State<TarjetaInvitacion> createState() => _EstadoTarjetaInvitacion();
+}
+
+class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
+  bool _pidio = false;
+
+  SanNuevo get _san => widget.san;
+
+  void _entrar() {
+    final NavigatorState nav = Navigator.of(context);
+    nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    nav.pushNamed('/san/primas');
+    avisar(context, 'Ya estás en ${_san.nombre}. ${_san.dentro + 1} de ${_san.participantes} dentro.');
+  }
+
+  void _si() {
+    if (!estado.sesion) {
+      estado.registro.entrandoA = _san;
+      Navigator.of(context).pushNamed('/registro/telefono');
+      return;
+    }
+    if (!_san.entranSolos) {
+      setState(() => _pidio = true);
+      return;
+    }
+    _entrar();
+  }
+
+  Future<void> _no() async {
+    final String quien = _san.organiza.corto;
+    final bool? seguro = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text('¿No quieres entrar a ${_san.nombre}?'),
+        content: Text('Le avisamos a $quien que no entras.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('No entrar'),
+          ),
+        ],
+      ),
+    );
+    if (seguro != true || !mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    avisar(context, 'Le avisamos a $quien');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final SanNuevo san = _san;
+    final Miembro org = san.organiza;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Iniciales(org.iniciales, tam: 56),
+              const SizedBox(height: 12),
+              Semantics(
+                header: true,
+                child: Text(
+                  '${org.corto} te invitó a formar parte de «${san.nombre}»',
+                  style: t.textTheme.titleLarge,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Grupo(
+          hijos: <Widget>[
+            Fila(titulo: 'Cuota ${rd(san.cuota)}'),
+            Fila(titulo: san.frecuenciaLinea),
+            Fila(titulo: '${san.participantes} participantes, ${san.dentro} ya dentro'),
+            Fila(titulo: 'Cada turno recibe ${rd(san.entrega)}'),
+            Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
+            for (final String linea in san.lineasExtras) Fila(titulo: linea),
+            Fila(titulo: 'El orden ${san.ordenTexto.substring(0, 1).toLowerCase()}${san.ordenTexto.substring(1)}'),
+            Fila(
+              titulo: san.gracia == 0
+                  ? 'Sin días de gracia'
+                  : '${san.gracia} ${san.gracia == 1 ? 'día' : 'días'} de gracia',
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(san.compromiso, style: t.textTheme.bodyLarge),
+        ),
+        if (!_pidio) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: Semantics(
+              header: true,
+              child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: FilledButton(onPressed: _si, child: const Text('Sí, entro')),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: TextButton(onPressed: _no, child: const Text('No, gracias')),
+          ),
+          if (estado.sesion)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: TextButton(
+                onPressed: () {
+                  estado.registro.entrandoA = san;
+                  Navigator.of(context).pushNamed('/registro/telefono');
+                },
+                child: const Text('Todavía no tengo cuenta'),
+              ),
+            ),
+        ] else
+          Grupo(
+            hijos: <Widget>[
+              Fila(
+                titulo: 'Aceptaste. ${org.corto} tiene que aprobarte.',
+                subtitulo: '${san.nombre} · ${fechaCorta(hoyMaqueta)}',
+              ),
+            ],
+          ),
+        if (_pidio)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              'Te avisamos cuando ${org.corto} te apruebe.',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Pantalla de la invitación: se abre desde la bandeja o desde el enlace.
+class PantallaInvitacion extends StatelessWidget {
+  const PantallaInvitacion({super.key, this.codigo});
+
+  /// Código del enlace (/u/K7M2QX9P). Uno que empieza con «APRO» es de un san con aprobación.
+  final String? codigo;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool aprueba = (codigo ?? '').toUpperCase().startsWith('APRO');
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Invitación'),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/'),
+              ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          TarjetaInvitacion(san: aprueba ? sanPrimasConAprobacion : sanPrimas),
+        ],
+      ),
+    );
+  }
+}
+
+/// El san al que entraste, mientras faltan participantes.
+class PantallaSanPrimas extends StatelessWidget {
+  const PantallaSanPrimas({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final SanNuevo san = sanPrimas;
+    final List<Miembro> dentro = <Miembro>[
+      Gente.ana,
+      Gente.ramon,
+      Gente.massiel,
+      Gente.pedro,
+      Gente.wanda,
+      Gente.yokasta,
+    ];
+    final int faltan = san.participantes - dentro.length;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(san.nombre),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/sanes'),
+              ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              '${san.cuotaTexto} · ${san.participantes} participantes',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Faltan $faltan para sortear el orden. Cuando estén todos, MiSan te manda tu número y tu fecha.',
+              style: t.textTheme.bodyLarge,
+            ),
+          ),
+          Grupo(
+            titulo: 'Dentro · ${dentro.length} de ${san.participantes}',
+            hijos: <Widget>[
+              for (int i = 0; i < dentro.length; i++)
+                Fila(
+                  inicio: Iniciales(dentro[i].iniciales),
+                  titulo: dentro[i].nombre,
+                  marca: dentro[i] == Gente.yokasta ? 'Tú' : null,
+                  subtitulo: dentro[i] == san.organiza ? 'Organiza' : null,
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              'Primer pago ${san.primerPagoTexto}',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,630 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/formatos.dart';
+import '../widgets/iconos.dart';
+import '../widgets/registro.dart';
+import '../widgets/teclado.dart';
+
+// ---------- Paso 2: teléfono ----------
+
+class PantallaRegistroTelefono extends StatefulWidget {
+  const PantallaRegistroTelefono({super.key});
+
+  @override
+  State<PantallaRegistroTelefono> createState() => _EstadoRegistroTelefono();
+}
+
+class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
+  late final TextEditingController _telefono;
+  String _canal = 'SMS';
+
+  @override
+  void initState() {
+    super.initState();
+    _telefono = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _telefono.dispose();
+    super.dispose();
+  }
+
+  String get _digitos => _telefono.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  /// Con 3 dígitos o más ya se sabe si el prefijo no es dominicano.
+  bool get _prefijoMalo =>
+      _digitos.length >= 3 &&
+      !const <String>['809', '829', '849'].contains(_digitos.substring(0, 3));
+
+  bool get _valido => _digitos.length == 10 && !_prefijoMalo;
+
+  void _enviar() {
+    estado.ponerTelefono(_digitos);
+    estado.registro.canalCodigo = _canal;
+    Navigator.of(context).pushNamed('/registro/codigo');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    return PasoRegistro(
+      paso: 2,
+      titulo: 'Tu número de celular',
+      detalle: 'Te mandamos un código para confirmar que el número es tuyo.',
+      boton: 'Enviarme el código',
+      alBoton: _valido ? _enviar : null,
+      hijos: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Container(
+              height: 56,
+              width: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.outline),
+              ),
+              child: Text('+1', style: t.textTheme.bodyLarge),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _telefono,
+                keyboardType: TextInputType.phone,
+                autofillHints: const <String>[AutofillHints.telephoneNumberNational],
+                inputFormatters: <TextInputFormatter>[FormatoTelefono()],
+                decoration: campoRegistro('Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
+                onChanged: (String _) => setState(() {}),
+              ),
+            ),
+          ],
+        ),
+        if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),
+        const SizedBox(height: 24),
+        Text('Recibir el código por:',
+            style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const <ButtonSegment<String>>[
+            ButtonSegment<String>(value: 'SMS', label: Text('SMS')),
+            ButtonSegment<String>(value: 'WhatsApp', label: Text('WhatsApp')),
+          ],
+          selected: <String>{_canal},
+          showSelectedIcon: false,
+          onSelectionChanged: (Set<String> s) => setState(() => _canal = s.first),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- Paso 3: código ----------
+
+class PantallaRegistroCodigo extends StatefulWidget {
+  const PantallaRegistroCodigo({super.key});
+
+  @override
+  State<PantallaRegistroCodigo> createState() => _EstadoRegistroCodigo();
+}
+
+class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
+  static const int _espera = 45;
+
+  late final TextEditingController _codigo;
+  final FocusNode _foco = FocusNode();
+  Timer? _reloj;
+  int _segundos = _espera;
+  int _intentos = 3;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _codigo = TextEditingController();
+    _foco.addListener(_alCambiarFoco);
+    _arrancarReloj();
+  }
+
+  void _alCambiarFoco() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    _foco.removeListener(_alCambiarFoco);
+    _codigo.dispose();
+    _foco.dispose();
+    super.dispose();
+  }
+
+  void _arrancarReloj() {
+    _reloj?.cancel();
+    _segundos = _espera;
+    _reloj = Timer.periodic(const Duration(seconds: 1), (Timer t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => _segundos--);
+      if (_segundos <= 0) t.cancel();
+    });
+  }
+
+  void _reenviar() {
+    setState(() {
+      _error = null;
+      _intentos = 3;
+      _codigo.clear();
+    });
+    _arrancarReloj();
+    avisar(context, 'Te mandamos otro código');
+  }
+
+  void _verificar() {
+    if (_codigo.text == '000000') {
+      setState(() {
+        _intentos--;
+        _codigo.clear();
+        _error = _intentos > 0
+            ? 'Ese código no es correcto. Te ${_intentos == 1 ? 'queda 1 intento' : 'quedan $_intentos intentos'}.'
+            : 'Ese código no es correcto. Pide otro código para seguir.';
+      });
+      return;
+    }
+    Navigator.of(context).pushNamed('/registro/datos');
+  }
+
+  Widget _caja(int i) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final String texto = _codigo.text;
+    final bool lleno = i < texto.length;
+    final bool activa = _foco.hasFocus && i == texto.length.clamp(0, 5);
+    return Container(
+      width: 48,
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: _error != null ? Paleta.atrasado : (activa ? c.primary : c.outline),
+          width: activa || _error != null ? 2 : 1,
+        ),
+      ),
+      child: Text(
+        lleno ? texto[i] : '',
+        style: t.textTheme.titleLarge!.copyWith(fontSize: 24),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final bool sinIntentos = _intentos <= 0;
+    return PasoRegistro(
+      paso: 3,
+      titulo: 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
+      detalle: 'Lo mandamos por ${estado.registro.canalCodigo}.',
+      boton: 'Verificar código',
+      alBoton: _codigo.text.length == 6 && !sinIntentos ? _verificar : null,
+      hijos: <Widget>[
+        Semantics(
+          label: 'Código de 6 dígitos',
+          textField: true,
+          child: SizedBox(
+            height: 56,
+            child: Stack(
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[for (int i = 0; i < 6; i++) _caja(i)],
+                  ),
+                ),
+                // Un solo campo oculto recibe lo que se escribe (y el autocompletado del SMS).
+                Positioned.fill(
+                  child: TextField(
+                    controller: _codigo,
+                    focusNode: _foco,
+                    autofocus: true,
+                    maxLength: 6,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const <String>[AutofillHints.oneTimeCode],
+                    enableInteractiveSelection: false,
+                    showCursor: false,
+                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                    style: const TextStyle(color: Color(0x00000000), fontSize: 1),
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                    ),
+                    onChanged: (String _) => setState(() => _error = null),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_error != null) ErrorConIcono(_error!),
+        const SizedBox(height: 24),
+        if (_segundos > 0)
+          Text(
+            'Reenviar código en $_segundos s',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: _reenviar, child: const Text('Reenviar código')),
+          ),
+        if (sinIntentos && _segundos > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: _reenviar, child: const Text('Reenviar código')),
+          ),
+      ],
+    );
+  }
+}
+
+// ---------- Paso 4: datos ----------
+
+const List<String> _paises = <String>[
+  'Haití',
+  'Venezuela',
+  'Colombia',
+  'Estados Unidos',
+  'España',
+  'Otro',
+];
+
+class PantallaRegistroDatos extends StatefulWidget {
+  const PantallaRegistroDatos({super.key});
+
+  @override
+  State<PantallaRegistroDatos> createState() => _EstadoRegistroDatos();
+}
+
+class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
+  late final TextEditingController _nombre;
+  late final TextEditingController _cedula;
+  late final TextEditingController _pasaporte;
+  late final TextEditingController _correo;
+  TipoDocumento _tipo = TipoDocumento.cedula;
+  String? _pais;
+
+  @override
+  void initState() {
+    super.initState();
+    _nombre = TextEditingController();
+    _cedula = TextEditingController();
+    _pasaporte = TextEditingController();
+    _correo = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _cedula.dispose();
+    _pasaporte.dispose();
+    _correo.dispose();
+    super.dispose();
+  }
+
+  String get _digitosCedula => _cedula.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  /// El error de la cédula aparece cuando ya escribieron los 11 dígitos.
+  bool get _cedulaMala => _digitosCedula.length == 11 && !cedulaValida(_digitosCedula);
+
+  bool get _pasaporteBueno => RegExp(r'^[A-Z0-9]{6,9}$').hasMatch(_pasaporte.text.trim());
+
+  bool get _correoMalo {
+    final String d = _correo.text.trim();
+    return d.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(d);
+  }
+
+  bool get _listo {
+    if (_nombre.text.trim().length < 3) return false;
+    if (_correoMalo) return false;
+    if (_tipo == TipoDocumento.cedula) return cedulaValida(_digitosCedula);
+    return _pasaporteBueno && _pais != null;
+  }
+
+  void _seguir() {
+    final DatosRegistro r = estado.registro;
+    r.nombre = _nombre.text.trim();
+    r.tipoDocumento = _tipo;
+    r.documento =
+        _tipo == TipoDocumento.cedula ? _digitosCedula : _pasaporte.text.trim().toUpperCase();
+    r.paisPasaporte = _tipo == TipoDocumento.pasaporte ? _pais : null;
+    r.correo = _correo.text.trim();
+    Navigator.of(context).pushNamed('/registro/cuenta');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final bool esCedula = _tipo == TipoDocumento.cedula;
+    return PasoRegistro(
+      paso: 4,
+      titulo: 'Tus datos',
+      boton: 'Seguir',
+      alBoton: _listo ? _seguir : null,
+      hijos: <Widget>[
+        TextField(
+          controller: _nombre,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const <String>[AutofillHints.name],
+          decoration: campo('Nombre completo'),
+          onChanged: (String _) => setState(() {}),
+        ),
+        const SizedBox(height: 16),
+        SegmentedButton<TipoDocumento>(
+          segments: const <ButtonSegment<TipoDocumento>>[
+            ButtonSegment<TipoDocumento>(value: TipoDocumento.cedula, label: Text('Cédula')),
+            ButtonSegment<TipoDocumento>(
+                value: TipoDocumento.pasaporte, label: Text('Pasaporte')),
+          ],
+          selected: <TipoDocumento>{_tipo},
+          showSelectedIcon: false,
+          onSelectionChanged: (Set<TipoDocumento> s) => setState(() => _tipo = s.first),
+        ),
+        const SizedBox(height: 16),
+        if (esCedula) ...<Widget>[
+          TextField(
+            controller: _cedula,
+            keyboardType: TextInputType.number,
+            inputFormatters: <TextInputFormatter>[FormatoCedula()],
+            decoration: campoRegistro('Cédula', error: _cedulaMala, ayuda: '000-0000000-0'),
+            onChanged: (String _) => setState(() {}),
+          ),
+          if (_cedulaMala) const ErrorConIcono('Revisa la cédula: el último dígito no cuadra.'),
+        ] else ...<Widget>[
+          TextField(
+            controller: _pasaporte,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+              FormatoMayusculas(),
+              LengthLimitingTextInputFormatter(9),
+            ],
+            decoration: campo('Número de pasaporte'),
+            onChanged: (String _) => setState(() {}),
+          ),
+          const SizedBox(height: 4),
+          Text('De 6 a 9 letras o números.',
+              style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _pais,
+            isExpanded: true,
+            decoration: campo('País del pasaporte'),
+            items: <DropdownMenuItem<String>>[
+              for (final String p in _paises) DropdownMenuItem<String>(value: p, child: Text(p)),
+            ],
+            onChanged: (String? v) => setState(() => _pais = v),
+          ),
+        ],
+        const SizedBox(height: 16),
+        TextField(
+          controller: _correo,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const <String>[AutofillHints.email],
+          decoration: campoRegistro('Correo (opcional)', error: _correoMalo),
+          onChanged: (String _) => setState(() {}),
+        ),
+        if (_correoMalo) const ErrorConIcono('Escribe un correo válido o déjalo vacío.'),
+        const SizedBox(height: 16),
+        Text(
+          'La cédula se usa para que los demás sepan que eres tú. No la mostramos completa.',
+          style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- Paso 6: términos ----------
+
+class PantallaRegistroTerminos extends StatefulWidget {
+  const PantallaRegistroTerminos({super.key});
+
+  @override
+  State<PantallaRegistroTerminos> createState() => _EstadoRegistroTerminos();
+}
+
+class _EstadoRegistroTerminos extends State<PantallaRegistroTerminos> {
+  static const List<String> _puntos = <String>[
+    'MiSan no recibe, guarda ni mueve dinero. Los pagos son transferencias entre ustedes.',
+    'Lo que se acuerda en el san lo cumplen el organizador y los participantes.',
+    'MiSan no garantiza que alguien pague: muestra quién pagó y quién no.',
+    'Un pago confirmado queda en la libreta y no se borra.',
+    'Tus datos se usan solo para el san. Puedes pedir verlos, corregirlos o borrarlos.',
+  ];
+
+  bool _terminos = false;
+  bool _datos = false;
+
+  Widget _casilla(String texto, bool valor, ValueChanged<bool> alCambiar) {
+    return CheckboxListTile(
+      value: valor,
+      onChanged: (bool? v) => alCambiar(v ?? false),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: EdgeInsets.zero,
+      title: Text(texto, style: Theme.of(context).textTheme.bodyLarge),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return PasoRegistro(
+      paso: 6,
+      titulo: 'Antes de empezar',
+      boton: 'Aceptar y seguir',
+      alBoton: _terminos && _datos
+          ? () => Navigator.of(context).pushNamed('/registro/seguridad')
+          : null,
+      hijos: <Widget>[
+        for (final String p in _puntos)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.only(top: 2, right: 12),
+                  child: IconoMS(IconoMiSan.verificado, tam: 20),
+                ),
+                Expanded(child: Text(p, style: t.textTheme.bodyLarge)),
+              ],
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed('/terminos'),
+            icon: const IconoMS(IconoMiSan.documento, tam: 20),
+            label: const Text('Leer términos y privacidad completos'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _casilla('Leí y acepto los Términos y la Política de privacidad', _terminos,
+            (bool v) => setState(() => _terminos = v)),
+        _casilla('Autorizo a MiSan a guardar mi cédula, teléfono y cuenta para operar el san',
+            _datos, (bool v) => setState(() => _datos = v)),
+      ],
+    );
+  }
+}
+
+// ---------- Cierre: PIN y huella ----------
+
+class PantallaRegistroSeguridad extends StatefulWidget {
+  const PantallaRegistroSeguridad({super.key});
+
+  @override
+  State<PantallaRegistroSeguridad> createState() => _EstadoRegistroSeguridad();
+}
+
+class _EstadoRegistroSeguridad extends State<PantallaRegistroSeguridad> {
+  /// 0 = crear el PIN, 1 = repetirlo, 2 = listo.
+  int _fase = 0;
+  String _pin = '';
+  String _primero = '';
+  String? _error;
+  bool _biometria = true;
+
+  void _digito(String d) {
+    if (_fase > 1 || _pin.length >= 6) return;
+    setState(() {
+      _error = null;
+      _pin += d;
+    });
+    if (_pin.length < 6) return;
+    if (_fase == 0) {
+      _primero = _pin;
+      setState(() {
+        _fase = 1;
+        _pin = '';
+      });
+    } else if (_pin == _primero) {
+      setState(() => _fase = 2);
+    } else {
+      setState(() {
+        _fase = 0;
+        _pin = '';
+        _primero = '';
+        _error = 'Los PIN no coinciden. Vuelve a crearlo.';
+      });
+    }
+  }
+
+  void _borrar() {
+    if (_pin.isEmpty || _fase > 1) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  void _listo() {
+    estado.abrirSesion();
+    final SanNuevo? san = estado.registro.entrandoA;
+    estado.registro.entrandoA = null;
+    final NavigatorState nav = Navigator.of(context);
+    nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    if (san == null) {
+      avisar(context, 'Tu cuenta está lista');
+      return;
+    }
+    // Venía de una invitación: queda dentro del san.
+    nav.pushNamed('/san/primas');
+    avisar(context, 'Ya estás en ${san.nombre}. ${san.dentro + 1} de ${san.participantes} dentro.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final String titulo = _fase == 0
+        ? 'Crea tu PIN de 6 dígitos'
+        : (_fase == 1 ? 'Repítelo' : 'Tu PIN está listo');
+    return PasoRegistro(
+      paso: pasosRegistro,
+      etiqueta: 'Último paso',
+      titulo: titulo,
+      detalle: _fase == 2
+          ? null
+          : 'Lo usarás para abrir MiSan. No se lo des a nadie.',
+      boton: 'Listo',
+      alBoton: _fase == 2 ? _listo : null,
+      hijos: <Widget>[
+        if (_fase < 2) ...<Widget>[
+          Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
+          if (_error != null) ErrorConIcono(_error!),
+          const SizedBox(height: 16),
+          Center(
+            child: TecladoPin(alDigito: _digito, alBorrar: _borrar, color: c.onSurface),
+          ),
+        ] else
+          Container(
+            decoration: BoxDecoration(
+              color: c.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: MergeSemantics(
+              child: Row(
+                children: <Widget>[
+                  const IconoMS(IconoMiSan.huella, tam: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Abrir con huella o rostro', style: t.textTheme.bodyLarge),
+                  ),
+                  Switch(
+                    value: _biometria,
+                    onChanged: (bool v) => setState(() => _biometria = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

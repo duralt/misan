@@ -5,13 +5,23 @@ import 'package:flutter/services.dart';
 
 import 'datos.dart';
 import 'pantallas/avisos.dart';
+import 'pantallas/bienvenida.dart';
+import 'pantallas/bloqueo.dart';
 import 'pantallas/cuenta.dart';
+import 'pantallas/estado_cuenta.dart';
+import 'pantallas/invitacion.dart';
+import 'pantallas/invitar.dart';
+import 'pantallas/miembro.dart';
+import 'pantallas/notificaciones.dart';
 import 'pantallas/nuevo.dart';
 import 'pantallas/orden.dart';
 import 'pantallas/pagar.dart';
 import 'pantallas/principal.dart';
 import 'pantallas/recordatorios.dart';
+import 'pantallas/registro.dart';
 import 'pantallas/san.dart';
+import 'pantallas/terminos.dart';
+import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
 import 'tema.dart';
 
@@ -30,7 +40,10 @@ void main() {
 }
 
 class MisanApp extends StatelessWidget {
-  const MisanApp({super.key});
+  const MisanApp({super.key, this.rutaInicial});
+
+  /// Ruta con la que abre la app (las pruebas la usan; en la web viene del navegador).
+  final String? rutaInicial;
 
   static String _normalizar(String? nombre) {
     String ruta = '/';
@@ -90,6 +103,69 @@ class MisanApp extends StatelessWidget {
       case '/avisos':
         pantalla = const PantallaAvisos();
         break;
+      case '/bienvenida':
+        pantalla = const PantallaBienvenida();
+        break;
+      case '/registro':
+      case '/registro/telefono':
+        pantalla = const PantallaRegistroTelefono();
+        break;
+      case '/registro/codigo':
+        pantalla = const PantallaRegistroCodigo();
+        break;
+      case '/registro/datos':
+        pantalla = const PantallaRegistroDatos();
+        break;
+      case '/registro/cuenta':
+        pantalla = const PantallaCuenta(registro: true);
+        break;
+      case '/registro/terminos':
+        pantalla = const PantallaRegistroTerminos();
+        break;
+      case '/registro/seguridad':
+        pantalla = const PantallaRegistroSeguridad();
+        break;
+      case '/bloqueo':
+        pantalla = PantallaBloqueo(entrando: settings.arguments == 'entrar');
+        break;
+      case '/unirme':
+        pantalla = const PantallaUnirme();
+        break;
+      case '/miembro':
+        {
+          final Object? args = settings.arguments;
+          pantalla = args is ArgumentosMiembro
+              ? PantallaMiembro(sanId: args.sanId, miembro: args.miembro)
+              : const PantallaMiembro();
+        }
+        break;
+      case '/notificaciones':
+        pantalla = const PantallaNotificaciones();
+        break;
+      case '/estado':
+        {
+          final Object? args = settings.arguments;
+          pantalla = args is ArgumentosEstado
+              ? PantallaEstadoCuenta(sanId: args.sanId, miembro: args.miembro)
+              : const PantallaEstadoCuenta();
+        }
+        break;
+      case '/terminos':
+        pantalla = const PantallaTerminos();
+        break;
+      case '/invitar':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaInvitar(san: args is SanNuevo ? args : null);
+        }
+        break;
+      case '/invitacion':
+      case '/u':
+        pantalla = const PantallaInvitacion();
+        break;
+      case '/san/primas':
+        pantalla = const PantallaSanPrimas();
+        break;
       case '/orden':
         {
           final Object? args = settings.arguments;
@@ -99,8 +175,13 @@ class MisanApp extends StatelessWidget {
         }
         break;
       default:
-        pantalla = const PantallaPrincipal();
-        nombre = '/';
+        if (ruta.startsWith('/u/')) {
+          // El enlace de invitación: /u/K7M2QX9P.
+          pantalla = PantallaInvitacion(codigo: ruta.substring(3));
+        } else {
+          pantalla = const PantallaPrincipal();
+          nombre = '/';
+        }
     }
     return MaterialPageRoute<void>(
       settings: RouteSettings(name: nombre),
@@ -119,7 +200,7 @@ class MisanApp extends StatelessWidget {
       navigatorObservers: <NavigatorObserver>[ObservadorAvisos()],
       onGenerateRoute: _generar,
       onGenerateInitialRoutes: (String inicial) =>
-          <Route<dynamic>>[_generar(RouteSettings(name: inicial))],
+          <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
       onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/'),
         builder: (BuildContext context) => const PantallaPrincipal(),

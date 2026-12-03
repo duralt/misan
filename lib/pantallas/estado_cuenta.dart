@@ -1,0 +1,283 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/barra.dart';
+import '../widgets/iconos.dart';
+
+/// Argumentos de la ruta /estado.
+class ArgumentosEstado {
+  const ArgumentosEstado({required this.sanId, this.miembro});
+
+  final String sanId;
+
+  /// Si es nulo, el estado de cuenta es el tuyo.
+  final Miembro? miembro;
+}
+
+/// Vista previa del estado de cuenta en PDF: una hoja A4 de 595×842 puntos.
+class PantallaEstadoCuenta extends StatelessWidget {
+  const PantallaEstadoCuenta({super.key, this.sanId = 'oficina', this.miembro});
+
+  final String sanId;
+  final Miembro? miembro;
+
+  void _generar(BuildContext context) =>
+      avisar(context, 'En la app real aquí se genera el PDF');
+
+  @override
+  Widget build(BuildContext context) {
+    final San san = sanPorId(sanId);
+    final Miembro quien = miembro ?? Gente.yokasta;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Estado de cuenta'),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/perfil'),
+              ),
+      ),
+      body: ListenableBuilder(
+        listenable: estado,
+        builder: (BuildContext context, Widget? _) {
+          return InteractiveViewer(
+            minScale: 1,
+            maxScale: 5,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: FittedBox(child: _HojaA4(san: san, miembro: quien)),
+              ),
+            ),
+          );
+        },
+      ),
+      bottomNavigationBar: BarraInferior(
+        hijos: <Widget>[
+          Expanded(
+            child: FilledButton(
+              onPressed: () => _generar(context),
+              child: const Text('Compartir PDF', textAlign: TextAlign.center),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => _generar(context),
+              child: const Text('Descargar', textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// La hoja: 595×842 puntos, papel blanco con raya fina. Las letras van en puntos de la hoja.
+class _HojaA4 extends StatelessWidget {
+  const _HojaA4({required this.san, required this.miembro});
+
+  final San san;
+  final Miembro miembro;
+
+  static const double _ancho = 595;
+  static const double _alto = 842;
+
+  TextStyle _e(double tam, {FontWeight peso = FontWeight.w400, Color color = Paleta.tinta}) {
+    return TextStyle(
+      fontFamily: familiaLetra,
+      fontSize: tam,
+      fontWeight: peso,
+      color: color,
+      height: 1.3,
+    );
+  }
+
+  Widget _dato(String etiqueta, String valor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(width: 110, child: Text(etiqueta, style: _e(13, color: Paleta.tintaSuave))),
+          Expanded(child: Text(valor, style: _e(14, peso: FontWeight.w500))),
+        ],
+      ),
+    );
+  }
+
+  Widget _celda(double ancho, String texto, {TextStyle? estilo, TextAlign alinear = TextAlign.left}) {
+    return SizedBox(
+      width: ancho,
+      child: Text(texto, textAlign: alinear, style: estilo ?? _e(13)),
+    );
+  }
+
+  String _estadoTexto(CuotaHistorial q) {
+    final bool yo = miembro == Gente.yokasta;
+    switch (q.estado) {
+      case EstadoCuota.confirmado:
+        return q.conAtraso ? 'Confirmada, con atraso' : 'Confirmada';
+      case EstadoCuota.propia:
+        return yo ? 'Tu turno' : 'Su turno';
+      case EstadoCuota.porConfirmar:
+        return 'Por confirmar';
+      case EstadoCuota.pendiente:
+        return 'Pendiente';
+      case EstadoCuota.atrasado:
+        return 'Atrasada';
+      case EstadoCuota.noLlego:
+        return 'No llegó';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<CuotaHistorial> filas = estado.historialDe(san, miembro).reversed.toList();
+    final CuentaCobro cuenta = miembro == Gente.yokasta ? estado.cuenta : miembro.cuenta;
+    final bool oficinaSan = san.id == 'oficina';
+    final String periodo = oficinaSan
+        ? '15 jul – 3 dic 2026'
+        : '${san.turnos.first.fecha} – 3 dic 2026';
+    int pagado = 0;
+    int pendiente = 0;
+    for (final CuotaHistorial q in filas) {
+      if (q.estado == EstadoCuota.confirmado) pagado += san.cuota;
+      if (q.estado != EstadoCuota.confirmado && q.estado != EstadoCuota.propia) {
+        pendiente += san.cuota;
+      }
+    }
+    const double wFecha = 92;
+    const double wCuota = 50;
+    const double wMonto = 85;
+    const double wEstado = 128;
+    const double wConfirmo = 144;
+    final TextStyle cab = _e(12, peso: FontWeight.w600, color: Paleta.tintaSuave);
+
+    return Container(
+      width: _ancho,
+      height: _alto,
+      padding: const EdgeInsets.fromLTRB(40, 44, 40, 36),
+      decoration: BoxDecoration(
+        color: Paleta.blanco,
+        border: Border.all(color: Paleta.raya),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const IconoMS(IconoMiSan.libreta, tam: 30, color: Paleta.larimar),
+              const SizedBox(width: 10),
+              Text('MiSan · Estado de cuenta', style: _e(24, peso: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('Generado el ${fechaCorta(hoyMaqueta)} 2026', style: _e(13, color: Paleta.tintaSuave)),
+          const SizedBox(height: 18),
+          const Divider(color: Paleta.tinta, height: 1, thickness: 1.5),
+          const SizedBox(height: 16),
+          _dato('San', san.nombre),
+          _dato('Participante', miembro.nombre),
+          _dato('Documento', cuenta.documentoEnmascarado),
+          _dato('Período', periodo),
+          const SizedBox(height: 14),
+          Container(
+            color: Paleta.papelMedio,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Row(
+              children: <Widget>[
+                _celda(wFecha, 'Fecha', estilo: cab),
+                _celda(wCuota, 'Cuota', estilo: cab),
+                _celda(wMonto, 'Monto', estilo: cab),
+                _celda(wEstado, 'Estado', estilo: cab),
+                _celda(wConfirmo, 'Confirmó', estilo: cab),
+              ],
+            ),
+          ),
+          for (int i = 0; i < filas.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: Paleta.raya)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _celda(wFecha, fechaConDia(filas[i].fecha)),
+                  _celda(wCuota, '${i + 1}'),
+                  _celda(wMonto,
+                      filas[i].estado == EstadoCuota.propia ? '—' : rd(san.cuota)),
+                  _celda(wEstado, _estadoTexto(filas[i])),
+                  SizedBox(
+                    width: wConfirmo,
+                    child: filas[i].confirmo == null
+                        ? Text('—', style: _e(13, color: Paleta.tintaSuave))
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                filas[i].confirmo == 'tú'
+                                    ? Gente.yokasta.corto
+                                    : filas[i].confirmo!,
+                                style: _e(13),
+                              ),
+                              Text(
+                                filas[i].confirmadoEn ?? '',
+                                style: _e(12, color: Paleta.tintaSuave),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 260,
+              child: Column(
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: Text('Pagado', style: _e(14, color: Paleta.tintaSuave))),
+                      Text(rd(pagado), style: _e(15, peso: FontWeight.w600)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: Text('Pendiente', style: _e(14, color: Paleta.tintaSuave))),
+                      Text(rd(pendiente), style: _e(15, peso: FontWeight.w600)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          Row(
+            children: <Widget>[
+              const IconoMS(IconoMiSan.verificado, tam: 22, color: Paleta.larimar),
+              const SizedBox(width: 8),
+              Text('Código de verificación MS-7Q2K-9F4A',
+                  style: _e(14, peso: FontWeight.w600)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(color: Paleta.raya, height: 1),
+          const SizedBox(height: 10),
+          Text(
+            'Cada pago confirmado lleva quién y cuándo lo confirmó. Esta libreta no se borra.',
+            style: _e(12, color: Paleta.tintaSuave),
+          ),
+          Text('Página 1 de 1', style: _e(12, color: Paleta.tintaSuave)),
+        ],
+      ),
+    );
+  }
+}

@@ -4,7 +4,7 @@ world: libreta-de-quincena
 palette: larimar-hondo
 mode: operate
 platform: adaptive
-version: 0.3
+version: 0.4
 replaces: "Cristal nativo" (DISENO_v2.md, retirado el 3 dic 2026); verde libreta de la v0.2
 ---
 
@@ -48,7 +48,7 @@ MiSan tiene su propio juego de íconos, dibujado para este proyecto y que no se 
 
 - **Trazo:** línea de 1.75 sobre una rejilla de 24, extremos y uniones redondeados, sin rellenos (salvo un punto de acento cuando el ícono lo pide).
 - **Cuadrito:** 40 dp, radio 10, fondo larimar claro `#D7E6EE`, ícono de 22 dp en larimar hondo `#17506B`. En la banda o sobre fondo oscuro, el ícono va en blanco sin cuadrito.
-- **Juego inicial:** ronda (seis puestos en círculo), cuota (billete con RD), libreta (libro con dos rayas), cambio de turno (dos flechas que se cruzan en vertical), recordatorio (campana con punto), cuenta de cobro (libreta con la esquina de una tarjeta), comprobante (recibo con cotejo), sorteo (bolsa atada con papelitos), candado, persona, ayuda (círculo con signo de interrogación), escudo de verificación.
+- **Juego inicial:** ronda (seis puestos en círculo), cuota (billete con RD), libreta (libro con dos rayas), cambio de turno (dos flechas que se cruzan en vertical), recordatorio (campana con punto), campana sola, huella, invitación (sobre con enlace), documento (hoja con esquina doblada), teléfono, cuenta de cobro (libreta con la esquina de una tarjeta), comprobante (recibo con cotejo), sorteo (bolsa atada con papelitos), candado, persona, ayuda (círculo con signo de interrogación), escudo de verificación.
 - Los íconos del sistema (atrás, flecha de fila, más, menú de tres puntos y los de la barra de navegación) siguen siendo los de Material, en su variante *rounded*.
 
 ## Forma y espacio
@@ -73,7 +73,7 @@ Aparece en Inicio para cada san, en la pestaña Sanes y arriba de la pestaña Tu
 
 ## La libreta no se borra
 
-Un pago confirmado queda **bloqueado**: muestra un candado pequeño y la hora de confirmación, y ya no se puede editar. Si hay que corregir, se agrega un registro nuevo. «Deshacer» existe solo durante los 5 segundos del aviso.
+Un pago confirmado queda **bloqueado**: muestra un candado pequeño y la hora de confirmación, y ya no se puede editar. Si hay que corregir, se agrega un registro nuevo. «Deshacer» existe solo durante los 8 segundos del aviso.
 
 ## Movimiento
 
@@ -81,7 +81,17 @@ Un solo momento con intención: al abrir una pantalla, los puestos de la ronda s
 
 ## Voz
 
-Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto («Recordar a los 3 con WhatsApp», no «Recordar»). Nada de signos de exclamación de más ni de notas internas en pantalla. Los errores dicen qué pasó y qué hacer. Los datos de cuenta se muestran enmascarados («•••• 4417») salvo a quien tiene que pagarle a esa persona en su turno.
+Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto («Recordar a los 3», no «Recordar»). Nada de signos de exclamación de más ni de notas internas en pantalla. Los errores dicen qué pasó y qué hacer. Los datos de cuenta se muestran enmascarados («•••• 4417») salvo a quien tiene que pagarle a esa persona en su turno.
+
+## Piezas de la 0.4
+
+- **Bienvenida:** el único momento de marca a pantalla completa. Fondo larimar hondo, la ronda en asientos claros (1 y 2 llenos, 3 coral, el resto con borde) que se llenan de izquierda a derecha, «MiSan» en 44/700 y botón principal blanco.
+- **Registro y creación de san:** barra fina de tramos (6 en el registro, 3 al crear un san) con «Paso n de N» arriba, título de 20, y el botón principal de ancho completo abajo, apagado hasta que el paso esté bien. Si la persona viene de una invitación, una franja larimar claro dice «Entrando a {san}».
+- **Cajas del código:** seis cajas de 48×56, radio 10, sobre un solo campo oculto (`oneTimeCode`). La caja activa lleva borde de 2 en larimar; con error, borde de 2 en rojo y el mensaje con ícono debajo.
+- **Teclado del PIN:** 3×4, teclas de 72 dp sin círculos, cifras de 28 sp tabulares. Abajo a la izquierda la huella (si aplica) y a la derecha borrar. Seis puntos de 14 dp arriba. Lo comparten la pantalla de bloqueo y el cierre del registro. Si el PIN es incorrecto, el teclado tiembla 300 ms y el mensaje lleva ícono.
+- **Hoja del estado de cuenta:** una hoja A4 dibujada a 595×842 puntos, papel blanco con raya fina, dentro de un `FittedBox` y un `InteractiveViewer` (se acerca pellizcando). Tabla de fecha, cuota, monto, estado y quién confirmó; totales; código de verificación y pie. Sin sombra.
+- **Bandeja de avisos:** grupos Hoy, Esta semana y Antes. Cada aviso lleva su cuadrito de ícono, texto de una o dos líneas, la hora debajo y un punto coral si no se ha leído. La campana de Inicio lleva un punto coral mientras haya avisos sin leer.
+- **Invitar:** los asientos de la ronda se llenan con iniciales; los vacíos llevan borde punteado. El código va grande, en cifras tabulares. La tarjeta de invitación es una libreta de datos seguida del compromiso y de «¿Estás de acuerdo?» con «Sí, entro» (principal) y «No, gracias» (texto).
 
 ## Plataformas
 

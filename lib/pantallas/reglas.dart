@@ -16,7 +16,7 @@ Future<void> mostrarReglas(BuildContext context, San san) {
 
 String _gracia(San san) {
   if (san.gracia == 0) {
-    return 'Sin días de gracia: si alguien no paga el viernes, queda atrasado.';
+    return 'Sin días de gracia: si alguien no paga el sábado, queda atrasado.';
   }
   return 'Hay ${san.gracia} días de gracia: si alguien no paga para el 17, queda atrasado. '
       'Para la cuota del 30, para el 2.';
@@ -34,7 +34,7 @@ class _HojaReglas extends StatelessWidget {
     final List<String> reglas = <String>[
       quincenal
           ? 'Cada quincena, el 15 y el 30, cada miembro aporta ${rd(san.cuota)}.'
-          : 'Cada viernes, cada miembro aporta ${rd(san.cuota)}.',
+          : 'Cada sábado, cada miembro aporta ${rd(san.cuota)}.',
       'En cada fecha, el turno que toca recibe ${rd(san.entrega)}.',
       'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si la administradora lo aprueba.',
       'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',

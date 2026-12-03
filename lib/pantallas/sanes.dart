@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../widgets/banda.dart';
+import '../tema.dart';
 import '../widgets/grupo.dart';
+import '../widgets/iconos.dart';
 import '../widgets/ronda.dart';
 
 class PantallaSanes extends StatelessWidget {
@@ -54,10 +56,21 @@ class PantallaSanes extends StatelessWidget {
                 _grupoSan(context, familiar),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Crear un san'),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Nuevo san'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+                        icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: Paleta.larimar),
+                        label: const Text('Unirme con un código'),
+                      ),
+                    ],
                   ),
                 ),
               ],

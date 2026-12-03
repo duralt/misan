@@ -124,7 +124,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                 ),
               ),
               Grupo(
-                titulo: 'Cuota del vie ${familiar.fechaCuota}',
+                titulo: 'Cuota del ${fechaConDia(familiar.fechaCuota)}',
                 hijos: <Widget>[
                   Fila(titulo: 'Monto', fin: MontoRD(familiar.cuota, tam: 20)),
                 ],
@@ -135,10 +135,13 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                   if (!captura)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: OutlinedButton.icon(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
                         onPressed: _agregarCaptura,
                         icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.primary),
-                        label: const Text('Agregar captura de la transferencia'),
+                        label: const Text('Subir captura'),
+                      ),
                       ),
                     )
                   else

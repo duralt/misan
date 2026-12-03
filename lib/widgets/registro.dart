@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import 'barra.dart';
+
+/// Pasos de la barra de progreso del registro.
+const int pasosRegistro = 6;
+
+/// Barra fina de 6 tramos, «Paso n de 6» y el título del paso.
+class CabezaRegistro extends StatelessWidget {
+  const CabezaRegistro({
+    super.key,
+    required this.paso,
+    required this.titulo,
+    this.etiqueta,
+    this.detalle,
+    this.total = pasosRegistro,
+  });
+
+  /// Tramos de la barra.
+  final int total;
+
+  /// De 1 a total: cuántos tramos van llenos.
+  final int paso;
+  final String titulo;
+
+  /// Texto bajo la barra; por omisión «Paso n de 6».
+  final String? etiqueta;
+  final String? detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final String texto = etiqueta ?? 'Paso $paso de $total';
+    final SanNuevo? entrando = estado.registro.entrandoA;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (entrando != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Entrando a ${entrando.nombre}',
+              style: t.textTheme.bodyMedium!.copyWith(
+                color: c.onPrimaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        Semantics(
+          label: texto,
+          child: ExcludeSemantics(
+            child: Row(
+              children: <Widget>[
+                for (int i = 1; i <= total; i++)
+                  Expanded(
+                    child: Container(
+                      height: 4,
+                      margin: EdgeInsets.only(right: i == total ? 0 : 4),
+                      decoration: BoxDecoration(
+                        color: i <= paso ? c.primary : c.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(texto, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+        const SizedBox(height: 16),
+        Semantics(header: true, child: Text(titulo, style: t.textTheme.titleLarge)),
+        if (detalle != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(detalle!, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+        ],
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// Pantalla de un paso del registro: fondo papel, cabeza con progreso,
+/// y botón principal de ancho completo abajo (apagado hasta que el paso esté bien).
+class PasoRegistro extends StatelessWidget {
+  const PasoRegistro({
+    super.key,
+    required this.paso,
+    required this.titulo,
+    required this.hijos,
+    required this.boton,
+    required this.alBoton,
+    this.etiqueta,
+    this.detalle,
+  });
+
+  final int paso;
+  final String titulo;
+  final List<Widget> hijos;
+  final String boton;
+
+  /// Nulo apaga el botón.
+  final VoidCallback? alBoton;
+  final String? etiqueta;
+  final String? detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/bienvenida'),
+              ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          CabezaRegistro(paso: paso, titulo: titulo, etiqueta: etiqueta, detalle: detalle),
+          ...hijos,
+        ],
+      ),
+      bottomNavigationBar: BarraInferior(
+        hijos: <Widget>[
+          Expanded(
+            child: FilledButton(onPressed: alBoton, child: Text(boton, textAlign: TextAlign.center)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mensaje de error con ícono (un error nunca va solo en color).
+class ErrorConIcono extends StatelessWidget {
+  const ErrorConIcono(this.texto, {super.key, this.color = Paleta.atrasado});
+
+  final String texto;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(Icons.error_outline_rounded, size: 18, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                texto,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium!
+                    .copyWith(color: color, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Como [campo], pero con el contorno en rojo cuando [error] es verdadero
+/// (el texto del error va aparte, con [ErrorConIcono]).
+InputDecoration campoRegistro(String etiqueta, {bool error = false, String? ayuda}) {
+  final InputDecoration base = campo(etiqueta);
+  if (!error) return base.copyWith(hintText: ayuda);
+  OutlineInputBorder borde(double grosor) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Paleta.atrasado, width: grosor),
+      );
+  return base.copyWith(
+    hintText: ayuda,
+    enabledBorder: borde(1),
+    focusedBorder: borde(2),
+  );
+}

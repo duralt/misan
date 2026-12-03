@@ -16,3 +16,21 @@ flutter pub get
 flutter build web --base-href /misan/
 flutter build apk
 ```
+
+## Rutas de la maqueta (0.4)
+
+Inicio y pestañas: `/`, `/sanes`, `/pagos`, `/perfil`.
+Sanes: `/san/oficina`, `/san/familiar`, `/san/primas`, `/cuotas`, `/cambio`, `/orden`, `/miembro`, `/estado`.
+Pagos: `/validar`, `/pagar`, `/cuenta`, `/recordatorios`, `/avisos`, `/notificaciones`.
+Crear e invitar: `/nuevo` (3 pasos), `/invitar`, `/invitacion`, `/unirme`, `/u/K7M2QX9P` (el enlace; un código que empieza con `APRO` es de un san donde se aprueba a cada persona).
+Registro: `/bienvenida`, `/registro/telefono`, `/registro/codigo`, `/registro/datos`, `/registro/cuenta`, `/registro/terminos`, `/registro/seguridad`.
+Seguridad y textos: `/bloqueo`, `/terminos`.
+
+En la maqueta cualquier código de 6 dígitos y cualquier PIN de 6 dígitos pasan, salvo `000000`.
+
+## Pruebas
+
+```
+flutter test
+flutter test --platform chrome test/sorteo_test.dart
+```

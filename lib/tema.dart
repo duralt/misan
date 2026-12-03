@@ -250,13 +250,13 @@ void avisar(BuildContext context, String texto, {String? accion, VoidCallback? a
   m.hideCurrentSnackBar();
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> ctl = m.showSnackBar(SnackBar(
     content: Text(texto),
-    duration: Duration(seconds: accion != null ? 5 : 3),
+    duration: Duration(seconds: accion != null ? 8 : 3),
     action: accion == null
         ? null
         : SnackBarAction(label: accion, onPressed: alTocar ?? () {}),
   ));
   _avisoActual = ctl;
-  Timer(Duration(seconds: accion != null ? 5 : 3), () {
+  Timer(Duration(seconds: accion != null ? 8 : 3), () {
     if (identical(_avisoActual, ctl)) {
       _avisoActual = null;
       if (m.mounted) m.hideCurrentSnackBar();

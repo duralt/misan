@@ -7,7 +7,6 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/iniciales.dart';
-import '../widgets/monto.dart';
 
 /// Quien recibe confirma cada pago: «Me llegó» o «No me llegó».
 class PantallaValidar extends StatefulWidget {
@@ -53,6 +52,11 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     );
   }
 
+  void _pedirOtra(Miembro m) {
+    estado.pedirOtraCaptura(m);
+    avisar(context, 'Le avisamos a ${m.corto}');
+  }
+
   Future<void> _noLlego(Miembro m) async {
     final bool? si = await showDialog<bool>(
       context: context,
@@ -81,68 +85,12 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     final String cuando = c.detalle.toLowerCase().startsWith('envió ')
         ? c.detalle.substring(6)
         : c.detalle;
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) {
-        final ThemeData t = Theme.of(ctx);
-        final ColorScheme cs = t.colorScheme;
-        Widget dato(String etiqueta, String valor) => Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Text(etiqueta,
-                        style: t.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                  ),
-                  Text(valor, style: t.textTheme.bodyMedium),
-                ],
-              ),
-            );
-        return Dialog(
-          backgroundColor: cs.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    IconoMS(IconoMiSan.verificado, tam: 22, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text('Transferencia realizada', style: t.textTheme.titleMedium)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: <Widget>[
-                    MontoRD(oficina.cuota, tam: 28),
-                    Text('.00', style: t.textTheme.titleLarge),
-                  ],
-                ),
-                dato('Cuenta destino', estado.cuenta.enmascarada),
-                dato('Referencia', referencia),
-                dato('Fecha y hora', cuando),
-                const SizedBox(height: 12),
-                Text('Captura de ejemplo',
-                    style: t.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Cerrar'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    mostrarCaptura(
+      context,
+      monto: oficina.cuota,
+      cuentaDestino: estado.cuenta.enmascarada,
+      referencia: referencia,
+      cuando: cuando,
     );
   }
 
@@ -194,11 +142,49 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       );
     }
     if (c.estado == EstadoCuota.noLlego) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: EstadoTexto.cuota(EstadoCuota.noLlego),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const EstadoTexto.cuota(EstadoCuota.noLlego),
+            const SizedBox(height: 8),
+            Text(
+              'Marcaste que no llegó. Si aparece en tu banco, confírmalo aquí.',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                OutlinedButton(
+                  onPressed: () => _pedirOtra(m),
+                  child: const Text('Pedir otra captura'),
+                ),
+                FilledButton(
+                  onPressed: () => _confirmar(m),
+                  child: const Text('Sí me llegó'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    if (c.estado == EstadoCuota.pendiente) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const EstadoTexto.cuota(EstadoCuota.pendiente),
+            const SizedBox(height: 8),
+            Text(
+              c.detalle,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
       );
     }
@@ -296,7 +282,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Revisa en tu banco que llegó cada transferencia a tu cuenta ${cuenta.banco} ${cuenta.enmascarada}. Lo que confirmes queda anotado y no se puede borrar. Al confirmar, le avisamos a quien pagó y a la administradora.',
+                  'Revisa en tu banco que llegó cada transferencia a tu cuenta ${cuenta.banco} ${cuenta.enmascarada}. Tienes unos segundos para deshacer; después queda en la libreta y no se borra. Al confirmar, le avisamos a quien pagó y a la administradora.',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'dart:convert' show utf8;
 import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
@@ -8,13 +9,369 @@ enum EstadoTurno { recibio, proximo, futuro }
 
 enum EstadoCuota { confirmado, porConfirmar, pendiente, atrasado, noLlego, propia }
 
-enum OrdenSan { sorteo, papelitos }
+enum OrdenSan { sorteo, papelitos, acuerdo }
 
 enum PagoFamiliar { pendiente, enviado, confirmado }
 
 enum TipoDocumento { cedula, pasaporte }
 
 enum EstadoCambio { pendiente, aprobado, rechazado }
+
+const List<String> _diasSemana = <String>['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const List<String> _mesesCortos = <String>[
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
+
+/// Hoy en la maqueta: jueves 3 de diciembre de 2026.
+final DateTime hoyMaqueta = DateTime(2026, 12, 3);
+
+/// DateTime(2026, 12, 5) -> «sáb 5 dic».
+String fechaCorta(DateTime d) =>
+    '${_diasSemana[d.weekday % 7]} ${d.day} ${_mesesCortos[d.month - 1]}';
+
+/// «5 dic» -> DateTime. De julio a diciembre es 2026; de enero a junio, 2027.
+DateTime fechaDe(String corta) {
+  final List<String> partes = corta.trim().split(' ');
+  final int dia = int.parse(partes[0]);
+  final int mes = _mesesCortos.indexOf(partes[1]) + 1;
+  return DateTime(mes >= 7 ? 2026 : 2027, mes, dia);
+}
+
+/// «5 dic» -> «sáb 5 dic».
+String fechaConDia(String corta) => fechaCorta(fechaDe(corta));
+
+enum Frecuencia { quincenal, semanal, mensual }
+
+const List<String> _diasLargos = <String>[
+  'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo',
+];
+
+/// Lunes a viernes ya terminan en «s» en plural.
+bool _terminaEnS(int dia) => dia >= 1 && dia <= 5;
+
+/// Nombre del día de la semana (1 = lunes ... 7 = domingo): «sábado».
+String nombreDiaSemana(int dia) => _diasLargos[(dia - 1) % 7];
+
+const List<String> _mesesLargos = <String>[
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+  'octubre', 'noviembre', 'diciembre',
+];
+
+/// Un pago extra: un día más de pago en un mes (por ejemplo, diciembre con la regalía).
+/// Cada extra es una cuota más del mismo monto y un turno más.
+class PagoExtra {
+  const PagoExtra({required this.mes, required this.dia, this.nombre = ''});
+
+  /// 1 a 12.
+  final int mes;
+
+  /// 1 a 31 (si el mes no tiene ese día, se paga el último día del mes).
+  final int dia;
+
+  /// Opcional: «Regalía», «Bono», «Doble sueldo».
+  final String nombre;
+}
+
+/// Días de pago de un san. Quincenal: dos días del mes (por defecto 15 y 30).
+/// Semanal: un día de la semana (1 = lunes ... 7 = domingo). Mensual: un día del mes.
+class Calendario {
+  const Calendario(this.frecuencia, this.dias, {this.extras = const <PagoExtra>[]});
+
+  final Frecuencia frecuencia;
+  final List<int> dias;
+
+  /// Meses con pagos extra (se repiten cada año que dure el san).
+  final List<PagoExtra> extras;
+
+  /// «12 y 27», «los sábados», «el día 30».
+  String get descripcion {
+    switch (frecuencia) {
+      case Frecuencia.quincenal:
+        final List<int> d = List<int>.of(dias)..sort();
+        return d.join(' y ');
+      case Frecuencia.semanal:
+        return 'los ${nombreDiaSemana(dias.first)}${_terminaEnS(dias.first) ? '' : 's'}';
+      case Frecuencia.mensual:
+        return 'el día ${dias.first}';
+    }
+  }
+
+  /// «quincenal (12 y 27)».
+  String get frecuenciaTexto {
+    final String f = frecuencia == Frecuencia.quincenal
+        ? 'quincenal'
+        : (frecuencia == Frecuencia.semanal ? 'semanal' : 'mensual');
+    return '$f ($descripcion)';
+  }
+}
+
+/// Las próximas [cuantas] fechas de pago desde [desde] (incluido). Si el mes no tiene
+/// ese día, se paga el último día del mes.
+List<DateTime> fechasDePago(Calendario c, DateTime desde, int cuantas) {
+  final List<DateTime> normales = _fechasNormales(c, desde, cuantas);
+  if (c.extras.isEmpty || normales.isEmpty) return normales;
+  final DateTime ini = DateTime(desde.year, desde.month, desde.day);
+  final DateTime fin = normales.last;
+  final List<DateTime> todas = List<DateTime>.of(normales);
+  for (int y = ini.year; y <= fin.year; y++) {
+    for (final PagoExtra e in c.extras) {
+      final int ultimo = DateTime(y, e.mes + 1, 0).day;
+      final DateTime f = DateTime(y, e.mes, e.dia > ultimo ? ultimo : e.dia);
+      if (f.isBefore(ini) || f.isAfter(fin) || todas.contains(f)) continue;
+      todas.add(f);
+    }
+  }
+  todas.sort((DateTime a, DateTime b) => a.compareTo(b));
+  return todas.take(cuantas).toList();
+}
+
+/// Si [d] es un pago extra del calendario: «extra · Regalía» (o solo «extra»).
+String? etiquetaExtra(Calendario c, DateTime d) {
+  if (c.frecuencia == Frecuencia.semanal) {
+    for (final PagoExtra e in c.extras) {
+      if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
+        return e.nombre.isEmpty ? 'extra' : 'extra · ${e.nombre}';
+      }
+    }
+    return null;
+  }
+  // Si coincide con un pago normal, no es extra.
+  for (final int n in c.dias) {
+    if (d.day == _diaReal(d.year, d.month, n)) return null;
+  }
+  for (final PagoExtra e in c.extras) {
+    if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
+      return e.nombre.isEmpty ? 'extra' : 'extra · ${e.nombre}';
+    }
+  }
+  return null;
+}
+
+int _diaReal(int anio, int mes, int dia) {
+  final int ultimo = DateTime(anio, mes + 1, 0).day;
+  return dia > ultimo ? ultimo : dia;
+}
+
+/// Error de validación del calendario, o nulo si está bien.
+/// Un extra no puede caer en un día que ya es de pago.
+String? validarCalendario(Calendario c) {
+  final Set<int> vistos = <int>{};
+  for (final PagoExtra e in c.extras) {
+    // Se compara en un año que no es bisiesto; el 29 de febrero no importa aquí.
+    final int dia = _diaReal(2027, e.mes, e.dia);
+    if (c.frecuencia != Frecuencia.semanal) {
+      for (final int n in c.dias) {
+        if (_diaReal(2027, e.mes, n) == dia) return 'Ese día ya es de pago';
+      }
+    }
+    if (!vistos.add(e.mes * 100 + dia)) return 'Ese día ya es de pago';
+  }
+  return null;
+}
+
+List<DateTime> _fechasNormales(Calendario c, DateTime desde, int cuantas) {
+  final DateTime ini = DateTime(desde.year, desde.month, desde.day);
+  final List<DateTime> r = <DateTime>[];
+  if (cuantas <= 0 || c.dias.isEmpty) return r;
+  if (c.frecuencia == Frecuencia.semanal) {
+    DateTime d = ini;
+    while (d.weekday != c.dias.first) {
+      d = DateTime(d.year, d.month, d.day + 1);
+    }
+    while (r.length < cuantas) {
+      r.add(d);
+      d = DateTime(d.year, d.month, d.day + 7);
+    }
+    return r;
+  }
+  final List<int> dias = List<int>.of(c.dias)..sort();
+  int y = ini.year;
+  int m = ini.month;
+  while (r.length < cuantas) {
+    final int ultimo = DateTime(y, m + 1, 0).day;
+    DateTime? previo;
+    for (final int d in dias) {
+      final DateTime f = DateTime(y, m, d > ultimo ? ultimo : d);
+      if (previo != null && f == previo) continue;
+      previo = f;
+      if (!f.isBefore(ini) && r.length < cuantas) r.add(f);
+    }
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return r;
+}
+
+/// «5 meses», «3 meses y medio», «10 semanas».
+String duracionDe(Frecuencia f, int participantes) {
+  switch (f) {
+    case Frecuencia.quincenal:
+      final int k = participantes ~/ 2;
+      if (participantes.isEven) return '$k meses';
+      return k == 1 ? '1 mes y medio' : '$k meses y medio';
+    case Frecuencia.semanal:
+      return '$participantes semanas';
+    case Frecuencia.mensual:
+      return '$participantes meses';
+  }
+}
+
+/// Un san que todavía se está armando: la gente entra con un código o un enlace.
+class SanNuevo {
+  const SanNuevo({
+    required this.nombre,
+    required this.cuota,
+    required this.participantes,
+    required this.calendario,
+    required this.primerPago,
+    required this.organiza,
+    this.orden = OrdenSan.sorteo,
+    this.entranSolos = true,
+    this.gracia = 2,
+    this.dentro = 1,
+    this.codigo = 'K7M2-QX9P',
+  });
+
+  final String nombre;
+  final int cuota;
+  final int participantes;
+  final Calendario calendario;
+  final DateTime primerPago;
+  final Miembro organiza;
+  final OrdenSan orden;
+
+  /// Verdadero: entran con el enlace sin que nadie los apruebe.
+  final bool entranSolos;
+  final int gracia;
+
+  /// Cuántos ya están dentro (contando a quien organiza).
+  final int dentro;
+  final String codigo;
+
+  int get entrega => cuota * participantes;
+
+  List<DateTime> get fechas => fechasDePago(calendario, primerPago, participantes);
+
+  String get enlace => 'misan.do/u/${codigo.replaceAll('-', '')}';
+
+  String get duracion => duracionDe(calendario.frecuencia, participantes);
+
+  /// «mié 27 feb 2027»: cuando termina el san.
+  String get terminaTexto {
+    final DateTime f = fechas.last;
+    return '${fechaCorta(f)} ${f.year}';
+  }
+
+  /// «mar 12 ene 2027».
+  String get primerPagoTexto => '${fechaCorta(primerPago)} ${primerPago.year}';
+
+  String get ordenTexto {
+    switch (orden) {
+      case OrdenSan.sorteo:
+        return 'Se sortea cuando estén todos';
+      case OrdenSan.papelitos:
+        return 'Se saca con papelitos, en persona';
+      case OrdenSan.acuerdo:
+        return 'Lo acuerdan entre todos';
+    }
+  }
+
+  /// «Quincenal, los 12 y 27».
+  String get frecuenciaLinea {
+    switch (calendario.frecuencia) {
+      case Frecuencia.quincenal:
+        return 'Quincenal, los ${calendario.descripcion}';
+      case Frecuencia.semanal:
+        return 'Semanal, ${calendario.descripcion}';
+      case Frecuencia.mensual:
+        return 'Mensual, ${calendario.descripcion}';
+    }
+  }
+
+  /// «En diciembre hay 2 pagos extra: 5 (Regalía) y 18 (Bono)», una línea por mes.
+  List<String> get lineasExtras {
+    final List<String> lineas = <String>[];
+    final List<int> meses = calendario.extras.map((PagoExtra e) => e.mes).toSet().toList()..sort();
+    for (final int m in meses) {
+      final List<PagoExtra> deMes = calendario.extras.where((PagoExtra e) => e.mes == m).toList()
+        ..sort((PagoExtra a, PagoExtra b) => a.dia.compareTo(b.dia));
+      final List<String> items = <String>[
+        for (final PagoExtra e in deMes) e.nombre.isEmpty ? '${e.dia}' : '${e.dia} (${e.nombre})',
+      ];
+      final String lista = items.length == 1
+          ? items.first
+          : '${items.sublist(0, items.length - 1).join(', ')} y ${items.last}';
+      lineas.add(
+          'En ${_mesesLargos[m - 1]} hay ${deMes.length} ${deMes.length == 1 ? 'pago extra' : 'pagos extra'}: $lista');
+    }
+    return lineas;
+  }
+
+  /// «5 dic» de la primera fecha y «27 feb» de la última.
+  String _sinDia(DateTime d) => fechaCorta(d).substring(4);
+
+  /// «Al entrar te comprometes a pagar RD$1,500 cada 12 y 27 durante 4 meses.»
+  /// Con pagos extra cuenta todas las cuotas: «... 8 cuotas de RD$1,500 entre el 5 dic y el 27 feb.»
+  String get compromiso {
+    if (calendario.extras.isNotEmpty) {
+      final List<DateTime> f = fechas;
+      return 'Al entrar te comprometes a pagar $participantes cuotas de ${rd(cuota)} '
+          'entre el ${_sinDia(f.first)} y el ${_sinDia(f.last)}.';
+    }
+    final String cada;
+    switch (calendario.frecuencia) {
+      case Frecuencia.quincenal:
+        cada = 'cada ${calendario.descripcion}';
+        break;
+      case Frecuencia.semanal:
+        cada = 'cada ${nombreDiaSemana(calendario.dias.first)}';
+        break;
+      case Frecuencia.mensual:
+        cada = 'el día ${calendario.dias.first} de cada mes';
+        break;
+    }
+    return 'Al entrar te comprometes a pagar ${rd(cuota)} $cada durante $duracion.';
+  }
+
+  /// «RD$1,500 quincenal (12 y 27)».
+  String get cuotaTexto => '${rd(cuota)} ${calendario.frecuenciaTexto}';
+}
+
+/// San de muestra al que te invitan (organiza Ana Lucía F.; 5 ya dentro).
+final SanNuevo sanPrimas = SanNuevo(
+  nombre: 'San de las primas',
+  cuota: 1500,
+  participantes: 8,
+  calendario: const Calendario(Frecuencia.quincenal, <int>[12, 27]),
+  primerPago: DateTime(2027, 1, 12),
+  organiza: Gente.ana,
+  dentro: 5,
+);
+
+/// El mismo san, pero quien organiza aprueba a cada persona.
+final SanNuevo sanPrimasConAprobacion = SanNuevo(
+  nombre: 'San de las primas',
+  cuota: 1500,
+  participantes: 8,
+  calendario: const Calendario(Frecuencia.quincenal, <int>[12, 27]),
+  primerPago: DateTime(2027, 1, 12),
+  organiza: Gente.ana,
+  entranSolos: false,
+  dentro: 5,
+);
+
+/// El san de muestra de «Invita a tu gente»: lo organizas tú y solo estás tú.
+final SanNuevo sanPrimasTuyo = SanNuevo(
+  nombre: 'San de las primas',
+  cuota: 1500,
+  participantes: 8,
+  calendario: const Calendario(Frecuencia.quincenal, <int>[12, 27]),
+  primerPago: DateTime(2027, 1, 12),
+  organiza: Gente.yokasta,
+);
 
 /// 20000 -> «20,000».
 String miles(int valor) {
@@ -208,10 +565,10 @@ class San {
     return '${rd(cuota)} $frecuencia · $numeros números · $g';
   }
 
-  /// «Próximo: tú recibes el 15 dic» o «Próximo: Carolina M. recibe el vie 5 dic».
+  /// «Próximo: tú recibes el 15 dic» o «Próximo: Carolina M. recibe el sáb 5 dic».
   String get proximoTexto {
     final Turno t = turnoProximo;
-    final String f = frecuencia == 'semanal' ? 'el vie ${t.fecha}' : 'el ${t.fecha}';
+    final String f = frecuencia == 'semanal' ? 'el ${fechaConDia(t.fecha)}' : 'el ${t.fecha}';
     return proximo == tuNumero
         ? 'Próximo: tú recibes $f'
         : 'Próximo: ${t.miembro.corto} recibe $f';
@@ -226,6 +583,12 @@ class San {
 
 class Gente {
   Gente._();
+
+  /// Todas las personas de muestra.
+  static const List<Miembro> todos = <Miembro>[
+    ana, ramon, massiel, pedro, wanda, junior, yokasta, yudelka, franklin, dario,
+    altagracia, rafael, carolina, luis, mildred, nena, kelvin,
+  ];
 
   static const Miembro ana = Miembro('Ana Lucía Féliz', 'Ana Lucía F.', 'AF',
       cuenta: CuentaCobro(
@@ -276,7 +639,7 @@ class Gente {
   static const Miembro rafael = Miembro('Rafael Rodríguez', 'Rafael R.', 'RR',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9604567801',
-          titular: 'Rafael Rodríguez', documento: '00100000017'));
+          titular: 'Rafael Rodríguez', documento: '01100455219'));
   static const Miembro carolina = Miembro('Carolina Mejía', 'Carolina M.', 'CM',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '0123456789',
@@ -284,19 +647,19 @@ class Gente {
   static const Miembro luis = Miembro('Luis Rodríguez', 'Luis R.', 'LR',
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1046789012',
-          titular: 'Luis Rodríguez', documento: '00200112233'));
+          titular: 'Luis Rodríguez', documento: '01200788345'));
   static const Miembro mildred = Miembro('Mildred Peña', 'Mildred P.', 'MP',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '5502345671',
-          titular: 'Mildred Peña', documento: '00300987617'));
+          titular: 'Mildred Peña', documento: '01300566799'));
   static const Miembro nena = Miembro('Nena Rodríguez', 'Nena R.', 'NR',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '3302987651',
-          titular: 'Nena Rodríguez', documento: '00400334421'));
+          titular: 'Nena Rodríguez', documento: '01400912455'));
   static const Miembro kelvin = Miembro('Kelvin Mejía', 'Kelvin M.', 'KM',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '7805678123',
-          titular: 'Kelvin Mejía', documento: '00500110093'));
+          titular: 'Kelvin Mejía', documento: '01500337686'));
 }
 
 const San oficina = San(
@@ -388,23 +751,42 @@ String generarClave() {
   return b.toString();
 }
 
-/// FNV-1a de 32 bits sobre los códigos de la clave. Sin `hashCode`.
-int _semillaDeClave(String clave) {
+/// FNV-1a de 32 bits sobre los bytes UTF-8 de la clave. Sin `hashCode`.
+/// Solo usa enteros de 32 bits y productos menores de 2^53: da lo mismo en Android y en la web.
+int semillaDeClave(String clave) {
   int h = 0x811C9DC5;
-  for (final int u in clave.codeUnits) {
-    h = (h ~/ 65536) * 65536 + ((h % 65536) ^ u);
-    // h * 16777619 = (h << 24) + h * 403, sin pasar de 2^53 (seguro en la web).
-    h = (((h % 256) * 16777216) + h * 403) % 4294967296;
+  for (final int u in utf8.encode(clave)) {
+    h = (h ^ u) & 0xFFFFFFFF;
+    // h * 16777619 = (h << 24) + h * 403, porque 16777619 = 2^24 + 403.
+    h = (((h << 24) & 0xFFFFFFFF) + h * 403) & 0xFFFFFFFF;
   }
   return h;
 }
 
-/// Mismo nombre + misma clave = mismo orden. Los nombres se ordenan antes de barajar.
+/// Generador xorshift32 propio: no depende de `Random`, que cambia entre plataformas.
+class _Xorshift32 {
+  _Xorshift32(int semilla) : _x = semilla == 0 ? 0x9E3779B9 : semilla & 0xFFFFFFFF;
+
+  int _x;
+
+  int siguiente() {
+    int x = _x;
+    x ^= (x << 13) & 0xFFFFFFFF;
+    x ^= x >> 17;
+    x ^= (x << 5) & 0xFFFFFFFF;
+    x &= 0xFFFFFFFF;
+    _x = x;
+    return x;
+  }
+}
+
+/// Mismo nombre + misma clave = mismo orden, en cualquier plataforma.
+/// Los nombres se ordenan antes de barajar (Fisher–Yates con xorshift32).
 List<String> ordenPorSorteo(List<String> nombres, String clave) {
   final List<String> lista = List<String>.of(nombres)..sort();
-  final Random r = Random(_semillaDeClave(clave));
+  final _Xorshift32 r = _Xorshift32(semillaDeClave(clave));
   for (int i = lista.length - 1; i > 0; i--) {
-    final int j = r.nextInt(i + 1);
+    final int j = r.siguiente() % (i + 1);
     final String t = lista[i];
     lista[i] = lista[j];
     lista[j] = t;
@@ -412,12 +794,89 @@ List<String> ordenPorSorteo(List<String> nombres, String clave) {
   return lista;
 }
 
+enum TipoAviso { captura, confirmado, recordatorio, cambio, turno, invitacion, cancelado }
+
+enum GrupoAviso { hoy, semana, antes }
+
+/// Un aviso de la bandeja. [ruta] es lo relacionado que se abre al tocarlo.
+class Aviso {
+  const Aviso({
+    required this.id,
+    required this.tipo,
+    required this.grupo,
+    required this.texto,
+    required this.hora,
+    required this.ruta,
+  });
+
+  final String id;
+  final TipoAviso tipo;
+  final GrupoAviso grupo;
+  final String texto;
+
+  /// Hora si es de hoy; si no, el día («ayer», «mar 1 dic»).
+  final String hora;
+  final String ruta;
+}
+
+/// Una cuota de una persona en el historial de un san.
+class CuotaHistorial {
+  const CuotaHistorial({
+    required this.fecha,
+    required this.estado,
+    this.conAtraso = false,
+    this.confirmo,
+    this.confirmadoEn,
+    this.conCaptura = false,
+  });
+
+  /// «30 sep».
+  final String fecha;
+  final EstadoCuota estado;
+
+  /// Se confirmó tarde o está atrasada.
+  final bool conAtraso;
+
+  /// Quien confirmó («Ana Lucía F.» o «tú»); nulo si no se ha confirmado.
+  final String? confirmo;
+
+  /// «26 sep 9:40 a. m.».
+  final String? confirmadoEn;
+  final bool conCaptura;
+
+  bool get confirmada =>
+      estado == EstadoCuota.confirmado || estado == EstadoCuota.propia;
+}
+
 const String _horaConfirmacion = 'hoy, 10:05 a. m.';
+
+/// Lo que la persona va escribiendo en el registro (solo en memoria).
+class DatosRegistro {
+  String nombre = '';
+  TipoDocumento tipoDocumento = TipoDocumento.cedula;
+
+  /// Solo dígitos si es cédula; letras y números en mayúsculas si es pasaporte.
+  String documento = '';
+  String? paisPasaporte;
+  String correo = '';
+
+  /// «SMS» o «WhatsApp».
+  String canalCodigo = 'SMS';
+
+  /// Si viene de un enlace de invitación, el san al que va a entrar al terminar.
+  SanNuevo? entrandoA;
+}
 
 /// Lo que cambia al tocar. Las pantallas escuchan con ListenableBuilder.
 class EstadoApp extends ChangeNotifier {
   final Set<String> _confirmados = <String>{};
   final Set<String> _noLlego = <String>{};
+  final Set<String> _otraCaptura = <String>{};
+  final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
+  String _telefono = '8095550123';
+  final DatosRegistro registro = DatosRegistro();
+  bool _sesion = true;
+  bool _invitablePorNumero = true;
   EstadoCambio _cambio = EstadoCambio.pendiente;
   PagoFamiliar _pagoFamiliar = PagoFamiliar.pendiente;
   bool _captura = false;
@@ -440,6 +899,9 @@ class EstadoApp extends ChangeNotifier {
           c.estado == EstadoCuota.atrasado;
       if (revisable && _confirmados.contains(n)) {
         return CuotaMiembro(c.miembro, EstadoCuota.confirmado, 'Confirmado $_horaConfirmacion');
+      }
+      if (c.estado == EstadoCuota.porConfirmar && _otraCaptura.contains(n)) {
+        return CuotaMiembro(c.miembro, EstadoCuota.pendiente, 'Le pediste otra captura');
       }
       if (c.estado == EstadoCuota.porConfirmar && _noLlego.contains(n)) {
         return CuotaMiembro(c.miembro, EstadoCuota.noLlego, 'Marcado $_horaConfirmacion');
@@ -468,6 +930,7 @@ class EstadoApp extends ChangeNotifier {
 
   void confirmarPago(Miembro m) {
     _noLlego.remove(m.nombre);
+    _otraCaptura.remove(m.nombre);
     _confirmados.add(m.nombre);
     notifyListeners();
   }
@@ -479,7 +942,16 @@ class EstadoApp extends ChangeNotifier {
 
   void marcarNoLlego(Miembro m) {
     _confirmados.remove(m.nombre);
+    _otraCaptura.remove(m.nombre);
     _noLlego.add(m.nombre);
+    notifyListeners();
+  }
+
+  /// Quien recibe le pide otra captura a quien pagó: la cuota vuelve a pendiente.
+  void pedirOtraCaptura(Miembro m) {
+    _confirmados.remove(m.nombre);
+    _noLlego.remove(m.nombre);
+    _otraCaptura.add(m.nombre);
     notifyListeners();
   }
 
@@ -614,6 +1086,268 @@ class EstadoApp extends ChangeNotifier {
     if (activos.length == 1) return activos.first;
     final String ultimo = activos.last;
     return '${activos.sublist(0, activos.length - 1).join(', ')} y $ultimo';
+  }
+
+  // ---------- Sesión e invitaciones ----------
+
+  bool get sesion => _sesion;
+
+  void cerrarSesion() {
+    _sesion = false;
+    notifyListeners();
+  }
+
+  void abrirSesion() {
+    _sesion = true;
+    notifyListeners();
+  }
+
+  /// Si otros pueden invitarte por tu número (y saber que ya tienes cuenta).
+  bool get invitablePorNumero => _invitablePorNumero;
+
+  void ponerInvitable(bool valor) {
+    _invitablePorNumero = valor;
+    notifyListeners();
+  }
+
+  // ---------- Teléfono del registro ----------
+
+  /// Diez dígitos, sin guiones.
+  String get telefono => _telefono;
+
+  void ponerTelefono(String digitos) {
+    _telefono = digitos;
+    notifyListeners();
+  }
+
+  /// «809-•••-0123».
+  String get telefonoEnmascarado {
+    final String t = _telefono;
+    if (t.length != 10) return t;
+    return '${t.substring(0, 3)}-•••-${t.substring(6)}';
+  }
+
+  // ---------- Bandeja de avisos ----------
+
+  /// Los avisos de la bandeja, coherentes con el estado de las cuotas.
+  List<Aviso> get bandeja {
+    final String quien = familiar.turnoProximo.miembro.corto;
+    final bool wandaPorConfirmar = cuotasOficina.any((CuotaMiembro c) =>
+        c.miembro == Gente.wanda && c.estado == EstadoCuota.porConfirmar);
+    return <Aviso>[
+      if (wandaPorConfirmar)
+        const Aviso(
+          id: 'wanda-captura',
+          tipo: TipoAviso.captura,
+          grupo: GrupoAviso.hoy,
+          texto: 'Wanda E. te envió la cuota del 15 dic. Falta que la confirmes.',
+          hora: '9:40 a. m.',
+          ruta: '/validar',
+        )
+      else
+        const Aviso(
+          id: 'wanda-captura',
+          tipo: TipoAviso.confirmado,
+          grupo: GrupoAviso.hoy,
+          texto: 'Confirmaste la cuota del 15 dic de Wanda E.',
+          hora: '9:40 a. m.',
+          ruta: '/cuotas',
+        ),
+      if (_pagoFamiliar == PagoFamiliar.enviado)
+        Aviso(
+          id: 'familiar-enviado',
+          tipo: TipoAviso.confirmado,
+          grupo: GrupoAviso.hoy,
+          texto: 'Enviaste tu cuota a $quien · falta que confirme',
+          hora: '10:02 a. m.',
+          ruta: '/pagos',
+        ),
+      if (_pagoFamiliar == PagoFamiliar.confirmado)
+        Aviso(
+          id: 'familiar-confirmado',
+          tipo: TipoAviso.confirmado,
+          grupo: GrupoAviso.hoy,
+          texto: '$quien confirmó tu cuota',
+          hora: '10:20 a. m.',
+          ruta: '/pagos',
+        ),
+      Aviso(
+        id: 'familiar-recordatorio',
+        tipo: TipoAviso.recordatorio,
+        grupo: GrupoAviso.semana,
+        texto: 'Tu cuota de ${rd(familiar.cuota)} del San familiar vence el ${fechaConDia(familiar.fechaCuota)}',
+        hora: fechaCorta(DateTime(2026, 12, 1)),
+        ruta: '/pagar',
+      ),
+      Aviso(
+        id: 'primas-invitacion',
+        tipo: TipoAviso.invitacion,
+        grupo: GrupoAviso.hoy,
+        texto: '${sanPrimas.organiza.corto} te invitó a «${sanPrimas.nombre}»',
+        hora: '8:15 a. m.',
+        ruta: '/invitacion',
+      ),
+      Aviso(
+        id: 'primas-sorteo',
+        tipo: TipoAviso.turno,
+        grupo: GrupoAviso.hoy,
+        texto:
+            'Sorteo hecho en San de las primas: te tocó el número 4, recibes el ${fechaCorta(sanPrimas.fechas[3])}',
+        hora: '8:30 a. m.',
+        ruta: '/san/primas',
+      ),
+      const Aviso(
+        id: 'primas-acepto',
+        tipo: TipoAviso.confirmado,
+        grupo: GrupoAviso.semana,
+        texto: 'Yokasta R. aceptó entrar a San de las primas (5 de 8)',
+        hora: 'mar 1 dic',
+        ruta: '/invitar',
+      ),
+      const Aviso(
+        id: 'primas-no-quiso',
+        tipo: TipoAviso.cancelado,
+        grupo: GrupoAviso.semana,
+        texto: 'Pedro A. no quiso entrar a San de las primas',
+        hora: 'lun 30 nov',
+        ruta: '/invitar',
+      ),
+      const Aviso(
+        id: 'cambio-turno',
+        tipo: TipoAviso.cambio,
+        grupo: GrupoAviso.semana,
+        texto: 'Franklin T. pidió cambiar su turno con Yudelka B.',
+        hora: 'ayer',
+        ruta: '/cambio',
+      ),
+      const Aviso(
+        id: 'turno-15dic',
+        tipo: TipoAviso.turno,
+        grupo: GrupoAviso.antes,
+        texto: 'Te toca recibir el 15 dic: RD\$20,000 del San de la oficina',
+        hora: 'sáb 28 nov',
+        ruta: '/san/oficina',
+      ),
+      const Aviso(
+        id: 'rafael-recibio',
+        tipo: TipoAviso.confirmado,
+        grupo: GrupoAviso.antes,
+        texto: 'Rafael R. recibió RD\$4,000 del San familiar',
+        hora: 'sáb 28 nov',
+        ruta: '/familiar',
+      ),
+    ];
+  }
+
+  bool leido(Aviso a) => _leidos.contains(a.id);
+
+  int get sinLeer => bandeja.where((Aviso a) => !leido(a)).length;
+
+  void marcarLeido(Aviso a) {
+    if (_leidos.add(a.id)) notifyListeners();
+  }
+
+  void marcarTodoLeido() {
+    _leidos.addAll(bandeja.map((Aviso a) => a.id));
+    notifyListeners();
+  }
+
+  // ---------- Historial de una persona ----------
+
+  static const List<String> _horas = <String>[
+    '8:12 a. m.', '9:40 a. m.', '11:05 a. m.', '1:30 p. m.', '4:15 p. m.', '7:20 p. m.',
+  ];
+
+  /// Cuotas de [m] en [san], la más reciente primero. Sale de los mismos datos que Cuotas.
+  List<CuotaHistorial> historialDe(San san, Miembro m) {
+    final bool semanal = san.frecuencia == 'semanal';
+    final List<Turno> turnos = san.turnos.where((Turno t) => t.numero <= san.proximo).toList();
+    // Días antes de la fecha en que se suele confirmar.
+    final int antes = semanal ? 0 : 4;
+    final Set<int> tarde = <int>{
+      if (san.id == 'oficina' && m == Gente.junior) 2,
+      if (san.id == 'oficina' && m == Gente.pedro) 3,
+    };
+    final List<CuotaHistorial> filas = <CuotaHistorial>[];
+    for (int i = 0; i < turnos.length; i++) {
+      final Turno t = turnos[i];
+      final bool ultima = i == turnos.length - 1;
+      final Miembro recibe = t.miembro;
+      final String quien = recibe == Gente.yokasta ? 'tú' : recibe.corto;
+      if (recibe == m) {
+        filas.add(CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.propia));
+        continue;
+      }
+      if (ultima) {
+        filas.add(_filaActual(san, t, m, quien));
+        continue;
+      }
+      if (san.id == 'oficina' && m == Gente.dario && i == 4) {
+        filas.add(CuotaHistorial(
+            fecha: t.fecha, estado: EstadoCuota.atrasado, conAtraso: true));
+        continue;
+      }
+      final DateTime dia = fechaDe(t.fecha).subtract(Duration(days: antes));
+      filas.add(CuotaHistorial(
+        fecha: t.fecha,
+        estado: EstadoCuota.confirmado,
+        conAtraso: tarde.contains(i),
+        confirmo: quien,
+        confirmadoEn: '${fechaCorta(dia).substring(4)} ${_horas[(i + m.nombre.length) % _horas.length]}',
+        conCaptura: true,
+      ));
+    }
+    return filas.reversed.toList();
+  }
+
+  CuotaHistorial _filaActual(San san, Turno t, Miembro m, String quien) {
+    if (san.id == 'oficina') {
+      final CuotaMiembro c = cuotasOficina.firstWhere((CuotaMiembro q) => q.miembro == m);
+      switch (c.estado) {
+        case EstadoCuota.confirmado:
+          final String d = c.detalle;
+          String cuando;
+          if (d.startsWith('Confirmado el ')) {
+            cuando = '${d.substring(14)} ${_horas[(m.nombre.length + 3) % _horas.length]}';
+          } else {
+            cuando = '${fechaCorta(hoyMaqueta).substring(4)} 10:05 a. m.';
+          }
+          return CuotaHistorial(
+            fecha: t.fecha,
+            estado: EstadoCuota.confirmado,
+            confirmo: quien,
+            confirmadoEn: cuando,
+            conCaptura: true,
+          );
+        case EstadoCuota.propia:
+          return CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.propia);
+        case EstadoCuota.atrasado:
+          return CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.atrasado, conAtraso: true);
+        case EstadoCuota.porConfirmar:
+        case EstadoCuota.noLlego:
+        case EstadoCuota.pendiente:
+          return CuotaHistorial(fecha: t.fecha, estado: c.estado, conCaptura: c.estado != EstadoCuota.pendiente);
+      }
+    }
+    // San familiar: solo tu cuota tiene estado propio; las demás son de muestra.
+    if (m == Gente.yokasta) {
+      switch (_pagoFamiliar) {
+        case PagoFamiliar.pendiente:
+          return CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.pendiente);
+        case PagoFamiliar.enviado:
+          return CuotaHistorial(
+              fecha: t.fecha, estado: EstadoCuota.porConfirmar, conCaptura: true);
+        case PagoFamiliar.confirmado:
+          return CuotaHistorial(
+            fecha: t.fecha,
+            estado: EstadoCuota.confirmado,
+            confirmo: quien,
+            confirmadoEn: '${fechaCorta(hoyMaqueta).substring(4)} 10:20 a. m.',
+            conCaptura: true,
+          );
+      }
+    }
+    return CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.pendiente);
   }
 }
 

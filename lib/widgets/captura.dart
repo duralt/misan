@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'iconos.dart';
+import 'monto.dart';
 
 /// Miniatura dibujada de una captura de transferencia (56×72).
 class MiniaturaCaptura extends StatelessWidget {
@@ -22,4 +23,78 @@ class MiniaturaCaptura extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ventana con la captura de una transferencia (de muestra).
+Future<void> mostrarCaptura(
+  BuildContext context, {
+  required int monto,
+  required String cuentaDestino,
+  required String referencia,
+  required String cuando,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (BuildContext ctx) {
+      final ThemeData t = Theme.of(ctx);
+      final ColorScheme cs = t.colorScheme;
+      Widget dato(String etiqueta, String valor) => Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Text(etiqueta,
+                      style: t.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                ),
+                const SizedBox(width: 8),
+                Text(valor, style: t.textTheme.bodyMedium),
+              ],
+            ),
+          );
+      return Dialog(
+        backgroundColor: cs.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  IconoMS(IconoMiSan.verificado, tam: 22, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Transferencia realizada', style: t.textTheme.titleMedium)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: <Widget>[
+                  MontoRD(monto, tam: 28),
+                  Text('.00', style: t.textTheme.titleLarge),
+                ],
+              ),
+              dato('Cuenta destino', cuentaDestino),
+              dato('Referencia', referencia),
+              dato('Fecha y hora', cuando),
+              const SizedBox(height: 12),
+              Text('Captura de ejemplo',
+                  style: t.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cerrar'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

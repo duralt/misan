@@ -68,19 +68,67 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina),
                         ),
+                      ],
+                    ),
+                    Grupo(
+                      sangria: 72,
+                      hijos: <Widget>[
+                        MergeSemantics(
+                          child: Fila(
+                            inicio: const CuadritoIcono(IconoMiSan.telefono),
+                            titulo: 'Que me puedan invitar por mi número',
+                            subtitulo:
+                                'Si alguien te tiene en sus contactos, MiSan le dice si ya tienes cuenta.',
+                            fin: Switch(
+                              value: estado.invitablePorNumero,
+                              onChanged: estado.ponerInvitable,
+                            ),
+                          ),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                          titulo: 'Unirme con un código',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/unirme'),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.documento),
+                          titulo: 'Estado de cuenta',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/estado'),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.documento),
+                          titulo: 'Términos y privacidad',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/terminos'),
+                        ),
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.candado),
-                          titulo: 'Bloqueo con Face ID o PIN',
+                          titulo: 'Bloquear ahora',
                           flecha: true,
-                          alTocar: () => avisar(context,
-                              'Pronto podrás proteger MiSan con Face ID, huella o PIN'),
+                          alTocar: () => Navigator.of(context).pushNamed('/bloqueo'),
                         ),
                       ],
                     ),
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.3.0', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.4.0', subtitulo: 'Maqueta con datos de prueba'),
+                      ],
+                    ),
+                    Grupo(
+                      hijos: <Widget>[
+                        Fila(
+                          titulo: 'Cerrar sesión',
+                          alTocar: () {
+                            estado.cerrarSesion();
+                            Navigator.of(context).pushNamedAndRemoveUntil(
+                              '/bienvenida',
+                              (Route<dynamic> r) => false,
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],

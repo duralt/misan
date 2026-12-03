@@ -35,7 +35,16 @@ jobs:
           cat analyze.txt
           grep -E "^ *(error|warning) " analyze.txt | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
       - name: Probar
-        run: flutter test 2>&1 | tee test.log
+        run: |
+          flutter test --no-color 2>&1 | tee test.log || true
+          echo "::notice::RESULTADO PRUEBAS VM: $(tail -n 1 test.log)"
+          grep -E "\[E\]|EXCEPTION CAUGHT|overflowed|Expected:|Actual:|Some tests failed" test.log | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
+        continue-on-error: true
+      - name: Probar el sorteo en Chrome
+        run: |
+          flutter test --no-color --platform chrome test/sorteo_test.dart 2>&1 | tee chrome.log || true
+          echo "::notice::RESULTADO SORTEO CHROME: $(tail -n 1 chrome.log)"
+          grep -E "\[E\]|Expected:|Actual:|Some tests failed|Error" chrome.log | head -20 | while IFS= read -r l; do echo "::warning::$l"; done
         continue-on-error: true
       - name: Compilar web
         run: |

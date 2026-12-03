@@ -121,6 +121,17 @@ class PantallaPagos extends StatelessWidget {
                             .copyWith(color: t.colorScheme.onSurfaceVariant),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => Navigator.of(context).pushNamed('/estado'),
+                          icon: const IconoMS(IconoMiSan.documento, tam: 20),
+                          label: const Text('Descargar estado de cuenta'),
+                        ),
+                      ),
+                    ),
                   ],
                 );
               },

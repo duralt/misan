@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
+import '../widgets/formatos.dart';
+import '../widgets/registro.dart';
 
 const List<String> _bancos = <String>[
   'Banco Popular',
@@ -22,26 +24,11 @@ const List<String> _bancos = <String>[
   'Banco Ademi',
 ];
 
-/// Muestra la cédula como ###-#######-# mientras se escribe.
-class _FormatoCedula extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue viejo, TextEditingValue nuevo) {
-    String d = nuevo.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (d.length > 11) d = d.substring(0, 11);
-    final String t = cedulaConGuiones(d);
-    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-  }
-}
-
-class _Mayusculas extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue viejo, TextEditingValue nuevo) {
-    return nuevo.copyWith(text: nuevo.text.toUpperCase());
-  }
-}
-
 class PantallaCuenta extends StatefulWidget {
-  const PantallaCuenta({super.key});
+  const PantallaCuenta({super.key, this.registro = false});
+
+  /// Paso 5 del registro: otro título, el botón dice «Seguir» y sigue a los términos.
+  final bool registro;
 
   @override
   State<PantallaCuenta> createState() => _EstadoPantallaCuenta();
@@ -61,7 +48,19 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
   @override
   void initState() {
     super.initState();
-    final CuentaCobro c = estado.cuenta;
+    final DatosRegistro r = estado.registro;
+    // En el registro la cuenta empieza vacía, con el nombre y el documento del paso 4.
+    final CuentaCobro c = widget.registro
+        ? CuentaCobro(
+            banco: _bancos.first,
+            tipo: 'Ahorro',
+            numero: '',
+            titular: r.nombre,
+            tipoDocumento: r.tipoDocumento,
+            documento: r.documento,
+            paisPasaporte: r.paisPasaporte,
+          )
+        : estado.cuenta;
     _banco = _bancos.contains(c.banco) ? c.banco : _bancos.first;
     _tipo = c.tipo == 'Corriente' ? 'Corriente' : 'Ahorro';
     _documento = c.tipoDocumento;
@@ -112,6 +111,15 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     return null;
   }
 
+  /// En el registro el botón se apaga hasta que todo esté bien.
+  bool get _listo {
+    if (_validarNumero(_numero.text) != null || _validarTitular(_titular.text) != null) {
+      return false;
+    }
+    if (_documento == TipoDocumento.cedula) return _validarCedula(_cedula.text) == null;
+    return _validarPais(_pais.text) == null && _validarPasaporte(_pasaporte.text) == null;
+  }
+
   void _guardar() {
     final FormState? f = _clave.currentState;
     if (f == null || !f.validate()) return;
@@ -127,6 +135,10 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           : _pasaporte.text.trim().toUpperCase(),
       paisPasaporte: esCedula ? null : _pais.text.trim(),
     ));
+    if (widget.registro) {
+      Navigator.of(context).pushNamed('/registro/terminos');
+      return;
+    }
     final NavigatorState nav = Navigator.of(context);
     if (nav.canPop()) {
       nav.pop();
@@ -143,20 +155,25 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     final bool esCedula = _documento == TipoDocumento.cedula;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cuenta de cobro'),
+        title: Text(widget.registro ? '' : 'Cuenta de cobro'),
         leading: Navigator.of(context).canPop()
             ? null
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
+                onPressed: () => volver(context, widget.registro ? '/bienvenida' : '/perfil'),
               ),
       ),
       body: Form(
         key: _clave,
+        autovalidateMode:
+            widget.registro ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+        onChanged: widget.registro ? () => setState(() {}) : null,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
+            if (widget.registro)
+              const CabezaRegistro(paso: 5, titulo: '¿Dónde quieres recibir tu turno?'),
             Text(
               'Aquí te pagan cuando te toca recibir. MiSan no mueve dinero: solo le muestra esta cuenta a quien te tiene que pagar.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
@@ -217,7 +234,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
               TextFormField(
                 controller: _cedula,
                 keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[_FormatoCedula()],
+                inputFormatters: <TextInputFormatter>[FormatoCedula()],
                 decoration: campo('Cédula'),
                 validator: _validarCedula,
               )
@@ -234,7 +251,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
                 textCapitalization: TextCapitalization.characters,
                 inputFormatters: <TextInputFormatter>[
                   FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
-                  _Mayusculas(),
+                  FormatoMayusculas(),
                   LengthLimitingTextInputFormatter(12),
                 ],
                 decoration: campo('Número de pasaporte'),
@@ -253,8 +270,8 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
         hijos: <Widget>[
           Expanded(
             child: FilledButton(
-              onPressed: _guardar,
-              child: const Text('Guardar cuenta'),
+              onPressed: widget.registro && !_listo ? null : _guardar,
+              child: Text(widget.registro ? 'Seguir' : 'Guardar cuenta'),
             ),
           ),
         ],

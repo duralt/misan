@@ -146,7 +146,10 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     );
     return SizedBox(
       width: 56,
-      child: TextField(
+      child: Semantics(
+        label: 'Número de ${_nombres[i]}',
+        textField: true,
+        child: TextField(
         controller: _controles[i],
         keyboardType: TextInputType.number,
         textAlign: TextAlign.center,
@@ -168,6 +171,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
         onChanged: (String _) => setState(() {
           _errores[i] = null;
         }),
+      ),
       ),
     );
   }
@@ -191,6 +195,13 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              'Escribe en cada cajita el número que le salió en el papelito.',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: _PuestosVista(total: _nombres.length, llenos: _llenos),
           ),
           Grupo(

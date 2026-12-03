@@ -11,6 +11,8 @@ import '../widgets/iniciales.dart';
 import '../widgets/monto.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
+import 'estado_cuenta.dart';
+import 'miembro.dart';
 import 'pagos.dart';
 import 'reglas.dart';
 
@@ -50,13 +52,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   // ---------- acciones ----------
 
-  void _marcarPagado(Miembro m) {
-    estado.confirmarPago(m);
-    avisar(
-      context,
-      'Marcaste a ${m.corto} como pagado',
-      accion: 'Deshacer',
-      alTocar: () => estado.deshacerConfirmacion(m),
+  void _verHistorial(Miembro m) {
+    Navigator.of(context).pushNamed(
+      '/miembro',
+      arguments: ArgumentosMiembro(sanId: widget.id, miembro: m),
     );
   }
 
@@ -68,19 +67,27 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     }
   }
 
-  /// Quienes deben y tienen WhatsApp (los que dicen haber pagado no entran).
-  List<Miembro> _recordables() {
+  /// Quienes deben: pendientes, atrasados y los que no llegaron. Es la misma cuenta
+  /// que el chip «Deben» (`estado.debenOficina`).
+  List<Miembro> _deben() {
     return estado.cuotasOficina
         .where((CuotaMiembro q) =>
-            (q.estado == EstadoCuota.pendiente || q.estado == EstadoCuota.atrasado) &&
-            q.miembro.aceptoWhatsApp)
+            q.estado == EstadoCuota.pendiente ||
+            q.estado == EstadoCuota.atrasado ||
+            q.estado == EstadoCuota.noLlego)
         .map((CuotaMiembro q) => q.miembro)
         .toList();
   }
 
   void _recordarGrupo() {
-    final int enviados = _recordables().length;
-    avisar(context, 'Enviamos el recordatorio a $enviados.');
+    final List<Miembro> deben = _deben();
+    final int conWhatsApp = deben.where((Miembro m) => m.aceptoWhatsApp).length;
+    final List<Miembro> sin = deben.where((Miembro m) => !m.aceptoWhatsApp).toList();
+    String texto = 'Enviamos el recordatorio a $conWhatsApp por WhatsApp.';
+    if (sin.isNotEmpty) {
+      texto = '$texto ${sin.map((Miembro m) => m.corto).join(' y ')} no tiene WhatsApp: invítalo.';
+    }
+    avisar(context, texto);
   }
 
   // ---------- piezas ----------
@@ -89,13 +96,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final bool admin = san.rol == Rol.administras;
     if (_vista == 2) return null;
     if (admin) {
-      final int n = _recordables().length;
+      final int n = estado.debenOficina;
       return BarraInferior(hijos: <Widget>[
         Expanded(
           child: FilledButton(
             onPressed: n == 0 ? null : _recordarGrupo,
             child: Text(
-              n == 0 ? 'Nadie con WhatsApp debe' : 'Recordar a los $n con WhatsApp',
+              n == 0 ? 'Nadie debe' : (n == 1 ? 'Recordar a 1 persona' : 'Recordar a los $n'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -183,7 +190,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       child: Row(
         children: <Widget>[
           Text(
-            'Hoy, 3 dic',
+            'Hoy, ${fechaCorta(hoyMaqueta)}',
             style: Theme.of(context)
                 .textTheme
                 .labelMedium!
@@ -358,14 +365,14 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               icon: const Icon(Icons.more_vert_rounded),
               tooltip: 'Más acciones',
               onSelected: (String v) {
-                if (v == 'pagado') {
-                  _marcarPagado(m);
+                if (v == 'historial') {
+                  _verHistorial(m);
                 } else {
                   _recordar(m);
                 }
               },
               itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(value: 'pagado', child: Text('Marcar como pagado')),
+                PopupMenuItem<String>(value: 'historial', child: Text('Ver historial')),
                 PopupMenuItem<String>(value: 'whatsapp', child: Text('Recordar por WhatsApp')),
               ],
             ),
@@ -612,6 +619,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 titulo: t.miembro.nombre,
                 marca: t.numero == san.tuNumero ? 'Tú' : null,
                 subtitulo: 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}',
+                flecha: true,
+                alTocar: () => _verHistorial(t.miembro),
                 fin: t.miembro.aceptoWhatsApp
                     ? null
                     : const EstadoTexto.cuota(EstadoCuota.pendiente, texto: 'Sin WhatsApp'),
@@ -657,6 +666,24 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 icon: const Icon(Icons.help_outline_rounded),
                 tooltip: 'Cómo funciona este san',
                 onPressed: () => mostrarReglas(context, san),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded),
+                tooltip: 'Más opciones',
+                onSelected: (String v) {
+                  if (v == 'estado') {
+                    Navigator.of(context).pushNamed(
+                      '/estado',
+                      arguments: ArgumentosEstado(sanId: san.id),
+                    );
+                  }
+                },
+                itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                    value: 'estado',
+                    child: Text('Estado de cuenta (PDF)'),
+                  ),
+                ],
               ),
             ],
           ),
