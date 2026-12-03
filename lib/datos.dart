@@ -439,6 +439,9 @@ final SanNuevo sanAlmacen = SanNuevo(
   numerosOcupados: 63,
 );
 
+/// Agrega el punto final solo si el texto no termina ya en «.» (por ejemplo, «Yokasta R.»).
+String conPunto(String s) => s.endsWith('.') ? s : '$s.';
+
 /// 20000 -> «20,000».
 String miles(int valor) {
   final String s = valor.abs().toString();
@@ -670,17 +673,11 @@ class San {
   /// Suma de los números de todos.
   int get totalNumeros => participaciones.fold(0, (int a, Participacion p) => a + p.numeros);
 
-  /// Total de números ÷ números por fecha. Debe dar exacto ([errorDeNumeros]).
-  int get nFechas => totalNumeros ~/ numerosPorFecha;
+  /// Total de números ÷ números por fecha. Debe dar exacto ([errorDeNumeros]); con error, 0.
+  int get nFechas => errorDeNumeros != null ? 0 : totalNumeros ~/ numerosPorFecha;
 
   /// Null si las cuentas cuadran; si no, el motivo.
-  String? get errorDeNumeros {
-    if (numerosPorFecha <= 0) return 'Los números por fecha deben ser más de cero.';
-    if (totalNumeros % numerosPorFecha != 0) {
-      return 'Los $totalNumeros números no se reparten en fechas exactas de $numerosPorFecha.';
-    }
-    return null;
-  }
+  String? get errorDeNumeros => errorDeCupo(totalNumeros, numerosPorFecha);
 
   /// Lo que cobra un número: valor × fechas.
   int get cobroPorNumero => valorNumero * nFechas;
@@ -710,11 +707,13 @@ class San {
   Miembro get organizadora => Gente.yokasta;
 
   /// Las fechas de cobro (solo «por números»).
-  List<DateTime> get fechasCobro => fechasDePago(calendario!, primerPago!, nFechas);
+  List<DateTime> get fechasCobro =>
+      nFechas == 0 ? <DateTime>[] : fechasDePago(calendario!, primerPago!, nFechas);
 
   /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
   int get proximaFecha {
     final List<DateTime> f = fechasCobro;
+    if (f.isEmpty) return 0;
     final DateTime hoy = DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
     for (int i = 0; i < f.length; i++) {
       if (!f[i].isBefore(hoy)) return i;
@@ -723,7 +722,8 @@ class San {
   }
 
   /// Quién cobra en cada fecha (solo «por números»): sale de [repartirCobros] con la clave.
-  List<List<Cobro>> get cobros => _cobrosDe(this);
+  /// Con un error de cupo ([errorDeNumeros]), una lista vacía.
+  List<List<Cobro>> get cobros => errorDeNumeros != null ? <List<Cobro>>[] : _cobrosDe(this);
 
   Turno get turnoProximo => turnos.firstWhere((Turno t) => t.numero == proximo);
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
@@ -772,10 +772,23 @@ class Transferencia {
   final int monto;
 }
 
+/// Null si [total] números se reparten exacto en fechas de [porFecha]; si no, el motivo.
+String? errorDeCupo(int total, int porFecha) {
+  if (porFecha <= 0 || total % porFecha != 0) {
+    return 'El cupo ($total) debe repartirse exacto entre $porFecha números por fecha';
+  }
+  return null;
+}
+
 final Map<String, List<List<Cobro>>> _cacheCobros = <String, List<List<Cobro>>>{};
 
 List<List<Cobro>> _cobrosDe(San san) {
-  final String llave = '${san.id}|${san.clave}|${san.totalNumeros}';
+  // La clave incluye todo lo que cambia el reparto.
+  final String gente = san.participaciones
+      .map((Participacion p) => '${p.miembro.nombre}:${p.numeros}')
+      .join(',');
+  final String llave =
+      '${san.id}|${san.clave}|${san.numerosPorFecha}|${san.valorNumero}|$gente';
   return _cacheCobros.putIfAbsent(
     llave,
     () => repartirCobros(
@@ -800,6 +813,7 @@ List<List<Cobro>> repartirCobros({
   required int porFecha,
   required String clave,
 }) {
+  if (fechas <= 0 || porFecha <= 0) return <List<Cobro>>[];
   final _Xorshift32 r = _Xorshift32(semillaDeClave(clave));
   final List<Participacion> lista = List<Participacion>.of(gente)
     ..sort((Participacion a, Participacion b) => a.miembro.nombre.compareTo(b.miembro.nombre));
@@ -865,6 +879,7 @@ List<Transferencia> planDePagos({
   required List<Cobro> cobranEsaFecha,
   PagoVia? todosVia,
 }) {
+  if (san.errorDeNumeros != null) return <Transferencia>[];
   final Map<Miembro, int> neto = <Miembro, int>{};
   for (final Participacion p in san.participaciones) {
     neto[p.miembro] = -san.cuotaDe(p.miembro);
@@ -1222,7 +1237,8 @@ int semillaDeClave(String clave) {
   for (final int u in utf8.encode(clave)) {
     h = (h ^ u) & 0xFFFFFFFF;
     // h * 16777619 = (h << 24) + h * 403, porque 16777619 = 2^24 + 403.
-    h = (((h << 24) & 0xFFFFFFFF) + h * 403) & 0xFFFFFFFF;
+    // Solo cuentan los 8 bits bajos de h en el corrimiento (módulo 2^32), así no hay números grandes.
+    h = ((((h & 0xFF) << 24)) + h * 403) & 0xFFFFFFFF;
   }
   return h;
 }

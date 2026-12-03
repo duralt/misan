@@ -236,4 +236,212 @@ void main() {
     final List<Transferencia> pagos = e.pagosDeLaSesion(contabilidad);
     expect(pagos.fold(0, (int a, Transferencia t) => a + t.monto), 4000);
   });
+
+  // ---------- 0.5.1: guardas y cuentas por persona ----------
+
+  /// Un san «por números» de prueba (la organizadora es siempre Yokasta).
+  San sanDe(
+    List<Participacion> gente, {
+    required int porFecha,
+    int valor = 1000,
+    PagoVia via = PagoVia.directo,
+    String clave = 'PRUEBA-1',
+  }) =>
+      San(
+        id: 'prueba',
+        nombre: 'San de prueba',
+        rol: Rol.administras,
+        cuota: valor,
+        frecuencia: 'mensual',
+        numeros: gente.fold(0, (int a, Participacion p) => a + p.numeros),
+        ganancia: 0,
+        entrega: 0,
+        fechaCuota: '27 dic',
+        proximo: 0,
+        tuNumero: 0,
+        administradora: 'Yokasta R.',
+        turnos: const <Turno>[],
+        cuotas: const <CuotaMiembro>[],
+        gracia: 2,
+        orden: OrdenSan.sorteo,
+        ordenFecha: '2 nov',
+        ordenPor: 'Yokasta R.',
+        clave: clave,
+        modalidad: ModalidadSan.porNumeros,
+        pagoVia: via,
+        valorNumero: valor,
+        topeNumeros: 10,
+        numerosPorFecha: porFecha,
+        participaciones: gente,
+      );
+
+  /// Lo que sale y lo que entra de cada persona en un plan.
+  (Map<Miembro, int>, Map<Miembro, int>) flujos(List<Transferencia> plan) {
+    final Map<Miembro, int> sale = <Miembro, int>{};
+    final Map<Miembro, int> entra = <Miembro, int>{};
+    for (final Transferencia t in plan) {
+      expect(t.de, isNot(t.para), reason: 'nadie se paga a sí mismo');
+      sale[t.de] = (sale[t.de] ?? 0) + t.monto;
+      entra[t.para] = (entra[t.para] ?? 0) + t.monto;
+    }
+    return (sale, entra);
+  }
+
+  /// Conservación: lo que transfiere − lo que recibe = su cuota − lo que cobra esa fecha.
+  /// Vale para todos, también para quien cobra y para la organizadora.
+  void conserva(San san, List<Cobro> cobran, List<Transferencia> plan) {
+    final (Map<Miembro, int> sale, Map<Miembro, int> entra) = flujos(plan);
+    for (final Participacion p in san.participaciones) {
+      final int cobra = cobran
+          .where((Cobro c) => c.miembro == p.miembro)
+          .fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+      expect((sale[p.miembro] ?? 0) - (entra[p.miembro] ?? 0), san.cuotaDe(p.miembro) - cobra,
+          reason: p.miembro.nombre);
+    }
+  }
+
+  test('conservación por persona en cada fecha, en las tres formas de pago', () {
+    final San san = contabilidad;
+    for (int i = 0; i < san.nFechas; i++) {
+      for (final PagoVia? via in <PagoVia?>[null, PagoVia.directo, PagoVia.organizadora]) {
+        final List<Transferencia> plan =
+            planDePagos(san: san, cobranEsaFecha: san.cobros[i], todosVia: via);
+        conserva(san, san.cobros[i], plan);
+      }
+    }
+  });
+
+  test('pocas fechas: alguien cobra menos que su cuota (en partes) y las cuentas cuadran', () {
+    final List<Participacion> gente = <Participacion>[
+      Participacion(Gente.ana, 6),
+      Participacion(Gente.ramon, 6),
+      Participacion(Gente.massiel, 6),
+      Participacion(Gente.pedro, 6),
+      Participacion(Gente.wanda, 6),
+      Participacion(Gente.junior, 10),
+    ];
+    // Con 2 fechas cada número cobra 2 cuotas; quien cobra 1 o 2 números de 6 cobra menos que paga.
+    bool visto = false;
+    for (int k = 0; k < 40 && !visto; k++) {
+      final San san = sanDe(gente, porFecha: 20, clave: 'PARTES-$k');
+      expect(san.nFechas, 2);
+      for (int i = 0; i < san.nFechas; i++) {
+        final List<Cobro> cobran = san.cobros[i];
+        final bool parcial = cobran.any((Cobro c) =>
+            c.numeros * san.cobroPorNumero < san.cuotaDe(c.miembro));
+        if (!parcial) continue;
+        visto = true;
+        for (final PagoVia? via in <PagoVia?>[null, PagoVia.directo, PagoVia.organizadora]) {
+          final List<Transferencia> plan =
+              planDePagos(san: san, cobranEsaFecha: cobran, todosVia: via);
+          conserva(san, cobran, plan);
+        }
+      }
+    }
+    expect(visto, isTrue, reason: 'debe existir un reparto con cobro menor que la cuota');
+  });
+
+  test('la organizadora paga a quien cobra por ella; su parte va dentro y no se paga a sí misma', () {
+    final List<Participacion> gente = <Participacion>[
+      Participacion(Gente.yokasta, 3),
+      Participacion(Gente.junior, 3, recibeVia: PagoVia.organizadora),
+      Participacion(Gente.ana, 3),
+      Participacion(Gente.ramon, 3),
+    ];
+    final San san = sanDe(gente, porFecha: 3);
+    expect(san.nFechas, 4);
+    int visto = 0;
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Cobro> cobran = san.cobros[i];
+      if (!cobran.any((Cobro c) => c.miembro == Gente.junior)) continue;
+      visto++;
+      final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+      conserva(san, cobran, plan);
+      final (Map<Miembro, int> sale, Map<Miembro, int> entra) = flujos(plan);
+      // Junior recibe de una sola transferencia, de Yokasta, por todo (cobro − su cuota).
+      final List<Transferencia> aJunior =
+          plan.where((Transferencia t) => t.para == Gente.junior).toList();
+      expect(aJunior.length, 1);
+      expect(aJunior.single.de, Gente.yokasta);
+      final int cobraJunior = cobran
+          .where((Cobro c) => c.miembro == Gente.junior)
+          .fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+      expect(aJunior.single.monto, cobraJunior - san.cuotaDe(Gente.junior));
+      // Su propia parte va dentro: reenvía más de lo que recibe, justo su cuota.
+      expect((sale[Gente.yokasta] ?? 0) - (entra[Gente.yokasta] ?? 0), san.cuotaDe(Gente.yokasta));
+    }
+    expect(visto, 1);
+  });
+
+  test('pagoVia = organizadora sin excepciones: todos le pagan a ella y ella a cada cobrador', () {
+    final List<Participacion> gente = <Participacion>[
+      Participacion(Gente.yokasta, 2),
+      Participacion(Gente.junior, 2),
+      Participacion(Gente.ana, 2),
+      Participacion(Gente.ramon, 2),
+      Participacion(Gente.pedro, 2),
+    ];
+    final San san = sanDe(gente, porFecha: 2, via: PagoVia.organizadora);
+    expect(san.nFechas, 5);
+    for (final Participacion p in gente) {
+      expect(san.recibeViaDe(p.miembro), PagoVia.organizadora);
+    }
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Cobro> cobran = san.cobros[i];
+      final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+      conserva(san, cobran, plan);
+      final Set<Miembro> cobradores = <Miembro>{for (final Cobro c in cobran) c.miembro};
+      for (final Transferencia t in plan) {
+        expect(t.de == Gente.yokasta || t.para == Gente.yokasta, isTrue);
+        // Quien cobra (y no es ella) solo recibe de ella.
+        if (cobradores.contains(t.para) && t.para != Gente.yokasta) expect(t.de, Gente.yokasta);
+      }
+      // Cada cobrador que no es ella recibe una transferencia de Yokasta.
+      for (final Miembro m in cobradores) {
+        if (m == Gente.yokasta) continue;
+        expect(plan.any((Transferencia t) => t.de == Gente.yokasta && t.para == m), isTrue,
+            reason: m.nombre);
+      }
+    }
+  });
+
+  test('errorDeNumeros: el total no se divide exacto', () {
+    final San san = sanDe(<Participacion>[
+      Participacion(Gente.ana, 4),
+      Participacion(Gente.ramon, 3),
+      Participacion(Gente.junior, 3),
+    ], porFecha: 3);
+    expect(san.totalNumeros, 10);
+    expect(san.errorDeNumeros, 'El cupo (10) debe repartirse exacto entre 3 números por fecha');
+    expect(san.nFechas, 0);
+    expect(san.cobros, isEmpty);
+    expect(san.fechasCobro, isEmpty);
+    expect(planDePagos(san: san, cobranEsaFecha: const <Cobro>[]), isEmpty);
+  });
+
+  test('errorDeNumeros: cero números por fecha no lanza y no hace cuentas', () {
+    final San san = sanDe(<Participacion>[
+      Participacion(Gente.ana, 5),
+      Participacion(Gente.ramon, 5),
+    ], porFecha: 0);
+    expect(san.errorDeNumeros, 'El cupo (10) debe repartirse exacto entre 0 números por fecha');
+    expect(san.nFechas, 0);
+    expect(san.cobros, isEmpty);
+    expect(san.cobroPorNumero, 0);
+    expect(planDePagos(san: san, cobranEsaFecha: const <Cobro>[]), isEmpty);
+    expect(repartirCobros(gente: san.participaciones, fechas: 2, porFecha: 0, clave: 'X'), isEmpty);
+  });
+
+  test('el caché de cobros distingue sanes con la misma clave pero otro reparto', () {
+    final List<Participacion> a = <Participacion>[
+      Participacion(Gente.ana, 2), Participacion(Gente.ramon, 2)];
+    final List<Participacion> b = <Participacion>[
+      Participacion(Gente.ana, 3), Participacion(Gente.ramon, 1)];
+    final San x = sanDe(a, porFecha: 2);
+    final San y = sanDe(b, porFecha: 2);
+    expect(comoTexto(x.cobros), isNot(comoTexto(y.cobros)));
+    final San z = sanDe(a, porFecha: 1);
+    expect(z.nFechas, 4);
+    expect(x.nFechas, 2);
+  });
 }

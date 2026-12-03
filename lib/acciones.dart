@@ -23,5 +23,5 @@ void pedirCambioDeTurno(BuildContext context) {
 /// Copia la invitación a MiSan para pasársela a quien no tiene WhatsApp activo.
 void invitar(BuildContext context, Miembro m) {
   Clipboard.setData(const ClipboardData(text: 'Únete a mi san en MiSan: https://duralt.github.io/misan/'));
-  avisar(context, 'Invitación copiada. Pégala en un chat con ${m.corto}.');
+  avisar(context, 'Invitación copiada. Pégala en un chat con ${conPunto(m.corto)}');
 }

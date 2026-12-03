@@ -149,7 +149,7 @@ class PantallaInicio extends StatelessWidget {
           ? 'a ${pagos.first.para.corto}'
           : 'a ${pagos.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a ')}';
       filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.comprobante),
+        inicio: const CuadritoIcono(IconoMiSan.cuota),
         titulo: 'Pagar tu cuota de $cuota',
         subtitulo: '${contabilidad.nombre} · $a · vence ${fechaCorta(f)}',
         flecha: true,

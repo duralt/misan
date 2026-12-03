@@ -127,8 +127,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     });
   }
 
+  /// El cupo (fechas × números por fecha) debe repartirse exacto; misma guarda que el modelo.
+  String? get _errorCupo => _porNumeros ? errorDeCupo(_nFechas * _porFecha, _porFecha) : null;
+
   bool get _paso1Ok =>
-      _nombre.text.trim().isNotEmpty && (_porNumeros ? _valorNumero > 0 : _cuotaValor > 0);
+      _nombre.text.trim().isNotEmpty &&
+      (_porNumeros ? _valorNumero > 0 : _cuotaValor > 0) &&
+      _errorCupo == null;
 
   /// Las próximas fechas del calendario contando desde hoy.
   List<DateTime> get _proximas => fechasDePago(_calendario, hoyMaqueta, 8);
@@ -339,6 +344,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ),
           ],
         ),
+        if (_errorCupo != null) ErrorConIcono(_errorCupo!),
       ] else ...<Widget>[
         TextField(
           controller: _cuota,

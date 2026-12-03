@@ -45,8 +45,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
   void _confirmar(Miembro m) {
     estado.confirmarPago(m);
     final String aviso = oficina.rol == Rol.administras
-        ? 'Confirmaste el pago de ${m.corto}. Le avisamos a ${m.corto}.'
-        : 'Confirmaste el pago de ${m.corto}. Le avisamos a ella y a la administradora.';
+        ? 'Confirmaste el pago de ${conPunto(m.corto)} Le avisamos a ${conPunto(m.corto)}'
+        : 'Confirmaste el pago de ${conPunto(m.corto)} Le avisamos a ella y a la administradora.';
     avisar(
       context,
       aviso,
@@ -427,7 +427,7 @@ class _EstadoValidarNumeros extends State<_ValidarNumeros> {
                         : FilledButton(
                             onPressed: () {
                               setState(() => _confirmados.add(x.de));
-                              avisar(context, 'Confirmaste el pago de ${x.de.corto}.');
+                              avisar(context, 'Confirmaste el pago de ${conPunto(x.de.corto)}');
                             },
                             child: const Text('Me llegó'),
                           ),

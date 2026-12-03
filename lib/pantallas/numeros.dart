@@ -257,7 +257,14 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
       cobranEsaFecha: san.cobros[prox],
       todosVia: _comoOrganizadora ? PagoVia.organizadora : null,
     );
-    final int total = plan.fold(0, (int a, Transferencia x) => a + x.monto);
+    final Miembro org = san.organizadora;
+    // Lo que se recoge es la suma de las cuotas de todos; lo que pasa por la organizadora
+    // son sus pagos hacia quien cobra por ella (no se suma dos veces).
+    final int recogen = san.participaciones
+        .fold(0, (int a, Participacion p) => a + san.cuotaDe(p.miembro));
+    final int pasan = plan
+        .where((Transferencia x) => x.de == org && x.para != org)
+        .fold(0, (int a, Transferencia x) => a + x.monto);
     // Agrupado por quien recibe, de mayor a menor.
     final Map<Miembro, List<Transferencia>> grupos = <Miembro, List<Transferencia>>{};
     for (final Transferencia x in plan) {
@@ -281,17 +288,25 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              '${plan.length} transferencias · ${rd(total)}',
+              'Se recogen ${rd(recogen)} · ${plan.length} transferencias',
               style: _cifras(t.textTheme.bodyLarge!),
             ),
           ),
         ),
+        if (pasan > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+            child: Text(
+              '${rd(pasan)} pasan por ${org.corto} hacia quien cobra por ella',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
         Grupo(
           hijos: <Widget>[
             MergeSemantics(
               child: Fila(
                 titulo: 'Ver como si pagaran a la organizadora',
-                subtitulo: 'Vista previa: todos pagan a ${san.organizadora.corto}.',
+                subtitulo: 'Vista previa: todos pagan a ${conPunto(san.organizadora.corto)}',
                 fin: Switch(
                   value: _comoOrganizadora,
                   onChanged: (bool v) => setState(() => _comoOrganizadora = v),
@@ -300,7 +315,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ),
           ],
         ),
-        for (final Miembro para in orden) _grupoPara(context, san, para, grupos[para]!),
+        for (final Miembro para in orden) _grupoPara(context, san, para, grupos[para]!, plan),
         if (estado.puedeConfirmar(san))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -324,21 +339,28 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     );
   }
 
-  Widget _grupoPara(BuildContext context, San san, Miembro para, List<Transferencia> lista) {
+  Widget _grupoPara(
+      BuildContext context, San san, Miembro para, List<Transferencia> lista, List<Transferencia> plan) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final int suma = lista.fold(0, (int a, Transferencia x) => a + x.monto);
+    // Si recibe la organizadora y ella le paga a quien cobra por ella, se dice en el título.
+    final List<Miembro> pasaA = para == san.organizadora && !_comoOrganizadora
+        ? plan.where((Transferencia x) => x.de == para && x.para != para).map((Transferencia x) => x.para).toList()
+        : <Miembro>[];
     final bool porOrg = !_comoOrganizadora &&
         san.recibeViaDe(para) == PagoVia.organizadora &&
         para != san.organizadora;
     return Grupo(
-      titulo: 'Para ${para.corto} (${rd(suma)})',
+      titulo: pasaA.isEmpty
+          ? 'Para ${para.corto} (${rd(suma)})'
+          : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})',
       hijos: <Widget>[
         if (porOrg)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Text(
-              '${para.corto} cobra por la organizadora: sus pagos pasan por ${san.organizadora.corto}.',
+              '${para.corto} cobra por la organizadora: sus pagos pasan por ${conPunto(san.organizadora.corto)}',
               style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),

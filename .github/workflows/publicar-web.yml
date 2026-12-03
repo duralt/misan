@@ -47,10 +47,15 @@ jobs:
         continue-on-error: true
       - name: Probar el sorteo en Chrome
         run: |
-          flutter test --no-color --platform chrome test/sorteo_test.dart 2>&1 | tee chrome.log || true
+          # Si Chrome y la VM dan distinto, este paso falla y no se publica.
+          flutter test --no-color --platform chrome test/sorteo_test.dart > chrome.log 2>&1
+          code=$?
+          cat chrome.log
           echo "::notice::RESULTADO SORTEO CHROME: $(tail -n 1 chrome.log)"
-          echo "::warning::CHROME: $(grep -vE '^\s*$' chrome.log | head -25 | tr '\n' '|')"
-        continue-on-error: true
+          if [ "$code" -ne 0 ]; then
+            echo "::error::CHROME: $(grep -vE '^\s*$' chrome.log | head -25 | tr '\n' '|')"
+          fi
+          exit $code
       - name: Compilar web
         run: |
           set -o pipefail
