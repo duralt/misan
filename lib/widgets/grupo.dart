@@ -25,7 +25,9 @@ class Grupo extends StatelessWidget {
     final ColorScheme c = t.colorScheme;
     final List<Widget> filas = <Widget>[];
     for (int i = 0; i < hijos.length; i++) {
-      if (i > 0) filas.add(const Divider(indent: 16, endIndent: 0));
+      final bool conRaya =
+          i > 0 && hijos[i] is! SeparadorGrupo && hijos[i - 1] is! SeparadorGrupo;
+      if (conRaya) filas.add(const Divider(indent: 16, endIndent: 0));
       filas.add(hijos[i]);
     }
     final Widget caja = Material(
@@ -59,6 +61,16 @@ class Grupo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hijo de un Grupo que ya trae su propia raya: el Grupo no pone Divider a su lado.
+class SeparadorGrupo extends StatelessWidget {
+  const SeparadorGrupo({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// Fila de un grupo. Alto mínimo 56; si tiene acción es tocable.
@@ -152,6 +164,6 @@ class Fila extends StatelessWidget {
     );
 
     if (alTocar == null) return contenido;
-    return InkWell(onTap: alTocar, child: contenido);
+    return Semantics(button: true, child: InkWell(onTap: alTocar, child: contenido));
   }
 }

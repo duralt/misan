@@ -52,12 +52,14 @@ class PantallaRecordatorios extends StatelessWidget {
               Grupo(
                 hijos: <Widget>[
                   for (int i = 0; i < _opciones.length; i++)
-                    Fila(
+                    MergeSemantics(
+                      child: Fila(
                       titulo: _opciones[i],
                       fin: Switch(
                         value: avisos[i],
                         onChanged: plus ? (bool v) => estado.ponerAviso(i, v) : null,
                       ),
+                    ),
                     ),
                 ],
               ),

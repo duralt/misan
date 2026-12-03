@@ -12,7 +12,7 @@ Widget filaPago({
   String? subtitulo,
   EstadoCuota? estadoCuota,
 }) {
-  final Widget cifra = MontoRD(monto, tam: 16);
+  final Widget cifra = MontoRD(monto, tam: 17);
   return Fila(
     titulo: titulo,
     subtitulo: subtitulo,
@@ -53,7 +53,7 @@ class PantallaPagos extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pagos')),
+      appBar: AppBar(title: const Text('Pagos'), automaticallyImplyLeading: false),
       body: ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) {

@@ -12,7 +12,7 @@ class PantallaPerfil extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Perfil')),
+      appBar: AppBar(title: const Text('Perfil'), automaticallyImplyLeading: false),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[

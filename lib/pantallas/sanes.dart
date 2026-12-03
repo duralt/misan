@@ -10,7 +10,7 @@ class PantallaSanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sanes')),
+      appBar: AppBar(title: const Text('Sanes'), automaticallyImplyLeading: false),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[

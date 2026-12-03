@@ -18,8 +18,8 @@ class Ronda extends StatefulWidget {
 }
 
 class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
-  static const double _lado = 28;
-  static const double _altoTotal = 54;
+  double _lado = 28;
+  double get _altoTotal => _lado + 26;
 
   late final AnimationController _ctl;
   bool _iniciado = false;
@@ -106,7 +106,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
         softWrap: false,
         style: TextStyle(
           fontFamily: familiaLetra,
-          fontSize: 13,
+          fontSize: _lado >= 26 ? 13 : 12,
           fontWeight: FontWeight.w600,
           color: x,
         ),
@@ -148,6 +148,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints cons) {
             final double disponible = cons.maxWidth;
+            _lado = ((disponible - (_n - 1) * 4) / _n).clamp(22.0, 28.0).toDouble();
             final double bruto =
                 _n > 1 ? (disponible - _n * _lado) / (_n - 1) : 0;
             final double hueco = bruto.clamp(4.0, 24.0).toDouble();

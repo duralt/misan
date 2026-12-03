@@ -129,56 +129,41 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (_vista == 2) return null;
     if (admin) {
       final int n = estado.debenOficina;
-      final Widget recordar = FilledButton(
-        onPressed: n == 0 ? null : _recordarGrupo,
-        child: Text(
-          n == 0 ? 'Nadie debe' : 'Recordar a los $n que deben',
-          textAlign: TextAlign.center,
-        ),
-      );
-      if (_vista == 0) {
-        return _barra(<Widget>[
-          Expanded(
-            flex: 2,
-            child: OutlinedButton(
-              onPressed: () => mostrarCambio(context),
-              child: const Text('Cambiar turnos', textAlign: TextAlign.center),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(flex: 3, child: recordar),
-        ]);
-      }
       return _barra(<Widget>[
         Expanded(
-          flex: 2,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pushNamed('/recordatorios'),
-            child: const Text('Configurar recordatorios', textAlign: TextAlign.center),
+          child: FilledButton(
+            onPressed: n == 0 ? null : _recordarGrupo,
+            child: Text(
+              n == 0 ? 'Nadie debe' : 'Recordar a los $n que deben',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(flex: 3, child: recordar),
       ]);
     }
-    final List<Widget> botones = <Widget>[
-      Expanded(
-        child: OutlinedButton(
-          onPressed: () => pedirCambioDeTurno(context),
-          child: const Text('Pedir cambio de turno', textAlign: TextAlign.center),
+    if (estado.esperando) {
+      final ThemeData t = Theme.of(context);
+      return _barra(<Widget>[
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Tu cuota está enviada; falta que Altagracia R. confirme',
+              textAlign: TextAlign.center,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
         ),
-      ),
-    ];
-    if (!estado.esperando) {
-      botones.add(const SizedBox(width: 12));
-      botones.add(Expanded(
+      ]);
+    }
+    return _barra(<Widget>[
+      Expanded(
         child: FilledButton(
           onPressed: () => yaPague(context),
           child: const Text('Ya pagué mi cuota', textAlign: TextAlign.center),
         ),
-      ));
-    }
-    return _barra(botones);
+      ),
+    ]);
   }
 
   // ---------- Turnos ----------
@@ -226,7 +211,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   Widget _separadorHoy() {
     final ColorScheme c = Theme.of(context).colorScheme;
-    return Container(
+    return SeparadorGrupo(
+      child: Container(
       color: c.surfaceContainer,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
@@ -241,6 +227,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           const SizedBox(width: 12),
           Expanded(child: Divider(color: c.outline, height: 1)),
         ],
+      ),
       ),
     );
   }
@@ -282,21 +269,12 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Ronda(san: san),
-            ),
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Ronda(san: san),
         ),
         Grupo(
           hijos: <Widget>[
-            Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, tam: 16)),
+            Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, tam: 17)),
             Fila(
               titulo: 'Sin atrasos',
               fin: Text(
@@ -306,7 +284,16 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             ),
           ],
         ),
-        Grupo(titulo: 'Orden de cobro', hijos: orden),
+        Grupo(
+          titulo: 'Orden de cobro',
+          accion: TextButton(
+            onPressed: san.rol == Rol.administras
+                ? () => mostrarCambio(context)
+                : () => pedirCambioDeTurno(context),
+            child: Text(san.rol == Rol.administras ? 'Cambiar turnos' : 'Pedir cambio'),
+          ),
+          hijos: orden,
+        ),
       ],
     );
   }
@@ -393,7 +380,19 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     }
 
     final Widget lista;
-    if (visibles.isEmpty) {
+    if (visibles.isEmpty && _filtro == 1) {
+      lista = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Nadie ha pagado todavía la cuota del ${san.fechaCuota}.',
+            textAlign: TextAlign.center,
+            style: t.textTheme.bodyLarge,
+          ),
+        ),
+      );
+    } else if (visibles.isEmpty) {
       lista = Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: Padding(
@@ -427,7 +426,18 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('Cuota del ${san.fechaCuota}', style: t.textTheme.titleLarge),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text('Cuota del ${san.fechaCuota}', style: t.textTheme.titleLarge),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).pushNamed('/recordatorios'),
+                    icon: const Icon(Icons.notifications_none_rounded),
+                    label: const Text('Recordatorios'),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,

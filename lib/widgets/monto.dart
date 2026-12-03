@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
@@ -27,7 +29,7 @@ class MontoRD extends StatelessWidget {
         children: <InlineSpan>[
           TextSpan(
             text: 'RD\$',
-            style: TextStyle(fontSize: tam * 0.6, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: math.max(12.0, tam * 0.6), fontWeight: FontWeight.w500),
           ),
           TextSpan(text: miles(valor)),
         ],
