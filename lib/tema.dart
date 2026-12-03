@@ -27,6 +27,13 @@ class Paleta {
   static const Color pendiente = Color(0xFF7A5300);
   static const Color pendienteFondo = Color(0xFFF2E6C9);
   static const Color porConfirmar = Color(0xFFC99A2E);
+
+  // Marca de MiSan (el dibujo del ícono de la app). Son constantes aparte para
+  // poder cambiar la paleta de la marca sin tocar el resto.
+  static const Color marcaFondo = Color(0xFF123F55);
+  static const Color marcaAsiento = Color(0xFFFFFFFF);
+  static const Color marcaContorno = Color(0xFFA9C0CC);
+  static const Color marcaAcento = Color(0xFFEFA48E);
 }
 
 const String familiaLetra = 'IBMPlexSans';

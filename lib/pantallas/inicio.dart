@@ -5,6 +5,7 @@ import '../tema.dart';
 import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/marca.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
 
@@ -15,10 +16,14 @@ class PantallaInicio extends StatelessWidget {
   final VoidCallback alPerfil;
 
   Widget _acciones(BuildContext context) {
-    final TextTheme tt = Theme.of(context).textTheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        IconButton(
+          icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
+          tooltip: 'Nuevo san',
+          onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+        ),
         ListenableBuilder(
           listenable: estado,
           builder: (BuildContext context, Widget? _) {
@@ -65,38 +70,8 @@ class PantallaInicio extends StatelessWidget {
             );
           },
         ),
-        IconButton(
-          icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
-          tooltip: 'Nuevo san',
-          onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
-        ),
         const SizedBox(width: 4),
-        Tooltip(
-          message: 'Tu perfil',
-          child: InkWell(
-            onTap: alPerfil,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Paleta.larimarBanda,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    'YR',
-                    style: tt.labelLarge!.copyWith(color: Paleta.blanco, fontSize: 14),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        const MarcaMiSan(tam: 44),
       ],
     );
   }
