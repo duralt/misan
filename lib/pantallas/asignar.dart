@@ -7,6 +7,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
+import 'invitar.dart' show contactosMuestra;
 import 'numeros.dart';
 
 /// «Asignar números»: la organizadora le pone a cada quien los números que lleva y MiSan le
