@@ -36,11 +36,13 @@ jobs:
           grep -E "^ *(error|warning) " analyze.txt | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
       - name: Probar
         run: |
-          flutter test --no-color 2>&1 | tee test.log || true
+          flutter test --no-color --reporter expanded 2>&1 | tee test.log || true
           echo "::notice::RESULTADO PRUEBAS VM: $(tail -n 1 test.log)"
           # GitHub solo deja 10 anotaciones por paso: se juntan en pocas líneas.
           echo "::warning::FALLAN: $(grep -E '\[E\]' test.log | sed -E 's/^[0-9:]+ \+[0-9]+( -[0-9]+)?: //' | sort -u | head -30 | tr '\n' '|')"
           echo "::warning::DESBORDES: $(grep -E 'overflowed by|\.dart:[0-9]+' test.log | grep -B1 -E 'lib/' | sort -u | head -30 | tr '\n' '|')"
+          echo "::warning::TESTFALLA: $(grep -E '^[0-9:]+ \+[0-9]+ -[0-9]+: .*\[E\]' test.log | head -5 | tr '\n' '|')"
+          echo "::warning::MENSAJE: $(grep -E -A6 'EXCEPTION CAUGHT|Expected:|The following' test.log | grep -vE '^--$' | head -24 | cut -c1-200 | tr '\n' '|')"
           echo "::warning::OTROS: $(grep -E 'Expected:|Actual:|Bad state|No element|type .* is not|NoSuchMethod|Null check' test.log | sort -u | head -15 | tr '\n' '|')"
         continue-on-error: true
       - name: Probar el sorteo en Chrome
