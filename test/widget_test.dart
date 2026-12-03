@@ -163,10 +163,12 @@ void main() {
         'Fechas de cobro',
         'Números que cobran en cada fecha',
       ]) {
-        await tester.scrollUntilVisible(find.text(texto), 150);
+        await tester.scrollUntilVisible(find.text(texto), 150,
+            scrollable: find.byType(Scrollable).first);
         expect(find.text(texto), findsOneWidget);
       }
-      await tester.scrollUntilVisible(find.textContaining('Cupo:'), 150);
+      await tester.scrollUntilVisible(find.textContaining('Cupo:'), 150,
+          scrollable: find.byType(Scrollable).first);
       expect(
         find.textContaining(
             'Cupo: 100 números · cada número cobra RD\$10,000. Quien lleve 4 paga RD\$4,000 cada fecha y cobra RD\$40,000.'),
