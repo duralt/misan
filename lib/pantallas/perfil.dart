@@ -160,7 +160,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.5.1', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.5.2', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

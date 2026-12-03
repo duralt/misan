@@ -942,6 +942,51 @@ List<Transferencia> planDePagos({
   return sale;
 }
 
+/// Quiénes cobran por la organizadora en [plan]: solo a quienes ella les transfiere y cuyo
+/// modo de cobro efectivo es la organizadora (no a quien cobra directo, aunque ella le pague su cuota).
+List<Miembro> cobranPorLaOrganizadora(San san, List<Transferencia> plan, {PagoVia? todosVia}) {
+  final Miembro org = san.organizadora;
+  final List<Miembro> r = <Miembro>[];
+  for (final Transferencia x in plan) {
+    if (x.de == org &&
+        x.para != org &&
+        (todosVia ?? san.recibeViaDe(x.para)) == PagoVia.organizadora &&
+        !r.contains(x.para)) {
+      r.add(x.para);
+    }
+  }
+  return r;
+}
+
+/// Lo que pasa por la organizadora: lo que les falta a quienes cobran por ella, menos lo que
+/// la propia organizadora aporta a ellos (su cuota, si no la paga a otro directamente).
+int pasaPorLaOrganizadora(
+  San san,
+  List<Transferencia> plan,
+  List<Cobro> cobranEsaFecha, {
+  PagoVia? todosVia,
+}) {
+  final Miembro org = san.organizadora;
+  final Set<Miembro> por = cobranPorLaOrganizadora(san, plan, todosVia: todosVia).toSet();
+  int reenvia = 0;
+  int directo = 0;
+  for (final Transferencia x in plan) {
+    if (x.de != org) continue;
+    if (por.contains(x.para)) {
+      reenvia += x.monto;
+    } else {
+      directo += x.monto;
+    }
+  }
+  final int cobroOrg = cobranEsaFecha
+      .where((Cobro c) => c.miembro == org)
+      .fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+  final int debe = san.cuotaDe(org) - cobroOrg;
+  if (debe <= 0) return reenvia;
+  final int aporte = debe - directo;
+  return aporte <= 0 ? reenvia : (aporte >= reenvia ? 0 : reenvia - aporte);
+}
+
 /// Once personas inventadas que completan el San de Contabilidad (28 participantes).
 class GenteConta {
   GenteConta._();

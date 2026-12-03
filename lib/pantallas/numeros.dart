@@ -262,9 +262,10 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     // son sus pagos hacia quien cobra por ella (no se suma dos veces).
     final int recogen = san.participaciones
         .fold(0, (int a, Participacion p) => a + san.cuotaDe(p.miembro));
-    final int pasan = plan
-        .where((Transferencia x) => x.de == org && x.para != org)
-        .fold(0, (int a, Transferencia x) => a + x.monto);
+    final PagoVia? via = _comoOrganizadora ? PagoVia.organizadora : null;
+    final List<Cobro> cobran = san.cobros[prox];
+    final int pasan = pasaPorLaOrganizadora(san, plan, cobran, todosVia: via);
+    final List<Miembro> porOrgLista = cobranPorLaOrganizadora(san, plan, todosVia: via);
     // Agrupado por quien recibe, de mayor a menor.
     final Map<Miembro, List<Transferencia>> grupos = <Miembro, List<Transferencia>>{};
     for (final Transferencia x in plan) {
@@ -315,7 +316,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ),
           ],
         ),
-        for (final Miembro para in orden) _grupoPara(context, san, para, grupos[para]!, plan),
+        for (final Miembro para in orden) _grupoPara(context, san, para, grupos[para]!, porOrgLista),
         if (estado.puedeConfirmar(san))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -340,13 +341,13 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
   }
 
   Widget _grupoPara(
-      BuildContext context, San san, Miembro para, List<Transferencia> lista, List<Transferencia> plan) {
+      BuildContext context, San san, Miembro para, List<Transferencia> lista, List<Miembro> porOrgLista) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final int suma = lista.fold(0, (int a, Transferencia x) => a + x.monto);
     // Si recibe la organizadora y ella le paga a quien cobra por ella, se dice en el título.
     final List<Miembro> pasaA = para == san.organizadora && !_comoOrganizadora
-        ? plan.where((Transferencia x) => x.de == para && x.para != para).map((Transferencia x) => x.para).toList()
+        ? porOrgLista
         : <Miembro>[];
     final bool porOrg = !_comoOrganizadora &&
         san.recibeViaDe(para) == PagoVia.organizadora &&

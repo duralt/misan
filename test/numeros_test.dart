@@ -444,4 +444,41 @@ void main() {
     expect(z.nFechas, 4);
     expect(x.nFechas, 2);
   });
+
+  test('lo que pasa por la organizadora: solo quienes cobran por ella, sin su aporte', () {
+    final San san = contabilidad;
+    final Miembro org = san.organizadora;
+    int conPaso = 0;
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Cobro> cobran = san.cobros[i];
+      final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+      final List<Miembro> por = cobranPorLaOrganizadora(san, plan);
+      // Solo quien cobra por ella (recibeVia efectivo = organizadora), nunca ella ni los directos.
+      for (final Miembro m in por) {
+        expect(san.recibeViaDe(m), PagoVia.organizadora);
+        expect(m, isNot(org));
+      }
+      // Lo que falta a esos cobradores, menos lo que ella misma aporta.
+      int falta = 0;
+      for (final Miembro m in por) {
+        final int cobra = cobran
+            .where((Cobro c) => c.miembro == m)
+            .fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+        falta += cobra - san.cuotaDe(m);
+      }
+      final int directoDeOrg = plan
+          .where((Transferencia t) => t.de == org && !por.contains(t.para))
+          .fold(0, (int a, Transferencia t) => a + t.monto);
+      final bool orgCobra = cobran.any((Cobro c) => c.miembro == org);
+      final int aporte = orgCobra ? 0 : (san.cuotaDe(org) - directoDeOrg).clamp(0, falta);
+      expect(pasaPorLaOrganizadora(san, plan, cobran), falta - aporte, reason: 'fecha $i');
+      if (por.isNotEmpty) conPaso++;
+    }
+    expect(conPaso, 1);
+    // 27 dic: cobra Junior (por ella) y Ana; Ana cobra directo y no cuenta.
+    final List<Cobro> cobran = san.cobros[1];
+    final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+    expect(cobranPorLaOrganizadora(san, plan), <Miembro>[Gente.junior]);
+    expect(pasaPorLaOrganizadora(san, plan, cobran), 54000);
+  });
 }
