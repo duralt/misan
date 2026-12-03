@@ -101,6 +101,12 @@ class _EstadoPantallaAsignar extends State<PantallaAsignar> {
     final San armado = repartirFechasDe(_san, _gente);
     final NavigatorState nav = Navigator.of(context);
     final int dentro = armado.participaciones.length;
+    nav.pushReplacement(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/san/${armado.id}'),
+        builder: (BuildContext _) => PantallaSanNumeros(san: armado),
+      ),
+    );
     avisar(
       context,
       'Listo: MiSan repartió las ${armado.nFechas} fechas.',
@@ -108,12 +114,6 @@ class _EstadoPantallaAsignar extends State<PantallaAsignar> {
       alTocar: () => nav.pushNamed(
         '/invitar',
         arguments: sanNuevoDeSan(armado, armado.totalNumeros, dentro),
-      ),
-    );
-    nav.pushReplacement(
-      MaterialPageRoute<void>(
-        settings: RouteSettings(name: '/san/${armado.id}'),
-        builder: (BuildContext _) => PantallaSanNumeros(san: armado),
       ),
     );
   }
@@ -331,6 +331,7 @@ class _Cuadricula extends StatelessWidget {
         final double lado =
             porFecha <= 0 ? 22 : ((ancho - (porFecha - 1) * hueco) / porFecha).clamp(10.0, 22.0);
         return Semantics(
+          container: true,
           label: '$asignados de $cupo números asignados',
           excludeSemantics: true,
           child: Column(
