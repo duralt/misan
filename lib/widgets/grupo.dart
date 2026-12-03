@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'iconos.dart';
+
 /// Sección de filas sobre papel alto: radio 12, sin sombra, raya de 1 px entre filas.
 class Grupo extends StatelessWidget {
   const Grupo({
@@ -9,6 +11,7 @@ class Grupo extends StatelessWidget {
     required this.hijos,
     this.margen = const EdgeInsets.fromLTRB(16, 16, 16, 0),
     this.borde = false,
+    this.sangria = 16,
   });
 
   final String? titulo;
@@ -19,6 +22,9 @@ class Grupo extends StatelessWidget {
   /// Contorno fino, para grupos que van sobre papel alto (hojas inferiores).
   final bool borde;
 
+  /// Sangría de la raya entre filas (72 si las filas llevan cuadrito de ícono).
+  final double sangria;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -27,7 +33,7 @@ class Grupo extends StatelessWidget {
     for (int i = 0; i < hijos.length; i++) {
       final bool conRaya =
           i > 0 && hijos[i] is! SeparadorGrupo && hijos[i - 1] is! SeparadorGrupo;
-      if (conRaya) filas.add(const Divider(indent: 16, endIndent: 0));
+      if (conRaya) filas.add(Divider(indent: sangria, endIndent: 0));
       filas.add(hijos[i]);
     }
     final Widget caja = Material(
@@ -133,7 +139,7 @@ class Fila extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            if (ini != null) ...<Widget>[ini, const SizedBox(width: 12)],
+            if (ini != null) ...<Widget>[ini, SizedBox(width: ini is CuadritoIcono ? 16 : 12)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,41 +1,66 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
-import '../tema.dart';
+import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
+import '../widgets/ronda.dart';
 
 class PantallaSanes extends StatelessWidget {
   const PantallaSanes({super.key});
 
+  Widget _grupoSan(BuildContext context, San san) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final String ruta = san.id == 'familiar' ? '/san/familiar' : '/san/oficina';
+    return Grupo(
+      hijos: <Widget>[
+        Fila(
+          titulo: san.nombre,
+          fin: Text(
+            san.rol == Rol.administras ? 'Administras' : 'Participas',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          ),
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed(ruta),
+        ),
+        SeparadorGrupo(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Ronda(san: san),
+                const SizedBox(height: 12),
+                Text(san.proximoTexto, style: t.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sanes'), automaticallyImplyLeading: false),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+      body: Column(
         children: <Widget>[
-          Grupo(
-            hijos: <Widget>[
-              Fila(
-                titulo: 'San de la oficina',
-                subtitulo: '${rd(oficina.cuota)} quincenal · ${oficina.numeros} números · administras',
-                flecha: true,
-                alTocar: () => Navigator.of(context).pushNamed('/san/oficina'),
-              ),
-              Fila(
-                titulo: 'San familiar',
-                subtitulo: '${rd(familiar.cuota)} semanal · ${familiar.numeros} números · participas',
-                flecha: true,
-                alTocar: () => Navigator.of(context).pushNamed('/san/familiar'),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: OutlinedButton.icon(
-              onPressed: () => avisar(context, 'Pronto podrás crear un san desde aquí'),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Crear un san'),
+          const BandaPestana(titulo: 'Sanes', subtitulo: '2 sanes · administras 1'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: <Widget>[
+                _grupoSan(context, oficina),
+                _grupoSan(context, familiar),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Crear un san'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

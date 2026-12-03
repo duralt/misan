@@ -31,7 +31,10 @@ class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
       body: IndexedStack(
         index: _actual,
         children: <Widget>[
-          PantallaInicio(alPerfil: () => setState(() => _actual = 3)),
+          PantallaInicio(alPerfil: () {
+            ocultarAviso();
+            setState(() => _actual = 3);
+          }),
           const PantallaSanes(),
           const PantallaPagos(),
           const PantallaPerfil(),
@@ -43,7 +46,10 @@ class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
         ),
         child: NavigationBar(
           selectedIndex: _actual,
-          onDestinationSelected: (int i) => setState(() => _actual = i),
+          onDestinationSelected: (int i) {
+            ocultarAviso();
+            setState(() => _actual = i);
+          },
           destinations: const <NavigationDestination>[
             NavigationDestination(
               icon: Icon(Icons.home_outlined),

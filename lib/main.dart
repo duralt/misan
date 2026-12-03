@@ -4,9 +4,15 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import 'datos.dart';
+import 'pantallas/avisos.dart';
+import 'pantallas/cuenta.dart';
+import 'pantallas/nuevo.dart';
+import 'pantallas/orden.dart';
+import 'pantallas/pagar.dart';
 import 'pantallas/principal.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/san.dart';
+import 'pantallas/validar.dart';
 import 'tema.dart';
 
 void main() {
@@ -69,6 +75,29 @@ class MisanApp extends StatelessWidget {
       case '/recordatorios':
         pantalla = const PantallaRecordatorios();
         break;
+      case '/validar':
+        pantalla = const PantallaValidar();
+        break;
+      case '/pagar':
+        pantalla = const PantallaPagar();
+        break;
+      case '/cuenta':
+        pantalla = const PantallaCuenta();
+        break;
+      case '/nuevo':
+        pantalla = const PantallaNuevoSan();
+        break;
+      case '/avisos':
+        pantalla = const PantallaAvisos();
+        break;
+      case '/orden':
+        {
+          final Object? args = settings.arguments;
+          pantalla = args is ArgumentosOrden
+              ? PantallaOrden(titulo: args.titulo, nombres: args.nombres)
+              : const PantallaOrden();
+        }
+        break;
       default:
         pantalla = const PantallaPrincipal();
         nombre = '/';
@@ -86,6 +115,8 @@ class MisanApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: construirTema(),
       themeMode: ThemeMode.light,
+      scaffoldMessengerKey: claveAvisos,
+      navigatorObservers: <NavigatorObserver>[ObservadorAvisos()],
       onGenerateRoute: _generar,
       onGenerateInitialRoutes: (String inicial) =>
           <Route<dynamic>>[_generar(RouteSettings(name: inicial))],

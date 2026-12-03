@@ -68,14 +68,14 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
     Color texto;
     double ancho;
     if (numero == san.proximo) {
-      relleno = Paleta.doradoFondo;
-      borde = Paleta.dorado;
-      texto = Paleta.dorado;
+      relleno = Paleta.coralFondo;
+      borde = Paleta.coral;
+      texto = Paleta.coral;
       ancho = 1.5;
     } else if (numero == san.tuNumero) {
       relleno = Paleta.papelAlto;
-      borde = Paleta.verde;
-      texto = Paleta.verde;
+      borde = Paleta.larimar;
+      texto = Paleta.larimar;
       ancho = 2;
     } else if (numero < san.proximo) {
       relleno = Paleta.tinta;
@@ -185,10 +185,10 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                       hijos.add(_etiqueta(
                         x,
                         soyYo ? 'Tú · $fechaProximo' : fechaProximo,
-                        Paleta.dorado,
+                        Paleta.coral,
                       ));
                     } else if (numero == san.tuNumero) {
-                      hijos.add(_etiqueta(x, 'Tú', Paleta.verde));
+                      hijos.add(_etiqueta(x, 'Tú', Paleta.larimar));
                     }
                   }
                   return Stack(clipBehavior: Clip.none, children: hijos);

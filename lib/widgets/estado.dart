@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import 'iconos.dart';
 
-/// Estado de una cuota o del turno que sigue. «Pagado» no lleva color: solo
-/// lo que requiere acción se destaca.
+/// Estado de una cuota o del turno que sigue. Lo confirmado no lleva color:
+/// solo lo que requiere acción se destaca.
 class EstadoTexto extends StatelessWidget {
-  const EstadoTexto.cuota(EstadoCuota this.cuota, {super.key, this.texto}) : esProximo = false;
+  const EstadoTexto.cuota(this.cuota, {super.key, this.texto}) : esProximo = false;
 
   const EstadoTexto.proximo({super.key})
       : cuota = null,
@@ -17,18 +18,27 @@ class EstadoTexto extends StatelessWidget {
   final String? texto;
   final bool esProximo;
 
-  Widget _etiqueta(String letra, Color fondo, Color tinta) {
+  Widget _etiqueta(String letra, Color fondo, Color tinta, {bool conIcono = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(6)),
-      child: Text(
-        letra,
-        style: TextStyle(
-          fontFamily: familiaLetra,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: tinta,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (conIcono) ...<Widget>[
+            Icon(Icons.error_outline_rounded, size: 14, color: tinta),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            letra,
+            style: TextStyle(
+              fontFamily: familiaLetra,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: tinta,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -36,18 +46,19 @@ class EstadoTexto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (esProximo) {
-      return _etiqueta('Próximo', Paleta.doradoFondo, Paleta.dorado);
+      return _etiqueta('Próximo', Paleta.coralFondo, Paleta.coral);
     }
     final ColorScheme c = Theme.of(context).colorScheme;
     switch (cuota!) {
-      case EstadoCuota.pagado:
+      case EstadoCuota.confirmado:
+      case EstadoCuota.propia:
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.check_rounded, size: 18, color: c.onSurface),
+            IconoMS(IconoMiSan.verificado, tam: 18, color: c.onSurface),
             const SizedBox(width: 4),
             Text(
-              texto ?? 'Pagó',
+              texto ?? (cuota == EstadoCuota.propia ? 'Tu cuota' : 'Confirmado'),
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium!
@@ -55,10 +66,16 @@ class EstadoTexto extends StatelessWidget {
             ),
           ],
         );
+      case EstadoCuota.porConfirmar:
+        return _etiqueta(texto ?? 'Por confirmar', Paleta.pendienteFondo, Paleta.pendiente);
       case EstadoCuota.pendiente:
         return _etiqueta(texto ?? 'Pendiente', Paleta.pendienteFondo, Paleta.pendiente);
       case EstadoCuota.atrasado:
-        return _etiqueta(texto ?? 'Atrasado', Paleta.atrasadoFondo, Paleta.atrasado);
+        return _etiqueta(texto ?? 'Atrasado', Paleta.atrasadoFondo, Paleta.atrasado,
+            conIcono: true);
+      case EstadoCuota.noLlego:
+        return _etiqueta(texto ?? 'No llegó', Paleta.atrasadoFondo, Paleta.atrasado,
+            conIcono: true);
     }
   }
 }

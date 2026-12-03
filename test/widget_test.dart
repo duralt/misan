@@ -30,4 +30,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('San de la oficina'), findsWidgets);
   });
+
+  testWidgets('la pestaña Perfil muestra la cuenta de cobro', (WidgetTester tester) async {
+    telefono(tester);
+    await tester.pumpWidget(const MisanApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Perfil'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu cuenta de cobro'), findsOneWidget);
+  });
 }

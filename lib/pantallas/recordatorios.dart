@@ -50,6 +50,35 @@ class PantallaRecordatorios extends StatelessWidget {
                   ),
                 ),
               Grupo(
+                titulo: 'MiSan Plus',
+                hijos: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text('RD\$199 al mes por san', style: t.textTheme.bodyLarge),
+                        const SizedBox(height: 12),
+                        if (plus)
+                          OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.check_rounded),
+                            label: const Text('Plus activo'),
+                          )
+                        else
+                          FilledButton(
+                            onPressed: () {
+                              estado.activarPlus();
+                              avisar(context, 'MiSan Plus activo en el San de la oficina');
+                            },
+                            child: const Text('Activar Plus'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Grupo(
                 hijos: <Widget>[
                   for (int i = 0; i < _opciones.length; i++)
                     MergeSemantics(
@@ -93,7 +122,7 @@ class PantallaRecordatorios extends StatelessWidget {
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Junior Matos. — MiSan',
+                                'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan',
                                 style: t.textTheme.bodyMedium,
                               ),
                             ),
@@ -106,35 +135,6 @@ class PantallaRecordatorios extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-              Grupo(
-                titulo: 'MiSan Plus',
-                hijos: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Text('RD\$199 al mes por san', style: t.textTheme.bodyLarge),
-                        const SizedBox(height: 12),
-                        if (plus)
-                          OutlinedButton.icon(
-                            onPressed: null,
-                            icon: const Icon(Icons.check_rounded),
-                            label: const Text('Plus activo'),
-                          )
-                        else
-                          FilledButton(
-                            onPressed: () {
-                              estado.activarPlus();
-                              avisar(context, 'MiSan Plus activo en el San de la oficina');
-                            },
-                            child: const Text('Activar Plus'),
-                          ),
-                      ],
                     ),
                   ),
                 ],

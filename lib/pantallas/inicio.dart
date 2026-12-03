@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../acciones.dart';
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
+import '../widgets/iconos.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
 
@@ -14,88 +14,64 @@ class PantallaInicio extends StatelessWidget {
   /// Abre la pestaña Perfil.
   final VoidCallback alPerfil;
 
-  static const SystemUiOverlayStyle _barraClara = SystemUiOverlayStyle(
-    statusBarColor: Color(0x00000000),
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-    systemNavigationBarColor: Color(0x00000000),
-    systemNavigationBarIconBrightness: Brightness.dark,
-    systemNavigationBarContrastEnforced: false,
-  );
-
-  Widget _icono(IconData icono, ColorScheme c) => Icon(icono, size: 24, color: c.onSurfaceVariant);
-
-  Widget _banda(BuildContext context) {
+  Widget _acciones(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
-    final double arriba = MediaQuery.paddingOf(context).top;
-    return Material(
-      color: Paleta.verde,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, arriba + 16, 16, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Mis sanes',
-                    style: tt.headlineSmall!.copyWith(color: Paleta.blanco),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
-                  tooltip: 'Nuevo san',
-                  onPressed: () => avisar(context, 'Pronto podrás crear un san desde aquí'),
-                ),
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: 'Tu perfil',
-                  child: InkWell(
-                    onTap: alPerfil,
-                    customBorder: const CircleBorder(),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Paleta.verdeBanda,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            'YR',
-                            style: tt.labelLarge!.copyWith(
-                              color: Paleta.blanco,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Miércoles 3 de diciembre · la quincena cierra el 15',
-              style: tt.bodyMedium!.copyWith(color: Paleta.sobreVerde),
-            ),
-          ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        IconButton(
+          icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
+          tooltip: 'Nuevo san',
+          onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
         ),
-      ),
+        const SizedBox(width: 4),
+        Tooltip(
+          message: 'Tu perfil',
+          child: InkWell(
+            onTap: alPerfil,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Paleta.larimarBanda,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    'YR',
+                    style: tt.labelLarge!.copyWith(color: Paleta.blanco, fontSize: 14),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  List<Widget> _teToca(BuildContext context, ColorScheme c) {
+  List<Widget> _teToca(BuildContext context) {
     final List<Widget> filas = <Widget>[];
+    final int porConfirmar = estado.porConfirmarOficina;
+    if (porConfirmar > 0) {
+      filas.add(Fila(
+        inicio: const CuadritoIcono(IconoMiSan.comprobante),
+        titulo: porConfirmar == 1
+            ? 'Confirmar 1 pago que te enviaron'
+            : 'Confirmar $porConfirmar pagos que te enviaron',
+        subtitulo: 'San de la oficina · cuota del 15 dic',
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/validar'),
+      ));
+    }
     if (estado.cambio == EstadoCambio.pendiente) {
       filas.add(Fila(
-        inicio: _icono(Icons.swap_vert_rounded, c),
+        inicio: const CuadritoIcono(IconoMiSan.cambio),
         titulo: 'Aprobar un cambio de turno',
         subtitulo: 'San de la oficina · Franklin T. y Yudelka B.',
         flecha: true,
@@ -103,7 +79,7 @@ class PantallaInicio extends StatelessWidget {
       ));
     }
     final List<CuotaMiembro> cuotas = estado.cuotasOficina;
-    final int deben = cuotas.where((CuotaMiembro q) => q.estado != EstadoCuota.pagado).length;
+    final int deben = estado.debenOficina;
     if (deben > 0) {
       final List<CuotaMiembro> atrasados =
           cuotas.where((CuotaMiembro q) => q.estado == EstadoCuota.atrasado).toList();
@@ -113,32 +89,41 @@ class PantallaInicio extends StatelessWidget {
               ? 'San de la oficina · ${atrasados.first.miembro.corto} tiene una atrasada'
               : 'San de la oficina · ${atrasados.length} tienen cuotas atrasadas');
       filas.add(Fila(
-        inicio: _icono(Icons.payments_outlined, c),
+        inicio: const CuadritoIcono(IconoMiSan.recordatorio),
         titulo: deben == 1 ? 'Cobrar 1 cuota del 15 dic' : 'Cobrar $deben cuotas del 15 dic',
         subtitulo: nota,
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
       ));
     }
-    if (estado.esperando) {
-      filas.add(Fila(
-        inicio: _icono(Icons.hourglass_empty_rounded, c),
-        titulo: 'Esperando que Altagracia R. confirme tu pago',
-      ));
-    } else {
-      filas.add(Fila(
-        inicio: _icono(Icons.schedule_rounded, c),
-        titulo: 'Pagar tu cuota de ${rd(familiar.cuota)}',
-        subtitulo: 'San familiar · vence el viernes 5 dic',
-        fin: TextButton(
-          onPressed: () => yaPague(context),
-          child: const Text('Ya pagué'),
-        ),
-      ));
+    final String quien = familiar.turnoProximo.miembro.corto;
+    switch (estado.pagoFamiliar) {
+      case PagoFamiliar.pendiente:
+        filas.add(Fila(
+          inicio: const CuadritoIcono(IconoMiSan.cuota),
+          titulo: 'Pagar tu cuota de ${rd(familiar.cuota)}',
+          subtitulo: 'San familiar · a $quien · vence el viernes 5 dic',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/pagar'),
+        ));
+        break;
+      case PagoFamiliar.enviado:
+        filas.add(Fila(
+          inicio: const CuadritoIcono(IconoMiSan.candado),
+          titulo: 'Esperando que $quien confirme tu pago',
+          subtitulo: 'San familiar · cuota del vie 5 dic',
+          fin: TextButton(
+            onPressed: estado.simularConfirmacionFamiliar,
+            child: const Text('Simular confirmación'),
+          ),
+        ));
+        break;
+      case PagoFamiliar.confirmado:
+        break;
     }
     if (filas.isEmpty) {
-      filas.add(Fila(
-        inicio: _icono(Icons.check_rounded, c),
+      filas.add(const Fila(
+        inicio: CuadritoIcono(IconoMiSan.verificado),
         titulo: 'Estás al día en todos tus sanes',
       ));
     }
@@ -189,69 +174,88 @@ class PantallaInicio extends StatelessWidget {
     );
   }
 
-  Widget _actividad(BuildContext context, IconData icono, String titulo, String detalle) {
-    final ColorScheme c = Theme.of(context).colorScheme;
-    return Fila(
-      inicio: Icon(icono, size: 20, color: c.onSurfaceVariant),
-      titulo: titulo,
-      subtitulo: detalle,
-    );
+  Fila _actividad(IconoMiSan icono, String titulo, String detalle) {
+    return Fila(inicio: CuadritoIcono(icono), titulo: titulo, subtitulo: detalle);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme c = Theme.of(context).colorScheme;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _barraClara,
-      child: Scaffold(
-        body: Column(
-          children: <Widget>[
-            _banda(context),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: estado,
-                builder: (BuildContext context, Widget? _) {
-                  final bool pagadaFamiliar = estado.esperando;
-                  final List<String> lineasOficina = <String>[
-                    'Tu turno: ${oficina.tuNumero} · recibes ${rd(oficina.entrega)} el ${oficina.tuTurno.fecha}',
-                    'Tu cuota del 15 dic: pagada · ${estado.pagaronOficina} de ${oficina.numeros} pagaron',
-                  ];
-                  final List<String> lineasFamiliar = <String>[
-                    'Tu turno: ${familiar.tuNumero} · recibes ${rd(familiar.entrega)} el ${familiar.tuTurno.fecha}',
-                    pagadaFamiliar
-                        ? 'Tu cuota de esta semana: enviada, falta confirmar'
-                        : 'Tu cuota de esta semana: pendiente',
-                  ];
-                  return ListView(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    children: <Widget>[
-                      Grupo(titulo: 'Te toca', hijos: _teToca(context, c)),
-                      Grupo(
-                        titulo: 'Tus sanes',
-                        hijos: <Widget>[_tarjetaSan(context, oficina, lineasOficina)],
-                      ),
-                      Grupo(
-                        margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        hijos: <Widget>[_tarjetaSan(context, familiar, lineasFamiliar)],
-                      ),
-                      Grupo(
-                        titulo: 'Actividad',
-                        hijos: <Widget>[
-                          _actividad(context, Icons.check_circle_outline_rounded,
-                              'Wanda E. pagó la cuota del 15 dic', 'San de la oficina · hoy, 9:40 a. m.'),
-                          _actividad(context, Icons.chat_bubble_outline_rounded,
-                              'Recordatorio enviado por WhatsApp a 4 personas', 'San de la oficina · ayer'),
-                          _actividad(context, Icons.account_balance_wallet_outlined,
-                              'Rafael R. recibió RD\$4,000', 'San familiar · 28 nov'),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
+    return Scaffold(
+      body: Column(
+        children: <Widget>[
+          BandaPestana(
+            titulo: 'Mis sanes',
+            subtitulo: 'Miércoles 3 de diciembre · la quincena cierra el 15',
+            acciones: <Widget>[_acciones(context)],
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: estado,
+              builder: (BuildContext context, Widget? _) {
+                final int pc = estado.porConfirmarOficina;
+                final String sufijoPc = pc == 0
+                    ? ''
+                    : (pc == 1 ? ' · 1 pago por confirmar' : ' · $pc pagos por confirmar');
+                final List<String> lineasOficina = <String>[
+                  'Tu turno: ${oficina.tuNumero} · recibes ${rd(oficina.entrega)} el ${oficina.tuTurno.fecha}',
+                  'Confirmados ${rd(estado.confirmadosOficina * oficina.cuota)}$sufijoPc',
+                ];
+                final String quien = familiar.turnoProximo.miembro.corto;
+                final String cuotaFamiliar;
+                switch (estado.pagoFamiliar) {
+                  case PagoFamiliar.pendiente:
+                    cuotaFamiliar = 'Tu cuota de esta semana: pendiente';
+                    break;
+                  case PagoFamiliar.enviado:
+                    cuotaFamiliar = 'Tu cuota de esta semana: enviada, falta que $quien confirme';
+                    break;
+                  case PagoFamiliar.confirmado:
+                    cuotaFamiliar = 'Tu cuota de esta semana: confirmada';
+                    break;
+                }
+                final List<String> lineasFamiliar = <String>[
+                  'Tu turno: ${familiar.tuNumero} · recibes ${rd(familiar.entrega)} el ${familiar.tuTurno.fecha}',
+                  cuotaFamiliar,
+                ];
+                final PagoFamiliar pago = estado.pagoFamiliar;
+                return ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: <Widget>[
+                    Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
+                    Grupo(
+                      titulo: 'Tus sanes',
+                      hijos: <Widget>[_tarjetaSan(context, oficina, lineasOficina)],
+                    ),
+                    Grupo(
+                      margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      hijos: <Widget>[_tarjetaSan(context, familiar, lineasFamiliar)],
+                    ),
+                    Grupo(
+                      titulo: 'Actividad',
+                      sangria: 72,
+                      hijos: <Widget>[
+                        if (pago != PagoFamiliar.pendiente)
+                          _actividad(
+                            IconoMiSan.verificado,
+                            '$quien confirmó tu cuota',
+                            pago == PagoFamiliar.enviado
+                                ? 'San familiar · aparece cuando ella confirme'
+                                : 'San familiar · hoy, 10:20 a. m.',
+                          ),
+                        _actividad(IconoMiSan.comprobante, 'Wanda E. te envió la cuota del 15 dic',
+                            'San de la oficina · hoy, 9:40 a. m.'),
+                        _actividad(IconoMiSan.recordatorio,
+                            'Recordatorio enviado por WhatsApp a 2 personas', 'San de la oficina · ayer'),
+                        _actividad(IconoMiSan.cuenta, 'Rafael R. recibió RD\$4,000',
+                            'San familiar · 28 nov'),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../tema.dart';
+import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
-import '../widgets/iniciales.dart';
+import '../widgets/iconos.dart';
 import 'reglas.dart';
 
 class PantallaPerfil extends StatelessWidget {
@@ -12,53 +14,79 @@ class PantallaPerfil extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Perfil'), automaticallyImplyLeading: false),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+      body: Column(
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: <Widget>[
-                const Iniciales('YR', tam: 56),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text('Yokasta Rodríguez', style: t.textTheme.titleLarge),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Teléfono verificado',
-                        style: t.textTheme.bodyMedium!
+          const BandaPestana(titulo: 'Perfil', subtitulo: 'Yokasta Rodríguez'),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: estado,
+              builder: (BuildContext context, Widget? _) {
+                final CuentaCobro cuenta = estado.cuenta;
+                return ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: <Widget>[
+                    Grupo(
+                      titulo: 'Tu cuenta de cobro',
+                      sangria: 72,
+                      hijos: <Widget>[
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.cuenta),
+                          titulo: '${cuenta.banco} · ${cuenta.tipo}',
+                          subtitulo: '${cuenta.enmascarada} · a nombre de ${cuenta.titular}',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/cuenta'),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(
+                        'Solo la ve completa quien te tiene que pagar en tu turno.',
+                        style: t.textTheme.labelMedium!
                             .copyWith(color: t.colorScheme.onSurfaceVariant),
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                    Grupo(
+                      sangria: 72,
+                      hijos: <Widget>[
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+                          titulo: 'Avisos',
+                          subtitulo: estado.resumenCanales,
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/avisos'),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+                          titulo: 'Recordatorios por WhatsApp',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.ayuda),
+                          titulo: 'Cómo funciona un san',
+                          flecha: true,
+                          alTocar: () => mostrarReglas(context, oficina),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.candado),
+                          titulo: 'Bloqueo con Face ID o PIN',
+                          flecha: true,
+                          alTocar: () => avisar(context,
+                              'Pronto podrás proteger MiSan con Face ID, huella o PIN'),
+                        ),
+                      ],
+                    ),
+                    const Grupo(
+                      titulo: 'Acerca de',
+                      hijos: <Widget>[
+                        Fila(titulo: 'MiSan 0.3.0', subtitulo: 'Maqueta con datos de prueba'),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
-          ),
-          Grupo(
-            margen: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-            hijos: <Widget>[
-              Fila(
-                titulo: 'Recordatorios por WhatsApp',
-                flecha: true,
-                alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
-              ),
-              Fila(
-                titulo: 'Cómo funciona un san',
-                flecha: true,
-                alTocar: () => mostrarReglas(context, oficina),
-              ),
-            ],
-          ),
-          const Grupo(
-            titulo: 'Acerca de',
-            hijos: <Widget>[
-              Fila(titulo: 'MiSan 0.2.0', subtitulo: 'Maqueta con datos de prueba'),
-            ],
           ),
         ],
       ),

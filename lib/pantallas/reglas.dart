@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../datos.dart';
 
@@ -11,6 +12,14 @@ Future<void> mostrarReglas(BuildContext context, San san) {
     useSafeArea: true,
     builder: (BuildContext hoja) => _HojaReglas(san: san),
   );
+}
+
+String _gracia(San san) {
+  if (san.gracia == 0) {
+    return 'Sin días de gracia: si alguien no paga el viernes, queda atrasado.';
+  }
+  return 'Hay ${san.gracia} días de gracia: si alguien no paga para el 17, queda atrasado. '
+      'Para la cuota del 30, para el 2.';
 }
 
 class _HojaReglas extends StatelessWidget {
@@ -28,8 +37,9 @@ class _HojaReglas extends StatelessWidget {
           : 'Cada viernes, cada miembro aporta ${rd(san.cuota)}.',
       'En cada fecha, el turno que toca recibe ${rd(san.entrega)}.',
       'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si la administradora lo aprueba.',
-      'MiSan no mueve dinero: cada quien transfiere y la administradora confirma.',
+      'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
       'Sin ganancia: nadie cobra comisión.',
+      _gracia(san),
     ];
     return SafeArea(
       top: false,
@@ -56,6 +66,95 @@ class _HojaReglas extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 4),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja «Cómo se eligió el orden».
+Future<void> mostrarOrden(BuildContext context, San san) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaOrden(san: san),
+  );
+}
+
+class _HojaOrden extends StatefulWidget {
+  const _HojaOrden({required this.san});
+
+  final San san;
+
+  @override
+  State<_HojaOrden> createState() => _EstadoHojaOrden();
+}
+
+class _EstadoHojaOrden extends State<_HojaOrden> {
+  bool _copiada = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = widget.san;
+    final String? clave = san.clave;
+    final bool sorteo = san.orden == OrdenSan.sorteo && clave != null;
+    final List<Widget> cuerpo = <Widget>[];
+    if (sorteo) {
+      cuerpo.addAll(<Widget>[
+        Text('${san.ordenPor} hizo el sorteo en la app el ${san.ordenFecha}.',
+            style: t.textTheme.bodyLarge),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(clave, style: t.textTheme.titleLarge),
+            ),
+            IconButton(
+              icon: Icon(_copiada ? Icons.check_rounded : Icons.copy_rounded),
+              tooltip: 'Copiar clave',
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: clave));
+                setState(() => _copiada = true);
+              },
+            ),
+          ],
+        ),
+        if (_copiada)
+          Text('Clave copiada',
+              style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        Text(
+          'Con esta clave, el sorteo siempre da el mismo orden. Cualquiera puede repetirlo para comprobar que nadie lo cambió.',
+          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ]);
+    } else {
+      cuerpo.add(Text(
+        '${san.ordenPor} sacó los papelitos en persona el ${san.ordenFecha} y anotó el orden que salió.',
+        style: t.textTheme.bodyLarge,
+      ));
+    }
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text('Cómo se eligió el orden', style: t.textTheme.titleLarge),
+            const SizedBox(height: 16),
+            ...cuerpo,
+            const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Entendido'),

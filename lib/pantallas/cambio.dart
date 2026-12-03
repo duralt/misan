@@ -74,7 +74,7 @@ class _HojaCambio extends StatelessWidget {
         if (pendiente) {
           cuerpo = <Widget>[
             _linea(context, Icons.check_circle_rounded, c.primary, 'Yudelka ya aceptó'),
-            _linea(context, Icons.hourglass_empty_rounded, c.tertiary,
+            _linea(context, Icons.hourglass_empty_rounded, Paleta.pendiente,
                 'Falta tu aprobación como administradora'),
             const SizedBox(height: 4),
             Text(
