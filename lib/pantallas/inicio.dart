@@ -70,8 +70,6 @@ class PantallaInicio extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(width: 4),
-        MarcaMiSan(tam: 44, navidad: temporadaNavidad),
       ],
     );
   }
@@ -207,6 +205,7 @@ class PantallaInicio extends StatelessWidget {
           BandaPestana(
             titulo: 'Mis sanes',
             subtitulo: 'Jueves 3 de diciembre · la quincena cierra el 15',
+            inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
             acciones: <Widget>[_acciones(context)],
           ),
           Expanded(
