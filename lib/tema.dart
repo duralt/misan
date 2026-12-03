@@ -222,7 +222,7 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
 
 extension ContextoColores on BuildContext {
   /// Los colores de MiSan del tema actual.
-  ColoresMiSan get col => Theme.of(this).extension<ColoresMiSan>()!;
+  ColoresMiSan get col => Theme.of(this).extension<ColoresMiSan>() ?? paletaMarca.claro!;
 }
 
 /// Papel blanco de la hoja A4 del estado de cuenta: sigue blanco también en modo oscuro.
