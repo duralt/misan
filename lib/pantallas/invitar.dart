@@ -10,7 +10,6 @@ import '../widgets/formatos.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';
-import '../widgets/iniciales.dart';
 import '../widgets/registro.dart';
 import 'orden.dart';
 

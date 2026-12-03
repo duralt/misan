@@ -4,7 +4,6 @@ import '../datos.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
-import '../widgets/iniciales.dart';
 
 /// La tarjeta «Fulanito te invitó…» con «¿Estás de acuerdo?». Es la misma desde la
 /// bandeja (/invitacion), desde el enlace (/u/<código>) y desde /unirme.

@@ -150,11 +150,11 @@ class _HojaA4 extends StatelessWidget {
         pendiente += san.cuota;
       }
     }
-    const double wFecha = 92;
-    const double wCuota = 50;
-    const double wMonto = 85;
-    const double wEstado = 128;
-    const double wConfirmo = 144;
+    const double wFecha = 90;
+    const double wCuota = 44;
+    const double wMonto = 84;
+    const double wEstado = 124;
+    const double wConfirmo = 128;
     final TextStyle cab = _e(12, peso: FontWeight.w600, color: Paleta.tintaSuave);
 
     return Container(

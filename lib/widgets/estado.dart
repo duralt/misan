@@ -29,13 +29,15 @@ class EstadoTexto extends StatelessWidget {
             Icon(Icons.error_outline_rounded, size: 14, color: tinta),
             const SizedBox(width: 4),
           ],
-          Text(
-            letra,
-            style: TextStyle(
-              fontFamily: familiaLetra,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: tinta,
+          Flexible(
+            child: Text(
+              letra,
+              style: TextStyle(
+                fontFamily: familiaLetra,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: tinta,
+              ),
             ),
           ),
         ],
@@ -57,12 +59,14 @@ class EstadoTexto extends StatelessWidget {
           children: <Widget>[
             IconoMS(IconoMiSan.verificado, tam: 18, color: c.onSurface),
             const SizedBox(width: 4),
-            Text(
-              texto ?? (cuota == EstadoCuota.propia ? 'Tu cuota' : 'Confirmado'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium!
-                  .copyWith(color: c.onSurfaceVariant),
+            Flexible(
+              child: Text(
+                texto ?? (cuota == EstadoCuota.propia ? 'Tu cuota' : 'Confirmado'),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium!
+                    .copyWith(color: c.onSurfaceVariant),
+              ),
             ),
           ],
         );

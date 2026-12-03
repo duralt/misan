@@ -7,7 +7,6 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';
-import '../widgets/iniciales.dart';
 
 /// Quien recibe confirma cada pago: «Me llegó» o «No me llegó».
 class PantallaValidar extends StatefulWidget {

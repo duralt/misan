@@ -8,7 +8,6 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';
-import '../widgets/iniciales.dart';
 import '../widgets/monto.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
