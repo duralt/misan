@@ -53,3 +53,7 @@ cp icons/normal/favicon.png favicon.png
 ```
 
 Dentro de la app, el gorrito de la marca aparece solo del 1 de diciembre al 6 de enero (`temporadaNavidad` en `lib/widgets/marca.dart`).
+
+## Nota sobre la rifa (maqueta)
+
+En «Se rifa en cada entrega», la libreta de la maqueta vive en memoria y se reinicia al recargar la página. En la app real la rifa se hace en el servidor y queda guardada para siempre: no se puede repetir ni deshacer. El sufijo al azar de la clave (por ejemplo `BARRIO-2026-12-05-5-Q7KM`) se saca al rifar con `Random.secure()`, así nadie puede adivinar el resultado antes.

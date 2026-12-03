@@ -5,13 +5,14 @@ import '../datos.dart';
 import '../tema.dart';
 
 /// Hoja «Cómo funciona este san».
-Future<void> mostrarReglas(BuildContext context, San san) {
+/// [general]: la página «Cómo funciona un san», con todas las modalidades.
+Future<void> mostrarReglas(BuildContext context, San san, {bool general = false}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (BuildContext hoja) => _HojaReglas(san: san),
+    builder: (BuildContext hoja) => _HojaReglas(san: san, general: general),
   );
 }
 
@@ -24,9 +25,10 @@ String _gracia(San san) {
 }
 
 class _HojaReglas extends StatelessWidget {
-  const _HojaReglas({required this.san});
+  const _HojaReglas({required this.san, this.general = false});
 
   final San san;
+  final bool general;
 
   @override
   Widget build(BuildContext context) {
@@ -85,29 +87,31 @@ class _HojaReglas extends StatelessWidget {
               'RD\$100,000 entre tres personas, 40,000 + 40,000 + 20,000. MiSan arma solo quién le paga a quién.',
               style: t.textTheme.bodyLarge,
             ),
-            const SizedBox(height: 16),
-            Semantics(
-              header: true,
-              child: Text('Rifa en cada entrega', style: t.textTheme.titleMedium),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'En un san que se rifa en cada entrega no hay orden fijo: hay una bolsa con un boleto por número '
-              'y, en cada entrega, se rifa entre los que faltan por cobrar. Quien sale queda tachado hasta que todos hayan cobrado.',
-              style: t.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Se rifa cuando se reúne el dinero (todos le pagan a la organizadora y ella le entrega al que salió) '
-              'o unos días antes de cada fecha (cada quien le paga directo al que salió).',
-              style: t.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla. '
-              'Si se rifa con papelito, queda anotado quién lo anotó.',
-              style: t.textTheme.bodyLarge,
-            ),
+            if (san.seRifa || general) ...<Widget>[
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text('Rifa en cada entrega', style: t.textTheme.titleMedium),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'En un san que se rifa en cada entrega no hay orden fijo: hay una bolsa con un boleto por número '
+                'y, en cada entrega, se rifa entre los que faltan por cobrar. Quien sale queda tachado hasta que todos hayan cobrado.',
+                style: t.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Se rifa cuando se reúne el dinero (todos le pagan a la organizadora y ella le entrega al que salió) '
+                'o unos días antes de cada fecha (cada quien le paga directo al que salió).',
+                style: t.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla. '
+                'Si se rifa con papelito, queda anotado quién lo anotó.',
+                style: t.textTheme.bodyLarge,
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),

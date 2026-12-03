@@ -113,7 +113,13 @@ class PantallaSanBarrio extends StatelessWidget {
     final ColorScheme c = t.colorScheme;
     final DateTime? fecha = estado.proximaEntrega(san);
     if (fecha == null) {
-      return const Grupo(hijos: <Widget>[Fila(titulo: 'Ya cobraron todos. El san terminó.')]);
+      return Grupo(hijos: <Widget>[
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.verificado),
+          titulo: 'El san terminó: todos cobraron',
+          subtitulo: 'Se entregó ${rd(estado.entregadoEnRifas(san))} en total',
+        ),
+      ]);
     }
     final Set<Miembro> pagaron = estado.pagaronDe(san);
     final int total = san.participaciones.length;
@@ -122,6 +128,21 @@ class PantallaSanBarrio extends StatelessWidget {
     final String dia = fechaCorta(fecha);
     return Grupo(
       titulo: 'Próxima entrega · $dia',
+      accion: listo
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: Paleta.larimarClaro,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  'Lista para rifar',
+                  style: t.textTheme.labelMedium!.copyWith(color: Paleta.larimarClaroTexto),
+                ),
+              ),
+            )
+          : null,
       hijos: <Widget>[
         SeparadorGrupo(
           child: Padding(
@@ -129,8 +150,12 @@ class PantallaSanBarrio extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('${pagaron.length} de $total pagaron',
-                    style: _cifras(t.textTheme.titleMedium!)),
+                Text(
+                  faltanPagar == 0
+                      ? '${pagaron.length} de $total confirmados'
+                      : '${pagaron.length} de $total confirmados · $faltanPagar por confirmar',
+                  style: _cifras(t.textTheme.titleMedium!),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
@@ -164,11 +189,16 @@ class PantallaSanBarrio extends StatelessWidget {
                     listo
                         ? 'Rifar la entrega del $dia'
                         : (faltanPagar == 1
-                            ? 'Falta 1 por pagar para rifar'
-                            : 'Faltan $faltanPagar por pagar para rifar'),
+                            ? 'Falta 1 por confirmar para rifar'
+                            : 'Faltan $faltanPagar por confirmar para rifar'),
                     textAlign: TextAlign.center,
                   ),
                 ),
+                if (faltanPagar > 0)
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pushNamed('/validar', arguments: san),
+                    child: const Text('Confirmar pagos'),
+                  ),
                 TextButton(
                   onPressed: listo ? () => _papelito(context, san) : null,
                   child: const Text('La rifamos con papelito'),
@@ -434,14 +464,35 @@ class HojaPapelito extends StatefulWidget {
 }
 
 class _EstadoHojaPapelito extends State<HojaPapelito> {
-  Boleto? _elegido;
+  final List<Boleto> _elegidos = <Boleto>[];
+
+  /// Cuántos boletos salieron en esa entrega (en «por números», varios).
+  int get _cuantos {
+    final int quedan = estado.bolsaDe(widget.san).length;
+    return widget.san.numerosPorFecha < quedan ? widget.san.numerosPorFecha : quedan;
+  }
+
+  void _tocar(Boleto b) {
+    setState(() {
+      if (_elegidos.contains(b)) {
+        _elegidos.remove(b);
+      } else if (_cuantos == 1) {
+        _elegidos
+          ..clear()
+          ..add(b);
+      } else if (_elegidos.length < _cuantos) {
+        _elegidos.add(b);
+      }
+    });
+  }
 
   Future<void> _anotar() async {
-    final Boleto b = _elegido!;
+    final List<Boleto> quienes = List<Boleto>.of(_elegidos);
+    final String nombres = quienes.map((Boleto b) => b.miembro.corto).join(' y ');
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('¿Anotar a ${b.miembro.corto}?'),
+        title: Text('¿Anotar a $nombres?'),
         content: const Text('Esto queda en la libreta y no se puede cambiar.'),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Volver')),
@@ -450,10 +501,10 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
       ),
     );
     if (si != true || !mounted) return;
-    final Rifa? r = estado.anotarPapelito(widget.san, b);
+    final Rifa? r = estado.anotarPapelito(widget.san, quienes);
     final NavigatorState nav = Navigator.of(context);
     nav.pop();
-    if (r != null) avisar(context, 'Quedó anotado: salió ${b.miembro.corto}');
+    if (r != null) avisar(context, 'Quedó anotado: salió $nombres');
   }
 
   @override
@@ -469,7 +520,12 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('¿Quién salió en el papelito?', style: t.textTheme.titleLarge),
+            Text(
+              _cuantos == 1
+                  ? '¿Quién salió en el papelito?'
+                  : 'Elige los $_cuantos números que salieron',
+              style: t.textTheme.titleLarge,
+            ),
             const SizedBox(height: 12),
             Grupo(
               margen: EdgeInsets.zero,
@@ -480,12 +536,12 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
                     inicio: AvatarPersona(b.miembro, tam: 32),
                     titulo: _boletoTexto(widget.san, b),
                     fin: Icon(
-                      _elegido == b
+                      _elegidos.contains(b)
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked_rounded,
-                      color: _elegido == b ? Paleta.larimar : c.outline,
+                      color: _elegidos.contains(b) ? Paleta.larimar : c.outline,
                     ),
-                    alTocar: () => setState(() => _elegido = b),
+                    alTocar: () => _tocar(b),
                   ),
               ],
             ),
@@ -496,11 +552,101 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _elegido == null ? null : _anotar,
+              onPressed: _elegidos.length == _cuantos ? _anotar : null,
               child: const Text('Anotar'),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Confirmar los pagos de la próxima entrega: la organizadora recibe y confirma «Me llegó», uno por uno.
+class PantallaValidarRifa extends StatelessWidget {
+  const PantallaValidarRifa({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Confirmar pagos'),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/inicio'),
+              ),
+      ),
+      body: ListenableBuilder(
+        listenable: estado,
+        builder: (BuildContext context, Widget? _) {
+          final Set<Miembro> listos = estado.pagaronDe(san);
+          final DateTime? fecha = estado.proximaEntrega(san);
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  fecha == null
+                      ? san.nombre
+                      : '${san.nombre} · entrega del ${fechaCorta(fecha)} · '
+                          '${listos.length} de ${san.participaciones.length} confirmados',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  'Todos le pagan a la organizadora. Revisa en tu banco que cada transferencia llegó.',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+              Grupo(
+                hijos: <Widget>[
+                  for (final Participacion p in san.participaciones)
+                    Fila(
+                      inicio: AvatarPersona(p.miembro),
+                      titulo: p.miembro.nombre,
+                      subtitulo: p.miembro == san.organizadora
+                          ? '${rd(san.cuotaDe(p.miembro))} · tu propia cuota'
+                          : rd(san.cuotaDe(p.miembro)),
+                      fin: listos.contains(p.miembro)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
+                                const SizedBox(width: 6),
+                                Text('Confirmado', style: t.textTheme.bodyMedium),
+                              ],
+                            )
+                          : FilledButton(
+                              onPressed: () {
+                                estado.confirmarPagoRifa(san, p.miembro);
+                                avisar(context, 'Confirmaste el pago de ${conPunto(p.miembro.corto)}');
+                              },
+                              child: const Text('Me llegó'),
+                            ),
+                    ),
+                ],
+              ),
+              if (estado.listoParaRifar(san))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Listo, a rifar'),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

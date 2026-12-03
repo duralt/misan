@@ -674,9 +674,11 @@ class San {
 
   bool get seRifa => orden == OrdenSan.rifaCadaEntrega;
 
-  /// Clave de una rifa: `{CODIGO}-{AAAA-MM-DD}-{cuántos quedaban}`, p. ej. BARRIO-2026-12-05-5.
-  String claveDeRifa(DateTime fecha, int quedaban) =>
-      '$clave-${fecha.year}-${_dos(fecha.month)}-${_dos(fecha.day)}-$quedaban';
+  /// Clave de una rifa: `{CODIGO}-{AAAA-MM-DD}-{cuántos quedaban}-{XXXX}`, p. ej.
+  /// BARRIO-2026-12-05-5-Q7KM. El sufijo se saca al azar al rifar: nadie puede adivinar antes quién sale,
+  /// pero con la clave completa cualquiera puede comprobar la rifa después.
+  String claveDeRifa(DateTime fecha, int quedaban, String sufijo) =>
+      '$clave-${fecha.year}-${_dos(fecha.month)}-${_dos(fecha.day)}-$quedaban-$sufijo';
 
   bool get porNumeros => modalidad == ModalidadSan.porNumeros;
 
@@ -1014,6 +1016,14 @@ int pasaPorLaOrganizadora(
 // ---------- Se rifa en cada entrega ----------
 
 String _dos(int n) => n < 10 ? '0$n' : '$n';
+
+/// Sufijo de 4 caracteres para la clave de una rifa, con `Random.secure()` (sin 0, O, 1 ni I).
+String generarSufijo() {
+  final Random r = Random.secure();
+  return String.fromCharCodes(<int>[
+    for (int i = 0; i < 4; i++) _letrasClave.codeUnitAt(r.nextInt(_letrasClave.length)),
+  ]);
+}
 
 /// Un boleto de la bolsa: uno por cada número que lleva la persona (n de 1 a sus números).
 class Boleto {
@@ -1599,20 +1609,34 @@ class EstadoApp extends ChangeNotifier {
       final List<Rifa> hechas = <Rifa>[];
       final List<DateTime> fechas = san.fechasCobro;
       for (int i = 0; i < 3; i++) {
+        if (i == 1) {
+          // La del 21 nov fue con papelito: se anotó quién salió, no se calcula.
+          hechas.add(Rifa(
+            fecha: fechas[i],
+            salieron: const <Boleto>[Boleto(Gente.pedro, 1)],
+            clave: '',
+            conPapelito: true,
+            anotadaPor: Gente.yokasta,
+          ));
+          continue;
+        }
         final List<Boleto> resta = bolsa(san, hechas);
-        final String clave = san.claveDeRifa(fechas[i], resta.length);
-        final bool papelito = i == 1;
+        final String clave = san.claveDeRifa(fechas[i], resta.length, _sufijosDeMuestra[i]);
         hechas.add(Rifa(
           fecha: fechas[i],
           salieron: rifarEntrega(bolsa: resta, cuantos: san.numerosPorFecha, clave: clave),
-          clave: papelito ? '' : clave,
-          conPapelito: papelito,
-          anotadaPor: papelito ? Gente.yokasta : null,
+          clave: clave,
         ));
       }
       return hechas;
     }));
   }
+
+  /// Sufijos escritos en los datos de las rifas de muestra (14 y 28 nov).
+  static const List<String> _sufijosDeMuestra = <String>['H4TZ', '', 'R7WE'];
+
+  /// De dónde sale el sufijo de cada rifa. En las pruebas se puede fijar.
+  String Function() generadorDeSufijo = generarSufijo;
 
   /// Los boletos que faltan por cobrar.
   List<Boleto> bolsaDe(San san) => bolsa(san, rifasDe(san));
@@ -1623,7 +1647,8 @@ class EstadoApp extends ChangeNotifier {
     return n >= san.nFechas ? null : san.fechasCobro[n];
   }
 
-  /// Quiénes ya le pagaron a la organizadora para la próxima entrega.
+  /// Quiénes ya le pagaron a la organizadora y ella ya confirmó, para la próxima entrega.
+  /// Tras cada rifa, los pagos de la siguiente llegan simulados como «por confirmar».
   Set<Miembro> pagaronDe(San san) {
     rifasDe(san);
     return _pagaronRifa.putIfAbsent(
@@ -1634,15 +1659,24 @@ class EstadoApp extends ChangeNotifier {
 
   int faltanPorPagar(San san) => san.participaciones.length - pagaronDe(san).length;
 
+  /// La organizadora confirma el pago de [m] («Me llegó»).
+  void confirmarPagoRifa(San san, Miembro m) {
+    if (pagaronDe(san).add(m)) notifyListeners();
+  }
+
+  /// Lo que se entregó en total en las rifas hechas.
+  int entregadoEnRifas(San san) => rifasDe(san)
+      .fold(0, (int a, Rifa r) => a + r.salieron.length * san.cobroPorNumero);
+
   bool listoParaRifar(San san) =>
       proximaEntrega(san) != null && faltanPorPagar(san) == 0 && bolsaDe(san).isNotEmpty;
 
   /// Rifa con la app. No se puede repetir ni deshacer: si no está lista, no hace nada.
-  Rifa? rifarAhora(San san) {
+  Rifa? rifarAhora(San san, {String? sufijo}) {
     final DateTime? fecha = proximaEntrega(san);
     if (fecha == null || !listoParaRifar(san)) return null;
     final List<Boleto> resta = bolsaDe(san);
-    final String clave = san.claveDeRifa(fecha, resta.length);
+    final String clave = san.claveDeRifa(fecha, resta.length, sufijo ?? generadorDeSufijo());
     final Rifa r = Rifa(
       fecha: fecha,
       salieron: rifarEntrega(bolsa: resta, cuantos: san.numerosPorFecha, clave: clave),
@@ -1653,12 +1687,20 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// Rifa con papelito: se anota quién salió. Queda registrada con quién la anotó.
-  Rifa? anotarPapelito(San san, Boleto salio) {
+  /// En «por números» hay que anotar exactamente `numerosPorFecha` boletos distintos.
+  Rifa? anotarPapelito(San san, List<Boleto> salieron) {
     final DateTime? fecha = proximaEntrega(san);
-    if (fecha == null || !listoParaRifar(san) || !bolsaDe(san).contains(salio)) return null;
+    if (fecha == null || !listoParaRifar(san)) return null;
+    final List<Boleto> resta = bolsaDe(san);
+    final int cuantos = san.numerosPorFecha < resta.length ? san.numerosPorFecha : resta.length;
+    if (salieron.length != cuantos ||
+        salieron.toSet().length != cuantos ||
+        !salieron.every(resta.contains)) {
+      return null;
+    }
     final Rifa r = Rifa(
       fecha: fecha,
-      salieron: <Boleto>[salio],
+      salieron: List<Boleto>.of(salieron),
       clave: '',
       conPapelito: true,
       anotadaPor: san.organizadora,
@@ -1669,6 +1711,7 @@ class EstadoApp extends ChangeNotifier {
 
   void _guardarRifa(San san, Rifa r) {
     _rifas[san.id] = <Rifa>[...rifasDe(san), r];
+    // Los pagos de la próxima entrega llegan simulados como «por confirmar» (los mandaron todos).
     _pagaronRifa[san.id] = <Miembro>{};
     notifyListeners();
   }
@@ -1919,6 +1962,7 @@ class EstadoApp extends ChangeNotifier {
   /// Solo quien recibe el turno de la quincena puede confirmar los pagos de ese san.
   /// La persona de la sesión es Yokasta.
   bool puedeConfirmar(San san) {
+    if (san.seRifa) return true;
     if (san.porNumeros) return transferenciasQueRecibe(san).isNotEmpty;
     return san.turnoProximo.miembro == Gente.yokasta;
   }

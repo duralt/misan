@@ -78,25 +78,29 @@ void main() {
     ]);
   });
 
-  test('rifarEntrega: San del barrio, entrega por entrega, resultado literal', () {
-    // La misma cadena de claves de la app: BARRIO-AAAA-MM-DD-cuántos quedaban.
-    final List<Boleto> todos = boletosDe(barrio);
-    final List<Boleto> resta = List<Boleto>.of(todos);
-    final List<String> salieron = <String>[];
-    for (final String f in <String>['2026-11-14', '2026-11-21', '2026-11-28', '2026-12-05']) {
-      final String clave = 'BARRIO-$f-${resta.length}';
-      final List<Boleto> r = rifarEntrega(bolsa: resta, cuantos: 1, clave: clave);
-      salieron.add(r.single.miembro.nombre);
-      resta.remove(r.single);
-    }
-    expect(salieron, <String>['Ana Lucía Féliz', 'Pedro Almonte', 'Yokasta Rodríguez', 'Junior Matos']);
-    // Con 5 boletos y dos que salen, con la clave de la próxima entrega.
-    final List<Boleto> cinco = todos.take(5).toList();
+  test('rifarEntrega: San del barrio, la rifa exacta del 5 dic con clave y sufijo fijos', () {
+    // La cadena de la maqueta: 14 nov (clave con sufijo H4TZ), 21 nov con papelito (Pedro A.,
+    // escrito, no calculado), 28 nov (R7WE) y 5 dic (Q7KM).
+    final List<Boleto> resta = boletosDe(barrio);
+    List<Boleto> rifa(String clave) => rifarEntrega(bolsa: resta, cuantos: 1, clave: clave);
+    final Boleto d14 = rifa('BARRIO-2026-11-14-8-H4TZ').single;
+    expect(d14.miembro.nombre, 'Wanda Encarnación');
+    resta.remove(d14);
+    resta.remove(const Boleto(Gente.pedro, 1));
+    expect(resta.length, 6);
+    final Boleto d28 = rifa('BARRIO-2026-11-28-6-R7WE').single;
+    expect(d28.miembro.nombre, 'Yokasta Rodríguez');
+    resta.remove(d28);
+    expect(resta.length, 5);
+    expect(rifa('BARRIO-2026-12-05-5-Q7KM').single.miembro.nombre, 'Ramón Peña');
+    expect(barrio.claveDeRifa(DateTime(2026, 12, 5), resta.length, 'Q7KM'), 'BARRIO-2026-12-05-5-Q7KM');
+    // Con 5 boletos y dos que salen.
+    final List<Boleto> cinco = boletosDe(barrio).take(5).toList();
     expect(
-      rifarEntrega(bolsa: cinco, cuantos: 2, clave: 'BARRIO-2026-12-05-5')
+      rifarEntrega(bolsa: cinco, cuantos: 2, clave: 'BARRIO-2026-12-05-5-Q7KM')
           .map((Boleto b) => b.miembro.nombre)
           .toList(),
-      <String>['Ana Lucía Féliz', 'Ramón Peña'],
+      <String>['Ramón Peña', 'Yokasta Rodríguez'],
     );
   });
 }

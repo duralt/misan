@@ -34,8 +34,17 @@ void main() {
     expect(rifarEntrega(bolsa: todos, cuantos: 10, clave: 'OTRA-CLAVE'), isNot(a));
   });
 
-  test('la clave de la rifa tiene el formato BARRIO-2026-12-05-5', () {
-    expect(barrio.claveDeRifa(DateTime(2026, 12, 5), 5), 'BARRIO-2026-12-05-5');
+  test('la clave de la rifa: CODIGO-AAAA-MM-DD-quedaban-XXXX', () {
+    expect(barrio.claveDeRifa(DateTime(2026, 12, 5), 5, 'Q7KM'), 'BARRIO-2026-12-05-5-Q7KM');
+    final RegExp formato = RegExp(r'^BARRIO-\d{4}-\d{2}-\d{2}-\d+-[A-HJ-NP-Z2-9]{4}$');
+    for (int i = 0; i < 50; i++) {
+      final String suf = generarSufijo();
+      expect(suf.length, 4);
+      expect(formato.hasMatch(barrio.claveDeRifa(DateTime(2026, 12, 5), 5, suf)), isTrue, reason: suf);
+    }
+    final EstadoApp e = EstadoApp();
+    expect(formato.hasMatch(e.rifasDe(barrio)[0].clave), isTrue);
+    expect(formato.hasMatch(e.rifarAhora(barrio)!.clave), isTrue);
   });
 
   test('rifando entrega por entrega hasta vaciar la bolsa, cada boleto sale una vez', () {
@@ -45,7 +54,7 @@ void main() {
     expect(fechas.length, 8);
     for (int i = 0; i < 8; i++) {
       final List<Boleto> r = rifarEntrega(
-          bolsa: resta, cuantos: 1, clave: barrio.claveDeRifa(fechas[i], resta.length));
+          bolsa: resta, cuantos: 1, clave: barrio.claveDeRifa(fechas[i], resta.length, 'ABCD'));
       expect(r.length, 1);
       expect(salidos.add(r.single), isTrue, reason: 'no repite');
       resta.remove(r.single);
@@ -59,7 +68,7 @@ void main() {
     final List<Boleto> resta = boletosDe(san);
     final Map<Miembro, int> cobrados = <Miembro, int>{};
     for (int i = 0; i < san.nFechas; i++) {
-      final String clave = san.claveDeRifa(san.fechasCobro[i], resta.length);
+      final String clave = san.claveDeRifa(san.fechasCobro[i], resta.length, 'ABCD');
       final List<Boleto> r = rifarEntrega(bolsa: resta, cuantos: san.numerosPorFecha, clave: clave);
       final List<Cobro> cobran = cobranDe(r);
       expect(cobran.fold(0, (int a, Cobro c) => a + c.numeros), 10);
@@ -85,7 +94,7 @@ void main() {
     final San san = contabilidad;
     final Miembro org = san.organizadora;
     final List<Boleto> r = rifarEntrega(
-        bolsa: boletosDe(san), cuantos: 10, clave: san.claveDeRifa(san.fechasCobro[0], 100));
+        bolsa: boletosDe(san), cuantos: 10, clave: san.claveDeRifa(san.fechasCobro[0], 100, 'ABCD'));
     final List<Transferencia> antes = pagosAlReunir(san);
     final List<Transferencia> despues = entregasDeRifa(san, r);
     for (final Transferencia t in antes) {
@@ -131,39 +140,92 @@ void main() {
     expect(hechas.length, 3);
     expect(hechas.map((Rifa r) => fechaCorta(r.fecha)).toList(),
         <String>['sáb 14 nov', 'sáb 21 nov', 'sáb 28 nov']);
-    expect(hechas[0].clave, 'BARRIO-2026-11-14-8');
+    expect(hechas[0].clave, 'BARRIO-2026-11-14-8-H4TZ');
     expect(hechas[1].conPapelito, isTrue);
+    expect(hechas[1].clave, '');
+    expect(hechas[1].salieron.single.miembro, Gente.pedro);
     expect(hechas[1].anotadaPor, Gente.yokasta);
-    expect(hechas[2].clave, 'BARRIO-2026-11-28-6');
+    expect(hechas[2].clave, 'BARRIO-2026-11-28-6-R7WE');
     expect(hechas.where((Rifa r) => r.conPapelito).length, 1);
     expect(e.bolsaDe(barrio).length, 5);
     expect(fechaCorta(e.proximaEntrega(barrio)!), 'sáb 5 dic');
     expect(e.faltanPorPagar(barrio), 0);
     expect(e.listoParaRifar(barrio), isTrue);
 
-    final Rifa? r = e.rifarAhora(barrio);
+    final Rifa? r = e.rifarAhora(barrio, sufijo: 'Q7KM');
     expect(r, isNotNull);
-    expect(r!.clave, 'BARRIO-2026-12-05-5');
-    expect(r.salieron.single.miembro, Gente.junior);
+    expect(r!.clave, 'BARRIO-2026-12-05-5-Q7KM');
+    expect(r.salieron.single.miembro, Gente.ramon);
     expect(e.rifasDe(barrio).length, 4);
     expect(e.bolsaDe(barrio).length, 4);
     expect(fechaCorta(e.proximaEntrega(barrio)!), 'sáb 12 dic');
+    // Los pagos de la próxima llegan por confirmar: no se puede rifar ni anotar hasta confirmarlos.
     expect(e.pagaronDe(barrio), isEmpty);
-    // No se puede repetir ni anotar otra: hasta que paguen no está lista.
+    expect(e.faltanPorPagar(barrio), 8);
     expect(e.rifarAhora(barrio), isNull);
-    expect(e.anotarPapelito(barrio, e.bolsaDe(barrio).first), isNull);
+    expect(e.anotarPapelito(barrio, <Boleto>[e.bolsaDe(barrio).first]), isNull);
     expect(e.rifasDe(barrio).length, 4);
-    expect(e.bandeja.any((Aviso a) => a.texto == 'Salió Junior M. en la rifa del sáb 5 dic'), isTrue);
+    expect(e.bandeja.any((Aviso a) => a.texto == 'Salió Ramón P. en la rifa del sáb 5 dic'), isTrue);
+  });
+
+  test('con 7 de 8 confirmados la rifa no se activa; con 8 sí', () {
+    final EstadoApp e = EstadoApp();
+    e.rifarAhora(barrio);
+    final List<Miembro> todos = <Miembro>[for (final Participacion p in barrio.participaciones) p.miembro];
+    for (final Miembro m in todos.take(7)) {
+      e.confirmarPagoRifa(barrio, m);
+    }
+    expect(e.faltanPorPagar(barrio), 1);
+    expect(e.listoParaRifar(barrio), isFalse);
+    expect(e.rifarAhora(barrio), isNull);
+    expect(e.anotarPapelito(barrio, <Boleto>[e.bolsaDe(barrio).first]), isNull);
+    e.confirmarPagoRifa(barrio, todos.last);
+    expect(e.listoParaRifar(barrio), isTrue);
+    expect(e.rifarAhora(barrio), isNotNull);
+    expect(e.rifasDe(barrio).length, 5);
+  });
+
+  test('bolsa vacía: rifando todas las entregas el san termina y no se rifa más', () {
+    final EstadoApp e = EstadoApp();
+    final Set<Boleto> salidos = <Boleto>{for (final Rifa r in e.rifasDe(barrio)) ...r.salieron};
+    while (e.proximaEntrega(barrio) != null) {
+      final Rifa? r = e.rifarAhora(barrio);
+      expect(r, isNotNull);
+      expect(salidos.add(r!.salieron.single), isTrue);
+      for (final Participacion p in barrio.participaciones) {
+        e.confirmarPagoRifa(barrio, p.miembro);
+      }
+    }
+    expect(e.bolsaDe(barrio), isEmpty);
+    expect(e.rifasDe(barrio).length, 8);
+    expect(salidos.length, 8);
+    expect(e.entregadoEnRifas(barrio), 64000);
+    expect(e.listoParaRifar(barrio), isFalse);
+    expect(e.rifarAhora(barrio), isNull);
   });
 
   test('con papelito: queda anotada, con quién la anotó, y sale de la bolsa', () {
     final EstadoApp e = EstadoApp();
     final Boleto b = e.bolsaDe(barrio).first;
-    final Rifa? r = e.anotarPapelito(barrio, b);
+    final Rifa? r = e.anotarPapelito(barrio, <Boleto>[b]);
     expect(r, isNotNull);
     expect(r!.conPapelito, isTrue);
     expect(r.anotadaPor, Gente.yokasta);
     expect(e.bolsaDe(barrio).contains(b), isFalse);
     expect(e.bolsaDe(barrio).length, 4);
+  });
+
+  test('el papelito por números pide exactamente n boletos distintos', () {
+    final EstadoApp e = EstadoApp();
+    final San san = contabilidad;
+    expect(san.numerosPorFecha, 10);
+    final List<Boleto> bolsa10 = e.bolsaDe(san).take(10).toList();
+    expect(e.anotarPapelito(san, bolsa10.take(9).toList()), isNull);
+    expect(e.anotarPapelito(san, <Boleto>[...bolsa10, e.bolsaDe(san)[10]]), isNull);
+    expect(e.anotarPapelito(san, <Boleto>[...bolsa10.take(9), bolsa10.first]), isNull);
+    final Rifa? r = e.anotarPapelito(san, bolsa10);
+    expect(r, isNotNull);
+    expect(r!.salieron.length, 10);
+    expect(e.bolsaDe(san).length, 90);
   });
 }

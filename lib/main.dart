@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'datos.dart';
 import 'pantallas/avisos.dart';
@@ -236,6 +237,13 @@ class MisanApp extends StatelessWidget {
     return MaterialApp(
       title: 'MiSan',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const <Locale>[Locale('es')],
+      locale: const Locale('es'),
       theme: construirTema(),
       themeMode: ThemeMode.light,
       scaffoldMessengerKey: claveAvisos,

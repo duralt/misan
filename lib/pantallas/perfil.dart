@@ -113,7 +113,7 @@ class PantallaPerfil extends StatelessWidget {
                           inicio: const CuadritoIcono(IconoMiSan.ayuda),
                           titulo: 'Cómo funciona un san',
                           flecha: true,
-                          alTocar: () => mostrarReglas(context, oficina),
+                          alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
                       ],
                     ),
@@ -163,7 +163,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.6.0', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.6.1', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

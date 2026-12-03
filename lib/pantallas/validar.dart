@@ -7,6 +7,7 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';
+import 'barrio.dart';
 
 /// Quien recibe confirma cada pago: «Me llegó» o «No me llegó».
 class PantallaValidar extends StatefulWidget {
@@ -270,6 +271,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.san.seRifa) return PantallaValidarRifa(san: widget.san);
     if (widget.san.porNumeros) return _ValidarNumeros(san: widget.san);
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
