@@ -192,7 +192,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final ColoresMiSan k = context.col;
     final List<Miembro> quienes = <Miembro>[
       for (final CuotaMiembro q in estado.cuotasOficina)
-        if (san.id == 'oficina' && q.estado == EstadoCuota.atrasado) q.miembro,
+        if (san.id == 'oficina' &&
+            (q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego))
+          q.miembro,
     ];
     final Widget? pie = quienes.isEmpty
         ? null
@@ -556,10 +558,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 ],
               ),
               const SizedBox(height: 12),
-              Semantics(
-                label: linea.toString(),
-                child: ExcludeSemantics(child: Row(children: tramos)),
-              ),
+              // La barra no se lee: la leyenda de abajo ya dice todo, una sola vez.
+              ExcludeSemantics(child: Row(children: tramos)),
               const SizedBox(height: 8),
               Text(linea.toString(), style: t.textTheme.bodyMedium),
               const SizedBox(height: 12),

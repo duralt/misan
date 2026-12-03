@@ -954,4 +954,72 @@ void main() {
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
+
+  testWidgets('Pagos: «se los pasas a …» no termina en punto doble', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/pagos');
+    final Finder f = find.textContaining('se los pasas a');
+    expect(f, findsOneWidget);
+    final String texto = tester.widget<Text>(f).data!;
+    expect(texto.contains('..'), isFalse, reason: texto);
+    expect(texto.endsWith('Junior M.'), isTrue, reason: texto);
+    await cerrar(tester);
+  });
+
+  testWidgets('las 4 tarjetas de san llevan el mismo estilo de título (16/600)',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    for (final String ruta in <String>['/inicio', '/sanes']) {
+      await abrir(tester, ruta);
+      TextStyle? estilo;
+      for (final String n in <String>[
+        oficina.nombre,
+        familiar.nombre,
+        contabilidad.nombre,
+        barrio.nombre,
+      ]) {
+        final Finder f = find.text(n);
+        expect(f, findsWidgets, reason: '$ruta $n');
+        final TextStyle e = tester.widget<Text>(f.first).style!;
+        estilo ??= e;
+        expect(e.fontSize, estilo.fontSize, reason: '$ruta $n');
+        expect(e.fontWeight, estilo.fontWeight, reason: '$ruta $n');
+      }
+      expect(estilo!.fontWeight, FontWeight.w600);
+      expect(estilo.fontSize, 16);
+      await cerrar(tester);
+    }
+  });
+
+  testWidgets('«No me llegó» cuenta como atrasado en Turnos y se nombra',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/validar');
+    await tester.tap(find.text('No me llegó').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar que no llegó'));
+    await tester.pumpAndSettle();
+    await cerrar(tester);
+    final List<Miembro> quienes = <Miembro>[
+      for (final CuotaMiembro q in estado.cuotasOficina)
+        if (q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego) q.miembro,
+    ];
+    expect(estado.cuotasOficina.any((CuotaMiembro q) => q.estado == EstadoCuota.noLlego), isTrue);
+    await abrir(tester, '/san/oficina');
+    final String linea = quienes.length == 1
+        ? '${quienes.first.corto} está atrasado'
+        : '${quienes.first.corto} y ${quienes.length - 1} más están atrasados';
+    expect(find.text(linea), findsOneWidget);
+    expect(find.text('${oficina.numeros - quienes.length} de ${oficina.numeros}'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('la leyenda de la barra de cuotas se lee una sola vez', (WidgetTester tester) async {
+    telefono(tester);
+    final SemanticsHandle h = tester.ensureSemantics();
+    await abrir(tester, '/cuotas');
+    expect(find.bySemanticsLabel(RegExp(r'faltan \d+')), findsOneWidget);
+    h.dispose();
+    await cerrar(tester);
+  });
 }

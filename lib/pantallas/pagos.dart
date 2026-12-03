@@ -37,29 +37,42 @@ Widget filaPago({
 }
 
 /// Las tres cuotas de Yokasta en el san familiar. Con [conSan] el título nombra el san.
+/// Montos, fechas y nombres salen de la misma fuente que Inicio y Pagos
+/// (`estado.pagosDeYokasta()` y `estado.pagosHechosDeYokasta()`).
 List<Widget> filasCuotasFamiliar({required bool conSan}) {
   final String pre = conSan ? 'San familiar · ' : '';
-  final String c5 = conSan ? 'cuota del 5 dic' : 'Cuota del 5 dic';
-  final String c28 = conSan ? 'cuota del 28 nov' : 'Cuota del 28 nov';
-  final String c21 = conSan ? 'cuota del 21 nov' : 'Cuota del 21 nov';
-  final String quien = familiar.turnoProximo.miembro.corto;
+  String cuota(DateTime f) {
+    final String c = 'cuota del ${fechaCorta(f).substring(4)}';
+    return conSan ? c : '${c[0].toUpperCase()}${c.substring(1)}';
+  }
+
+  final PagoDeYokasta proximo =
+      estado.pagosDeYokasta().firstWhere((PagoDeYokasta p) => p.san.id == 'familiar');
+  final String titulo = '$pre${cuota(proximo.fecha)}';
   final Widget primera;
-  switch (estado.pagoFamiliar) {
-    case PagoFamiliar.pendiente:
-      primera = filaPago(titulo: '$pre$c5', monto: 500, estadoCuota: EstadoCuota.pendiente);
-      break;
-    case PagoFamiliar.enviado:
+  switch (proximo.estado) {
+    case EstadoPagoYo.enviado:
       primera = filaPago(
-          titulo: '$pre$c5', monto: 500, subtitulo: 'Enviada, falta que $quien confirme');
+          titulo: titulo,
+          monto: proximo.monto,
+          subtitulo: 'Enviada, falta que ${proximo.para} confirme');
       break;
-    case PagoFamiliar.confirmado:
-      primera = filaPago(titulo: '$pre$c5', monto: 500, subtitulo: 'Confirmada hoy');
+    case EstadoPagoYo.confirmado:
+      primera = filaPago(titulo: titulo, monto: proximo.monto, subtitulo: 'Confirmada hoy');
       break;
+    default:
+      primera = filaPago(
+          titulo: titulo, monto: proximo.monto, estadoCuota: EstadoCuota.pendiente);
   }
   return <Widget>[
     primera,
-    filaPago(titulo: '$pre$c28', monto: 500, subtitulo: 'Pagaste el 27 nov'),
-    filaPago(titulo: '$pre$c21', monto: 500, subtitulo: 'Pagaste el 20 nov'),
+    for (final PagoDeYokasta p in estado.pagosHechosDeYokasta())
+      if (p.san.id == 'familiar')
+        filaPago(
+          titulo: '$pre${cuota(p.fecha)}',
+          monto: p.monto,
+          subtitulo: 'Pagaste el ${p.pagoEl}',
+        ),
   ];
 }
 
@@ -121,7 +134,7 @@ class PantallaPagos extends StatelessWidget {
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
           titulo: 'Cobro del ${fechaCorta(f)} · ${contabilidad.nombre}',
-          subtitulo: pasa.isEmpty ? detalle : '$detalle.',
+          subtitulo: conPunto(detalle),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/san/contabilidad/mes'),
         ),

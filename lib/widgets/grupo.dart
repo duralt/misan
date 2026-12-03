@@ -91,6 +91,7 @@ class Fila extends StatelessWidget {
     this.flecha = false,
     this.marca,
     this.pie,
+    this.tituloFuerte = false,
   });
 
   final Widget? inicio;
@@ -106,6 +107,9 @@ class Fila extends StatelessWidget {
   /// Widget bajo el subtítulo (por ejemplo, un estado).
   final Widget? pie;
 
+  /// Título de tarjeta de san: 16/600, como «San de la oficina» en Inicio.
+  final bool tituloFuerte;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -117,7 +121,7 @@ class Fila extends StatelessWidget {
     final String? etiqueta = marca;
 
     final Widget textoTitulo = etiqueta == null
-        ? Text(titulo, style: t.textTheme.bodyLarge)
+        ? Text(titulo, style: tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)
         : Text.rich(
             TextSpan(
               text: titulo,

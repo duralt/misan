@@ -1799,7 +1799,7 @@ class EstadoApp extends ChangeNotifier {
 
   int atrasadosDe(San san) {
     if (san.id != 'oficina') return 0;
-    return _contar((EstadoCuota e) => e == EstadoCuota.atrasado);
+    return _contar((EstadoCuota e) => e == EstadoCuota.atrasado || e == EstadoCuota.noLlego);
   }
 
   void confirmarPago(Miembro m) {

@@ -19,6 +19,7 @@ class PantallaSanes extends StatelessWidget {
       hijos: <Widget>[
         Fila(
           titulo: san.nombre,
+          tituloFuerte: true,
           fin: Text(
             san.rol == Rol.administras ? 'Administras' : 'Participas',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),

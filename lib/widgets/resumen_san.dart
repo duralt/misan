@@ -27,6 +27,7 @@ class ResumenSanNumeros extends StatelessWidget {
       hijos: <Widget>[
         Fila(
           titulo: san.nombre,
+          tituloFuerte: true,
           fin: Text(
             'Por números · administras',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
@@ -77,6 +78,8 @@ class ResumenSanBarrio extends StatelessWidget {
           hijos: <Widget>[
             Fila(
               titulo: san.nombre,
+              tituloFuerte: true,
+          tituloFuerte: true,
               fin: Text(
                 'Se rifa · administras',
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),

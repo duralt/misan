@@ -275,8 +275,9 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
       cobranEsaFecha: san.cobros[prox],
       todosVia: _comoOrganizadora ? PagoVia.organizadora : null,
     );
-    // Lo que se recoge es la suma de las cuotas de todos; lo que pasa por la organizadora
-    // son sus pagos hacia quien cobra por ella (no se suma dos veces).
+    // Lo que se recoge es la suma de las cuotas de todos. [pasan] es lo que pasa por la
+    // organizadora hacia quien cobra por ella (no se suma dos veces); sale en la línea
+    // «… pasan por ti para …» y en «Lo tuyo».
     final int recogen = san.participaciones
         .fold(0, (int a, Participacion p) => a + san.cuotaDe(p.miembro));
     final PagoVia? via = _comoOrganizadora ? PagoVia.organizadora : null;

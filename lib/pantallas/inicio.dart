@@ -338,8 +338,16 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         sangria: 72,
                         hijos: organizar,
                       ),
+                    // «Tus sanes»: un título y cuatro tarjetas con la misma estructura de grupo.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Semantics(
+                        header: true,
+                        child: Text('Tus sanes', style: Theme.of(context).textTheme.titleMedium),
+                      ),
+                    ),
                     Grupo(
-                      titulo: 'Tus sanes',
+                      margen: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       hijos: <Widget>[_tarjetaSan(context, oficina, lineasOficina)],
                     ),
                     Grupo(
