@@ -313,10 +313,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           titulo: m.nombre,
           subtitulo: q.detalle,
           pie: const EstadoTexto.cuota(EstadoCuota.porConfirmar),
-          fin: TextButton(
-            onPressed: () => Navigator.of(context).pushNamed('/validar'),
-            child: const Text('Revisar'),
-          ),
+          // Solo quien recibe el turno puede revisar y confirmar.
+          fin: estado.puedeConfirmar(_san)
+              ? TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed('/validar'),
+                  child: const Text('Revisar'),
+                )
+              : null,
         ),
       ];
     }

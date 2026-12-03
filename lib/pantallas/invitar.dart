@@ -80,7 +80,7 @@ class _PintorPunteado extends CustomPainter {
 class PantallaInvitar extends StatefulWidget {
   const PantallaInvitar({super.key, this.san});
 
-  /// Si es nulo, un san de muestra: «San de las primas».
+  /// Si es nulo, un san de muestra: «San del equipo».
   final SanNuevo? san;
 
   @override
@@ -91,11 +91,27 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
   final List<_Invitado> _invitados = <_Invitado>[];
   bool _lleno = false;
 
-  SanNuevo get _san => widget.san ?? sanPrimasTuyo;
+  SanNuevo get _san => widget.san ?? sanEquipo;
 
   int get _aceptaron => _invitados.where((_Invitado i) => i.respuesta == 1).length;
 
-  int get _adentro => _lleno ? _san.participantes : 1 + _aceptaron;
+  /// El san de muestra ya tiene a Massiel dentro (entró el mar 1 dic).
+  bool get _demo => widget.san == null;
+
+  int get _adentro => _lleno ? _san.participantes : (_demo ? 2 : 1) + _aceptaron;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_demo) {
+      // Estado de muestra: 2 de 8 dentro, un invitado que no quiso, uno pendiente y uno sin MiSan.
+      _invitados.addAll(<_Invitado>[
+        _Invitado(nombre: Gente.pedro.corto, tieneMiSan: true)..respuesta = 2,
+        _Invitado(nombre: Gente.wanda.corto, tieneMiSan: true),
+        _Invitado(nombre: 'Darío S.', tieneMiSan: false),
+      ]);
+    }
+  }
 
   List<String> get _iniciales {
     if (_lleno) {
@@ -103,6 +119,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     }
     return <String>[
       Gente.yokasta.iniciales,
+      if (_demo) Gente.massiel.iniciales,
       for (final _Invitado i in _invitados)
         if (i.respuesta == 1) inicialesDe(i.nombre),
     ];
@@ -190,18 +207,18 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 
   // ---------- piezas ----------
 
-  Widget _asiento(int i, List<String> iniciales) {
+  Widget _asiento(int i, List<String> iniciales, double lado) {
     final bool lleno = i < iniciales.length;
     if (!lleno) {
-      return const SizedBox(
-        width: 28,
-        height: 28,
-        child: CustomPaint(painter: _PintorPunteado()),
+      return SizedBox(
+        width: lado,
+        height: lado,
+        child: const CustomPaint(painter: _PintorPunteado()),
       );
     }
     return Container(
-      width: 28,
-      height: 28,
+      width: lado,
+      height: lado,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Paleta.larimarClaro,
@@ -210,9 +227,9 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       child: Text(
         iniciales[i],
         softWrap: false,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: familiaLetra,
-          fontSize: 12,
+          fontSize: lado >= 26 ? 12 : 11,
           fontWeight: FontWeight.w600,
           color: Paleta.larimarClaroTexto,
         ),
@@ -222,24 +239,28 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 
   Widget _ronda(ThemeData t) {
     final List<String> ini = _iniciales;
+    final int n = _san.participantes;
     return Semantics(
-      label: '$_adentro de ${_san.participantes} dentro',
-      child: Row(
+      label: '$_adentro de $n dentro',
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: ExcludeSemantics(
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: <Widget>[
-                  for (int i = 0; i < _san.participantes; i++) _asiento(i, ini),
-                ],
-              ),
+          // Una sola fila, con el tamaño que cabe.
+          ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints cons) {
+                final double lado =
+                    ((cons.maxWidth - (n - 1) * 4) / n).clamp(22.0, 28.0).toDouble();
+                return Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: <Widget>[for (int i = 0; i < n; i++) _asiento(i, ini, lado)],
+                );
+              },
             ),
           ),
-          const SizedBox(width: 12),
-          Text('$_adentro de ${_san.participantes} dentro', style: t.textTheme.bodyMedium),
+          const SizedBox(height: 8),
+          Text('$_adentro de $n dentro', style: t.textTheme.bodyMedium),
         ],
       ),
     );
@@ -372,18 +393,19 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 OutlinedButton(
                   onPressed: _contactosHoja,
                   child: const Text('Elegir de mis contactos'),
                 ),
+                const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => _copiar(san.enlace, 'Enlace copiado'),
                   child: const Text('Copiar enlace'),
                 ),
+                const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _numeroHoja,
                   child: const Text('Invitar por número'),
@@ -411,7 +433,15 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                   inicio: AvatarPersona(Gente.yokasta),
                   titulo: Gente.yokasta.nombre,
                   marca: 'Tú',
-                  subtitulo: 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
+                  subtitulo: _demo
+                      ? 'Organizas · creaste el san el lun 30 nov'
+                      : 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
+                ),
+              if (!_lleno && _demo)
+                Fila(
+                  inicio: AvatarPersona(Gente.massiel),
+                  titulo: Gente.massiel.nombre,
+                  subtitulo: 'Entró el mar 1 dic',
                 ),
             ],
           ),

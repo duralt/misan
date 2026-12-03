@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../tema.dart';
 import 'bienvenida.dart';
-import '../widgets/marca.dart';
 
 /// Pantalla de carga (`/`): la marca llena sus asientos y pasa a la bienvenida.
 class PantallaSplash extends StatefulWidget {
@@ -74,7 +73,6 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme tt = Theme.of(context).textTheme;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _iconosClaros,
       child: Scaffold(
@@ -89,24 +87,14 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
           ),
           child: SizedBox.expand(
             child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      MarcaMiSan(tam: 96, navidad: temporadaNavidad, avance: _ctl),
-                      const SizedBox(height: 20),
-                      Semantics(
-                        header: true,
-                        child: Text('MiSan', style: estiloTitulo(34, color: Paleta.blanco)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'La libreta de tu san',
-                        style: tt.bodyLarge!.copyWith(color: Paleta.sobreLarimar),
-                      ),
-                    ],
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                child: Column(
+                  children: <Widget>[
+                    Expanded(child: Center(child: BloqueMarca(tam: 120, avance: _ctl))),
+                    // El mismo alto que los botones de la bienvenida, vacío.
+                    const SizedBox(height: PantallaBienvenida.altoAbajo - 16),
+                  ],
                 ),
               ),
             ),

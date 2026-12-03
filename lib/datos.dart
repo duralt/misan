@@ -363,14 +363,15 @@ final SanNuevo sanPrimasConAprobacion = SanNuevo(
   dentro: 5,
 );
 
-/// El san de muestra de «Invita a tu gente»: lo organizas tú y solo estás tú.
-final SanNuevo sanPrimasTuyo = SanNuevo(
-  nombre: 'San de las primas',
-  cuota: 1500,
+/// El san de muestra de «Invita a tu gente»: lo organizas tú (Yokasta) y ya hay 2 dentro.
+final SanNuevo sanEquipo = SanNuevo(
+  nombre: 'San del equipo',
+  cuota: 2000,
   participantes: 8,
-  calendario: const Calendario(Frecuencia.quincenal, <int>[12, 27]),
-  primerPago: DateTime(2027, 1, 12),
+  calendario: const Calendario(Frecuencia.quincenal, <int>[15, 30]),
+  primerPago: DateTime(2027, 1, 15),
   organiza: Gente.yokasta,
+  dentro: 2,
 );
 
 /// 20000 -> «20,000».
@@ -1115,6 +1116,10 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Solo quien recibe el turno de la quincena puede confirmar los pagos de ese san.
+  /// La persona de la sesión es Yokasta.
+  bool puedeConfirmar(San san) => san.turnoProximo.miembro == Gente.yokasta;
+
   /// Si otros pueden invitarte por tu número (y saber que ya tienes cuenta).
   bool get invitablePorNumero => _invitablePorNumero;
 
@@ -1200,20 +1205,11 @@ class EstadoApp extends ChangeNotifier {
         hora: '8:15 a. m.',
         ruta: '/invitacion',
       ),
-      Aviso(
-        id: 'primas-sorteo',
-        tipo: TipoAviso.turno,
-        grupo: GrupoAviso.hoy,
-        texto:
-            'Sorteo hecho en San de las primas: te tocó el número 4, recibes el ${fechaCorta(sanPrimas.fechas[3])}',
-        hora: '8:30 a. m.',
-        ruta: '/san/primas',
-      ),
       const Aviso(
         id: 'primas-acepto',
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.semana,
-        texto: 'Yokasta R. aceptó entrar a San de las primas (5 de 8)',
+        texto: 'Massiel U. aceptó entrar a San del equipo (2 de 8)',
         hora: 'mar 1 dic',
         ruta: '/invitar',
       ),
@@ -1221,7 +1217,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'primas-no-quiso',
         tipo: TipoAviso.cancelado,
         grupo: GrupoAviso.semana,
-        texto: 'Pedro A. no quiso entrar a San de las primas',
+        texto: 'Pedro A. no quiso entrar a San del equipo',
         hora: 'lun 30 nov',
         ruta: '/invitar',
       ),

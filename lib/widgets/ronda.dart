@@ -78,9 +78,9 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
       texto = Paleta.larimar;
       ancho = 2;
     } else if (numero < san.proximo) {
-      relleno = Paleta.tinta;
-      borde = Paleta.tinta;
-      texto = Paleta.papel;
+      relleno = Paleta.larimar;
+      borde = Paleta.larimar;
+      texto = Paleta.blanco;
       ancho = 1;
     } else {
       relleno = Paleta.papelAlto;

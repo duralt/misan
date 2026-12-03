@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/validar.dart';
 import 'package:misan/widgets/avatar.dart';
 import 'package:misan/widgets/marca.dart';
 
@@ -55,7 +56,7 @@ void main() {
   testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
     telefono(tester);
     await tester.pumpWidget(const MisanApp());
-    expect(find.text('La libreta de tu san'), findsOneWidget);
+    expect(find.text('Cuentas claras, san tranquilo.'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 3));
@@ -110,6 +111,42 @@ void main() {
     await tester.tap(find.text('Seguir'));
     await tester.pumpAndSettle();
     expect(find.text('Crea tu PIN de 6 dígitos'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/invitar: San del equipo, 2 de 8 y botones en columna', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/invitar');
+    expect(find.textContaining('San del equipo'), findsWidgets);
+    expect(find.text('2 de 8 dentro'), findsOneWidget);
+    expect(find.text('No quiso entrar'), findsOneWidget);
+    expect(find.text('Le llegó la invitación'), findsOneWidget);
+    expect(find.text('Darío S. no tiene MiSan todavía'), findsOneWidget);
+    final double a = tester.getSize(find.widgetWithText(OutlinedButton, 'Copiar enlace')).width;
+    final double b = tester.getSize(find.widgetWithText(OutlinedButton, 'Invitar por número')).width;
+    expect(a, b);
+    await cerrar(tester);
+  });
+
+  testWidgets('/validar: quien no recibe el turno solo lee', (WidgetTester tester) async {
+    telefono(tester);
+    // En el San familiar la usuaria no recibe el turno de la quincena.
+    expect(estado.puedeConfirmar(familiar), isFalse);
+    expect(estado.puedeConfirmar(oficina), isTrue);
+    await tester.pumpWidget(MaterialApp(home: PantallaValidar(san: familiar)));
+    await tester.pump();
+    expect(find.textContaining('puede confirmar estos pagos'), findsOneWidget);
+    expect(find.text('Me llegó'), findsNothing);
+    expect(find.text('No me llegó'), findsNothing);
+    expect(find.text('Sí me llegó'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('/validar: quien recibe ve los botones', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/validar');
+    expect(find.text('Me llegó'), findsWidgets);
+    expect(find.textContaining('puede confirmar estos pagos'), findsNothing);
     await cerrar(tester);
   });
 

@@ -10,7 +10,10 @@ import '../widgets/avatar.dart';
 
 /// Quien recibe confirma cada pago: «Me llegó» o «No me llegó».
 class PantallaValidar extends StatefulWidget {
-  const PantallaValidar({super.key});
+  const PantallaValidar({super.key, this.san = oficina});
+
+  /// El san cuyos pagos se confirman.
+  final San san;
 
   @override
   State<PantallaValidar> createState() => _EstadoPantallaValidar();
@@ -122,6 +125,35 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     );
   }
 
+  bool get _puede => estado.puedeConfirmar(widget.san);
+
+  /// Aviso de solo lectura cuando quien abre la pantalla no recibe el turno.
+  Widget _soloLectura(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final String quien = widget.san.turnoProximo.miembro.corto;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: t.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const IconoMS(IconoMiSan.candado, tam: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Solo $quien puede confirmar estos pagos, porque es quien los recibe.',
+              style: t.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _acciones(BuildContext context, Miembro m, CuotaMiembro c) {
     final ThemeData t = Theme.of(context);
     if (c.estado == EstadoCuota.confirmado) {
@@ -154,6 +186,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
+            if (_puede)
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -188,6 +221,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
         ),
       );
     }
+    if (!_puede) return const SizedBox(height: 12);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
@@ -279,6 +313,9 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[
+              if (!_puede)
+                _soloLectura(context)
+              else
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(

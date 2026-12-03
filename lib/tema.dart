@@ -45,6 +45,9 @@ class Paleta {
 
 const String familiaLetra = 'IBMPlexSans';
 
+/// Lema de MiSan, en un solo lugar (splash y bienvenida). Provisional: puede cambiar.
+const String lemaMiSan = 'Cuentas claras, san tranquilo.';
+
 /// Fuente de títulos: Fraunces (500 y 600). Las cifras nunca la usan.
 const String familiaTitulo = 'Fraunces';
 
