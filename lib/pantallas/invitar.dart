@@ -1,4 +1,4 @@
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, PathMetric;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
