@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/tema.dart';
 import 'package:misan/widgets/cargando.dart';
 import 'package:misan/widgets/marca.dart';
 
 void main() {
   Widget app(Widget hijo, {bool sinAnimar = false}) => MaterialApp(
+        theme: construirTema(paletaMarca, Brightness.light),
         builder: (BuildContext c, Widget? w) => MediaQuery(
           data: MediaQuery.of(c).copyWith(disableAnimations: sinAnimar),
           child: w!,

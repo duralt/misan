@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Los colores de MiSan como tokens. Todo widget los toma del tema: `context.col`.
 @immutable
@@ -222,14 +223,16 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
 
 extension ContextoColores on BuildContext {
   /// Los colores de MiSan del tema actual.
-  ColoresMiSan get col => Theme.of(this).extension<ColoresMiSan>() ?? paletaMarca.claro!;
+  ColoresMiSan get col {
+    final ColoresMiSan? ext = Theme.of(this).extension<ColoresMiSan>();
+    assert(ext != null, 'Falta ColoresMiSan en el tema');
+    return ext ?? paletaMarca.claro!;
+  }
 }
 
 /// Papel blanco de la hoja A4 del estado de cuenta: sigue blanco también en modo oscuro.
 const Color papelA4 = Color(0xFFFFFFFF);
 
-/// Tinta de esa hoja.
-const Color tintaA4 = Color(0xFF241612);
 
 /// Una paleta de MiSan: sus colores en claro y en oscuro. «Ámbar de noche» es solo oscuro.
 class PaletaMiSan {
@@ -724,7 +727,23 @@ class TemaMarca extends StatelessWidget {
   static final ThemeData _tema = construirTema(paletaMarca, Brightness.light);
 
   @override
-  Widget build(BuildContext context) => Theme(data: _tema, child: child);
+  Widget build(BuildContext context) {
+    // Barra de estado: íconos oscuros sobre fondo claro; el splash y la bienvenida ponen los suyos.
+    return Theme(
+      data: _tema,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0x00000000),
+          systemNavigationBarColor: Color(0x00000000),
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        ),
+        child: child,
+      ),
+    );
+  }
 }
 
 const String familiaLetra = 'IBMPlexSans';

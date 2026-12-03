@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../datos.dart';
 import '../tema.dart';
 import '../widgets/marca.dart';
 
@@ -60,6 +61,10 @@ class PantallaApariencia extends StatelessWidget {
     );
   }
 }
+
+/// Fecha del turno de Yokasta en el San de la oficina, con día: «mar 15 dic».
+final String _turnoYo = fechaConDia(
+    oficina.turnos.firstWhere((Turno t) => t.miembro == Gente.yokasta).fecha);
 
 /// Cache de los temas de la pantalla: armar un tema cuesta, y son 7 más la vista previa.
 final Map<String, ThemeData> _temas = <String, ThemeData>{};
@@ -151,7 +156,7 @@ class _VistaPrevia extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     child: Text(
-                                      'Te toca el 15 ene',
+                                      'Te toca el $_turnoYo',
                                       style: tt.labelMedium!
                                           .copyWith(color: k.sobrePrimarioClaro),
                                     ),

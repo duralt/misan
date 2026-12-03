@@ -236,6 +236,7 @@ class MisanApp extends StatelessWidget {
         nombre.startsWith('/registro') ||
         nombre.startsWith('/entrar') ||
         nombre == '/invitacion' ||
+        nombre == '/unirme' ||
         nombre == '/u' ||
         nombre.startsWith('/u/');
     final Widget vista = deMarca ? TemaMarca(child: pantalla) : pantalla;

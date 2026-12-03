@@ -138,7 +138,7 @@ void main() {
     // En el San familiar la usuaria no recibe el turno de la quincena.
     expect(estado.puedeConfirmar(familiar), isFalse);
     expect(estado.puedeConfirmar(oficina), isTrue);
-    await tester.pumpWidget(MaterialApp(home: PantallaValidar(san: familiar)));
+    await tester.pumpWidget(MaterialApp(theme: construirTema(paletaMarca, Brightness.light), home: PantallaValidar(san: familiar)));
     await tester.pump();
     expect(find.textContaining('puede confirmar estos pagos'), findsOneWidget);
     expect(find.text('Me llegó'), findsNothing);
@@ -287,7 +287,7 @@ void main() {
   testWidgets('/pagar del San de Contabilidad muestra la cuenta y el monto',
       (WidgetTester tester) async {
     telefono(tester);
-    await tester.pumpWidget(MaterialApp(home: PantallaPagar(san: contabilidad)));
+    await tester.pumpWidget(MaterialApp(theme: construirTema(paletaMarca, Brightness.light), home: PantallaPagar(san: contabilidad)));
     await tester.pump();
     expect(find.text('Transfiere RD\$4,000 a Ana Lucía Féliz'), findsOneWidget);
     await cerrar(tester);
@@ -296,7 +296,7 @@ void main() {
   testWidgets('/validar del San de Contabilidad: Yokasta confirma solo lo que le llega',
       (WidgetTester tester) async {
     telefono(tester);
-    await tester.pumpWidget(MaterialApp(home: PantallaValidar(san: contabilidad)));
+    await tester.pumpWidget(MaterialApp(theme: construirTema(paletaMarca, Brightness.light), home: PantallaValidar(san: contabilidad)));
     await tester.pump();
     expect(estado.puedeConfirmar(contabilidad), isTrue);
     expect(find.text('Me llegó'), findsWidgets);
@@ -332,6 +332,7 @@ void main() {
   testWidgets('AvatarPersona con y sin avatar a 320 de ancho', (WidgetTester tester) async {
     pantalla(tester, const Size(320, 640));
     await tester.pumpWidget(MaterialApp(
+      theme: construirTema(paletaMarca, Brightness.light),
       home: Scaffold(
         body: Wrap(children: <Widget>[
           AvatarPersona(Gente.ana, tam: 56),
@@ -456,6 +457,82 @@ void main() {
       }
     }
   }
+
+  // Antes de entrar siempre se ve la marca, aunque el teléfono esté en modo oscuro.
+  const List<String> rutasDeMarca = <String>[
+    '/',
+    '/bienvenida',
+    '/registro/telefono',
+    '/registro/codigo',
+    '/registro/datos',
+    '/registro/cuenta',
+    '/registro/terminos',
+    '/registro/seguridad',
+    '/entrar',
+    '/entrar/codigo',
+    '/entrar/pin',
+    '/entrar/pin-nuevo',
+    '/invitacion',
+    '/u/K7M2QX9P',
+    '/unirme',
+  ];
+  for (final String ruta in rutasDeMarca) {
+    testWidgets('$ruta se ve en Flamboyán claro con el teléfono en oscuro',
+        (WidgetTester tester) async {
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      telefono(tester);
+      await abrir(tester, ruta);
+      final ColoresMiSan marca = paletaMarca.claro!;
+      final Finder cuerpo = find.byType(Scaffold).first;
+      final ThemeData t = Theme.of(tester.element(cuerpo));
+      expect(t.brightness, Brightness.light);
+      expect(t.extension<ColoresMiSan>()!.bandaDe, marca.bandaDe);
+      expect(t.extension<ColoresMiSan>()!.primario, marca.primario);
+      if (ruta == '/bienvenida') {
+        expect(tester.widget<Scaffold>(cuerpo).backgroundColor, marca.bandaDe);
+        final FilledButton b = tester.widget<FilledButton>(find.byType(FilledButton).first);
+        expect(b.style!.foregroundColor!.resolve(<WidgetState>{}), marca.secundario);
+        expect(b.style!.backgroundColor!.resolve(<WidgetState>{}), marca.sobreBanda);
+      }
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  }
+
+  testWidgets('del splash a la bienvenida con el teléfono en oscuro sigue la marca',
+      (WidgetTester tester) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    telefono(tester);
+    await tester.pumpWidget(const MisanApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 3));
+    expect(find.text('Crear mi cuenta'), findsOneWidget);
+    final FilledButton b = tester.widget<FilledButton>(find.byType(FilledButton).first);
+    expect(b.style!.foregroundColor!.resolve(<WidgetState>{}), paletaMarca.claro!.secundario);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+        paletaMarca.claro!.bandaDe);
+    await cerrar(tester);
+  });
+
+  testWidgets('/estado: la pantalla sigue el color elegido y solo la hoja es blanca',
+      (WidgetTester tester) async {
+    addTearDown(() {
+      apariencia.elegirPaleta('flamboyan');
+      apariencia.elegirModo(ThemeMode.system);
+    });
+    apariencia.elegirPaleta('cayena');
+    apariencia.elegirModo(ThemeMode.dark);
+    telefono(tester);
+    await abrir(tester, '/estado');
+    final ThemeData t = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(t.brightness, Brightness.dark);
+    expect(t.extension<ColoresMiSan>()!.primario, paletaPorId('cayena').oscuro.primario);
+    expect(find.text('MiSan · Estado de cuenta'), findsOneWidget);
+    await cerrar(tester);
+  });
 
   testWidgets('/apariencia: elegir Cayena cambia el botón de la vista previa',
       (WidgetTester tester) async {

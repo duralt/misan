@@ -59,7 +59,7 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
       transitionDuration: _fundido,
       reverseTransitionDuration: _fundido,
       pageBuilder: (BuildContext c, Animation<double> a, Animation<double> b) =>
-          const PantallaBienvenida(),
+          const TemaMarca(child: PantallaBienvenida()),
       transitionsBuilder: (BuildContext c, Animation<double> a, Animation<double> b, Widget hijo) =>
           FadeTransition(opacity: a, child: hijo),
     ));

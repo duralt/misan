@@ -67,7 +67,16 @@ void main() {
     for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart') || f.path.endsWith('tema.dart')) continue;
       final String texto = f.readAsStringSync();
-      if (texto.contains('Color(0xFF') || texto.contains('Paleta.')) culpables.add(f.path);
+      final String sinTransparentes = texto
+          .replaceAll('Colors.transparent', '')
+          .replaceAll('Color(0x00000000)', '');
+      if (sinTransparentes.contains('Color(0xFF') ||
+          sinTransparentes.contains('Paleta.') ||
+          sinTransparentes.contains('Colors.') ||
+          sinTransparentes.contains('Color.fromARGB') ||
+          sinTransparentes.contains('Color.fromRGBO')) {
+        culpables.add(f.path);
+      }
     }
     expect(culpables, isEmpty);
   });
