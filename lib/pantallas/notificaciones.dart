@@ -41,7 +41,7 @@ class PantallaNotificaciones extends StatelessWidget {
               child: Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(color: Paleta.coral, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: context.col.primario, shape: BoxShape.circle),
               ),
             ),
       alTocar: () {

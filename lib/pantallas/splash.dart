@@ -74,16 +74,17 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _iconosClaros,
       child: Scaffold(
-        backgroundColor: Paleta.bandaInicio,
+        backgroundColor: k.bandaDe,
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: <Color>[Paleta.bandaInicio, Paleta.bandaFin],
+              colors: <Color>[k.bandaDe, k.bandaA],
             ),
           ),
           child: SizedBox.expand(

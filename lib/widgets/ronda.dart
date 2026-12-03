@@ -61,36 +61,37 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
     return Interval(ini, fin, curve: Curves.easeOutExpo).transform(_ctl.value);
   }
 
-  Widget _puesto(int numero, double t) {
+  Widget _puesto(BuildContext context, int numero, double t) {
     final San san = widget.san;
+    final ColoresMiSan k = context.col;
     Color relleno;
     Color borde;
     Color texto;
     double ancho;
     if (numero == san.proximo) {
-      relleno = Paleta.coralFondo;
-      borde = Paleta.coral;
-      texto = Paleta.coral;
+      relleno = k.primarioClaro;
+      borde = k.primario;
+      texto = k.sobrePrimarioClaro;
       ancho = 1.5;
     } else if (numero == san.tuNumero) {
-      relleno = Paleta.papelAlto;
-      borde = Paleta.larimar;
-      texto = Paleta.larimar;
+      relleno = k.tarjeta;
+      borde = k.secundario;
+      texto = k.sobreSecundarioClaro;
       ancho = 2;
     } else if (numero < san.proximo) {
-      relleno = Paleta.larimar;
-      borde = Paleta.larimar;
-      texto = Paleta.blanco;
+      relleno = k.secundario;
+      borde = k.secundario;
+      texto = k.tarjeta;
       ancho = 1;
     } else {
-      relleno = Paleta.papelAlto;
-      borde = Paleta.contorno;
-      texto = Paleta.tintaSuave;
+      relleno = k.tarjeta;
+      borde = k.contorno;
+      texto = k.tintaSuave;
       ancho = 1;
     }
-    final Color f = Color.lerp(Paleta.papelAlto, relleno, t)!;
-    final Color b = Color.lerp(Paleta.contorno, borde, t)!;
-    final Color x = Color.lerp(Paleta.tintaSuave, texto, t)!;
+    final Color f = Color.lerp(k.tarjeta, relleno, t)!;
+    final Color b = Color.lerp(k.contorno, borde, t)!;
+    final Color x = Color.lerp(k.tintaSuave, texto, t)!;
     final double w = lerpDouble(1, ancho, t)!;
     return Container(
       width: _lado,
@@ -166,7 +167,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                       right: _lado / 2,
                       top: _lado / 2 - 0.5,
                       height: 1,
-                      child: const ColoredBox(color: Paleta.raya),
+                      child: ColoredBox(color: context.col.borde),
                     ),
                   ];
                   for (int i = 0; i < _n; i++) {
@@ -174,7 +175,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                     hijos.add(Positioned(
                       left: x,
                       top: 0,
-                      child: _puesto(i + 1, _avance(i)),
+                      child: _puesto(context, i + 1, _avance(i)),
                     ));
                   }
                   for (int i = 0; i < _n; i++) {
@@ -185,10 +186,10 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                       hijos.add(_etiqueta(
                         x,
                         soyYo ? 'Tú · $fechaProximo' : fechaProximo,
-                        Paleta.coral,
+                        context.col.primario,
                       ));
                     } else if (numero == san.tuNumero) {
-                      hijos.add(_etiqueta(x, 'Tú', Paleta.larimar));
+                      hijos.add(_etiqueta(x, 'Tú', context.col.sobreSecundarioClaro));
                     }
                   }
                   return Stack(clipBehavior: Clip.none, children: hijos);

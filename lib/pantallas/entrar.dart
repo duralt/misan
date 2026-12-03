@@ -183,7 +183,7 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
         color: c.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: _error != null ? Paleta.atrasado : (activa ? c.secondary : c.outline),
+          color: _error != null ? c.error : (activa ? c.secondary : c.outline),
           width: activa || _error != null ? 2 : 1,
         ),
       ),

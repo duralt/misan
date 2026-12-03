@@ -120,8 +120,9 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
   }
 
   Widget _mensaje(TextTheme tt) {
+    final ColoresMiSan k = context.col;
     if (_verificando) {
-      return Text('Verificando…', style: tt.bodyMedium!.copyWith(color: Paleta.sobreLarimar));
+      return Text('Verificando…', style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
     }
     if (_incorrecto) {
       return Semantics(
@@ -129,24 +130,25 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.error_outline_rounded, size: 18, color: Paleta.atrasadoFondo),
+            Icon(Icons.error_outline_rounded, size: 18, color: k.sobreBanda),
             const SizedBox(width: 6),
             Text(
               'PIN incorrecto',
               style: tt.bodyMedium!
-                  .copyWith(color: Paleta.atrasadoFondo, fontWeight: FontWeight.w600),
+                  .copyWith(color: k.sobreBanda, fontWeight: FontWeight.w600),
             ),
           ],
         ),
       );
     }
-    return Text('Escribe tu PIN', style: tt.bodyMedium!.copyWith(color: Paleta.sobreLarimar));
+    return Text('Escribe tu PIN', style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
   }
 
   @override
   Widget build(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
     final String nombre = _yo.nombre.split(' ').first;
+    final ColoresMiSan k = context.col;
     return PopScope(
       canPop: widget.entrando,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -159,7 +161,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
           systemNavigationBarContrastEnforced: false,
         ),
         child: Scaffold(
-          backgroundColor: Paleta.larimar,
+          backgroundColor: k.bandaDe,
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -175,13 +177,13 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                         width: 64,
                         height: 64,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Paleta.larimarBanda,
+                        decoration: BoxDecoration(
+                          color: k.bandaA,
                           shape: BoxShape.circle,
                         ),
                         child: Text(
                           _yo.iniciales,
-                          style: tt.titleLarge!.copyWith(fontFamily: familiaLetra, color: Paleta.blanco, fontSize: 22),
+                          style: tt.titleLarge!.copyWith(fontFamily: familiaLetra, color: k.sobreBanda, fontSize: 22),
                         ),
                       ),
                     ),
@@ -190,7 +192,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                       header: true,
                       child: Text(
                         'Hola, $nombre',
-                        style: tt.titleLarge!.copyWith(color: Paleta.blanco),
+                        style: tt.titleLarge!.copyWith(color: k.sobreBanda),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -219,7 +221,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      style: TextButton.styleFrom(foregroundColor: Paleta.blanco),
+                      style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
                       onPressed: _olvido,
                       child: const Text('¿Olvidaste tu PIN?'),
                     ),

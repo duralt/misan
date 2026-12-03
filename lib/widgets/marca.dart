@@ -36,7 +36,7 @@ class MarcaMiSan extends StatelessWidget {
         child: SizedBox(
           width: tam,
           height: tam,
-          child: CustomPaint(painter: _PintorMarca(tam, navidad, avance, giro)),
+          child: CustomPaint(painter: _PintorMarca(tam, navidad, avance, giro, context.col)),
         ),
       ),
     );
@@ -44,13 +44,14 @@ class MarcaMiSan extends StatelessWidget {
 }
 
 class _PintorMarca extends CustomPainter {
-  _PintorMarca(this.tam, this.navidad, this.avance, this.giro)
+  _PintorMarca(this.tam, this.navidad, this.avance, this.giro, this.col)
       : super(repaint: Listenable.merge(<Listenable?>[avance, giro]));
 
   final double tam;
   final bool navidad;
   final Animation<double>? avance;
   final Animation<double>? giro;
+  final ColoresMiSan col;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -64,14 +65,14 @@ class _PintorMarca extends CustomPainter {
         const Rect.fromLTWH(0, 0, 192, 192),
         Radius.circular(radioFondo),
       ),
-      Paint()..color = Paleta.marcaFondo,
+      Paint()..color = col.marcaCuadro,
     );
     const double radioRonda = 58;
     const double lado = 26;
-    final Paint lleno = Paint()..color = Paleta.marcaAsiento;
-    final Paint acento = Paint()..color = Paleta.marcaAcento;
+    final Paint lleno = Paint()..color = col.marcaLleno;
+    final Paint acento = Paint()..color = col.marcaAcento;
     final Paint contorno = Paint()
-      ..color = Paleta.marcaContorno
+      ..color = col.marcaVacio
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5;
     final double t = avance?.value ?? 1;
@@ -109,7 +110,7 @@ class _PintorMarca extends CustomPainter {
     final int cabeza = (giro!.value * 10).floor() % 10;
     const List<double> estela = <double>[1, 0.75, 0.5, 0.25];
     final Paint contorno = Paint()
-      ..color = Paleta.marcaContorno
+      ..color = col.marcaVacio
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5;
     for (int i = 0; i < 10; i++) {
@@ -121,10 +122,10 @@ class _PintorMarca extends CustomPainter {
       );
       final int d = (cabeza - i) % 10;
       if (d == 0) {
-        canvas.drawRRect(asiento, Paint()..color = Paleta.marcaAcento);
+        canvas.drawRRect(asiento, Paint()..color = col.marcaAcento);
       } else if (d <= 4) {
         canvas.drawRRect(
-            asiento, Paint()..color = Color.fromRGBO(255, 255, 255, estela[d - 1]));
+            asiento, Paint()..color = col.marcaLleno.withAlpha((estela[d - 1] * 255).round()));
       } else {
         canvas.drawRRect(asiento.deflate(2.5), contorno);
       }
@@ -135,9 +136,10 @@ class _PintorMarca extends CustomPainter {
   /// Se pinta por fuera del cuadro, sin recortarse. Geometría en fracciones del lado `s`.
   void _gorrito(Canvas canvas) {
     const double s = 192;
-    const Color carmin = Color(0xFFA4243B);
-    const Color sombra = Color(0xFF7E1B2E);
-    const Color blanco = Color(0xFFFFFFFF);
+    final Color carmin = col.gorroCuerpo;
+    final HSLColor hsl = HSLColor.fromColor(carmin);
+    final Color sombra = hsl.withLightness((hsl.lightness * 0.75).clamp(0.0, 1.0)).toColor();
+    final Color blanco = col.gorroBorde;
     // Copa: sale del ala hacia arriba y se dobla hacia la derecha.
     final Path copa = Path()
       ..moveTo(0.72 * s, 0.03 * s)
@@ -146,6 +148,15 @@ class _PintorMarca extends CustomPainter {
       ..quadraticBezierTo(1.04 * s, 0.03 * s, 1.035 * s, 0.125 * s)
       ..close();
     canvas.drawPath(copa, Paint()..color = carmin);
+    // Borde fino (1.2 dp): rojo sobre rojo, el borde claro separa el gorro del fondo.
+    canvas.drawPath(
+      copa,
+      Paint()
+        ..color = blanco
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2 * 192 / tam
+        ..strokeJoin = StrokeJoin.round,
+    );
     // Ala blanca de 0.46s x 0.11s centrada en (0.86s, 0.12s), girada 22° con el reloj.
     canvas.save();
     canvas.translate(0.86 * s, 0.12 * s);
@@ -167,5 +178,5 @@ class _PintorMarca extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PintorMarca viejo) =>
-      viejo.tam != tam || viejo.navidad != navidad || viejo.giro != giro;
+      viejo.tam != tam || viejo.navidad != navidad || viejo.giro != giro || viejo.col != col;
 }

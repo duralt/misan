@@ -7,16 +7,17 @@ import 'iconos.dart';
 
 /// Los puntos del PIN: seis, llenos a medida que se escribe.
 class PuntosPin extends StatelessWidget {
-  const PuntosPin({super.key, required this.llenos, this.total = 6, this.color = Paleta.blanco});
+  const PuntosPin({super.key, required this.llenos, this.total = 6, this.color});
 
   final int llenos;
   final int total;
 
-  /// Color de los puntos (blanco sobre larimar, tinta sobre papel).
-  final Color color;
+  /// Color de los puntos; sin color, el de sobre la banda.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final Color color = this.color ?? context.col.sobreBanda;
     return Semantics(
       label: '$llenos de $total dígitos',
       child: ExcludeSemantics(
@@ -49,7 +50,7 @@ class TecladoPin extends StatelessWidget {
     required this.alDigito,
     required this.alBorrar,
     this.alHuella,
-    this.color = Paleta.blanco,
+    this.color,
   });
 
   final ValueChanged<String> alDigito;
@@ -57,7 +58,7 @@ class TecladoPin extends StatelessWidget {
 
   /// Si es nulo, el lugar de la huella queda vacío.
   final VoidCallback? alHuella;
-  final Color color;
+  final Color? color;
 
   Widget _tecla({required Widget hijo, required String etiqueta, VoidCallback? alTocar}) {
     return Expanded(
@@ -74,7 +75,7 @@ class TecladoPin extends StatelessWidget {
     );
   }
 
-  Widget _digito(String d) {
+  Widget _digito(String d, Color color) {
     return _tecla(
       etiqueta: d,
       alTocar: () => alDigito(d),
@@ -94,6 +95,7 @@ class TecladoPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final VoidCallback? huella = alHuella;
+    final Color color = this.color ?? context.col.sobreBanda;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 336),
       child: Column(
@@ -104,7 +106,7 @@ class TecladoPin extends StatelessWidget {
             <String>['4', '5', '6'],
             <String>['7', '8', '9'],
           ])
-            Row(children: <Widget>[for (final String d in fila) _digito(d)]),
+            Row(children: <Widget>[for (final String d in fila) _digito(d, color)]),
           Row(
             children: <Widget>[
               if (huella != null)
@@ -115,7 +117,7 @@ class TecladoPin extends StatelessWidget {
                 )
               else
                 Expanded(child: const SizedBox(height: 72)),
-              _digito('0'),
+              _digito('0', color),
               _tecla(
                 etiqueta: 'Borrar',
                 alTocar: alBorrar,

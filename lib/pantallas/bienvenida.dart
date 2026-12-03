@@ -24,24 +24,25 @@ class PantallaBienvenida extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
+    final ColoresMiSan k = context.col;
     final ButtonStyle principal = FilledButton.styleFrom(
-      backgroundColor: Paleta.blanco,
-      foregroundColor: Paleta.larimar,
+      backgroundColor: k.sobreBanda,
+      foregroundColor: k.secundario,
     );
     final ButtonStyle secundario = OutlinedButton.styleFrom(
-      foregroundColor: Paleta.blanco,
-      side: const BorderSide(color: Paleta.sobreLarimar),
+      foregroundColor: k.sobreBanda,
+      side: BorderSide(color: k.sobreBandaSuave),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _iconosClaros,
       child: Scaffold(
-        backgroundColor: Paleta.larimar,
+        backgroundColor: k.bandaDe,
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: <Color>[Paleta.bandaInicio, Paleta.bandaFin],
+              colors: <Color>[k.bandaDe, k.bandaA],
             ),
           ),
           child: SafeArea(
@@ -65,7 +66,7 @@ class PantallaBienvenida extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Paleta.blanco),
+                  style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
                   onPressed: () => Navigator.of(context).pushNamed('/unirme'),
                   child: const Text('Tengo una invitación'),
                 ),
@@ -74,7 +75,7 @@ class PantallaBienvenida extends StatelessWidget {
                 Text(
                   'Sin contraseñas: entras con tu número y un PIN.',
                   textAlign: TextAlign.center,
-                  style: tt.labelMedium!.copyWith(color: Paleta.sobreLarimar),
+                  style: tt.labelMedium!.copyWith(color: k.sobreBandaSuave),
                 ),
               ],
             ),
@@ -108,13 +109,13 @@ class BloqueMarca extends StatelessWidget {
           const SizedBox(height: 24),
           Semantics(
             header: true,
-            child: Text('MiSan', style: estiloTitulo(44, color: Paleta.blanco)),
+            child: Text('MiSan', style: estiloTitulo(44, color: context.col.sobreBanda)),
           ),
           const SizedBox(height: 8),
           Text(
             lemaMiSan,
             textAlign: TextAlign.center,
-            style: tt.bodyLarge!.copyWith(color: Paleta.sobreLarimar, fontSize: 18),
+            style: tt.bodyLarge!.copyWith(color: context.col.sobreBandaSuave, fontSize: 18),
           ),
         ],
       ),

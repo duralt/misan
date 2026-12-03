@@ -41,8 +41,8 @@ class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
         ],
       ),
       bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Paleta.raya)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.col.borde)),
         ),
         child: NavigationBar(
           selectedIndex: _actual,

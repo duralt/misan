@@ -1,44 +1,57 @@
 ---
 name: MiSan
 world: libreta-de-quincena
-palette: larimar-hondo
+palette: flamboyan
 mode: operate
 platform: adaptive
-version: 0.4
+version: 0.7
 replaces: "Cristal nativo" (DISENO_v2.md, retirado el 3 dic 2026); verde libreta de la v0.2
 ---
 
-# MiSan · «Libreta de quincena» en larimar hondo
+# MiSan · «Libreta de quincena» en Flamboyán
 
-Sobrio tipo banca. MiSan organiza sanes, el ahorro rotativo dominicano: un grupo aporta una cuota cada quincena (o cada semana) y en cada fecha uno de los miembros recibe todo, siempre por transferencia a su cuenta. El mundo visual sale de dos cosas que el público conoce de memoria: **la libreta de ahorros** (papel, tinta, fechas en columna, cifras que cuadran) y **el ritmo del 15 y el 30**. El color es el **larimar en su tono hondo**, la piedra que solo existe en RD. La app es primero una app de trabajo (modo Operar): el mundo aporta letra, paleta, densidad, íconos propios y una firma. La navegación y los controles son los estándar de Material 3.
+Sobrio tipo banca. MiSan organiza sanes, el ahorro rotativo dominicano: un grupo aporta una cuota cada quincena (o cada semana) y en cada fecha uno de los miembros recibe todo, siempre por transferencia a su cuenta. El mundo visual sale de dos cosas que el público conoce de memoria: **la libreta de ahorros** (papel, tinta, fechas en columna, cifras que cuadran) y **el ritmo del 15 y el 30**. El color de la marca es el **Flamboyán**, el árbol de flores rojas de la isla (desde la 0.7; antes, el larimar hondo). Cada persona puede elegir otro color y el modo oscuro en Perfil → Apariencia. La app es primero una app de trabajo (modo Operar): el mundo aporta letra, paleta, densidad, íconos propios y una firma. La navegación y los controles son los estándar de Material 3.
 
 ## Prohibido
 
 Verde como color de marca (lo usa la competencia), azul ultramar con naranja de acción (es la marca del Banco Popular; MiSan no debe parecer del banco), cristal o desenfoque, degradados, brillos, avatares de colores pastel, una pastilla de estado en cada fila, tarjetas iguales apiladas como estructura, tarjetas dentro de tarjetas, barras de color en un solo lado de una caja, sombras difusas grandes, emoji, controles con forma de iPhone, texto de menos de 12 sp, gris claro ilegible, etiquetas encima de los títulos, anillos de progreso como adorno, papel rayado o sellos como disfraz, íconos de librerías genéricas en las filas de menú (usa los íconos propios).
 
-## Paleta «Larimar y barro» (roles de Material 3)
+## Color: tokens, 7 paletas y modo oscuro (0.7)
 
-| Rol | Valor | Uso |
-|---|---|---|
-| Papel (surface) | `#F2F4F3` | Fondo de todas las pantallas |
-| Papel alto (surfaceContainerLow) | `#FBFCFC` | Grupos de filas, hojas inferiores, barra inferior |
-| surfaceContainer / High / Highest | `#EBEFEE` / `#E3E8E7` / `#DCE2E1` | Separador «Hoy», iniciales, campos |
-| Tinta (onSurface) | `#142127` | Texto principal (14.9:1) |
-| Tinta suave (onSurfaceVariant) | `#535F63` | Texto secundario (6.0:1). Nunca más claro para texto |
-| Raya (outlineVariant) | `#D5DBDA` | Líneas finas de 1 px entre filas |
-| Contorno (outline) | `#788185` | Bordes de controles y puestos futuros de la ronda (≥3:1) |
-| Barro (primary) | `#B5502D` | La acción: botones primarios, interruptores, selección, foco de campos (5.4:1 con blanco) |
-| Larimar hondo (secondary) | `#17506B` | Marca, íconos informativos, progreso y estados confirmados |
-| Banda de las pestañas | degradado `#123F55` a `#1D6585` (arriba-izquierda a abajo-derecha) | Fondo de la banda superior |
-| Sobre larimar | `#FFFFFF`; secundario `#CFE3EC` | Texto sobre la banda |
-| Larimar claro (secondaryContainer) | `#D7E6EE` / texto `#0E3447` | Cuadritos de íconos, chips y segmentado seleccionados |
-| Naranja de marca | `#D97757` | Solo decoración (el asiento de acento de la marca); nunca texto |
-| Coral (tertiary) | `#B5502D` sobre `#F8DED2`, texto `#8A3A1E` | Solo «el próximo»: el turno que sigue en la ronda |
-| Atrasado (error) | `#A4243B` sobre `#FADCE0`, siempre con ícono | Deuda vencida |
-| Pendiente | `#7A5300` sobre `#F2E6C9` | Cuota aún a tiempo, o enviada sin confirmar |
-| Confirmado | sin color: ícono de cotejo en tinta y texto en tinta suave | Lo que ya está bien no grita |
+Ningún widget escribe un color a mano. Todo sale de `ColoresMiSan`, una `ThemeExtension` con 28 tokens (`context.col`), y el `ColorScheme` de Material se deriva de ellos en `construirTema(paleta, brillo)` (`lib/tema.dart`). Cada paleta tiene versión clara y oscura; el modo (Claro, Oscuro o Como el teléfono) vale para todas. Un grep en `test/contraste_test.dart` falla si aparece `Color(0xFF` fuera de `tema.dart`.
 
-El color de estado solo aparece donde hay algo que hacer. «Atrasado» lleva siempre un ícono además del color, para no confundirse con el coral del próximo turno.
+| Token | Uso |
+|---|---|
+| bandaDe / bandaA | Degradado de la banda (arriba-izquierda a abajo-derecha) |
+| sobreBanda / sobreBandaSuave | Título y subtítulo sobre la banda |
+| primario / sobrePrimario | La acción: botones, interruptores, foco |
+| primarioClaro / sobrePrimarioClaro | «Te toca» y la fecha del próximo turno |
+| secundario | Íconos propios, pestaña elegida, enlaces |
+| secundarioClaro / sobreSecundarioClaro | Indicador de la barra, chips neutros |
+| acento | Solo decoración (el asiento de acento, el punto de avisos); nunca texto |
+| superficie / tarjeta | Fondo de pantallas / de grupos y hojas |
+| borde / contorno | Rayas finas / contorno de campos y botones (≥3:1) |
+| tinta / tintaSuave | Texto principal / secundario (≥4.5:1) |
+| error / errorFondo | Atrasado, siempre con ícono |
+| pendiente / pendienteFondo | Cuota a tiempo o enviada sin confirmar |
+| marcaCuadro, marcaLleno, marcaVacio, marcaAcento | La marca de la ronda |
+| gorroCuerpo / gorroBorde | El gorrito de Navidad |
+
+**Flamboyán (la marca y el color por defecto), claro:** banda `#8E2A1B` a `#B83A22`; primario `#A8341F` con blanco; primarioClaro `#FBE3D6` con `#7A2416`; secundario `#7A2416`; secundarioClaro `#FCEBC2` con `#6B4A00`; acento `#F2B33D`; superficie `#F7F2EE`, tarjeta `#FFFCFA`, borde `#EAD9CF`, contorno `#8E7A70`; tinta `#241612`, tintaSuave `#6E5148`; error `#8C1D18` sobre `#F9DEDC`; pendiente `#7A5300` sobre `#F2E6C9`. Marca: cuadro `#7A2416`, lleno blanco, vacío `#F3B9A6`, acento `#F2B33D`.
+
+**Las 7 paletas:** Flamboyán, Larimar y barro (la de antes, `#17506B`), Barro, Cacao y ámbar, Cayena, Tinta y ámbar, y **Ámbar de noche**, que es solo oscuro y fuerza el modo oscuro (el selector de modo queda apagado). Los valores completos están en `lib/tema.dart`.
+
+**Modo oscuro:** superficie `#141110`, tarjeta `#1E1A18`, borde `#3A322E`, tinta `#F1E9E4`; la banda y la marca usan los tokens oscuros; los estados se ven con texto claro sobre fondo oscuro del mismo color, siempre con ícono; el snackbar usa la tinta como fondo.
+
+**Siempre en la marca (Flamboyán claro):** el cargador HTML, el splash, la bienvenida, el registro, `/entrar` y la invitación `/u` mientras no se ha entrado (`TemaMarca`). El bloqueo con PIN y todo lo de adentro usan el color elegido.
+
+**Siempre papel:** la hoja A4 del estado de cuenta sigue blanca (`papelA4`, `tintaA4`) también en oscuro. Las capturas de comprobantes llevan borde.
+
+**Contraste (WCAG, probado para las 7 paletas en todos sus modos):** ≥4.5 para tinta y tintaSuave sobre superficie y tarjeta, cada par «sobre» con su fondo, sobreBanda y sobreBandaSuave sobre los dos extremos de la banda, error, pendiente y primario como texto; ≥3 para secundario (íconos) sobre superficie.
+
+**Íconos de la web:** cuadro `#7A2416`, fondo a sangre con el degradado de la banda, gorrito con borde blanco (`tools/generar_iconos.py`); `meta theme-color` y `manifest` en `#8E2A1B`.
+
+El color de estado solo aparece donde hay algo que hacer. «Atrasado» lleva siempre un ícono además del color.
 
 ## Letra
 

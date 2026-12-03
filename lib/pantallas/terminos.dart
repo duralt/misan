@@ -127,19 +127,19 @@ class PantallaTerminos extends StatelessWidget {
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Paleta.pendienteFondo,
+              color: context.col.pendienteFondo,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const IconoMS(IconoMiSan.documento, tam: 20, color: Paleta.pendiente),
+                IconoMS(IconoMiSan.documento, tam: 20, color: context.col.pendiente),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Borrador. Falta la revisión de un abogado.',
                     style: t.textTheme.bodyMedium!
-                        .copyWith(color: Paleta.pendiente, fontWeight: FontWeight.w600),
+                        .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

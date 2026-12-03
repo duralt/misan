@@ -2,45 +2,729 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-class Paleta {
-  Paleta._();
-  static const Color papel = Color(0xFFF2F4F3);
-  static const Color papelAlto = Color(0xFFFBFCFC);
-  static const Color blanco = Color(0xFFFFFFFF);
-  static const Color papelMedio = Color(0xFFEBEFEE);
-  static const Color papelMedioAlto = Color(0xFFE3E8E7);
-  static const Color papelMasAlto = Color(0xFFDCE2E1);
-  static const Color tinta = Color(0xFF142127);
-  static const Color tintaSuave = Color(0xFF535F63);
-  static const Color raya = Color(0xFFD5DBDA);
-  static const Color contorno = Color(0xFF788185);
-  static const Color larimar = Color(0xFF17506B);
-  static const Color larimarBanda = Color(0xFF245E7A);
-  static const Color sobreLarimar = Color(0xFFCFE3EC);
-  static const Color larimarClaro = Color(0xFFD7E6EE);
-  static const Color larimarClaroTexto = Color(0xFF0E3447);
-  static const Color coral = Color(0xFFB5502D);
-  static const Color coralFondo = Color(0xFFF8DED2);
-  static const Color coralTexto = Color(0xFF8A3A1E);
-  static const Color atrasado = Color(0xFFA4243B);
-  static const Color atrasadoFondo = Color(0xFFFADCE0);
-  static const Color pendiente = Color(0xFF7A5300);
-  static const Color pendienteFondo = Color(0xFFF2E6C9);
-  static const Color porConfirmar = Color(0xFFC99A2E);
+/// Los colores de MiSan como tokens. Todo widget los toma del tema: `context.col`.
+@immutable
+class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
+  const ColoresMiSan({
+    required this.bandaDe,
+    required this.bandaA,
+    required this.sobreBanda,
+    required this.sobreBandaSuave,
+    required this.primario,
+    required this.sobrePrimario,
+    required this.primarioClaro,
+    required this.sobrePrimarioClaro,
+    required this.secundario,
+    required this.secundarioClaro,
+    required this.sobreSecundarioClaro,
+    required this.acento,
+    required this.superficie,
+    required this.tarjeta,
+    required this.borde,
+    required this.contorno,
+    required this.tinta,
+    required this.tintaSuave,
+    required this.error,
+    required this.errorFondo,
+    required this.pendiente,
+    required this.pendienteFondo,
+    required this.marcaCuadro,
+    required this.marcaLleno,
+    required this.marcaVacio,
+    required this.marcaAcento,
+    required this.gorroCuerpo,
+    required this.gorroBorde,
+  });
 
-  // Marca de MiSan (el dibujo del ícono de la app). Son constantes aparte para
-  // poder cambiar la paleta de la marca sin tocar el resto.
-  static const Color marcaFondo = Color(0xFF17506B);
-  static const Color marcaBorde = Color(0x80CFE3EC);
-  static const Color marcaAsiento = Color(0xFFFFFFFF);
-  static const Color marcaContorno = Color(0xFFCFE3EC);
-  static const Color marcaAcento = Color(0xFFD97757);
+  /// Degradado de la banda: extremo de arriba a la izquierda.
+  final Color bandaDe;
 
-  // «Larimar y barro»: el barro es la acción; el larimar, lo secundario.
-  static const Color barro = Color(0xFFB5502D);
-  static const Color naranja = Color(0xFFD97757); // solo decoración, nunca texto
-  static const Color bandaInicio = Color(0xFF123F55);
-  static const Color bandaFin = Color(0xFF1D6585);
+  /// Degradado de la banda: extremo de abajo a la derecha.
+  final Color bandaA;
+
+  /// Título sobre la banda.
+  final Color sobreBanda;
+
+  /// Subtítulo sobre la banda.
+  final Color sobreBandaSuave;
+
+  /// Botones.
+  final Color primario;
+
+  /// Texto sobre el botón.
+  final Color sobrePrimario;
+
+  /// Chip de «te toca» y fecha del próximo turno.
+  final Color primarioClaro;
+
+  /// Texto sobre [primarioClaro].
+  final Color sobrePrimarioClaro;
+
+  /// Íconos propios, pestaña elegida y enlaces de navegación.
+  final Color secundario;
+
+  /// Indicador de la barra y chips neutros.
+  final Color secundarioClaro;
+
+  /// Texto sobre [secundarioClaro].
+  final Color sobreSecundarioClaro;
+
+  /// Solo decoración, nunca texto.
+  final Color acento;
+
+  /// Fondo de las pantallas.
+  final Color superficie;
+
+  /// Fondo de tarjetas y grupos.
+  final Color tarjeta;
+
+  /// Rayas y bordes finos.
+  final Color borde;
+
+  /// Contorno de campos y botones.
+  final Color contorno;
+
+  /// Texto principal.
+  final Color tinta;
+
+  /// Texto secundario.
+  final Color tintaSuave;
+
+  /// Texto y borde de error.
+  final Color error;
+
+  /// Fondo de un error.
+  final Color errorFondo;
+
+  /// Texto de «pendiente».
+  final Color pendiente;
+
+  /// Fondo de «pendiente».
+  final Color pendienteFondo;
+
+  /// Marca: cuadro redondeado.
+  final Color marcaCuadro;
+
+  /// Marca: asientos llenos.
+  final Color marcaLleno;
+
+  /// Marca: asientos vacíos (contorno).
+  final Color marcaVacio;
+
+  /// Marca: asiento de acento.
+  final Color marcaAcento;
+
+  /// Gorrito: cuerpo.
+  final Color gorroCuerpo;
+
+  /// Gorrito: borde y pompón.
+  final Color gorroBorde;
+
+  @override
+  ColoresMiSan copyWith({
+    Color? bandaDe,
+    Color? bandaA,
+    Color? sobreBanda,
+    Color? sobreBandaSuave,
+    Color? primario,
+    Color? sobrePrimario,
+    Color? primarioClaro,
+    Color? sobrePrimarioClaro,
+    Color? secundario,
+    Color? secundarioClaro,
+    Color? sobreSecundarioClaro,
+    Color? acento,
+    Color? superficie,
+    Color? tarjeta,
+    Color? borde,
+    Color? contorno,
+    Color? tinta,
+    Color? tintaSuave,
+    Color? error,
+    Color? errorFondo,
+    Color? pendiente,
+    Color? pendienteFondo,
+    Color? marcaCuadro,
+    Color? marcaLleno,
+    Color? marcaVacio,
+    Color? marcaAcento,
+    Color? gorroCuerpo,
+    Color? gorroBorde,
+  }) {
+    return ColoresMiSan(
+      bandaDe: bandaDe ?? this.bandaDe,
+      bandaA: bandaA ?? this.bandaA,
+      sobreBanda: sobreBanda ?? this.sobreBanda,
+      sobreBandaSuave: sobreBandaSuave ?? this.sobreBandaSuave,
+      primario: primario ?? this.primario,
+      sobrePrimario: sobrePrimario ?? this.sobrePrimario,
+      primarioClaro: primarioClaro ?? this.primarioClaro,
+      sobrePrimarioClaro: sobrePrimarioClaro ?? this.sobrePrimarioClaro,
+      secundario: secundario ?? this.secundario,
+      secundarioClaro: secundarioClaro ?? this.secundarioClaro,
+      sobreSecundarioClaro: sobreSecundarioClaro ?? this.sobreSecundarioClaro,
+      acento: acento ?? this.acento,
+      superficie: superficie ?? this.superficie,
+      tarjeta: tarjeta ?? this.tarjeta,
+      borde: borde ?? this.borde,
+      contorno: contorno ?? this.contorno,
+      tinta: tinta ?? this.tinta,
+      tintaSuave: tintaSuave ?? this.tintaSuave,
+      error: error ?? this.error,
+      errorFondo: errorFondo ?? this.errorFondo,
+      pendiente: pendiente ?? this.pendiente,
+      pendienteFondo: pendienteFondo ?? this.pendienteFondo,
+      marcaCuadro: marcaCuadro ?? this.marcaCuadro,
+      marcaLleno: marcaLleno ?? this.marcaLleno,
+      marcaVacio: marcaVacio ?? this.marcaVacio,
+      marcaAcento: marcaAcento ?? this.marcaAcento,
+      gorroCuerpo: gorroCuerpo ?? this.gorroCuerpo,
+      gorroBorde: gorroBorde ?? this.gorroBorde,
+    );
+  }
+
+  @override
+  ColoresMiSan lerp(ThemeExtension<ColoresMiSan>? other, double t) {
+    if (other is! ColoresMiSan) return this;
+    return ColoresMiSan(
+      bandaDe: Color.lerp(bandaDe, other.bandaDe, t)!,
+      bandaA: Color.lerp(bandaA, other.bandaA, t)!,
+      sobreBanda: Color.lerp(sobreBanda, other.sobreBanda, t)!,
+      sobreBandaSuave: Color.lerp(sobreBandaSuave, other.sobreBandaSuave, t)!,
+      primario: Color.lerp(primario, other.primario, t)!,
+      sobrePrimario: Color.lerp(sobrePrimario, other.sobrePrimario, t)!,
+      primarioClaro: Color.lerp(primarioClaro, other.primarioClaro, t)!,
+      sobrePrimarioClaro: Color.lerp(sobrePrimarioClaro, other.sobrePrimarioClaro, t)!,
+      secundario: Color.lerp(secundario, other.secundario, t)!,
+      secundarioClaro: Color.lerp(secundarioClaro, other.secundarioClaro, t)!,
+      sobreSecundarioClaro: Color.lerp(sobreSecundarioClaro, other.sobreSecundarioClaro, t)!,
+      acento: Color.lerp(acento, other.acento, t)!,
+      superficie: Color.lerp(superficie, other.superficie, t)!,
+      tarjeta: Color.lerp(tarjeta, other.tarjeta, t)!,
+      borde: Color.lerp(borde, other.borde, t)!,
+      contorno: Color.lerp(contorno, other.contorno, t)!,
+      tinta: Color.lerp(tinta, other.tinta, t)!,
+      tintaSuave: Color.lerp(tintaSuave, other.tintaSuave, t)!,
+      error: Color.lerp(error, other.error, t)!,
+      errorFondo: Color.lerp(errorFondo, other.errorFondo, t)!,
+      pendiente: Color.lerp(pendiente, other.pendiente, t)!,
+      pendienteFondo: Color.lerp(pendienteFondo, other.pendienteFondo, t)!,
+      marcaCuadro: Color.lerp(marcaCuadro, other.marcaCuadro, t)!,
+      marcaLleno: Color.lerp(marcaLleno, other.marcaLleno, t)!,
+      marcaVacio: Color.lerp(marcaVacio, other.marcaVacio, t)!,
+      marcaAcento: Color.lerp(marcaAcento, other.marcaAcento, t)!,
+      gorroCuerpo: Color.lerp(gorroCuerpo, other.gorroCuerpo, t)!,
+      gorroBorde: Color.lerp(gorroBorde, other.gorroBorde, t)!,
+    );
+  }
+}
+
+
+extension ContextoColores on BuildContext {
+  /// Los colores de MiSan del tema actual.
+  ColoresMiSan get col => Theme.of(this).extension<ColoresMiSan>()!;
+}
+
+/// Papel blanco de la hoja A4 del estado de cuenta: sigue blanco también en modo oscuro.
+const Color papelA4 = Color(0xFFFFFFFF);
+
+/// Tinta de esa hoja.
+const Color tintaA4 = Color(0xFF241612);
+
+/// Una paleta de MiSan: sus colores en claro y en oscuro. «Ámbar de noche» es solo oscuro.
+class PaletaMiSan {
+  const PaletaMiSan({
+    required this.id,
+    required this.nombre,
+    required this.claro,
+    required this.oscuro,
+    required this.soloOscuro,
+  });
+
+  final String id;
+  final String nombre;
+  final ColoresMiSan? claro;
+  final ColoresMiSan oscuro;
+  final bool soloOscuro;
+
+  ColoresMiSan colores(Brightness b) => (b == Brightness.light && claro != null) ? claro! : oscuro;
+}
+
+/// Las 7 paletas. La primera, Flamboyán, es la marca y el color por defecto.
+
+const ColoresMiSan _flamboyanClaro = ColoresMiSan(
+  bandaDe: Color(0xFF8E2A1B),
+  bandaA: Color(0xFFB83A22),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFFBE3D6),
+  primario: Color(0xFFA8341F),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFFBE3D6),
+  sobrePrimarioClaro: Color(0xFF7A2416),
+  secundario: Color(0xFF7A2416),
+  secundarioClaro: Color(0xFFFCEBC2),
+  sobreSecundarioClaro: Color(0xFF6B4A00),
+  acento: Color(0xFFF2B33D),
+  superficie: Color(0xFFF7F2EE),
+  tarjeta: Color(0xFFFFFCFA),
+  borde: Color(0xFFEAD9CF),
+  contorno: Color(0xFF8E7A70),
+  tinta: Color(0xFF241612),
+  tintaSuave: Color(0xFF6E5148),
+  error: Color(0xFF8C1D18),
+  errorFondo: Color(0xFFF9DEDC),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFF7A2416),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFF3B9A6),
+  marcaAcento: Color(0xFFF2B33D),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _flamboyanOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF4A140C),
+  bandaA: Color(0xFF7A2416),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFFBE3D6),
+  primario: Color(0xFFF2B33D),
+  sobrePrimario: Color(0xFF241612),
+  primarioClaro: Color(0xFF4A1B10),
+  sobrePrimarioClaro: Color(0xFFFBE3D6),
+  secundario: Color(0xFFF3B9A6),
+  secundarioClaro: Color(0xFF3A2A10),
+  sobreSecundarioClaro: Color(0xFFFCEBC2),
+  acento: Color(0xFFF2B33D),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF5A1A10),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFF3B9A6),
+  marcaAcento: Color(0xFFF2B33D),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _larimarClaro = ColoresMiSan(
+  bandaDe: Color(0xFF123F55),
+  bandaA: Color(0xFF1D6585),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFCFE3EC),
+  primario: Color(0xFFB5502D),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFF8DED2),
+  sobrePrimarioClaro: Color(0xFF8A3A1E),
+  secundario: Color(0xFF17506B),
+  secundarioClaro: Color(0xFFD7E6EE),
+  sobreSecundarioClaro: Color(0xFF0E3447),
+  acento: Color(0xFFD97757),
+  superficie: Color(0xFFF2F4F3),
+  tarjeta: Color(0xFFFBFCFC),
+  borde: Color(0xFFD5DBDA),
+  contorno: Color(0xFF788185),
+  tinta: Color(0xFF142127),
+  tintaSuave: Color(0xFF535F63),
+  error: Color(0xFFA4243B),
+  errorFondo: Color(0xFFFADCE0),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFF17506B),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFCFE3EC),
+  marcaAcento: Color(0xFFD97757),
+  gorroCuerpo: Color(0xFFA4243B),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _larimarOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF0B2633),
+  bandaA: Color(0xFF123F55),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFCFE3EC),
+  primario: Color(0xFFE8916F),
+  sobrePrimario: Color(0xFF2A0F05),
+  primarioClaro: Color(0xFF4A2416),
+  sobrePrimarioClaro: Color(0xFFF8DED2),
+  secundario: Color(0xFF9CCBE0),
+  secundarioClaro: Color(0xFF123F55),
+  sobreSecundarioClaro: Color(0xFFD7E6EE),
+  acento: Color(0xFFD97757),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF0E3447),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFCFE3EC),
+  marcaAcento: Color(0xFFD97757),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _barroClaro = ColoresMiSan(
+  bandaDe: Color(0xFF8E3A1F),
+  bandaA: Color(0xFFA8472A),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFFFF1EA),
+  primario: Color(0xFFB5502D),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFF8DED2),
+  sobrePrimarioClaro: Color(0xFF8A3A1E),
+  secundario: Color(0xFF17506B),
+  secundarioClaro: Color(0xFFD7E6EE),
+  sobreSecundarioClaro: Color(0xFF0E3447),
+  acento: Color(0xFFD97757),
+  superficie: Color(0xFFF7F3EE),
+  tarjeta: Color(0xFFFFFDFB),
+  borde: Color(0xFFE8DDD3),
+  contorno: Color(0xFF7D746E),
+  tinta: Color(0xFF231A16),
+  tintaSuave: Color(0xFF6B5A50),
+  error: Color(0xFF8C1D18),
+  errorFondo: Color(0xFFF9DEDC),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFFF7F3EE),
+  marcaLleno: Color(0xFFB5502D),
+  marcaVacio: Color(0xFFC9A08C),
+  marcaAcento: Color(0xFF17506B),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _barroOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF3E1A0E),
+  bandaA: Color(0xFF6B2E17),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFFFF1EA),
+  primario: Color(0xFFE8916F),
+  sobrePrimario: Color(0xFF2A0F05),
+  primarioClaro: Color(0xFF4A342B),
+  sobrePrimarioClaro: Color(0xFFF5CEBE),
+  secundario: Color(0xFF9CCBE0),
+  secundarioClaro: Color(0xFF3A4144),
+  sobreSecundarioClaro: Color(0xFF9CCBE0),
+  acento: Color(0xFFD97757),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF3E1A0E),
+  marcaLleno: Color(0xFFF8DED2),
+  marcaVacio: Color(0xFFC9A08C),
+  marcaAcento: Color(0xFF17506B),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _cacaoClaro = ColoresMiSan(
+  bandaDe: Color(0xFF2E1C14),
+  bandaA: Color(0xFF4A2E1F),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFF2E3C4),
+  primario: Color(0xFF9A5A17),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFFBE8C8),
+  sobrePrimarioClaro: Color(0xFF5A3A0E),
+  secundario: Color(0xFF4A2E1F),
+  secundarioClaro: Color(0xFFF2E3C4),
+  sobreSecundarioClaro: Color(0xFF4A2E1F),
+  acento: Color(0xFFE2A04A),
+  superficie: Color(0xFFF6F1EA),
+  tarjeta: Color(0xFFFFFCF7),
+  borde: Color(0xFFE6DCCD),
+  contorno: Color(0xFF7D746E),
+  tinta: Color(0xFF22160F),
+  tintaSuave: Color(0xFF6E5C4C),
+  error: Color(0xFF8C1D18),
+  errorFondo: Color(0xFFF9DEDC),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFF3B2418),
+  marcaLleno: Color(0xFFF2E3C4),
+  marcaVacio: Color(0xFFB89B7A),
+  marcaAcento: Color(0xFFE2A04A),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _cacaoOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF1A100B),
+  bandaA: Color(0xFF2E1C14),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFF2E3C4),
+  primario: Color(0xFFE2A04A),
+  sobrePrimario: Color(0xFF22160F),
+  primarioClaro: Color(0xFF493723),
+  sobrePrimarioClaro: Color(0xFFF2D4AE),
+  secundario: Color(0xFFF2E3C4),
+  secundarioClaro: Color(0xFF4D463E),
+  sobreSecundarioClaro: Color(0xFFF2E3C4),
+  acento: Color(0xFFE2A04A),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF1A100B),
+  marcaLleno: Color(0xFFF2E3C4),
+  marcaVacio: Color(0xFFB89B7A),
+  marcaAcento: Color(0xFFE2A04A),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _cayenaClaro = ColoresMiSan(
+  bandaDe: Color(0xFF6E1E3A),
+  bandaA: Color(0xFF9C2C55),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFF6D9E3),
+  primario: Color(0xFF8E2650),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFF6D9E3),
+  sobrePrimarioClaro: Color(0xFF8E2650),
+  secundario: Color(0xFF6E1E3A),
+  secundarioClaro: Color(0xFFF6D9E3),
+  sobreSecundarioClaro: Color(0xFF6E1E3A),
+  acento: Color(0xFFF28AA6),
+  superficie: Color(0xFFF7F3F4),
+  tarjeta: Color(0xFFFFFCFD),
+  borde: Color(0xFFEBDCE1),
+  contorno: Color(0xFF7D746E),
+  tinta: Color(0xFF23141A),
+  tintaSuave: Color(0xFF6B5560),
+  error: Color(0xFF8C1D18),
+  errorFondo: Color(0xFFF9DEDC),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFF5E1932),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFE9AFC2),
+  marcaAcento: Color(0xFFF28AA6),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _cayenaOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF3A0F1F),
+  bandaA: Color(0xFF5E1932),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFF6D9E3),
+  primario: Color(0xFFF28AA6),
+  sobrePrimario: Color(0xFF2A0B15),
+  primarioClaro: Color(0xFF4D3337),
+  sobrePrimarioClaro: Color(0xFFF9CAD7),
+  secundario: Color(0xFFF6D9E3),
+  secundarioClaro: Color(0xFF4E4445),
+  sobreSecundarioClaro: Color(0xFFF6D9E3),
+  acento: Color(0xFFF28AA6),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF5E1932),
+  marcaLleno: Color(0xFFFFFFFF),
+  marcaVacio: Color(0xFFE9AFC2),
+  marcaAcento: Color(0xFFF28AA6),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _tintaClaro = ColoresMiSan(
+  bandaDe: Color(0xFF17191C),
+  bandaA: Color(0xFF2A2E33),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFE9E2D6),
+  primario: Color(0xFF9A5A17),
+  sobrePrimario: Color(0xFFFFFFFF),
+  primarioClaro: Color(0xFFF6D9C2),
+  sobrePrimarioClaro: Color(0xFF6B3A10),
+  secundario: Color(0xFF2A2E33),
+  secundarioClaro: Color(0xFFE9E2D6),
+  sobreSecundarioClaro: Color(0xFF2A2E33),
+  acento: Color(0xFFE2A04A),
+  superficie: Color(0xFFF3F2EF),
+  tarjeta: Color(0xFFFFFFFF),
+  borde: Color(0xFFDCD9D2),
+  contorno: Color(0xFF7D746E),
+  tinta: Color(0xFF17191C),
+  tintaSuave: Color(0xFF5C5F64),
+  error: Color(0xFF8C1D18),
+  errorFondo: Color(0xFFF9DEDC),
+  pendiente: Color(0xFF7A5300),
+  pendienteFondo: Color(0xFFF2E6C9),
+  marcaCuadro: Color(0xFF2A2E33),
+  marcaLleno: Color(0xFFE9E2D6),
+  marcaVacio: Color(0xFF8C8F94),
+  marcaAcento: Color(0xFFE2A04A),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _tintaOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF0B0C0E),
+  bandaA: Color(0xFF17191C),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFE9E2D6),
+  primario: Color(0xFFE2A04A),
+  sobrePrimario: Color(0xFF22160F),
+  primarioClaro: Color(0xFF493723),
+  sobrePrimarioClaro: Color(0xFFF2D4AE),
+  secundario: Color(0xFFE9E2D6),
+  secundarioClaro: Color(0xFF4B4642),
+  sobreSecundarioClaro: Color(0xFFE9E2D6),
+  acento: Color(0xFFE2A04A),
+  superficie: Color(0xFF141110),
+  tarjeta: Color(0xFF1E1A18),
+  borde: Color(0xFF3A322E),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF1E9E4),
+  tintaSuave: Color(0xFFC2B4AC),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF0B0C0E),
+  marcaLleno: Color(0xFFE9E2D6),
+  marcaVacio: Color(0xFF8C8F94),
+  marcaAcento: Color(0xFFE2A04A),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const ColoresMiSan _ambarNocheOscuro = ColoresMiSan(
+  bandaDe: Color(0xFF0F0D0B),
+  bandaA: Color(0xFF1E1A16),
+  sobreBanda: Color(0xFFFFFFFF),
+  sobreBandaSuave: Color(0xFFF2D9A8),
+  primario: Color(0xFFE2A04A),
+  sobrePrimario: Color(0xFF1A1208),
+  primarioClaro: Color(0xFF3A2A10),
+  sobrePrimarioClaro: Color(0xFFF2D9A8),
+  secundario: Color(0xFFF2C46B),
+  secundarioClaro: Color(0xFF4B3F28),
+  sobreSecundarioClaro: Color(0xFFF2C46B),
+  acento: Color(0xFFF2C46B),
+  superficie: Color(0xFF12100D),
+  tarjeta: Color(0xFF1C1915),
+  borde: Color(0xFF34302A),
+  contorno: Color(0xFF7D706A),
+  tinta: Color(0xFFF3ECE3),
+  tintaSuave: Color(0xFFC8BBA9),
+  error: Color(0xFFF2B8B5),
+  errorFondo: Color(0xFF601410),
+  pendiente: Color(0xFFF2D38A),
+  pendienteFondo: Color(0xFF3D2E05),
+  marcaCuadro: Color(0xFF1E1A16),
+  marcaLleno: Color(0xFFF2D9A8),
+  marcaVacio: Color(0xFF6E6253),
+  marcaAcento: Color(0xFFE2A04A),
+  gorroCuerpo: Color(0xFFE5483A),
+  gorroBorde: Color(0xFFFFFFFF),
+);
+
+const List<PaletaMiSan> paletasMiSan = <PaletaMiSan>[
+  PaletaMiSan(id: 'flamboyan', nombre: 'Flamboyán', claro: _flamboyanClaro, oscuro: _flamboyanOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'larimar', nombre: 'Larimar y barro', claro: _larimarClaro, oscuro: _larimarOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'barro', nombre: 'Barro', claro: _barroClaro, oscuro: _barroOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'cacao', nombre: 'Cacao y ámbar', claro: _cacaoClaro, oscuro: _cacaoOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'cayena', nombre: 'Cayena', claro: _cayenaClaro, oscuro: _cayenaOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'tinta', nombre: 'Tinta y ámbar', claro: _tintaClaro, oscuro: _tintaOscuro, soloOscuro: false),
+  PaletaMiSan(id: 'ambarNoche', nombre: 'Ámbar de noche', claro: null, oscuro: _ambarNocheOscuro, soloOscuro: true),
+];
+
+PaletaMiSan paletaPorId(String id) =>
+    paletasMiSan.firstWhere((PaletaMiSan p) => p.id == id, orElse: () => paletasMiSan.first);
+
+/// La marca: Flamboyán claro. Lo usan siempre las pantallas de antes de entrar.
+final PaletaMiSan paletaMarca = paletasMiSan.first;
+
+/// Lo que cada quien eligió en Perfil → Apariencia. En la maqueta vive en memoria.
+class PreferenciasApariencia extends ChangeNotifier {
+  String _paletaId = 'flamboyan';
+  ThemeMode _modo = ThemeMode.system;
+
+  String get paletaId => _paletaId;
+  PaletaMiSan get paleta => paletaPorId(_paletaId);
+
+  /// Lo que elegió la persona (con «Ámbar de noche» no se puede cambiar: es solo oscuro).
+  ThemeMode get modoElegido => _modo;
+
+  /// Lo que se aplica: el color solo oscuro fuerza el modo oscuro.
+  ThemeMode get modo => paleta.soloOscuro ? ThemeMode.dark : _modo;
+
+  void elegirPaleta(String id) {
+    if (id == _paletaId) return;
+    _paletaId = id;
+    notifyListeners();
+  }
+
+  void elegirModo(ThemeMode m) {
+    if (m == _modo) return;
+    _modo = m;
+    notifyListeners();
+  }
+
+  String get modoTexto {
+    switch (_modo) {
+      case ThemeMode.light:
+        return 'claro';
+      case ThemeMode.dark:
+        return 'oscuro';
+      case ThemeMode.system:
+        return 'como el teléfono';
+    }
+  }
+
+  /// «Flamboyán · como el teléfono».
+  String get resumen =>
+      paleta.soloOscuro ? '${paleta.nombre} · solo oscuro' : '${paleta.nombre} · $modoTexto';
+}
+
+final PreferenciasApariencia apariencia = PreferenciasApariencia();
+
+/// Pone la marca (Flamboyán claro) debajo: pantallas de antes de entrar y la hoja A4.
+class TemaMarca extends StatelessWidget {
+  const TemaMarca({super.key, required this.child});
+
+  final Widget child;
+
+  static final ThemeData _tema = construirTema(paletaMarca, Brightness.light);
+
+  @override
+  Widget build(BuildContext context) => Theme(data: _tema, child: child);
 }
 
 const String familiaLetra = 'IBMPlexSans';
@@ -51,79 +735,94 @@ const String lemaMiSan = 'Cuentas claras, san tranquilo.';
 /// Fuente de títulos: Fraunces (500 y 600). Las cifras nunca la usan.
 const String familiaTitulo = 'Fraunces';
 
-/// Estilo de título en Fraunces; el color por defecto es la tinta.
+/// Estilo de título en Fraunces; sin color, toma el del texto que lo rodea.
 TextStyle estiloTitulo(double tam, {FontWeight peso = FontWeight.w600, double? altura, Color? color}) {
   return TextStyle(
     fontFamily: familiaTitulo,
     fontSize: tam,
     fontWeight: peso,
     height: altura,
-    color: color ?? Paleta.tinta,
+    color: color,
   );
 }
 
-TextStyle _estilo(double tam, FontWeight peso, {double? espaciado, double? altura}) {
+TextStyle _estilo(double tam, FontWeight peso, Color color, {double? espaciado, double? altura}) {
   return TextStyle(
     fontFamily: familiaLetra,
     fontSize: tam,
     fontWeight: peso,
     letterSpacing: espaciado,
     height: altura,
-    color: Paleta.tinta,
+    color: color,
   );
 }
 
-ThemeData construirTema() {
-  const ColorScheme esquema = ColorScheme(
-    brightness: Brightness.light,
-    primary: Paleta.barro,
-    onPrimary: Paleta.blanco,
-    primaryContainer: Paleta.coralFondo,
-    onPrimaryContainer: Paleta.coralTexto,
-    secondary: Paleta.larimar,
-    onSecondary: Paleta.blanco,
-    secondaryContainer: Paleta.larimarClaro,
-    onSecondaryContainer: Paleta.larimarClaroTexto,
-    tertiary: Paleta.coral,
-    tertiaryContainer: Paleta.coralFondo,
-    onTertiaryContainer: Paleta.coralTexto,
-    error: Paleta.atrasado,
-    onError: Paleta.blanco,
-    errorContainer: Paleta.atrasadoFondo,
-    surface: Paleta.papel,
-    onSurface: Paleta.tinta,
-    onSurfaceVariant: Paleta.tintaSuave,
-    outline: Paleta.contorno,
-    outlineVariant: Paleta.raya,
-    surfaceTint: Color(0x00000000),
-    surfaceContainerLowest: Paleta.blanco,
-    surfaceContainerLow: Paleta.papelAlto,
-    surfaceContainer: Paleta.papelMedio,
-    surfaceContainerHigh: Paleta.papelMedioAlto,
-    surfaceContainerHighest: Paleta.papelMasAlto,
+const Color _transparente = Color(0x00000000);
+
+/// Arma el tema de una paleta en claro u oscuro. El ColorScheme sale de los tokens.
+ThemeData construirTema(PaletaMiSan p, Brightness b) {
+  final ColoresMiSan k = p.colores(b);
+  final Brightness brillo = (p.claro == null) ? Brightness.dark : b;
+  final ColorScheme esquema = ColorScheme(
+    brightness: brillo,
+    primary: k.primario,
+    onPrimary: k.sobrePrimario,
+    primaryContainer: k.primarioClaro,
+    onPrimaryContainer: k.sobrePrimarioClaro,
+    secondary: k.secundario,
+    onSecondary: k.tarjeta,
+    secondaryContainer: k.secundarioClaro,
+    onSecondaryContainer: k.sobreSecundarioClaro,
+    tertiary: k.primario,
+    tertiaryContainer: k.primarioClaro,
+    onTertiaryContainer: k.sobrePrimarioClaro,
+    error: k.error,
+    onError: k.errorFondo,
+    errorContainer: k.errorFondo,
+    onErrorContainer: k.error,
+    surface: k.superficie,
+    onSurface: k.tinta,
+    onSurfaceVariant: k.tintaSuave,
+    outline: k.contorno,
+    outlineVariant: k.borde,
+    surfaceTint: _transparente,
+    inverseSurface: k.tinta,
+    onInverseSurface: k.superficie,
+    surfaceContainerLowest: k.tarjeta,
+    surfaceContainerLow: k.tarjeta,
+    surfaceContainer: Color.lerp(k.superficie, k.borde, 0.35)!,
+    surfaceContainerHigh: Color.lerp(k.superficie, k.borde, 0.65)!,
+    surfaceContainerHighest: k.borde,
   );
 
   final TextTheme textos = TextTheme(
-    headlineSmall: estiloTitulo(28, altura: 1.2),
-    titleLarge: estiloTitulo(20, altura: 1.25),
-    titleMedium: _estilo(16, FontWeight.w600, altura: 1.3),
-    bodyLarge: _estilo(16, FontWeight.w400, altura: 1.35),
-    bodyMedium: _estilo(14, FontWeight.w400, altura: 1.4),
-    labelLarge: _estilo(15, FontWeight.w600),
-    labelMedium: _estilo(12, FontWeight.w500),
-    labelSmall: _estilo(12, FontWeight.w500),
+    headlineSmall: estiloTitulo(28, altura: 1.2, color: k.tinta),
+    titleLarge: estiloTitulo(20, altura: 1.25, color: k.tinta),
+    titleMedium: _estilo(16, FontWeight.w600, k.tinta, altura: 1.3),
+    bodyLarge: _estilo(16, FontWeight.w400, k.tinta, altura: 1.35),
+    bodyMedium: _estilo(14, FontWeight.w400, k.tinta, altura: 1.4),
+    labelLarge: _estilo(15, FontWeight.w600, k.tinta),
+    labelMedium: _estilo(12, FontWeight.w500, k.tinta),
+    labelSmall: _estilo(12, FontWeight.w500, k.tinta),
   );
 
   final RoundedRectangleBorder forma12 =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   const Size minimo = Size(64, 48);
 
+  OutlineInputBorder bordeCampo(Color color, double grosor) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: grosor),
+      );
+
   return ThemeData(
     useMaterial3: true,
+    brightness: brillo,
     fontFamily: familiaLetra,
     colorScheme: esquema,
-    scaffoldBackgroundColor: Paleta.papel,
+    scaffoldBackgroundColor: k.superficie,
     textTheme: textos,
+    extensions: <ThemeExtension<dynamic>>[k],
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: minimo, shape: forma12),
     ),
@@ -131,23 +830,34 @@ ThemeData construirTema() {
       style: OutlinedButton.styleFrom(
         minimumSize: minimo,
         shape: forma12,
-        side: const BorderSide(color: Paleta.contorno),
+        side: BorderSide(color: k.contorno),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(minimumSize: minimo, shape: forma12),
     ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: k.tarjeta,
+      border: bordeCampo(k.contorno, 1),
+      enabledBorder: bordeCampo(k.contorno, 1),
+      focusedBorder: bordeCampo(k.primario, 2),
+      errorBorder: bordeCampo(k.error, 1),
+      focusedErrorBorder: bordeCampo(k.error, 2),
+      labelStyle: _estilo(16, FontWeight.w400, k.tintaSuave),
+      errorStyle: _estilo(12, FontWeight.w500, k.error),
+    ),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      side: const BorderSide(color: Paleta.raya),
-      selectedColor: Paleta.larimarClaro,
-      backgroundColor: const Color(0x00000000),
-      labelStyle: _estilo(14, FontWeight.w500),
+      side: BorderSide(color: k.borde),
+      selectedColor: k.secundarioClaro,
+      backgroundColor: _transparente,
+      labelStyle: _estilo(14, FontWeight.w500, k.tinta),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Paleta.papelAlto,
-      surfaceTintColor: const Color(0x00000000),
-      indicatorColor: Paleta.larimarClaro,
+      backgroundColor: k.tarjeta,
+      surfaceTintColor: _transparente,
+      indicatorColor: k.secundarioClaro,
       elevation: 0,
       height: 72,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -157,46 +867,50 @@ ThemeData construirTema() {
           fontFamily: familiaLetra,
           fontSize: 12,
           fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
-          color: sel ? Paleta.tinta : Paleta.tintaSuave,
+          color: sel ? k.tinta : k.tintaSuave,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((Set<WidgetState> s) {
         final bool sel = s.contains(WidgetState.selected);
-        return IconThemeData(size: 24, color: sel ? Paleta.larimar : Paleta.tintaSuave);
+        return IconThemeData(size: 24, color: sel ? k.secundario : k.tintaSuave);
       }),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Paleta.tinta,
-      contentTextStyle: const TextStyle(
+      backgroundColor: k.tinta,
+      contentTextStyle: TextStyle(
         fontFamily: familiaLetra,
         fontSize: 14,
-        color: Paleta.blanco,
+        color: k.superficie,
       ),
-      actionTextColor: Paleta.sobreLarimar,
+      actionTextColor: k.secundarioClaro,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Paleta.papelAlto,
-      modalBackgroundColor: Paleta.papelAlto,
-      surfaceTintColor: Color(0x00000000),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: k.tarjeta,
+      modalBackgroundColor: k.tarjeta,
+      surfaceTintColor: _transparente,
       showDragHandle: true,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: Paleta.raya, thickness: 1, space: 1),
+    dialogTheme: DialogThemeData(
+      backgroundColor: k.tarjeta,
+      surfaceTintColor: _transparente,
+    ),
+    dividerTheme: DividerThemeData(color: k.borde, thickness: 1, space: 1),
     switchTheme: SwitchThemeData(
       trackColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> s) {
         if (s.contains(WidgetState.selected) && !s.contains(WidgetState.disabled)) {
-          return Paleta.larimar;
+          return k.secundario;
         }
         return null;
       }),
       thumbColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> s) {
         if (s.contains(WidgetState.selected) && !s.contains(WidgetState.disabled)) {
-          return Paleta.blanco;
+          return k.tarjeta;
         }
         return null;
       }),
@@ -204,48 +918,34 @@ ThemeData construirTema() {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> s) {
-          return s.contains(WidgetState.selected) ? Paleta.larimarClaro : const Color(0x00000000);
+          return s.contains(WidgetState.selected) ? k.secundarioClaro : _transparente;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> s) {
-          return s.contains(WidgetState.selected) ? Paleta.larimarClaroTexto : Paleta.tinta;
+          return s.contains(WidgetState.selected) ? k.sobreSecundarioClaro : k.tinta;
         }),
-        side: const WidgetStatePropertyAll<BorderSide>(BorderSide(color: Paleta.contorno)),
+        side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: k.contorno)),
         minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
       ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: WidgetStateColor.resolveWith((Set<WidgetState> s) {
-        return s.contains(WidgetState.scrolledUnder) ? Paleta.papelMedio : Paleta.papel;
+        return s.contains(WidgetState.scrolledUnder)
+            ? Color.lerp(k.superficie, k.borde, 0.35)!
+            : k.superficie;
       }),
-      foregroundColor: Paleta.tinta,
-      surfaceTintColor: const Color(0x00000000),
+      foregroundColor: k.tinta,
+      surfaceTintColor: _transparente,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: estiloTitulo(20),
+      titleTextStyle: estiloTitulo(20, color: k.tinta),
     ),
   );
 }
 
-/// Campo de texto de MiSan: contorno de 12, papel alto, foco en barro.
+/// Campo de texto de MiSan: el color sale del tema (contorno de 12, foco en el color primario).
 InputDecoration campo(String etiqueta, {String? errorText}) {
-  OutlineInputBorder borde(Color color, double grosor) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: color, width: grosor),
-      );
-  return InputDecoration(
-    labelText: etiqueta,
-    errorText: errorText,
-    filled: true,
-    fillColor: Paleta.papelAlto,
-    border: borde(Paleta.contorno, 1),
-    enabledBorder: borde(Paleta.contorno, 1),
-    focusedBorder: borde(Paleta.barro, 2),
-    errorBorder: borde(Paleta.atrasado, 1),
-    focusedErrorBorder: borde(Paleta.atrasado, 2),
-    labelStyle: _estilo(16, FontWeight.w400).copyWith(color: Paleta.tintaSuave),
-    errorStyle: _estilo(12, FontWeight.w500).copyWith(color: Paleta.atrasado),
-  );
+  return InputDecoration(labelText: etiqueta, errorText: errorText);
 }
 
 void volver(BuildContext context, String destino) {

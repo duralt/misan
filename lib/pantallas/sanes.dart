@@ -144,7 +144,7 @@ class PantallaSanes extends StatelessWidget {
                       ),
                       OutlinedButton.icon(
                         onPressed: () => Navigator.of(context).pushNamed('/unirme'),
-                        icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: Paleta.larimar),
+                        icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
                         label: const Text('Unirme con un código'),
                       ),
                     ],

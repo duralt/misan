@@ -390,6 +390,7 @@ void main() {
     '/cuenta',
     '/nuevo',
     '/avisos',
+    '/apariencia',
     '/orden',
     '/bienvenida',
     '/registro/telefono',
@@ -429,6 +430,86 @@ void main() {
       });
     }
   }
+
+  // Las mismas rutas con el tema oscuro de Flamboyán y con «Ámbar de noche».
+  const Map<String, (String, ThemeMode)> temas = <String, (String, ThemeMode)>{
+    'oscuro': ('flamboyan', ThemeMode.dark),
+    'ámbar de noche': ('ambarNoche', ThemeMode.system),
+  };
+  for (final MapEntry<String, (String, ThemeMode)> tema in temas.entries) {
+    for (final MapEntry<String, Size> t in tamanos.entries) {
+      for (final String ruta in rutas) {
+        testWidgets('abre $ruta en ${tema.key} a ${t.key}', (WidgetTester tester) async {
+          addTearDown(() {
+            apariencia.elegirPaleta('flamboyan');
+            apariencia.elegirModo(ThemeMode.system);
+          });
+          apariencia.elegirPaleta(tema.value.$1);
+          apariencia.elegirModo(tema.value.$2);
+          pantalla(tester, t.value);
+          await abrir(tester, ruta);
+          expect(tester.takeException(), isNull);
+          await cerrar(tester);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  testWidgets('/apariencia: elegir Cayena cambia el botón de la vista previa',
+      (WidgetTester tester) async {
+    addTearDown(() {
+      apariencia.elegirPaleta('flamboyan');
+      apariencia.elegirModo(ThemeMode.system);
+    });
+    telefono(tester);
+    await abrir(tester, '/apariencia');
+    Color botonPrevia() => Theme.of(tester.element(find.byKey(const Key('vista-previa-boton'))))
+        .colorScheme
+        .primary;
+    final Color antes = botonPrevia();
+    expect(antes, paletaPorId('flamboyan').claro!.primario);
+    await tester.scrollUntilVisible(find.text('Cayena'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Cayena'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(apariencia.paletaId, 'cayena');
+    expect(botonPrevia(), isNot(antes));
+    expect(botonPrevia(), paletaPorId('cayena').claro!.primario);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/apariencia: con Ámbar de noche el modo queda apagado y la app oscura',
+      (WidgetTester tester) async {
+    addTearDown(() {
+      apariencia.elegirPaleta('flamboyan');
+      apariencia.elegirModo(ThemeMode.system);
+    });
+    telefono(tester);
+    await abrir(tester, '/apariencia');
+    await tester.scrollUntilVisible(find.text('Ámbar de noche'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Ámbar de noche'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(apariencia.modo, ThemeMode.dark);
+    await tester.scrollUntilVisible(find.text('Este color es solo oscuro'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Este color es solo oscuro'), findsOneWidget);
+    expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
+    await cerrar(tester);
+  });
+
+  testWidgets('/perfil muestra Apariencia con el resumen', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/perfil');
+    await tester.scrollUntilVisible(find.text('Apariencia'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Flamboyán · como el teléfono'), findsOneWidget);
+    await cerrar(tester);
+  });
 
   testWidgets('registro: un teléfono inválido mantiene el botón apagado',
       (WidgetTester tester) async {

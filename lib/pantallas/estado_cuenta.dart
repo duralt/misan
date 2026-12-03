@@ -86,12 +86,15 @@ class _HojaA4 extends StatelessWidget {
   static const double _ancho = 595;
   static const double _alto = 842;
 
-  TextStyle _e(double tam, {FontWeight peso = FontWeight.w400, Color color = Paleta.tinta}) {
+  /// La hoja es un papel: usa siempre los colores de la marca en claro, también en modo oscuro.
+  ColoresMiSan get _k => paletaMarca.claro!;
+
+  TextStyle _e(double tam, {FontWeight peso = FontWeight.w400, Color? color}) {
     return TextStyle(
       fontFamily: familiaLetra,
       fontSize: tam,
       fontWeight: peso,
-      color: color,
+      color: color ?? _k.tinta,
       height: 1.3,
     );
   }
@@ -102,7 +105,7 @@ class _HojaA4 extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SizedBox(width: 110, child: Text(etiqueta, style: _e(13, color: Paleta.tintaSuave))),
+          SizedBox(width: 110, child: Text(etiqueta, style: _e(13, color: _k.tintaSuave))),
           Expanded(child: Text(valor, style: _e(14, peso: FontWeight.w500))),
         ],
       ),
@@ -162,30 +165,30 @@ class _HojaA4 extends StatelessWidget {
     const double wMonto = 84;
     const double wEstado = 124;
     const double wConfirmo = 128;
-    final TextStyle cab = _e(12, peso: FontWeight.w600, color: Paleta.tintaSuave);
+    final TextStyle cab = _e(12, peso: FontWeight.w600, color: _k.tintaSuave);
 
     return Container(
       width: _ancho,
       height: _alto,
       padding: const EdgeInsets.fromLTRB(40, 44, 40, 36),
       decoration: BoxDecoration(
-        color: Paleta.blanco,
-        border: Border.all(color: Paleta.raya),
+        color: papelA4,
+        border: Border.all(color: _k.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const IconoMS(IconoMiSan.libreta, tam: 30, color: Paleta.larimar),
+              IconoMS(IconoMiSan.libreta, tam: 30, color: _k.secundario),
               const SizedBox(width: 10),
-              Text('MiSan · Estado de cuenta', style: estiloTitulo(24)),
+              Text('MiSan · Estado de cuenta', style: estiloTitulo(24, color: _k.tinta)),
             ],
           ),
           const SizedBox(height: 6),
-          Text('Generado el ${fechaCorta(hoyMaqueta)} 2026', style: _e(13, color: Paleta.tintaSuave)),
+          Text('Generado el ${fechaCorta(hoyMaqueta)} 2026', style: _e(13, color: _k.tintaSuave)),
           const SizedBox(height: 18),
-          const Divider(color: Paleta.tinta, height: 1, thickness: 1.5),
+          Divider(color: _k.tinta, height: 1, thickness: 1.5),
           const SizedBox(height: 16),
           _dato('San', san.nombre),
           _dato('Participante', miembro.nombre),
@@ -194,7 +197,7 @@ class _HojaA4 extends StatelessWidget {
           if (lineaNumeros != null) _dato('Números', lineaNumeros),
           const SizedBox(height: 14),
           Container(
-            color: Paleta.papelMedio,
+            color: _k.superficie,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Row(
               children: <Widget>[
@@ -209,8 +212,8 @@ class _HojaA4 extends StatelessWidget {
           for (int i = 0; i < filas.length; i++)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Paleta.raya)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: _k.borde)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,7 +226,7 @@ class _HojaA4 extends StatelessWidget {
                   SizedBox(
                     width: wConfirmo,
                     child: filas[i].confirmo == null
-                        ? Text('—', style: _e(13, color: Paleta.tintaSuave))
+                        ? Text('—', style: _e(13, color: _k.tintaSuave))
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
@@ -235,7 +238,7 @@ class _HojaA4 extends StatelessWidget {
                               ),
                               Text(
                                 filas[i].confirmadoEn ?? '',
-                                style: _e(12, color: Paleta.tintaSuave),
+                                style: _e(12, color: _k.tintaSuave),
                               ),
                             ],
                           ),
@@ -252,14 +255,14 @@ class _HojaA4 extends StatelessWidget {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Expanded(child: Text('Pagado', style: _e(14, color: Paleta.tintaSuave))),
+                      Expanded(child: Text('Pagado', style: _e(14, color: _k.tintaSuave))),
                       Text(rd(pagado), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: <Widget>[
-                      Expanded(child: Text('Pendiente', style: _e(14, color: Paleta.tintaSuave))),
+                      Expanded(child: Text('Pendiente', style: _e(14, color: _k.tintaSuave))),
                       Text(rd(pendiente), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
@@ -270,20 +273,20 @@ class _HojaA4 extends StatelessWidget {
           const Spacer(),
           Row(
             children: <Widget>[
-              const IconoMS(IconoMiSan.verificado, tam: 22, color: Paleta.larimar),
+              IconoMS(IconoMiSan.verificado, tam: 22, color: _k.secundario),
               const SizedBox(width: 8),
               Text('Código de verificación MS-7Q2K-9F4A',
                   style: _e(14, peso: FontWeight.w600)),
             ],
           ),
           const SizedBox(height: 10),
-          const Divider(color: Paleta.raya, height: 1),
+          Divider(color: _k.borde, height: 1),
           const SizedBox(height: 10),
           Text(
             'Cada pago confirmado lleva quién y cuándo lo confirmó. Esta libreta no se borra.',
-            style: _e(12, color: Paleta.tintaSuave),
+            style: _e(12, color: _k.tintaSuave),
           ),
-          Text('Página 1 de 1', style: _e(12, color: Paleta.tintaSuave)),
+          Text('Página 1 de 1', style: _e(12, color: _k.tintaSuave)),
         ],
       ),
     );

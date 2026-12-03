@@ -23,6 +23,7 @@ class _PuestosVista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     return Semantics(
       label: '${llenos.length} de $total puestos con número',
       child: ExcludeSemantics(
@@ -36,21 +37,21 @@ class _PuestosVista extends StatelessWidget {
                 height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: llenos.contains(i) ? Paleta.tinta : Paleta.papelAlto,
+                  color: llenos.contains(i) ? k.tinta : k.tarjeta,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: llenos.contains(i) ? Paleta.tinta : Paleta.contorno,
+                    color: llenos.contains(i) ? k.tinta : k.contorno,
                   ),
                 ),
                 child: llenos.contains(i)
                     ? Text(
                         '$i',
                         softWrap: false,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: familiaLetra,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Paleta.papel,
+                          color: k.superficie,
                         ),
                       )
                     : null,
@@ -139,7 +140,8 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
 
   Widget _caja(int i) {
     final bool error = _errores[i] != null;
-    final Color color = error ? Paleta.atrasado : Paleta.contorno;
+    final ColoresMiSan k = context.col;
+    final Color color = error ? k.error : k.contorno;
     final OutlineInputBorder borde = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
       borderSide: BorderSide(color: color, width: error ? 2 : 1),
@@ -165,7 +167,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
           enabledBorder: borde,
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: error ? Paleta.atrasado : Paleta.larimar, width: 2),
+            borderSide: BorderSide(color: error ? k.error : k.secundario, width: 2),
           ),
         ),
         onChanged: (String _) => setState(() {
@@ -214,7 +216,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
                       ? null
                       : Text(
                           _errores[i]!,
-                          style: t.textTheme.labelMedium!.copyWith(color: Paleta.atrasado),
+                          style: t.textTheme.labelMedium!.copyWith(color: context.col.error),
                         ),
                 ),
             ],

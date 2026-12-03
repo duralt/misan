@@ -19,6 +19,8 @@ class MiniaturaCaptura extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(8),
+          // El borde la separa del fondo en modo oscuro.
+          border: Border.all(color: c.outlineVariant),
         ),
         child: IconoMS(IconoMiSan.comprobante, tam: 28, color: c.onSurfaceVariant),
       ),
@@ -55,7 +57,10 @@ Future<void> mostrarCaptura(
           );
       return Dialog(
         backgroundColor: cs.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: cs.outlineVariant),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(

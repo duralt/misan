@@ -50,24 +50,24 @@ class AvatarGlifo extends StatelessWidget {
   final int indice;
   final double tam;
 
-  static const Color _fondoLarimar = Color(0xFFD7E6EE);
-  static const Color _trazoLarimar = Color(0xFF0E3447);
-  static const Color _fondoBarro = Color(0xFFF8DED2);
-  static const Color _trazoBarro = Color(0xFF8A3A1E);
-
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     final bool larimar = indice.isEven;
+    final Color fondoLarimar = k.secundarioClaro;
+    final Color trazoLarimar = k.sobreSecundarioClaro;
+    final Color fondoBarro = k.primarioClaro;
+    final Color trazoBarro = k.sobrePrimarioClaro;
     return ExcludeSemantics(
       child: Container(
         width: tam,
         height: tam,
         decoration: BoxDecoration(
-          color: larimar ? _fondoLarimar : _fondoBarro,
+          color: larimar ? fondoLarimar : fondoBarro,
           shape: BoxShape.circle,
         ),
         child: CustomPaint(
-          painter: _PintorAvatar(indice, larimar ? _trazoLarimar : _trazoBarro),
+          painter: _PintorAvatar(indice, larimar ? trazoLarimar : trazoBarro),
         ),
       ),
     );
@@ -204,23 +204,26 @@ class InsigniaCamara extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     return ExcludeSemantics(
       child: Container(
         width: tam,
         height: tam,
         decoration: BoxDecoration(
-          color: Paleta.larimar,
+          color: k.secundario,
           shape: BoxShape.circle,
-          border: Border.all(color: Paleta.papel, width: 2),
+          border: Border.all(color: k.superficie, width: 2),
         ),
-        child: CustomPaint(painter: const _PintorCamara()),
+        child: CustomPaint(painter: _PintorCamara(k.tarjeta)),
       ),
     );
   }
 }
 
 class _PintorCamara extends CustomPainter {
-  const _PintorCamara();
+  const _PintorCamara(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -229,7 +232,7 @@ class _PintorCamara extends CustomPainter {
     canvas.translate((size.width - lado) / 2, (size.height - lado) / 2);
     canvas.scale(k, k);
     final Paint trazo = Paint()
-      ..color = Paleta.blanco
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.9
       ..strokeCap = StrokeCap.round
@@ -249,5 +252,5 @@ class _PintorCamara extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PintorCamara viejo) => false;
+  bool shouldRepaint(covariant _PintorCamara viejo) => viejo.color != color;
 }

@@ -153,13 +153,14 @@ class PasoRegistro extends StatelessWidget {
 
 /// Mensaje de error con ícono (un error nunca va solo en color).
 class ErrorConIcono extends StatelessWidget {
-  const ErrorConIcono(this.texto, {super.key, this.color = Paleta.atrasado});
+  const ErrorConIcono(this.texto, {super.key, this.color});
 
   final String texto;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final Color color = this.color ?? context.col.error;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
@@ -187,12 +188,13 @@ class ErrorConIcono extends StatelessWidget {
 
 /// Como [campo], pero con el contorno en rojo cuando [error] es verdadero
 /// (el texto del error va aparte, con [ErrorConIcono]).
-InputDecoration campoRegistro(String etiqueta, {bool error = false, String? ayuda}) {
+InputDecoration campoRegistro(BuildContext context, String etiqueta,
+    {bool error = false, String? ayuda}) {
   final InputDecoration base = campo(etiqueta);
   if (!error) return base.copyWith(hintText: ayuda);
   OutlineInputBorder borde(double grosor) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Paleta.atrasado, width: grosor),
+        borderSide: BorderSide(color: context.col.error, width: grosor),
       );
   return base.copyWith(
     hintText: ayuda,

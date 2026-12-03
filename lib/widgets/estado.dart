@@ -47,8 +47,9 @@ class EstadoTexto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     if (esProximo) {
-      return _etiqueta('Próximo', Paleta.coralFondo, Paleta.coral);
+      return _etiqueta('Próximo', k.primarioClaro, k.sobrePrimarioClaro);
     }
     final ColorScheme c = Theme.of(context).colorScheme;
     switch (cuota!) {
@@ -71,14 +72,14 @@ class EstadoTexto extends StatelessWidget {
           ],
         );
       case EstadoCuota.porConfirmar:
-        return _etiqueta(texto ?? 'Por confirmar', Paleta.pendienteFondo, Paleta.pendiente);
+        return _etiqueta(texto ?? 'Por confirmar', k.pendienteFondo, k.pendiente);
       case EstadoCuota.pendiente:
-        return _etiqueta(texto ?? 'Pendiente', Paleta.pendienteFondo, Paleta.pendiente);
+        return _etiqueta(texto ?? 'Pendiente', k.pendienteFondo, k.pendiente);
       case EstadoCuota.atrasado:
-        return _etiqueta(texto ?? 'Atrasado', Paleta.atrasadoFondo, Paleta.atrasado,
+        return _etiqueta(texto ?? 'Atrasado', k.errorFondo, k.error,
             conIcono: true);
       case EstadoCuota.noLlego:
-        return _etiqueta(texto ?? 'No llegó', Paleta.atrasadoFondo, Paleta.atrasado,
+        return _etiqueta(texto ?? 'No llegó', k.errorFondo, k.error,
             conIcono: true);
     }
   }

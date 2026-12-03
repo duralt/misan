@@ -20,7 +20,7 @@ class PantallaInicio extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         IconButton(
-          icon: const Icon(Icons.add_rounded, color: Paleta.blanco),
+          icon: Icon(Icons.add_rounded, color: context.col.sobreBanda),
           tooltip: 'Nuevo san',
           onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
         ),
@@ -47,7 +47,7 @@ class PantallaInicio extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: <Widget>[
-                        const IconoMS(IconoMiSan.campana, tam: 24, color: Paleta.blanco),
+                        IconoMS(IconoMiSan.campana, tam: 24, color: context.col.sobreBanda),
                         if (sinLeer > 0)
                           Positioned(
                             top: 10,
@@ -56,9 +56,9 @@ class PantallaInicio extends StatelessWidget {
                               width: 12,
                               height: 12,
                               decoration: BoxDecoration(
-                                color: Paleta.coral,
+                                color: context.col.acento,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Paleta.larimar, width: 2),
+                                border: Border.all(color: context.col.bandaDe, width: 2),
                               ),
                             ),
                           ),

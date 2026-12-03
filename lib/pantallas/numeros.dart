@@ -129,7 +129,7 @@ class _FilaFecha extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceContainerLow,
           borderRadius: BorderRadius.circular(12),
-          border: proxima ? Border.all(color: Paleta.coral, width: 1.5) : null,
+          border: proxima ? Border.all(color: context.col.primario, width: 1.5) : null,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
@@ -153,7 +153,7 @@ class _FilaFecha extends StatelessWidget {
                     Text(
                       etiqueta,
                       style: t.textTheme.labelMedium!.copyWith(
-                        color: proxima ? Paleta.coral : c.onSurfaceVariant,
+                        color: proxima ? context.col.primario : c.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -192,7 +192,7 @@ class _FilaFecha extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: yo ? Paleta.coralFondo : null,
+        color: yo ? context.col.primarioClaro : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -207,7 +207,7 @@ class _FilaFecha extends StatelessWidget {
                 Text(
                   '${x.miembro.corto} · ${_numerosTexto(x.numeros)}',
                   style: t.textTheme.bodyMedium!.copyWith(
-                    color: yo ? Paleta.coralTexto : c.onSurface,
+                    color: yo ? context.col.sobrePrimarioClaro : c.onSurface,
                     fontWeight: yo ? FontWeight.w600 : null,
                   ),
                 ),
@@ -223,7 +223,7 @@ class _FilaFecha extends StatelessWidget {
           Text(
             rd(x.numeros * san.cobroPorNumero),
             style: _cifras(t.textTheme.bodyMedium!,
-                peso: FontWeight.w600, color: yo ? Paleta.coralTexto : c.onSurface),
+                peso: FontWeight.w600, color: yo ? context.col.sobrePrimarioClaro : c.onSurface),
           ),
         ],
       ),
@@ -426,7 +426,7 @@ class _PestanaMiembros extends StatelessWidget {
                     ? Text(
                         'cobra por la organizadora',
                         style: t.textTheme.labelMedium!
-                            .copyWith(color: Paleta.coralTexto, fontWeight: FontWeight.w600),
+                            .copyWith(color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
                       )
                     : null,
               ),

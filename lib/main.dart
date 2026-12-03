@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'datos.dart';
+import 'pantallas/apariencia.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
@@ -146,6 +147,9 @@ class MisanApp extends StatelessWidget {
       case '/avisos':
         pantalla = const PantallaAvisos();
         break;
+      case '/apariencia':
+        pantalla = const PantallaApariencia();
+        break;
       case '/bienvenida':
         pantalla = const PantallaBienvenida();
         break;
@@ -226,35 +230,67 @@ class MisanApp extends StatelessWidget {
           nombre = '/';
         }
     }
+    // Antes de entrar (y la invitación) siempre se ve la marca, elija lo que elija la persona.
+    final bool deMarca = nombre == '/' ||
+        nombre == '/bienvenida' ||
+        nombre.startsWith('/registro') ||
+        nombre.startsWith('/entrar') ||
+        nombre == '/invitacion' ||
+        nombre == '/u' ||
+        nombre.startsWith('/u/');
+    final Widget vista = deMarca ? TemaMarca(child: pantalla) : pantalla;
     return MaterialPageRoute<void>(
       settings: RouteSettings(name: nombre),
-      builder: (BuildContext context) => pantalla,
+      builder: (BuildContext context) => vista,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MiSan',
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const <Locale>[Locale('es')],
-      locale: const Locale('es'),
-      theme: construirTema(),
-      themeMode: ThemeMode.light,
-      scaffoldMessengerKey: claveAvisos,
-      navigatorObservers: <NavigatorObserver>[ObservadorAvisos()],
-      onGenerateRoute: _generar,
-      onGenerateInitialRoutes: (String inicial) =>
-          <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
-      onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/'),
-        builder: (BuildContext context) => const PantallaSplash(),
-      ),
+    return ListenableBuilder(
+      listenable: apariencia,
+      builder: (BuildContext context, Widget? _) {
+        final PaletaMiSan p = apariencia.paleta;
+        return MaterialApp(
+          title: 'MiSan',
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const <Locale>[Locale('es')],
+          locale: const Locale('es'),
+          theme: construirTema(p, Brightness.light),
+          darkTheme: construirTema(p, Brightness.dark),
+          themeMode: apariencia.modo,
+          builder: (BuildContext context, Widget? hijo) {
+            // Íconos de la barra del sistema: oscuros sobre fondo claro y al revés.
+            final bool oscuro = Theme.of(context).brightness == Brightness.dark;
+            final Brightness iconos = oscuro ? Brightness.light : Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: const Color(0x00000000),
+                systemNavigationBarColor: const Color(0x00000000),
+                statusBarIconBrightness: iconos,
+                statusBarBrightness: oscuro ? Brightness.dark : Brightness.light,
+                systemNavigationBarIconBrightness: iconos,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              child: hijo ?? const SizedBox.shrink(),
+            );
+          },
+          scaffoldMessengerKey: claveAvisos,
+          navigatorObservers: <NavigatorObserver>[ObservadorAvisos()],
+          onGenerateRoute: _generar,
+          onGenerateInitialRoutes: (String inicial) =>
+              <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
+          onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/'),
+            builder: (BuildContext context) => TemaMarca(child: const PantallaSplash()),
+          ),
+        );
+      },
     );
   }
 }

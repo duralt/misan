@@ -55,12 +55,14 @@ class _Invitado {
 
 /// Asiento vacío: borde punteado.
 class _PintorPunteado extends CustomPainter {
-  const _PintorPunteado();
+  const _PintorPunteado(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Paint trazo = Paint()
-      ..color = Paleta.contorno
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     final Path path = Path()
@@ -78,7 +80,7 @@ class _PintorPunteado extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter viejo) => false;
+  bool shouldRepaint(covariant _PintorPunteado viejo) => viejo.color != color;
 }
 
 class PantallaInvitar extends StatefulWidget {
@@ -236,7 +238,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       return SizedBox(
         width: lado,
         height: lado,
-        child: const CustomPaint(painter: _PintorPunteado()),
+        child: CustomPaint(painter: _PintorPunteado(context.col.contorno)),
       );
     }
     return Container(
@@ -244,7 +246,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       height: lado,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Paleta.larimarClaro,
+        color: context.col.secundarioClaro,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -254,7 +256,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           fontFamily: familiaLetra,
           fontSize: lado >= 26 ? 12 : 11,
           fontWeight: FontWeight.w600,
-          color: Paleta.larimarClaroTexto,
+          color: context.col.sobreSecundarioClaro,
         ),
       ),
     );
@@ -443,7 +445,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: FilledButton.icon(
               onPressed: _whatsApp,
-              icon: const IconoMS(IconoMiSan.invitacion, tam: 22, color: Paleta.blanco),
+              icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.sobrePrimario),
               label: const Text('Enviar por WhatsApp'),
             ),
           ),
@@ -789,7 +791,7 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
               controller: _telefono,
               keyboardType: TextInputType.phone,
               inputFormatters: <TextInputFormatter>[FormatoTelefono()],
-              decoration: campoRegistro('Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
+              decoration: campoRegistro(context, 'Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
               onChanged: (String _) => setState(() {}),
             ),
             if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),

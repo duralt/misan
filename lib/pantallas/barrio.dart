@@ -131,14 +131,14 @@ class PantallaSanBarrio extends StatelessWidget {
       accion: listo
           ? DecoratedBox(
               decoration: BoxDecoration(
-                color: Paleta.larimarClaro,
+                color: context.col.secundarioClaro,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
                   'Lista para rifar',
-                  style: t.textTheme.labelMedium!.copyWith(color: Paleta.larimarClaroTexto),
+                  style: t.textTheme.labelMedium!.copyWith(color: context.col.sobreSecundarioClaro),
                 ),
               ),
             )
@@ -367,11 +367,11 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: i == res
-                          ? (listo ? Paleta.coralFondo : c.secondaryContainer)
+                          ? (listo ? context.col.primarioClaro : c.secondaryContainer)
                           : c.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: i == res && listo ? Paleta.coral : c.outlineVariant,
+                        color: i == res && listo ? context.col.primario : c.outlineVariant,
                         width: i == res && listo ? 2 : 1,
                       ),
                     ),
@@ -390,7 +390,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                             ),
                           ),
                           if (i == res && listo)
-                            const Icon(Icons.check_circle_rounded, color: Paleta.coral),
+                            Icon(Icons.check_circle_rounded, color: context.col.primario),
                         ],
                       ),
                     ),
@@ -539,7 +539,7 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
                       _elegidos.contains(b)
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked_rounded,
-                      color: _elegidos.contains(b) ? Paleta.larimar : c.outline,
+                      color: _elegidos.contains(b) ? context.col.secundario : c.outline,
                     ),
                     alTocar: () => _tocar(b),
                   ),

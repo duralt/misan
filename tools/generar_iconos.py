@@ -8,12 +8,15 @@ import math
 import os
 from PIL import Image, ImageDraw
 
-FONDO = (0x17, 0x50, 0x6B, 255)
+# Flamboyán, la marca (ver DESIGN.md): cuadro #7A2416; el fondo a sangre es el degradado de la banda.
+FONDO = (0x7A, 0x24, 0x16, 255)
+BANDA_DE = (0x8E, 0x2A, 0x1B)
+BANDA_A = (0xB8, 0x3A, 0x22)
 ASIENTO = (255, 255, 255, 255)
-ACENTO = (0xD9, 0x77, 0x57, 255)
-CONTORNO = (0xCF, 0xE3, 0xEC, 255)
-CARMIN = (0xA4, 0x24, 0x3B, 255)
-SOMBRA = (0x7E, 0x1B, 0x2E, 255)
+ACENTO = (0xF2, 0xB3, 0x3D, 255)
+CONTORNO = (0xF3, 0xB9, 0xA6, 255)
+CARMIN = (0xE5, 0x48, 0x3A, 255)
+SOMBRA = (0xBE, 0x27, 0x19, 255)
 BLANCO = (255, 255, 255, 255)
 
 SUPER = 2  # sobremuestreo para bordes limpios
@@ -50,6 +53,8 @@ def gorrito(d, k, ox=0.0, oy=0.0, esc=1.0):
             + bezier2(P(.97, -.19), P(1.03, -.14), P(1.02, -.06))
             + bezier2(P(1.02, -.06), P(1.04, .03), P(1.035, .125)))
     d.polygon(copa, fill=CARMIN)
+    # Borde blanco: rojo sobre rojo se pierde, el borde separa el gorro del fondo.
+    d.line(copa + [copa[0]], fill=BLANCO, width=max(1, round(0.012 * s * esc * k)), joint='curve')
     ang = math.radians(22)
 
     def rot(x, y):  # x, y en fracciones de s, relativos al centro del ala
@@ -85,6 +90,17 @@ def ronda(dc, k, ox, oy, esc):
                                  radius=3.5 * k * esc, outline=CONTORNO, width=max(1, round(5 * k * esc)))
 
 
+def degradado(S):
+    """Diagonal de arriba a la izquierda (#8E2A1B) a abajo a la derecha (#B83A22)."""
+    im = Image.new('RGBA', (S, S))
+    px = im.load()
+    for y in range(S):
+        for x in range(S):
+            t = (x + y) / (2 * (S - 1))
+            px[x, y] = tuple(round(BANDA_DE[i] + (BANDA_A[i] - BANDA_DE[i]) * t) for i in range(3)) + (255,)
+    return im
+
+
 def marca(tam, redondo, navidad, escala=1.0):
     """Dibuja la marca en un lienzo de tam px.
 
@@ -95,7 +111,9 @@ def marca(tam, redondo, navidad, escala=1.0):
     """
     S = tam * SUPER
     k = S / 192
-    im = Image.new('RGBA', (S, S), FONDO if not redondo else (0, 0, 0, 0))
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    if not redondo:
+        im = degradado(S)
     d = ImageDraw.Draw(im)
     if navidad:
         # Extensión de cuadro + gorrito, en fracciones del lado: x de 0 a 1.09, y de -0.27 a 1.

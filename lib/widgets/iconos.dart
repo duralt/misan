@@ -51,16 +51,17 @@ class CuadritoIcono extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
     return ExcludeSemantics(
       child: Container(
         width: 40,
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Paleta.larimarClaro,
+          color: k.secundarioClaro,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: IconoMS(icono, tam: 22, color: Paleta.larimar),
+        child: IconoMS(icono, tam: 22, color: k.sobreSecundarioClaro),
       ),
     );
   }

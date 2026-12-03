@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/cargando.dart';
 import '../datos.dart';
+import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/banda.dart';
 import '../widgets/foto_perfil.dart';
@@ -103,6 +104,16 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/avisos'),
                         ),
+                        ListenableBuilder(
+                          listenable: apariencia,
+                          builder: (BuildContext context, Widget? _) => Fila(
+                            inicio: const CuadritoIcono(IconoMiSan.persona),
+                            titulo: 'Apariencia',
+                            subtitulo: apariencia.resumen,
+                            flecha: true,
+                            alTocar: () => Navigator.of(context).pushNamed('/apariencia'),
+                          ),
+                        ),
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
                           titulo: 'Recordatorios por WhatsApp',
@@ -163,7 +174,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.6.1', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.7.0', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

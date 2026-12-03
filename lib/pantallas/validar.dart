@@ -102,18 +102,18 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     final TextStyle estilo = Theme.of(context)
         .textTheme
         .bodyMedium!
-        .copyWith(color: Paleta.pendiente);
+        .copyWith(color: context.col.pendiente);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Paleta.pendienteFondo,
+        color: context.col.pendienteFondo,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const IconoMS(IconoMiSan.verificado, tam: 20, color: Paleta.pendiente),
+          IconoMS(IconoMiSan.verificado, tam: 20, color: context.col.pendiente),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

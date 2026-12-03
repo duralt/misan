@@ -103,12 +103,12 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Paleta.pendienteFondo,
+                    color: context.col.pendienteFondo,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'Sin ningún canal no te enteras cuando confirman tus pagos.',
-                    style: t.textTheme.bodyMedium!.copyWith(color: Paleta.pendiente),
+                    style: t.textTheme.bodyMedium!.copyWith(color: context.col.pendiente),
                   ),
                 ),
               Grupo(

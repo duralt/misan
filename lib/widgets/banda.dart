@@ -20,27 +20,30 @@ class BandaPestana extends StatelessWidget {
   /// Pieza a la izquierda del título (la marca de MiSan en Inicio), alineada arriba.
   final Widget? inicio;
 
-  static const SystemUiOverlayStyle _iconosClaros = SystemUiOverlayStyle(
-    statusBarColor: Color(0x00000000),
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-    systemNavigationBarColor: Color(0x00000000),
-    systemNavigationBarIconBrightness: Brightness.dark,
-    systemNavigationBarContrastEnforced: false,
-  );
+  /// Iconos claros arriba (la banda siempre es oscura); abajo, según el modo.
+  static SystemUiOverlayStyle _iconosClaros(Brightness modo) => SystemUiOverlayStyle(
+        statusBarColor: const Color(0x00000000),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: const Color(0x00000000),
+        systemNavigationBarIconBrightness:
+            modo == Brightness.dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      );
 
   @override
   Widget build(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
+    final ColoresMiSan k = context.col;
     final double arriba = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _iconosClaros,
+      value: _iconosClaros(Theme.of(context).brightness),
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: <Color>[Paleta.bandaInicio, Paleta.bandaFin],
+            colors: <Color>[k.bandaDe, k.bandaA],
           ),
         ),
         child: Padding(
@@ -60,13 +63,13 @@ class BandaPestana extends StatelessWidget {
                       header: true,
                       child: Text(
                         titulo,
-                        style: tt.headlineSmall!.copyWith(color: Paleta.blanco),
+                        style: tt.headlineSmall!.copyWith(color: k.sobreBanda),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       subtitulo,
-                      style: tt.bodyMedium!.copyWith(color: Paleta.sobreLarimar),
+                      style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave),
                     ),
                   ],
                 ),

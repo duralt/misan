@@ -448,7 +448,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
     final List<Color> colores = <Color>[
       for (int i = 0; i < nConfirmados; i++) c.secondary,
-      for (int i = 0; i < nPorConfirmar; i++) Paleta.porConfirmar,
+      for (int i = 0; i < nPorConfirmar; i++) context.col.acento,
       for (int i = 0; i < pendientes.length; i++) c.outlineVariant,
       for (int i = 0; i < atrasadas.length; i++) c.error,
     ];

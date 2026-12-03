@@ -32,7 +32,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="MiSan: organiza tus sanes, cuotas y turnos.">
-  <meta name="theme-color" content="#17506B">
+  <meta name="theme-color" content="#8E2A1B">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -42,11 +42,11 @@
   <link rel="manifest" href="manifest.json">
   <title>MiSan</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #F2F4F3; }
+    html, body { margin: 0; height: 100%; background: #F7F2EE; }
     /* Cargador mientras baja el programa de la app: mismo degradado y misma posición de la marca que el splash. */
     #cargador {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10;
-      background: linear-gradient(135deg, #123F55, #1D6585);
+      background: linear-gradient(135deg, #8E2A1B, #B83A22);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 16px 24px 204px; box-sizing: border-box;
       padding-top: calc(16px + env(safe-area-inset-top));
@@ -55,7 +55,7 @@
     }
     #cargador.sale { opacity: 0; pointer-events: none; }
     #cargador svg { width: 120px; height: 120px; overflow: visible; display: block; }
-    #cargador .o { fill: none; stroke: #CFE3EC; stroke-width: 5; }
+    #cargador .o { fill: none; stroke: #F3B9A6; stroke-width: 5; }
     #cargador .f { fill: #fff; fill-opacity: 0; animation: giro 1s infinite step-end; }
     #cargador .c { animation-name: giro; }
     /* Espacio del wordmark y el lema, para que la marca quede donde está en el splash. */
@@ -63,18 +63,18 @@
     #cargador p {
       margin: 0; position: absolute; left: 24px; right: 24px;
       bottom: calc(24px + env(safe-area-inset-bottom));
-      text-align: center; color: #CFE3EC; font: 16px/1.35 system-ui, sans-serif; min-height: 22px;
+      text-align: center; color: #FBE3D6; font: 16px/1.35 system-ui, sans-serif; min-height: 22px;
     }
     #cargador pre {
       margin: 0; position: absolute; left: 16px; right: 16px;
       bottom: calc(72px + env(safe-area-inset-bottom));
-      color: #CFE3EC; font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+      color: #FBE3D6; font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap;
       word-break: break-all; text-align: center; opacity: .85;
       -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
     }
     #gorro { display: none; }
     @keyframes giro {
-      0%   { fill: #D97757; fill-opacity: 1; }
+      0%   { fill: #F2B33D; fill-opacity: 1; }
       10%  { fill: #fff; fill-opacity: 1; }
       20%  { fill: #fff; fill-opacity: .75; }
       30%  { fill: #fff; fill-opacity: .5; }
@@ -84,7 +84,7 @@
     @media (prefers-reduced-motion: reduce) {
       #cargador .f { animation: none; }
       #cargador .w { fill-opacity: 1; }
-      #cargador .c { fill: #D97757; fill-opacity: 1; }
+      #cargador .c { fill: #F2B33D; fill-opacity: 1; }
       #cargador { transition: none; }
     }
   </style>
@@ -92,7 +92,7 @@
 <body>
   <div id="cargador" role="status" aria-label="Cargando MiSan">
     <svg viewBox="0 0 192 192" aria-hidden="true">
-      <rect width="192" height="192" rx="16.00" fill="#17506B"/>
+      <rect width="192" height="192" rx="16.00" fill="#7A2416"/>
       <rect class="o" x="85.50" y="27.50" width="21" height="21" rx="3.5"/>
       <rect class="o" x="119.59" y="38.58" width="21" height="21" rx="3.5"/>
       <rect class="o" x="140.66" y="67.58" width="21" height="21" rx="3.5"/>
@@ -114,9 +114,9 @@
       <rect class="f v" style="animation-delay:-0.2s" x="27.84" y="65.08" width="26" height="26" rx="6"/>
       <rect class="f v" style="animation-delay:-0.1s" x="48.91" y="36.08" width="26" height="26" rx="6"/>
       <g id="gorro">
-        <path fill="#A4243B" d="M138.24 5.76C138.24 -38.4 163.2 -49.92 186.24 -36.48Q197.76 -26.88 195.84 -11.52Q199.68 5.76 198.72 24Z"/>
+        <path fill="#E5483A" stroke="#fff" stroke-width="2.3" stroke-linejoin="round" d="M138.24 5.76C138.24 -38.4 163.2 -49.92 186.24 -36.48Q197.76 -26.88 195.84 -11.52Q199.68 5.76 198.72 24Z"/>
         <g transform="translate(165.12 23.04) rotate(22)">
-          <rect fill="#7E1B2E" x="-32.64" y="-16.32" width="65.28" height="6.72"/>
+          <rect fill="#BE2719" x="-32.64" y="-16.32" width="65.28" height="6.72"/>
           <rect fill="#fff" x="-44.16" y="-10.56" width="88.32" height="21.12" rx="10.56"/>
         </g>
         <circle cx="195.84" cy="-11.52" r="11.52" fill="#fff"/>
