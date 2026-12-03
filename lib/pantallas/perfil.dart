@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../widgets/avatar.dart';
 import '../widgets/banda.dart';
+import '../widgets/foto_perfil.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import 'reglas.dart';
@@ -24,6 +26,51 @@ class PantallaPerfil extends StatelessWidget {
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                      child: Row(
+                        children: <Widget>[
+                          Semantics(
+                            button: true,
+                            label: 'Cambiar foto de perfil',
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => mostrarHojaFoto(context),
+                              child: SizedBox(
+                                width: 80,
+                                height: 80,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: <Widget>[
+                                    const Positioned(
+                                      left: 4,
+                                      top: 4,
+                                      child: AvatarPersona(Gente.yokasta, tam: 72),
+                                    ),
+                                    const Positioned(right: 0, bottom: 0, child: InsigniaCamara()),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(Gente.yokasta.nombre, style: t.textTheme.titleLarge),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Toca el círculo para cambiar tu foto',
+                                  style: t.textTheme.bodyMedium!
+                                      .copyWith(color: t.colorScheme.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Grupo(
                       titulo: 'Tu cuenta de cobro',
                       sangria: 72,

@@ -71,7 +71,7 @@ class PantallaNotificaciones extends StatelessWidget {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListenableBuilder(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../tema.dart';
 
 /// Hoja «Cómo funciona este san».
 Future<void> mostrarReglas(BuildContext context, San san) {
@@ -116,7 +117,7 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
         Row(
           children: <Widget>[
             Expanded(
-              child: Text(clave, style: t.textTheme.titleLarge),
+              child: Text(clave, style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra)),
             ),
             IconButton(
               icon: Icon(_copiada ? Icons.check_rounded : Icons.copy_rounded),

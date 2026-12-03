@@ -7,6 +7,7 @@ import '../widgets/barra.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/avatar.dart';
 import '../widgets/iniciales.dart';
 import '../widgets/monto.dart';
 import '../widgets/ronda.dart';
@@ -299,7 +300,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (e == EstadoCuota.confirmado || e == EstadoCuota.propia) {
       return <Widget>[
         Fila(
-          inicio: Iniciales(m.iniciales),
+          inicio: AvatarPersona(m),
           titulo: m.nombre,
           subtitulo: q.detalle,
           fin: EstadoTexto.cuota(e),
@@ -309,7 +310,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (e == EstadoCuota.porConfirmar) {
       return <Widget>[
         Fila(
-          inicio: Iniciales(m.iniciales),
+          inicio: AvatarPersona(m),
           titulo: m.nombre,
           subtitulo: q.detalle,
           pie: const EstadoTexto.cuota(EstadoCuota.porConfirmar),
@@ -323,7 +324,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (e == EstadoCuota.noLlego) {
       return <Widget>[
         Fila(
-          inicio: Iniciales(m.iniciales),
+          inicio: AvatarPersona(m),
           titulo: m.nombre,
           subtitulo: q.detalle,
           pie: const EstadoTexto.cuota(EstadoCuota.noLlego),
@@ -333,7 +334,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (!m.aceptoWhatsApp) {
       return <Widget>[
         Fila(
-          inicio: Iniciales(m.iniciales),
+          inicio: AvatarPersona(m),
           titulo: m.nombre,
           subtitulo: '${q.detalle} · Sin WhatsApp',
           pie: EstadoTexto.cuota(e),
@@ -346,7 +347,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     }
     return <Widget>[
       Fila(
-        inicio: Iniciales(m.iniciales),
+        inicio: AvatarPersona(m),
         titulo: m.nombre,
         subtitulo: q.detalle,
         pie: EstadoTexto.cuota(e),
@@ -443,7 +444,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     }
 
     final List<Color> colores = <Color>[
-      for (int i = 0; i < nConfirmados; i++) c.primary,
+      for (int i = 0; i < nConfirmados; i++) c.secondary,
       for (int i = 0; i < nPorConfirmar; i++) Paleta.porConfirmar,
       for (int i = 0; i < pendientes.length; i++) c.outlineVariant,
       for (int i = 0; i < atrasadas.length; i++) c.error,
@@ -615,7 +616,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           hijos: <Widget>[
             for (final Turno t in turnos)
               Fila(
-                inicio: Iniciales(t.miembro.iniciales),
+                inicio: AvatarPersona(t.miembro),
                 titulo: t.miembro.nombre,
                 marca: t.numero == san.tuNumero ? 'Tú' : null,
                 subtitulo: 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}',

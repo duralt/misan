@@ -248,7 +248,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_paso > 0) {
       setState(() => _paso--);
     } else {
-      volver(context, '/');
+      volver(context, '/inicio');
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../tema.dart';
+import '../widgets/marca.dart';
 
 /// Primera pantalla: el único momento de marca a pantalla completa.
 class PantallaBienvenida extends StatelessWidget {
@@ -31,7 +32,15 @@ class PantallaBienvenida extends StatelessWidget {
       value: _iconosClaros,
       child: Scaffold(
         backgroundColor: Paleta.larimar,
-        body: SafeArea(
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: <Color>[Paleta.bandaInicio, Paleta.bandaFin],
+            ),
+          ),
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
             child: Column(
@@ -44,8 +53,10 @@ class PantallaBienvenida extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
+                          MarcaMiSan(tam: 72, navidad: temporadaNavidad),
+                          const SizedBox(height: 24),
                           const _RondaClara(),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 24),
                           Semantics(
                             header: true,
                             child: Text(
@@ -53,7 +64,7 @@ class PantallaBienvenida extends StatelessWidget {
                               style: tt.headlineSmall!.copyWith(
                                 color: Paleta.blanco,
                                 fontSize: 44,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: -0.8,
                                 height: 1.1,
                               ),
@@ -81,18 +92,25 @@ class PantallaBienvenida extends StatelessWidget {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   style: secundario,
-                  onPressed: () => Navigator.of(context).pushNamed('/unirme'),
-                  child: const Text('Tengo una invitación'),
+                  onPressed: () => Navigator.of(context).pushNamed('/entrar'),
+                  child: const Text('Ya tengo cuenta'),
                 ),
                 const SizedBox(height: 4),
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: Paleta.blanco),
-                  onPressed: () => Navigator.of(context).pushNamed('/bloqueo', arguments: 'entrar'),
-                  child: const Text('Ya tengo cuenta'),
+                  onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+                  child: const Text('Tengo una invitación'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Entras con tu número y un PIN; no hay contraseñas que recordar.',
+                  textAlign: TextAlign.center,
+                  style: tt.labelMedium!.copyWith(color: Paleta.sobreLarimar),
                 ),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

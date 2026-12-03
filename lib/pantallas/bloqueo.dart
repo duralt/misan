@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/avatar.dart';
 import '../widgets/teclado.dart';
 
 /// Pantalla de bloqueo: PIN de 6 dígitos o huella. En la maqueta cualquier PIN abre,
@@ -46,7 +47,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
   void _abrir() {
     final NavigatorState nav = Navigator.of(context);
     if (widget.entrando || !nav.canPop()) {
-      nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     } else {
       nav.pop();
     }
@@ -161,6 +162,9 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
+                    if (estado.avatarYo != null)
+                      AvatarGlifo(estado.avatarYo!, tam: 64)
+                    else
                     ExcludeSemantics(
                       child: Container(
                         width: 64,
@@ -172,7 +176,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                         ),
                         child: Text(
                           _yo.iniciales,
-                          style: tt.titleLarge!.copyWith(color: Paleta.blanco, fontSize: 22),
+                          style: tt.titleLarge!.copyWith(fontFamily: familiaLetra, color: Paleta.blanco, fontSize: 22),
                         ),
                       ),
                     ),

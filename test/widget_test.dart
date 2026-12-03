@@ -1,11 +1,37 @@
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/widgets/avatar.dart';
+import 'package:misan/widgets/marca.dart';
 
 void main() {
+  // La fuente de pruebas (Ahem) falsea los desbordes: se cargan las reales.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Future<void> cargar(String familia, List<String> archivos) async {
+      final FontLoader l = FontLoader(familia);
+      for (final String a in archivos) {
+        l.addFont(Future<ByteData>.value(
+            ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+      }
+      await l.load();
+    }
+
+    await cargar('IBMPlexSans', <String>[
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans-Medium.ttf',
+      'IBMPlexSans-SemiBold.ttf',
+      'IBMPlexSans-Bold.ttf',
+    ]);
+    await cargar('Fraunces', <String>['Fraunces-Medium.ttf', 'Fraunces-SemiBold.ttf']);
+  });
+
   void pantalla(WidgetTester tester, Size tam) {
     tester.view.physicalSize = tam;
     tester.view.devicePixelRatio = 1.0;
@@ -26,16 +52,92 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('arranca en Inicio', (WidgetTester tester) async {
+  testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
     telefono(tester);
     await tester.pumpWidget(const MisanApp());
+    expect(find.text('La libreta de tu san'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 3));
+    expect(find.text('Crear mi cuenta'), findsOneWidget);
+    expect(find.text('Ya tengo cuenta'), findsOneWidget);
+    expect(find.text('Tengo una invitación'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/inicio abre las pestañas', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/inicio');
+    expect(find.text('Mis sanes'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('entrar: número, código y PIN llevan a Inicio', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar');
+    await tester.enterText(find.byType(TextField), '8095550123');
+    await tester.pump();
+    await tester.tap(find.text('Enviarme el código'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Verificar código'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe tu PIN'), findsWidgets);
+    for (final String d in '123456'.split('')) {
+      await tester.tap(find.text(d).last);
+      await tester.pump();
+    }
+    await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(find.text('Mis sanes'), findsOneWidget);
+    expect(find.text('Hola de nuevo, Yokasta'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('olvidé mi PIN: dígitos que no cuadran dan error', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar/pin-nuevo');
+    await tester.enterText(find.byType(TextField), '1111');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pump();
+    expect(find.text('Esos dígitos no coinciden con tu cédula'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '5673');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crea tu PIN de 6 dígitos'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  test('temporadaNavidad: del 1 de diciembre al 6 de enero', () {
+    expect(esTemporadaNavidad(DateTime(2026, 11, 30)), isFalse);
+    expect(esTemporadaNavidad(DateTime(2026, 12, 1)), isTrue);
+    expect(esTemporadaNavidad(DateTime(2027, 1, 6)), isTrue);
+    expect(esTemporadaNavidad(DateTime(2027, 1, 7)), isFalse);
+  });
+
+  testWidgets('AvatarPersona con y sin avatar a 320 de ancho', (WidgetTester tester) async {
+    pantalla(tester, const Size(320, 640));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Wrap(children: <Widget>[
+          AvatarPersona(Gente.ana, tam: 56),
+          AvatarPersona(Gente.ramon, tam: 56),
+          AvatarPersona(Gente.massiel),
+          AvatarPersona(Gente.pedro, tam: 36),
+          for (int i = 0; i < 8; i++) AvatarGlifo(i, tam: 52),
+        ]),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AvatarGlifo), findsNWidgets(11));
   });
 
   testWidgets('la pestaña Sanes lista el san de la oficina', (WidgetTester tester) async {
     telefono(tester);
-    await tester.pumpWidget(const MisanApp());
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
       of: find.byType(NavigationBar),
@@ -47,7 +149,7 @@ void main() {
 
   testWidgets('la pestaña Perfil muestra la cuenta de cobro', (WidgetTester tester) async {
     telefono(tester);
-    await tester.pumpWidget(const MisanApp());
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
       of: find.byType(NavigationBar),
@@ -60,6 +162,11 @@ void main() {
   // Todas las rutas, viejas y nuevas, a 390×844 y a 320×640, sin excepciones ni desbordes.
   const List<String> rutas = <String>[
     '/',
+    '/inicio',
+    '/entrar',
+    '/entrar/codigo',
+    '/entrar/pin',
+    '/entrar/pin-nuevo',
     '/sanes',
     '/pagos',
     '/perfil',

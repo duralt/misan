@@ -42,7 +42,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     if (nav.canPop()) {
       nav.pop();
     } else {
-      nav.pushReplacementNamed('/');
+      nav.pushReplacementNamed('/inicio');
     }
     avisar(context, 'Enviado. Le avisamos a ${_recibe.corto} para que confirme.');
   }
@@ -74,7 +74,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListenableBuilder(
@@ -139,7 +139,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                         onPressed: _agregarCaptura,
-                        icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.primary),
+                        icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
                         label: const Text('Subir captura'),
                       ),
                       ),

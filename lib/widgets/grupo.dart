@@ -126,7 +126,7 @@ class Fila extends StatelessWidget {
                 TextSpan(
                   text: '  $etiqueta',
                   style: t.textTheme.labelMedium!
-                      .copyWith(color: c.primary, fontWeight: FontWeight.w600),
+                      .copyWith(color: c.secondary, fontWeight: FontWeight.w600),
                 ),
               ],
             ),

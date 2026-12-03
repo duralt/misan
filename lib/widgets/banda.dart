@@ -31,8 +31,14 @@ class BandaPestana extends StatelessWidget {
     final double arriba = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _iconosClaros,
-      child: Material(
-        color: Paleta.larimar,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[Paleta.bandaInicio, Paleta.bandaFin],
+          ),
+        ),
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, arriba + 16, 16, 20),
           child: Column(

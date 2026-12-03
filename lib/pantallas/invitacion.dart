@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
+import '../widgets/avatar.dart';
 import '../widgets/iniciales.dart';
 
 /// La tarjeta «Fulanito te invitó…» con «¿Estás de acuerdo?». Es la misma desde la
@@ -23,7 +24,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
 
   void _entrar() {
     final NavigatorState nav = Navigator.of(context);
-    nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     nav.pushNamed('/san/primas');
     avisar(context, 'Ya estás en ${_san.nombre}. ${_san.dentro + 1} de ${_san.participantes} dentro.');
   }
@@ -58,7 +59,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       ),
     );
     if (seguro != true || !mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     avisar(context, 'Le avisamos a $quien');
   }
 
@@ -76,7 +77,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Iniciales(org.iniciales, tam: 56),
+              AvatarPersona(org, tam: 56),
               const SizedBox(height: 12),
               Semantics(
                 header: true,
@@ -175,7 +176,7 @@ class PantallaInvitacion extends StatelessWidget {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListView(
@@ -239,7 +240,7 @@ class PantallaSanPrimas extends StatelessWidget {
             hijos: <Widget>[
               for (int i = 0; i < dentro.length; i++)
                 Fila(
-                  inicio: Iniciales(dentro[i].iniciales),
+                  inicio: AvatarPersona(dentro[i]),
                   titulo: dentro[i].nombre,
                   marca: dentro[i] == Gente.yokasta ? 'Tú' : null,
                   subtitulo: dentro[i] == san.organiza ? 'Organiza' : null,

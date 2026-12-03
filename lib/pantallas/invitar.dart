@@ -9,6 +9,7 @@ import '../widgets/barra.dart';
 import '../widgets/formatos.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/avatar.dart';
 import '../widgets/iniciales.dart';
 import '../widgets/registro.dart';
 import 'orden.dart';
@@ -263,6 +264,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                         child: Text(
                           _san.codigo,
                           style: t.textTheme.headlineSmall!.copyWith(
+                            fontFamily: familiaLetra,
                             letterSpacing: 1.5,
                             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
                           ),
@@ -343,7 +345,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListView(
@@ -397,7 +399,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                 ...<Widget>[
                   for (int i = 0; i < san.participantes && i < _todos.length; i++)
                     Fila(
-                      inicio: Iniciales(_todos[i].iniciales),
+                      inicio: AvatarPersona(_todos[i]),
                       titulo: _todos[i].nombre,
                       marca: i == 0 ? 'Tú' : null,
                       subtitulo: i == 0
@@ -407,7 +409,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                 ]
               else
                 Fila(
-                  inicio: Iniciales(Gente.yokasta.iniciales),
+                  inicio: AvatarPersona(Gente.yokasta),
                   titulo: Gente.yokasta.nombre,
                   marca: 'Tú',
                   subtitulo: 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
@@ -588,7 +590,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
                 for (final Miembro m in _contactos)
                   MergeSemantics(
                     child: Fila(
-                      inicio: Iniciales(m.iniciales),
+                      inicio: AvatarPersona(m),
                       titulo: m.corto,
                       marca: _conMiSan.contains(m) ? 'Ya tiene MiSan' : null,
                       fin: Checkbox(
@@ -807,7 +809,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
-                Expanded(child: Text(_clave, style: t.textTheme.titleLarge)),
+                Expanded(child: Text(_clave, style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra))),
                 IconButton(
                   icon: Icon(_copiada ? Icons.check_rounded : Icons.copy_rounded),
                   tooltip: 'Copiar clave',

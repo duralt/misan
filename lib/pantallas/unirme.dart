@@ -69,7 +69,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
               keyboardType: TextInputType.visiblePassword,
               inputFormatters: <TextInputFormatter>[FormatoCodigoInvitacion()],
               decoration: campo('Código de invitación').copyWith(hintText: 'K7M2-QX9P'),
-              style: t.textTheme.titleLarge!.copyWith(letterSpacing: 2),
+              style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra, letterSpacing: 2),
               onChanged: (String _) => setState(() {}),
             ),
           ),

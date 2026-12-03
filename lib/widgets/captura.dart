@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../tema.dart';
 import 'iconos.dart';
 import 'monto.dart';
 
@@ -63,7 +64,7 @@ Future<void> mostrarCaptura(
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  IconoMS(IconoMiSan.verificado, tam: 22, color: cs.primary),
+                  IconoMS(IconoMiSan.verificado, tam: 22, color: cs.secondary),
                   const SizedBox(width: 8),
                   Expanded(child: Text('Transferencia realizada', style: t.textTheme.titleMedium)),
                 ],
@@ -74,7 +75,7 @@ Future<void> mostrarCaptura(
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
                   MontoRD(monto, tam: 28),
-                  Text('.00', style: t.textTheme.titleLarge),
+                  Text('.00', style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra)),
                 ],
               ),
               dato('Cuenta destino', cuentaDestino),

@@ -482,12 +482,16 @@ class Miembro {
     this.corto,
     this.iniciales, {
     this.aceptoWhatsApp = true,
+    this.avatar,
     required this.cuenta,
   });
   final String nombre;
   final String corto;
   final String iniciales;
   final bool aceptoWhatsApp;
+
+  /// Índice (0 a 7) del avatar elegido; null si usa iniciales.
+  final int? avatar;
   final CuentaCobro cuenta;
 }
 
@@ -594,15 +598,15 @@ class Gente {
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '7701234561',
           titular: 'Ana Lucía Féliz', documento: '00100000017'));
-  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP',
+  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP', avatar: 0,
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9602345672',
           titular: 'Ramón Peña', documento: '00200112233'));
-  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU',
+  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU', avatar: 3,
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Corriente', numero: '0345678904',
           titular: 'Massiel Ureña', documento: '00300987617'));
-  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA',
+  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA', avatar: 2,
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1045678123',
           titular: 'Pedro Almonte', documento: '00400334421'));
@@ -1099,6 +1103,15 @@ class EstadoApp extends ChangeNotifier {
 
   void abrirSesion() {
     _sesion = true;
+    notifyListeners();
+  }
+
+  /// Avatar elegido por la persona de la sesión (0 a 7); null usa las iniciales.
+  int? _avatarYo;
+  int? get avatarYo => _avatarYo;
+
+  void ponerAvatar(int? indice) {
+    _avatarYo = indice;
     notifyListeners();
   }
 

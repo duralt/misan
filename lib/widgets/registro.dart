@@ -16,7 +16,11 @@ class CabezaRegistro extends StatelessWidget {
     this.etiqueta,
     this.detalle,
     this.total = pasosRegistro,
+    this.progreso = true,
   });
+
+  /// Falso quita la barra y «Paso n de 6» (la entrada con cuenta no tiene pasos contados).
+  final bool progreso;
 
   /// Tramos de la barra.
   final int total;
@@ -54,29 +58,31 @@ class CabezaRegistro extends StatelessWidget {
               ),
             ),
           ),
-        Semantics(
-          label: texto,
-          child: ExcludeSemantics(
-            child: Row(
-              children: <Widget>[
-                for (int i = 1; i <= total; i++)
-                  Expanded(
-                    child: Container(
-                      height: 4,
-                      margin: EdgeInsets.only(right: i == total ? 0 : 4),
-                      decoration: BoxDecoration(
-                        color: i <= paso ? c.primary : c.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+        if (progreso) ...<Widget>[
+          Semantics(
+            label: texto,
+            child: ExcludeSemantics(
+              child: Row(
+                children: <Widget>[
+                  for (int i = 1; i <= total; i++)
+                    Expanded(
+                      child: Container(
+                        height: 4,
+                        margin: EdgeInsets.only(right: i == total ? 0 : 4),
+                        decoration: BoxDecoration(
+                          color: i <= paso ? c.secondary : c.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(texto, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
-        const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Text(texto, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+          const SizedBox(height: 16),
+        ],
         Semantics(header: true, child: Text(titulo, style: t.textTheme.titleLarge)),
         if (detalle != null) ...<Widget>[
           const SizedBox(height: 8),
@@ -100,8 +106,10 @@ class PasoRegistro extends StatelessWidget {
     required this.alBoton,
     this.etiqueta,
     this.detalle,
+    this.progreso = true,
   });
 
+  final bool progreso;
   final int paso;
   final String titulo;
   final List<Widget> hijos;
@@ -127,7 +135,8 @@ class PasoRegistro extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: <Widget>[
-          CabezaRegistro(paso: paso, titulo: titulo, etiqueta: etiqueta, detalle: detalle),
+          CabezaRegistro(
+              paso: paso, titulo: titulo, etiqueta: etiqueta, detalle: detalle, progreso: progreso),
           ...hijos,
         ],
       ),

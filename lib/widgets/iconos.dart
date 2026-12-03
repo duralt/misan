@@ -34,7 +34,7 @@ class IconoMS extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tinta = color ?? Theme.of(context).colorScheme.primary;
+    final Color tinta = color ?? Theme.of(context).colorScheme.secondary;
     return SizedBox(
       width: tam,
       height: tam,

@@ -16,7 +16,7 @@ Sobrio tipo banca. MiSan organiza sanes, el ahorro rotativo dominicano: un grupo
 
 Verde como color de marca (lo usa la competencia), azul ultramar con naranja de acción (es la marca del Banco Popular; MiSan no debe parecer del banco), cristal o desenfoque, degradados, brillos, avatares de colores pastel, una pastilla de estado en cada fila, tarjetas iguales apiladas como estructura, tarjetas dentro de tarjetas, barras de color en un solo lado de una caja, sombras difusas grandes, emoji, controles con forma de iPhone, texto de menos de 12 sp, gris claro ilegible, etiquetas encima de los títulos, anillos de progreso como adorno, papel rayado o sellos como disfraz, íconos de librerías genéricas en las filas de menú (usa los íconos propios).
 
-## Paleta «Larimar hondo» (roles de Material 3)
+## Paleta «Larimar y barro» (roles de Material 3)
 
 | Rol | Valor | Uso |
 |---|---|---|
@@ -27,12 +27,14 @@ Verde como color de marca (lo usa la competencia), azul ultramar con naranja de 
 | Tinta suave (onSurfaceVariant) | `#535F63` | Texto secundario (6.0:1). Nunca más claro para texto |
 | Raya (outlineVariant) | `#D5DBDA` | Líneas finas de 1 px entre filas |
 | Contorno (outline) | `#788185` | Bordes de controles y puestos futuros de la ronda (≥3:1) |
-| Larimar hondo (primary) | `#17506B` | Marca, banda superior de las pestañas, botones primarios, interruptores, selección |
-| Sobre larimar (onPrimary) | `#FFFFFF`; secundario `#CFE3EC` | Texto sobre la banda |
-| Iniciales en la banda | fondo `#245E7A`, texto blanco | Círculo «YR» |
-| Larimar claro (primaryContainer) | `#D7E6EE` / texto `#0E3447` | Cuadritos de íconos, chips y segmentado seleccionados |
-| Coral (tertiary) | `#A8462A` sobre `#F7E1D8` | Solo «el próximo»: el turno que sigue en la ronda |
-| Atrasado (error) | `#B3261E` sobre `#FADCD9`, siempre con ícono | Deuda vencida |
+| Barro (primary) | `#B5502D` | La acción: botones primarios, interruptores, selección, foco de campos (5.4:1 con blanco) |
+| Larimar hondo (secondary) | `#17506B` | Marca, íconos informativos, progreso y estados confirmados |
+| Banda de las pestañas | degradado `#123F55` a `#1D6585` (arriba-izquierda a abajo-derecha) | Fondo de la banda superior |
+| Sobre larimar | `#FFFFFF`; secundario `#CFE3EC` | Texto sobre la banda |
+| Larimar claro (secondaryContainer) | `#D7E6EE` / texto `#0E3447` | Cuadritos de íconos, chips y segmentado seleccionados |
+| Naranja de marca | `#D97757` | Solo decoración (el asiento de acento de la marca); nunca texto |
+| Coral (tertiary) | `#B5502D` sobre `#F8DED2`, texto `#8A3A1E` | Solo «el próximo»: el turno que sigue en la ronda |
+| Atrasado (error) | `#A4243B` sobre `#FADCE0`, siempre con ícono | Deuda vencida |
 | Pendiente | `#7A5300` sobre `#F2E6C9` | Cuota aún a tiempo, o enviada sin confirmar |
 | Confirmado | sin color: ícono de cotejo en tinta y texto en tinta suave | Lo que ya está bien no grita |
 
@@ -40,7 +42,7 @@ El color de estado solo aparece donde hay algo que hacer. «Atrasado» lleva sie
 
 ## Letra
 
-Una sola familia: **IBM Plex Sans** (OFL), incluida en `assets/fonts/` en 400, 500, 600 y 700. Cifras tabulares de serie. Escala (sp): título de pestaña en la banda 28/600 (−0.3) · título de pantalla interna 20/600 · título de sección 16/600 · cuerpo 16/400 · secundario 14/400 · botón 15/600 · leyenda 12/500 (mínimo). Montos: «RD$» en 500 al 60 % del tamaño de la cifra (nunca menos de 12), alineado a la base.
+Dos familias, ambas OFL e incluidas en `assets/fonts/`. **Fraunces** (500 y 600; estática derivada de la variable de Google Fonts con opsz 36 y 24, SOFT 0, WONK 0) solo en títulos: título de pestaña en la banda, título de pantalla interna, títulos de hojas y diálogos, nombre «MiSan» y estado de cuenta. **IBM Plex Sans** (400, 500, 600 y 700) en todo lo demás y siempre en las cifras (montos, fechas, códigos), con cifras tabulares. Escala (sp): título de pestaña en la banda 28/600 Fraunces · título de pantalla interna 20/600 Fraunces · título de sección 16/600 · cuerpo 16/400 · secundario 14/400 · botón 15/600 · leyenda 12/500 (mínimo). Montos: «RD$» en 500 al 60 % del tamaño de la cifra (nunca menos de 12), alineado a la base.
 
 ## Íconos propios de MiSan
 
@@ -65,7 +67,7 @@ MiSan tiene su propio juego de íconos, dibujado para este proyecto y que no se 
 Los turnos del san dibujados como una fila de **puestos numerados** unidos por una raya, en el orden en que se cobra:
 
 - **Ya recibió:** cuadrado (lado adaptable de 22 a 28 dp), radio 6, relleno de tinta y número en papel.
-- **El próximo:** borde y número en coral, fondo `#F7E1D8`, con la fecha debajo («15 dic»).
+- **El próximo:** borde y número en coral, fondo `#F8DED2`, con la fecha debajo («15 dic»).
 - **Tú:** borde de 2 dp en larimar hondo y la palabra «Tú» debajo. Si «tú» también eres el próximo, gana el coral y se escribe «Tú · 15 dic».
 - **Futuro:** borde de 1 dp en contorno y número en tinta suave.
 
@@ -92,6 +94,9 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 - **Hoja del estado de cuenta:** una hoja A4 dibujada a 595×842 puntos, papel blanco con raya fina, dentro de un `FittedBox` y un `InteractiveViewer` (se acerca pellizcando). Tabla de fecha, cuota, monto, estado y quién confirmó; totales; código de verificación y pie. Sin sombra.
 - **Bandeja de avisos:** grupos Hoy, Esta semana y Antes. Cada aviso lleva su cuadrito de ícono, texto de una o dos líneas, la hora debajo y un punto coral si no se ha leído. La campana de Inicio lleva un punto coral mientras haya avisos sin leer.
 - **Invitar:** los asientos de la ronda se llenan con iniciales; los vacíos llevan borde punteado. El código va grande, en cifras tabulares. La tarjeta de invitación es una libreta de datos seguida del compromiso y de «¿Estás de acuerdo?» con «Sí, entro» (principal) y «No, gracias» (texto).
+- **Entrada:** `/` es la pantalla de carga: degradado de la banda, la marca de 96 dp llenando sus asientos en 1.4 s, «MiSan» en Fraunces 600 de 34 y «La libreta de tu san». Fundido de 250 ms a la bienvenida (con animaciones apagadas, espera 800 ms). No se guarda sesión. «Ya tengo cuenta» lleva a `/entrar` (número, código, PIN; sin contraseñas).
+- **Avatares y foto:** `AvatarPersona` muestra foto, si no avatar, si no iniciales. Ocho avatares de trazo fino sobre círculo suave (larimar claro `#D7E6EE` con trazo `#0E3447`, barro claro `#F8DED2` con trazo `#8A3A1E`), sin caras. Los asientos de la ronda siguen con iniciales.
+- **Gorrito navideño:** la marca lleva gorrito de Santa (carmín `#A4243B`, borde y pompón blancos, sombra `#7E1B2E`) del 1 de diciembre al 6 de enero.
 
 ## Plataformas
 

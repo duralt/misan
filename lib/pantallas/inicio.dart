@@ -71,7 +71,7 @@ class PantallaInicio extends StatelessWidget {
           },
         ),
         const SizedBox(width: 4),
-        const MarcaMiSan(tam: 44),
+        MarcaMiSan(tam: 44, navidad: temporadaNavidad),
       ],
     );
   }

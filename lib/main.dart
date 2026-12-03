@@ -7,6 +7,7 @@ import 'datos.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
+import 'pantallas/entrar.dart';
 import 'pantallas/cuenta.dart';
 import 'pantallas/estado_cuenta.dart';
 import 'pantallas/invitacion.dart';
@@ -20,6 +21,7 @@ import 'pantallas/principal.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/registro.dart';
 import 'pantallas/san.dart';
+import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
@@ -62,6 +64,24 @@ class MisanApp extends StatelessWidget {
     Widget pantalla;
     String nombre = ruta;
     switch (ruta) {
+      case '/':
+        pantalla = const PantallaSplash();
+        break;
+      case '/inicio':
+        pantalla = const PantallaPrincipal();
+        break;
+      case '/entrar':
+        pantalla = const PantallaRegistroTelefono(entrar: true);
+        break;
+      case '/entrar/codigo':
+        pantalla = const PantallaRegistroCodigo(entrar: true);
+        break;
+      case '/entrar/pin':
+        pantalla = const PantallaEntrarPin();
+        break;
+      case '/entrar/pin-nuevo':
+        pantalla = const PantallaPinNuevo();
+        break;
       case '/sanes':
         pantalla = const PantallaPrincipal(pestana: 1);
         break;
@@ -179,7 +199,7 @@ class MisanApp extends StatelessWidget {
           // El enlace de invitación: /u/K7M2QX9P.
           pantalla = PantallaInvitacion(codigo: ruta.substring(3));
         } else {
-          pantalla = const PantallaPrincipal();
+          pantalla = const PantallaSplash();
           nombre = '/';
         }
     }
@@ -203,7 +223,7 @@ class MisanApp extends StatelessWidget {
           <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
       onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/'),
-        builder: (BuildContext context) => const PantallaPrincipal(),
+        builder: (BuildContext context) => const PantallaSplash(),
       ),
     );
   }

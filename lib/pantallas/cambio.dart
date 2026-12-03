@@ -73,7 +73,7 @@ class _HojaCambio extends StatelessWidget {
         final List<Widget> botones;
         if (pendiente) {
           cuerpo = <Widget>[
-            _linea(context, Icons.check_circle_rounded, c.primary, 'Yudelka ya aceptó'),
+            _linea(context, Icons.check_circle_rounded, c.secondary, 'Yudelka ya aceptó'),
             _linea(context, Icons.hourglass_empty_rounded, Paleta.pendiente,
                 'Falta tu aprobación como administradora'),
             const SizedBox(height: 4),
@@ -127,7 +127,7 @@ class _HojaCambio extends StatelessWidget {
         } else {
           cuerpo = <Widget>[
             aprobado
-                ? _linea(context, Icons.check_circle_rounded, c.primary,
+                ? _linea(context, Icons.check_circle_rounded, c.secondary,
                     'Aprobaste el cambio. La ronda ya está actualizada.')
                 : _linea(context, Icons.cancel_outlined, c.error,
                     'Rechazaste el cambio. Los turnos siguen igual.'),

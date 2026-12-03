@@ -19,24 +19,45 @@ class Paleta {
   static const Color sobreLarimar = Color(0xFFCFE3EC);
   static const Color larimarClaro = Color(0xFFD7E6EE);
   static const Color larimarClaroTexto = Color(0xFF0E3447);
-  static const Color coral = Color(0xFFA8462A);
-  static const Color coralFondo = Color(0xFFF7E1D8);
-  static const Color coralTexto = Color(0xFF6E2A17);
-  static const Color atrasado = Color(0xFFB3261E);
-  static const Color atrasadoFondo = Color(0xFFFADCD9);
+  static const Color coral = Color(0xFFB5502D);
+  static const Color coralFondo = Color(0xFFF8DED2);
+  static const Color coralTexto = Color(0xFF8A3A1E);
+  static const Color atrasado = Color(0xFFA4243B);
+  static const Color atrasadoFondo = Color(0xFFFADCE0);
   static const Color pendiente = Color(0xFF7A5300);
   static const Color pendienteFondo = Color(0xFFF2E6C9);
   static const Color porConfirmar = Color(0xFFC99A2E);
 
   // Marca de MiSan (el dibujo del ícono de la app). Son constantes aparte para
   // poder cambiar la paleta de la marca sin tocar el resto.
-  static const Color marcaFondo = Color(0xFF123F55);
+  static const Color marcaFondo = Color(0xFF17506B);
+  static const Color marcaBorde = Color(0x80CFE3EC);
   static const Color marcaAsiento = Color(0xFFFFFFFF);
-  static const Color marcaContorno = Color(0xFFA9C0CC);
-  static const Color marcaAcento = Color(0xFFEFA48E);
+  static const Color marcaContorno = Color(0xFFCFE3EC);
+  static const Color marcaAcento = Color(0xFFD97757);
+
+  // «Larimar y barro»: el barro es la acción; el larimar, lo secundario.
+  static const Color barro = Color(0xFFB5502D);
+  static const Color naranja = Color(0xFFD97757); // solo decoración, nunca texto
+  static const Color bandaInicio = Color(0xFF123F55);
+  static const Color bandaFin = Color(0xFF1D6585);
 }
 
 const String familiaLetra = 'IBMPlexSans';
+
+/// Fuente de títulos: Fraunces (500 y 600). Las cifras nunca la usan.
+const String familiaTitulo = 'Fraunces';
+
+/// Estilo de título en Fraunces; el color por defecto es la tinta.
+TextStyle estiloTitulo(double tam, {FontWeight peso = FontWeight.w600, double? altura, Color? color}) {
+  return TextStyle(
+    fontFamily: familiaTitulo,
+    fontSize: tam,
+    fontWeight: peso,
+    height: altura,
+    color: color ?? Paleta.tinta,
+  );
+}
 
 TextStyle _estilo(double tam, FontWeight peso, {double? espaciado, double? altura}) {
   return TextStyle(
@@ -52,12 +73,14 @@ TextStyle _estilo(double tam, FontWeight peso, {double? espaciado, double? altur
 ThemeData construirTema() {
   const ColorScheme esquema = ColorScheme(
     brightness: Brightness.light,
-    primary: Paleta.larimar,
+    primary: Paleta.barro,
     onPrimary: Paleta.blanco,
-    primaryContainer: Paleta.larimarClaro,
-    onPrimaryContainer: Paleta.larimarClaroTexto,
-    secondary: Paleta.tintaSuave,
+    primaryContainer: Paleta.coralFondo,
+    onPrimaryContainer: Paleta.coralTexto,
+    secondary: Paleta.larimar,
     onSecondary: Paleta.blanco,
+    secondaryContainer: Paleta.larimarClaro,
+    onSecondaryContainer: Paleta.larimarClaroTexto,
     tertiary: Paleta.coral,
     tertiaryContainer: Paleta.coralFondo,
     onTertiaryContainer: Paleta.coralTexto,
@@ -78,8 +101,8 @@ ThemeData construirTema() {
   );
 
   final TextTheme textos = TextTheme(
-    headlineSmall: _estilo(28, FontWeight.w600, espaciado: -0.3, altura: 1.2),
-    titleLarge: _estilo(20, FontWeight.w600, altura: 1.25),
+    headlineSmall: estiloTitulo(28, altura: 1.2),
+    titleLarge: estiloTitulo(20, altura: 1.25),
     titleMedium: _estilo(16, FontWeight.w600, altura: 1.3),
     bodyLarge: _estilo(16, FontWeight.w400, altura: 1.35),
     bodyMedium: _estilo(14, FontWeight.w400, altura: 1.4),
@@ -196,12 +219,12 @@ ThemeData construirTema() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: _estilo(20, FontWeight.w600),
+      titleTextStyle: estiloTitulo(20),
     ),
   );
 }
 
-/// Campo de texto de MiSan: contorno de 12, papel alto, foco en larimar hondo.
+/// Campo de texto de MiSan: contorno de 12, papel alto, foco en barro.
 InputDecoration campo(String etiqueta, {String? errorText}) {
   OutlineInputBorder borde(Color color, double grosor) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -214,7 +237,7 @@ InputDecoration campo(String etiqueta, {String? errorText}) {
     fillColor: Paleta.papelAlto,
     border: borde(Paleta.contorno, 1),
     enabledBorder: borde(Paleta.contorno, 1),
-    focusedBorder: borde(Paleta.larimar, 2),
+    focusedBorder: borde(Paleta.barro, 2),
     errorBorder: borde(Paleta.atrasado, 1),
     focusedErrorBorder: borde(Paleta.atrasado, 2),
     labelStyle: _estilo(16, FontWeight.w400).copyWith(color: Paleta.tintaSuave),

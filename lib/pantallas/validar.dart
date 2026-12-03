@@ -6,6 +6,7 @@ import '../widgets/captura.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/avatar.dart';
 import '../widgets/iniciales.dart';
 
 /// Quien recibe confirma cada pago: «Me llegó» o «No me llegó».
@@ -208,7 +209,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       margen: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       hijos: <Widget>[
         Fila(
-          inicio: Iniciales(m.iniciales),
+          inicio: AvatarPersona(m),
           titulo: m.nombre,
           subtitulo: _envio(base),
         ),
@@ -246,7 +247,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListenableBuilder(

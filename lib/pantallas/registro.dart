@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/foto_perfil.dart';
 import '../widgets/formatos.dart';
 import '../widgets/iconos.dart';
 import '../widgets/registro.dart';
@@ -13,7 +14,10 @@ import '../widgets/teclado.dart';
 // ---------- Paso 2: teléfono ----------
 
 class PantallaRegistroTelefono extends StatefulWidget {
-  const PantallaRegistroTelefono({super.key});
+  const PantallaRegistroTelefono({super.key, this.entrar = false});
+
+  /// Viene de «Ya tengo cuenta»: mismo componente, sin pasos contados, sigue al código de entrada.
+  final bool entrar;
 
   @override
   State<PantallaRegistroTelefono> createState() => _EstadoRegistroTelefono();
@@ -47,7 +51,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   void _enviar() {
     estado.ponerTelefono(_digitos);
     estado.registro.canalCodigo = _canal;
-    Navigator.of(context).pushNamed('/registro/codigo');
+    Navigator.of(context).pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/codigo');
   }
 
   @override
@@ -56,8 +60,11 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     final ColorScheme c = t.colorScheme;
     return PasoRegistro(
       paso: 2,
+      progreso: !widget.entrar,
       titulo: 'Tu número de celular',
-      detalle: 'Te mandamos un código para confirmar que el número es tuyo.',
+      detalle: widget.entrar
+          ? 'Te mandamos un código para confirmar que eres tú.'
+          : 'Te mandamos un código para confirmar que el número es tuyo.',
       boton: 'Enviarme el código',
       alBoton: _valido ? _enviar : null,
       hijos: <Widget>[
@@ -110,7 +117,10 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
 // ---------- Paso 3: código ----------
 
 class PantallaRegistroCodigo extends StatefulWidget {
-  const PantallaRegistroCodigo({super.key});
+  const PantallaRegistroCodigo({super.key, this.entrar = false});
+
+  /// Viene de «Ya tengo cuenta»: al verificar sigue al PIN.
+  final bool entrar;
 
   @override
   State<PantallaRegistroCodigo> createState() => _EstadoRegistroCodigo();
@@ -181,7 +191,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
       });
       return;
     }
-    Navigator.of(context).pushNamed('/registro/datos');
+    Navigator.of(context).pushNamed(widget.entrar ? '/entrar/pin' : '/registro/datos');
   }
 
   Widget _caja(int i) {
@@ -198,7 +208,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
         color: c.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: _error != null ? Paleta.atrasado : (activa ? c.primary : c.outline),
+          color: _error != null ? Paleta.atrasado : (activa ? c.secondary : c.outline),
           width: activa || _error != null ? 2 : 1,
         ),
       ),
@@ -216,6 +226,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     final bool sinIntentos = _intentos <= 0;
     return PasoRegistro(
       paso: 3,
+      progreso: !widget.entrar,
       titulo: 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
       detalle: 'Lo mandamos por ${estado.registro.canalCodigo}.',
       boton: 'Verificar código',
@@ -368,6 +379,8 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
       boton: 'Seguir',
       alBoton: _listo ? _seguir : null,
       hijos: <Widget>[
+        const AgregarFotoRegistro(),
+        const SizedBox(height: 16),
         TextField(
           controller: _nombre,
           textCapitalization: TextCapitalization.words,
@@ -567,7 +580,7 @@ class _EstadoRegistroSeguridad extends State<PantallaRegistroSeguridad> {
     final SanNuevo? san = estado.registro.entrandoA;
     estado.registro.entrandoA = null;
     final NavigatorState nav = Navigator.of(context);
-    nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     if (san == null) {
       avisar(context, 'Tu cuenta está lista');
       return;

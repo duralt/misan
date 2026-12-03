@@ -172,7 +172,7 @@ class _HojaA4 extends StatelessWidget {
             children: <Widget>[
               const IconoMS(IconoMiSan.libreta, tam: 30, color: Paleta.larimar),
               const SizedBox(width: 10),
-              Text('MiSan · Estado de cuenta', style: _e(24, peso: FontWeight.w700)),
+              Text('MiSan · Estado de cuenta', style: estiloTitulo(24)),
             ],
           ),
           const SizedBox(height: 6),

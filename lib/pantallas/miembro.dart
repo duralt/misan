@@ -6,6 +6,7 @@ import '../widgets/captura.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/avatar.dart';
 import '../widgets/iniciales.dart';
 
 /// Argumentos de la ruta /miembro.
@@ -29,7 +30,7 @@ class PantallaMiembro extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(valor, style: t.textTheme.titleLarge!.copyWith(fontSize: 24)),
+          Text(valor, style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra, fontSize: 24)),
           const SizedBox(height: 2),
           Text(
             etiqueta,
@@ -157,7 +158,7 @@ class PantallaMiembro extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Row(
                   children: <Widget>[
-                    Iniciales(miembro.iniciales, tam: 56),
+                    AvatarPersona(miembro, tam: 56),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(

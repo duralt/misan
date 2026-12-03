@@ -133,7 +133,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     setState(() => _errores = errores);
     if (errores.any((String? e) => e != null)) return;
     final NavigatorState nav = Navigator.of(context);
-    nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+    nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     avisar(context, 'Orden guardado. Le avisamos a los miembros.');
   }
 
@@ -187,7 +187,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Volver',
-                onPressed: () => volver(context, '/'),
+                onPressed: () => volver(context, '/inicio'),
               ),
       ),
       body: ListView(
