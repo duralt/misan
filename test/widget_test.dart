@@ -593,12 +593,16 @@ void main() {
     expect(find.text('Sube la captura para enviar.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Subir captura'), 150,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Subir captura'));
+    await tester.pump();
     await tester.tap(find.text('Subir captura'));
     await tester.pump();
     expect(enviar().onPressed, isNotNull);
     expect(find.text('Sube la captura para enviar.'), findsNothing);
     await tester.scrollUntilVisible(find.byTooltip('Copiar monto'), 150,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byTooltip('Copiar monto'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Copiar monto'));
     await tester.pump();
     expect(find.text('Monto copiado'), findsOneWidget);
