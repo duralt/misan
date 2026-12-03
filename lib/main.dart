@@ -1,15 +1,17 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
-import 'pantallas/cambio.dart';
-import 'pantallas/cuotas.dart';
-import 'pantallas/inicio.dart';
+import 'datos.dart';
+import 'pantallas/principal.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/san.dart';
 import 'tema.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Color(0x00000000),
@@ -41,36 +43,40 @@ class MisanApp extends StatelessWidget {
     Widget pantalla;
     String nombre = ruta;
     switch (ruta) {
+      case '/sanes':
+        pantalla = const PantallaPrincipal(pestana: 1);
+        break;
+      case '/pagos':
+        pantalla = const PantallaPrincipal(pestana: 2);
+        break;
+      case '/perfil':
+        pantalla = const PantallaPrincipal(pestana: 3);
+        break;
       case '/san':
-        pantalla = const PantallaSan();
+      case '/san/oficina':
+        pantalla = PantallaSan(id: oficina.id);
+        break;
+      case '/familiar':
+      case '/san/familiar':
+        pantalla = PantallaSan(id: familiar.id);
         break;
       case '/cuotas':
-        pantalla = const PantallaCuotas();
+        pantalla = PantallaSan(id: oficina.id, pestana: 1);
         break;
       case '/cambio':
-        pantalla = const PantallaCambio();
+        pantalla = PantallaSan(id: oficina.id, abrirCambio: true);
         break;
       case '/recordatorios':
         pantalla = const PantallaRecordatorios();
         break;
       default:
-        pantalla = const PantallaInicio();
+        pantalla = const PantallaPrincipal();
         nombre = '/';
     }
-    final RouteSettings s = RouteSettings(name: nombre);
-    if (ruta == '/cambio') {
-      return PageRouteBuilder<void>(
-        settings: s,
-        opaque: true,
-        transitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (BuildContext context, Animation<double> animation, Animation<double> secondary) =>
-            pantalla,
-        transitionsBuilder: (BuildContext context, Animation<double> animation,
-                Animation<double> secondary, Widget child) =>
-            FadeTransition(opacity: animation, child: child),
-      );
-    }
-    return MaterialPageRoute<void>(settings: s, builder: (BuildContext context) => pantalla);
+    return MaterialPageRoute<void>(
+      settings: RouteSettings(name: nombre),
+      builder: (BuildContext context) => pantalla,
+    );
   }
 
   @override
@@ -81,9 +87,11 @@ class MisanApp extends StatelessWidget {
       theme: construirTema(),
       themeMode: ThemeMode.light,
       onGenerateRoute: _generar,
+      onGenerateInitialRoutes: (String inicial) =>
+          <Route<dynamic>>[_generar(RouteSettings(name: inicial))],
       onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/'),
-        builder: (BuildContext context) => const PantallaInicio(),
+        builder: (BuildContext context) => const PantallaPrincipal(),
       ),
     );
   }

@@ -1,28 +1,35 @@
 import 'package:flutter/material.dart';
+
+import '../datos.dart';
 import '../tema.dart';
 
-/// Monto grande: el «RD$» al 55% del tamaño del número.
+/// Monto en pesos: «RD$» en 500 al 60 % del tamaño, alineado a la base de la cifra.
 class MontoRD extends StatelessWidget {
-  const MontoRD(this.cifra, {super.key, this.tam = 40, this.color = Paleta.texto});
+  const MontoRD(this.valor, {super.key, this.tam = 28, this.color, this.peso = FontWeight.w600});
 
-  final String cifra;
+  final int valor;
   final double tam;
-  final Color color;
+  final Color? color;
+  final FontWeight peso;
 
   @override
   Widget build(BuildContext context) {
+    final Color tinta = color ?? Theme.of(context).colorScheme.onSurface;
     return Text.rich(
       TextSpan(
-        style: Estilos.cifras.copyWith(
+        style: TextStyle(
+          fontFamily: familiaLetra,
           fontSize: tam,
-          fontWeight: FontWeight.w700,
-          color: color,
-          letterSpacing: -tam * 0.02,
-          height: 1.1,
+          fontWeight: peso,
+          color: tinta,
+          height: 1.15,
         ),
         children: <InlineSpan>[
-          TextSpan(text: 'RD\$', style: TextStyle(fontSize: tam * 0.55, fontWeight: FontWeight.w600)),
-          TextSpan(text: cifra),
+          TextSpan(
+            text: 'RD\$',
+            style: TextStyle(fontSize: tam * 0.6, fontWeight: FontWeight.w500),
+          ),
+          TextSpan(text: miles(valor)),
         ],
       ),
     );

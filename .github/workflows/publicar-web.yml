@@ -27,12 +27,23 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      # El análisis y las pruebas informan, pero no bloquean la publicación
-      - run: flutter analyze --no-fatal-infos
+      # El análisis y las pruebas informan, pero no bloquean la publicación.
+      # Los errores salen como anotaciones (::error::) para leerlos desde la API pública.
+      - name: Analizar
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
+          cat analyze.txt
+          grep -E "^ *(error|warning) " analyze.txt | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
+      - name: Probar
+        run: flutter test 2>&1 | tee test.log
         continue-on-error: true
-      - run: flutter test
-        continue-on-error: true
-      - run: flutter build web --release --base-href /misan/
+      - name: Compilar web
+        run: |
+          set -o pipefail
+          if ! flutter build web --release --base-href /misan/ 2>&1 | tee build.log; then
+            grep -E "Error|error:|\.dart:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

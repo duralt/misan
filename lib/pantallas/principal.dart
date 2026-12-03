@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import '../tema.dart';
+import 'inicio.dart';
+import 'pagos.dart';
+import 'perfil.dart';
+import 'sanes.dart';
+
+/// Pantalla con la barra de navegación inferior: Inicio, Sanes, Pagos y Perfil.
+class PantallaPrincipal extends StatefulWidget {
+  const PantallaPrincipal({super.key, this.pestana = 0});
+
+  final int pestana;
+
+  @override
+  State<PantallaPrincipal> createState() => _EstadoPantallaPrincipal();
+}
+
+class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
+  late int _actual;
+
+  @override
+  void initState() {
+    super.initState();
+    _actual = widget.pestana.clamp(0, 3).toInt();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _actual,
+        children: <Widget>[
+          PantallaInicio(alPerfil: () => setState(() => _actual = 3)),
+          const PantallaSanes(),
+          const PantallaPagos(),
+          const PantallaPerfil(),
+        ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Paleta.raya)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _actual,
+          onDestinationSelected: (int i) => setState(() => _actual = i),
+          destinations: const <NavigationDestination>[
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Inicio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.groups_outlined),
+              selectedIcon: Icon(Icons.groups_rounded),
+              label: 'Sanes',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long_rounded),
+              label: 'Pagos',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Perfil',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

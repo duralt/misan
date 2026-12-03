@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+
+/// Sección de filas sobre papel alto: radio 12, sin sombra, raya de 1 px entre filas.
+class Grupo extends StatelessWidget {
+  const Grupo({
+    super.key,
+    this.titulo,
+    this.accion,
+    required this.hijos,
+    this.margen = const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    this.borde = false,
+  });
+
+  final String? titulo;
+  final Widget? accion;
+  final List<Widget> hijos;
+  final EdgeInsets margen;
+
+  /// Contorno fino, para grupos que van sobre papel alto (hojas inferiores).
+  final bool borde;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final List<Widget> filas = <Widget>[];
+    for (int i = 0; i < hijos.length; i++) {
+      if (i > 0) filas.add(const Divider(indent: 16, endIndent: 0));
+      filas.add(hijos[i]);
+    }
+    final Widget caja = Material(
+      color: c.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: borde ? BorderSide(color: c.outlineVariant) : BorderSide.none,
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: filas),
+    );
+    final Widget? cabeza = titulo == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: Text(titulo!, style: t.textTheme.titleMedium)),
+                if (accion != null) accion!,
+              ],
+            ),
+          );
+    return Padding(
+      padding: margen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (cabeza != null) cabeza,
+          caja,
+        ],
+      ),
+    );
+  }
+}
+
+/// Fila de un grupo. Alto mínimo 56; si tiene acción es tocable.
+class Fila extends StatelessWidget {
+  const Fila({
+    super.key,
+    this.inicio,
+    required this.titulo,
+    this.subtitulo,
+    this.fin,
+    this.alTocar,
+    this.flecha = false,
+    this.marca,
+    this.pie,
+  });
+
+  final Widget? inicio;
+  final String titulo;
+  final String? subtitulo;
+  final Widget? fin;
+  final VoidCallback? alTocar;
+  final bool flecha;
+
+  /// Palabra corta junto al título («Tú»).
+  final String? marca;
+
+  /// Widget bajo el subtítulo (por ejemplo, un estado).
+  final Widget? pie;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final Widget? ini = inicio;
+    final Widget? derecha = fin;
+    final Widget? abajo = pie;
+    final String? sub = subtitulo;
+    final String? etiqueta = marca;
+
+    final Widget textoTitulo = etiqueta == null
+        ? Text(titulo, style: t.textTheme.bodyLarge)
+        : Text.rich(
+            TextSpan(
+              text: titulo,
+              style: t.textTheme.bodyLarge,
+              children: <InlineSpan>[
+                TextSpan(
+                  text: '  $etiqueta',
+                  style: t.textTheme.labelMedium!
+                      .copyWith(color: c.primary, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          );
+
+    final Widget contenido = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            if (ini != null) ...<Widget>[ini, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  textoTitulo,
+                  if (sub != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        sub,
+                        style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                      ),
+                    ),
+                  if (abajo != null)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: abajo),
+                ],
+              ),
+            ),
+            if (derecha != null) ...<Widget>[const SizedBox(width: 8), derecha],
+            if (flecha) ...<Widget>[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (alTocar == null) return contenido;
+    return InkWell(onTap: alTocar, child: contenido);
+  }
+}
