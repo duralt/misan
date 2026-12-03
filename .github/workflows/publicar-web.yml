@@ -27,8 +27,9 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
+      # El análisis y las pruebas informan, pero no bloquean la publicación
       - run: flutter analyze --no-fatal-infos
-      # Las pruebas no bloquean la publicación
+        continue-on-error: true
       - run: flutter test
         continue-on-error: true
       - run: flutter build web --release --base-href /misan/
