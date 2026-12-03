@@ -12,9 +12,12 @@ import '../widgets/selector_secciones.dart';
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
 /// Este mes y Miembros.
 class PantallaSanNumeros extends StatefulWidget {
-  const PantallaSanNumeros({super.key, this.pestana = 0});
+  const PantallaSanNumeros({super.key, this.pestana = 0, this.san});
 
   final int pestana;
+
+  /// El san que se muestra; sin él, el San de Contabilidad.
+  final San? san;
 
   @override
   State<PantallaSanNumeros> createState() => _EstadoPantallaSanNumeros();
@@ -31,7 +34,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
 
   @override
   Widget build(BuildContext context) {
-    final San san = contabilidad;
+    final San san = widget.san ?? contabilidad;
     final ThemeData t = Theme.of(context);
     final Widget cuerpo;
     switch (_vista) {
@@ -467,6 +470,14 @@ class _PestanaMiembros extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
+        if (san.asignaNumeros == AsignaNumeros.organizadora)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Los números los asignó la organizadora.',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(

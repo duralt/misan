@@ -44,6 +44,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// «Igual para todos» o «Por números».
   ModalidadSan _modalidad = ModalidadSan.igual;
   int _tope = 5;
+  AsignaNumeros _asigna = AsignaNumeros.organizadora;
   int _nFechas = 10;
   int _porFecha = 10;
   PagoVia _pagoVia = PagoVia.directo;
@@ -183,7 +184,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       pagoVia: _via,
       topeNumeros: _porNumeros ? _tope : 1,
       numerosPorFecha: _porNumeros ? _porFecha : 1,
+      asignaNumeros: _asigna,
     );
+    if (_porNumeros && _asigna == AsignaNumeros.organizadora) {
+      Navigator.of(context).pushReplacementNamed('/asignar', arguments: sanEnFormacion(san));
+      return;
+    }
     Navigator.of(context).pushReplacementNamed('/invitar', arguments: san);
   }
 
@@ -356,6 +362,33 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         ),
         if (_errorCupo != null) ErrorConIcono(_errorCupo!),
+        const SizedBox(height: 24),
+        Semantics(
+          header: true,
+          child: Text('¿Quién decide cuántos números lleva cada quien?',
+              style: t.textTheme.titleMedium),
+        ),
+        const SizedBox(height: 8),
+        Grupo(
+          margen: EdgeInsets.zero,
+          sangria: 72,
+          hijos: <Widget>[
+            OpcionSeleccion(
+              icono: IconoMiSan.persona,
+              titulo: 'La organizadora',
+              detalle: 'Tú asignas los números de cada persona y MiSan te ayuda a cuadrar.',
+              elegida: _asigna == AsignaNumeros.organizadora,
+              alTocar: () => setState(() => _asigna = AsignaNumeros.organizadora),
+            ),
+            OpcionSeleccion(
+              icono: IconoMiSan.invitacion,
+              titulo: 'Cada quien al entrar',
+              detalle: 'Cada invitado escoge cuántos lleva, hasta el tope.',
+              elegida: _asigna == AsignaNumeros.cadaQuien,
+              alTocar: () => setState(() => _asigna = AsignaNumeros.cadaQuien),
+            ),
+          ],
+        ),
       ] else ...<Widget>[
         TextField(
           controller: _cuota,

@@ -22,6 +22,9 @@ enum TipoDocumento { cedula, pasaporte }
 /// Cómo se reparten los turnos: una cuota igual para todos, o por números.
 enum ModalidadSan { igual, porNumeros }
 
+/// En «por números»: quién decide cuántos números lleva cada quien.
+enum AsignaNumeros { organizadora, cadaQuien }
+
 /// A quién se le paga: directo a quien cobra o a la organizadora, que recoge y reparte.
 enum PagoVia { directo, organizadora }
 
@@ -248,9 +251,17 @@ class SanNuevo {
     this.topeNumeros = 1,
     this.numerosPorFecha = 1,
     this.numerosOcupados = 0,
+    this.asignaNumeros = AsignaNumeros.cadaQuien,
+    this.apartados = 0,
     this.cuandoRifa = CuandoRifa.alReunir,
     this.diasAntesRifa = 2,
   });
+
+  /// Solo «por números»: quién decide cuántos números lleva cada quien.
+  final AsignaNumeros asignaNumeros;
+
+  /// Solo si [asignaNumeros] es `organizadora`: los números que la organizadora le apartó a quien recibe la invitación.
+  final int apartados;
 
   /// Solo si [orden] es `rifaCadaEntrega`.
   final CuandoRifa cuandoRifa;
@@ -451,6 +462,24 @@ final SanNuevo sanAlmacen = SanNuevo(
   numerosOcupados: 63,
 );
 
+/// La invitación al «San de la cooperativa»: Yokasta R. le apartó 5 números a quien la recibe.
+final SanNuevo sanCooperativa = SanNuevo(
+  nombre: 'San de la cooperativa',
+  cuota: 1000,
+  participantes: 10,
+  calendario: const Calendario(Frecuencia.mensual, <int>[27]),
+  primerPago: DateTime(2026, 12, 27),
+  organiza: Gente.yokasta,
+  dentro: 18,
+  codigo: 'COOP-2026',
+  modalidad: ModalidadSan.porNumeros,
+  topeNumeros: 5,
+  numerosPorFecha: 10,
+  numerosOcupados: 87,
+  asignaNumeros: AsignaNumeros.organizadora,
+  apartados: 5,
+);
+
 /// Agrega el punto final solo si el texto no termina ya en «.» (por ejemplo, «Yokasta R.»).
 String conPunto(String s) => s.endsWith('.') ? s : '$s.';
 
@@ -616,6 +645,7 @@ class San {
     this.clave,
     this.modalidad = ModalidadSan.igual,
     this.pagoVia = PagoVia.directo,
+    this.asignaNumeros = AsignaNumeros.organizadora,
     int? valorNumero,
     int? topeNumeros,
     int? numerosPorFecha,
@@ -659,6 +689,9 @@ class San {
 
   final ModalidadSan modalidad;
   final PagoVia pagoVia;
+
+  /// Quién decidió cuántos números lleva cada quien (no aplica en «igual»).
+  final AsignaNumeros asignaNumeros;
   final int? _valorNumero;
   final int? _topeNumeros;
   final int? _numerosPorFecha;
@@ -1424,6 +1457,213 @@ final San contabilidad = San(
   calendario: const Calendario(Frecuencia.mensual, <int>[27]),
   primerPago: DateTime(2026, 11, 27),
 );
+
+// ---------- Asignar números (la organizadora cuadra el cupo) ----------
+
+/// Formas de completar lo que queda del cupo: cada una es una lista de grupos
+/// (personas, números cada una), de mayor a menor. Hasta 3, sin repetir.
+List<List<(int, int)>> sugerenciasCupo(int quedan, int tope) {
+  if (quedan <= 0 || tope <= 0) return <List<(int, int)>>[];
+  final List<List<(int, int)>> candidatas = <List<(int, int)>>[];
+  final int tamano = quedan < tope ? quedan : tope;
+  // 1. Uniformes.
+  for (int s = tamano; s >= 2; s--) {
+    if (quedan % s == 0) candidatas.add(<(int, int)>[(quedan ~/ s, s)]);
+  }
+  // 2. Voraz: todos con el tope y uno con lo que sobra.
+  final int q = quedan ~/ tope;
+  final int r = quedan % tope;
+  if (q > 0 && r > 0) candidatas.add(<(int, int)>[(q, tope), (1, r)]);
+  // 3. Parejo en k personas y 4. en k + 1.
+  final int k = (quedan + tope - 1) ~/ tope;
+  for (final int personas in <int>[k, k + 1]) {
+    if (personas > quedan) continue;
+    final int base = quedan ~/ personas;
+    final int extra = quedan % personas;
+    candidatas.add(<(int, int)>[
+      if (extra > 0) (extra, base + 1),
+      if (personas - extra > 0) (personas - extra, base),
+    ]);
+  }
+  final List<List<(int, int)>> unicas = <List<(int, int)>>[];
+  final Set<String> vistas = <String>{};
+  for (final List<(int, int)> c in candidatas) {
+    if (vistas.add(textoSugerencia(c))) unicas.add(c);
+    if (unicas.length == 3) break;
+  }
+  return unicas;
+}
+
+/// «4 personas de 5» («1 persona de 5») con un grupo; «2 de 5 y 1 de 3» con dos.
+String textoSugerencia(List<(int, int)> grupos) {
+  if (grupos.length == 1) {
+    final (int personas, int numeros) = grupos.first;
+    return '$personas ${personas == 1 ? 'persona' : 'personas'} de $numeros';
+  }
+  return grupos.map(((int, int) g) => '${g.$1} de ${g.$2}').join(' y ');
+}
+
+/// Cómo van las fechas con [asignados] números: «8 llenas · a la 9.ª le faltan 3 · 1 vacía».
+String resumenFilas(int asignados, int porFecha, int fechas) {
+  if (porFecha <= 0 || fechas <= 0) return '';
+  if (asignados <= 0) return 'Las $fechas vacías';
+  if (asignados >= porFecha * fechas) return 'Las $fechas llenas';
+  final int llenas = asignados ~/ porFecha;
+  final int resto = asignados % porFecha;
+  final int vacias = fechas - llenas - (resto > 0 ? 1 : 0);
+  return <String>[
+    if (llenas > 0) '$llenas ${llenas == 1 ? 'llena' : 'llenas'}',
+    if (resto > 0) 'a la ${llenas + 1}.ª le faltan ${porFecha - resto}',
+    if (vacias > 0) '$vacias ${vacias == 1 ? 'vacía' : 'vacías'}',
+  ].join(' · ');
+}
+
+/// Las 18 personas del «San de la cooperativa» y los números que la organizadora les asignó:
+/// 87 de 100 (quedan 13). Tres llevan 4 y el resto 5.
+const List<Participacion> _gentCooperativa = <Participacion>[
+  Participacion(Gente.yokasta, 5),
+  Participacion(Gente.ana, 5),
+  Participacion(Gente.ramon, 5),
+  Participacion(Gente.massiel, 5),
+  Participacion(Gente.pedro, 5),
+  Participacion(Gente.wanda, 4),
+  Participacion(Gente.junior, 5),
+  Participacion(Gente.yudelka, 5),
+  Participacion(Gente.franklin, 5),
+  Participacion(Gente.rafael, 5),
+  Participacion(Gente.carolina, 5),
+  Participacion(Gente.mildred, 4),
+  Participacion(Gente.nena, 5),
+  Participacion(Gente.kelvin, 5),
+  Participacion(GenteConta.marisol, 5),
+  Participacion(GenteConta.eddy, 4),
+  Participacion(GenteConta.yaneris, 5),
+  Participacion(GenteConta.wilkin, 5),
+];
+
+/// San en formación de muestra: la organizadora (Yokasta) lo está armando. No sale en Inicio,
+/// ni en Sanes, ni en Pagos: solo en /asignar. Con 87 números el cupo no cuadra todavía, por
+/// eso no se usan sus fechas ni sus cobros hasta que [asignarYRepartir] lo arme completo.
+final San cooperativa = San(
+  id: 'cooperativa',
+  nombre: 'San de la cooperativa',
+  rol: Rol.administras,
+  cuota: 1000,
+  frecuencia: 'mensual',
+  numeros: 100,
+  ganancia: 0,
+  entrega: 100000,
+  fechaCuota: '27 dic',
+  proximo: 0,
+  tuNumero: 0,
+  administradora: 'Yokasta R.',
+  gracia: 2,
+  orden: OrdenSan.sorteo,
+  ordenFecha: '',
+  ordenPor: 'Yokasta R.',
+  clave: 'COOP-2026',
+  turnos: <Turno>[],
+  cuotas: <CuotaMiembro>[],
+  modalidad: ModalidadSan.porNumeros,
+  pagoVia: PagoVia.directo,
+  asignaNumeros: AsignaNumeros.organizadora,
+  valorNumero: 1000,
+  topeNumeros: 5,
+  numerosPorFecha: 10,
+  participaciones: _gentCooperativa,
+  calendario: const Calendario(Frecuencia.mensual, <int>[27]),
+  primerPago: DateTime(2026, 12, 27),
+);
+
+/// El san en formación que sale de /nuevo con «La organizadora»: solo Yokasta, con 0 números.
+San sanEnFormacion(SanNuevo n) => San(
+      id: 'nuevo-${n.codigo}',
+      nombre: n.nombre,
+      rol: Rol.administras,
+      cuota: n.cuota,
+      frecuencia: n.calendario.frecuencia.name,
+      numeros: n.cupo,
+      ganancia: 0,
+      entrega: n.cuota * n.participantes * n.numerosPorFecha,
+      fechaCuota: fechaCorta(n.primerPago).substring(4),
+      proximo: 0,
+      tuNumero: 0,
+      administradora: n.organiza.corto,
+      gracia: n.gracia,
+      orden: n.orden,
+      ordenFecha: '',
+      ordenPor: n.organiza.corto,
+      clave: n.codigo,
+      turnos: const <Turno>[],
+      cuotas: const <CuotaMiembro>[],
+      modalidad: ModalidadSan.porNumeros,
+      pagoVia: n.pagoVia,
+      asignaNumeros: AsignaNumeros.organizadora,
+      valorNumero: n.cuota,
+      topeNumeros: n.topeNumeros,
+      numerosPorFecha: n.numerosPorFecha,
+      participaciones: <Participacion>[Participacion(n.organiza, 0)],
+      calendario: n.calendario,
+      primerPago: n.primerPago,
+    );
+
+/// El mismo san ya con la gente asignada y las fechas repartidas por [repartirCobros]
+/// (la misma clave da siempre el mismo reparto). Quien tiene 0 números no entra.
+San repartirFechasDe(San base, List<Participacion> gente) => San(
+      id: base.id,
+      nombre: base.nombre,
+      rol: base.rol,
+      cuota: base.cuota,
+      frecuencia: base.frecuencia,
+      numeros: base.numeros,
+      ganancia: base.ganancia,
+      entrega: base.entrega,
+      fechaCuota: base.fechaCuota,
+      proximo: base.proximo,
+      tuNumero: base.tuNumero,
+      administradora: base.administradora,
+      turnos: base.turnos,
+      cuotas: base.cuotas,
+      gracia: base.gracia,
+      orden: base.orden,
+      ordenFecha: base.ordenFecha,
+      ordenPor: base.ordenPor,
+      clave: base.clave,
+      modalidad: base.modalidad,
+      pagoVia: base.pagoVia,
+      asignaNumeros: base.asignaNumeros,
+      valorNumero: base.valorNumero,
+      topeNumeros: base.topeNumeros,
+      numerosPorFecha: base.numerosPorFecha,
+      participaciones: <Participacion>[
+        for (final Participacion p in gente)
+          if (p.numeros > 0) p,
+      ],
+      calendario: base.calendario,
+      primerPago: base.primerPago,
+      cuandoRifa: base.cuandoRifa,
+      diasAntesRifa: base.diasAntesRifa,
+    );
+
+/// La invitación de un san en formación (para «Invitar» desde /asignar).
+SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
+      nombre: s.nombre,
+      cuota: s.valorNumero,
+      participantes: s.numeros ~/ s.numerosPorFecha,
+      calendario: s.calendario!,
+      primerPago: s.primerPago!,
+      organiza: s.organizadora,
+      orden: s.orden,
+      gracia: s.gracia,
+      dentro: dentro,
+      codigo: s.clave == null ? 'K7M2-QX9P' : s.clave!,
+      modalidad: ModalidadSan.porNumeros,
+      pagoVia: s.pagoVia,
+      topeNumeros: s.topeNumeros,
+      numerosPorFecha: s.numerosPorFecha,
+      numerosOcupados: ocupados,
+      asignaNumeros: AsignaNumeros.organizadora,
+    );
 
 /// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir
 /// el dinero. Las tres entregas que ya hubo salen de [rifarEntrega] (ver `EstadoApp.rifasDe`).

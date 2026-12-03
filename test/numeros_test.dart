@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
+import 'package:misan/pantallas/invitar.dart' show contactosMuestra;
 
 /// Reparto de cobros y plan de pagos de los sanes «por números».
 /// Las cuentas tienen que cuadrar siempre.
@@ -480,5 +481,80 @@ void main() {
     final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
     expect(cobranPorLaOrganizadora(san, plan), <Miembro>[Gente.junior]);
     expect(pasaPorLaOrganizadora(san, plan, cobran), 54000);
+  });
+
+  // ---------- 0.8: sugerencias para cuadrar el cupo ----------
+
+  List<String> formas(int quedan, int tope) => <String>[
+        for (final List<(int, int)> f in sugerenciasCupo(quedan, tope)) textoSugerencia(f),
+      ];
+
+  test('sugerenciasCupo: quedan 13, tope 5', () {
+    expect(formas(13, 5), <String>['2 de 5 y 1 de 3', '1 de 5 y 2 de 4', '1 de 4 y 3 de 3']);
+  });
+
+  test('sugerenciasCupo: quedan 20, tope 5', () {
+    expect(formas(20, 5), <String>['4 personas de 5', '5 personas de 4', '10 personas de 2']);
+  });
+
+  test('sugerenciasCupo: quedan 1 y quedan 0', () {
+    expect(formas(1, 5), <String>['1 persona de 1']);
+    expect(sugerenciasCupo(0, 5), isEmpty);
+  });
+
+  test('sugerenciasCupo: nunca más de 3, sin repetir, y todas suman lo que queda', () {
+    for (int tope = 1; tope <= 8; tope++) {
+      for (int quedan = 1; quedan <= 60; quedan++) {
+        final List<List<(int, int)>> todas = sugerenciasCupo(quedan, tope);
+        expect(todas.length, inInclusiveRange(1, 3), reason: '$quedan/$tope');
+        expect(todas.map(textoSugerencia).toSet().length, todas.length, reason: '$quedan/$tope');
+        for (final List<(int, int)> f in todas) {
+          expect(f.fold(0, (int a, (int, int) g) => a + g.$1 * g.$2), quedan,
+              reason: '$quedan/$tope');
+          for (final (int, int) g in f) {
+            expect(g.$2, lessThanOrEqualTo(tope), reason: '$quedan/$tope');
+            expect(g.$2, greaterThanOrEqualTo(1), reason: '$quedan/$tope');
+          }
+        }
+      }
+    }
+  });
+
+  test('resumenFilas', () {
+    expect(resumenFilas(87, 10, 10), '8 llenas · a la 9.ª le faltan 3 · 1 vacía');
+    expect(resumenFilas(100, 10, 10), 'Las 10 llenas');
+    expect(resumenFilas(0, 10, 10), 'Las 10 vacías');
+    expect(resumenFilas(10, 10, 10), '1 llena · 9 vacías');
+    expect(resumenFilas(5, 10, 10), 'a la 1.ª le faltan 5 · 9 vacías');
+  });
+
+  test('la cooperativa: 87 de 100 entre 18 personas, tres con 4 y tope 5', () {
+    expect(cooperativa.asignaNumeros, AsignaNumeros.organizadora);
+    expect(cooperativa.numeros, 100);
+    expect(cooperativa.numerosPorFecha, 10);
+    expect(cooperativa.topeNumeros, 5);
+    expect(cooperativa.valorNumero, 1000);
+    expect(cooperativa.participaciones.length, 18);
+    expect(cooperativa.totalNumeros, 87);
+    expect(cooperativa.numeros - cooperativa.totalNumeros, 13);
+    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 4).length, 3);
+    expect(cooperativa.participaciones.every((Participacion p) => p.numeros <= 5), isTrue);
+    expect(cooperativa.numerosDe(Gente.yokasta), 5);
+    // Quedan al menos 3 contactos fuera, para llenar el cupo en la demostración.
+    final int fuera = contactosMuestra
+        .where((Miembro m) => cooperativa.numerosDe(m) == 0 &&
+            !cooperativa.participaciones.any((Participacion p) => p.miembro == m))
+        .length;
+    expect(fuera, greaterThanOrEqualTo(3));
+  });
+
+  test('los sanes que ya existían siguen igual y los de «igual» no cambian', () {
+    expect(contabilidad.asignaNumeros, AsignaNumeros.organizadora);
+    expect(contabilidad.totalNumeros, 100);
+    expect(contabilidad.nFechas, 10);
+    expect(sanAlmacen.asignaNumeros, AsignaNumeros.cadaQuien);
+    expect(sanAlmacen.quedan, 37);
+    expect(sanCooperativa.apartados, 5);
+    expect(sanCooperativa.quedan, 13);
   });
 }

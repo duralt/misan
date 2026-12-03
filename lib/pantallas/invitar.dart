@@ -15,7 +15,7 @@ import '../widgets/registro.dart';
 import 'orden.dart';
 
 /// Contactos de muestra de «Elegir de mis contactos»: tres ya tienen MiSan y cinco no.
-const List<Miembro> _contactos = <Miembro>[
+const List<Miembro> contactosMuestra = <Miembro>[
   Gente.pedro,
   Gente.wanda,
   Gente.junior,
@@ -700,7 +700,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
               margen: EdgeInsets.zero,
               borde: true,
               hijos: <Widget>[
-                for (final Miembro m in _contactos)
+                for (final Miembro m in contactosMuestra)
                   MergeSemantics(
                     child: Fila(
                       inicio: AvatarPersona(m),
@@ -734,7 +734,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
                   ? null
                   : () {
                       final List<Miembro> lista =
-                          _contactos.where(_elegidos.contains).toList();
+                          contactosMuestra.where(_elegidos.contains).toList();
                       widget.alInvitar(lista);
                       setState(() => _enviados = lista);
                     },

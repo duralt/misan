@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'datos.dart';
 import 'pantallas/apariencia.dart';
+import 'pantallas/asignar.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
@@ -204,6 +205,12 @@ class MisanApp extends StatelessWidget {
         {
           final Object? args = settings.arguments;
           pantalla = PantallaInvitar(san: args is SanNuevo ? args : null);
+        }
+        break;
+      case '/asignar':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaAsignar(san: args is San ? args : cooperativa);
         }
         break;
       case '/invitacion':

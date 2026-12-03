@@ -22,17 +22,21 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
   bool _pidio = false;
 
   /// Solo «por números»: cuántos números lleva y cómo quiere cobrar.
-  int _numeros = 4;
+  late int _numeros = _apartados ? _san.apartados : 4;
   PagoVia _cobraVia = PagoVia.directo;
 
   SanNuevo get _san => widget.san;
+
+  /// La organizadora ya le apartó sus números: no escoge, solo acepta o pide otra cantidad.
+  bool get _apartados =>
+      _san.porNumeros && _san.asignaNumeros == AsignaNumeros.organizadora && _san.apartados > 0;
 
   int get _maximo {
     final int m = _san.topeNumeros < _san.quedan ? _san.topeNumeros : _san.quedan;
     return m < 1 ? 1 : m;
   }
 
-  int get _numerosOk => _numeros.clamp(1, _maximo);
+  int get _numerosOk => _apartados ? _san.apartados : _numeros.clamp(1, _maximo);
 
   String get _etiquetaNumeros => _numerosOk == 1 ? '1 número' : '$_numerosOk números';
 
@@ -81,38 +85,67 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
     avisar(context, 'Le avisamos a $quien');
   }
 
-  /// «¿Cuántos números vas a llevar?» y «¿Cómo quieres cobrar?».
-  List<Widget> _bloqueNumeros(ThemeData t) {
-    final ColorScheme c = t.colorScheme;
+  /// «Yokasta R. te apartó 5 números»: la organizadora ya decidió cuántos lleva quien recibe la invitación.
+  List<Widget> _bloqueApartados(ThemeData t) {
     final SanNuevo san = _san;
+    final int n = san.apartados;
     return <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('¿Cuántos números vas a llevar?', style: t.textTheme.titleMedium),
-        ),
-      ),
-      Grupo(
-        hijos: <Widget>[
-          Fila(
-            titulo: 'Números',
-            fin: PasoContador(
-              valor: _numerosOk,
-              minimo: 1,
-              maximo: _maximo,
-              alCambiar: (int v) => setState(() => _numeros = v),
-            ),
+          child: Text(
+            '${san.organiza.corto} te apartó $_etiquetaNumeros',
+            style: t.textTheme.titleMedium,
           ),
-        ],
+        ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-        child: Semantics(
-          liveRegion: true,
-          child: Text(san.lineaNumeros(_numerosOk), style: t.textTheme.bodyLarge),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(
+          'Pagas ${rd(n * san.cuota)} cada fecha · cobras ${rd(n * san.cobroPorNumero)} una vez',
+          style: t.textTheme.bodyLarge,
         ),
       ),
+    ];
+  }
+
+  /// «¿Cuántos números vas a llevar?» y «¿Cómo quieres cobrar?».
+  List<Widget> _bloqueNumeros(ThemeData t) {
+    final ColorScheme c = t.colorScheme;
+    final SanNuevo san = _san;
+    return <Widget>[
+      if (_apartados)
+        ..._bloqueApartados(t)
+      else ...<Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+          child: Semantics(
+            header: true,
+            child: Text('¿Cuántos números vas a llevar?', style: t.textTheme.titleMedium),
+          ),
+        ),
+        Grupo(
+          hijos: <Widget>[
+            Fila(
+              titulo: 'Números',
+              fin: PasoContador(
+                valor: _numerosOk,
+                minimo: 1,
+                maximo: _maximo,
+                alCambiar: (int v) => setState(() => _numeros = v),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(san.lineaNumeros(_numerosOk), style: t.textTheme.bodyLarge),
+          ),
+        ),
+      ],
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
@@ -232,6 +265,15 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: TextButton(onPressed: _no, child: const Text('No, gracias')),
           ),
+          if (_apartados)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: TextButton(
+                onPressed: () =>
+                    avisar(context, 'Le avisamos a ${org.corto} que quieres otra cantidad.'),
+                child: const Text('Pedir otra cantidad'),
+              ),
+            ),
           if (estado.sesion)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
@@ -278,7 +320,9 @@ class PantallaInvitacion extends StatelessWidget {
     final bool aprueba = cod.startsWith('APRO');
     final SanNuevo san = cod == 'R9T4ALMC'
         ? sanAlmacen
-        : (aprueba ? sanPrimasConAprobacion : sanPrimas);
+        : (cod == 'COOP' || cod == 'COOP2026'
+            ? sanCooperativa
+            : (aprueba ? sanPrimasConAprobacion : sanPrimas));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Invitación'),

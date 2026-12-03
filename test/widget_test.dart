@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/numeros.dart';
 import 'package:misan/pantallas/pagar.dart';
 import 'package:misan/widgets/monto.dart';
 import 'package:misan/widgets/selector_secciones.dart';
@@ -418,6 +419,8 @@ void main() {
     '/san/contabilidad/mes',
     '/san/contabilidad/miembros',
     '/u/R9T4ALMC',
+    '/asignar',
+    '/u/coop',
   ];
   const Map<String, Size> tamanos = <String, Size>{
     '390x844': Size(390, 844),
@@ -1020,6 +1023,263 @@ void main() {
     await abrir(tester, '/cuotas');
     expect(find.bySemanticsLabel(RegExp(r'faltan \d+')), findsOneWidget);
     h.dispose();
+    await cerrar(tester);
+  });
+
+  // ---------- 0.8: la organizadora asigna los números ----------
+
+  /// El «+» o el «−» de una persona en /asignar.
+  IconButton botonAsignar(WidgetTester tester, String tooltip) => tester.widget<IconButton>(
+      find.byWidgetPredicate((Widget w) => w is IconButton && w.tooltip == tooltip));
+
+  Future<void> tocarAsignar(WidgetTester tester, String tooltip, [int veces = 1]) async {
+    for (int i = 0; i < veces; i++) {
+      final Finder f =
+          find.byWidgetPredicate((Widget w) => w is IconButton && w.tooltip == tooltip);
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pump();
+    }
+  }
+
+  bool repartirEncendido(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Repartir fechas')).onPressed !=
+      null;
+
+  testWidgets('/asignar con la cooperativa: quedan 13 de 100 y cada «+» lo refresca',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 3000));
+    await abrir(tester, '/asignar');
+    expect(find.text('Asignar números'), findsOneWidget);
+    expect(find.text('San de la cooperativa · RD\$1,000 el número · cupo 100 · tope 5 por persona'),
+        findsOneWidget);
+    expect(find.text('Quedan 13 de 100'), findsOneWidget);
+    expect(find.text('Van 87 · 18 personas'), findsOneWidget);
+    expect(find.text('Cada fila es una fecha de RD\$100,000.'), findsOneWidget);
+    expect(find.text('8 llenas · a la 9.ª le faltan 3 · 1 vacía'), findsOneWidget);
+    expect(find.text('Para completar los 13:'), findsOneWidget);
+    expect(find.text('· 2 de 5 y 1 de 3'), findsOneWidget);
+    expect(find.text('· 1 de 5 y 2 de 4'), findsOneWidget);
+    expect(find.text('· 1 de 4 y 3 de 3'), findsOneWidget);
+    expect(find.text('Faltan 13 números para llenar el cupo.'), findsOneWidget);
+    expect(repartirEncendido(tester), isFalse);
+    await tocarAsignar(tester, 'Agregar un número a Wanda Encarnación');
+    expect(find.text('Quedan 12 de 100'), findsOneWidget);
+    expect(find.text('Van 88 · 18 personas'), findsOneWidget);
+    expect(find.text('Para completar los 12:'), findsOneWidget);
+    expect(find.text('Faltan 12 números para llenar el cupo.'), findsOneWidget);
+    expect(repartirEncendido(tester), isFalse);
+    await tocarAsignar(tester, 'Quitar un número a Wanda Encarnación');
+    expect(find.text('Quedan 13 de 100'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/asignar: el «+» se apaga en el tope y cuando no quedan; el «−» en 0',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 3000));
+    await abrir(tester, '/asignar');
+    // Yokasta ya lleva 5 (el tope).
+    expect(botonAsignar(tester, 'Agregar un número a Yokasta Rodríguez').onPressed, isNull);
+    expect(botonAsignar(tester, 'Quitar un número a Yokasta Rodríguez').onPressed, isNotNull);
+    expect(find.text('5 números · tope'), findsWidgets);
+    // Wanda lleva 4: todavía puede.
+    expect(botonAsignar(tester, 'Agregar un número a Wanda Encarnación').onPressed, isNotNull);
+    expect(find.text('4 números · paga RD\$4,000 por fecha'), findsWidgets);
+    // Se llena el cupo: los tres con 4 suben a 5 (90) y entran dos con 5 (100).
+    for (final String quien in <String>[
+      'Wanda Encarnación',
+      'Mildred Peña',
+      'Eddy Núñez',
+    ]) {
+      await tocarAsignar(tester, 'Agregar un número a $quien');
+    }
+    expect(find.text('Quedan 10 de 100'), findsOneWidget);
+    for (final String quien in <String>['Luis Rodríguez', 'Darío Santana']) {
+      await tester.ensureVisible(find.text('Agregar persona'));
+      await tester.tap(find.text('Agregar persona'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(quien));
+      await tester.pumpAndSettle();
+      expect(find.text('Sin números todavía'), findsOneWidget);
+      expect(botonAsignar(tester, 'Quitar un número a $quien').onPressed, isNull);
+      await tocarAsignar(tester, 'Agregar un número a $quien', 5);
+    }
+    expect(find.text('Quedan 0 de 100'), findsOneWidget);
+    expect(find.text('Cupo lleno: 100 de 100.'), findsOneWidget);
+    expect(find.text('Las 10 llenas'), findsOneWidget);
+    expect(find.textContaining('Para completar'), findsNothing);
+    expect(find.textContaining('para llenar el cupo'), findsNothing);
+    expect(repartirEncendido(tester), isTrue);
+    // Con el cupo lleno, nadie más puede subir: una persona nueva queda en 0 con el «+» apagado.
+    await tester.ensureVisible(find.text('Agregar persona'));
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Altagracia Rodríguez'));
+    await tester.pumpAndSettle();
+    expect(botonAsignar(tester, 'Agregar un número a Altagracia Rodríguez').onPressed, isNull);
+    expect(botonAsignar(tester, 'Agregar un número a Ana Lucía Féliz').onPressed, isNull);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/asignar con el cupo lleno: «Repartir fechas» abre el calendario',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 3000));
+    await abrir(tester, '/asignar');
+    for (final String quien in <String>['Wanda Encarnación', 'Mildred Peña', 'Eddy Núñez']) {
+      await tocarAsignar(tester, 'Agregar un número a $quien');
+    }
+    for (final String quien in <String>['Luis Rodríguez', 'Darío Santana']) {
+      await tester.ensureVisible(find.text('Agregar persona'));
+      await tester.tap(find.text('Agregar persona'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(quien));
+      await tester.pumpAndSettle();
+      await tocarAsignar(tester, 'Agregar un número a $quien', 5);
+    }
+    // Una persona con 0 números no entra.
+    await tester.ensureVisible(find.text('Agregar persona'));
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Altagracia Rodríguez'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Repartir fechas'));
+    await tester.tap(find.text('Repartir fechas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PantallaSanNumeros), findsOneWidget);
+    expect(find.text('San de la cooperativa'), findsWidgets);
+    expect(find.text('Listo: MiSan repartió las 10 fechas.'), findsOneWidget);
+    expect(find.text('Invitar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  test('la cooperativa repartida: cada fecha suma porFecha × valor × fechas', () {
+    final List<Participacion> gente = <Participacion>[
+      for (final Participacion p in cooperativa.participaciones)
+        Participacion(p.miembro, p.numeros == 4 ? 5 : p.numeros),
+      const Participacion(Gente.luis, 5),
+      const Participacion(Gente.dario, 5),
+      const Participacion(Gente.altagracia, 0),
+    ];
+    final San armado = repartirFechasDe(cooperativa, gente);
+    expect(armado.errorDeNumeros, isNull);
+    expect(armado.nFechas, 10);
+    expect(armado.participaciones.length, 20);
+    expect(armado.cobros.length, 10);
+    for (final List<Cobro> fecha in armado.cobros) {
+      final int numeros = fecha.fold(0, (int a, Cobro c) => a + c.numeros);
+      expect(numeros * armado.valorNumero * armado.nFechas,
+          armado.numerosPorFecha * armado.valorNumero * armado.nFechas);
+      expect(numeros * armado.valorNumero * armado.nFechas, 100000);
+    }
+    expect(armado.asignaNumeros, AsignaNumeros.organizadora);
+  });
+
+  testWidgets('/nuevo: «Por números» con «La organizadora» lleva a /asignar',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/nuevo');
+    await tester.tap(find.text('Por números'));
+    await tester.pump();
+    expect(find.text('¿Quién decide cuántos números lleva cada quien?'), findsOneWidget);
+    expect(find.text('La organizadora'), findsOneWidget);
+    expect(find.text('Tú asignas los números de cada persona y MiSan te ayuda a cuadrar.'),
+        findsOneWidget);
+    expect(find.text('Cada quien al entrar'), findsOneWidget);
+    expect(find.text('Cada invitado escoge cuántos lleva, hasta el tope.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear san'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asignar números'), findsOneWidget);
+    expect(find.text('Quedan 100 de 100'), findsOneWidget);
+    expect(find.text('Van 0 · 0 personas'), findsOneWidget);
+    expect(find.text('Agregar persona'), findsOneWidget);
+    expect(find.text('Sin números todavía'), findsOneWidget);
+    expect(repartirEncendido(tester), isFalse);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/nuevo: «Cada quien al entrar» sigue a /invitar', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/nuevo');
+    await tester.tap(find.text('Por números'));
+    await tester.pump();
+    await tester.tap(find.text('Cada quien al entrar'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear san'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asignar números'), findsNothing);
+    expect(find.textContaining('San de la cuadra'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/u/coop: Yokasta R. te apartó 5 números, sin contador', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/u/coop');
+    expect(find.textContaining('te invitó a formar parte de «San de la cooperativa»'),
+        findsOneWidget);
+    expect(find.text('Yokasta R. te apartó 5 números'), findsOneWidget);
+    expect(find.text('Pagas RD\$5,000 cada fecha · cobras RD\$50,000 una vez'), findsOneWidget);
+    expect(find.text('¿Cuántos números vas a llevar?'), findsNothing);
+    expect(find.text('Números'), findsNothing);
+    expect(find.text('¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.text('Sí, entro con 5 números'), findsOneWidget);
+    expect(find.text('No, gracias'), findsOneWidget);
+    await tester.ensureVisible(find.text('Pedir otra cantidad'));
+    await tester.tap(find.text('Pedir otra cantidad'));
+    await tester.pump();
+    expect(find.text('Le avisamos a Yokasta R. que quieres otra cantidad.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await cerrar(tester);
+  });
+
+  testWidgets('/u/R9T4ALMC no cambia: sigue escogiendo y no hay «Pedir otra cantidad»',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/u/R9T4ALMC');
+    expect(find.text('¿Cuántos números vas a llevar?'), findsOneWidget);
+    expect(find.text('Pedir otra cantidad'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('la cuadrícula de /asignar es un solo nodo: «87 de 100 números asignados»',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 3000));
+    final SemanticsHandle h = tester.ensureSemantics();
+    await abrir(tester, '/asignar');
+    final Finder nodo = find.bySemanticsLabel('87 de 100 números asignados');
+    expect(nodo, findsOneWidget);
+    int hijos = 0;
+    tester.getSemantics(nodo).visitChildren((SemanticsNode _) {
+      hijos++;
+      return true;
+    });
+    expect(hijos, 0);
+    h.dispose();
+    await cerrar(tester);
+  });
+
+  testWidgets('Miembros del san repartido dice que los números los asignó la organizadora',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/san/contabilidad/miembros');
+    expect(find.text('Los números los asignó la organizadora.'), findsOneWidget);
     await cerrar(tester);
   });
 }

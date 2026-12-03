@@ -125,6 +125,19 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 - **Contabilidad › Este mes:** «Lo tuyo» (recibes, le pasas, le pagas), calculado con `planDePagos`, y la línea «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
 - **Recordatorios automáticos:** el nombre de la fila de Perfil y de la pantalla; «MiSan Plus · RD$199 al mes por san»; recordar a mano es gratis.
 
+## Asignar números (0.8)
+
+Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
+
+- **Quién decide (en `/nuevo`, con «Por números»):** debajo del cupo, «¿Quién decide cuántos números lleva cada quien?» con dos opciones de selección única, como «¿Cómo es este san?»: «La organizadora» (por defecto) y «Cada quien al entrar». Con la primera, «Crear san» abre `/asignar`; con la segunda, `/invitar`, como antes. En el modelo es `AsignaNumeros` (`San.asignaNumeros`; los sanes por números que ya existían son de la organizadora).
+- **Asignar números (`/asignar`):** AppBar «Asignar números» y una línea de resumen («San de la cooperativa · RD$1,000 el número · cupo 100 · tope 5 por persona»). Sin argumentos abre el «San de la cooperativa» (en formación, no sale en Inicio, Sanes ni Pagos); con un `San` abre ese.
+- **Cuadre:** «Quedan 13 de 100», el número en Plex tabular grande, y debajo «Van 87 · 18 personas». La cuadrícula son `fechas` filas × `porFecha` cuadritos de radio 4 (lado hasta 22): lleno con relleno `primario`, vacío solo con borde `contorno`; se llena en orden de lectura. Toda la cuadrícula es un solo nodo de accesibilidad («87 de 100 números asignados»). Debajo, en `tintaSuave`: «Cada fila es una fecha de RD$100,000.» y `resumenFilas` («8 llenas · a la 9.ª le faltan 3 · 1 vacía»).
+- **Ayuda para cuadrar:** «Para completar los 13:» y hasta tres líneas con «·» (`sugerenciasCupo`: «2 de 5 y 1 de 3», «1 de 5 y 2 de 4», «1 de 4 y 3 de 3»). Es texto, no botones. Con el cupo lleno: el ícono de listo y «Cupo lleno: 100 de 100.»
+- **Gente:** una fila por persona, con avatar, nombre (y «Tú»), «{n} números · paga RD$ por fecha» («Sin números todavía» en 0; «· tope» al llegar al tope) y − n + con toque de 48. El «−» se apaga en 0; el «+» se apaga en el tope y cuando no quedan. Nadie puede pasarse del cupo. «Agregar persona» (borde) abre la hoja «Mis contactos» con quienes todavía no están; entran con 0 números.
+- **Barra inferior:** con números por asignar, «Faltan 13 números para llenar el cupo.» y «Repartir fechas» apagado. Con el cupo lleno el botón se enciende: quien tiene 0 no entra, las fechas se reparten con `repartirCobros` (misma clave, mismo reparto) y se abre el calendario del san con «Listo: MiSan repartió las 10 fechas.» y la acción «Invitar».
+- **Invitación con números apartados (`/u/coop`):** donde iría «¿Cuántos números vas a llevar?» va «Yokasta R. te apartó 5 números» y «Pagas RD$5,000 cada fecha · cobras RD$50,000 una vez». Lo demás igual, y bajo «No, gracias» un botón de texto, «Pedir otra cantidad».
+- **Calendario reutilizable:** `PantallaSanNumeros` recibe un `San` (por defecto, Contabilidad). En Miembros, si los asignó la organizadora, la nota «Los números los asignó la organizadora.»
+
 ## Plataformas
 
 Android (APK) y web instalable en iPhone. Material 3 en ambas. En la web, la semántica de accesibilidad se activa al iniciar para que VoiceOver lea la app; por eso los avisos con acción se cierran solos explícitamente (`persist: false`).
