@@ -2,7 +2,7 @@
 
 MiSan es una app para organizar sanes dominicanos: cuotas, turnos y recordatorios. Por ahora es una maqueta con datos de prueba.
 
-**Probarla:** https://USUARIO.github.io/misan/
+**Probarla:** https://duralt.github.io/misan/
 
 ## Instalarla en el teléfono
 
