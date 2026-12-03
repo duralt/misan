@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import 'cargando.dart';
+import 'grupo.dart';
+
+const EdgeInsets _margenPorDefecto = EdgeInsets.fromLTRB(16, 16, 16, 0);
+
+/// Resumen de un san «por números» en la pestaña Sanes y en Inicio: etiqueta «Por números ·
+/// administras» y quién cobra la próxima fecha.
+class ResumenSanNumeros extends StatelessWidget {
+  const ResumenSanNumeros({super.key, this.margen = _margenPorDefecto});
+
+  final EdgeInsets margen;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = contabilidad;
+    final DateTime f = san.fechasCobro[san.proximaFecha];
+    final String quienes = <String>[
+      for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
+    ].join(' y ');
+    return Grupo(
+      margen: margen,
+      hijos: <Widget>[
+        Fila(
+          titulo: san.nombre,
+          fin: Text(
+            'Por números · administras',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          ),
+          flecha: true,
+          alTocar: () => abrirConEspera(context, '/san/contabilidad',
+              mensaje: 'Armando quién le paga a quién…',
+              duracion: const Duration(milliseconds: 900),
+              soloLaPrimeraVez: true),
+        ),
+        SeparadorGrupo(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · cobran $quienes',
+                textAlign: TextAlign.start,
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Resumen del san que se rifa en cada entrega: cuántos faltan por cobrar y cuándo es la
+/// próxima rifa.
+class ResumenSanBarrio extends StatelessWidget {
+  const ResumenSanBarrio({super.key, this.margen = _margenPorDefecto});
+
+  final EdgeInsets margen;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = barrio;
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final DateTime? f = estado.proximaEntrega(san);
+        final int faltan = estado.bolsaDe(san).length;
+        return Grupo(
+          margen: margen,
+          hijos: <Widget>[
+            Fila(
+              titulo: san.nombre,
+              fin: Text(
+                'Se rifa · administras',
+                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+              ),
+              flecha: true,
+              alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+            ),
+            SeparadorGrupo(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    f == null
+                        ? 'Ya cobraron todos'
+                        : 'Faltan $faltan por cobrar · próxima entrega ${fechaCorta(f)}',
+                    textAlign: TextAlign.start,
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

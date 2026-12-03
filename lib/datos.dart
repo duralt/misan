@@ -894,6 +894,32 @@ List<List<Cobro>> repartirCobros({
   return bins;
 }
 
+/// Cómo está un pago de Yokasta.
+enum EstadoPagoYo { porPagar, enviado, confirmado, propiaCuentaPagada, propiaLaRecoges }
+
+/// Un pago de Yokasta en un san: cuándo, cuánto, a quién y cómo va.
+class PagoDeYokasta {
+  const PagoDeYokasta({
+    required this.san,
+    required this.fecha,
+    required this.monto,
+    required this.para,
+    required this.estado,
+    this.pagoEl,
+  });
+
+  final San san;
+  final DateTime fecha;
+  final int monto;
+
+  /// A quién se le paga (vacío en una cuota propia).
+  final String para;
+  final EstadoPagoYo estado;
+
+  /// Día en que se pagó, para los ya confirmados («25 nov»).
+  final String? pagoEl;
+}
+
 /// Quién le paga a quién en una fecha. Todos pagan su cuota; quien cobra se queda la suya.
 /// Directo: los pagadores (de mayor a menor cuota) llenan lo que le falta a cada cobrador.
 /// Quien cobra por la organizadora recibe solo de ella: sus pagadores le pagan a ella.
@@ -1983,6 +2009,104 @@ class EstadoApp extends ChangeNotifier {
             todosVia: PagoVia.directo))
           if (t.de == Gente.yokasta) t,
       ];
+
+  /// Lo que Yokasta paga en cada san, por fecha: la misma lista alimenta Inicio («Te toca») y
+  /// Pagos («Tus pagos»), para que nunca se contradigan.
+  List<PagoDeYokasta> pagosDeYokasta() {
+    final List<PagoDeYokasta> r = <PagoDeYokasta>[
+      PagoDeYokasta(
+        san: familiar,
+        fecha: fechaDe(familiar.fechaCuota),
+        monto: familiar.cuota,
+        para: familiar.turnoProximo.miembro.corto,
+        estado: switch (_pagoFamiliar) {
+          PagoFamiliar.pendiente => EstadoPagoYo.porPagar,
+          PagoFamiliar.enviado => EstadoPagoYo.enviado,
+          PagoFamiliar.confirmado => EstadoPagoYo.confirmado,
+        },
+      ),
+    ];
+    final DateTime? entrega = proximaEntrega(barrio);
+    if (entrega != null) {
+      r.add(PagoDeYokasta(
+        san: barrio,
+        fecha: entrega,
+        monto: barrio.cuotaDe(Gente.yokasta),
+        para: '',
+        estado: EstadoPagoYo.propiaLaRecoges,
+      ));
+    }
+    r.add(PagoDeYokasta(
+      san: oficina,
+      fecha: fechaDe(oficina.fechaCuota),
+      monto: oficina.cuota,
+      para: '',
+      estado: EstadoPagoYo.propiaCuentaPagada,
+    ));
+    final List<Transferencia> deConta = pagosDeLaSesion(contabilidad);
+    if (deConta.isNotEmpty) {
+      r.add(PagoDeYokasta(
+        san: contabilidad,
+        fecha: contabilidad.fechasCobro[contabilidad.proximaFecha],
+        monto: deConta.fold(0, (int a, Transferencia x) => a + x.monto),
+        para: deConta.length == 1
+            ? deConta.first.para.corto
+            : deConta.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a '),
+        estado: EstadoPagoYo.porPagar,
+      ));
+    }
+    r.sort((PagoDeYokasta a, PagoDeYokasta b) => a.fecha.compareTo(b.fecha));
+    return r;
+  }
+
+  /// Los pagos de otros sanes que Yokasta ya hizo y se confirmaron, del más nuevo al más viejo
+  /// (sin contar las cuotas propias).
+  List<PagoDeYokasta> pagosHechosDeYokasta() {
+    final List<PagoDeYokasta> r = <PagoDeYokasta>[
+      PagoDeYokasta(
+        san: oficina,
+        fecha: fechaDe('30 nov'),
+        monto: oficina.cuota,
+        para: Gente.wanda.corto,
+        estado: EstadoPagoYo.confirmado,
+        pagoEl: '25 nov',
+      ),
+      PagoDeYokasta(
+        san: familiar,
+        fecha: fechaDe('28 nov'),
+        monto: familiar.cuota,
+        para: Gente.rafael.corto,
+        estado: EstadoPagoYo.confirmado,
+        pagoEl: '27 nov',
+      ),
+      PagoDeYokasta(
+        san: familiar,
+        fecha: fechaDe('21 nov'),
+        monto: familiar.cuota,
+        para: Gente.altagracia.corto,
+        estado: EstadoPagoYo.confirmado,
+        pagoEl: '20 nov',
+      ),
+    ];
+    // Contabilidad, primera fecha (27 nov): a quién le tocó pagar según el plan de ese día.
+    final List<Transferencia> primera = <Transferencia>[
+      for (final Transferencia t in planDePagos(
+          san: contabilidad, cobranEsaFecha: contabilidad.cobros[0], todosVia: PagoVia.directo))
+        if (t.de == Gente.yokasta) t,
+    ];
+    if (primera.isNotEmpty) {
+      r.add(PagoDeYokasta(
+        san: contabilidad,
+        fecha: contabilidad.fechasCobro[0],
+        monto: primera.fold(0, (int a, Transferencia x) => a + x.monto),
+        para: primera.map((Transferencia x) => x.para.corto).join(' y '),
+        estado: EstadoPagoYo.confirmado,
+        pagoEl: '27 nov',
+      ));
+    }
+    r.sort((PagoDeYokasta a, PagoDeYokasta b) => b.fecha.compareTo(a.fecha));
+    return r;
+  }
 
   /// Si otros pueden invitarte por tu número (y saber que ya tienes cuenta).
   bool get invitablePorNumero => _invitablePorNumero;

@@ -6,14 +6,25 @@ import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/marca.dart';
+import '../widgets/resumen_san.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
 
-class PantallaInicio extends StatelessWidget {
+class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key, required this.alPerfil});
 
   /// Abre la pestaña Perfil.
   final VoidCallback alPerfil;
+
+  @override
+  State<PantallaInicio> createState() => _EstadoPantallaInicio();
+}
+
+class _EstadoPantallaInicio extends State<PantallaInicio> {
+  /// «Ver N más» abre las tareas de organizar que no caben en las 3 primeras.
+  bool _verMas = false;
+
+  static const int _maximoTareas = 3;
 
   Widget _acciones(BuildContext context) {
     return Row(
@@ -74,38 +85,100 @@ class PantallaInicio extends StatelessWidget {
     );
   }
 
+  /// «Te toca»: solo lo de Yokasta (pagar y recibir), por fecha. Sale de la misma lista que Pagos.
   List<Widget> _teToca(BuildContext context) {
-    final List<Widget> filas = <Widget>[];
+    final List<(DateTime, Widget)> filas = <(DateTime, Widget)>[];
+    for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
+      if (p.san.id == 'familiar') {
+        switch (p.estado) {
+          case EstadoPagoYo.porPagar:
+            filas.add((
+              p.fecha,
+              Fila(
+                inicio: const CuadritoIcono(IconoMiSan.cuota),
+                titulo: 'Pagar tu cuota de ${rd(p.monto)}',
+                subtitulo:
+                    '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
+                flecha: true,
+                alTocar: () => Navigator.of(context).pushNamed('/pagar'),
+              ),
+            ));
+            break;
+          case EstadoPagoYo.enviado:
+            filas.add((
+              p.fecha,
+              Fila(
+                inicio: const CuadritoIcono(IconoMiSan.candado),
+                titulo: 'Esperando que ${p.para} confirme tu pago',
+                subtitulo: 'San familiar · cuota del ${fechaCorta(p.fecha)}',
+                fin: TextButton(
+                  onPressed: estado.simularConfirmacionFamiliar,
+                  child: const Text('Simular confirmación'),
+                ),
+              ),
+            ));
+            break;
+          default:
+            break;
+        }
+      } else if (p.san.id == 'contabilidad') {
+        filas.add((
+          p.fecha,
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.cuota),
+            titulo: 'Pagar tu cuota de ${rd(p.monto)}',
+            subtitulo: '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
+          ),
+        ));
+      }
+    }
+    // San de la oficina: lo que Yokasta recibe en su turno.
+    final int porConfirmar = estado.porConfirmarOficina;
+    final String sub = porConfirmar > 0
+        ? 'San de la oficina · confirma ${porConfirmar == 1 ? '1 pago que te enviaron' : '$porConfirmar pagos que te enviaron'}'
+        : 'San de la oficina · ${rd(estado.confirmadosOficina * oficina.cuota)} confirmados';
+    filas.add((
+      fechaDe(oficina.fechaCuota),
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.cuenta),
+        titulo: 'Recibes ${rd(oficina.entrega)} el ${fechaConDia(oficina.fechaCuota)}',
+        subtitulo: sub,
+        flecha: true,
+        alTocar: () => porConfirmar > 0
+            ? Navigator.of(context).pushNamed('/validar')
+            : Navigator.of(context).pushNamed('/san'),
+      ),
+    ));
+    filas.sort(((DateTime, Widget) a, (DateTime, Widget) b) => a.$1.compareTo(b.$1));
+    if (filas.isEmpty) {
+      return <Widget>[
+        const Fila(
+          inicio: CuadritoIcono(IconoMiSan.verificado),
+          titulo: 'Nada pendiente por ahora',
+        ),
+      ];
+    }
+    return <Widget>[for (final (DateTime, Widget) f in filas) f.$2];
+  }
+
+  /// «Para organizar»: lo que le toca hacer a Yokasta como organizadora, por fecha; lo que no
+  /// tiene fecha va al final.
+  List<Widget> _tareasDeOrganizar(BuildContext context) {
+    final List<(DateTime?, Widget)> tareas = <(DateTime?, Widget)>[];
     final DateTime? entrega = estado.proximaEntrega(barrio);
     if (entrega != null && estado.listoParaRifar(barrio)) {
-      filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: 'Rifar la entrega del ${fechaCorta(entrega)}',
-        subtitulo:
-            '${barrio.nombre} · ${barrio.participaciones.length - estado.faltanPorPagar(barrio)} de ${barrio.participaciones.length} pagaron',
-        flecha: true,
-        alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
-      ));
-    }
-    final int porConfirmar = estado.porConfirmarOficina;
-    if (porConfirmar > 0) {
-      filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.comprobante),
-        titulo: porConfirmar == 1
-            ? 'Confirmar 1 pago que te enviaron'
-            : 'Confirmar $porConfirmar pagos que te enviaron',
-        subtitulo: 'San de la oficina · cuota del 15 dic',
-        flecha: true,
-        alTocar: () => Navigator.of(context).pushNamed('/validar'),
-      ));
-    }
-    if (estado.cambio == EstadoCambio.pendiente) {
-      filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.cambio),
-        titulo: 'Aprobar un cambio de turno',
-        subtitulo: 'San de la oficina · Franklin T. y Yudelka B.',
-        flecha: true,
-        alTocar: () => mostrarCambio(context),
+      final int n = barrio.participaciones.length;
+      tareas.add((
+        entrega,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.sorteo),
+          titulo: 'Rifar la entrega del ${fechaCorta(entrega)}',
+          subtitulo: '${barrio.nombre} · ${n - estado.faltanPorPagar(barrio)} de $n confirmados',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+        ),
       ));
     }
     final List<CuotaMiembro> cuotas = estado.cuotasOficina;
@@ -118,62 +191,50 @@ class PantallaInicio extends StatelessWidget {
           : (atrasados.length == 1
               ? 'San de la oficina · ${atrasados.first.miembro.corto} tiene una atrasada'
               : 'San de la oficina · ${atrasados.length} tienen cuotas atrasadas');
-      filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-        titulo: deben == 1 ? 'Cobrar 1 cuota del 15 dic' : 'Cobrar $deben cuotas del 15 dic',
-        subtitulo: nota,
-        flecha: true,
-        alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
-      ));
-    }
-    final String quien = familiar.turnoProximo.miembro.corto;
-    switch (estado.pagoFamiliar) {
-      case PagoFamiliar.pendiente:
-        filas.add(Fila(
-          inicio: const CuadritoIcono(IconoMiSan.cuota),
-          titulo: 'Pagar tu cuota de ${rd(familiar.cuota)}',
-          subtitulo: 'San familiar · a $quien · vence el ${fechaConDia(familiar.fechaCuota)}',
+      tareas.add((
+        fechaDe(oficina.fechaCuota),
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+          titulo: deben == 1 ? 'Cobrar 1 cuota del 15 dic' : 'Cobrar $deben cuotas del 15 dic',
+          subtitulo: nota,
           flecha: true,
-          alTocar: () => Navigator.of(context).pushNamed('/pagar'),
-        ));
-        break;
-      case PagoFamiliar.enviado:
-        filas.add(Fila(
-          inicio: const CuadritoIcono(IconoMiSan.candado),
-          titulo: 'Esperando que $quien confirme tu pago',
-          subtitulo: 'San familiar · cuota del ${fechaConDia(familiar.fechaCuota)}',
-          fin: TextButton(
-            onPressed: estado.simularConfirmacionFamiliar,
-            child: const Text('Simular confirmación'),
-          ),
-        ));
-        break;
-      case PagoFamiliar.confirmado:
-        break;
+          alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
+        ),
+      ));
     }
-    // San de Contabilidad (por números): lo que le toca pagar en la próxima fecha.
-    final List<Transferencia> pagos = estado.pagosDeLaSesion(contabilidad);
-    if (pagos.isNotEmpty) {
-      final DateTime f = contabilidad.fechasCobro[contabilidad.proximaFecha];
-      final String cuota = rd(pagos.fold(0, (int a, Transferencia x) => a + x.monto));
-      final String a = pagos.length == 1
-          ? 'a ${pagos.first.para.corto}'
-          : 'a ${pagos.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a ')}';
-      filas.add(Fila(
-        inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: 'Pagar tu cuota de $cuota',
-        subtitulo: '${contabilidad.nombre} · $a · vence ${fechaCorta(f)}',
+    if (estado.cambio == EstadoCambio.pendiente) {
+      tareas.add((
+        null,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.cambio),
+          titulo: 'Aprobar un cambio de turno',
+          subtitulo: 'San de la oficina · Franklin T. y Yudelka B.',
+          flecha: true,
+          alTocar: () => mostrarCambio(context),
+        ),
+      ));
+    }
+    // Con fecha, de la más próxima a la más lejana; sin fecha, al final (el orden se mantiene).
+    final List<(DateTime?, Widget)> ordenadas = <(DateTime?, Widget)>[
+      ...tareas.where(((DateTime?, Widget) t) => t.$1 != null).toList()
+        ..sort(((DateTime?, Widget) a, (DateTime?, Widget) b) => a.$1!.compareTo(b.$1!)),
+      ...tareas.where(((DateTime?, Widget) t) => t.$1 == null),
+    ];
+    return <Widget>[for (final (DateTime?, Widget) t in ordenadas) t.$2];
+  }
+
+  /// Las tres primeras tareas, o todas si ya se abrió «Ver N más».
+  List<Widget> _paraOrganizar(BuildContext context, List<Widget> filas) {
+    if (filas.length <= _maximoTareas || _verMas) return filas;
+    final int resto = filas.length - _maximoTareas;
+    return <Widget>[
+      ...filas.take(_maximoTareas),
+      Fila(
+        titulo: 'Ver $resto más',
         flecha: true,
-        alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
-      ));
-    }
-    if (filas.isEmpty) {
-      filas.add(const Fila(
-        inicio: CuadritoIcono(IconoMiSan.verificado),
-        titulo: 'Estás al día en todos tus sanes',
-      ));
-    }
-    return filas;
+        alTocar: () => setState(() => _verMas = true),
+      ),
+    ];
   }
 
   Widget _tarjetaSan(BuildContext context, San san, List<String> lineas) {
@@ -265,10 +326,18 @@ class PantallaInicio extends StatelessWidget {
                   cuotaFamiliar,
                 ];
                 final PagoFamiliar pago = estado.pagoFamiliar;
+                final List<Widget> tareas = _tareasDeOrganizar(context);
+                final List<Widget> organizar = _paraOrganizar(context, tareas);
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: <Widget>[
                     Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
+                    if (organizar.isNotEmpty)
+                      Grupo(
+                        titulo: 'Para organizar (${tareas.length})',
+                        sangria: 72,
+                        hijos: organizar,
+                      ),
                     Grupo(
                       titulo: 'Tus sanes',
                       hijos: <Widget>[_tarjetaSan(context, oficina, lineasOficina)],
@@ -277,6 +346,8 @@ class PantallaInicio extends StatelessWidget {
                       margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       hijos: <Widget>[_tarjetaSan(context, familiar, lineasFamiliar)],
                     ),
+                    const ResumenSanNumeros(margen: EdgeInsets.fromLTRB(16, 12, 16, 0)),
+                    const ResumenSanBarrio(margen: EdgeInsets.fromLTRB(16, 12, 16, 0)),
                     Grupo(
                       titulo: 'Actividad',
                       sangria: 72,

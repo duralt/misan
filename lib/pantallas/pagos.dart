@@ -14,11 +14,14 @@ Widget filaPago({
   required int monto,
   String? subtitulo,
   EstadoCuota? estadoCuota,
+  VoidCallback? alTocar,
 }) {
   final Widget cifra = MontoRD(monto, tam: 17);
   return Fila(
     titulo: titulo,
     subtitulo: subtitulo,
+    alTocar: alTocar,
+    flecha: alTocar != null,
     fin: estadoCuota == null
         ? cifra
         : Column(
@@ -63,6 +66,134 @@ List<Widget> filasCuotasFamiliar({required bool conSan}) {
 class PantallaPagos extends StatelessWidget {
   const PantallaPagos({super.key});
 
+  /// «Te van a pagar»: lo que Yokasta recibe o recoge, por fecha.
+  List<Widget> _teVanAPagar(BuildContext context) {
+    final List<(DateTime, Widget)> filas = <(DateTime, Widget)>[];
+    // San del barrio: la entrega que sigue y cuánto se ha recogido.
+    final DateTime? entrega = estado.proximaEntrega(barrio);
+    if (entrega != null) {
+      final int faltan = estado.faltanPorPagar(barrio);
+      final int n = barrio.participaciones.length;
+      final String detalle = faltan == 0
+          ? 'Recogiste ${rd(barrio.entrega)} de $n · falta rifarla'
+          : '${rd((n - faltan) * barrio.cuota)} de ${rd(barrio.entrega)} · faltan $faltan por pagar';
+      filas.add((
+        entrega,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.sorteo),
+          titulo: 'Entrega del ${fechaCorta(entrega)} · ${barrio.nombre}',
+          subtitulo: detalle,
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+        ),
+      ));
+    }
+    // San de la oficina: la cuota que Yokasta recibe en su turno.
+    final int pc = estado.porConfirmarOficina;
+    final int confirmado = estado.confirmadosOficina * oficina.cuota;
+    final int total = oficina.numeros * oficina.cuota;
+    filas.add((
+      fechaDe(oficina.fechaCuota),
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.comprobante),
+        titulo: 'Cuota del ${oficina.fechaCuota} · ${oficina.nombre}',
+        subtitulo:
+            '${rd(confirmado)} confirmados de ${rd(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/validar'),
+      ),
+    ));
+    // San de Contabilidad: lo que pasa por Yokasta en la próxima fecha, sacado del plan.
+    final List<Transferencia> recibe = estado.transferenciasQueRecibe(contabilidad);
+    if (recibe.isNotEmpty) {
+      final DateTime f = contabilidad.fechasCobro[contabilidad.proximaFecha];
+      final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
+      final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
+      final List<Miembro> pasa = cobranPorLaOrganizadora(
+        contabilidad,
+        planDePagos(san: contabilidad, cobranEsaFecha: contabilidad.cobros[contabilidad.proximaFecha]),
+      );
+      final String detalle = pasa.isEmpty
+          ? 'Te pagan ${rd(suma)} de ${personas.length} personas'
+          : 'Te pasan ${rd(suma)} de ${personas.length} personas; se los pasas a ${pasa.map((Miembro m) => m.corto).join(' y ')}';
+      filas.add((
+        f,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.cuenta),
+          titulo: 'Cobro del ${fechaCorta(f)} · ${contabilidad.nombre}',
+          subtitulo: pasa.isEmpty ? detalle : '$detalle.',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/san/contabilidad/mes'),
+        ),
+      ));
+    }
+    filas.sort(((DateTime, Widget) a, (DateTime, Widget) b) => a.$1.compareTo(b.$1));
+    return <Widget>[for (final (DateTime, Widget) f in filas) f.$2];
+  }
+
+  /// «Tus pagos»: lo que viene, por fecha.
+  List<Widget> _tusPagos(BuildContext context) {
+    final List<Widget> filas = <Widget>[];
+    for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
+      final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
+      final String titulo = '${p.san.nombre} · cuota del $cuando';
+      switch (p.san.id) {
+        case 'familiar':
+          final String quien = p.para;
+          switch (p.estado) {
+            case EstadoPagoYo.enviado:
+              filas.add(filaPago(
+                  titulo: titulo, monto: p.monto, subtitulo: 'Enviada, falta que $quien confirme'));
+              break;
+            case EstadoPagoYo.confirmado:
+              filas.add(filaPago(titulo: titulo, monto: p.monto, subtitulo: 'Confirmada hoy'));
+              break;
+            default:
+              filas.add(filaPago(
+                titulo: titulo,
+                monto: p.monto,
+                estadoCuota: EstadoCuota.pendiente,
+                alTocar: () => Navigator.of(context).pushNamed('/pagar'),
+              ));
+          }
+          break;
+        case 'contabilidad':
+          filas.add(filaPago(
+            titulo: titulo,
+            monto: p.monto,
+            subtitulo: 'Para ${p.para} · vence ${fechaCorta(p.fecha)}',
+            estadoCuota: EstadoCuota.pendiente,
+            alTocar: () =>
+                Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
+          ));
+          break;
+        default:
+          filas.add(filaPago(
+            titulo: titulo,
+            monto: p.monto,
+            subtitulo: p.estado == EstadoPagoYo.propiaLaRecoges
+                ? 'Tu propia cuota · la recoges tú'
+                : 'Tu propia cuota · cuenta como pagada',
+          ));
+      }
+    }
+    return filas;
+  }
+
+  /// «Ya pagaste»: los pagos confirmados más recientes.
+  List<Widget> _yaPagaste() {
+    return <Widget>[
+      for (final PagoDeYokasta p in estado.pagosHechosDeYokasta())
+        filaPago(
+          titulo: '${p.san.nombre} · cuota del ${fechaCorta(p.fecha).substring(4)}',
+          monto: p.monto,
+          subtitulo: p.san.id == 'contabilidad'
+              ? 'A ${p.para} · pagaste el ${p.pagoEl}'
+              : 'Pagaste el ${p.pagoEl}',
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -74,46 +205,16 @@ class PantallaPagos extends StatelessWidget {
             child: ListenableBuilder(
               listenable: estado,
               builder: (BuildContext context, Widget? _) {
-                final List<Widget> fam = filasCuotasFamiliar(conSan: true);
-                final int pc = estado.porConfirmarOficina;
-                final int confirmado = estado.confirmadosOficina * oficina.cuota;
-                final int total = oficina.numeros * oficina.cuota;
-                final String detalle =
-                    '${rd(confirmado)} confirmados de ${rd(total)}${pc > 0 ? ' · $pc por confirmar' : ''}';
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: <Widget>[
                     Grupo(
                       titulo: 'Te van a pagar',
                       sangria: 72,
-                      hijos: <Widget>[
-                        Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.comprobante),
-                          titulo: 'Cuota del 15 dic · San de la oficina',
-                          subtitulo: detalle,
-                          flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/validar'),
-                        ),
-                      ],
+                      hijos: _teVanAPagar(context),
                     ),
-                    Grupo(
-                      titulo: 'Tus cuotas',
-                      hijos: <Widget>[
-                        fam[0],
-                        filaPago(
-                          titulo: 'San de la oficina · cuota del 15 dic',
-                          monto: 2000,
-                          subtitulo: 'Tu propia cuota · cuenta como pagada',
-                        ),
-                        filaPago(
-                          titulo: 'San de la oficina · cuota del 30 nov',
-                          monto: 2000,
-                          subtitulo: 'Pagaste el 25 nov',
-                        ),
-                        fam[1],
-                        fam[2],
-                      ],
-                    ),
+                    Grupo(titulo: 'Tus pagos', hijos: _tusPagos(context)),
+                    Grupo(titulo: 'Ya pagaste', hijos: _yaPagaste()),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Text(
