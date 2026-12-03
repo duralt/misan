@@ -58,4 +58,23 @@ void main() {
     final List<String> b = <String>['Rosa', 'Pedro', 'Luis', 'Ana'];
     expect(ordenPorSorteo(a, 'K7M2-QX9P'), ordenPorSorteo(b, 'K7M2-QX9P'));
   });
+
+  test('El reparto de cobros CONTA-2026 es el mismo en la VM y en Chrome', () {
+    final List<List<String>> r = <List<String>>[
+      for (final List<Cobro> f in contabilidad.cobros)
+        <String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}'],
+    ];
+    expect(r, <List<String>>[
+    <String>['Lisbeth Ortiz:5', 'Franklin Tavárez:5'],
+    <String>['Junior Matos:6', 'Ana Lucía Féliz:4'],
+    <String>['Eddy Núñez:4', 'Wilkin Sosa:4', 'Anderson Vólquez:2'],
+    <String>['Marisol Cabrera:3', 'Johan Tejeda:3', 'Domingo Báez:3', 'Wanda Encarnación:1'],
+    <String>['Massiel Ureña:5', 'Yudelka Batista:5'],
+    <String>['Rafael Rodríguez:5', 'Mildred Peña:5'],
+    <String>['Yaneris Polanco:2', 'Ramón Peña:2', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Kelvin Mejía:1', 'Altagracia Rodríguez:1'],
+    <String>['Nena Rodríguez:6', 'Yokasta Rodríguez:4'],
+    <String>['Carolina Mejía:4', 'Katherine Ventura:3', 'Darío Santana:3'],
+    <String>['Rosaura Guzmán:6', 'Pedro Almonte:4'],
+    ]);
+  });
 }

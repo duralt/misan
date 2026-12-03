@@ -42,18 +42,52 @@ class PantallaSanes extends StatelessWidget {
     );
   }
 
+  /// El san «por números»: etiqueta «Por números · administras» y quién cobra la próxima fecha.
+  Widget _grupoNumeros(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = contabilidad;
+    final DateTime f = san.fechasCobro[san.proximaFecha];
+    final String quienes = <String>[
+      for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
+    ].join(' y ');
+    return Grupo(
+      hijos: <Widget>[
+        Fila(
+          titulo: san.nombre,
+          fin: Text(
+            'Por números · administras',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          ),
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/san/contabilidad'),
+        ),
+        SeparadorGrupo(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Text(
+              '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · cobran $quienes',
+              style: t.textTheme.bodyMedium,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          const BandaPestana(titulo: 'Sanes', subtitulo: '2 sanes · administras 1'),
+          const BandaPestana(titulo: 'Sanes', subtitulo: '3 sanes · administras 2'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
                 _grupoSan(context, oficina),
                 _grupoSan(context, familiar),
+                _grupoNumeros(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Wrap(

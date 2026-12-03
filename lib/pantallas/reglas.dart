@@ -67,6 +67,23 @@ class _HojaReglas extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 4),
+            Semantics(
+              header: true,
+              child: Text('Sanes por números', style: t.textTheme.titleMedium),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'En un san por números, cada quien lleva los números que quiera y cada número tiene un valor fijo. '
+              'Con 4 números de RD\$1,000 durante 10 meses, pagas RD\$4,000 cada fecha y cobras RD\$40,000.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'En una misma fecha pueden cobrar varias personas hasta completar lo que se recogió: por ejemplo, '
+              'RD\$100,000 entre tres personas, 40,000 + 40,000 + 20,000. MiSan arma solo quién le paga a quién.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Entendido'),

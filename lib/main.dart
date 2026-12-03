@@ -14,6 +14,7 @@ import 'pantallas/invitacion.dart';
 import 'pantallas/invitar.dart';
 import 'pantallas/miembro.dart';
 import 'pantallas/notificaciones.dart';
+import 'pantallas/numeros.dart';
 import 'pantallas/nuevo.dart';
 import 'pantallas/orden.dart';
 import 'pantallas/pagar.dart';
@@ -109,10 +110,25 @@ class MisanApp extends StatelessWidget {
         pantalla = const PantallaRecordatorios();
         break;
       case '/validar':
-        pantalla = const PantallaValidar();
+        {
+          final Object? args = settings.arguments;
+          pantalla = args is San ? PantallaValidar(san: args) : const PantallaValidar();
+        }
         break;
       case '/pagar':
-        pantalla = const PantallaPagar();
+        {
+          final Object? args = settings.arguments;
+          pantalla = args is San ? PantallaPagar(san: args) : const PantallaPagar();
+        }
+        break;
+      case '/san/contabilidad':
+        pantalla = const PantallaSanNumeros();
+        break;
+      case '/san/contabilidad/mes':
+        pantalla = const PantallaSanNumeros(pestana: 1);
+        break;
+      case '/san/contabilidad/miembros':
+        pantalla = const PantallaSanNumeros(pestana: 2);
         break;
       case '/cuenta':
         pantalla = const PantallaCuenta();

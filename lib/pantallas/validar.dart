@@ -270,6 +270,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.san.porNumeros) return _ValidarNumeros(san: widget.san);
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     return Scaffold(
@@ -327,6 +328,114 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Confirmar pagos en un san por números: cada quien ve solo los que le llegan a él.
+class _ValidarNumeros extends StatefulWidget {
+  const _ValidarNumeros({required this.san});
+
+  final San san;
+
+  @override
+  State<_ValidarNumeros> createState() => _EstadoValidarNumeros();
+}
+
+class _EstadoValidarNumeros extends State<_ValidarNumeros> {
+  final Set<Miembro> _confirmados = <Miembro>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = widget.san;
+    final bool puede = estado.puedeConfirmar(san);
+    final List<Transferencia> mias = estado.transferenciasQueRecibe(san);
+    final DateTime fecha = san.fechasCobro[san.proximaFecha];
+    final String quienes = <String>[
+      for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
+    ].join(' y ');
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Confirmar pagos'),
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => volver(context, '/inicio'),
+              ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              '${san.nombre} · ${fechaCorta(fecha)}',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+          if (!puede)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const IconoMS(IconoMiSan.candado, tam: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Solo $quienes puede confirmar estos pagos, porque es quien los recibe.',
+                      style: t.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                'Estos son los pagos que te llegan a ti. Revisa en tu banco que cada transferencia llegó.',
+                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+              ),
+            ),
+            Grupo(
+              hijos: <Widget>[
+                for (final Transferencia x in mias)
+                  Fila(
+                    inicio: AvatarPersona(x.de),
+                    titulo: x.de.nombre,
+                    subtitulo: rd(x.monto),
+                    fin: _confirmados.contains(x.de)
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
+                              const SizedBox(width: 6),
+                              Text('Confirmado', style: t.textTheme.bodyMedium),
+                            ],
+                          )
+                        : FilledButton(
+                            onPressed: () {
+                              setState(() => _confirmados.add(x.de));
+                              avisar(context, 'Confirmaste el pago de ${x.de.corto}.');
+                            },
+                            child: const Text('Me llegó'),
+                          ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

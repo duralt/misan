@@ -140,6 +140,22 @@ class PantallaInicio extends StatelessWidget {
       case PagoFamiliar.confirmado:
         break;
     }
+    // San de Contabilidad (por números): lo que le toca pagar en la próxima fecha.
+    final List<Transferencia> pagos = estado.pagosDeLaSesion(contabilidad);
+    if (pagos.isNotEmpty) {
+      final DateTime f = contabilidad.fechasCobro[contabilidad.proximaFecha];
+      final String cuota = rd(pagos.fold(0, (int a, Transferencia x) => a + x.monto));
+      final String a = pagos.length == 1
+          ? 'a ${pagos.first.para.corto}'
+          : 'a ${pagos.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a ')}';
+      filas.add(Fila(
+        inicio: const CuadritoIcono(IconoMiSan.comprobante),
+        titulo: 'Pagar tu cuota de $cuota',
+        subtitulo: '${contabilidad.nombre} · $a · vence ${fechaCorta(f)}',
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
+      ));
+    }
     if (filas.isEmpty) {
       filas.add(const Fila(
         inicio: CuadritoIcono(IconoMiSan.verificado),

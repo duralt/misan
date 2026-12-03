@@ -39,7 +39,9 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     // Un código que empieza con «APRO» es de un san donde quien organiza aprueba a cada persona.
-    final SanNuevo san = _limpio.startsWith('APRO') ? sanPrimasConAprobacion : sanPrimas;
+    final SanNuevo san = _limpio == 'R9T4ALMC'
+        ? sanAlmacen
+        : (_limpio.startsWith('APRO') ? sanPrimasConAprobacion : sanPrimas);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Unirme con un código'),

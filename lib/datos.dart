@@ -15,6 +15,12 @@ enum PagoFamiliar { pendiente, enviado, confirmado }
 
 enum TipoDocumento { cedula, pasaporte }
 
+/// Cómo se reparten los turnos: una cuota igual para todos, o por números.
+enum ModalidadSan { igual, porNumeros }
+
+/// A quién se le paga: directo a quien cobra o a la organizadora, que recoge y reparte.
+enum PagoVia { directo, organizadora }
+
 enum EstadoCambio { pendiente, aprobado, rechazado }
 
 const List<String> _diasSemana = <String>['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -233,6 +239,11 @@ class SanNuevo {
     this.gracia = 2,
     this.dentro = 1,
     this.codigo = 'K7M2-QX9P',
+    this.modalidad = ModalidadSan.igual,
+    this.pagoVia = PagoVia.directo,
+    this.topeNumeros = 1,
+    this.numerosPorFecha = 1,
+    this.numerosOcupados = 0,
   });
 
   final String nombre;
@@ -250,6 +261,44 @@ class SanNuevo {
   /// Cuántos ya están dentro (contando a quien organiza).
   final int dentro;
   final String codigo;
+
+  /// En «por números», [cuota] es el valor del número y [participantes] es la cantidad de fechas.
+  final ModalidadSan modalidad;
+  final PagoVia pagoVia;
+  final int topeNumeros;
+  final int numerosPorFecha;
+
+  /// Números ya tomados (solo «por números»).
+  final int numerosOcupados;
+
+  bool get porNumeros => modalidad == ModalidadSan.porNumeros;
+
+  /// Cupo total de números: fechas × números que cobran en cada fecha.
+  int get cupo => participantes * numerosPorFecha;
+
+  int get quedan => cupo - numerosOcupados;
+
+  /// Lo que cobra cada número: valor × fechas (en «igual», es la entrega).
+  int get cobroPorNumero => cuota * participantes;
+
+  /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
+  String lineaNumeros(int n) =>
+      'Pagas ${rd(cuota * n)} $_cadaCorto · cobras ${rd(cobroPorNumero * n)} en tu fecha';
+
+  String get _cadaCorto {
+    switch (calendario.frecuencia) {
+      case Frecuencia.quincenal:
+        return 'cada ${calendario.descripcion}';
+      case Frecuencia.semanal:
+        return 'cada ${nombreDiaSemana(calendario.dias.first)}';
+      case Frecuencia.mensual:
+        return 'cada ${calendario.dias.first}';
+    }
+  }
+
+  /// «Al entrar te comprometes a pagar RD$4,000 cada 27 durante 10 meses.»
+  String compromisoCon(int n) =>
+      'Al entrar te comprometes a pagar ${rd(cuota * n)} $_cadaCorto durante $duracion.';
 
   int get entrega => cuota * participantes;
 
@@ -372,6 +421,22 @@ final SanNuevo sanEquipo = SanNuevo(
   primerPago: DateTime(2027, 1, 15),
   organiza: Gente.yokasta,
   dentro: 2,
+);
+
+/// San «por números» al que te invita Altagracia R. (quedan 37 de 100 números).
+final SanNuevo sanAlmacen = SanNuevo(
+  nombre: 'San del almacén',
+  cuota: 1000,
+  participantes: 10,
+  calendario: const Calendario(Frecuencia.mensual, <int>[27]),
+  primerPago: DateTime(2026, 12, 27),
+  organiza: Gente.altagracia,
+  dentro: 14,
+  codigo: 'R9T4-ALMC',
+  modalidad: ModalidadSan.porNumeros,
+  topeNumeros: 6,
+  numerosPorFecha: 10,
+  numerosOcupados: 63,
 );
 
 /// 20000 -> «20,000».
@@ -534,7 +599,18 @@ class San {
     required this.ordenFecha,
     required this.ordenPor,
     this.clave,
-  });
+    this.modalidad = ModalidadSan.igual,
+    this.pagoVia = PagoVia.directo,
+    int? valorNumero,
+    int? topeNumeros,
+    int? numerosPorFecha,
+    List<Participacion>? participaciones,
+    this.calendario,
+    this.primerPago,
+  })  : _valorNumero = valorNumero,
+        _topeNumeros = topeNumeros,
+        _numerosPorFecha = numerosPorFecha,
+        _participaciones = participaciones;
 
   final String id;
   final String nombre;
@@ -562,6 +638,93 @@ class San {
   /// Clave del sorteo en la app (solo si [orden] es sorteo).
   final String? clave;
 
+  // ---------- Modalidad «por números» ----------
+
+  final ModalidadSan modalidad;
+  final PagoVia pagoVia;
+  final int? _valorNumero;
+  final int? _topeNumeros;
+  final int? _numerosPorFecha;
+  final List<Participacion>? _participaciones;
+
+  /// Calendario y primer pago (solo «por números»; en «igual» salen de [turnos]).
+  final Calendario? calendario;
+  final DateTime? primerPago;
+
+  bool get porNumeros => modalidad == ModalidadSan.porNumeros;
+
+  /// En «igual» es la cuota.
+  int get valorNumero => _valorNumero ?? cuota;
+
+  /// En «igual» vale 1.
+  int get topeNumeros => _topeNumeros ?? 1;
+
+  /// En «igual» vale 1.
+  int get numerosPorFecha => _numerosPorFecha ?? 1;
+
+  /// En «igual», cada persona de los turnos vale 1.
+  List<Participacion> get participaciones =>
+      _participaciones ??
+      <Participacion>[for (final Turno t in turnos) Participacion(t.miembro, 1)];
+
+  /// Suma de los números de todos.
+  int get totalNumeros => participaciones.fold(0, (int a, Participacion p) => a + p.numeros);
+
+  /// Total de números ÷ números por fecha. Debe dar exacto ([errorDeNumeros]).
+  int get nFechas => totalNumeros ~/ numerosPorFecha;
+
+  /// Null si las cuentas cuadran; si no, el motivo.
+  String? get errorDeNumeros {
+    if (numerosPorFecha <= 0) return 'Los números por fecha deben ser más de cero.';
+    if (totalNumeros % numerosPorFecha != 0) {
+      return 'Los $totalNumeros números no se reparten en fechas exactas de $numerosPorFecha.';
+    }
+    return null;
+  }
+
+  /// Lo que cobra un número: valor × fechas.
+  int get cobroPorNumero => valorNumero * nFechas;
+
+  /// Lo que paga [m] en cada fecha: sus números × valor.
+  int cuotaDe(Miembro m) => numerosDe(m) * valorNumero;
+
+  /// Lo que cobra [m] en total: sus números × lo que cobra cada número.
+  int cobroDe(Miembro m) => numerosDe(m) * cobroPorNumero;
+
+  int numerosDe(Miembro m) {
+    for (final Participacion p in participaciones) {
+      if (p.miembro == m) return p.numeros;
+    }
+    return 0;
+  }
+
+  /// Cómo cobra [m]: lo suyo, o la forma por defecto del san.
+  PagoVia recibeViaDe(Miembro m) {
+    for (final Participacion p in participaciones) {
+      if (p.miembro == m) return p.recibeVia ?? pagoVia;
+    }
+    return pagoVia;
+  }
+
+  /// Quién organiza (quien administra): en «por números», quien tiene el rol de la sesión.
+  Miembro get organizadora => Gente.yokasta;
+
+  /// Las fechas de cobro (solo «por números»).
+  List<DateTime> get fechasCobro => fechasDePago(calendario!, primerPago!, nFechas);
+
+  /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
+  int get proximaFecha {
+    final List<DateTime> f = fechasCobro;
+    final DateTime hoy = DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+    for (int i = 0; i < f.length; i++) {
+      if (!f[i].isBefore(hoy)) return i;
+    }
+    return f.length - 1;
+  }
+
+  /// Quién cobra en cada fecha (solo «por números»): sale de [repartirCobros] con la clave.
+  List<List<Cobro>> get cobros => _cobrosDe(this);
+
   Turno get turnoProximo => turnos.firstWhere((Turno t) => t.numero == proximo);
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
 
@@ -584,6 +747,236 @@ class San {
     if (t.numero == proximo) return EstadoTurno.proximo;
     return EstadoTurno.futuro;
   }
+}
+
+/// Una persona y los números que lleva. [recibeVia] es nulo si usa la forma del san.
+class Participacion {
+  const Participacion(this.miembro, this.numeros, {this.recibeVia});
+  final Miembro miembro;
+  final int numeros;
+  final PagoVia? recibeVia;
+}
+
+/// Lo que cobra una persona en una fecha (en números).
+class Cobro {
+  const Cobro(this.miembro, this.numeros);
+  final Miembro miembro;
+  final int numeros;
+}
+
+/// Una transferencia: [de] le manda [monto] a [para].
+class Transferencia {
+  const Transferencia(this.de, this.para, this.monto);
+  final Miembro de;
+  final Miembro para;
+  final int monto;
+}
+
+final Map<String, List<List<Cobro>>> _cacheCobros = <String, List<List<Cobro>>>{};
+
+List<List<Cobro>> _cobrosDe(San san) {
+  final String llave = '${san.id}|${san.clave}|${san.totalNumeros}';
+  return _cacheCobros.putIfAbsent(
+    llave,
+    () => repartirCobros(
+      gente: san.participaciones,
+      fechas: san.nFechas,
+      porFecha: san.numerosPorFecha,
+      clave: san.clave ?? san.id,
+    ),
+  );
+}
+
+/// Reparte quién cobra en cada fecha. Misma clave, mismo resultado, en cualquier plataforma.
+///
+/// 1. Se ordenan por nombre y se barajan (Fisher–Yates con xorshift32 de la clave).
+/// 2. Se ordenan de forma estable por números, de mayor a menor.
+/// 3. Cada persona entra completa en la primera fecha con espacio.
+/// 4. Quien no cabe completo se divide entre las fechas con espacio, la de más espacio primero.
+/// 5. Se baraja el orden de las fechas con la misma semilla.
+List<List<Cobro>> repartirCobros({
+  required List<Participacion> gente,
+  required int fechas,
+  required int porFecha,
+  required String clave,
+}) {
+  final _Xorshift32 r = _Xorshift32(semillaDeClave(clave));
+  final List<Participacion> lista = List<Participacion>.of(gente)
+    ..sort((Participacion a, Participacion b) => a.miembro.nombre.compareTo(b.miembro.nombre));
+  for (int i = lista.length - 1; i > 0; i--) {
+    final int j = r.siguiente() % (i + 1);
+    final Participacion t = lista[i];
+    lista[i] = lista[j];
+    lista[j] = t;
+  }
+  // Orden estable por números: el índice desempata (el azar ya decidió entre iguales).
+  final List<int> idx = <int>[for (int i = 0; i < lista.length; i++) i]
+    ..sort((int a, int b) {
+      final int c = lista[b].numeros.compareTo(lista[a].numeros);
+      return c != 0 ? c : a.compareTo(b);
+    });
+  final List<List<Cobro>> bins = <List<Cobro>>[for (int i = 0; i < fechas; i++) <Cobro>[]];
+  final List<int> libre = List<int>.filled(fechas, porFecha);
+  for (final int i in idx) {
+    final Participacion p = lista[i];
+    int destino = -1;
+    for (int b = 0; b < fechas; b++) {
+      if (libre[b] >= p.numeros) {
+        destino = b;
+        break;
+      }
+    }
+    if (destino >= 0) {
+      bins[destino].add(Cobro(p.miembro, p.numeros));
+      libre[destino] -= p.numeros;
+      continue;
+    }
+    // No cabe completo en ninguna: cobra en partes.
+    int falta = p.numeros;
+    while (falta > 0) {
+      int mejor = -1;
+      for (int b = 0; b < fechas; b++) {
+        if (libre[b] > 0 && (mejor < 0 || libre[b] > libre[mejor])) mejor = b;
+      }
+      if (mejor < 0) break;
+      final int parte = falta < libre[mejor] ? falta : libre[mejor];
+      bins[mejor].add(Cobro(p.miembro, parte));
+      libre[mejor] -= parte;
+      falta -= parte;
+    }
+  }
+  for (int i = bins.length - 1; i > 0; i--) {
+    final int j = r.siguiente() % (i + 1);
+    final List<Cobro> t = bins[i];
+    bins[i] = bins[j];
+    bins[j] = t;
+  }
+  return bins;
+}
+
+/// Quién le paga a quién en una fecha. Todos pagan su cuota; quien cobra se queda la suya.
+/// Directo: los pagadores (de mayor a menor cuota) llenan lo que le falta a cada cobrador.
+/// Quien cobra por la organizadora recibe solo de ella: sus pagadores le pagan a ella.
+///
+/// [todosVia] fuerza la forma de pago de todos los cobradores (vista previa «a la organizadora»,
+/// o «directo» para saber qué le toca pagar a una persona); nulo usa la de cada quien.
+List<Transferencia> planDePagos({
+  required San san,
+  required List<Cobro> cobranEsaFecha,
+  PagoVia? todosVia,
+}) {
+  final Map<Miembro, int> neto = <Miembro, int>{};
+  for (final Participacion p in san.participaciones) {
+    neto[p.miembro] = -san.cuotaDe(p.miembro);
+  }
+  for (final Cobro c in cobranEsaFecha) {
+    neto[c.miembro] = (neto[c.miembro] ?? 0) + c.numeros * san.cobroPorNumero;
+  }
+  final List<MapEntry<Miembro, int>> pagan = neto.entries
+      .where((MapEntry<Miembro, int> e) => e.value < 0)
+      .map((MapEntry<Miembro, int> e) => MapEntry<Miembro, int>(e.key, -e.value))
+      .toList()
+    ..sort((MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
+      final int c = b.value.compareTo(a.value);
+      return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
+    });
+  final List<MapEntry<Miembro, int>> reciben = neto.entries
+      .where((MapEntry<Miembro, int> e) => e.value > 0)
+      .toList()
+    ..sort((MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
+      final int c = b.value.compareTo(a.value);
+      return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
+    });
+  final List<int> falta = <int>[for (final MapEntry<Miembro, int> e in reciben) e.value];
+
+  // Plan directo: reparto voraz.
+  final List<Transferencia> directo = <Transferencia>[];
+  int k = 0;
+  for (final MapEntry<Miembro, int> p in pagan) {
+    int resto = p.value;
+    while (resto > 0 && k < reciben.length) {
+      final int t = resto < falta[k] ? resto : falta[k];
+      directo.add(Transferencia(p.key, reciben[k].key, t));
+      resto -= t;
+      falta[k] -= t;
+      if (falta[k] == 0) k++;
+    }
+  }
+
+  // Quien cobra por la organizadora: sus pagos pasan por ella.
+  final Miembro org = san.organizadora;
+  final Set<Miembro> porOrg = <Miembro>{
+    for (final MapEntry<Miembro, int> e in reciben)
+      if (e.key != org && (todosVia ?? san.recibeViaDe(e.key)) == PagoVia.organizadora) e.key,
+  };
+  if (porOrg.isEmpty) return directo;
+  final List<Transferencia> sale = <Transferencia>[];
+  final Map<Miembro, int> haciaOrg = <Miembro, int>{};
+  final Map<Miembro, int> deOrg = <Miembro, int>{};
+  for (final Transferencia t in directo) {
+    if (!porOrg.contains(t.para)) {
+      sale.add(t);
+      continue;
+    }
+    // La parte de la propia organizadora va dentro de su transferencia final.
+    if (t.de != org) haciaOrg[t.de] = (haciaOrg[t.de] ?? 0) + t.monto;
+    deOrg[t.para] = (deOrg[t.para] ?? 0) + t.monto;
+  }
+  haciaOrg.forEach((Miembro de, int m) => sale.add(Transferencia(de, org, m)));
+  deOrg.forEach((Miembro para, int m) => sale.add(Transferencia(org, para, m)));
+  return sale;
+}
+
+/// Once personas inventadas que completan el San de Contabilidad (28 participantes).
+class GenteConta {
+  GenteConta._();
+
+  static const Miembro marisol = Miembro('Marisol Cabrera', 'Marisol C.', 'MC',
+      cuenta: CuentaCobro(
+          banco: 'Popular', tipo: 'Ahorro', numero: '4400000000',
+          titular: 'Marisol Cabrera', documento: '02134000005'));
+  static const Miembro eddy = Miembro('Eddy Núñez', 'Eddy N.', 'EN',
+      cuenta: CuentaCobro(
+          banco: 'Banreservas', tipo: 'Ahorro', numero: '4401234567',
+          titular: 'Eddy Núñez', documento: '02234811376'));
+  static const Miembro yaneris = Miembro('Yaneris Polanco', 'Yaneris P.', 'YP',
+      cuenta: CuentaCobro(
+          banco: 'BHD', tipo: 'Ahorro', numero: '4402469134',
+          titular: 'Yaneris Polanco', documento: '02335622748'));
+  static const Miembro wilkin = Miembro('Wilkin Sosa', 'Wilkin S.', 'WS',
+      cuenta: CuentaCobro(
+          banco: 'Scotiabank', tipo: 'Ahorro', numero: '4403703701',
+          titular: 'Wilkin Sosa', documento: '02436434118'));
+  static const Miembro rosaura = Miembro('Rosaura Guzmán', 'Rosaura G.', 'RG',
+      cuenta: CuentaCobro(
+          banco: 'APAP', tipo: 'Ahorro', numero: '4404938268',
+          titular: 'Rosaura Guzmán', documento: '02537245488'));
+  static const Miembro esmeralda = Miembro('Esmeralda Cruz', 'Esmeralda C.', 'EC',
+      cuenta: CuentaCobro(
+          banco: 'Santa Cruz', tipo: 'Ahorro', numero: '4406172835',
+          titular: 'Esmeralda Cruz', documento: '02638056859'));
+  static const Miembro anderson = Miembro('Anderson Vólquez', 'Anderson V.', 'AV',
+      cuenta: CuentaCobro(
+          banco: 'Popular', tipo: 'Corriente', numero: '4407407402',
+          titular: 'Anderson Vólquez', documento: '02738868229'));
+  static const Miembro katherine = Miembro('Katherine Ventura', 'Katherine V.', 'KV',
+      cuenta: CuentaCobro(
+          banco: 'Banreservas', tipo: 'Ahorro', numero: '4408641969',
+          titular: 'Katherine Ventura', documento: '02839679590'));
+  static const Miembro domingo = Miembro('Domingo Báez', 'Domingo B.', 'DB',
+      cuenta: CuentaCobro(
+          banco: 'BHD', tipo: 'Ahorro', numero: '4409876536',
+          titular: 'Domingo Báez', documento: '02940490960'));
+  static const Miembro lisbeth = Miembro('Lisbeth Ortiz', 'Lisbeth O.', 'LO',
+      cuenta: CuentaCobro(
+          banco: 'APAP', tipo: 'Ahorro', numero: '4411111103',
+          titular: 'Lisbeth Ortiz', documento: '02104130238'));
+  static const Miembro johan = Miembro('Johan Tejeda', 'Johan T.', 'JT',
+      cuenta: CuentaCobro(
+          banco: 'Popular', tipo: 'Ahorro', numero: '4412345670',
+          titular: 'Johan Tejeda', documento: '02114211374'));
+
+  static const List<Miembro> todos = <Miembro>[marisol, eddy, yaneris, wilkin, rosaura, esmeralda, anderson, katherine, domingo, lisbeth, johan];
 }
 
 class Gente {
@@ -741,7 +1134,73 @@ const San familiar = San(
   cuotas: <CuotaMiembro>[],
 );
 
-San sanPorId(String id) => id == 'familiar' ? familiar : oficina;
+/// Las 28 personas del San de Contabilidad y los números que lleva cada una (100 en total).
+/// Junior M. prefiere cobrar a través de la organizadora.
+const List<Participacion> _gentContabilidad = <Participacion>[
+  Participacion(Gente.ana, 4),
+  Participacion(Gente.ramon, 2),
+  Participacion(Gente.altagracia, 1),
+  Participacion(Gente.massiel, 5),
+  Participacion(Gente.pedro, 4),
+  Participacion(Gente.wanda, 1),
+  Participacion(Gente.junior, 6, recibeVia: PagoVia.organizadora),
+  Participacion(Gente.yudelka, 5),
+  Participacion(Gente.franklin, 5),
+  Participacion(Gente.yokasta, 4),
+  Participacion(Gente.dario, 3),
+  Participacion(Gente.rafael, 5),
+  Participacion(Gente.carolina, 4),
+  Participacion(Gente.luis, 2),
+  Participacion(Gente.mildred, 5),
+  Participacion(Gente.nena, 6),
+  Participacion(Gente.kelvin, 1),
+  Participacion(GenteConta.marisol, 3),
+  Participacion(GenteConta.eddy, 4),
+  Participacion(GenteConta.yaneris, 2),
+  Participacion(GenteConta.wilkin, 4),
+  Participacion(GenteConta.rosaura, 6),
+  Participacion(GenteConta.esmeralda, 2),
+  Participacion(GenteConta.anderson, 2),
+  Participacion(GenteConta.katherine, 3),
+  Participacion(GenteConta.domingo, 3),
+  Participacion(GenteConta.lisbeth, 5),
+  Participacion(GenteConta.johan, 3),
+];
+
+/// San de muestra «por números»: Yokasta lo organiza y lleva 4 números. Quién cobra en cada
+/// fecha sale de [repartirCobros] con la clave CONTA-2026; no se escribe a mano.
+final San contabilidad = San(
+  id: 'contabilidad',
+  nombre: 'San de Contabilidad',
+  rol: Rol.administras,
+  cuota: 1000,
+  frecuencia: 'mensual',
+  numeros: 100,
+  ganancia: 0,
+  entrega: 100000,
+  fechaCuota: '27 dic',
+  proximo: 2,
+  tuNumero: 0,
+  administradora: 'Yokasta R.',
+  gracia: 2,
+  orden: OrdenSan.sorteo,
+  ordenFecha: '2 nov',
+  ordenPor: 'Yokasta R.',
+  clave: 'CONTA-2026',
+  turnos: <Turno>[],
+  cuotas: <CuotaMiembro>[],
+  modalidad: ModalidadSan.porNumeros,
+  pagoVia: PagoVia.directo,
+  valorNumero: 1000,
+  topeNumeros: 6,
+  numerosPorFecha: 10,
+  participaciones: _gentContabilidad,
+  calendario: const Calendario(Frecuencia.mensual, <int>[27]),
+  primerPago: DateTime(2026, 11, 27),
+);
+
+San sanPorId(String id) =>
+    id == 'familiar' ? familiar : (id == 'contabilidad' ? contabilidad : oficina);
 
 const String _letrasClave = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -811,6 +1270,7 @@ class Aviso {
     required this.grupo,
     required this.texto,
     required this.hora,
+    required this.cuando,
     required this.ruta,
   });
 
@@ -821,6 +1281,9 @@ class Aviso {
 
   /// Hora si es de hoy; si no, el día («ayer», «mar 1 dic»).
   final String hora;
+
+  /// Fecha y hora reales: con ella se ordena cada grupo, de lo más reciente a lo más viejo.
+  final DateTime cuando;
   final String ruta;
 }
 
@@ -1118,7 +1581,27 @@ class EstadoApp extends ChangeNotifier {
 
   /// Solo quien recibe el turno de la quincena puede confirmar los pagos de ese san.
   /// La persona de la sesión es Yokasta.
-  bool puedeConfirmar(San san) => san.turnoProximo.miembro == Gente.yokasta;
+  bool puedeConfirmar(San san) {
+    if (san.porNumeros) return transferenciasQueRecibe(san).isNotEmpty;
+    return san.turnoProximo.miembro == Gente.yokasta;
+  }
+
+  /// Las transferencias de la próxima fecha que le llegan a la persona de la sesión.
+  List<Transferencia> transferenciasQueRecibe(San san) => <Transferencia>[
+        for (final Transferencia t in planDePagos(
+            san: san, cobranEsaFecha: san.cobros[san.proximaFecha]))
+          if (t.para == Gente.yokasta) t,
+      ];
+
+  /// Lo que le toca pagar a la persona de la sesión en la próxima fecha (vacío si ese día cobra).
+  /// Se calcula «directo»: la parte de la organizadora nunca pasa por ella misma.
+  List<Transferencia> pagosDeLaSesion(San san) => <Transferencia>[
+        for (final Transferencia t in planDePagos(
+            san: san,
+            cobranEsaFecha: san.cobros[san.proximaFecha],
+            todosVia: PagoVia.directo))
+          if (t.de == Gente.yokasta) t,
+      ];
 
   /// Si otros pueden invitarte por tu número (y saber que ya tienes cuenta).
   bool get invitablePorNumero => _invitablePorNumero;
@@ -1152,23 +1635,25 @@ class EstadoApp extends ChangeNotifier {
     final String quien = familiar.turnoProximo.miembro.corto;
     final bool wandaPorConfirmar = cuotasOficina.any((CuotaMiembro c) =>
         c.miembro == Gente.wanda && c.estado == EstadoCuota.porConfirmar);
-    return <Aviso>[
+    final List<Aviso> lista = <Aviso>[
       if (wandaPorConfirmar)
-        const Aviso(
+        Aviso(
           id: 'wanda-captura',
           tipo: TipoAviso.captura,
           grupo: GrupoAviso.hoy,
           texto: 'Wanda E. te envió la cuota del 15 dic. Falta que la confirmes.',
           hora: '9:40 a. m.',
+          cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/validar',
         )
       else
-        const Aviso(
+        Aviso(
           id: 'wanda-captura',
           tipo: TipoAviso.confirmado,
           grupo: GrupoAviso.hoy,
           texto: 'Confirmaste la cuota del 15 dic de Wanda E.',
           hora: '9:40 a. m.',
+          cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/cuotas',
         ),
       if (_pagoFamiliar == PagoFamiliar.enviado)
@@ -1178,6 +1663,7 @@ class EstadoApp extends ChangeNotifier {
           grupo: GrupoAviso.hoy,
           texto: 'Enviaste tu cuota a $quien · falta que confirme',
           hora: '10:02 a. m.',
+          cuando: DateTime(2026, 12, 3, 10, 2),
           ruta: '/pagos',
         ),
       if (_pagoFamiliar == PagoFamiliar.confirmado)
@@ -1187,6 +1673,7 @@ class EstadoApp extends ChangeNotifier {
           grupo: GrupoAviso.hoy,
           texto: '$quien confirmó tu cuota',
           hora: '10:20 a. m.',
+          cuando: DateTime(2026, 12, 3, 10, 20),
           ruta: '/pagos',
         ),
       Aviso(
@@ -1195,7 +1682,17 @@ class EstadoApp extends ChangeNotifier {
         grupo: GrupoAviso.semana,
         texto: 'Tu cuota de ${rd(familiar.cuota)} del San familiar vence el ${fechaConDia(familiar.fechaCuota)}',
         hora: fechaCorta(DateTime(2026, 12, 1)),
+          cuando: DateTime(2026, 12, 1, 9, 0),
         ruta: '/pagar',
+      ),
+      Aviso(
+        id: 'almacen-invitacion',
+        tipo: TipoAviso.invitacion,
+        grupo: GrupoAviso.hoy,
+        texto: '${sanAlmacen.organiza.corto} te invitó a «${sanAlmacen.nombre}»',
+        hora: '7:50 a. m.',
+        cuando: DateTime(2026, 12, 3, 7, 50),
+        ruta: '/u/R9T4ALMC',
       ),
       Aviso(
         id: 'primas-invitacion',
@@ -1203,49 +1700,61 @@ class EstadoApp extends ChangeNotifier {
         grupo: GrupoAviso.hoy,
         texto: '${sanPrimas.organiza.corto} te invitó a «${sanPrimas.nombre}»',
         hora: '8:15 a. m.',
+          cuando: DateTime(2026, 12, 3, 8, 15),
         ruta: '/invitacion',
       ),
-      const Aviso(
+      Aviso(
         id: 'primas-acepto',
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.semana,
         texto: 'Massiel U. aceptó entrar a San del equipo (2 de 8)',
         hora: 'mar 1 dic',
+          cuando: DateTime(2026, 12, 1, 12, 0),
         ruta: '/invitar',
       ),
-      const Aviso(
+      Aviso(
         id: 'primas-no-quiso',
         tipo: TipoAviso.cancelado,
         grupo: GrupoAviso.semana,
         texto: 'Pedro A. no quiso entrar a San del equipo',
         hora: 'lun 30 nov',
+          cuando: DateTime(2026, 11, 30, 12, 0),
         ruta: '/invitar',
       ),
-      const Aviso(
+      Aviso(
         id: 'cambio-turno',
         tipo: TipoAviso.cambio,
         grupo: GrupoAviso.semana,
         texto: 'Franklin T. pidió cambiar su turno con Yudelka B.',
         hora: 'ayer',
+          cuando: DateTime(2026, 12, 2, 17, 0),
         ruta: '/cambio',
       ),
-      const Aviso(
+      Aviso(
         id: 'turno-15dic',
         tipo: TipoAviso.turno,
         grupo: GrupoAviso.antes,
         texto: 'Te toca recibir el 15 dic: RD\$20,000 del San de la oficina',
         hora: 'sáb 28 nov',
+          cuando: DateTime(2026, 11, 28, 9, 0),
         ruta: '/san/oficina',
       ),
-      const Aviso(
+      Aviso(
         id: 'rafael-recibio',
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.antes,
         texto: 'Rafael R. recibió RD\$4,000 del San familiar',
         hora: 'sáb 28 nov',
+          cuando: DateTime(2026, 11, 28, 15, 0),
         ruta: '/familiar',
       ),
     ];
+    // Cada grupo va de lo más reciente a lo más viejo, por la fecha real del aviso.
+    lista.sort((Aviso a, Aviso b) {
+      final int g = a.grupo.index.compareTo(b.grupo.index);
+      return g != 0 ? g : b.cuando.compareTo(a.cuando);
+    });
+    return lista;
   }
 
   bool leido(Aviso a) => _leidos.contains(a.id);
@@ -1269,6 +1778,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Cuotas de [m] en [san], la más reciente primero. Sale de los mismos datos que Cuotas.
   List<CuotaHistorial> historialDe(San san, Miembro m) {
+    if (san.porNumeros) return _historialNumeros(san, m);
     final bool semanal = san.frecuencia == 'semanal';
     final List<Turno> turnos = san.turnos.where((Turno t) => t.numero <= san.proximo).toList();
     // Días antes de la fecha en que se suele confirmar.
@@ -1305,6 +1815,34 @@ class EstadoApp extends ChangeNotifier {
         confirmadoEn: '${fechaCorta(dia).substring(4)} ${_horas[(i + m.nombre.length) % _horas.length]}',
         conCaptura: true,
       ));
+    }
+    return filas.reversed.toList();
+  }
+
+  /// Historial en un san por números: una fila por fecha hasta la próxima.
+  List<CuotaHistorial> _historialNumeros(San san, Miembro m) {
+    final List<DateTime> fechas = san.fechasCobro;
+    final List<List<Cobro>> cobros = san.cobros;
+    final int prox = san.proximaFecha;
+    final List<CuotaHistorial> filas = <CuotaHistorial>[];
+    for (int i = 0; i <= prox && i < fechas.length; i++) {
+      final String fecha = fechaCorta(fechas[i]).substring(4);
+      if (cobros[i].any((Cobro c) => c.miembro == m)) {
+        filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.propia));
+        continue;
+      }
+      if (i < prox) {
+        final Miembro recibe = cobros[i].first.miembro;
+        filas.add(CuotaHistorial(
+          fecha: fecha,
+          estado: EstadoCuota.confirmado,
+          confirmo: recibe == Gente.yokasta ? 'tú' : recibe.corto,
+          confirmadoEn: '${fechaCorta(fechas[i]).substring(4)} 10:05 a. m.',
+          conCaptura: true,
+        ));
+      } else {
+        filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.pendiente));
+      }
     }
     return filas.reversed.toList();
   }

@@ -97,6 +97,8 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 - **Entrada:** `/` es la pantalla de carga: degradado de la banda, la marca de 120 dp llenando sus asientos en 1.4 s, «MiSan» en Fraunces 600 de 44 y el lema (`lemaMiSan` en `tema.dart`). La bienvenida dibuja lo mismo en el mismo lugar, así el fundido solo hace aparecer los botones. Fundido de 250 ms a la bienvenida (con animaciones apagadas, espera 800 ms). No se guarda sesión. «Ya tengo cuenta» lleva a `/entrar` (número, código, PIN; sin contraseñas).
 - **Avatares y foto:** `AvatarPersona` muestra foto, si no avatar, si no iniciales. Ocho avatares de trazo fino sobre círculo suave (larimar claro `#D7E6EE` con trazo `#0E3447`, barro claro `#F8DED2` con trazo `#8A3A1E`), sin caras. Los asientos de la ronda siguen con iniciales.
 - **Gorrito navideño:** la marca lleva gorrito de Santa (carmín `#A4243B`, borde y pompón blancos, sombra `#7E1B2E`) del 1 de diciembre al 6 de enero.
+- **Calendario de cobros (san por números):** cada fecha es una tarjeta de papel alto con la fecha en Plex tabular, una línea por quien cobra («Yokasta R. · 4 números · RD$40,000») y el total al pie. La fecha ya cobrada lleva el candado y «Cobrada y confirmada»; la próxima, borde coral. La fila de Yokasta va en barro claro (`#F8DED2`, texto `#8A3A1E`). Quien cobra en partes lleva «cobra en N fechas».
+- **Quién le paga a quién:** lista agrupada por quien recibe («Para Pedro A. (RD$40,000)»), con avatar, nombre y monto en Plex tabular. Arriba, «N transferencias · RD$total». Un interruptor de vista previa cambia a «todos pagan a la organizadora».
 
 ## Plataformas
 

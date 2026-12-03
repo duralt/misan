@@ -22,11 +22,13 @@ flutter build apk
 Entrada: `/` (pantalla de carga con la ronda llenándose, luego pasa a `/bienvenida`). No se guarda sesión: cada vez que se abre o se recarga, empieza por la entrada. Todas las rutas directas siguen funcionando para saltar a cualquier pantalla.
 Entrar con cuenta (sin contraseñas: número, código y PIN): `/entrar`, `/entrar/codigo`, `/entrar/pin`, y `/entrar/pin-nuevo` para «¿Olvidaste tu PIN?» (últimos 4 dígitos de la cédula de muestra: `5673`).
 Inicio y pestañas: `/inicio`, `/sanes`, `/pagos`, `/perfil`.
-Sanes: `/san/oficina`, `/san/familiar`, `/san/primas`, `/cuotas`, `/cambio`, `/orden`, `/miembro`, `/estado`.
+Sanes: `/san/oficina`, `/san/familiar`, `/san/primas`, `/san/contabilidad` (por números: pestañas Cobros, Este mes y Miembros; también `/san/contabilidad/mes` y `/san/contabilidad/miembros`), `/cuotas`, `/cambio`, `/orden`, `/miembro`, `/estado`.
 Pagos: `/validar`, `/pagar`, `/cuenta`, `/recordatorios`, `/avisos`, `/notificaciones`.
-Crear e invitar: `/nuevo` (3 pasos), `/invitar`, `/invitacion`, `/unirme`, `/u/K7M2QX9P` (el enlace; un código que empieza con `APRO` es de un san donde se aprueba a cada persona).
+Crear e invitar: `/nuevo` (3 pasos), `/invitar`, `/invitacion`, `/unirme`, `/u/K7M2QX9P` (el enlace; `/u/R9T4ALMC` es la invitación a un san por números; un código que empieza con `APRO` es de un san donde se aprueba a cada persona).
 Registro: `/bienvenida`, `/registro/telefono`, `/registro/codigo`, `/registro/datos`, `/registro/cuenta`, `/registro/terminos`, `/registro/seguridad`.
 Seguridad y textos: `/bloqueo`, `/terminos`.
+
+Modalidad «por números»: cada persona lleva varios números y en una misma fecha cobran varias. `repartirCobros` (en `lib/datos.dart`) arma las fechas con la clave del sorteo (`CONTA-2026` en el San de Contabilidad) y `planDePagos` dice quién le paga a quién, directo o a través de la organizadora (también por persona). Las pruebas de `test/numeros_test.dart` comprueban que las cuentas cuadran.
 
 En la maqueta cualquier código de 6 dígitos y cualquier PIN de 6 dígitos pasan, salvo `000000`.
 

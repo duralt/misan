@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/pagar.dart';
 import 'package:misan/pantallas/validar.dart';
 import 'package:misan/widgets/avatar.dart';
 import 'package:misan/widgets/marca.dart';
@@ -150,6 +151,99 @@ void main() {
     await cerrar(tester);
   });
 
+  for (final Size tam in const <Size>[Size(390, 844), Size(320, 640)]) {
+    testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
+      pantalla(tester, tam);
+      await abrir(tester, '/nuevo');
+      await tester.tap(find.text('Por números'));
+      await tester.pump();
+      expect(find.text('Tope de números por persona'), findsOneWidget);
+      expect(find.text('Fechas de cobro'), findsOneWidget);
+      expect(find.text('Números que cobran en cada fecha'), findsOneWidget);
+      expect(
+        find.textContaining(
+            'Cupo: 100 números · cada número cobra RD\$10,000. Quien lleve 4 paga RD\$4,000 cada fecha y cobra RD\$40,000.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('/san/contabilidad: las tres pestañas a ${tam.width.toInt()}',
+        (WidgetTester tester) async {
+      pantalla(tester, tam);
+      await abrir(tester, '/san/contabilidad');
+      expect(find.text('Cobrada y confirmada'), findsOneWidget);
+      expect(find.text('Total'), findsWidgets);
+      await tester.tap(find.text('Este mes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('transferencias'), findsOneWidget);
+      expect(find.text('Ver como si pagaran a la organizadora'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Miembros'));
+      await tester.pumpAndSettle();
+      expect(find.text('cobra por la organizadora'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  }
+
+  testWidgets('/u/R9T4ALMC: invitación por números con contador', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/u/R9T4ALMC');
+    expect(find.textContaining('te invitó a formar parte de «San del almacén»'), findsOneWidget);
+    expect(find.text('¿Cuántos números vas a llevar?'), findsOneWidget);
+    expect(find.text('Pagas RD\$4,000 cada 27 · cobras RD\$40,000 en tu fecha'), findsOneWidget);
+    expect(find.text('Al entrar te comprometes a pagar RD\$4,000 cada 27 durante 10 meses.'),
+        findsOneWidget);
+    expect(find.text('Sí, entro con 4 números'), findsOneWidget);
+    expect(find.text('No, gracias'), findsOneWidget);
+    expect(find.text('¿Cómo quieres cobrar?'), findsOneWidget);
+    expect(find.text('Directo a mi cuenta'), findsOneWidget);
+    expect(find.text('A través de Altagracia R.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/pagar del San de Contabilidad muestra la cuenta y el monto',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await tester.pumpWidget(MaterialApp(home: PantallaPagar(san: contabilidad)));
+    await tester.pump();
+    expect(find.text('Transfiere RD\$4,000 a Ana Lucía Féliz'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/validar del San de Contabilidad: Yokasta confirma solo lo que le llega',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await tester.pumpWidget(MaterialApp(home: PantallaValidar(san: contabilidad)));
+    await tester.pump();
+    expect(estado.puedeConfirmar(contabilidad), isTrue);
+    expect(find.text('Me llegó'), findsWidgets);
+    expect(estado.transferenciasQueRecibe(contabilidad).every((Transferencia t) => t.para == Gente.yokasta),
+        isTrue);
+    await cerrar(tester);
+  });
+
+  test('bandeja: cada grupo va de lo más reciente a lo más viejo', () {
+    final List<Aviso> b = EstadoApp().bandeja;
+    for (int i = 1; i < b.length; i++) {
+      if (b[i].grupo == b[i - 1].grupo) {
+        expect(b[i - 1].cuando.isBefore(b[i].cuando), isFalse, reason: b[i].id);
+      } else {
+        expect(b[i].grupo.index, greaterThan(b[i - 1].grupo.index));
+      }
+    }
+    final List<String> semana = <String>[
+      for (final Aviso a in b)
+        if (a.grupo == GrupoAviso.semana) a.id,
+    ];
+    expect(semana.indexOf('cambio-turno'), lessThan(semana.indexOf('primas-no-quiso')));
+    expect(b.any((Aviso a) => a.id == 'almacen-invitacion'), isTrue);
+  });
+
   test('temporadaNavidad: del 1 de diciembre al 6 de enero', () {
     expect(esTemporadaNavidad(DateTime(2026, 11, 30)), isFalse);
     expect(esTemporadaNavidad(DateTime(2026, 12, 1)), isTrue);
@@ -237,6 +331,10 @@ void main() {
     '/invitacion',
     '/u/K7M2QX9P',
     '/san/primas',
+    '/san/contabilidad',
+    '/san/contabilidad/mes',
+    '/san/contabilidad/miembros',
+    '/u/R9T4ALMC',
   ];
   const Map<String, Size> tamanos = <String, Size>{
     '390x844': Size(390, 844),

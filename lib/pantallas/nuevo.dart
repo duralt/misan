@@ -7,100 +7,7 @@ import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/registro.dart';
-
-/// Paso a paso − / + con el valor al centro.
-class _Paso extends StatelessWidget {
-  const _Paso({
-    required this.valor,
-    required this.minimo,
-    required this.maximo,
-    required this.alCambiar,
-  });
-
-  final int valor;
-  final int minimo;
-  final int maximo;
-  final ValueChanged<int> alCambiar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        IconButton(
-          icon: const Icon(Icons.remove_rounded),
-          tooltip: 'Menos',
-          onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
-        ),
-        SizedBox(
-          width: 32,
-          child: Text(
-            '$valor',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.add_rounded),
-          tooltip: 'Más',
-          onPressed: valor < maximo ? () => alCambiar(valor + 1) : null,
-        ),
-      ],
-    );
-  }
-}
-
-/// Opción de selección única con un círculo propio (sin Radio).
-class _OpcionOrden extends StatelessWidget {
-  const _OpcionOrden({
-    required this.icono,
-    required this.titulo,
-    required this.detalle,
-    required this.elegida,
-    required this.alTocar,
-  });
-
-  final IconoMiSan icono;
-  final String titulo;
-  final String detalle;
-  final bool elegida;
-  final VoidCallback alTocar;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme c = Theme.of(context).colorScheme;
-    return MergeSemantics(
-      child: Semantics(
-        inMutuallyExclusiveGroup: true,
-        checked: elegida,
-        child: Fila(
-          inicio: CuadritoIcono(icono),
-          titulo: titulo,
-          subtitulo: detalle,
-          alTocar: alTocar,
-          fin: ExcludeSemantics(
-            child: Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: elegida ? c.primary : c.outline, width: elegida ? 2 : 1.5),
-              ),
-              child: elegida
-                  ? Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
-                    )
-                  : null,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+import '../widgets/seleccion.dart';
 
 /// Un día extra que se está editando: su día, su nombre opcional y una llave estable.
 class _ExtraEditable {
@@ -130,8 +37,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   final TextEditingController _nombre = TextEditingController();
   final TextEditingController _cuota = TextEditingController();
+  final TextEditingController _valor = TextEditingController(text: '1000');
   int _paso = 0;
   int _participantes = 10;
+
+  /// «Igual para todos» o «Por números».
+  ModalidadSan _modalidad = ModalidadSan.igual;
+  int _tope = 5;
+  int _nFechas = 10;
+  int _porFecha = 10;
+  PagoVia _pagoVia = PagoVia.directo;
   Frecuencia _frecuencia = Frecuencia.quincenal;
 
   /// 0 = «15 y 30», 1 = «12 y 27», 2 = «Otros días».
@@ -155,10 +70,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
     _nombre.dispose();
     _cuota.dispose();
+    _valor.dispose();
     super.dispose();
   }
 
   int get _cuotaValor => int.tryParse(_cuota.text.trim()) ?? 0;
+
+  bool get _porNumeros => _modalidad == ModalidadSan.porNumeros;
+
+  int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
+
+  /// Cuántas fechas y cuántas cuotas: en «por números» son las fechas de cobro.
+  int get _cantidad => _porNumeros ? _nFechas : _participantes;
 
   List<int> get _dias {
     switch (_frecuencia) {
@@ -204,7 +127,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     });
   }
 
-  bool get _paso1Ok => _nombre.text.trim().isNotEmpty && _cuotaValor > 0;
+  bool get _paso1Ok =>
+      _nombre.text.trim().isNotEmpty && (_porNumeros ? _valorNumero > 0 : _cuotaValor > 0);
 
   /// Las próximas fechas del calendario contando desde hoy.
   List<DateTime> get _proximas => fechasDePago(_calendario, hoyMaqueta, 8);
@@ -231,8 +155,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
     final SanNuevo san = SanNuevo(
       nombre: _nombre.text.trim(),
-      cuota: _cuotaValor,
-      participantes: _participantes,
+      cuota: _porNumeros ? _valorNumero : _cuotaValor,
+      participantes: _cantidad,
       calendario: _calendario,
       primerPago: _primerPago,
       organiza: Gente.yokasta,
@@ -240,6 +164,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       entranSolos: _entranSolos,
       gracia: _gracia,
       codigo: generarClave(),
+      modalidad: _modalidad,
+      pagoVia: _pagoVia,
+      topeNumeros: _porNumeros ? _tope : 1,
+      numerosPorFecha: _porNumeros ? _porFecha : 1,
     );
     Navigator.of(context).pushReplacementNamed('/invitar', arguments: san);
   }
@@ -321,12 +249,48 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   List<Widget> _pasoSan(ThemeData t) {
     final ColorScheme c = t.colorScheme;
-    final int entrega = _cuotaValor * _participantes;
-    final DateTime ultimo = fechasDePago(_calendario, _primerPago, _participantes).last;
+    final DateTime ultimo = fechasDePago(_calendario, _primerPago, _cantidad).last;
     final String termina = 'termina el ${fechaCorta(ultimo)} ${ultimo.year}';
-    final String linea =
-        entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
+    final String linea;
+    if (_porNumeros) {
+      final int cupo = _nFechas * _porFecha;
+      final int cobro = _valorNumero * _nFechas;
+      final int ejemplo = _tope < 4 ? _tope : 4;
+      linea = 'Cupo: $cupo números · cada número cobra ${rd(cobro)}. '
+          'Quien lleve $ejemplo paga ${rd(_valorNumero * ejemplo)} cada fecha y cobra '
+          '${rd(cobro * ejemplo)}.';
+    } else {
+      final int entrega = _cuotaValor * _participantes;
+      linea = entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
+    }
     return <Widget>[
+      Semantics(
+        header: true,
+        child: Text('¿Cómo es este san?', style: t.textTheme.titleMedium),
+      ),
+      const SizedBox(height: 8),
+      Grupo(
+        margen: EdgeInsets.zero,
+        sangria: 72,
+        hijos: <Widget>[
+          OpcionSeleccion(
+            icono: IconoMiSan.persona,
+            titulo: 'Igual para todos',
+            detalle: 'Todos pagan la misma cuota y cada quien cobra en su fecha.',
+            elegida: !_porNumeros,
+            alTocar: () => setState(() => _modalidad = ModalidadSan.igual),
+          ),
+          OpcionSeleccion(
+            icono: IconoMiSan.sorteo,
+            titulo: 'Por números',
+            detalle:
+                'Cada quien lleva los números que quiera; en una misma fecha pueden cobrar varios.',
+            elegida: _porNumeros,
+            alTocar: () => setState(() => _modalidad = ModalidadSan.porNumeros),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
       TextField(
         controller: _nombre,
         textCapitalization: TextCapitalization.sentences,
@@ -334,28 +298,71 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         onChanged: (String _) => setState(() {}),
       ),
       const SizedBox(height: 16),
-      TextField(
-        controller: _cuota,
-        keyboardType: TextInputType.number,
-        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-        decoration: campo('Cuota en RD\$'),
-        onChanged: (String _) => setState(() {}),
-      ),
-      const SizedBox(height: 16),
-      Grupo(
-        margen: EdgeInsets.zero,
-        hijos: <Widget>[
-          Fila(
-            titulo: 'Participantes',
-            fin: _Paso(
-              valor: _participantes,
-              minimo: 3,
-              maximo: 30,
-              alCambiar: (int v) => setState(() => _participantes = v),
+      if (_porNumeros) ...<Widget>[
+        TextField(
+          controller: _valor,
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+          decoration: campo('Valor del número (RD\$)'),
+          onChanged: (String _) => setState(() {}),
+        ),
+        const SizedBox(height: 16),
+        Grupo(
+          margen: EdgeInsets.zero,
+          hijos: <Widget>[
+            Fila(
+              titulo: 'Tope de números por persona',
+              fin: PasoContador(
+                valor: _tope,
+                minimo: 1,
+                maximo: 10,
+                alCambiar: (int v) => setState(() => _tope = v),
+              ),
             ),
-          ),
-        ],
-      ),
+            Fila(
+              titulo: 'Fechas de cobro',
+              fin: PasoContador(
+                valor: _nFechas,
+                minimo: 2,
+                maximo: 30,
+                alCambiar: (int v) => setState(() => _nFechas = v),
+              ),
+            ),
+            Fila(
+              titulo: 'Números que cobran en cada fecha',
+              fin: PasoContador(
+                valor: _porFecha,
+                minimo: 1,
+                maximo: 30,
+                alCambiar: (int v) => setState(() => _porFecha = v),
+              ),
+            ),
+          ],
+        ),
+      ] else ...<Widget>[
+        TextField(
+          controller: _cuota,
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+          decoration: campo('Cuota en RD\$'),
+          onChanged: (String _) => setState(() {}),
+        ),
+        const SizedBox(height: 16),
+        Grupo(
+          margen: EdgeInsets.zero,
+          hijos: <Widget>[
+            Fila(
+              titulo: 'Participantes',
+              fin: PasoContador(
+                valor: _participantes,
+                minimo: 3,
+                maximo: 30,
+                alCambiar: (int v) => setState(() => _participantes = v),
+              ),
+            ),
+          ],
+        ),
+      ],
       const SizedBox(height: 12),
       Semantics(
         liveRegion: true,
@@ -503,7 +510,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         hijos: <Widget>[
           Fila(
             titulo: 'Días de gracia',
-            fin: _Paso(
+            fin: PasoContador(
               valor: _gracia,
               minimo: 0,
               maximo: 7,
@@ -531,21 +538,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         margen: EdgeInsets.zero,
         sangria: 72,
         hijos: <Widget>[
-          _OpcionOrden(
+          OpcionSeleccion(
             icono: IconoMiSan.sorteo,
             titulo: 'Sorteo en la app',
             detalle: 'MiSan sortea y guarda una clave para comprobarlo',
             elegida: _orden == OrdenSan.sorteo,
             alTocar: () => setState(() => _orden = OrdenSan.sorteo),
           ),
-          _OpcionOrden(
+          OpcionSeleccion(
             icono: IconoMiSan.libreta,
             titulo: 'Papelitos en persona',
             detalle: 'Tú sacas los papelitos y anotas el orden',
             elegida: _orden == OrdenSan.papelitos,
             alTocar: () => setState(() => _orden = OrdenSan.papelitos),
           ),
-          _OpcionOrden(
+          OpcionSeleccion(
             icono: IconoMiSan.persona,
             titulo: 'Lo acuerdan entre todos',
             detalle: 'Tú pones el orden a mano',
@@ -557,10 +564,38 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (_orden == OrdenSan.sorteo) ...<Widget>[
         const SizedBox(height: 12),
         Text(
-          'Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.',
+          _porNumeros
+              ? 'Cuando se llene el cupo, MiSan reparte las fechas y arma quién le paga a quién.'
+              : 'Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.',
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ],
+      const SizedBox(height: 24),
+      Semantics(
+        header: true,
+        child: Text('¿A quién se le paga?', style: t.textTheme.titleMedium),
+      ),
+      const SizedBox(height: 8),
+      Grupo(
+        margen: EdgeInsets.zero,
+        sangria: 72,
+        hijos: <Widget>[
+          OpcionSeleccion(
+            icono: IconoMiSan.cuenta,
+            titulo: 'Directo a quien cobra',
+            detalle: 'MiSan dice a cada quien a quién transferir.',
+            elegida: _pagoVia == PagoVia.directo,
+            alTocar: () => setState(() => _pagoVia = PagoVia.directo),
+          ),
+          OpcionSeleccion(
+            icono: IconoMiSan.persona,
+            titulo: 'A la organizadora',
+            detalle: 'Todos te pagan a ti y tú le pagas a quien cobra.',
+            elegida: _pagoVia == PagoVia.organizadora,
+            alTocar: () => setState(() => _pagoVia = PagoVia.organizadora),
+          ),
+        ],
+      ),
       const SizedBox(height: 24),
       Grupo(
         margen: EdgeInsets.zero,

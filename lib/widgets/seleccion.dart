@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+
+import 'grupo.dart';
+import 'iconos.dart';
+
+/// Paso a paso − / + con el valor al centro.
+class PasoContador extends StatelessWidget {
+  const PasoContador({
+    super.key,
+    required this.valor,
+    required this.minimo,
+    required this.maximo,
+    required this.alCambiar,
+  });
+
+  final int valor;
+  final int minimo;
+  final int maximo;
+  final ValueChanged<int> alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        IconButton(
+          icon: const Icon(Icons.remove_rounded),
+          tooltip: 'Menos',
+          onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
+        ),
+        SizedBox(
+          width: 32,
+          child: Text(
+            '$valor',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.add_rounded),
+          tooltip: 'Más',
+          onPressed: valor < maximo ? () => alCambiar(valor + 1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Opción de selección única con un círculo propio (sin Radio).
+class OpcionSeleccion extends StatelessWidget {
+  const OpcionSeleccion({
+    super.key,
+    required this.icono,
+    required this.titulo,
+    required this.detalle,
+    required this.elegida,
+    required this.alTocar,
+  });
+
+  final IconoMiSan icono;
+  final String titulo;
+  final String detalle;
+  final bool elegida;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme c = Theme.of(context).colorScheme;
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: elegida,
+        child: Fila(
+          inicio: CuadritoIcono(icono),
+          titulo: titulo,
+          subtitulo: detalle,
+          alTocar: alTocar,
+          fin: ExcludeSemantics(
+            child: Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: elegida ? c.primary : c.outline, width: elegida ? 2 : 1.5),
+              ),
+              child: elegida
+                  ? Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

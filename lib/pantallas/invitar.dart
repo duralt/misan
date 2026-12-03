@@ -40,10 +40,13 @@ const List<Miembro> _todos = <Miembro>[
 
 /// Una persona invitada y cómo va su invitación.
 class _Invitado {
-  _Invitado({required this.nombre, required this.tieneMiSan});
+  _Invitado({required this.nombre, required this.tieneMiSan, this.numeros = 1});
 
   final String nombre;
   final bool tieneMiSan;
+
+  /// Solo «por números»: cuántos números toma si acepta.
+  final int numeros;
 
   /// 0 = le llegó la invitación, 1 = aceptó, 2 = no quiso entrar.
   int respuesta = 0;
@@ -97,6 +100,14 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 
   /// El san de muestra ya tiene a Massiel dentro (entró el mar 1 dic).
   bool get _demo => widget.san == null;
+
+  /// «Por números»: yo llevo 4 (o el tope) y cada invitado que acepta toma 3 (o el tope).
+  int get _misNumeros => _san.topeNumeros < 4 ? _san.topeNumeros : 4;
+
+  int get _numerosMuestra => _san.topeNumeros < 3 ? _san.topeNumeros : 3;
+
+  int get _numerosTomados => _misNumeros +
+      _invitados.where((_Invitado i) => i.respuesta == 1).fold(0, (int a, _Invitado i) => a + i.numeros);
 
   int get _adentro => _lleno ? _san.participantes : (_demo ? 2 : 1) + _aceptaron;
 
@@ -158,7 +169,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
         alInvitar: (List<Miembro> elegidos) {
           setState(() {
             for (final Miembro m in elegidos) {
-              _invitados.add(_Invitado(nombre: m.corto, tieneMiSan: _conMiSan.contains(m)));
+              _invitados.add(_Invitado(
+                  nombre: m.corto, tieneMiSan: _conMiSan.contains(m), numeros: _numerosMuestra));
             }
           });
         },
@@ -176,8 +188,10 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
         alInvitar: (String digitos) {
           // En la maqueta, un número que termina en cifra par ya tiene MiSan.
           final bool tiene = int.parse(digitos.substring(9)).isEven;
-          setState(() => _invitados.add(
-              _Invitado(nombre: FormatoTelefono.conGuiones(digitos), tieneMiSan: tiene)));
+          setState(() => _invitados.add(_Invitado(
+              nombre: FormatoTelefono.conGuiones(digitos),
+              tieneMiSan: tiene,
+              numeros: _numerosMuestra)));
         },
       ),
     );
@@ -237,7 +251,38 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     );
   }
 
+  /// «63 de 100 números · 15 personas»: una barra de cupo en vez de asientos.
+  Widget _barraCupo(ThemeData t) {
+    final ColorScheme c = t.colorScheme;
+    final int cupo = _san.cupo;
+    final int tomados = _numerosTomados.clamp(0, cupo);
+    final int personas = 1 + _aceptaron;
+    final String texto = '$tomados de $cupo números · $personas ${personas == 1 ? 'persona' : 'personas'}';
+    return Semantics(
+      label: texto,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: cupo == 0 ? 0 : tomados / cupo,
+                minHeight: 8,
+                backgroundColor: c.surfaceContainerHigh,
+                color: c.secondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(texto, style: t.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+
   Widget _ronda(ThemeData t) {
+    if (_san.porNumeros) return _barraCupo(t);
     final List<String> ini = _iniciales;
     final int n = _san.participantes;
     return Semantics(
@@ -374,7 +419,9 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${san.nombre} · ${san.cuotaTexto} · ${san.participantes} participantes',
+              san.porNumeros
+                  ? '${san.nombre} · ${rd(san.cuota)} el número · ${san.participantes} fechas · cupo de ${san.cupo} números'
+                  : '${san.nombre} · ${san.cuotaTexto} · ${san.participantes} participantes',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -416,7 +463,22 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           Grupo(
             titulo: 'Dentro',
             hijos: <Widget>[
-              if (_lleno)
+              if (san.porNumeros)
+                ...<Widget>[
+                  Fila(
+                    inicio: AvatarPersona(Gente.yokasta),
+                    titulo: '${Gente.yokasta.nombre} · ${_misNumeros} ${_misNumeros == 1 ? 'número' : 'números'}',
+                    marca: 'Tú',
+                    subtitulo: 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
+                  ),
+                  for (final _Invitado i in _invitados)
+                    if (i.respuesta == 1)
+                      Fila(
+                        titulo: '${i.nombre} · ${i.numeros} ${i.numeros == 1 ? 'número' : 'números'}',
+                        subtitulo: 'Entró el ${fechaCorta(hoyMaqueta)}',
+                      ),
+                ]
+              else if (_lleno)
                 ...<Widget>[
                   for (int i = 0; i < san.participantes && i < _todos.length; i++)
                     Fila(
@@ -456,7 +518,9 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => setState(() => _lleno = !_lleno),
+                onPressed: san.porNumeros
+                    ? () => Navigator.of(context).pushNamed('/san/contabilidad')
+                    : () => setState(() => _lleno = !_lleno),
                 child: Text(_lleno ? 'Volver a como está ahora' : 'Así se ve cuando estén todos'),
               ),
             ),
@@ -474,14 +538,18 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Se activa cuando estén todos.',
+                      san.porNumeros
+                          ? 'Se activa cuando se llene el cupo.'
+                          : 'Se activa cuando estén todos.',
                       textAlign: TextAlign.center,
                       style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                     ),
                   ),
                 FilledButton(
                   onPressed: _lleno ? _sortear : null,
-                  child: Text(san.orden == OrdenSan.sorteo ? 'Sortear ahora' : 'Poner el orden'),
+                  child: Text(san.porNumeros
+                      ? 'Repartir las fechas'
+                      : (san.orden == OrdenSan.sorteo ? 'Sortear ahora' : 'Poner el orden')),
                 ),
               ],
             ),

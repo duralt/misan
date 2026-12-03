@@ -1,0 +1,239 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart';
+
+/// Reparto de cobros y plan de pagos de los sanes «por números».
+/// Las cuentas tienen que cuadrar siempre.
+void main() {
+  /// Lo que cobra cada fecha, como «nombre:números».
+  List<List<String>> comoTexto(List<List<Cobro>> r) => <List<String>>[
+        for (final List<Cobro> f in r)
+          <String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}'],
+      ];
+
+  const List<List<String>> esperadoConta = <List<String>>[
+    <String>['Lisbeth Ortiz:5', 'Franklin Tavárez:5'],
+    <String>['Junior Matos:6', 'Ana Lucía Féliz:4'],
+    <String>['Eddy Núñez:4', 'Wilkin Sosa:4', 'Anderson Vólquez:2'],
+    <String>['Marisol Cabrera:3', 'Johan Tejeda:3', 'Domingo Báez:3', 'Wanda Encarnación:1'],
+    <String>['Massiel Ureña:5', 'Yudelka Batista:5'],
+    <String>['Rafael Rodríguez:5', 'Mildred Peña:5'],
+    <String>['Yaneris Polanco:2', 'Ramón Peña:2', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Kelvin Mejía:1', 'Altagracia Rodríguez:1'],
+    <String>['Nena Rodríguez:6', 'Yokasta Rodríguez:4'],
+    <String>['Carolina Mejía:4', 'Katherine Ventura:3', 'Darío Santana:3'],
+    <String>['Rosaura Guzmán:6', 'Pedro Almonte:4'],
+  ];
+
+  test('CONTA-2026: el reparto es el esperado, literal', () {
+    expect(comoTexto(contabilidad.cobros), esperadoConta);
+  });
+
+  test('repartirCobros con el reparto de Contabilidad: 10 fechas de 10, sin divisiones', () {
+    final List<List<Cobro>> r = repartirCobros(
+        gente: contabilidad.participaciones, fechas: 10, porFecha: 10, clave: 'CONTA-2026');
+    expect(r.length, 10);
+    for (final List<Cobro> f in r) {
+      expect(f.fold(0, (int a, Cobro c) => a + c.numeros), 10);
+    }
+    // Cada persona cobra exactamente sus números y en una sola fecha.
+    for (final Participacion p in contabilidad.participaciones) {
+      int total = 0;
+      int fechas = 0;
+      for (final List<Cobro> f in r) {
+        final Iterable<Cobro> mias = f.where((Cobro c) => c.miembro == p.miembro);
+        total += mias.fold(0, (int a, Cobro c) => a + c.numeros);
+        if (mias.isNotEmpty) fechas++;
+      }
+      expect(total, p.numeros, reason: p.miembro.nombre);
+      expect(fechas, 1, reason: p.miembro.nombre);
+    }
+  });
+
+  test('la misma clave da el mismo resultado; otra clave, otro', () {
+    List<List<Cobro>> con(String clave) => repartirCobros(
+        gente: contabilidad.participaciones, fechas: 10, porFecha: 10, clave: clave);
+    expect(comoTexto(con('CONTA-2026')), comoTexto(con('CONTA-2026')));
+    expect(comoTexto(con('CONTA-2026')), isNot(comoTexto(con('OTRA-CLAVE'))));
+  });
+
+  test('sin reparto perfecto (6, 6, 6, 6, 6 y 10): hay divisiones y las sumas cuadran', () {
+    final List<Participacion> gente = <Participacion>[
+      Participacion(Gente.ana, 6),
+      Participacion(Gente.ramon, 6),
+      Participacion(Gente.massiel, 6),
+      Participacion(Gente.pedro, 6),
+      Participacion(Gente.wanda, 6),
+      Participacion(Gente.junior, 10),
+    ];
+    final List<List<Cobro>> r =
+        repartirCobros(gente: gente, fechas: 4, porFecha: 10, clave: 'PARTES-1');
+    for (final List<Cobro> f in r) {
+      expect(f.fold(0, (int a, Cobro c) => a + c.numeros), 10);
+    }
+    int conDivision = 0;
+    for (final Participacion p in gente) {
+      int total = 0;
+      int fechas = 0;
+      for (final List<Cobro> f in r) {
+        final Iterable<Cobro> mias = f.where((Cobro c) => c.miembro == p.miembro);
+        total += mias.fold(0, (int a, Cobro c) => a + c.numeros);
+        if (mias.isNotEmpty) fechas++;
+      }
+      expect(total, p.numeros, reason: p.miembro.nombre);
+      if (fechas > 1) conDivision++;
+    }
+    expect(conDivision, greaterThan(0));
+  });
+
+  test('las cuentas del San de Contabilidad cuadran', () {
+    final San s = contabilidad;
+    expect(s.participaciones.length, 28);
+    expect(s.totalNumeros, 100);
+    expect(s.errorDeNumeros, isNull);
+    expect(s.nFechas, 10);
+    expect(s.cobroPorNumero, 10000);
+    expect(s.cuotaDe(Gente.yokasta), 4000);
+    expect(s.cobroDe(Gente.yokasta), 40000);
+    // Lo que se paga en una fecha es lo que se cobra.
+    final int paga = s.participaciones.fold(0, (int a, Participacion p) => a + s.cuotaDe(p.miembro));
+    expect(paga, 100000);
+    expect(s.cobros.length, s.fechasCobro.length);
+    expect(fechaCorta(s.fechasCobro[1]), 'dom 27 dic');
+    expect(s.proximaFecha, 1);
+  });
+
+  test('un san «igual» sigue igual: todas las participaciones valen 1', () {
+    expect(oficina.modalidad, ModalidadSan.igual);
+    expect(oficina.topeNumeros, 1);
+    expect(oficina.numerosPorFecha, 1);
+    expect(oficina.valorNumero, oficina.cuota);
+    expect(oficina.participaciones.every((Participacion p) => p.numeros == 1), isTrue);
+  });
+
+  /// Revisa las garantías de un plan.
+  void revisar(San san, List<Cobro> cobran, List<Transferencia> plan, {bool directo = false}) {
+    final Map<Miembro, int> sale = <Miembro, int>{};
+    final Map<Miembro, int> entra = <Miembro, int>{};
+    for (final Transferencia t in plan) {
+      expect(t.monto, greaterThan(0));
+      expect(t.de, isNot(t.para));
+      sale[t.de] = (sale[t.de] ?? 0) + t.monto;
+      entra[t.para] = (entra[t.para] ?? 0) + t.monto;
+    }
+    final Set<Miembro> cobradores = <Miembro>{for (final Cobro c in cobran) c.miembro};
+    final Miembro org = san.organizadora;
+    // El dinero que entra es igual al que sale en total.
+    expect(sale.values.fold(0, (int a, int b) => a + b),
+        entra.values.fold(0, (int a, int b) => a + b));
+    // Cada cobrador queda con (cobro − su cuota) recibido, descontando lo que reenvía la organizadora.
+    for (final Participacion p in san.participaciones) {
+      final int cobro =
+          cobran.where((Cobro c) => c.miembro == p.miembro).fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+      final int neto = (entra[p.miembro] ?? 0) - (sale[p.miembro] ?? 0);
+      // Neto de cada persona = cobro − su cuota, salvo la organizadora si pasó dinero ajeno.
+      if (p.miembro == org) continue;
+      expect(neto, cobro - san.cuotaDe(p.miembro), reason: p.miembro.nombre);
+    }
+    // Y el neto de la organizadora también cuadra con lo suyo.
+    final int cobroOrg =
+        cobran.where((Cobro c) => c.miembro == org).fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+    expect((entra[org] ?? 0) - (sale[org] ?? 0), cobroOrg - san.cuotaDe(org));
+    if (directo) {
+      // En directo, cada pagador transfiere en total su cuota.
+      for (final Participacion p in san.participaciones) {
+        if (cobradores.contains(p.miembro)) continue;
+        expect(sale[p.miembro] ?? 0, san.cuotaDe(p.miembro), reason: p.miembro.nombre);
+      }
+    }
+  }
+
+  test('planDePagos directo: cada pagador paga su cuota y cada cobrador recibe cobro − cuota', () {
+    final San san = contabilidad;
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Transferencia> plan = planDePagos(
+          san: san, cobranEsaFecha: san.cobros[i], todosVia: PagoVia.directo);
+      revisar(san, san.cobros[i], plan, directo: true);
+      // Como máximo (cobradores − 1) pagadores se dividen.
+      final Map<Miembro, int> partes = <Miembro, int>{};
+      for (final Transferencia t in plan) {
+        partes[t.de] = (partes[t.de] ?? 0) + 1;
+      }
+      final int divididos = partes.values.where((int n) => n > 1).length;
+      expect(divididos, lessThanOrEqualTo(san.cobros[i].length - 1));
+      // Quien cobra no se transfiere a sí mismo ni paga su propia cuota.
+      for (final Cobro c in san.cobros[i]) {
+        expect(plan.any((Transferencia t) => t.de == c.miembro), isFalse);
+      }
+    }
+  });
+
+  test('planDePagos con una cuota que se divide entre dos cobradores', () {
+    final San san = contabilidad;
+    // Fecha de muestra: Junior (6) y Ana (4) cobran; hay pagadores de 3, 5 y más que se parten.
+    final List<Cobro> cobran = <Cobro>[Cobro(Gente.junior, 5), Cobro(Gente.ana, 5)];
+    final List<Transferencia> plan =
+        planDePagos(san: san, cobranEsaFecha: cobran, todosVia: PagoVia.directo);
+    revisar(san, cobran, plan, directo: true);
+  });
+
+  test('planDePagos a la organizadora: todos pagan a Yokasta y ella paga a quien cobra', () {
+    final San san = contabilidad;
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Cobro> cobran = san.cobros[i];
+      final List<Transferencia> plan = planDePagos(
+          san: san, cobranEsaFecha: cobran, todosVia: PagoVia.organizadora);
+      revisar(san, cobran, plan);
+      final Miembro org = san.organizadora;
+      final Set<Miembro> cobradores = <Miembro>{for (final Cobro c in cobran) c.miembro};
+      for (final Transferencia t in plan) {
+        // Todo pasa por la organizadora.
+        expect(t.de == org || t.para == org, isTrue);
+        // Quien cobra (y no es ella) solo recibe de ella.
+        if (cobradores.contains(t.para) && t.para != org) expect(t.de, org);
+      }
+      // Cada pagador que no es ella transfiere en total su cuota a ella.
+      for (final Participacion p in san.participaciones) {
+        if (cobradores.contains(p.miembro) || p.miembro == org) continue;
+        final int a = plan
+            .where((Transferencia t) => t.de == p.miembro)
+            .fold(0, (int s, Transferencia t) => s + t.monto);
+        expect(a, san.cuotaDe(p.miembro), reason: p.miembro.nombre);
+      }
+    }
+  });
+
+  test('Junior cobra por la organizadora: solo Yokasta le transfiere', () {
+    final San san = contabilidad;
+    int visto = 0;
+    for (int i = 0; i < san.nFechas; i++) {
+      final List<Cobro> cobran = san.cobros[i];
+      if (!cobran.any((Cobro c) => c.miembro == Gente.junior)) continue;
+      visto++;
+      final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+      revisar(san, cobran, plan);
+      for (final Transferencia t in plan) {
+        if (t.para == Gente.junior) expect(t.de, Gente.yokasta);
+      }
+      final int recibido = plan
+          .where((Transferencia t) => t.para == Gente.junior)
+          .fold(0, (int a, Transferencia t) => a + t.monto);
+      expect(recibido, san.cobroDe(Gente.junior) - san.cuotaDe(Gente.junior));
+    }
+    expect(visto, 1);
+  });
+
+  test('Yokasta, organizadora y pagadora: su parte nunca se transfiere a sí misma', () {
+    final San san = contabilidad;
+    final List<Cobro> cobran = <Cobro>[Cobro(Gente.junior, 10)];
+    final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: cobran);
+    revisar(san, cobran, plan);
+    expect(plan.any((Transferencia t) => t.de == t.para), isFalse);
+    // Todo lo que recibe Junior viene de Yokasta, en una sola transferencia.
+    expect(plan.where((Transferencia t) => t.para == Gente.junior).length, 1);
+  });
+
+  test('la próxima fecha de Yokasta: paga su cuota de RD\$4,000 a una sola persona', () {
+    final EstadoApp e = EstadoApp();
+    final List<Transferencia> pagos = e.pagosDeLaSesion(contabilidad);
+    expect(pagos.fold(0, (int a, Transferencia t) => a + t.monto), 4000);
+  });
+}

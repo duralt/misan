@@ -141,13 +141,20 @@ class _HojaA4 extends StatelessWidget {
     final bool oficinaSan = san.id == 'oficina';
     final String periodo = oficinaSan
         ? '15 jul – 3 dic 2026'
-        : '${san.turnos.first.fecha} – 3 dic 2026';
+        : (san.porNumeros
+            ? '27 nov – 3 dic 2026'
+            : '${san.turnos.first.fecha} – 3 dic 2026');
+    final int cuotaM = san.porNumeros ? san.cuotaDe(miembro) : san.cuota;
+    final String? lineaNumeros = san.porNumeros
+        ? '${san.numerosDe(miembro) == 1 ? '1 número' : '${san.numerosDe(miembro)} números'} · '
+            'pagas ${rd(cuotaM)} por fecha · cobras ${rd(san.cobroDe(miembro))}'
+        : null;
     int pagado = 0;
     int pendiente = 0;
     for (final CuotaHistorial q in filas) {
-      if (q.estado == EstadoCuota.confirmado) pagado += san.cuota;
+      if (q.estado == EstadoCuota.confirmado) pagado += cuotaM;
       if (q.estado != EstadoCuota.confirmado && q.estado != EstadoCuota.propia) {
-        pendiente += san.cuota;
+        pendiente += cuotaM;
       }
     }
     const double wFecha = 90;
@@ -184,6 +191,7 @@ class _HojaA4 extends StatelessWidget {
           _dato('Participante', miembro.nombre),
           _dato('Documento', cuenta.documentoEnmascarado),
           _dato('Período', periodo),
+          if (lineaNumeros != null) _dato('Números', lineaNumeros),
           const SizedBox(height: 14),
           Container(
             color: Paleta.papelMedio,
@@ -210,7 +218,7 @@ class _HojaA4 extends StatelessWidget {
                   _celda(wFecha, fechaConDia(filas[i].fecha)),
                   _celda(wCuota, '${i + 1}'),
                   _celda(wMonto,
-                      filas[i].estado == EstadoCuota.propia ? '—' : rd(san.cuota)),
+                      filas[i].estado == EstadoCuota.propia ? '—' : rd(cuotaM)),
                   _celda(wEstado, _estadoTexto(filas[i])),
                   SizedBox(
                     width: wConfirmo,
