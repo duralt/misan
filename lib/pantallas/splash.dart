@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../tema.dart';
 import 'bienvenida.dart';
 
-/// Pantalla de carga (`/`): la marca llena sus asientos y pasa a la bienvenida.
+/// Pantalla de carga (`/`): los asientos de la marca giran (al menos una vuelta, 1 s) y pasa a la bienvenida.
 class PantallaSplash extends StatefulWidget {
   const PantallaSplash({super.key});
 
@@ -15,12 +15,13 @@ class PantallaSplash extends StatefulWidget {
 }
 
 class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderStateMixin {
-  static const Duration _llenado = Duration(milliseconds: 1400);
+  static const Duration _llenado = Duration(milliseconds: 1000);
   static const Duration _fundido = Duration(milliseconds: 250);
 
   late final AnimationController _ctl;
   Timer? _espera;
   bool _iniciado = false;
+  bool _quieta = false;
 
   static const SystemUiOverlayStyle _iconosClaros = SystemUiOverlayStyle(
     statusBarColor: Color(0x00000000),
@@ -43,8 +44,8 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
     if (_iniciado) return;
     _iniciado = true;
     if (MediaQuery.disableAnimationsOf(context)) {
-      // Sin animación: marca completa, espera 800 ms y pasa.
-      _ctl.value = 1;
+      // Sin animación: marca quieta y completa, espera 800 ms y pasa.
+      _quieta = true;
       _espera = Timer(const Duration(milliseconds: 800), _pasar);
     } else {
       _ctl.forward().whenComplete(_pasar);
@@ -91,7 +92,7 @@ class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderState
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                 child: Column(
                   children: <Widget>[
-                    Expanded(child: Center(child: BloqueMarca(tam: 120, avance: _ctl))),
+                    Expanded(child: Center(child: BloqueMarca(tam: 120, giro: _quieta ? null : _ctl))),
                     // El mismo alto que los botones de la bienvenida, vacío.
                     const SizedBox(height: PantallaBienvenida.altoAbajo - 16),
                   ],

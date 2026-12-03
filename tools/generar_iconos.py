@@ -19,79 +19,100 @@ BLANCO = (255, 255, 255, 255)
 SUPER = 2  # sobremuestreo para bordes limpios
 
 
-def bezier(p0, p1, p2, n=24):
+def bezier3(p0, p1, p2, p3, n=24):
     pts = []
     for i in range(n + 1):
         t = i / n
-        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
-        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
-        pts.append((x, y))
+        u = 1 - t
+        pts.append((u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0],
+                    u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]))
     return pts
 
 
-def gorrito(d, k):
-    """Gorrito de Santa inclinado 20 grados en la esquina superior derecha (rejilla de 192)."""
-    ang = math.radians(20)
-    esc = 0.74
+def bezier2(p0, p1, p2, n=24):
+    return [((1 - i / n) ** 2 * p0[0] + 2 * (1 - i / n) * (i / n) * p1[0] + (i / n) ** 2 * p2[0],
+             (1 - i / n) ** 2 * p0[1] + 2 * (1 - i / n) * (i / n) * p1[1] + (i / n) ** 2 * p2[1]) for i in range(n + 1)]
 
-    def tf(p):
-        x, y = p[0] * esc, p[1] * esc
-        xr = x * math.cos(ang) - y * math.sin(ang)
-        yr = x * math.sin(ang) + y * math.cos(ang)
-        return ((166 + xr) * k, (48 + yr) * k)
 
-    cuerpo = [(-23, -6)] + bezier((-23, -6), (-21, -33), (12, -39)) + bezier((12, -39), (27, -31), (23, -6)) + [(-23, -6)]
-    d.polygon([tf(p) for p in cuerpo], fill=CARMIN)
-    d.polygon([tf(p) for p in [(-22.5, -9), (22.5, -9), (22.5, -5), (-22.5, -5)]], fill=SOMBRA)
-    # Borde blanco: rectángulo redondeado (radio 7) girado.
+def gorrito(d, k, ox=0.0, oy=0.0, esc=1.0):
+    """Gorrito de Santa sobre la esquina superior derecha del cuadro (rejilla de 192).
+
+    Geometria en fracciones del lado s: ala blanca de 0.46s x 0.11s centrada en (0.86s, 0.12s) y girada
+    22 grados con el reloj; copa carmin que sube y se dobla a la derecha; pliegue #7E1B2E; pompon r 0.06s.
+    (ox, oy, esc) mueven y escalan el cuadro dentro del lienzo, en px de la rejilla.
+    """
+    s = 192.0
+
+    def P(fx, fy):
+        return ((ox + fx * s * esc) * k, (oy + fy * s * esc) * k)
+
+    copa = ([P(.72, .03)] + bezier3(P(.72, .03), P(.72, -.20), P(.85, -.26), P(.97, -.19))
+            + bezier2(P(.97, -.19), P(1.03, -.14), P(1.02, -.06))
+            + bezier2(P(1.02, -.06), P(1.04, .03), P(1.035, .125)))
+    d.polygon(copa, fill=CARMIN)
+    ang = math.radians(22)
+
+    def rot(x, y):  # x, y en fracciones de s, relativos al centro del ala
+        return P(.86 + x * math.cos(ang) - y * math.sin(ang), .12 + x * math.sin(ang) + y * math.cos(ang))
+
+    d.polygon([rot(-.17, -.085), rot(.17, -.085), rot(.17, -.05), rot(-.17, -.05)], fill=SOMBRA)
+    w, h, r = .23, .055, .055
     borde = []
-    x0, y0, x1, y1, r = -25, -8, 25, 6, 7
-    for cx, cy, a0 in ((x1 - r, y0 + r, -90), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180)):
+    for cx, cy, a0 in ((w - r, -h + r, -90), (w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180)):
         for i in range(13):
             a = math.radians(a0 + 90 * i / 12)
-            borde.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    d.polygon([tf(p) for p in borde], fill=BLANCO)
-    cx, cy = tf((12, -41))
-    rr = 7 * esc * k
+            borde.append(rot(cx + r * math.cos(a), cy + r * math.sin(a)))
+    d.polygon(borde, fill=BLANCO)
+    cx, cy = P(1.02, -.06)
+    rr = .06 * s * esc * k
     d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=BLANCO)
 
 
-def marca(tam, redondo, navidad, escala=1.0):
-    """Dibuja la marca en un cuadro de tam px. escala < 1 deja margen (para maskable)."""
-    S = tam * SUPER
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    if redondo:
-        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=S * 10 / 44, fill=FONDO)
-    else:
-        d.rectangle([0, 0, S, S], fill=FONDO)
-    # El contenido (ronda y gorrito) se escala alrededor del centro.
-    capa = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    dc = ImageDraw.Draw(capa)
-    k = S / 192
+def ronda(dc, k, ox, oy, esc):
     for i in range(10):
         a = -math.pi / 2 + i * 2 * math.pi / 10
-        cx = (96 + 58 * math.cos(a)) * k
-        cy = (96 + 58 * math.sin(a)) * k
-        mitad = 13 * k
+        cx = (ox + (96 + 58 * math.cos(a)) * esc) * k
+        cy = (oy + (96 + 58 * math.sin(a)) * esc) * k
+        mitad = 13 * k * esc
         caja = [cx - mitad, cy - mitad, cx + mitad, cy + mitad]
         if i < 5:
-            dc.rounded_rectangle(caja, radius=6 * k, fill=ASIENTO)
+            dc.rounded_rectangle(caja, radius=6 * k * esc, fill=ASIENTO)
         elif i == 5:
-            dc.rounded_rectangle(caja, radius=6 * k, fill=ACENTO)
+            dc.rounded_rectangle(caja, radius=6 * k * esc, fill=ACENTO)
         else:
-            ajuste = 2.5 * k
-            dc.rounded_rectangle([caja[0] + ajuste, caja[1] + ajuste, caja[2] - ajuste, caja[3] - ajuste],
-                                 radius=3.5 * k, outline=CONTORNO, width=round(5 * k))
+            aj = 2.5 * k * esc
+            dc.rounded_rectangle([caja[0] + aj, caja[1] + aj, caja[2] - aj, caja[3] - aj],
+                                 radius=3.5 * k * esc, outline=CONTORNO, width=max(1, round(5 * k * esc)))
+
+
+def marca(tam, redondo, navidad, escala=1.0):
+    """Dibuja la marca en un lienzo de tam px.
+
+    redondo: el cuadro redondeado visible (ícono normal). Si no, el fondo va a sangre (maskable) y
+    todo el contenido queda dentro del 80 % central.
+    En navidad el gorrito sale del cuadro: el cuadro se achica para que cuadro + gorrito
+    entren completos en el lienzo (y, en maskable, en el área segura).
+    """
+    S = tam * SUPER
+    k = S / 192
+    im = Image.new('RGBA', (S, S), FONDO if not redondo else (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
     if navidad:
-        gorrito(dc, k)
-    if escala != 1.0:
-        n = round(S * escala)
-        capa = capa.resize((n, n), Image.LANCZOS)
-        centro = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-        centro.paste(capa, ((S - n) // 2, (S - n) // 2))
-        capa = centro
-    im.alpha_composite(capa)
+        # Extensión de cuadro + gorrito, en fracciones del lado: x de 0 a 1.09, y de -0.27 a 1.
+        ancho, alto, x0, y0 = 1.09, 1.27, 0.0, -0.27
+    else:
+        ancho, alto, x0, y0 = 1.0, 1.0, 0.0, 0.0
+    # Cajon disponible: todo el lienzo (margen 3 %) o el 80 % central (maskable) por 'escala'.
+    caja = 192 * ((0.96 if navidad else 1.0) if redondo else 0.80)
+    esc = caja / (192 * max(ancho, alto))
+    ox = (S / k - ancho * 192 * esc) / 2 - x0 * 192 * esc
+    oy = (S / k - alto * 192 * esc) / 2 - y0 * 192 * esc
+    if redondo:
+        d.rounded_rectangle([ox * k, oy * k, (ox + 192 * esc) * k, (oy + 192 * esc) * k],
+                            radius=192 * esc * k * 10 / 44, fill=FONDO)
+    ronda(d, k, ox, oy, esc)
+    if navidad:
+        gorrito(d, k, ox, oy, esc)
     return im.resize((tam, tam), Image.LANCZOS)
 
 
@@ -102,9 +123,9 @@ def juego(carpeta, navidad):
     marca(192, True, navidad).save(os.path.join(carpeta, 'Icon-192.png'))
     marca(48, True, navidad).save(os.path.join(carpeta, 'favicon.png'))
     # Maskable: fondo a sangre y contenido dentro del 80 % central (margen de seguridad del 20 %).
-    marca(512, False, navidad, 0.72).convert('RGB').save(os.path.join(carpeta, 'Icon-maskable-512.png'))
-    marca(192, False, navidad, 0.72).convert('RGB').save(os.path.join(carpeta, 'Icon-maskable-192.png'))
-    marca(180, False, navidad, 0.8).convert('RGB').save(os.path.join(carpeta, 'apple-touch-icon.png'))
+    marca(512, False, navidad).convert('RGB').save(os.path.join(carpeta, 'Icon-maskable-512.png'))
+    marca(192, False, navidad).convert('RGB').save(os.path.join(carpeta, 'Icon-maskable-192.png'))
+    marca(180, False, navidad).convert('RGB').save(os.path.join(carpeta, 'apple-touch-icon.png'))
 
 
 if __name__ == '__main__':

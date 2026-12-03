@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../widgets/avatar.dart';
 import '../widgets/banda.dart';
@@ -141,7 +142,9 @@ class PantallaPerfil extends StatelessWidget {
                           inicio: const CuadritoIcono(IconoMiSan.documento),
                           titulo: 'Estado de cuenta',
                           flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/estado'),
+                          alTocar: () => abrirConEspera(context, '/estado',
+                              mensaje: 'Preparando tu estado de cuenta…',
+                              duracion: const Duration(milliseconds: 1200)),
                         ),
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.documento),
@@ -160,7 +163,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.5.2', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.5.3', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/cargando.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
 
@@ -35,7 +36,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
     });
   }
 
-  void _entrar() {
+  Future<void> _entrar() async {
     if (_pin == '000000') {
       HapticFeedback.mediumImpact();
       setState(() {
@@ -46,6 +47,9 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
     }
     estado.abrirSesion();
     final NavigatorState nav = Navigator.of(context);
+    await cargarCon(context,
+        mensaje: 'Entrando…', duracion: const Duration(milliseconds: 800));
+    if (!mounted) return;
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     avisar(context, 'Hola de nuevo, ${Gente.yokasta.nombre.split(' ').first}');
   }

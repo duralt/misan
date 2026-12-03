@@ -88,21 +88,23 @@ class PantallaBienvenida extends StatelessWidget {
 
 /// Marca, «MiSan» y lema, centrados. La bienvenida y el splash dibujan lo mismo.
 class BloqueMarca extends StatelessWidget {
-  const BloqueMarca({super.key, this.tam = 120, this.avance});
+  const BloqueMarca({super.key, this.tam = 120, this.giro});
 
   final double tam;
 
-  /// Para animar los asientos en el splash.
-  final Animation<double>? avance;
+  /// Para girar los asientos en el splash.
+  final Animation<double>? giro;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
+    // clipBehavior none: el gorrito de la marca sale del cuadro y no debe recortarse.
     return SingleChildScrollView(
+      clipBehavior: Clip.none,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          MarcaMiSan(tam: tam, navidad: temporadaNavidad, avance: avance),
+          MarcaMiSan(tam: tam, navidad: temporadaNavidad, giro: giro),
           const SizedBox(height: 24),
           Semantics(
             header: true,

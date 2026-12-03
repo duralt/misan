@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
@@ -44,8 +45,12 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
     super.dispose();
   }
 
-  void _abrir() {
+  Future<void> _abrir() async {
     final NavigatorState nav = Navigator.of(context);
+    if (!_verificando) setState(() => _verificando = true);
+    await cargarCon(context,
+        mensaje: 'Entrando…', duracion: const Duration(milliseconds: 800));
+    if (!mounted) return;
     if (widget.entrando || !nav.canPop()) {
       nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     } else {

@@ -91,6 +91,9 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.text('Entrar'));
+    // «Entrando…» dura 0.8 s antes de abrir Inicio.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
     expect(find.text('Mis sanes'), findsOneWidget);
     expect(find.text('Hola de nuevo, Yokasta'), findsOneWidget);

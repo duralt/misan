@@ -63,6 +63,41 @@ jobs:
             grep -E "Error|error:|\.dart:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           fi
+      - name: Fijar la versión en la caché del navegador
+        run: |
+          set -e
+          sha=$(git rev-parse --short=8 HEAD)
+          cd build/web
+          test -f main.dart.js
+          mv main.dart.js "main.$sha.dart.js"
+          n=$(grep -o 'main\.dart\.js' flutter_bootstrap.js | wc -l)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::main.dart.js aparece $n veces en flutter_bootstrap.js (debe ser 1)"
+            exit 1
+          fi
+          sed -i "s/main\.dart\.js/main.$sha.dart.js/" flutter_bootstrap.js
+          if [ -f flutter_service_worker.js ]; then
+            sed -i "s/\"main\.dart\.js\"/\"main.$sha.dart.js\"/g" flutter_service_worker.js
+          fi
+          m=$(grep -o 'flutter_bootstrap\.js"' index.html | wc -l)
+          if [ "$m" -ne 1 ]; then
+            echo "::error::flutter_bootstrap.js aparece $m veces en index.html (debe ser 1)"
+            exit 1
+          fi
+          sed -i "s/flutter_bootstrap\.js\"/flutter_bootstrap.js?v=$sha\"/" index.html
+          # version.json: solo si algún script lo pide.
+          if [ -f version.json ] && grep -qs 'version\.json' flutter_bootstrap.js index.html flutter_service_worker.js; then
+            mv version.json "version.$sha.json"
+            sed -i "s/version\.json/version.$sha.json/g" flutter_bootstrap.js index.html flutter_service_worker.js 2>/dev/null || true
+          fi
+          # Prueba: ya no queda ningún main.dart.js sin sha.
+          if [ -e main.dart.js ] || grep -qs 'main\.dart\.js' flutter_bootstrap.js index.html; then
+            echo "::error::quedó un main.dart.js sin sha"
+            exit 1
+          fi
+          grep -q "main.$sha.dart.js" flutter_bootstrap.js
+          grep -q "flutter_bootstrap.js?v=$sha" index.html
+          echo "::notice::caché fijada con $sha"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

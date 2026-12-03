@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../widgets/banda.dart';
 import '../tema.dart';
@@ -60,7 +61,10 @@ class PantallaSanes extends StatelessWidget {
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
           flecha: true,
-          alTocar: () => Navigator.of(context).pushNamed('/san/contabilidad'),
+          alTocar: () => abrirConEspera(context, '/san/contabilidad',
+              mensaje: 'Armando quién le paga a quién…',
+              duracion: const Duration(milliseconds: 900),
+              soloLaPrimeraVez: true),
         ),
         SeparadorGrupo(
           child: Padding(

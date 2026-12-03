@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cargando.dart';
 import '../acciones.dart';
 import '../datos.dart';
 import '../tema.dart';
@@ -675,9 +676,12 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 tooltip: 'Más opciones',
                 onSelected: (String v) {
                   if (v == 'estado') {
-                    Navigator.of(context).pushNamed(
+                    abrirConEspera(
+                      context,
                       '/estado',
                       arguments: ArgumentosEstado(sanId: san.id),
+                      mensaje: 'Preparando tu estado de cuenta…',
+                      duracion: const Duration(milliseconds: 1200),
                     );
                   }
                 },

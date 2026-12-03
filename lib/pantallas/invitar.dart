@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
@@ -197,8 +198,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     );
   }
 
-  void _sortear() {
+  Future<void> _sortear() async {
     if (_san.orden == OrdenSan.sorteo) {
+      await cargarCon(context,
+          mensaje: 'Repartiendo las fechas…', duracion: const Duration(milliseconds: 1500));
+      if (!mounted) return;
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -519,7 +523,10 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: san.porNumeros
-                    ? () => Navigator.of(context).pushNamed('/san/contabilidad')
+                    ? () => abrirConEspera(context, '/san/contabilidad',
+                        mensaje: 'Armando quién le paga a quién…',
+                        duracion: const Duration(milliseconds: 900),
+                        soloLaPrimeraVez: true)
                     : () => setState(() => _lleno = !_lleno),
                 child: Text(_lleno ? 'Volver a como está ahora' : 'Así se ve cuando estén todos'),
               ),

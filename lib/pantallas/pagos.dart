@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../widgets/banda.dart';
 import '../widgets/estado.dart';
@@ -126,7 +127,9 @@ class PantallaPagos extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
-                          onPressed: () => Navigator.of(context).pushNamed('/estado'),
+                          onPressed: () => abrirConEspera(context, '/estado',
+                              mensaje: 'Preparando tu estado de cuenta…',
+                              duracion: const Duration(milliseconds: 1200)),
                           icon: const IconoMS(IconoMiSan.documento, tam: 20),
                           label: const Text('Descargar estado de cuenta'),
                         ),
