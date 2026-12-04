@@ -101,8 +101,8 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
 
   /// WhatsApp y SMS cuestan por mensaje: sin Plus abren la hoja; con «Ahora no» quedan sin marcar.
   void _cambiarCanal(int i, bool valor) {
-    if (valor && i >= 2 && !estado.plus) {
-      requierePlus(context, () => setState(() => _canales[i] = true));
+    if (valor && i >= 2 && !estado.plusEn(_san.id)) {
+      requierePlus(context, () => setState(() => _canales[i] = true), sanId: _san.id);
       return;
     }
     setState(() => _canales[i] = valor);

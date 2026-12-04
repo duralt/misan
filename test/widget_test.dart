@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/navegador/fondo.dart';
 import 'package:misan/pantallas/numeros.dart';
 import 'package:misan/pantallas/pagar.dart';
 import 'package:misan/widgets/grupo.dart';
@@ -422,6 +423,10 @@ void main() {
     '/cuotas',
     '/cambio',
     '/recordatorios',
+    '/recordatorios/oficina',
+    '/recordatorios/contabilidad',
+    '/recordatorios/barrio',
+    '/plus',
     '/validar',
     '/pagar',
     '/cuenta',
@@ -1464,7 +1469,7 @@ void main() {
   testWidgets('/importar: el ejemplo marca 2 problemas y, corregidos, crea el san',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 3000));
-    estado.activarPlus();
+    estado.activarPlus('nuevo');
     await abrir(tester, '/importar');
     expect(find.text('Copia las columnas en Excel o Google Sheets (con los títulos) y pégalas aquí.'),
         findsOneWidget);
@@ -1508,7 +1513,7 @@ void main() {
   testWidgets('/importar: una fecha que no suma lo mismo se avisa y apaga el botón',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 3000));
-    estado.activarPlus();
+    estado.activarPlus('nuevo');
     await abrir(tester, '/importar');
     await tester.enterText(
         find.byType(TextField).first,
@@ -1530,7 +1535,7 @@ void main() {
 
   testWidgets('/importar: Subir CSV tiene el botón y el texto', (WidgetTester tester) async {
     telefono(tester);
-    estado.activarPlus();
+    estado.activarPlus('nuevo');
     await abrir(tester, '/importar');
     await tester.tap(find.text('Subir CSV'));
     await tester.pumpAndSettle();
@@ -1666,36 +1671,185 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/recordatorios: los interruptores funcionan gratis con notificación y correo',
+  testWidgets('/recordatorios/oficina: los interruptores funcionan gratis con notificación y correo',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
-    await abrir(tester, '/recordatorios');
-    expect(
-        find.text(
-            'MiSan les recuerda solo a los miembros del San de la oficina. Por notificación y correo es gratis; por WhatsApp y SMS es de MiSan Plus.'),
+    await abrir(tester, '/recordatorios/oficina');
+    expect(find.text('San de la oficina: MiSan les recuerda la cuota a los miembros.'),
         findsOneWidget);
     expect(find.text('Por dónde'), findsOneWidget);
-    expect(find.text('Incluido en MiSan Plus'), findsNothing);
     expect(find.text('Activar Plus'), findsNothing);
     expect(estado.plus, isFalse);
-    expect(estado.avisos[0], isTrue);
+    expect(estado.avisosDe('oficina')[0], isTrue);
     await tester.tap(find.byType(Switch).first);
     await tester.pump();
-    expect(estado.avisos[0], isFalse);
-    estado.ponerAviso(0, true);
-    // Marcar WhatsApp sin Plus muestra el bloque de Plus.
+    expect(estado.avisosDe('oficina')[0], isFalse);
+    estado.ponerAviso('oficina', 0, true);
+    // Marcar WhatsApp sin Plus abre la hoja; el bloque viejo ya no está en la lista.
     await tester.tap(find.text('WhatsApp'));
-    await tester.pump();
-    expect(find.text('Activar Plus'), findsOneWidget);
-    expect(find.text('RD\$199 al mes por san'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    expect(find.text('RD\$199 al mes por san'), findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('Perfil: el subtítulo de Recordatorios automáticos', (WidgetTester tester) async {
+  testWidgets('/recordatorios: lista los tres sanes que administras', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
-    await abrir(tester, '/perfil');
-    expect(find.text('Gratis por notificación y correo · WhatsApp y SMS con Plus'), findsOneWidget);
+    await abrir(tester, '/recordatorios');
+    expect(find.text('Avisos a tu gente'), findsOneWidget);
+    expect(find.text('MiSan les recuerda la cuota a los miembros de cada san que administras.'),
+        findsOneWidget);
+    expect(find.text('San de la oficina'), findsOneWidget);
+    expect(find.text('Activos · por notificación'), findsOneWidget);
+    expect(find.text('San de Contabilidad'), findsOneWidget);
+    expect(find.text('San del barrio'), findsOneWidget);
+    expect(find.text('Apagados'), findsNWidgets(2));
+    await tester.tap(find.text('San de Contabilidad'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recordatorios automáticos'), findsOneWidget);
     await cerrar(tester);
+  });
+
+  testWidgets('/recordatorios/contabilidad: vista previa propia y Plus solo para ese san',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/recordatorios/contabilidad');
+    expect(
+        find.text(
+            'Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad (RD\$4,000) vencen el dom 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan'),
+        findsOneWidget);
+    expect(find.text('Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.'),
+        findsNothing);
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(estado.plusEn('contabilidad'), isTrue);
+    expect(estado.plusEn('oficina'), isFalse);
+    expect(estado.canalesRecordatorioDe('contabilidad')[2], isTrue);
+    expect(find.text('Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.'),
+        findsOneWidget);
+    await cerrar(tester);
+  });
+
+  test('Plus por san', () {
+    final EstadoApp e = EstadoApp();
+    expect(e.plus, isFalse);
+    e.activarPlus('oficina');
+    expect(e.plusEn('oficina'), isTrue);
+    expect(e.plusEn('contabilidad'), isFalse);
+    expect(e.plus, isTrue);
+    e.desactivarPlus();
+    expect(e.plus, isFalse);
+    expect(e.sanesPlus, isEmpty);
+  });
+
+  testWidgets('requierePlus con un san sin Plus muestra la hoja y «Activar Plus» lo activa',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/san/barrio');
+    await abrirMenu(tester, 'Exportar a Excel');
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(estado.plusEn('barrio'), isTrue);
+    expect(estado.plusEn('contabilidad'), isFalse);
+    await tester.pump(const Duration(seconds: 4));
+    await cerrar(tester);
+  });
+
+  testWidgets('Avisos a ti: «Por dónde», WhatsApp sin Plus ofrece Plus y no marca',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/como-te-avisamos');
+    expect(find.text('Avisos a ti'), findsOneWidget);
+    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('Notificación en el teléfono'), findsOneWidget);
+    expect(estado.resumenCanales, 'Por notificación');
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Los avisos a ti por WhatsApp o SMS vienen con Plus en cualquiera de tus sanes.'),
+        findsOneWidget);
+    expect(find.text('Ver MiSan Plus'), findsOneWidget);
+    expect(estado.canales[2], isFalse);
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    estado.activarPlus('barrio');
+    await tester.pump();
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(estado.canales[2], isTrue);
+    expect(estado.resumenCanales, 'Por notificación y WhatsApp');
+    await cerrar(tester);
+  });
+
+  testWidgets('Avisos a ti: «Ver MiSan Plus» abre /plus', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/como-te-avisamos');
+    await tester.tap(find.text('SMS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver MiSan Plus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Con Plus · RD\$199 al mes por san'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Perfil: grupos, filas de avisos y plan', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 3000));
+    await abrir(tester, '/perfil');
+    for (final String t in <String>[
+      'Tu cuenta de cobro',
+      'Tu plan',
+      'Avisos',
+      'Seguridad y privacidad',
+      'La app',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.text('4 sanes · administras 3'), findsOneWidget);
+    expect(find.text('A ti'), findsOneWidget);
+    expect(find.text('Por notificación'), findsOneWidget);
+    expect(find.text('A tu gente'), findsOneWidget);
+    expect(find.text('Recordatorios activos en 1 de 3 sanes'), findsOneWidget);
+    expect(find.text('Unirme con un código'), findsNothing);
+    expect(find.text('Estado de cuenta'), findsNothing);
+    expect(find.text('Acerca de'), findsNothing);
+    expect(find.text('MiSan 0.9.2'), findsOneWidget);
+    expect(find.text('Encontrarme por mi número'), findsOneWidget);
+    expect(find.text('MiSan gratis'), findsOneWidget);
+    estado.activarPlus('oficina');
+    await tester.pump();
+    expect(find.text('MiSan Plus'), findsOneWidget);
+    expect(find.text('Activo en San de la oficina'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/plus: tres sanes con «Activar» y «Plus activo» al activar el del barrio',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/plus');
+    expect(find.text('Gratis'), findsWidgets);
+    expect(find.text('Avisos por notificación y correo'), findsOneWidget);
+    expect(find.text('Traer y sacar Excel'), findsOneWidget);
+    expect(find.text('Activar'), findsNWidgets(3));
+    await tester.tap(find.descendant(
+        of: find.widgetWithText(Fila, 'San del barrio'), matching: find.text('Activar')));
+    await tester.pump();
+    expect(estado.plusEn('barrio'), isTrue);
+    expect(find.text('Plus activo'), findsOneWidget);
+    expect(find.text('Activar'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('Demo: quitar Plus'));
+    await tester.pump();
+    expect(estado.plus, isFalse);
+    await cerrar(tester);
+  });
+
+  test('esPantallaConBanda', () {
+    expect(esPantallaConBanda('/perfil'), isTrue);
+    expect(esPantallaConBanda('/inicio'), isTrue);
+    expect(esPantallaConBanda('/como-te-avisamos'), isFalse);
   });
 
   // ---------- 0.9.1: pasada de pulido ----------
@@ -1772,12 +1926,11 @@ void main() {
     expect(find.text('Avisos'), findsOneWidget);
     await cerrar(tester);
     await abrir(tester, '/como-te-avisamos');
-    expect(find.text('Cómo te avisamos'), findsWidgets);
+    expect(find.text('Avisos a ti'), findsOneWidget);
     await cerrar(tester);
-    pantalla(tester, const Size(390, 2400));
+    pantalla(tester, const Size(390, 3000));
     await abrir(tester, '/perfil');
-    expect(find.text('Cómo te avisamos'), findsOneWidget);
-    expect(find.text('Recordatorios automáticos'), findsOneWidget);
+    expect(find.text('A ti'), findsOneWidget);
     await cerrar(tester);
     h.dispose();
   });
@@ -1824,7 +1977,7 @@ void main() {
 
   testWidgets('Los controles de demostración empiezan con «Demo: »', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4200));
-    estado.activarPlus();
+    estado.activarPlus('nuevo');
     for (final String ruta in <String>['/invitar', '/importar', '/proximo']) {
       await abrir(tester, ruta);
       if (ruta == '/proximo') {

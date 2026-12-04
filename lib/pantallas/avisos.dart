@@ -4,6 +4,8 @@ import '../datos.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
+import '../widgets/plus.dart';
+import '../widgets/por_donde.dart';
 
 class PantallaAvisos extends StatefulWidget {
   const PantallaAvisos({super.key});
@@ -13,12 +15,6 @@ class PantallaAvisos extends StatefulWidget {
 }
 
 class _EstadoPantallaAvisos extends State<PantallaAvisos> {
-  static const List<String> _canales = <String>[
-    'Notificaciones en el teléfono',
-    'WhatsApp',
-    'SMS',
-    'Correo',
-  ];
   static const List<String> _tipos = <String>[
     'Cuando confirman tu pago',
     'Cuando alguien te envía una cuota',
@@ -59,7 +55,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cómo te avisamos'),
+        title: const Text('Avisos a ti'),
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
@@ -72,27 +68,32 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: <Widget>[
-              Grupo(
-                titulo: 'Cómo te avisamos',
-                hijos: <Widget>[
-                  for (int i = 0; i < _canales.length; i++)
-                    _interruptor(_canales[i], canales[i], (bool v) => estado.ponerCanal(i, v)),
-                  if (canales[3])
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Form(
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        child: TextFormField(
-                          controller: _correo,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: campo('Correo'),
-                          validator: _validarCorreo,
-                          onChanged: estado.ponerCorreo,
-                        ),
-                      ),
-                    ),
-                ],
+              GrupoPorDonde(
+                paraTi: true,
+                marcados: canales,
+                alCambiar: (int i, bool v) {
+                  // WhatsApp y SMS cuestan por mensaje: sin Plus en ningún san, se ofrece Plus.
+                  if (v && i >= 2 && !estado.plus) {
+                    ofrecerPlusParaTi(context);
+                    return;
+                  }
+                  estado.ponerCanal(i, v);
+                },
               ),
+              if (canales[1])
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Form(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    child: TextFormField(
+                      controller: _correo,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: campo('Correo'),
+                      validator: _validarCorreo,
+                      onChanged: estado.ponerCorreo,
+                    ),
+                  ),
+                ),
               if (ninguno)
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),

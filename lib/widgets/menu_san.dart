@@ -84,7 +84,7 @@ class MenuSan extends StatelessWidget {
             hojaGuardarPlantilla(context, san);
             break;
           case 'excel':
-            requierePlus(context, () => exportarSan(context, san));
+            requierePlus(context, () => exportarSan(context, san), sanId: san.id);
             break;
           case 'proximo':
             Navigator.of(context).pushNamed('/proximo', arguments: san);

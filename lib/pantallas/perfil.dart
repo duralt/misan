@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
@@ -13,13 +12,23 @@ import 'reglas.dart';
 class PantallaPerfil extends StatelessWidget {
   const PantallaPerfil({super.key});
 
+  /// «San de la oficina y San de Contabilidad»; el san que se está creando, «el san que estás creando».
+  static String _nombresPlus() {
+    final List<String> n = <String>[
+      for (final String id in estado.sanesPlus)
+        id == 'nuevo' ? 'el san que estás creando' : sanPorId(id).nombre,
+    ];
+    if (n.length == 1) return n.first;
+    return '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       body: Column(
         children: <Widget>[
-          const BandaPestana(titulo: 'Perfil', subtitulo: 'Yokasta Rodríguez'),
+          BandaPestana(titulo: 'Perfil', subtitulo: resumenSanes),
           Expanded(
             child: ListenableBuilder(
               listenable: estado,
@@ -95,15 +104,73 @@ class PantallaPerfil extends StatelessWidget {
                       ),
                     ),
                     Grupo(
+                      titulo: 'Tu plan',
                       sangria: 72,
                       hijos: <Widget>[
                         Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                          titulo: 'Cómo te avisamos',
+                          inicio: const CuadritoIcono(IconoMiSan.cuota),
+                          titulo: estado.plus ? 'MiSan Plus' : 'MiSan gratis',
+                          subtitulo: estado.plus
+                              ? 'Activo en ${_nombresPlus()}'
+                              : 'WhatsApp, SMS y Excel con Plus · RD\$199 al mes por san',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/plus'),
+                        ),
+                      ],
+                    ),
+                    Grupo(
+                      titulo: 'Avisos',
+                      sangria: 72,
+                      hijos: <Widget>[
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.campana),
+                          titulo: 'A ti',
                           subtitulo: estado.resumenCanales,
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                         ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.persona),
+                          titulo: 'A tu gente',
+                          subtitulo:
+                              'Recordatorios activos en ${estado.recordatoriosActivos} de ${sanesQueAdministras.length} sanes',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
+                        ),
+                      ],
+                    ),
+                    Grupo(
+                      titulo: 'Seguridad y privacidad',
+                      sangria: 72,
+                      hijos: <Widget>[
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.candado),
+                          titulo: 'Bloquear ahora',
+                          alTocar: () => Navigator.of(context).pushNamed('/bloqueo'),
+                        ),
+                        MergeSemantics(
+                          child: Fila(
+                            inicio: const CuadritoIcono(IconoMiSan.telefono),
+                            titulo: 'Encontrarme por mi número',
+                            subtitulo: 'Quien te tenga en sus contactos te puede invitar.',
+                            fin: Switch(
+                              value: estado.invitablePorNumero,
+                              onChanged: estado.ponerInvitable,
+                            ),
+                          ),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.contrato),
+                          titulo: 'Términos y privacidad',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/terminos'),
+                        ),
+                      ],
+                    ),
+                    Grupo(
+                      titulo: 'La app',
+                      sangria: 72,
+                      hijos: <Widget>[
                         ListenableBuilder(
                           listenable: apariencia,
                           builder: (BuildContext context, Widget? _) => Fila(
@@ -115,67 +182,12 @@ class PantallaPerfil extends StatelessWidget {
                           ),
                         ),
                         Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.programado),
-                          titulo: 'Recordatorios automáticos',
-                          subtitulo: 'Gratis por notificación y correo · WhatsApp y SMS con Plus',
-                          flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
-                        ),
-                        Fila(
                           inicio: const CuadritoIcono(IconoMiSan.ayuda),
                           titulo: 'Cómo funciona un san',
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
-                      ],
-                    ),
-                    Grupo(
-                      sangria: 72,
-                      hijos: <Widget>[
-                        MergeSemantics(
-                          child: Fila(
-                            inicio: const CuadritoIcono(IconoMiSan.telefono),
-                            titulo: 'Que me puedan invitar por mi número',
-                            subtitulo:
-                                'Si alguien te tiene en sus contactos, MiSan le dice si ya tienes cuenta.',
-                            fin: Switch(
-                              value: estado.invitablePorNumero,
-                              onChanged: estado.ponerInvitable,
-                            ),
-                          ),
-                        ),
-                        Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                          titulo: 'Unirme con un código',
-                          flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/unirme'),
-                        ),
-                        Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.documento),
-                          titulo: 'Estado de cuenta',
-                          flecha: true,
-                          alTocar: () => abrirConEspera(context, '/estado',
-                              mensaje: 'Preparando tu estado de cuenta…',
-                              duracion: const Duration(milliseconds: 1200)),
-                        ),
-                        Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.contrato),
-                          titulo: 'Términos y privacidad',
-                          flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/terminos'),
-                        ),
-                        Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.candado),
-                          titulo: 'Bloquear ahora',
-                          flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/bloqueo'),
-                        ),
-                      ],
-                    ),
-                    const Grupo(
-                      titulo: 'Acerca de',
-                      hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.9.1', subtitulo: 'Maqueta con datos de prueba'),
+                        const Fila(titulo: 'MiSan 0.9.2', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

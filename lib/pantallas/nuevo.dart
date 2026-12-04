@@ -328,7 +328,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             plus: true,
             elegida: false,
             alTocar: () =>
-                requierePlus(context, () => Navigator.of(context).pushNamed('/importar')),
+                requierePlus(context, () => Navigator.of(context).pushNamed('/importar'),
+                    sanId: 'nuevo'),
           ),
         ],
       ),

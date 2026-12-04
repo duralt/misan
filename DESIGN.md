@@ -164,6 +164,13 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 - **Apariencia:** las tarjetas de color ya no llevan el punto; la elegida se marca con el borde y la palomita.
 - **Preferencias guardadas:** color y modo se guardan en el teléfono (`localStorage` en la web; `lib/almacen/`, con la misma importación condicional que los archivos; en la VM no hacen nada) y se leen antes del primer cuadro.
 
+## Perfil, avisos e iPhone (0.9.2)
+
+- **Plus por san:** `EstadoApp` guarda el conjunto de sanes con Plus (`plusEn(id)`, `plus` = en alguno; `'nuevo'` es el san que se está creando). `requierePlus(..., sanId:)` abre la hoja de Plus y «Activar Plus» activa ese san. `ofrecerPlusParaTi` es la hoja de los avisos a ti por WhatsApp o SMS («Ver MiSan Plus» abre `/plus`).
+- **Avisos a ti (`/como-te-avisamos`)** usa `GrupoPorDonde(paraTi: true)`; **Avisos a tu gente (`/recordatorios`)** lista los sanes que administras y `/recordatorios/<id>` guarda canales, interruptores y vista previa por san.
+- **Perfil:** Tu cuenta de cobro · Tu plan · Avisos · Seguridad y privacidad · La app · Cerrar sesión.
+- **Fondo de la página web:** `lib/navegador/` pinta el fondo de `html` en dos mitades (arriba: banda o AppBar; abajo: barra de pestañas o fondo) con importación condicional; la VM no hace nada.
+
 ## Plataformas
 
 Android (APK) y web instalable en iPhone. Material 3 en ambas. En la web, la semántica de accesibilidad se activa al iniciar para que VoiceOver lea la app; por eso los avisos con acción se cierran solos explícitamente (`persist: false`).

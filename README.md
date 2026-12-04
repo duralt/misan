@@ -58,3 +58,5 @@ Dentro de la app, el gorrito de la marca aparece solo del 1 de diciembre al 6 de
 ## Nota sobre la rifa (maqueta)
 
 En «Se rifa en cada entrega», la libreta de la maqueta vive en memoria y se reinicia al recargar la página. En la app real la rifa se hace en el servidor y queda guardada para siempre: no se puede repetir ni deshacer. El sufijo al azar de la clave (por ejemplo `BARRIO-2026-12-05-5-Q7KM`) se saca al rifar con `Random.secure()`, así nadie puede adivinar el resultado antes.
+
+0.9.2: Plus por san (`/plus`), «Avisos a ti» con «Por dónde», recordatorios por san (`/recordatorios` y `/recordatorios/<id>`), Perfil en grupos (Tu cuenta de cobro, Tu plan, Avisos, Seguridad y privacidad, La app) y el fondo de la página web sigue al tema (sin franja crema en el iPhone).

@@ -44,10 +44,11 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   void initState() {
     super.initState();
     // Por enlace directo sin Plus, primero la hoja de Plus: «Ahora no» vuelve atrás.
-    if (!estado.plus) {
+    if (!estado.plusEn('nuevo')) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (!mounted) return;
-        requierePlus(context, () {}, alRechazar: () => volver(context, '/nuevo'));
+        requierePlus(context, () {},
+            sanId: 'nuevo', alRechazar: () => volver(context, '/nuevo'));
       });
     }
   }

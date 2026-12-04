@@ -5,10 +5,59 @@ import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
+import '../widgets/plus.dart';
 import '../widgets/por_donde.dart';
 
+/// «Avisos a tu gente»: un san por fila, con si los recordatorios están activos.
+class PantallaListaRecordatorios extends StatelessWidget {
+  const PantallaListaRecordatorios({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Avisos a tu gente'),
+        leading: BotonVolver('/perfil'),
+      ),
+      body: ListenableBuilder(
+        listenable: estado,
+        builder: (BuildContext context, Widget? _) {
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  'MiSan les recuerda la cuota a los miembros de cada san que administras.',
+                  style: t.textTheme.bodyMedium,
+                ),
+              ),
+              Grupo(
+                sangria: 72,
+                hijos: <Widget>[
+                  for (final San s in sanesQueAdministras)
+                    Fila(
+                      titulo: s.nombre,
+                      subtitulo: estado.resumenRecordatorios(s.id),
+                      flecha: true,
+                      alTocar: () => Navigator.of(context).pushNamed('/recordatorios/${s.id}'),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Recordatorios automáticos de un san.
 class PantallaRecordatorios extends StatelessWidget {
-  const PantallaRecordatorios({super.key});
+  const PantallaRecordatorios({super.key, required this.san});
+
+  final San san;
 
   static const List<String> _opciones = <String>[
     'Recordar la cuota 2 días antes',
@@ -22,58 +71,40 @@ class PantallaRecordatorios extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final int aceptaron =
-        oficina.turnos.where((Turno u) => u.miembro.aceptoWhatsApp).length;
+    final bool esOficina = san.id == 'oficina';
+    final int aceptaron = oficina.turnos.where((Turno u) => u.miembro.aceptoWhatsApp).length;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recordatorios automáticos'),
-        leading: BotonVolver('/perfil'),
+        leading: BotonVolver('/recordatorios'),
       ),
       body: ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
-          final bool plus = estado.plus;
-          final List<bool> avisos = estado.avisos;
-          final List<bool> canales = estado.canalesRecordatorio;
-          final bool pideBlock = !plus && (canales[2] || canales[3]);
+          final List<bool> avisos = estado.avisosDe(san.id);
+          final List<bool> canales = estado.canalesRecordatorioDe(san.id);
           return ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'MiSan les recuerda solo a los miembros del San de la oficina. Por notificación y correo es gratis; por WhatsApp y SMS es de MiSan Plus.',
+                  '${san.nombre}: MiSan les recuerda la cuota a los miembros.',
                   style: t.textTheme.bodyMedium,
                 ),
               ),
               GrupoPorDonde(
                 marcados: canales,
-                alCambiar: (int i, bool v) => estado.ponerCanalRecordatorio(i, v),
+                alCambiar: (int i, bool v) {
+                  if (v && i >= 2 && !estado.plusEn(san.id)) {
+                    requierePlus(context, () => estado.ponerCanalRecordatorio(san.id, i, true),
+                        sanId: san.id);
+                    return;
+                  }
+                  estado.ponerCanalRecordatorio(san.id, i, v);
+                },
               ),
-              if (pideBlock)
-                Grupo(
-                  titulo: 'MiSan Plus',
-                  hijos: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Text('RD\$199 al mes por san', style: t.textTheme.bodyLarge),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: () {
-                              estado.activarPlus();
-                              avisar(context, 'MiSan Plus activo en el San de la oficina');
-                            },
-                            child: const Text('Activar Plus'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
               Grupo(
                 hijos: <Widget>[
                   for (int i = 0; i < _opciones.length; i++)
@@ -82,7 +113,7 @@ class PantallaRecordatorios extends StatelessWidget {
                         titulo: _opciones[i],
                         fin: Switch(
                           value: avisos[i],
-                          onChanged: (bool v) => estado.ponerAviso(i, v),
+                          onChanged: (bool v) => estado.ponerAviso(san.id, i, v),
                         ),
                       ),
                     ),
@@ -93,20 +124,20 @@ class PantallaRecordatorios extends StatelessWidget {
                 hijos: <Widget>[
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: const BurbujaMensaje(
-                      texto:
-                          'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan',
-                    ),
+                    child: BurbujaMensaje(texto: vistaPreviaRecordatorio(san.id)),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  'Cada miembro debe aceptar recibir mensajes. $aceptaron de ${oficina.numeros} ya aceptaron.',
-                  style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+              if (canales[2] || canales[3])
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Text(
+                    esOficina
+                        ? 'Cada miembro debe aceptar recibir mensajes. $aceptaron de ${oficina.numeros} ya aceptaron.'
+                        : 'Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.',
+                    style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+                  ),
                 ),
-              ),
             ],
           );
         },

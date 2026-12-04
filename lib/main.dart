@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'almacen/almacen.dart';
 import 'datos.dart';
+import 'navegador/fondo.dart';
 import 'pantallas/apariencia.dart';
 import 'pantallas/asignar.dart';
 import 'pantallas/avisos.dart';
@@ -25,6 +26,7 @@ import 'pantallas/nuevo.dart';
 import 'pantallas/orden.dart';
 import 'pantallas/pagar.dart';
 import 'pantallas/principal.dart';
+import 'pantallas/plus.dart';
 import 'pantallas/proximo.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/registro.dart';
@@ -68,6 +70,17 @@ class MisanApp extends StatelessWidget {
     if (ruta.length > 1 && ruta.endsWith('/')) ruta = ruta.substring(0, ruta.length - 1);
     return ruta;
   }
+
+  /// Pantallas que siempre se ven en la marca (Flamboyán claro).
+  static bool _esDeMarca(String nombre) =>
+      nombre == '/' ||
+      nombre == '/bienvenida' ||
+      nombre.startsWith('/registro') ||
+      nombre.startsWith('/entrar') ||
+      nombre == '/invitacion' ||
+      nombre == '/unirme' ||
+      nombre == '/u' ||
+      nombre.startsWith('/u/');
 
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);
@@ -116,7 +129,10 @@ class MisanApp extends StatelessWidget {
         pantalla = PantallaSan(id: oficina.id, abrirCambio: true);
         break;
       case '/recordatorios':
-        pantalla = const PantallaRecordatorios();
+        pantalla = const PantallaListaRecordatorios();
+        break;
+      case '/plus':
+        pantalla = const PantallaPlus();
         break;
       case '/validar':
         {
@@ -243,7 +259,10 @@ class MisanApp extends StatelessWidget {
         }
         break;
       default:
-        if (ruta.startsWith('/u/')) {
+        if (ruta.startsWith('/recordatorios/') &&
+            idsSanesAdministrados.contains(ruta.substring('/recordatorios/'.length))) {
+          pantalla = PantallaRecordatorios(san: sanPorId(ruta.substring('/recordatorios/'.length)));
+        } else if (ruta.startsWith('/u/')) {
           // El enlace de invitación: /u/K7M2QX9P.
           pantalla = PantallaInvitacion(codigo: ruta.substring(3));
         } else {
@@ -252,14 +271,7 @@ class MisanApp extends StatelessWidget {
         }
     }
     // Antes de entrar (y la invitación) siempre se ve la marca, elija lo que elija la persona.
-    final bool deMarca = nombre == '/' ||
-        nombre == '/bienvenida' ||
-        nombre.startsWith('/registro') ||
-        nombre.startsWith('/entrar') ||
-        nombre == '/invitacion' ||
-        nombre == '/unirme' ||
-        nombre == '/u' ||
-        nombre.startsWith('/u/');
+    final bool deMarca = _esDeMarca(nombre);
     final Widget vista = deMarca ? TemaMarca(child: pantalla) : pantalla;
     return MaterialPageRoute<void>(
       settings: RouteSettings(name: nombre),
@@ -299,11 +311,11 @@ class MisanApp extends StatelessWidget {
                 systemNavigationBarIconBrightness: iconos,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: hijo ?? const SizedBox.shrink(),
+              child: _PintorFondo(child: hijo ?? const SizedBox.shrink()),
             );
           },
           scaffoldMessengerKey: claveAvisos,
-          navigatorObservers: <NavigatorObserver>[ObservadorAvisos()],
+          navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta()],
           onGenerateRoute: _generar,
           onGenerateInitialRoutes: (String inicial) =>
               <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
@@ -314,5 +326,84 @@ class MisanApp extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// La ruta de pantalla que se está viendo (sin contar hojas ni diálogos).
+final ValueNotifier<String?> rutaVisible = ValueNotifier<String?>(null);
+
+class _ObservadorRuta extends NavigatorObserver {
+  void _poner(Route<dynamic>? ruta) {
+    if (ruta is! PageRoute<dynamic>) return;
+    // Se avisa después del cuadro: el navegador puede estar construyéndose.
+    final String? nombre = ruta.settings.name;
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => rutaVisible.value = nombre);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _poner(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _poner(newRoute);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic>) _poner(previousRoute);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _poner(previousRoute);
+}
+
+/// Después de cada cuadro pinta el fondo de la página web con los colores de arriba y de abajo
+/// de la pantalla visible: así cambia también con la paleta, el modo o el tema del teléfono.
+class _PintorFondo extends StatefulWidget {
+  const _PintorFondo({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PintorFondo> createState() => _EstadoPintorFondo();
+}
+
+class _EstadoPintorFondo extends State<_PintorFondo> {
+  @override
+  void initState() {
+    super.initState();
+    rutaVisible.addListener(_programar);
+  }
+
+  @override
+  void dispose() {
+    rutaVisible.removeListener(_programar);
+    super.dispose();
+  }
+
+  void _programar() {
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) _pintar();
+    });
+  }
+
+  void _pintar() {
+    final String? ruta = rutaVisible.value;
+    final bool conBanda = esPantallaConBanda(ruta);
+    final bool deMarca = ruta == null || MisanApp._esDeMarca(ruta);
+    // Las pantallas de marca se ven siempre en Flamboyán claro; el resto, en el tema activo.
+    final ColoresMiSan k = deMarca ? paletaMarca.claro! : context.col;
+    if (conBanda) {
+      // Arriba, el primer color del degradado de la banda; abajo, el fondo de la barra de
+      // pestañas (en la bienvenida y el splash, el último color del degradado).
+      pintarFondoNavegador(k.bandaDe, deMarca ? k.bandaA : k.tarjeta);
+    } else {
+      // Arriba, el fondo de la AppBar (k.superficie); abajo, el de la pantalla.
+      pintarFondoNavegador(k.superficie, k.superficie);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _programar();
+    return widget.child;
   }
 }

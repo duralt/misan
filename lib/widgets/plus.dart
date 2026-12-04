@@ -49,8 +49,9 @@ class TextoConPlus extends StatelessWidget {
 
 /// Abre la función si Plus está activo; si no, la hoja «Esto es de MiSan Plus». Con
 /// «Activar Plus», sigue a la función que se tocó.
-void requierePlus(BuildContext context, VoidCallback siguiente, {VoidCallback? alRechazar}) {
-  if (estado.plus) {
+void requierePlus(BuildContext context, VoidCallback siguiente,
+    {required String sanId, VoidCallback? alRechazar}) {
+  if (estado.plusEn(sanId)) {
     siguiente();
     return;
   }
@@ -78,7 +79,7 @@ void requierePlus(BuildContext context, VoidCallback siguiente, {VoidCallback? a
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
-                estado.activarPlus();
+                estado.activarPlus(sanId);
                 Navigator.of(hoja).pop(true);
               },
               child: const Text('Activar Plus'),
@@ -99,5 +100,47 @@ void requierePlus(BuildContext context, VoidCallback siguiente, {VoidCallback? a
     } else if (alRechazar != null) {
       alRechazar();
     }
+  });
+}
+
+/// Los avisos a ti por WhatsApp o SMS vienen con Plus en cualquiera de tus sanes.
+void ofrecerPlusParaTi(BuildContext context) {
+  showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) {
+      final ThemeData t = Theme.of(hoja);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Semantics(
+              header: true,
+              child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Los avisos a ti por WhatsApp o SMS vienen con Plus en cualquiera de tus sanes.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.of(hoja).pop(true),
+              child: const Text('Ver MiSan Plus'),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.of(hoja).pop(false),
+              child: const Text('Ahora no'),
+            ),
+          ],
+        ),
+      );
+    },
+  ).then((bool? ver) {
+    if (ver == true && context.mounted) Navigator.of(context).pushNamed('/plus');
   });
 }

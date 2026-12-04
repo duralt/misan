@@ -1717,6 +1717,43 @@ final San barrio = San(
   primerPago: DateTime(2026, 11, 14),
 );
 
+/// Los sanes de la persona, en el orden de Sanes.
+List<San> get sanesTodos => <San>[oficina, familiar, contabilidad, barrio];
+
+/// Los que administra: de aquí salen «administras N», Recordatorios y Plus.
+List<San> get sanesQueAdministras =>
+    sanesTodos.where((San s) => s.rol == Rol.administras).toList();
+
+List<String> get idsSanesAdministrados =>
+    sanesQueAdministras.map((San s) => s.id).toList();
+
+/// «4 sanes · administras 3»: la línea de la banda de Sanes y de Perfil.
+String get resumenSanes => '${sanesTodos.length} sanes · administras ${sanesQueAdministras.length}';
+
+/// Cómo se nombran los cuatro canales en una frase: «notificación y correo».
+String textoCanales(List<bool> marcados) {
+  const List<String> nombres = <String>['notificación', 'correo', 'WhatsApp', 'SMS'];
+  final List<String> activos = <String>[
+    for (int i = 0; i < nombres.length; i++)
+      if (marcados[i]) nombres[i],
+  ];
+  if (activos.isEmpty) return '';
+  if (activos.length == 1) return activos.first;
+  return '${activos.sublist(0, activos.length - 1).join(', ')} y ${activos.last}';
+}
+
+/// Vista previa del recordatorio de cada san que administras.
+String vistaPreviaRecordatorio(String id) {
+  switch (id) {
+    case 'contabilidad':
+      return 'Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad (RD\$4,000) vencen el dom 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan';
+    case 'barrio':
+      return 'Hola, Ramón. Te recordamos que la cuota del San del barrio (RD\$1,000) vence el sáb 5 dic. Ese día se rifa quién recibe los RD\$8,000. — MiSan';
+    default:
+      return 'Hola, Darío. Te recordamos que la cuota del San de la oficina (RD\$2,000) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan';
+  }
+}
+
 San sanPorId(String id) => id == 'familiar'
     ? familiar
     : (id == 'contabilidad' ? contabilidad : (id == 'barrio' ? barrio : oficina));
@@ -2026,10 +2063,10 @@ class EstadoApp extends ChangeNotifier {
   PagoFamiliar _pagoFamiliar = PagoFamiliar.pendiente;
   bool _captura = false;
   bool _pidioCambio = false;
-  bool _plus = false;
-  final List<bool> _avisos = <bool>[true, true, true, true, true];
+  final Set<String> _sanesPlus = <String>{};
   CuentaCobro _cuenta = Gente.yokasta.cuenta;
-  final List<bool> _canales = <bool>[true, true, false, false];
+  /// Avisos a ti: notificación, correo, WhatsApp y SMS (el orden de «Por dónde»).
+  final List<bool> _canales = <bool>[true, false, false, false];
   String _correo = '';
   final List<bool> _tipos = <bool>[true, true, true, true];
 
@@ -2480,41 +2517,72 @@ class EstadoApp extends ChangeNotifier {
 
   // ---------- Plus y recordatorios ----------
 
-  bool get plus => _plus;
+  /// Tienes Plus en algún san.
+  bool get plus => _sanesPlus.isNotEmpty;
 
-  /// «Por dónde» de /recordatorios: notificación, correo, WhatsApp y SMS.
-  final List<bool> _canalesRec = <bool>[true, false, false, false];
+  bool plusEn(String sanId) => _sanesPlus.contains(sanId);
 
-  List<bool> get canalesRecordatorio => List<bool>.unmodifiable(_canalesRec);
+  Set<String> get sanesPlus => Set<String>.unmodifiable(_sanesPlus);
 
-  void ponerCanalRecordatorio(int i, bool valor) {
-    _canalesRec[i] = valor;
-    notifyListeners();
-  }
-
-  void reiniciarCanalesRecordatorio() {
-    _canalesRec
-      ..[0] = true
-      ..[1] = false
-      ..[2] = false
-      ..[3] = false;
-  }
-
-  void activarPlus() {
-    _plus = true;
+  /// [sanId] es el id de un san o `'nuevo'` (el san que se está creando).
+  void activarPlus(String sanId) {
+    _sanesPlus.add(sanId);
     notifyListeners();
   }
 
   void desactivarPlus() {
-    _plus = false;
+    _sanesPlus.clear();
     notifyListeners();
   }
 
-  List<bool> get avisos => List<bool>.unmodifiable(_avisos);
+  /// Recordatorios por san (los que administras): «Por dónde» y los 5 avisos.
+  final Map<String, List<bool>> _canalesRec = <String, List<bool>>{
+    for (final String id in idsSanesAdministrados) id: <bool>[true, false, false, false],
+  };
+  final Map<String, List<bool>> _avisosRec = <String, List<bool>>{
+    for (final String id in idsSanesAdministrados)
+      id: List<bool>.filled(5, id == 'oficina'),
+  };
 
-  void ponerAviso(int i, bool valor) {
-    _avisos[i] = valor;
+  List<bool> canalesRecordatorioDe(String id) =>
+      List<bool>.unmodifiable(_canalesRec[id] ?? <bool>[true, false, false, false]);
+
+  void ponerCanalRecordatorio(String id, int i, bool valor) {
+    _canalesRec[id]![i] = valor;
     notifyListeners();
+  }
+
+  List<bool> avisosDe(String id) =>
+      List<bool>.unmodifiable(_avisosRec[id] ?? List<bool>.filled(5, false));
+
+  void ponerAviso(String id, int i, bool valor) {
+    _avisosRec[id]![i] = valor;
+    notifyListeners();
+  }
+
+  bool _recordatoriosActivos(String id) =>
+      _canalesRec[id]!.contains(true) && _avisosRec[id]!.contains(true);
+
+  /// «Apagados» o «Activos · por notificación».
+  String resumenRecordatorios(String id) => _recordatoriosActivos(id)
+      ? 'Activos · por ${textoCanales(_canalesRec[id]!)}'
+      : 'Apagados';
+
+  /// Cuántos de los sanes que administras tienen recordatorios activos.
+  int get recordatoriosActivos =>
+      idsSanesAdministrados.where(_recordatoriosActivos).length;
+
+  /// Vuelve los recordatorios y los avisos a ti a como arrancan.
+  void reiniciarCanalesRecordatorio() {
+    for (final String id in idsSanesAdministrados) {
+      _canalesRec[id] = <bool>[true, false, false, false];
+      _avisosRec[id] = List<bool>.filled(5, id == 'oficina');
+    }
+    _canales
+      ..[0] = true
+      ..[1] = false
+      ..[2] = false
+      ..[3] = false;
   }
 
   // ---------- Tu cuenta de cobro ----------
@@ -2550,18 +2618,9 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// «Teléfono y WhatsApp».
-  String get resumenCanales {
-    const List<String> nombres = <String>['Teléfono', 'WhatsApp', 'SMS', 'Correo'];
-    final List<String> activos = <String>[
-      for (int i = 0; i < nombres.length; i++)
-        if (_canales[i]) nombres[i],
-    ];
-    if (activos.isEmpty) return 'Sin avisos';
-    if (activos.length == 1) return activos.first;
-    final String ultimo = activos.last;
-    return '${activos.sublist(0, activos.length - 1).join(', ')} y $ultimo';
-  }
+  /// «Por notificación y correo».
+  String get resumenCanales =>
+      _canales.contains(true) ? 'Por ${textoCanales(_canales)}' : 'Sin avisos';
 
   // ---------- Sesión e invitaciones ----------
 

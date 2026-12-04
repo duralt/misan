@@ -49,7 +49,7 @@ class PantallaSanes extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          const BandaPestana(titulo: 'Sanes', subtitulo: '4 sanes · administras 3'),
+          BandaPestana(titulo: 'Sanes', subtitulo: resumenSanes),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),

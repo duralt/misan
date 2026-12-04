@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../datos.dart';
 import 'grupo.dart';
 import 'plus.dart';
 
-/// Cómo se nombran los cuatro canales en una frase: «notificación y correo».
-String textoCanales(List<bool> marcados) {
-  const List<String> nombres = <String>['notificación', 'correo', 'WhatsApp', 'SMS'];
-  final List<String> activos = <String>[
-    for (int i = 0; i < nombres.length; i++)
-      if (marcados[i]) nombres[i],
-  ];
-  if (activos.isEmpty) return '';
-  if (activos.length == 1) return activos.first;
-  return '${activos.sublist(0, activos.length - 1).join(', ')} y ${activos.last}';
-}
-
 /// El grupo «Por dónde»: notificación en la app y correo (gratis), WhatsApp y SMS (Plus).
 class GrupoPorDonde extends StatelessWidget {
-  const GrupoPorDonde({super.key, required this.marcados, required this.alCambiar});
+  const GrupoPorDonde({
+    super.key,
+    required this.marcados,
+    required this.alCambiar,
+    this.paraTi = false,
+  });
+
+  /// Avisos a ti: los títulos son los de tu teléfono («Notificación en el teléfono»).
+  final bool paraTi;
 
   final List<bool> marcados;
 
@@ -30,6 +27,12 @@ class GrupoPorDonde extends StatelessWidget {
     'WhatsApp',
     'SMS',
   ];
+  static const List<String> _titulosParaTi = <String>[
+    'Notificación en el teléfono',
+    'Correo',
+    'WhatsApp',
+    'SMS',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class GrupoPorDonde extends StatelessWidget {
         for (int i = 0; i < _titulos.length; i++)
           MergeSemantics(
             child: Fila(
-              titulo: _titulos[i],
+              titulo: (paraTi ? _titulosParaTi : _titulos)[i],
               alTocar: () => alCambiar(i, !marcados[i]),
               fin: Row(
                 mainAxisSize: MainAxisSize.min,

@@ -540,7 +540,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => Navigator.of(context).pushNamed('/recordatorios'),
+                    onPressed: () => Navigator.of(context).pushNamed('/recordatorios/${san.id}'),
                     child: const Text('Recordatorios'),
                   ),
                 ],
