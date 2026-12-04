@@ -26,6 +26,7 @@ enum IconoMiSan {
   paleta,
   contrato,
   programado,
+  gente,
 }
 
 class IconoMS extends StatelessWidget {
@@ -229,6 +230,29 @@ class _PintorIcono extends CustomPainter {
           ..moveTo(5, 20)
           ..arcToPoint(const Offset(19, 20), radius: const Radius.circular(7), clockwise: true);
         canvas.drawPath(hombros, trazo);
+        break;
+      case IconoMiSan.gente:
+        // Dos personas: la de atrás, un poco arriba y a la derecha, se recorta donde pasa la de delante.
+        final Path fueraGente = Path.combine(
+          PathOperation.difference,
+          Path()..addRect(const Rect.fromLTWH(-2, -2, 28, 28)),
+          Path()
+            ..addOval(Rect.fromCircle(center: const Offset(9, 9), radius: 5.2))
+            ..addRect(const Rect.fromLTWH(1, 14.5, 16, 8)),
+        );
+        canvas.save();
+        canvas.clipPath(fueraGente);
+        canvas.drawCircle(const Offset(15.5, 7.5), 3, trazo);
+        final Path hombrosAtras = Path()
+          ..moveTo(10.5, 19)
+          ..arcToPoint(const Offset(21, 19), radius: const Radius.circular(5.5), clockwise: true);
+        canvas.drawPath(hombrosAtras, trazo);
+        canvas.restore();
+        canvas.drawCircle(const Offset(9, 9), 3.2, trazo);
+        final Path hombrosDelante = Path()
+          ..moveTo(2.5, 20.5)
+          ..arcToPoint(const Offset(15.5, 20.5), radius: const Radius.circular(6.5), clockwise: true);
+        canvas.drawPath(hombrosDelante, trazo);
         break;
       case IconoMiSan.ayuda:
         canvas.drawCircle(const Offset(12, 12), 9, trazo);

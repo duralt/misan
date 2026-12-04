@@ -1846,6 +1846,21 @@ void main() {
     await cerrar(tester);
   });
 
+  test('quitar Plus desmarca WhatsApp y SMS en los avisos a ti y en los recordatorios', () {
+    final EstadoApp e = EstadoApp();
+    e.activarPlus('oficina');
+    e.ponerCanal(2, true);
+    e.ponerCanalRecordatorio('oficina', 2, true);
+    e.ponerCanalRecordatorio('contabilidad', 3, true);
+    expect(e.resumenCanales, 'Por notificación y WhatsApp');
+    e.desactivarPlus();
+    expect(e.canales[2], isFalse);
+    expect(e.canalesRecordatorioDe('oficina')[2], isFalse);
+    expect(e.canalesRecordatorioDe('contabilidad')[3], isFalse);
+    expect(e.canalesRecordatorioDe('oficina')[0], isTrue);
+    expect(e.resumenCanales, 'Por notificación');
+  });
+
   test('esPantallaConBanda', () {
     expect(esPantallaConBanda('/perfil'), isTrue);
     expect(esPantallaConBanda('/inicio'), isTrue);

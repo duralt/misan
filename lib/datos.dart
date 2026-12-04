@@ -2532,6 +2532,13 @@ class EstadoApp extends ChangeNotifier {
 
   void desactivarPlus() {
     _sanesPlus.clear();
+    // Sin Plus no quedan marcados WhatsApp ni SMS (índices 2 y 3); notificación y correo siguen.
+    _canales[2] = false;
+    _canales[3] = false;
+    for (final List<bool> c in _canalesRec.values) {
+      c[2] = false;
+      c[3] = false;
+    }
     notifyListeners();
   }
 

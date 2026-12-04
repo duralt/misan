@@ -130,7 +130,7 @@ class PantallaPerfil extends StatelessWidget {
                           alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                         ),
                         Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.persona),
+                          inicio: const CuadritoIcono(IconoMiSan.gente),
                           titulo: 'A tu gente',
                           subtitulo:
                               'Recordatorios activos en ${estado.recordatoriosActivos} de ${sanesQueAdministras.length} sanes',
