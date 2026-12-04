@@ -81,14 +81,13 @@ class MenuSan extends StatelessWidget {
             );
             break;
           case 'plantilla':
-            requierePlus(context, () => hojaGuardarPlantilla(context, san));
+            hojaGuardarPlantilla(context, san);
             break;
           case 'excel':
             requierePlus(context, () => exportarSan(context, san));
             break;
           case 'proximo':
-            requierePlus(
-                context, () => Navigator.of(context).pushNamed('/proximo', arguments: san));
+            Navigator.of(context).pushNamed('/proximo', arguments: san);
             break;
         }
       },
@@ -101,7 +100,7 @@ class MenuSan extends StatelessWidget {
         if (admin) ...<PopupMenuEntry<String>>[
           const PopupMenuItem<String>(
             value: 'plantilla',
-            child: TextoConPlus('Guardar como plantilla'),
+            child: Text('Guardar como plantilla'),
           ),
           const PopupMenuItem<String>(
             value: 'excel',
@@ -109,7 +108,7 @@ class MenuSan extends StatelessWidget {
           ),
           const PopupMenuItem<String>(
             value: 'proximo',
-            child: TextoConPlus('Preparar el próximo san'),
+            child: Text('Preparar el próximo san'),
           ),
         ],
       ],

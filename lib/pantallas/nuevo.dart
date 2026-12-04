@@ -319,9 +319,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           OpcionSeleccion(
             icono: IconoMiSan.libreta,
             titulo: 'Desde una plantilla',
-            plus: true,
             elegida: _empezar == 1,
-            alTocar: () => requierePlus(context, () => setState(() => _empezar = 1)),
+            alTocar: () => setState(() => _empezar = 1),
           ),
           OpcionSeleccion(
             icono: IconoMiSan.documento,

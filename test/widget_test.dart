@@ -172,6 +172,7 @@ void main() {
     testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
+      await tester.ensureVisible(find.text('Por números'));
       await tester.tap(find.text('Por números'));
       await tester.pump();
       // La lista es perezosa: se baja hasta cada pieza.
@@ -233,9 +234,13 @@ void main() {
     testWidgets('/nuevo con la opción de rifa a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
-      await tester.enterText(find.byType(TextField).first, 'San del barrio');
+      final Finder nombreSan = find.widgetWithText(TextField, 'Nombre del san');
+      await tester.scrollUntilVisible(nombreSan, 150, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(nombreSan, 'San del barrio');
       await tester.pump();
-      await tester.enterText(find.byType(TextField).last, '1000');
+      final Finder cuotaSan = find.widgetWithText(TextField, 'Cuota en RD\$');
+      await tester.scrollUntilVisible(cuotaSan, 150, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(cuotaSan, '1000');
       await tester.pump();
       await tester.tap(find.text('Seguir'));
       await tester.pumpAndSettle();
@@ -1328,7 +1333,7 @@ void main() {
       expect(find.text('Guardar como plantilla'), findsOneWidget, reason: ruta);
       expect(find.text('Exportar a Excel'), findsOneWidget, reason: ruta);
       expect(find.text('Preparar el próximo san'), findsOneWidget, reason: ruta);
-      expect(find.text('Plus'), findsNWidgets(3), reason: ruta);
+      expect(find.text('Plus'), findsOneWidget, reason: ruta);
       await cerrar(tester);
     }
   });
@@ -1371,12 +1376,12 @@ void main() {
   testWidgets('«Ahora no» cierra la hoja de Plus y no sigue', (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/san/contabilidad');
-    await abrirMenu(tester, 'Preparar el próximo san');
+    await abrirMenu(tester, 'Exportar a Excel');
     expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Preparar el próximo san'), findsNothing);
+    expect(find.text('Descargamos San de Contabilidad.csv'), findsNothing);
     expect(estado.plus, isFalse);
     await cerrar(tester);
   });
@@ -1403,8 +1408,7 @@ void main() {
     pantalla(tester, const Size(390, 3000));
     await abrir(tester, '/san/contabilidad');
     await abrirMenu(tester, 'Guardar como plantilla');
-    await tester.tap(find.text('Activar Plus'));
-    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsNothing);
     expect(
         find.text(
             'San de Contabilidad · 28 personas · 100 números · mensual, el día 27 · RD\$1,000 el número'),
@@ -1432,7 +1436,6 @@ void main() {
   testWidgets('Nuevo san → Desde una plantilla sin plantillas lo dice',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
-    estado.activarPlus();
     await abrir(tester, '/nuevo');
     await tester.tap(find.text('Desde una plantilla'));
     await tester.pumpAndSettle();
@@ -1524,27 +1527,41 @@ void main() {
     expect(find.text('San de Contabilidad · termina el ${fechaCorta(DateTime(2027, 8, 27))}'),
         findsOneWidget);
     expect(find.text('28 personas · 100 números'), findsOneWidget);
-    expect(find.text('Cuándo preguntar'), findsOneWidget);
-    expect(find.text('15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'), findsOneWidget);
-    expect(find.text('Un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'), findsOneWidget);
-    expect(find.text('Ahora'), findsOneWidget);
+    expect(find.text('Cómo preguntar'), findsOneWidget);
+    expect(find.text('Ahora, lo mando yo'), findsOneWidget);
+    expect(find.text('Lo envías por WhatsApp al grupo o a cada persona.'), findsOneWidget);
+    expect(
+        find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'),
+        findsOneWidget);
+    expect(
+        find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'),
+        findsOneWidget);
+    expect(find.text('Plus'), findsNWidgets(2));
     expect(find.text('El mensaje'), findsOneWidget);
     expect(
         find.textContaining(
             'Hola, Ana. El San de Contabilidad termina el 27 ago. ¿Vas a participar en el próximo? '
             'Responde aquí: Sí, con mis 4 números · Sí, con otra cantidad · No. misan.do/p/CONTA — MiSan'),
         findsOneWidget);
-    // «Ahora» cambia el botón.
-    await tester.tap(find.text('Ahora'));
+    // Gratis y por defecto: lo manda ella.
+    expect(find.text('Enviar por WhatsApp'), findsOneWidget);
+    await tester.tap(find.text('Copiar mensaje'));
     await tester.pump();
-    expect(find.text('Preguntar a los 28 por WhatsApp'), findsOneWidget);
-    await tester.tap(find.text('15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'));
+    expect(find.text('Mensaje copiado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    // Una automática pide Plus.
+    await tester.tap(find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'));
     await tester.pump();
     final String programar = 'Programar para el ${fechaCorta(DateTime(2027, 8, 12))}';
     expect(find.text(programar), findsOneWidget);
+    expect(find.text('Enviar por WhatsApp'), findsNothing);
     await tester.tap(find.text(programar));
     await tester.pumpAndSettle();
-    expect(find.text('Listo: el ${fechaCorta(DateTime(2027, 8, 12))} les preguntamos por WhatsApp.'),
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(estado.plus, isTrue);
+    expect(find.text('Listo: el ${fechaCorta(DateTime(2027, 8, 12))} MiSan les pregunta por WhatsApp.'),
         findsOneWidget);
     expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
     expect(find.textContaining('Crear el próximo san'), findsNothing);
@@ -1564,6 +1581,20 @@ void main() {
     expect(find.text('Quedan 10 de 100'), findsOneWidget);
     expect(find.text('Van 90 · 23 personas'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/proximo: «Enviar por WhatsApp» es gratis y pasa a las respuestas',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 4200));
+    await abrir(tester, '/proximo');
+    expect(estado.plus, isFalse);
+    await tester.tap(find.text('Enviar por WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsNothing);
+    expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
+    expect(find.text('Enviar por WhatsApp'), findsNothing);
+    expect(find.text('Demo: simular respuestas'), findsOneWidget);
     await cerrar(tester);
   });
 }

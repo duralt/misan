@@ -6,6 +6,9 @@ import 'archivo_elegido.dart';
 @JS('document')
 external _Documento get _documento;
 
+@JS('window.open')
+external void _abrirVentana(String url, String destino);
+
 extension type _Documento._(JSObject _) implements JSObject {
   external _Elemento createElement(String etiqueta);
   external _Elemento get body;
@@ -69,3 +72,6 @@ Future<ArchivoElegido?> elegirArchivoCsv() {
   entrada.click();
   return listo.future;
 }
+
+/// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje).
+void abrirEnlace(String url) => _abrirVentana(url, '_blank');

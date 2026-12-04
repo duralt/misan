@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
@@ -8,6 +10,7 @@ import '../widgets/boton_demo.dart';
 import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/plus.dart';
 import '../widgets/seleccion.dart';
 
 /// «Preparar el próximo san»: pregunta por WhatsApp quién sigue y arma el siguiente con quienes
@@ -36,10 +39,11 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
   @override
   void initState() {
     super.initState();
-    _opcion = _pasada(_quince) ? 2 : 0;
+    _opcion = 0;
   }
 
-  DateTime? get _fecha => _opcion == 0 ? _quince : (_opcion == 1 ? _mes : null);
+  /// Con «Ahora, lo mando yo» no hay fecha; con las automáticas, la de envío.
+  DateTime? get _fecha => _opcion == 1 ? _quince : (_opcion == 2 ? _mes : null);
 
   String _diaMes(DateTime d) => '${d.day} ${fechaCorta(d).split(' ').last}';
 
@@ -54,13 +58,27 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
         'Sí, con otra cantidad · No. misan.do/p/$codigo — MiSan';
   }
 
-  void _preguntar() {
-    final DateTime? f = _fecha;
-    estado.ponerDiasAvisoRenovacion(_san, _opcion == 0 ? 15 : (_opcion == 1 ? 30 : 0));
-    estado.preguntarRenovacion(_san, programada: f);
-    if (f != null) {
-      avisar(context, 'Listo: el ${fechaCorta(f)} les preguntamos por WhatsApp.');
-    }
+  /// «Ahora, lo mando yo»: abre WhatsApp con el mensaje y pasa a las respuestas.
+  void _enviarPorWhatsApp() {
+    abrirEnlace('https://wa.me/?text=${Uri.encodeComponent(_mensaje())}');
+    estado.ponerDiasAvisoRenovacion(_san, 0);
+    estado.preguntarRenovacion(_san);
+  }
+
+  Future<void> _copiar() async {
+    await Clipboard.setData(ClipboardData(text: _mensaje()));
+    if (!mounted) return;
+    avisar(context, 'Mensaje copiado');
+  }
+
+  /// Envío automático (Plus): MiSan pregunta solo en la fecha.
+  void _programar() {
+    final DateTime f = _fecha!;
+    requierePlus(context, () {
+      estado.ponerDiasAvisoRenovacion(_san, _opcion == 1 ? 15 : 30);
+      estado.preguntarRenovacion(_san, programada: f);
+      avisar(context, 'Listo: el ${fechaCorta(f)} MiSan les pregunta por WhatsApp.');
+    });
   }
 
   /// Lo que cada persona llevaría en el próximo: null si no entra.
@@ -110,11 +128,13 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
   }
 
   Widget _opciones() {
-    Widget opcion(int i, String texto, DateTime? f) {
+    Widget opcion(int i, String texto, DateTime? f, {String? detalle}) {
       final bool pasada = f != null && _pasada(f);
       final Widget o = OpcionSeleccion(
         icono: IconoMiSan.recordatorio,
         titulo: pasada ? '$texto · ya pasó' : texto,
+        detalle: detalle,
+        plus: f != null,
         elegida: _opcion == i,
         alTocar: pasada ? () {} : () => setState(() => _opcion = i),
       );
@@ -122,12 +142,13 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     }
 
     return Grupo(
-      titulo: 'Cuándo preguntar',
+      titulo: 'Cómo preguntar',
       sangria: 72,
       hijos: <Widget>[
-        opcion(0, '15 días antes · ${fechaCorta(_quince)}', _quince),
-        opcion(1, 'Un mes antes · ${fechaCorta(_mes)}', _mes),
-        opcion(2, 'Ahora', null),
+        opcion(0, 'Ahora, lo mando yo', null,
+            detalle: 'Lo envías por WhatsApp al grupo o a cada persona.'),
+        opcion(1, 'MiSan lo manda solo 15 días antes · ${fechaCorta(_quince)}', _quince),
+        opcion(2, 'MiSan lo manda solo un mes antes · ${fechaCorta(_mes)}', _mes),
       ],
     );
   }
@@ -189,11 +210,16 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: FilledButton(
-                    onPressed: _preguntar,
+                    onPressed: fecha == null ? _enviarPorWhatsApp : _programar,
                     child: Text(fecha == null
-                        ? 'Preguntar a los ${gente.length} por WhatsApp'
+                        ? 'Enviar por WhatsApp'
                         : 'Programar para el ${fechaCorta(fecha)}'),
                   ),
+                ),
+              if (!preguntado && fecha == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: TextButton(onPressed: _copiar, child: const Text('Copiar mensaje')),
                 ),
               if (preguntado) ...<Widget>[
                 Padding(

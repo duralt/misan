@@ -6,7 +6,6 @@ import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/marca.dart';
-import '../widgets/plus.dart';
 import '../widgets/resumen_san.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
@@ -192,8 +191,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           titulo: 'Preparar el próximo ${s.nombre}',
           subtitulo: 'Termina el ${fechaCorta(ultimaFechaDe(s))}',
           flecha: true,
-          alTocar: () => requierePlus(
-              context, () => Navigator.of(context).pushNamed('/proximo', arguments: s)),
+          alTocar: () => Navigator.of(context).pushNamed('/proximo', arguments: s),
         ),
       ));
     }
