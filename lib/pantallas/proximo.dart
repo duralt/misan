@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/avatar.dart';
+import '../widgets/barra.dart';
+import '../widgets/boton_demo.dart';
+import '../widgets/burbuja_mensaje.dart';
+import '../widgets/grupo.dart';
+import '../widgets/iconos.dart';
+import '../widgets/seleccion.dart';
+
+/// «Preparar el próximo san»: pregunta por WhatsApp quién sigue y arma el siguiente con quienes
+/// dijeron que sí. Sin argumentos, el San de Contabilidad.
+class PantallaProximo extends StatefulWidget {
+  const PantallaProximo({super.key, this.san});
+
+  final San? san;
+
+  @override
+  State<PantallaProximo> createState() => _EstadoPantallaProximo();
+}
+
+class _EstadoPantallaProximo extends State<PantallaProximo> {
+  late int _opcion;
+
+  San get _san => widget.san ?? contabilidad;
+
+  DateTime get _hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+  DateTime get _ultima => ultimaFechaDe(_san);
+  DateTime get _quince => _ultima.subtract(const Duration(days: 15));
+  DateTime get _mes => DateTime(_ultima.year, _ultima.month - 1, _ultima.day);
+
+  bool _pasada(DateTime f) => f.isBefore(_hoy);
+
+  @override
+  void initState() {
+    super.initState();
+    _opcion = _pasada(_quince) ? 2 : 0;
+  }
+
+  DateTime? get _fecha => _opcion == 0 ? _quince : (_opcion == 1 ? _mes : null);
+
+  String _diaMes(DateTime d) => '${d.day} ${fechaCorta(d).split(' ').last}';
+
+  String _mensaje() {
+    final San san = _san;
+    final Participacion p = san.participaciones.first;
+    final String nombre = p.miembro.nombre.split(' ').first;
+    final String suyos = p.numeros == 1 ? 'mi 1 número' : 'mis ${p.numeros} números';
+    final String codigo = (san.clave ?? san.id).split('-').first;
+    return 'Hola, $nombre. El ${san.nombre} termina el ${_diaMes(_ultima)}. '
+        '¿Vas a participar en el próximo? Responde aquí: Sí, con $suyos · '
+        'Sí, con otra cantidad · No. misan.do/p/$codigo — MiSan';
+  }
+
+  void _preguntar() {
+    final DateTime? f = _fecha;
+    estado.ponerDiasAvisoRenovacion(_san, _opcion == 0 ? 15 : (_opcion == 1 ? 30 : 0));
+    estado.preguntarRenovacion(_san, programada: f);
+    if (f != null) {
+      avisar(context, 'Listo: el ${fechaCorta(f)} les preguntamos por WhatsApp.');
+    }
+  }
+
+  /// Lo que cada persona llevaría en el próximo: null si no entra.
+  int? _numerosEnElProximo(Participacion p) {
+    final RespuestaRenovacion r = estado.respuestaDe(_san, p.miembro);
+    switch (r.tipo) {
+      case TipoRespuesta.si:
+        return p.numeros > _san.topeNumeros ? _san.topeNumeros : p.numeros;
+      case TipoRespuesta.otraCantidad:
+        return r.numeros > _san.topeNumeros ? _san.topeNumeros : r.numeros;
+      case TipoRespuesta.no:
+      case TipoRespuesta.sinResponder:
+        return null;
+    }
+  }
+
+  void _crearProximo() {
+    final San san = _san;
+    final List<Participacion> gente = <Participacion>[];
+    for (final Participacion p in san.participaciones) {
+      final int? n = _numerosEnElProximo(p);
+      if (n != null && n > 0) gente.add(Participacion(p.miembro, n, recibeVia: p.recibeVia));
+    }
+    final San nuevo = estado.sanDesdePlantilla(
+      plantillaDe(san),
+      nombre: '${san.nombre} · 2.ª ronda',
+      gente: gente,
+    );
+    Navigator.of(context).pushNamed('/asignar', arguments: nuevo);
+  }
+
+  String _estadoDe(Participacion p) {
+    final RespuestaRenovacion r = estado.respuestaDe(_san, p.miembro);
+    final int tope = _san.topeNumeros;
+    switch (r.tipo) {
+      case TipoRespuesta.si:
+        return p.numeros == 1 ? 'Sí · 1 número' : 'Sí · ${p.numeros} números';
+      case TipoRespuesta.otraCantidad:
+        return r.numeros > tope
+            ? 'Quiere ${r.numeros}; el tope es $tope'
+            : 'Quiere ${r.numeros} (antes ${p.numeros})';
+      case TipoRespuesta.no:
+        return 'No va en el próximo';
+      case TipoRespuesta.sinResponder:
+        return 'Sin responder';
+    }
+  }
+
+  Widget _opciones() {
+    Widget opcion(int i, String texto, DateTime? f) {
+      final bool pasada = f != null && _pasada(f);
+      final Widget o = OpcionSeleccion(
+        icono: IconoMiSan.recordatorio,
+        titulo: pasada ? '$texto · ya pasó' : texto,
+        elegida: _opcion == i,
+        alTocar: pasada ? () {} : () => setState(() => _opcion = i),
+      );
+      return pasada ? Opacity(opacity: 0.5, child: o) : o;
+    }
+
+    return Grupo(
+      titulo: 'Cuándo preguntar',
+      sangria: 72,
+      hijos: <Widget>[
+        opcion(0, '15 días antes · ${fechaCorta(_quince)}', _quince),
+        opcion(1, 'Un mes antes · ${fechaCorta(_mes)}', _mes),
+        opcion(2, 'Ahora', null),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final San san = _san;
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final bool preguntado = estado.renovacionPreguntada(san);
+        final List<Participacion> gente = san.participaciones;
+        final (int, int, int, int) cuenta = contarRespuestas(<RespuestaRenovacion>[
+          for (final Participacion p in gente) estado.respuestaDe(san, p.miembro),
+        ]);
+        final int van = cuenta.$1 + cuenta.$2;
+        final DateTime? fecha = _fecha;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Preparar el próximo san'),
+            leading: Navigator.of(context).canPop()
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    tooltip: 'Volver',
+                    onPressed: () => volver(context, '/inicio'),
+                  ),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text(
+                  '${san.nombre} · termina el ${fechaCorta(_ultima)}',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: Text(
+                  '${gente.length} personas · ${san.numeros} números',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+              _opciones(),
+              Grupo(
+                titulo: 'El mensaje',
+                hijos: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: BurbujaMensaje(texto: _mensaje()),
+                  ),
+                ],
+              ),
+              if (!preguntado)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: FilledButton(
+                    onPressed: _preguntar,
+                    child: Text(fecha == null
+                        ? 'Preguntar a los ${gente.length} por WhatsApp'
+                        : 'Programar para el ${fechaCorta(fecha)}'),
+                  ),
+                ),
+              if (preguntado) ...<Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Sí ${cuenta.$1} · Otra cantidad ${cuenta.$2} · No ${cuenta.$3} · Sin responder ${cuenta.$4}',
+                      style: t.textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: BotonDemo(
+                    texto: 'Demo: simular respuestas',
+                    alTocar: () => estado.simularRespuestas(san),
+                  ),
+                ),
+                Grupo(
+                  sangria: 60,
+                  hijos: <Widget>[
+                    for (final Participacion p in gente)
+                      Fila(
+                        inicio: AvatarPersona(p.miembro),
+                        titulo: p.miembro.nombre,
+                        subtitulo: _estadoDe(p),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          bottomNavigationBar: preguntado && van > 0
+              ? BarraInferior(
+                  hijos: <Widget>[
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _crearProximo,
+                        child: Text('Crear el próximo san con $van personas'),
+                      ),
+                    ),
+                  ],
+                )
+              : null,
+        );
+      },
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'grupo.dart';
 import 'iconos.dart';
+import 'plus.dart';
 
 /// Paso a paso − / + con el valor al centro.
 class PasoContador extends StatelessWidget {
@@ -52,16 +53,20 @@ class OpcionSeleccion extends StatelessWidget {
     super.key,
     required this.icono,
     required this.titulo,
-    required this.detalle,
+    this.detalle,
     required this.elegida,
     required this.alTocar,
+    this.plus = false,
   });
 
   final IconoMiSan icono;
   final String titulo;
-  final String detalle;
+  final String? detalle;
   final bool elegida;
   final VoidCallback alTocar;
+
+  /// Con la etiqueta «Plus» junto al círculo (funciones de MiSan Plus).
+  final bool plus;
 
   @override
   Widget build(BuildContext context) {
@@ -75,23 +80,30 @@ class OpcionSeleccion extends StatelessWidget {
           titulo: titulo,
           subtitulo: detalle,
           alTocar: alTocar,
-          fin: ExcludeSemantics(
-            child: Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: elegida ? c.primary : c.outline, width: elegida ? 2 : 1.5),
+          fin: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (plus) ...<Widget>[const EtiquetaPlus(), const SizedBox(width: 12)],
+              ExcludeSemantics(
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: elegida ? c.primary : c.outline, width: elegida ? 2 : 1.5),
+                  ),
+                  child: elegida
+                      ? Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                        )
+                      : null,
+                ),
               ),
-              child: elegida
-                  ? Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
-                    )
-                  : null,
-            ),
+            ],
           ),
         ),
       ),

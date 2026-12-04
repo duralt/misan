@@ -9,6 +9,7 @@ import '../widgets/fila_miembro.dart';
 import '../widgets/selector_secciones.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/menu_san.dart';
 import 'reglas.dart';
 
 /// Lo que /pagar necesita para entregarle la rifa al que salió.
@@ -65,6 +66,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
             tooltip: 'Cómo funciona',
             onPressed: () => mostrarReglas(context, san),
           ),
+          MenuSan(san: san),
         ],
         leading: Navigator.of(context).canPop()
             ? null

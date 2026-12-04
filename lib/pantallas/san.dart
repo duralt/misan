@@ -8,6 +8,7 @@ import '../widgets/barra.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/menu_san.dart';
 import '../widgets/avatar.dart';
 import '../widgets/fila_miembro.dart';
 import '../widgets/monto.dart';
@@ -687,27 +688,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 tooltip: 'Cómo funciona este san',
                 onPressed: () => mostrarReglas(context, san),
               ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded),
-                tooltip: 'Más opciones',
-                onSelected: (String v) {
-                  if (v == 'estado') {
-                    abrirConEspera(
-                      context,
-                      '/estado',
-                      arguments: ArgumentosEstado(sanId: san.id),
-                      mensaje: 'Preparando tu estado de cuenta…',
-                      duracion: const Duration(milliseconds: 1200),
-                    );
-                  }
-                },
-                itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                    value: 'estado',
-                    child: Text('Estado de cuenta (PDF)'),
-                  ),
-                ],
-              ),
+              MenuSan(san: san),
             ],
           ),
           body: Column(

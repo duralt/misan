@@ -7,6 +7,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/menu_san.dart';
 import '../widgets/selector_secciones.dart';
 
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
@@ -50,6 +51,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
     return Scaffold(
       appBar: AppBar(
         title: Text(san.nombre),
+        actions: <Widget>[MenuSan(san: san)],
         leading: Navigator.of(context).canPop()
             ? null
             : IconButton(

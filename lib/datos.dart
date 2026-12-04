@@ -593,12 +593,16 @@ class Miembro {
     this.iniciales, {
     this.aceptoWhatsApp = true,
     this.avatar,
+    this.telefono = '',
     required this.cuenta,
   });
   final String nombre;
   final String corto;
   final String iniciales;
   final bool aceptoWhatsApp;
+
+  /// «809-555-0141». Los de muestra llevan uno ficticio.
+  final String telefono;
 
   /// Índice (0 a 7) del avatar elegido; null si usa iniciales.
   final int? avatar;
@@ -654,6 +658,8 @@ class San {
     this.primerPago,
     this.cuandoRifa = CuandoRifa.alReunir,
     this.diasAntesRifa = 2,
+    this.fechasFijas,
+    this.cobrosFijos,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -704,6 +710,11 @@ class San {
   /// Solo si [orden] es `rifaCadaEntrega`.
   final CuandoRifa cuandoRifa;
   final int diasAntesRifa;
+
+  /// Un san traído de Excel con fechas ya puestas: esas fechas y quién cobra en cada una
+  /// (sin sorteo). Nulos en los demás.
+  final List<DateTime>? fechasFijas;
+  final List<List<Cobro>>? cobrosFijos;
 
   bool get seRifa => orden == OrdenSan.rifaCadaEntrega;
 
@@ -766,8 +777,9 @@ class San {
   Miembro get organizadora => Gente.yokasta;
 
   /// Las fechas de cobro (solo «por números»).
-  List<DateTime> get fechasCobro =>
-      nFechas == 0 ? <DateTime>[] : fechasDePago(calendario!, primerPago!, nFechas);
+  List<DateTime> get fechasCobro => fechasFijas != null
+      ? (nFechas == 0 ? <DateTime>[] : fechasFijas!)
+      : (nFechas == 0 ? <DateTime>[] : fechasDePago(calendario!, primerPago!, nFechas));
 
   /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
   int get proximaFecha {
@@ -782,7 +794,9 @@ class San {
 
   /// Quién cobra en cada fecha (solo «por números»): sale de [repartirCobros] con la clave.
   /// Con un error de cupo ([errorDeNumeros]), una lista vacía.
-  List<List<Cobro>> get cobros => errorDeNumeros != null ? <List<Cobro>>[] : _cobrosDe(this);
+  List<List<Cobro>> get cobros => errorDeNumeros != null
+      ? <List<Cobro>>[]
+      : (cobrosFijos ?? _cobrosDe(this));
 
   Turno get turnoProximo => turnos.firstWhere((Turno t) => t.numero == proximo);
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
@@ -1190,47 +1204,47 @@ List<Transferencia> pagosDiasAntes(San san, List<Boleto> salieron) =>
 class GenteConta {
   GenteConta._();
 
-  static const Miembro marisol = Miembro('Marisol Cabrera', 'Marisol C.', 'MC',
+  static const Miembro marisol = Miembro('Marisol Cabrera', 'Marisol C.', 'MC', telefono: '809-555-0101',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '4400000000',
           titular: 'Marisol Cabrera', documento: '02134000005'));
-  static const Miembro eddy = Miembro('Eddy Núñez', 'Eddy N.', 'EN',
+  static const Miembro eddy = Miembro('Eddy Núñez', 'Eddy N.', 'EN', telefono: '829-555-0102',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '4401234567',
           titular: 'Eddy Núñez', documento: '02234811376'));
-  static const Miembro yaneris = Miembro('Yaneris Polanco', 'Yaneris P.', 'YP',
+  static const Miembro yaneris = Miembro('Yaneris Polanco', 'Yaneris P.', 'YP', telefono: '849-555-0103',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '4402469134',
           titular: 'Yaneris Polanco', documento: '02335622748'));
-  static const Miembro wilkin = Miembro('Wilkin Sosa', 'Wilkin S.', 'WS',
+  static const Miembro wilkin = Miembro('Wilkin Sosa', 'Wilkin S.', 'WS', telefono: '809-555-0104',
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '4403703701',
           titular: 'Wilkin Sosa', documento: '02436434118'));
-  static const Miembro rosaura = Miembro('Rosaura Guzmán', 'Rosaura G.', 'RG',
+  static const Miembro rosaura = Miembro('Rosaura Guzmán', 'Rosaura G.', 'RG', telefono: '829-555-0105',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '4404938268',
           titular: 'Rosaura Guzmán', documento: '02537245488'));
-  static const Miembro esmeralda = Miembro('Esmeralda Cruz', 'Esmeralda C.', 'EC',
+  static const Miembro esmeralda = Miembro('Esmeralda Cruz', 'Esmeralda C.', 'EC', telefono: '849-555-0106',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '4406172835',
           titular: 'Esmeralda Cruz', documento: '02638056859'));
-  static const Miembro anderson = Miembro('Anderson Vólquez', 'Anderson V.', 'AV',
+  static const Miembro anderson = Miembro('Anderson Vólquez', 'Anderson V.', 'AV', telefono: '809-555-0107',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '4407407402',
           titular: 'Anderson Vólquez', documento: '02738868229'));
-  static const Miembro katherine = Miembro('Katherine Ventura', 'Katherine V.', 'KV',
+  static const Miembro katherine = Miembro('Katherine Ventura', 'Katherine V.', 'KV', telefono: '829-555-0108',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '4408641969',
           titular: 'Katherine Ventura', documento: '02839679590'));
-  static const Miembro domingo = Miembro('Domingo Báez', 'Domingo B.', 'DB',
+  static const Miembro domingo = Miembro('Domingo Báez', 'Domingo B.', 'DB', telefono: '849-555-0109',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '4409876536',
           titular: 'Domingo Báez', documento: '02940490960'));
-  static const Miembro lisbeth = Miembro('Lisbeth Ortiz', 'Lisbeth O.', 'LO',
+  static const Miembro lisbeth = Miembro('Lisbeth Ortiz', 'Lisbeth O.', 'LO', telefono: '809-555-0110',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '4411111103',
           titular: 'Lisbeth Ortiz', documento: '02104130238'));
-  static const Miembro johan = Miembro('Johan Tejeda', 'Johan T.', 'JT',
+  static const Miembro johan = Miembro('Johan Tejeda', 'Johan T.', 'JT', telefono: '829-555-0111',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '4412345670',
           titular: 'Johan Tejeda', documento: '02114211374'));
@@ -1247,73 +1261,73 @@ class Gente {
     altagracia, rafael, carolina, luis, mildred, nena, kelvin,
   ];
 
-  static const Miembro ana = Miembro('Ana Lucía Féliz', 'Ana Lucía F.', 'AF',
+  static const Miembro ana = Miembro('Ana Lucía Féliz', 'Ana Lucía F.', 'AF', telefono: '849-555-0112',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '7701234561',
           titular: 'Ana Lucía Féliz', documento: '00100000017'));
-  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP', avatar: 0,
+  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP', telefono: '809-555-0113', avatar: 0,
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9602345672',
           titular: 'Ramón Peña', documento: '00200112233'));
-  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU', avatar: 3,
+  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU', telefono: '829-555-0114', avatar: 3,
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Corriente', numero: '0345678904',
           titular: 'Massiel Ureña', documento: '00300987617'));
-  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA', avatar: 2,
+  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA', telefono: '849-555-0115', avatar: 2,
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1045678123',
           titular: 'Pedro Almonte', documento: '00400334421'));
-  static const Miembro wanda = Miembro('Wanda Encarnación', 'Wanda E.', 'WE',
+  static const Miembro wanda = Miembro('Wanda Encarnación', 'Wanda E.', 'WE', telefono: '809-555-0116',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '3301298745',
           titular: 'Wanda Encarnación', documento: '00500110093'));
-  static const Miembro junior = Miembro('Junior Matos', 'Junior M.', 'JM',
+  static const Miembro junior = Miembro('Junior Matos', 'Junior M.', 'JM', telefono: '829-555-0117',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '5501234098',
           titular: 'Junior Matos', documento: '00600221139'));
-  static const Miembro yokasta = Miembro('Yokasta Rodríguez', 'Yokasta R.', 'YR',
+  static const Miembro yokasta = Miembro('Yokasta Rodríguez', 'Yokasta R.', 'YR', telefono: '849-555-0118',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '2001234417',
           titular: 'Yokasta Rodríguez', documento: '00112345673'));
-  static const Miembro yudelka = Miembro('Yudelka Batista', 'Yudelka B.', 'YB',
+  static const Miembro yudelka = Miembro('Yudelka Batista', 'Yudelka B.', 'YB', telefono: '809-555-0119',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '7809876540',
           titular: 'Yudelka Batista', documento: '00700445513'));
-  static const Miembro franklin = Miembro('Franklin Tavárez', 'Franklin T.', 'FT',
+  static const Miembro franklin = Miembro('Franklin Tavárez', 'Franklin T.', 'FT', telefono: '829-555-0120',
       aceptoWhatsApp: false,
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '0456789012',
           titular: 'Franklin Tavárez', documento: '00800556672'));
-  static const Miembro dario = Miembro('Darío Santana', 'Darío S.', 'DS',
+  static const Miembro dario = Miembro('Darío Santana', 'Darío S.', 'DS', telefono: '849-555-0121',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9608765431',
           titular: 'Darío Santana', documento: '00900667783'));
 
-  static const Miembro altagracia = Miembro('Altagracia Rodríguez', 'Altagracia R.', 'AR',
+  static const Miembro altagracia = Miembro('Altagracia Rodríguez', 'Altagracia R.', 'AR', telefono: '809-555-0122',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '7703456789',
           titular: 'Altagracia Rodríguez', documento: '01000778892'));
-  static const Miembro rafael = Miembro('Rafael Rodríguez', 'Rafael R.', 'RR',
+  static const Miembro rafael = Miembro('Rafael Rodríguez', 'Rafael R.', 'RR', telefono: '829-555-0123',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9604567801',
           titular: 'Rafael Rodríguez', documento: '01100455219'));
-  static const Miembro carolina = Miembro('Carolina Mejía', 'Carolina M.', 'CM',
+  static const Miembro carolina = Miembro('Carolina Mejía', 'Carolina M.', 'CM', telefono: '849-555-0124',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '0123456789',
           titular: 'Carolina Mejía', documento: '00198765430'));
-  static const Miembro luis = Miembro('Luis Rodríguez', 'Luis R.', 'LR',
+  static const Miembro luis = Miembro('Luis Rodríguez', 'Luis R.', 'LR', telefono: '809-555-0125',
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1046789012',
           titular: 'Luis Rodríguez', documento: '01200788345'));
-  static const Miembro mildred = Miembro('Mildred Peña', 'Mildred P.', 'MP',
+  static const Miembro mildred = Miembro('Mildred Peña', 'Mildred P.', 'MP', telefono: '829-555-0126',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '5502345671',
           titular: 'Mildred Peña', documento: '01300566799'));
-  static const Miembro nena = Miembro('Nena Rodríguez', 'Nena R.', 'NR',
+  static const Miembro nena = Miembro('Nena Rodríguez', 'Nena R.', 'NR', telefono: '849-555-0127',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '3302987651',
           titular: 'Nena Rodríguez', documento: '01400912455'));
-  static const Miembro kelvin = Miembro('Kelvin Mejía', 'Kelvin M.', 'KM',
+  static const Miembro kelvin = Miembro('Kelvin Mejía', 'Kelvin M.', 'KM', telefono: '809-555-0128',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '7805678123',
           titular: 'Kelvin Mejía', documento: '01500337686'));
@@ -1841,6 +1855,163 @@ class DatosRegistro {
   SanNuevo? entrandoA;
 }
 
+// ---------- 0.9: plantillas y «¿Vas en el próximo?» ----------
+
+/// El calendario de siempre de una frecuencia, para sanes que no lo traen.
+Calendario calendarioDeFrecuencia(String frecuencia) {
+  switch (frecuencia) {
+    case 'quincenal':
+      return const Calendario(Frecuencia.quincenal, <int>[15, 30]);
+    case 'semanal':
+      return const Calendario(Frecuencia.semanal, <int>[6]);
+    default:
+      return const Calendario(Frecuencia.mensual, <int>[27]);
+  }
+}
+
+/// La última fecha del san (la de la última entrega).
+DateTime ultimaFechaDe(San s) {
+  final List<DateTime>? fijas = s.fechasFijas;
+  if (fijas != null && fijas.isNotEmpty) return fijas.last;
+  if (s.calendario != null && s.primerPago != null && s.nFechas > 0) {
+    return fechasDePago(s.calendario!, s.primerPago!, s.nFechas).last;
+  }
+  if (s.turnos.isNotEmpty) return fechaDe(s.turnos.last.fecha);
+  return hoyMaqueta;
+}
+
+/// La siguiente fecha de la misma regla después de [ultima].
+DateTime fechaSiguiente(Calendario c, DateTime ultima) =>
+    fechasDePago(c, ultima.add(const Duration(days: 1)), 1).first;
+
+/// Una persona de una plantilla: su teléfono, sus números y cómo cobra.
+class IntegrantePlantilla {
+  const IntegrantePlantilla(this.miembro, this.telefono, this.numeros, this.recibeVia);
+
+  final Miembro miembro;
+  final String telefono;
+  final int numeros;
+  final PagoVia? recibeVia;
+}
+
+/// Un san guardado para armar otro igual: reglas e integrantes.
+class PlantillaSan {
+  const PlantillaSan({
+    required this.nombre,
+    required this.modalidad,
+    required this.valor,
+    required this.calendario,
+    required this.fechas,
+    required this.porFecha,
+    required this.tope,
+    required this.asigna,
+    required this.orden,
+    required this.pagoVia,
+    required this.integrantes,
+    required this.ultimaFecha,
+  });
+
+  final String nombre;
+  final ModalidadSan modalidad;
+
+  /// Valor del número (por números) o cuota (igual).
+  final int valor;
+  final Calendario calendario;
+  final int fechas;
+  final int porFecha;
+  final int tope;
+  final AsignaNumeros asigna;
+  final OrdenSan orden;
+  final PagoVia pagoVia;
+  final List<IntegrantePlantilla> integrantes;
+
+  /// La última fecha del san de origen.
+  final DateTime ultimaFecha;
+
+  bool get porNumeros => modalidad == ModalidadSan.porNumeros;
+  int get cupo => fechas * porFecha;
+  int get totalNumeros => integrantes.fold(0, (int a, IntegrantePlantilla i) => a + i.numeros);
+
+  /// «mensual, el día 27», «quincenal, los 15 y 30», «semanal, los sábados».
+  String get cuando {
+    switch (calendario.frecuencia) {
+      case Frecuencia.quincenal:
+        return 'quincenal, los ${calendario.descripcion}';
+      case Frecuencia.semanal:
+        return 'semanal, ${calendario.descripcion}';
+      case Frecuencia.mensual:
+        return 'mensual, ${calendario.descripcion}';
+    }
+  }
+
+  /// «28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
+  String get detalle => porNumeros
+      ? '${integrantes.length} personas · $totalNumeros números · $cuando · ${rd(valor)} el número'
+      : '${integrantes.length} personas · $cuando · ${rd(valor)} la cuota';
+
+  /// «San de Contabilidad · 28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
+  String get resumen => '$nombre · $detalle';
+}
+
+/// La plantilla de [san]: sus reglas y su gente, con teléfonos.
+PlantillaSan plantillaDe(San san) => PlantillaSan(
+      nombre: san.nombre,
+      modalidad: san.modalidad,
+      valor: san.valorNumero,
+      calendario: san.calendario ?? calendarioDeFrecuencia(san.frecuencia),
+      fechas: san.porNumeros ? san.nFechas : san.numeros,
+      porFecha: san.numerosPorFecha,
+      tope: san.topeNumeros,
+      asigna: san.asignaNumeros,
+      orden: san.orden,
+      pagoVia: san.pagoVia,
+      integrantes: <IntegrantePlantilla>[
+        for (final Participacion p in san.participaciones)
+          IntegrantePlantilla(p.miembro, p.miembro.telefono, p.numeros, p.recibeVia),
+      ],
+      ultimaFecha: ultimaFechaDe(san),
+    );
+
+enum TipoRespuesta { sinResponder, si, otraCantidad, no }
+
+/// Lo que contestó una persona a «¿Vas en el próximo?».
+class RespuestaRenovacion {
+  const RespuestaRenovacion._(this.tipo, this.numeros);
+  const RespuestaRenovacion.otraCantidad(int n) : this._(TipoRespuesta.otraCantidad, n);
+
+  static const RespuestaRenovacion sinResponder =
+      RespuestaRenovacion._(TipoRespuesta.sinResponder, 0);
+  static const RespuestaRenovacion si = RespuestaRenovacion._(TipoRespuesta.si, 0);
+  static const RespuestaRenovacion no = RespuestaRenovacion._(TipoRespuesta.no, 0);
+
+  final TipoRespuesta tipo;
+
+  /// Solo en «otra cantidad»: los números que pidió.
+  final int numeros;
+}
+
+/// Cuántos contestaron cada cosa: (sí, otra cantidad, no, sin responder).
+(int, int, int, int) contarRespuestas(List<RespuestaRenovacion> r) {
+  int a = 0, b = 0, c = 0, d = 0;
+  for (final RespuestaRenovacion x in r) {
+    switch (x.tipo) {
+      case TipoRespuesta.si:
+        a++;
+        break;
+      case TipoRespuesta.otraCantidad:
+        b++;
+        break;
+      case TipoRespuesta.no:
+        c++;
+        break;
+      case TipoRespuesta.sinResponder:
+        d++;
+        break;
+    }
+  }
+  return (a, b, c, d);
+}
+
 /// Lo que cambia al tocar. Las pantallas escuchan con ListenableBuilder.
 class EstadoApp extends ChangeNotifier {
   final Set<String> _confirmados = <String>{};
@@ -2133,6 +2304,178 @@ class EstadoApp extends ChangeNotifier {
   void cancelarPedidoCambio() {
     _pidioCambio = false;
     notifyListeners();
+  }
+
+  // ---------- 0.8: lo que se asigna en /asignar ----------
+
+  final Map<String, List<Participacion>> _asignaciones = <String, List<Participacion>>{};
+
+  /// Lo que la organizadora ya asignó en /asignar para el san [id], o nulo si no ha tocado nada.
+  List<Participacion>? asignacionDe(String id) => _asignaciones[id];
+
+  void guardarAsignacion(String id, List<Participacion> gente) {
+    _asignaciones[id] = List<Participacion>.unmodifiable(gente);
+  }
+
+  void limpiarAsignaciones() => _asignaciones.clear();
+
+  // ---------- 0.9: plantillas ----------
+
+  final List<PlantillaSan> _plantillas = <PlantillaSan>[];
+  int _seqPlantilla = 0;
+
+  /// Las plantillas guardadas (en memoria; vacía al empezar).
+  List<PlantillaSan> get plantillas => List<PlantillaSan>.unmodifiable(_plantillas);
+
+  /// Guarda [san] como plantilla; si ya hay una con ese nombre, la reemplaza.
+  PlantillaSan guardarPlantilla(San san) {
+    final PlantillaSan p = plantillaDe(san);
+    _plantillas.removeWhere((PlantillaSan q) => q.nombre == p.nombre);
+    _plantillas.add(p);
+    notifyListeners();
+    return p;
+  }
+
+  void borrarPlantillas() {
+    _plantillas.clear();
+    notifyListeners();
+  }
+
+  /// El san en formación que sale de una plantilla «por números». [primeraFecha] es, por defecto,
+  /// la siguiente de la misma regla después de la última del san de origen.
+  San sanDesdePlantilla(
+    PlantillaSan p, {
+    DateTime? primeraFecha,
+    String? nombre,
+    List<Participacion>? gente,
+  }) {
+    _seqPlantilla++;
+    final DateTime primera = primeraFecha ?? fechaSiguiente(p.calendario, p.ultimaFecha);
+    return San(
+      id: 'plantilla-$_seqPlantilla',
+      nombre: nombre ?? p.nombre,
+      rol: Rol.administras,
+      cuota: p.valor,
+      frecuencia: p.calendario.frecuencia.name,
+      numeros: p.cupo,
+      ganancia: 0,
+      entrega: p.valor * p.cupo,
+      fechaCuota: fechaCorta(primera).substring(4),
+      proximo: 0,
+      tuNumero: 0,
+      administradora: Gente.yokasta.corto,
+      gracia: 2,
+      orden: p.orden,
+      ordenFecha: '',
+      ordenPor: Gente.yokasta.corto,
+      clave: generarClave(),
+      turnos: const <Turno>[],
+      cuotas: const <CuotaMiembro>[],
+      modalidad: ModalidadSan.porNumeros,
+      pagoVia: p.pagoVia,
+      asignaNumeros: AsignaNumeros.organizadora,
+      valorNumero: p.valor,
+      topeNumeros: p.tope,
+      numerosPorFecha: p.porFecha,
+      participaciones: gente ??
+          <Participacion>[
+            for (final IntegrantePlantilla i in p.integrantes)
+              Participacion(i.miembro, i.numeros, recibeVia: i.recibeVia),
+          ],
+      calendario: p.calendario,
+      primerPago: primera,
+    );
+  }
+
+  /// La invitación que sale de una plantilla «igual para todos» o de «cada quien al entrar».
+  SanNuevo invitacionDesdePlantilla(PlantillaSan p, {DateTime? primeraFecha}) => SanNuevo(
+        nombre: p.nombre,
+        cuota: p.valor,
+        participantes: p.fechas,
+        calendario: p.calendario,
+        primerPago: primeraFecha ?? fechaSiguiente(p.calendario, p.ultimaFecha),
+        organiza: Gente.yokasta,
+        orden: p.orden,
+        codigo: generarClave(),
+        modalidad: p.modalidad,
+        pagoVia: p.pagoVia,
+        topeNumeros: p.tope,
+        numerosPorFecha: p.porFecha,
+        asignaNumeros: p.asigna,
+      );
+
+  // ---------- 0.9: «¿Vas en el próximo?» ----------
+
+  final Map<String, int> _diasAvisoRenovacion = <String, int>{};
+  final Set<String> _preguntados = <String>{};
+  final Map<String, DateTime> _programados = <String, DateTime>{};
+  final Map<String, Map<Miembro, RespuestaRenovacion>> _respuestas =
+      <String, Map<Miembro, RespuestaRenovacion>>{};
+
+  /// Cuántos días antes de la última entrega se pregunta (15 por defecto).
+  int diasAvisoRenovacion(San san) => _diasAvisoRenovacion[san.id] ?? 15;
+
+  void ponerDiasAvisoRenovacion(San san, int dias) {
+    _diasAvisoRenovacion[san.id] = dias;
+    notifyListeners();
+  }
+
+  /// La fecha desde la que toca preguntar.
+  DateTime fechaDeRenovacion(San san) =>
+      ultimaFechaDe(san).subtract(Duration(days: diasAvisoRenovacion(san)));
+
+  /// Hoy (el de la maqueta) ya se está en la ventana de aviso y el san no ha terminado.
+  bool enVentanaDeRenovacion(San san) {
+    final DateTime hoy = DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+    final DateTime desde = fechaDeRenovacion(san);
+    return !hoy.isBefore(desde) && !hoy.isAfter(ultimaFechaDe(san));
+  }
+
+  bool renovacionPreguntada(San san) => _preguntados.contains(san.id);
+
+  DateTime? renovacionProgramada(San san) => _programados[san.id];
+
+  /// Marca que ya se les preguntó (o que quedó programado para [programada]).
+  void preguntarRenovacion(San san, {DateTime? programada}) {
+    _preguntados.add(san.id);
+    if (programada != null) {
+      _programados[san.id] = programada;
+    } else {
+      _programados.remove(san.id);
+    }
+    notifyListeners();
+  }
+
+  RespuestaRenovacion respuestaDe(San san, Miembro m) =>
+      _respuestas[san.id]?[m] ?? RespuestaRenovacion.sinResponder;
+
+  /// Respuestas de demostración: todos «sí», salvo Junior M. y Nena R. (otra cantidad), Darío S.,
+  /// Wanda E. y Kelvin M. («no») y Altagracia R. y Luis R. (sin responder).
+  void simularRespuestas(San san) {
+    final Map<Miembro, RespuestaRenovacion> r = <Miembro, RespuestaRenovacion>{};
+    for (final Participacion p in san.participaciones) {
+      final Miembro m = p.miembro;
+      if (m == Gente.junior) {
+        r[m] = const RespuestaRenovacion.otraCantidad(4);
+      } else if (m == Gente.nena) {
+        r[m] = const RespuestaRenovacion.otraCantidad(8);
+      } else if (m == Gente.dario || m == Gente.wanda || m == Gente.kelvin) {
+        r[m] = RespuestaRenovacion.no;
+      } else if (m == Gente.altagracia || m == Gente.luis) {
+        r[m] = RespuestaRenovacion.sinResponder;
+      } else {
+        r[m] = RespuestaRenovacion.si;
+      }
+    }
+    _respuestas[san.id] = r;
+    notifyListeners();
+  }
+
+  void limpiarRenovacion() {
+    _diasAvisoRenovacion.clear();
+    _preguntados.clear();
+    _programados.clear();
+    _respuestas.clear();
   }
 
   // ---------- Plus y recordatorios ----------

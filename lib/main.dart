@@ -11,6 +11,7 @@ import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
 import 'pantallas/entrar.dart';
+import 'pantallas/importar.dart';
 import 'pantallas/cuenta.dart';
 import 'pantallas/barrio.dart';
 import 'pantallas/estado_cuenta.dart';
@@ -23,6 +24,7 @@ import 'pantallas/nuevo.dart';
 import 'pantallas/orden.dart';
 import 'pantallas/pagar.dart';
 import 'pantallas/principal.dart';
+import 'pantallas/proximo.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/registro.dart';
 import 'pantallas/san.dart';
@@ -212,6 +214,15 @@ class MisanApp extends StatelessWidget {
           final Object? args = settings.arguments;
           pantalla = PantallaAsignar(san: args is San ? args : cooperativa);
         }
+        break;
+      case '/proximo':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaProximo(san: args is San ? args : null);
+        }
+        break;
+      case '/importar':
+        pantalla = const PantallaImportar();
         break;
       case '/invitacion':
       case '/u':

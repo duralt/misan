@@ -23,7 +23,9 @@ class PantallaAsignar extends StatefulWidget {
 }
 
 class _EstadoPantallaAsignar extends State<PantallaAsignar> {
-  late List<Participacion> _gente = List<Participacion>.of(widget.san.participaciones);
+  /// Lo asignado vive en el estado de la app: si sales y vuelves, sigue igual.
+  late List<Participacion> _gente = List<Participacion>.of(
+      estado.asignacionDe(widget.san.id) ?? widget.san.participaciones);
 
   San get _san => widget.san;
   int get _cupo => _san.numeros;
@@ -44,10 +46,12 @@ class _EstadoPantallaAsignar extends State<PantallaAsignar> {
       _gente = List<Participacion>.of(_gente)
         ..[i] = Participacion(p.miembro, n, recibeVia: p.recibeVia);
     });
+    estado.guardarAsignacion(_san.id, _gente);
   }
 
   void _agregar(Miembro m) {
     setState(() => _gente = <Participacion>[..._gente, Participacion(m, 0)]);
+    estado.guardarAsignacion(_san.id, _gente);
   }
 
   void _hojaPersonas() {

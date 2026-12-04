@@ -6,6 +6,7 @@ import '../widgets/banda.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/marca.dart';
+import '../widgets/plus.dart';
 import '../widgets/resumen_san.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
@@ -178,6 +179,21 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           subtitulo: '${barrio.nombre} · ${n - estado.faltanPorPagar(barrio)} de $n confirmados',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+        ),
+      ));
+    }
+    // «Preparar el próximo san»: cuando un san que organizas entra en su ventana de aviso.
+    for (final San s in <San>[oficina, contabilidad, barrio]) {
+      if (!estado.enVentanaDeRenovacion(s)) continue;
+      tareas.add((
+        ultimaFechaDe(s),
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.ronda),
+          titulo: 'Preparar el próximo ${s.nombre}',
+          subtitulo: 'Termina el ${fechaCorta(ultimaFechaDe(s))}',
+          flecha: true,
+          alTocar: () => requierePlus(
+              context, () => Navigator.of(context).pushNamed('/proximo', arguments: s)),
         ),
       ));
     }

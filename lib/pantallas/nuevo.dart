@@ -6,6 +6,7 @@ import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
 
@@ -45,6 +46,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   ModalidadSan _modalidad = ModalidadSan.igual;
   int _tope = 5;
   AsignaNumeros _asigna = AsignaNumeros.organizadora;
+
+  /// 0 = en blanco, 1 = desde una plantilla (Plus).
+  int _empezar = 0;
   int _nFechas = 10;
   int _porFecha = 10;
   PagoVia _pagoVia = PagoVia.directo;
@@ -157,7 +161,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   bool get _puedeSeguir {
-    if (_paso == 0) return _paso1Ok;
+    if (_paso == 0) return _empezar == 0 && _paso1Ok;
     if (_paso == 1) return _diasOk;
     return _paso1Ok && _diasOk;
   }
@@ -191,6 +195,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       return;
     }
     Navigator.of(context).pushReplacementNamed('/invitar', arguments: san);
+  }
+
+  /// Crea el san desde una plantilla: con «La organizadora» abre /asignar; si no, /invitar.
+  void _usarPlantilla(PlantillaSan p) {
+    if (p.porNumeros && p.asigna == AsignaNumeros.organizadora) {
+      Navigator.of(context)
+          .pushReplacementNamed('/asignar', arguments: estado.sanDesdePlantilla(p));
+    } else {
+      Navigator.of(context)
+          .pushReplacementNamed('/invitar', arguments: estado.invitacionDesdePlantilla(p));
+    }
   }
 
   void _atras() {
@@ -285,7 +300,68 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final int entrega = _cuotaValor * _participantes;
       linea = entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
     }
+    final List<Widget> empezar = <Widget>[
+      Semantics(
+        header: true,
+        child: Text('Empezar', style: t.textTheme.titleMedium),
+      ),
+      const SizedBox(height: 8),
+      Grupo(
+        margen: EdgeInsets.zero,
+        sangria: 72,
+        hijos: <Widget>[
+          OpcionSeleccion(
+            icono: IconoMiSan.ronda,
+            titulo: 'En blanco',
+            elegida: _empezar == 0,
+            alTocar: () => setState(() => _empezar = 0),
+          ),
+          OpcionSeleccion(
+            icono: IconoMiSan.libreta,
+            titulo: 'Desde una plantilla',
+            plus: true,
+            elegida: _empezar == 1,
+            alTocar: () => requierePlus(context, () => setState(() => _empezar = 1)),
+          ),
+          OpcionSeleccion(
+            icono: IconoMiSan.documento,
+            titulo: 'Desde Excel',
+            plus: true,
+            elegida: false,
+            alTocar: () =>
+                requierePlus(context, () => Navigator.of(context).pushNamed('/importar')),
+          ),
+        ],
+      ),
+    ];
+    if (_empezar == 1) {
+      final List<PlantillaSan> plantillas = estado.plantillas;
+      return <Widget>[
+        ...empezar,
+        const SizedBox(height: 16),
+        if (plantillas.isEmpty)
+          Text(
+            'Todavía no tienes plantillas. Guárdala desde el menú ⋮ de un san.',
+            style: t.textTheme.bodyLarge,
+          )
+        else
+          Grupo(
+            margen: EdgeInsets.zero,
+            hijos: <Widget>[
+              for (final PlantillaSan p in plantillas)
+                Fila(
+                  titulo: p.nombre,
+                  subtitulo: p.detalle,
+                  flecha: true,
+                  alTocar: () => _usarPlantilla(p),
+                ),
+            ],
+          ),
+      ];
+    }
     return <Widget>[
+      ...empezar,
+      const SizedBox(height: 24),
       Semantics(
         header: true,
         child: Text('¿Cómo es este san?', style: t.textTheme.titleMedium),
