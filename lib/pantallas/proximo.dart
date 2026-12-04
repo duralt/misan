@@ -11,6 +11,7 @@ import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/plus.dart';
+import '../widgets/por_donde.dart';
 import '../widgets/seleccion.dart';
 
 /// «Preparar el próximo san»: pregunta por WhatsApp quién sigue y arma el siguiente con quienes
@@ -26,6 +27,7 @@ class PantallaProximo extends StatefulWidget {
 
 class _EstadoPantallaProximo extends State<PantallaProximo> {
   late int _opcion;
+  final List<bool> _canales = <bool>[true, false, false, false];
 
   San get _san => widget.san ?? contabilidad;
 
@@ -65,20 +67,27 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     estado.preguntarRenovacion(_san);
   }
 
-  Future<void> _copiar() async {
-    await Clipboard.setData(ClipboardData(text: _mensaje()));
-    if (!mounted) return;
+  void _copiar() {
+    Clipboard.setData(ClipboardData(text: _mensaje()));
     avisar(context, 'Mensaje copiado');
   }
 
-  /// Envío automático (Plus): MiSan pregunta solo en la fecha.
+  /// Envío automático: MiSan pregunta solo en la fecha, por los canales marcados.
   void _programar() {
     final DateTime f = _fecha!;
-    requierePlus(context, () {
-      estado.ponerDiasAvisoRenovacion(_san, _opcion == 1 ? 15 : 30);
-      estado.preguntarRenovacion(_san, programada: f);
-      avisar(context, 'Listo: el ${fechaCorta(f)} MiSan les pregunta por WhatsApp.');
-    });
+    estado.ponerDiasAvisoRenovacion(_san, _opcion == 1 ? 15 : 30);
+    estado.preguntarRenovacion(_san, programada: f);
+    avisar(context,
+        'Listo: el ${fechaCorta(f)} MiSan les pregunta por ${textoCanales(_canales)}.');
+  }
+
+  /// WhatsApp y SMS cuestan por mensaje: sin Plus abren la hoja; con «Ahora no» quedan sin marcar.
+  void _cambiarCanal(int i, bool valor) {
+    if (valor && i >= 2 && !estado.plus) {
+      requierePlus(context, () => setState(() => _canales[i] = true));
+      return;
+    }
+    setState(() => _canales[i] = valor);
   }
 
   /// Lo que cada persona llevaría en el próximo: null si no entra.
@@ -134,7 +143,6 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
         icono: IconoMiSan.recordatorio,
         titulo: pasada ? '$texto · ya pasó' : texto,
         detalle: detalle,
-        plus: f != null,
         elegida: _opcion == i,
         alTocar: pasada ? () {} : () => setState(() => _opcion = i),
       );
@@ -206,11 +214,23 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                   ),
                 ],
               ),
+              if (!preguntado && fecha != null) ...<Widget>[
+                GrupoPorDonde(marcados: _canales, alCambiar: _cambiarCanal),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'La notificación y el correo son gratis. WhatsApp y SMS cuestan por mensaje: van con MiSan Plus.',
+                    style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ),
+              ],
               if (!preguntado)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: FilledButton(
-                    onPressed: fecha == null ? _enviarPorWhatsApp : _programar,
+                    onPressed: fecha == null
+                        ? _enviarPorWhatsApp
+                        : (_canales.contains(true) ? _programar : null),
                     child: Text(fecha == null
                         ? 'Enviar por WhatsApp'
                         : 'Programar para el ${fechaCorta(fecha)}'),

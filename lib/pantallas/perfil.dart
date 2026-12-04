@@ -117,7 +117,7 @@ class PantallaPerfil extends StatelessWidget {
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
                           titulo: 'Recordatorios automáticos',
-                          subtitulo: 'MiSan Plus · RD\$199 al mes por san',
+                          subtitulo: 'Gratis por notificación y correo · WhatsApp y SMS con Plus',
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/recordatorios'),
                         ),

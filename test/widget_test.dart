@@ -25,6 +25,7 @@ void main() {
     estado.limpiarRenovacion();
     estado.borrarPlantillas();
     estado.desactivarPlus();
+    estado.reiniciarCanalesRecordatorio();
   });
 
   // La fuente de pruebas (Ahem) falsea los desbordes: se cargan las reales.
@@ -1357,7 +1358,7 @@ void main() {
     expect(estado.plus, isFalse);
     await abrirMenu(tester, 'Exportar a Excel');
     expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
-    expect(find.text('Plantillas, Excel y preparar el próximo san. RD\$199 al mes por san.'),
+    expect(find.text('Excel y los mensajes que MiSan manda solo por WhatsApp o SMS. RD\$199 al mes por san.'),
         findsOneWidget);
     expect(find.text('Ahora no'), findsOneWidget);
     await tester.tap(find.text('Activar Plus'));
@@ -1536,7 +1537,8 @@ void main() {
     expect(
         find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'),
         findsOneWidget);
-    expect(find.text('Plus'), findsNWidgets(2));
+    expect(find.text('Plus'), findsNothing);
+    expect(find.text('Por dónde'), findsNothing);
     expect(find.text('El mensaje'), findsOneWidget);
     expect(
         find.textContaining(
@@ -1549,19 +1551,25 @@ void main() {
     await tester.pump();
     expect(find.text('Mensaje copiado'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
-    // Una automática pide Plus.
+    // Una automática es gratis: sale «Por dónde» y programa con notificación.
     await tester.tap(find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'));
     await tester.pump();
+    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('Notificación en la app'), findsOneWidget);
+    expect(find.text('Correo (a quien lo tenga)'), findsOneWidget);
+    expect(find.text('Plus'), findsNWidgets(2));
+    expect(
+        find.text(
+            'La notificación y el correo son gratis. WhatsApp y SMS cuestan por mensaje: van con MiSan Plus.'),
+        findsOneWidget);
     final String programar = 'Programar para el ${fechaCorta(DateTime(2027, 8, 12))}';
     expect(find.text(programar), findsOneWidget);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
     await tester.tap(find.text(programar));
     await tester.pumpAndSettle();
-    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
-    await tester.tap(find.text('Activar Plus'));
-    await tester.pumpAndSettle();
-    expect(estado.plus, isTrue);
-    expect(find.text('Listo: el ${fechaCorta(DateTime(2027, 8, 12))} MiSan les pregunta por WhatsApp.'),
+    expect(find.text('Esto es de MiSan Plus'), findsNothing);
+    expect(estado.plus, isFalse);
+    expect(find.text('Listo: el ${fechaCorta(DateTime(2027, 8, 12))} MiSan les pregunta por notificación.'),
         findsOneWidget);
     expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
     expect(find.textContaining('Crear el próximo san'), findsNothing);
@@ -1595,6 +1603,79 @@ void main() {
     expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
     expect(find.text('Demo: simular respuestas'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  bool casilla(WidgetTester tester, String titulo) => tester
+      .widget<Checkbox>(find.descendant(
+          of: find.widgetWithText(Fila, titulo), matching: find.byType(Checkbox)))
+      .value!;
+
+  testWidgets('/proximo: WhatsApp sin Plus abre la hoja; notificación y correo no',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 4200));
+    await abrir(tester, '/proximo');
+    await tester.tap(find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'));
+    await tester.pump();
+    expect(casilla(tester, 'Notificación en la app'), isTrue);
+    expect(casilla(tester, 'Correo (a quien lo tenga)'), isFalse);
+    await tester.tap(find.text('Correo (a quien lo tenga)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsNothing);
+    expect(casilla(tester, 'Correo (a quien lo tenga)'), isTrue);
+    // «Ahora no»: queda sin marcar.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    expect(casilla(tester, 'WhatsApp'), isFalse);
+    // «Activar Plus»: queda marcada.
+    await tester.tap(find.text('SMS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(estado.plus, isTrue);
+    expect(casilla(tester, 'SMS'), isTrue);
+    await tester.tap(find.text('Programar para el ${fechaCorta(DateTime(2027, 7, 27))}'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Listo: el ${fechaCorta(DateTime(2027, 7, 27))} MiSan les pregunta por notificación, correo y SMS.'),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await cerrar(tester);
+  });
+
+  testWidgets('/recordatorios: los interruptores funcionan gratis con notificación y correo',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/recordatorios');
+    expect(
+        find.text(
+            'MiSan les recuerda solo a los miembros del San de la oficina. Por notificación y correo es gratis; por WhatsApp y SMS es de MiSan Plus.'),
+        findsOneWidget);
+    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('Incluido en MiSan Plus'), findsNothing);
+    expect(find.text('Activar Plus'), findsNothing);
+    expect(estado.plus, isFalse);
+    expect(estado.avisos[0], isTrue);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    expect(estado.avisos[0], isFalse);
+    estado.ponerAviso(0, true);
+    // Marcar WhatsApp sin Plus muestra el bloque de Plus.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    expect(find.text('Activar Plus'), findsOneWidget);
+    expect(find.text('RD\$199 al mes por san'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Perfil: el subtítulo de Recordatorios automáticos', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/perfil');
+    expect(find.text('Gratis por notificación y correo · WhatsApp y SMS con Plus'), findsOneWidget);
     await cerrar(tester);
   });
 }

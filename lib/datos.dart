@@ -2482,6 +2482,24 @@ class EstadoApp extends ChangeNotifier {
 
   bool get plus => _plus;
 
+  /// «Por dónde» de /recordatorios: notificación, correo, WhatsApp y SMS.
+  final List<bool> _canalesRec = <bool>[true, false, false, false];
+
+  List<bool> get canalesRecordatorio => List<bool>.unmodifiable(_canalesRec);
+
+  void ponerCanalRecordatorio(int i, bool valor) {
+    _canalesRec[i] = valor;
+    notifyListeners();
+  }
+
+  void reiniciarCanalesRecordatorio() {
+    _canalesRec
+      ..[0] = true
+      ..[1] = false
+      ..[2] = false
+      ..[3] = false;
+  }
+
   void activarPlus() {
     _plus = true;
     notifyListeners();

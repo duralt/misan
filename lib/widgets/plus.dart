@@ -72,7 +72,7 @@ void requierePlus(BuildContext context, VoidCallback siguiente) {
             ),
             const SizedBox(height: 8),
             Text(
-              'Plantillas, Excel y preparar el próximo san. RD\$199 al mes por san.',
+              'Excel y los mensajes que MiSan manda solo por WhatsApp o SMS. RD\$199 al mes por san.',
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
