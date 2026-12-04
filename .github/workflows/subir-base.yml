@@ -1,0 +1,44 @@
+# Sube las migraciones de supabase/ al proyecto de Supabase de MiSan. Se corre a mano:
+# Actions → Subir base → Run workflow. No sube el seed (los datos de prueba nunca van a producción).
+name: Subir base
+
+on:
+  workflow_dispatch:
+    inputs:
+      solo_ver:
+        description: 'Solo mostrar lo que se aplicaría, sin cambiar nada'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subir-base
+
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Revisar que estén los secretos
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v en Settings → Secrets and variables → Actions"; exit 1; fi
+          done
+      - name: Enlazar con el proyecto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+      - name: Ver lo pendiente
+        if: ${{ inputs.solo_ver }}
+        run: supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+      - name: Aplicar migraciones
+        if: ${{ !inputs.solo_ver }}
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"

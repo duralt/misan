@@ -1,0 +1,30 @@
+# Levanta Supabase local, aplica las migraciones y el seed, y corre las pruebas pgTAP de supabase/tests.
+name: Base de datos
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/base-de-datos.yml']
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/base-de-datos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Levantar Supabase local (solo lo necesario)
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor
+      - name: Pruebas pgTAP
+        run: supabase test db
+      - name: Registro de la base si algo falló
+        if: failure()
+        run: docker ps -a && docker logs supabase_db_misan --tail 80
