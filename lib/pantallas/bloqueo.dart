@@ -10,6 +10,13 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/teclado.dart';
 
+/// El mensaje de un PIN equivocado con los [quedan] intentos que sobran (0 = sin intentos).
+String textoPinIncorrecto(int quedan) {
+  if (quedan <= 0) return 'Por seguridad, entra con un código por SMS.';
+  if (quedan == 1) return 'Ese PIN no es. Te queda 1 intento.';
+  return 'Ese PIN no es. Te quedan $quedan intentos.';
+}
+
 /// Pantalla de bloqueo: PIN de 6 dígitos o huella. En la maqueta cualquier PIN abre,
 /// salvo 000000.
 class PantallaBloqueo extends StatefulWidget {
@@ -29,6 +36,12 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
   String _pin = '';
   bool _verificando = false;
   bool _incorrecto = false;
+
+  /// PIN equivocados. Con 5 se acaban los intentos.
+  int _errores = 0;
+  static const int _intentos = 5;
+
+  bool get _sinIntentos => _errores >= _intentos;
 
   Miembro get _yo => Gente.yokasta;
 
@@ -59,7 +72,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
   }
 
   void _digito(String d) {
-    if (_verificando || _pin.length >= 6) return;
+    if (_verificando || _sinIntentos || _pin.length >= 6) return;
     setState(() {
       _incorrecto = false;
       _pin += d;
@@ -69,6 +82,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
       setState(() {
         _pin = '';
         _incorrecto = true;
+        _errores++;
       });
       if (MediaQuery.disableAnimationsOf(context)) {
         _temblor.value = 0;
@@ -124,7 +138,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
     if (_verificando) {
       return Text('Verificando…', style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
     }
-    if (_incorrecto) {
+    if (_incorrecto || _sinIntentos) {
       return Semantics(
         liveRegion: true,
         child: Row(
@@ -132,10 +146,13 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
           children: <Widget>[
             Icon(Icons.error_outline_rounded, size: 18, color: k.sobreBanda),
             const SizedBox(width: 6),
-            Text(
-              'PIN incorrecto',
-              style: tt.bodyMedium!
-                  .copyWith(color: k.sobreBanda, fontWeight: FontWeight.w600),
+            Flexible(
+              child: Text(
+                textoPinIncorrecto(_intentos - _errores),
+                textAlign: TextAlign.center,
+                style: tt.bodyMedium!
+                    .copyWith(color: k.sobreBanda, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -209,9 +226,10 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                         children: <Widget>[
                           PuntosPin(llenos: _pin.length),
                           const SizedBox(height: 12),
-                          SizedBox(height: 24, child: Center(child: _mensaje(tt))),
+                          SizedBox(height: 40, child: Center(child: _mensaje(tt))),
                           const SizedBox(height: 8),
                           TecladoPin(
+                            activo: !_sinIntentos,
                             alDigito: _digito,
                             alBorrar: _borrar,
                             alHuella: _usarHuella,
@@ -220,11 +238,30 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                       ),
                     ),
                     const SizedBox(height: 8),
-                    TextButton(
-                      style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
-                      onPressed: _olvido,
-                      child: const Text('¿Olvidaste tu PIN?'),
-                    ),
+                    if (_sinIntentos)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: k.sobreBanda,
+                          foregroundColor: k.bandaDe,
+                        ),
+                        onPressed: _olvido,
+                        child: const Text('Recibir un código'),
+                      )
+                    else if (_errores >= 2)
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: k.bandaA,
+                          foregroundColor: k.sobreBanda,
+                        ),
+                        onPressed: _olvido,
+                        child: const Text('¿Olvidaste tu PIN?'),
+                      )
+                    else
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
+                        onPressed: _olvido,
+                        child: const Text('¿Olvidaste tu PIN?'),
+                      ),
                   ],
                 ),
               ),

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'almacen/almacen_base.dart';
+
 /// Los colores de MiSan como tokens. Todo widget los toma del tema: `context.col`.
 @immutable
 class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
@@ -597,8 +599,8 @@ const ColoresMiSan _tintaClaro = ColoresMiSan(
 );
 
 const ColoresMiSan _tintaOscuro = ColoresMiSan(
-  bandaDe: Color(0xFF0B0C0E),
-  bandaA: Color(0xFF17191C),
+  bandaDe: Color(0xFF17191C),
+  bandaA: Color(0xFF2A2E33),
   sobreBanda: Color(0xFFFFFFFF),
   sobreBandaSuave: Color(0xFFE9E2D6),
   primario: Color(0xFFE2A04A),
@@ -628,8 +630,8 @@ const ColoresMiSan _tintaOscuro = ColoresMiSan(
 );
 
 const ColoresMiSan _ambarNocheOscuro = ColoresMiSan(
-  bandaDe: Color(0xFF0F0D0B),
-  bandaA: Color(0xFF1E1A16),
+  bandaDe: Color(0xFF2E2319),
+  bandaA: Color(0xFF3B2C1E),
   sobreBanda: Color(0xFFFFFFFF),
   sobreBandaSuave: Color(0xFFF2D9A8),
   primario: Color(0xFFE2A04A),
@@ -678,6 +680,22 @@ final PaletaMiSan paletaMarca = paletasMiSan.first;
 class PreferenciasApariencia extends ChangeNotifier {
   String _paletaId = 'flamboyan';
   ThemeMode _modo = ThemeMode.system;
+  AlmacenLocal _almacen = const AlmacenNulo();
+
+  static const String _clavePaleta = 'misan.paleta';
+  static const String _claveModo = 'misan.modo';
+
+  /// Pone el almacén del teléfono y lee de él lo guardado. Se llama antes del primer cuadro.
+  void usarAlmacen(AlmacenLocal almacen) {
+    _almacen = almacen;
+    final String? id = almacen.leer(_clavePaleta);
+    if (id != null && paletasMiSan.any((PaletaMiSan p) => p.id == id)) _paletaId = id;
+    final String? modo = almacen.leer(_claveModo);
+    for (final ThemeMode m in ThemeMode.values) {
+      if (m.name == modo) _modo = m;
+    }
+    notifyListeners();
+  }
 
   String get paletaId => _paletaId;
   PaletaMiSan get paleta => paletaPorId(_paletaId);
@@ -691,12 +709,14 @@ class PreferenciasApariencia extends ChangeNotifier {
   void elegirPaleta(String id) {
     if (id == _paletaId) return;
     _paletaId = id;
+    _almacen.guardar(_clavePaleta, id);
     notifyListeners();
   }
 
   void elegirModo(ThemeMode m) {
     if (m == _modo) return;
     _modo = m;
+    _almacen.guardar(_claveModo, m.name);
     notifyListeners();
   }
 

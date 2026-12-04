@@ -51,7 +51,11 @@ class TecladoPin extends StatelessWidget {
     required this.alBorrar,
     this.alHuella,
     this.color,
+    this.activo = true,
   });
+
+  /// Apagado (por ejemplo, sin intentos): no se toca y el lector no lo lee.
+  final bool activo;
 
   final ValueChanged<String> alDigito;
   final VoidCallback alBorrar;
@@ -96,7 +100,7 @@ class TecladoPin extends StatelessWidget {
   Widget build(BuildContext context) {
     final VoidCallback? huella = alHuella;
     final Color color = this.color ?? context.col.sobreBanda;
-    return ConstrainedBox(
+    final Widget teclado = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 336),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -128,5 +132,7 @@ class TecladoPin extends StatelessWidget {
         ],
       ),
     );
+    if (activo) return teclado;
+    return ExcludeSemantics(child: IgnorePointer(child: Opacity(opacity: 0.4, child: teclado)));
   }
 }

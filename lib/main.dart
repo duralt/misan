@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'almacen/almacen.dart';
 import 'datos.dart';
 import 'pantallas/apariencia.dart';
 import 'pantallas/asignar.dart';
@@ -45,6 +46,8 @@ void main() {
     systemNavigationBarIconBrightness: Brightness.dark,
     systemNavigationBarContrastEnforced: false,
   ));
+  // Lo guardado en el teléfono se lee antes del primer cuadro.
+  apariencia.usarAlmacen(almacenDelNavegador());
   runApp(const MisanApp());
 }
 
@@ -147,7 +150,7 @@ class MisanApp extends StatelessWidget {
       case '/nuevo':
         pantalla = const PantallaNuevoSan();
         break;
-      case '/avisos':
+      case '/como-te-avisamos':
         pantalla = const PantallaAvisos();
         break;
       case '/apariencia':
@@ -189,7 +192,7 @@ class MisanApp extends StatelessWidget {
               : const PantallaMiembro();
         }
         break;
-      case '/notificaciones':
+      case '/avisos':
         pantalla = const PantallaNotificaciones();
         break;
       case '/estado':

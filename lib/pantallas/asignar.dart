@@ -6,6 +6,7 @@ import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import 'invitar.dart' show contactosMuestra;
 import 'numeros.dart';
@@ -245,13 +246,7 @@ class _EstadoPantallaAsignar extends State<PantallaAsignar> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Asignar números'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

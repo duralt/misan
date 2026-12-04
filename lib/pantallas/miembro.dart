@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/captura.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
@@ -127,13 +128,7 @@ class PantallaMiembro extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Historial'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/sanes'),
-              ),
+        leading: BotonVolver('/sanes'),
       ),
       body: ListenableBuilder(
         listenable: estado,

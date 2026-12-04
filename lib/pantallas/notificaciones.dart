@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 
@@ -9,8 +10,10 @@ import '../widgets/iconos.dart';
 class PantallaNotificaciones extends StatelessWidget {
   const PantallaNotificaciones({super.key});
 
-  static IconoMiSan _icono(TipoAviso tipo) {
-    switch (tipo) {
+  static IconoMiSan _icono(Aviso a) {
+    // «{X} recibió RD$…» lleva el mismo ícono que en Actividad: el de la cuenta de cobro.
+    if (a.texto.contains(' recibió ')) return IconoMiSan.cuenta;
+    switch (a.tipo) {
       case TipoAviso.captura:
         return IconoMiSan.comprobante;
       case TipoAviso.confirmado:
@@ -31,7 +34,7 @@ class PantallaNotificaciones extends StatelessWidget {
   Widget _fila(BuildContext context, Aviso a) {
     final bool leido = estado.leido(a);
     return Fila(
-      inicio: CuadritoIcono(_icono(a.tipo)),
+      inicio: CuadritoIcono(_icono(a)),
       titulo: a.texto,
       subtitulo: a.hora,
       fin: leido
@@ -65,14 +68,8 @@ class PantallaNotificaciones extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notificaciones'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        title: const Text('Avisos'),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
         listenable: estado,

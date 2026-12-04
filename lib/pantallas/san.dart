@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/boton_volver.dart';
 import '../widgets/cargando.dart';
 import '../acciones.dart';
 import '../datos.dart';
@@ -675,13 +676,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         return Scaffold(
           appBar: AppBar(
             title: Text(san.nombre),
-            leading: Navigator.of(context).canPop()
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    tooltip: 'Volver',
-                    onPressed: () => volver(context, '/sanes'),
-                  ),
+            leading: BotonVolver('/sanes'),
             actions: <Widget>[
               IconButton(
                 icon: const Icon(Icons.help_outline_rounded),

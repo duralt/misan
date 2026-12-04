@@ -49,7 +49,7 @@ class TextoConPlus extends StatelessWidget {
 
 /// Abre la función si Plus está activo; si no, la hoja «Esto es de MiSan Plus». Con
 /// «Activar Plus», sigue a la función que se tocó.
-void requierePlus(BuildContext context, VoidCallback siguiente) {
+void requierePlus(BuildContext context, VoidCallback siguiente, {VoidCallback? alRechazar}) {
   if (estado.plus) {
     siguiente();
     return;
@@ -93,6 +93,11 @@ void requierePlus(BuildContext context, VoidCallback siguiente) {
       );
     },
   ).then((bool? activo) {
-    if (activo == true && context.mounted) siguiente();
+    if (!context.mounted) return;
+    if (activo == true) {
+      siguiente();
+    } else if (alRechazar != null) {
+      alRechazar();
+    }
   });
 }

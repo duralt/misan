@@ -21,11 +21,18 @@
         var r = e && e.reason;
         guardar((r && (r.message || r)) || 'promesa rechazada');
       });
-      setTimeout(function () {
-        if (window.__misanListo) return;
-        if (window.__misanMostrarFallo) window.__misanMostrarFallo();
-        else window.__misanEsperando = true;
-      }, 20000);
+      // Cuenta 20 s solo mientras la pestaña está a la vista: una pestaña oculta no avanza.
+      var visibles = 0;
+      var reloj = setInterval(function () {
+        if (window.__misanListo) { clearInterval(reloj); return; }
+        if (document.visibilityState !== 'visible') return;
+        visibles++;
+        if (visibles >= 20) {
+          clearInterval(reloj);
+          if (window.__misanMostrarFallo) window.__misanMostrarFallo();
+          else window.__misanEsperando = true;
+        }
+      }, 1000);
     })();
   </script>
   <meta charset="UTF-8">
@@ -72,6 +79,13 @@
       word-break: break-all; text-align: center; opacity: .85;
       -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
     }
+    #cargador a {
+      position: absolute; left: 0; right: 0; bottom: calc(48px + env(safe-area-inset-bottom));
+      text-align: center; color: #FBE3D6; font: 13px/1.35 system-ui, sans-serif;
+      text-decoration: underline; cursor: pointer; display: none; padding: 8px;
+    }
+    #cargador pre { display: none; }
+    #cargador pre.ver { display: block; }
     #gorro { display: none; }
     @keyframes giro {
       0%   { fill: #F2B33D; fill-opacity: 1; }
@@ -124,6 +138,7 @@
     </svg>
     <div class="hueco"></div>
     <pre id="diag"></pre>
+    <a id="detalles" role="button" tabindex="0">Ver detalles</a>
     <p id="aviso"></p>
   </div>
   <script>
@@ -150,6 +165,13 @@
         var t = (window.__misanError ? 'Error: ' + window.__misanError + '\n' : 'Sin respuesta en 20 s\n') +
           navigator.userAgent + '\nVersión ' + window.__misanSha;
         document.getElementById('diag').textContent = t;
+        var v = document.getElementById('detalles');
+        v.style.display = 'block';
+        v.onclick = function (e) {
+          e.stopPropagation();
+          document.getElementById('diag').className = 'ver';
+          v.style.display = 'none';
+        };
       };
       window.__misanMostrarFallo = intento;
       if (window.__misanError) intento();

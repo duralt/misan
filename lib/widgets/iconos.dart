@@ -23,6 +23,9 @@ enum IconoMiSan {
   invitacion,
   documento,
   telefono,
+  paleta,
+  contrato,
+  programado,
 }
 
 class IconoMS extends StatelessWidget {
@@ -341,6 +344,63 @@ class _PintorIcono extends CustomPainter {
         canvas.drawRRect(caja(7, 2.5, 17, 21.5, 2.5), trazo);
         linea(10.5, 5.5, 13.5, 5.5);
         linea(11, 18.5, 13, 18.5);
+        break;
+      case IconoMiSan.paleta:
+        // Paleta de pintor con el hueco del pulgar y tres gotas de color.
+        final Path tabla = Path()
+          ..moveTo(12, 3.5)
+          ..cubicTo(6.5, 3.5, 3, 7.2, 3, 12)
+          ..cubicTo(3, 17, 7, 20.5, 12, 20.5)
+          ..cubicTo(14, 20.5, 14.6, 19, 14, 17.6)
+          ..cubicTo(13.3, 16, 14.2, 14.8, 16, 14.8)
+          ..lineTo(18, 14.8)
+          ..cubicTo(19.8, 14.8, 21, 13.6, 21, 12)
+          ..cubicTo(21, 7.2, 17.2, 3.5, 12, 3.5)
+          ..close();
+        canvas.drawPath(tabla, trazo);
+        punto(8, 11, 1.3);
+        punto(11.5, 7.8, 1.3);
+        punto(16, 9, 1.3);
+        break;
+      case IconoMiSan.contrato:
+        // Hoja con renglones y una firma abajo.
+        canvas.drawRRect(caja(5, 3, 19, 21, 2), trazo);
+        linea(8.5, 7.5, 15.5, 7.5);
+        linea(8.5, 11, 15.5, 11);
+        final Path firma = Path()
+          ..moveTo(8.5, 17)
+          ..cubicTo(9.5, 14.6, 10.8, 14.6, 11.2, 16.4)
+          ..cubicTo(11.6, 18, 12.6, 17.8, 13.2, 16.6)
+          ..lineTo(15.5, 16.6);
+        canvas.drawPath(firma, trazo);
+        break;
+      case IconoMiSan.programado:
+        // Campana con un reloj pequeño: el aviso sale solo a su hora.
+        final Path fuera = Path.combine(
+          PathOperation.difference,
+          Path()..addRect(const Rect.fromLTWH(-2, -2, 28, 28)),
+          Path()..addOval(Rect.fromCircle(center: const Offset(17.5, 17.5), radius: 5.6)),
+        );
+        canvas.save();
+        canvas.clipPath(fuera);
+        final Path cuerpo = Path()
+          ..moveTo(5.5, 16)
+          ..lineTo(5.5, 10.5)
+          ..arcToPoint(const Offset(17.5, 10.5), radius: const Radius.circular(6), clockwise: true)
+          ..lineTo(17.5, 16)
+          ..lineTo(19, 18)
+          ..lineTo(4, 18)
+          ..close();
+        canvas.drawPath(cuerpo, trazo);
+        final Path lengua = Path()
+          ..moveTo(9.5, 20.5)
+          ..arcToPoint(const Offset(13.5, 20.5), radius: const Radius.circular(2), clockwise: false);
+        canvas.drawPath(lengua, trazo);
+        linea(11.5, 3, 11.5, 4.5);
+        canvas.restore();
+        canvas.drawCircle(const Offset(17.5, 17.5), 4, trazo);
+        linea(17.5, 15.4, 17.5, 17.5);
+        linea(17.5, 17.5, 19, 18.4);
         break;
     }
     canvas.restore();

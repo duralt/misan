@@ -19,7 +19,26 @@ double _contraste(Color a, Color b) {
   return (claro + 0.05) / (oscuro + 0.05);
 }
 
+/// Claridad en OKLCH (0 negro, 1 blanco).
+double _claridadOklch(Color c) {
+  double lin(double v) => v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  final double r = lin(c.r), g = lin(c.g), b = lin(c.b);
+  final double l = math.pow(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 1 / 3).toDouble();
+  final double m = math.pow(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 1 / 3).toDouble();
+  final double s = math.pow(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 1 / 3).toDouble();
+  return 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+}
+
 void main() {
+  test('la banda de cada paleta oscura se despega del fondo (al menos 0,06 de claridad OKLCH)', () {
+    for (final PaletaMiSan p in paletasMiSan) {
+      final ColoresMiSan k = p.oscuro;
+      final double banda = math.max(_claridadOklch(k.bandaDe), _claridadOklch(k.bandaA));
+      expect(banda - _claridadOklch(k.superficie), greaterThanOrEqualTo(0.06),
+          reason: '${p.nombre}: la banda no se despega del fondo');
+    }
+  });
+
   test('la función de contraste da los valores conocidos', () {
     expect(_contraste(const Color(0xFF000000), const Color(0xFFFFFFFF)), closeTo(21, 0.01));
     expect(_contraste(const Color(0xFF777777), const Color(0xFFFFFFFF)), closeTo(4.48, 0.02));

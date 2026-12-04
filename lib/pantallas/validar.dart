@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/captura.dart';
 import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
@@ -278,13 +279,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Confirmar pagos'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
         listenable: estado,
@@ -321,9 +316,19 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               else
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  'Revisa en tu banco que llegó cada transferencia a tu cuenta ${cuenta.banco} ${cuenta.enmascarada}. Tienes unos segundos para deshacer; después queda en la libreta y no se borra. Al confirmar, le avisamos a quien pagó y a la administradora.',
-                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Revisa en tu banco (${cuenta.banco} ${cuenta.enmascarada}) que llegó cada transferencia.',
+                      style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tienes unos segundos para deshacer; después queda en la libreta.',
+                      style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                    ),
+                  ],
                 ),
               ),
               for (final Miembro m in _pagos) _grupoPago(context, m),
@@ -362,13 +367,7 @@ class _EstadoValidarNumeros extends State<_ValidarNumeros> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Confirmar pagos'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

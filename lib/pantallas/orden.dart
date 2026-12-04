@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 
 /// Argumentos de la ruta /orden.
@@ -184,13 +185,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.titulo),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

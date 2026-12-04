@@ -7,6 +7,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
@@ -47,11 +48,28 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
   /// Con «Ahora, lo mando yo» no hay fecha; con las automáticas, la de envío.
   DateTime? get _fecha => _opcion == 1 ? _quince : (_opcion == 2 ? _mes : null);
 
-  String _diaMes(DateTime d) => '${d.day} ${fechaCorta(d).split(' ').last}';
+  /// «vie 27 ago 2027»: en esta pantalla las fechas llevan el año.
+  String _conAnio(DateTime d) => '${fechaCorta(d)} ${d.year}';
+
+  String _diaMes(DateTime d) => '${d.day} ${fechaCorta(d).split(' ').last} ${d.year}';
+
+  /// Quienes responden: todas las personas menos la organizadora, que sigue con sus números.
+  List<Participacion> get _gente => <Participacion>[
+        for (final Participacion p in _san.participaciones)
+          if (p.miembro != _san.organizadora) p,
+      ];
+
+  /// Los números con los que sigue la organizadora.
+  int get _suyos {
+    for (final Participacion p in _san.participaciones) {
+      if (p.miembro == _san.organizadora) return p.numeros;
+    }
+    return 0;
+  }
 
   String _mensaje() {
     final San san = _san;
-    final Participacion p = san.participaciones.first;
+    final Participacion p = _gente.first;
     final String nombre = p.miembro.nombre.split(' ').first;
     final String suyos = p.numeros == 1 ? 'mi 1 número' : 'mis ${p.numeros} números';
     final String codigo = (san.clave ?? san.id).split('-').first;
@@ -108,7 +126,10 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final San san = _san;
     final List<Participacion> gente = <Participacion>[];
     for (final Participacion p in san.participaciones) {
-      final int? n = _numerosEnElProximo(p);
+      // La organizadora entra siempre, con sus números.
+      final int? n = p.miembro == san.organizadora
+          ? (p.numeros > san.topeNumeros ? san.topeNumeros : p.numeros)
+          : _numerosEnElProximo(p);
       if (n != null && n > 0) gente.add(Participacion(p.miembro, n, recibeVia: p.recibeVia));
     }
     final San nuevo = estado.sanDesdePlantilla(
@@ -137,10 +158,10 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
   }
 
   Widget _opciones() {
-    Widget opcion(int i, String texto, DateTime? f, {String? detalle}) {
+    Widget opcion(int i, String texto, DateTime? f, IconoMiSan icono, {String? detalle}) {
       final bool pasada = f != null && _pasada(f);
       final Widget o = OpcionSeleccion(
-        icono: IconoMiSan.recordatorio,
+        icono: icono,
         titulo: pasada ? '$texto · ya pasó' : texto,
         detalle: detalle,
         elegida: _opcion == i,
@@ -153,10 +174,10 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
       titulo: 'Cómo preguntar',
       sangria: 72,
       hijos: <Widget>[
-        opcion(0, 'Ahora, lo mando yo', null,
+        opcion(0, 'Ahora, lo mando yo', null, IconoMiSan.invitacion,
             detalle: 'Lo envías por WhatsApp al grupo o a cada persona.'),
-        opcion(1, 'MiSan lo manda solo 15 días antes · ${fechaCorta(_quince)}', _quince),
-        opcion(2, 'MiSan lo manda solo un mes antes · ${fechaCorta(_mes)}', _mes),
+        opcion(1, 'MiSan lo manda solo 15 días antes · ${_conAnio(_quince)}', _quince, IconoMiSan.programado),
+        opcion(2, 'MiSan lo manda solo un mes antes · ${_conAnio(_mes)}', _mes, IconoMiSan.programado),
       ],
     );
   }
@@ -170,7 +191,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
       listenable: estado,
       builder: (BuildContext context, Widget? _) {
         final bool preguntado = estado.renovacionPreguntada(san);
-        final List<Participacion> gente = san.participaciones;
+        final List<Participacion> gente = _gente;
         final (int, int, int, int) cuenta = contarRespuestas(<RespuestaRenovacion>[
           for (final Participacion p in gente) estado.respuestaDe(san, p.miembro),
         ]);
@@ -179,13 +200,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
         return Scaffold(
           appBar: AppBar(
             title: const Text('Preparar el próximo san'),
-            leading: Navigator.of(context).canPop()
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    tooltip: 'Volver',
-                    onPressed: () => volver(context, '/inicio'),
-                  ),
+            leading: BotonVolver('/inicio'),
           ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -193,14 +208,14 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  '${san.nombre} · termina el ${fechaCorta(_ultima)}',
+                  '${san.nombre} · termina el ${_conAnio(_ultima)}',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Text(
-                  '${gente.length} personas · ${san.numeros} números',
+                  '${san.participaciones.length} personas · ${san.numeros} números',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
@@ -259,6 +274,13 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                     alTocar: () => estado.simularRespuestas(san),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    _suyos == 1 ? 'Tú sigues con tu 1 número.' : 'Tú sigues con tus $_suyos números.',
+                    style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ),
                 Grupo(
                   sangria: 60,
                   hijos: <Widget>[
@@ -279,7 +301,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                     Expanded(
                       child: FilledButton(
                         onPressed: _crearProximo,
-                        child: Text('Crear el próximo san con $van personas'),
+                        child: Text('Crear el próximo san con ${van + 1} personas'),
                       ),
                     ),
                   ],

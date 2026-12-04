@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/marca.dart';
 
 /// Perfil → Apariencia: elegir el color de la app y el modo claro u oscuro.
@@ -13,13 +14,7 @@ class PantallaApariencia extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Apariencia'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
-              ),
+        leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
         listenable: apariencia,
@@ -264,16 +259,6 @@ class _Opcion extends StatelessWidget {
                           Theme(
                             data: _temaDe(paleta, brillo),
                             child: const MarcaMiSan(tam: 26),
-                          ),
-                          const Spacer(),
-                          Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: k.primario,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: k.sobreBanda, width: 1.5),
-                            ),
                           ),
                         ],
                       ),

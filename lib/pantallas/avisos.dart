@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 
 class PantallaAvisos extends StatefulWidget {
@@ -58,14 +59,8 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
-              ),
+        title: const Text('Cómo te avisamos'),
+        leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
         listenable: estado,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
 import '../widgets/iconos.dart';
@@ -326,13 +327,7 @@ class PantallaInvitacion extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Invitación'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
@@ -365,13 +360,7 @@ class PantallaSanPrimas extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(san.nombre),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/sanes'),
-              ),
+        leading: BotonVolver('/sanes'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

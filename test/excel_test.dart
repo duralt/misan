@@ -251,14 +251,14 @@ void main() {
   });
 
   group('¿Vas en el próximo?', () {
-    test('las respuestas de demostración cuentan 21, 2, 3 y 2', () {
+    test('las respuestas de demostración cuentan 20, 2, 3 y 2 (sin la organizadora)', () {
       final EstadoApp e = EstadoApp();
       e.simularRespuestas(contabilidad);
       final (int, int, int, int) c = contarRespuestas(<RespuestaRenovacion>[
         for (final Participacion p in contabilidad.participaciones)
-          e.respuestaDe(contabilidad, p.miembro),
+          if (p.miembro != contabilidad.organizadora) e.respuestaDe(contabilidad, p.miembro),
       ]);
-      expect(c, (21, 2, 3, 2));
+      expect(c, (20, 2, 3, 2));
       expect(e.respuestaDe(contabilidad, Gente.junior).numeros, 4);
       expect(e.respuestaDe(contabilidad, Gente.nena).numeros, 8);
       expect(e.respuestaDe(contabilidad, Gente.dario).tipo, TipoRespuesta.no);

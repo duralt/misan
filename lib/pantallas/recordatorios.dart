@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/burbuja_mensaje.dart';
 import '../widgets/grupo.dart';
 import '../widgets/por_donde.dart';
@@ -27,13 +28,7 @@ class PantallaRecordatorios extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recordatorios automáticos'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
-              ),
+        leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
         listenable: estado,

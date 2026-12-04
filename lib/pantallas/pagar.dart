@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../widgets/boton_volver.dart';
 import 'barrio.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
@@ -79,13 +80,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pagar tu cuota'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
         listenable: estado,
@@ -236,13 +231,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     return Scaffold(
       appBar: AppBar(
         title: Text(ent != null ? 'Entregar la rifa' : 'Pagar tu cuota'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: _enviado || pagos.isEmpty
           ? Center(

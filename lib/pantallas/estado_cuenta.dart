@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/iconos.dart';
 
 /// Argumentos de la ruta /estado.
@@ -16,42 +17,78 @@ class ArgumentosEstado {
 }
 
 /// Vista previa del estado de cuenta en PDF: una hoja A4 de 595×842 puntos.
-class PantallaEstadoCuenta extends StatelessWidget {
+class PantallaEstadoCuenta extends StatefulWidget {
   const PantallaEstadoCuenta({super.key, this.sanId = 'oficina', this.miembro});
 
   final String sanId;
   final Miembro? miembro;
 
+  @override
+  State<PantallaEstadoCuenta> createState() => _EstadoPantallaEstadoCuenta();
+}
+
+class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
+  final TransformationController _zoom = TransformationController();
+  Offset _toque = Offset.zero;
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
   void _generar(BuildContext context) =>
       avisar(context, 'En la app real aquí se genera el PDF');
 
+  /// Doble toque: acerca al doble donde se tocó; otro doble toque vuelve al tamaño de la hoja.
+  void _dobleToque() {
+    if (_zoom.value.getMaxScaleOnAxis() > 1.01) {
+      _zoom.value = Matrix4.identity();
+    } else {
+      _zoom.value = Matrix4.translationValues(-_toque.dx, -_toque.dy, 0)..scale(2.0, 2.0, 1.0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final San san = sanPorId(sanId);
-    final Miembro quien = miembro ?? Gente.yokasta;
+    final San san = sanPorId(widget.sanId);
+    final Miembro quien = widget.miembro ?? Gente.yokasta;
+    final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Estado de cuenta'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
-              ),
+        leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
-          return InteractiveViewer(
-            minScale: 1,
-            maxScale: 5,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: FittedBox(child: _HojaA4(san: san, miembro: quien)),
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text(
+                  'Pellizca o toca dos veces para acercar.',
+                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
               ),
-            ),
+              Expanded(
+                child: GestureDetector(
+                  onDoubleTapDown: (TapDownDetails d) => _toque = d.localPosition,
+                  onDoubleTap: _dobleToque,
+                  child: InteractiveViewer(
+                    transformationController: _zoom,
+                    minScale: 1,
+                    maxScale: 5,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: FittedBox(child: _HojaA4(san: san, miembro: quien)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -141,12 +178,10 @@ class _HojaA4 extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<CuotaHistorial> filas = estado.historialDe(san, miembro).reversed.toList();
     final CuentaCobro cuenta = miembro == Gente.yokasta ? estado.cuenta : miembro.cuenta;
-    final bool oficinaSan = san.id == 'oficina';
-    final String periodo = oficinaSan
-        ? '15 jul – 3 dic 2026'
-        : (san.porNumeros
-            ? '27 nov – 3 dic 2026'
-            : '${san.turnos.first.fecha} – 3 dic 2026');
+    // Arranca con la primera cuota del san (la del primer turno).
+    final String periodo = san.porNumeros
+        ? '27 nov – 3 dic 2026'
+        : '${san.turnos.first.fecha} – 3 dic 2026';
     final int cuotaM = san.porNumeros ? san.cuotaDe(miembro) : san.cuota;
     final String? lineaNumeros = san.porNumeros
         ? '${san.numerosDe(miembro) == 1 ? '1 número' : '${san.numerosDe(miembro)} números'} · '

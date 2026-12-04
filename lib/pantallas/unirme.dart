@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/formatos.dart';
 import 'invitacion.dart';
 
@@ -45,13 +46,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Unirme con un código'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/sanes'),
-              ),
+        leading: BotonVolver('/sanes'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

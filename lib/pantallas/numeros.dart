@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/menu_san.dart';
@@ -52,13 +53,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       appBar: AppBar(
         title: Text(san.nombre),
         actions: <Widget>[MenuSan(san: san)],
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/sanes'),
-              ),
+        leading: BotonVolver('/sanes'),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -423,7 +418,9 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     return Grupo(
       titulo: pasaA.isEmpty
           ? 'Para ${para.corto} (${rd(suma)})'
-          : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})',
+          : (para == Gente.yokasta
+              ? 'Para ti, que se lo pasas a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'
+              : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'),
       hijos: <Widget>[
         if (porOrg)
           Padding(

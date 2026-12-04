@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/banda.dart';
+import '../widgets/boton_demo.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/marca.dart';
@@ -41,16 +42,14 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
             final int sinLeer = estado.sinLeer;
             return Semantics(
               label: sinLeer == 0
-                  ? 'Notificaciones'
-                  : (sinLeer == 1
-                      ? 'Notificaciones, 1 sin leer'
-                      : 'Notificaciones, $sinLeer sin leer'),
+                  ? 'Avisos'
+                  : (sinLeer == 1 ? 'Avisos, 1 sin leer' : 'Avisos, $sinLeer sin leer'),
               button: true,
               excludeSemantics: true,
               child: Tooltip(
-                message: 'Notificaciones',
+                message: 'Avisos',
                 child: InkWell(
-                  onTap: () => Navigator.of(context).pushNamed('/notificaciones'),
+                  onTap: () => Navigator.of(context).pushNamed('/avisos'),
                   customBorder: const CircleBorder(),
                   child: SizedBox(
                     width: 48,
@@ -111,9 +110,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                 inicio: const CuadritoIcono(IconoMiSan.candado),
                 titulo: 'Esperando que ${p.para} confirme tu pago',
                 subtitulo: 'San familiar · cuota del ${fechaCorta(p.fecha)}',
-                fin: TextButton(
-                  onPressed: estado.simularConfirmacionFamiliar,
-                  child: const Text('Simular confirmación'),
+                pie: BotonDemo(
+                  texto: 'Demo: simular confirmación',
+                  alTocar: estado.simularConfirmacionFamiliar,
                 ),
               ),
             ));
@@ -199,12 +198,15 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     final int deben = estado.debenOficina;
     if (deben > 0) {
       final List<CuotaMiembro> atrasados =
-          cuotas.where((CuotaMiembro q) => q.estado == EstadoCuota.atrasado).toList();
+          cuotas
+              .where((CuotaMiembro q) =>
+                  q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego)
+              .toList();
       final String nota = atrasados.isEmpty
           ? 'San de la oficina · vencen el 15 dic'
           : (atrasados.length == 1
-              ? 'San de la oficina · ${atrasados.first.miembro.corto} tiene una atrasada'
-              : 'San de la oficina · ${atrasados.length} tienen cuotas atrasadas');
+              ? 'San de la oficina · ${atrasados.first.miembro.corto} está atrasado'
+              : 'San de la oficina · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados');
       tareas.add((
         fechaDe(oficina.fechaCuota),
         Fila(

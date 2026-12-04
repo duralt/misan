@@ -7,7 +7,9 @@ import '../excel.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
+import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/selector_secciones.dart';
 import 'numeros.dart';
@@ -37,6 +39,18 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   int _vista = 0;
   List<FilaImportada> _filas = <FilaImportada>[];
   String? _archivo;
+
+  @override
+  void initState() {
+    super.initState();
+    // Por enlace directo sin Plus, primero la hoja de Plus: «Ahora no» vuelve atrás.
+    if (!estado.plus) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (!mounted) return;
+        requierePlus(context, () {}, alRechazar: () => volver(context, '/nuevo'));
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -236,13 +250,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Traer desde Excel'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/nuevo'),
-              ),
+        leading: BotonVolver('/nuevo'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

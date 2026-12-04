@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import 'barra.dart';
+import 'boton_volver.dart';
 
 /// Pasos de la barra de progreso del registro.
 const int pasosRegistro = 6;
@@ -122,13 +123,7 @@ class PasoRegistro extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/bienvenida'),
-              ),
+        leading: BotonVolver('/bienvenida'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),

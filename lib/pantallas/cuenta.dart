@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/formatos.dart';
 import '../widgets/registro.dart';
 
@@ -156,13 +157,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.registro ? '' : 'Cuenta de cobro'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, widget.registro ? '/bienvenida' : '/perfil'),
-              ),
+        leading: BotonVolver(widget.registro ? '/bienvenida' : '/perfil'),
       ),
       body: Form(
         key: _clave,

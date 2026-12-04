@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/numeros.dart';
@@ -16,6 +17,8 @@ import 'package:misan/widgets/selector_secciones.dart';
 import 'package:misan/pantallas/validar.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/avatar.dart';
+import 'package:misan/widgets/boton_demo.dart';
+import 'package:misan/widgets/teclado.dart';
 import 'package:misan/widgets/marca.dart';
 
 void main() {
@@ -134,7 +137,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/invitar: San del equipo, 2 de 8 y botones en columna', (WidgetTester tester) async {
+  testWidgets('/invitar: San del equipo, 2 de 8 y un solo botón primario', (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/invitar');
     expect(find.textContaining('San del equipo'), findsWidgets);
@@ -142,9 +145,21 @@ void main() {
     expect(find.text('No quiso entrar'), findsOneWidget);
     expect(find.text('Le llegó la invitación'), findsOneWidget);
     expect(find.text('Darío S. no tiene MiSan todavía'), findsOneWidget);
-    final double a = tester.getSize(find.widgetWithText(OutlinedButton, 'Copiar enlace')).width;
-    final double b = tester.getSize(find.widgetWithText(OutlinedButton, 'Invitar por número')).width;
-    expect(a, b);
+    // Bajo el código: «Enviar por WhatsApp» primario y «Más formas de invitar» con borde.
+    expect(find.widgetWithText(FilledButton, 'Enviar por WhatsApp'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Más formas de invitar'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Copiar enlace'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Invitar por número'), findsNothing);
+    expect(find.text('Elegir de mis contactos'), findsNothing);
+    await tester.tap(find.text('Más formas de invitar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elegir de mis contactos'), findsOneWidget);
+    expect(find.text('Invitar por número'), findsOneWidget);
+    expect(find.text('Copiar enlace'), findsOneWidget);
+    await tester.tap(find.text('Copiar enlace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enlace copiado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
 
@@ -411,7 +426,7 @@ void main() {
     '/pagar',
     '/cuenta',
     '/nuevo',
-    '/avisos',
+    '/como-te-avisamos',
     '/apariencia',
     '/orden',
     '/bienvenida',
@@ -424,7 +439,7 @@ void main() {
     '/bloqueo',
     '/unirme',
     '/miembro',
-    '/notificaciones',
+    '/avisos',
     '/estado',
     '/terminos',
     '/invitar',
@@ -1449,6 +1464,7 @@ void main() {
   testWidgets('/importar: el ejemplo marca 2 problemas y, corregidos, crea el san',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 3000));
+    estado.activarPlus();
     await abrir(tester, '/importar');
     expect(find.text('Copia las columnas en Excel o Google Sheets (con los títulos) y pégalas aquí.'),
         findsOneWidget);
@@ -1492,6 +1508,7 @@ void main() {
   testWidgets('/importar: una fecha que no suma lo mismo se avisa y apaga el botón',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 3000));
+    estado.activarPlus();
     await abrir(tester, '/importar');
     await tester.enterText(
         find.byType(TextField).first,
@@ -1513,6 +1530,7 @@ void main() {
 
   testWidgets('/importar: Subir CSV tiene el botón y el texto', (WidgetTester tester) async {
     telefono(tester);
+    estado.activarPlus();
     await abrir(tester, '/importar');
     await tester.tap(find.text('Subir CSV'));
     await tester.pumpAndSettle();
@@ -1526,24 +1544,24 @@ void main() {
     pantalla(tester, const Size(390, 4200));
     await abrir(tester, '/proximo');
     expect(find.text('Preparar el próximo san'), findsOneWidget);
-    expect(find.text('San de Contabilidad · termina el ${fechaCorta(DateTime(2027, 8, 27))}'),
+    expect(find.text('San de Contabilidad · termina el ${fechaCorta(DateTime(2027, 8, 27))} 2027'),
         findsOneWidget);
     expect(find.text('28 personas · 100 números'), findsOneWidget);
     expect(find.text('Cómo preguntar'), findsOneWidget);
     expect(find.text('Ahora, lo mando yo'), findsOneWidget);
     expect(find.text('Lo envías por WhatsApp al grupo o a cada persona.'), findsOneWidget);
     expect(
-        find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'),
+        find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))} 2027'),
         findsOneWidget);
     expect(
-        find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'),
+        find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))} 2027'),
         findsOneWidget);
     expect(find.text('Plus'), findsNothing);
     expect(find.text('Por dónde'), findsNothing);
     expect(find.text('El mensaje'), findsOneWidget);
     expect(
         find.textContaining(
-            'Hola, Ana. El San de Contabilidad termina el 27 ago. ¿Vas a participar en el próximo? '
+            'Hola, Ana. El San de Contabilidad termina el 27 ago 2027. ¿Vas a participar en el próximo? '
             'Responde aquí: Sí, con mis 4 números · Sí, con otra cantidad · No. misan.do/p/CONTA — MiSan'),
         findsOneWidget);
     // Gratis y por defecto: lo manda ella.
@@ -1553,7 +1571,7 @@ void main() {
     expect(find.text('Mensaje copiado'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     // Una automática es gratis: sale «Por dónde» y programa con notificación.
-    await tester.tap(find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))}'));
+    await tester.tap(find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))} 2027'));
     await tester.pump();
     expect(find.text('Por dónde'), findsOneWidget);
     expect(find.text('Notificación en la app'), findsOneWidget);
@@ -1572,11 +1590,11 @@ void main() {
     expect(estado.plus, isFalse);
     expect(find.text('Listo: el ${fechaCorta(DateTime(2027, 8, 12))} MiSan les pregunta por notificación.'),
         findsOneWidget);
-    expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
+    expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 27'), findsOneWidget);
     expect(find.textContaining('Crear el próximo san'), findsNothing);
     await tester.tap(find.text('Demo: simular respuestas'));
     await tester.pumpAndSettle();
-    expect(find.text('Sí 21 · Otra cantidad 2 · No 3 · Sin responder 2'), findsOneWidget);
+    expect(find.text('Sí 20 · Otra cantidad 2 · No 3 · Sin responder 2'), findsOneWidget);
     expect(find.text('Quiere 4 (antes 6)'), findsOneWidget);
     expect(find.text('Quiere 8; el tope es 6'), findsOneWidget);
     expect(find.text('Crear el próximo san con 23 personas'), findsOneWidget);
@@ -1601,7 +1619,7 @@ void main() {
     await tester.tap(find.text('Enviar por WhatsApp'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 28'), findsOneWidget);
+    expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 27'), findsOneWidget);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
     expect(find.text('Demo: simular respuestas'), findsOneWidget);
     await cerrar(tester);
@@ -1616,7 +1634,7 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4200));
     await abrir(tester, '/proximo');
-    await tester.tap(find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))}'));
+    await tester.tap(find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))} 2027'));
     await tester.pump();
     expect(casilla(tester, 'Notificación en la app'), isTrue);
     expect(casilla(tester, 'Correo (a quien lo tenga)'), isFalse);
@@ -1677,6 +1695,282 @@ void main() {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/perfil');
     expect(find.text('Gratis por notificación y correo · WhatsApp y SMS con Plus'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  // ---------- 0.9.1: pasada de pulido ----------
+
+  /// Seis veces el 0: el PIN equivocado de la maqueta.
+  Future<void> pinMalo(WidgetTester tester) async {
+    for (int i = 0; i < 6; i++) {
+      await tester.tap(find.text('0').last);
+      await tester.pump();
+    }
+  }
+
+  testWidgets('/bloqueo: 5 intentos, el aviso dice cuántos quedan y al final pide un código',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/bloqueo');
+    expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsOneWidget);
+    await pinMalo(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Ese PIN no es. Te quedan 4 intentos.'), findsOneWidget);
+    // Con el primer error sigue el botón de texto.
+    expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsOneWidget);
+    await pinMalo(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Ese PIN no es. Te quedan 3 intentos.'), findsOneWidget);
+    // Desde el segundo error, botón tonal.
+    expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '¿Olvidaste tu PIN?'), findsOneWidget);
+    await pinMalo(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    await pinMalo(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Ese PIN no es. Te queda 1 intento.'), findsOneWidget);
+    expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isTrue);
+    await pinMalo(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Por seguridad, entra con un código por SMS.'), findsOneWidget);
+    expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isFalse);
+    expect(find.widgetWithText(FilledButton, 'Recibir un código'), findsOneWidget);
+    expect(find.text('¿Olvidaste tu PIN?'), findsNothing);
+    await tester.tap(find.text('Recibir un código'));
+    await tester.pumpAndSettle();
+    // Lleva al mismo flujo que «¿Olvidaste tu PIN?».
+    expect(find.text('¿Olvidaste tu PIN?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('entrar: el mismo conteo de intentos y, al final, «Recibir un código»',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar/pin');
+    for (int i = 1; i <= 5; i++) {
+      await pinMalo(tester);
+      await tester.tap(find.text('Entrar'));
+      await tester.pump();
+      if (i == 1) expect(find.text('Ese PIN no es. Te quedan 4 intentos.'), findsOneWidget);
+      if (i == 4) expect(find.text('Ese PIN no es. Te queda 1 intento.'), findsOneWidget);
+    }
+    expect(find.text('Por seguridad, entra con un código por SMS.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Recibir un código'), findsOneWidget);
+    expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isFalse);
+    await cerrar(tester);
+  });
+
+  testWidgets('la campana se llama «Avisos» y dice cuántos hay sin leer', (WidgetTester tester) async {
+    telefono(tester);
+    final SemanticsHandle h = tester.ensureSemantics();
+    await abrir(tester, '/inicio');
+    expect(find.bySemanticsLabel(RegExp(r'^Avisos, \d+ sin leer$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Notificaciones')), findsNothing);
+    await cerrar(tester);
+    await abrir(tester, '/avisos');
+    expect(find.text('Avisos'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/como-te-avisamos');
+    expect(find.text('Cómo te avisamos'), findsWidgets);
+    await cerrar(tester);
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/perfil');
+    expect(find.text('Cómo te avisamos'), findsOneWidget);
+    expect(find.text('Recordatorios automáticos'), findsOneWidget);
+    await cerrar(tester);
+    h.dispose();
+  });
+
+  testWidgets('cada pantalla tiene un solo «Volver» y ninguna dice «Atrás»',
+      (WidgetTester tester) async {
+    telefono(tester);
+    final SemanticsHandle h = tester.ensureSemantics();
+    for (final String ruta in rutas) {
+      await abrir(tester, ruta);
+      final Finder volver = find.bySemanticsLabel(RegExp('Volver'));
+      expect(volver.evaluate().length, lessThanOrEqualTo(1), reason: '$ruta: más de un «Volver»');
+      if (volver.evaluate().length == 1) {
+        final String etiqueta = tester.getSemantics(volver).label;
+        expect('Volver'.allMatches(etiqueta).length, 1, reason: '$ruta: «$etiqueta»');
+      }
+      expect(find.bySemanticsLabel(RegExp('Atrás')), findsNothing, reason: ruta);
+      await cerrar(tester);
+    }
+    h.dispose();
+  });
+
+  testWidgets('/proximo: la organizadora no está en la lista, las fechas llevan el año',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 4200));
+    await abrir(tester, '/proximo');
+    expect(find.text('San de Contabilidad · termina el vie 27 ago 2027'), findsOneWidget);
+    expect(find.text('MiSan lo manda solo 15 días antes · jue 12 ago 2027'), findsOneWidget);
+    expect(find.text('MiSan lo manda solo un mes antes · mar 27 jul 2027'), findsOneWidget);
+    expect(find.textContaining('termina el 27 ago 2027.'), findsOneWidget);
+    await tester.tap(find.text('Enviar por WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tú sigues con tus 4 números.'), findsOneWidget);
+    expect(find.text('Yokasta Rodríguez'), findsNothing);
+    await tester.tap(find.text('Demo: simular respuestas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sí 20 · Otra cantidad 2 · No 3 · Sin responder 2'), findsOneWidget);
+    expect(find.text('Yokasta Rodríguez'), findsNothing);
+    // 22 que siguen más ella: 23 personas, con los números de ella.
+    expect(find.text('Crear el próximo san con 23 personas'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await cerrar(tester);
+  });
+
+  testWidgets('Los controles de demostración empiezan con «Demo: »', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 4200));
+    estado.activarPlus();
+    for (final String ruta in <String>['/invitar', '/importar', '/proximo']) {
+      await abrir(tester, ruta);
+      if (ruta == '/proximo') {
+        await tester.tap(find.text('Enviar por WhatsApp'));
+        await tester.pumpAndSettle();
+      }
+      final List<BotonDemo> demos =
+          tester.widgetList<BotonDemo>(find.byType(BotonDemo)).toList();
+      expect(demos, isNotEmpty, reason: ruta);
+      for (final BotonDemo d in demos) {
+        expect(d.texto.startsWith('Demo: '), isTrue, reason: '$ruta: ${d.texto}');
+      }
+      await tester.pump(const Duration(seconds: 4));
+      await cerrar(tester);
+    }
+    await abrir(tester, '/invitar');
+    expect(find.text('Demo: simular respuesta'), findsWidgets);
+    expect(find.text('Demo: ver cuando estén todos'), findsOneWidget);
+    await tester.tap(find.text('Demo: ver cuando estén todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo: volver a como está'), findsOneWidget);
+    await cerrar(tester);
+    // Ningún texto viejo queda en el código.
+    final StringBuffer fuente = StringBuffer();
+    for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
+      if (f is File && f.path.endsWith('.dart')) fuente.write(f.readAsStringSync());
+    }
+    final String todo = fuente.toString();
+    expect(todo.contains("'Simular respuesta'"), isFalse);
+    expect(todo.contains("'Simular confirmación'"), isFalse);
+    expect(todo.contains("'Así se ve cuando estén todos'"), isFalse);
+    expect(todo.contains("'Volver a como está ahora'"), isFalse);
+  });
+
+  testWidgets('/importar sin Plus abre la hoja: «Ahora no» vuelve y «Activar Plus» se queda',
+      (WidgetTester tester) async {
+    telefono(tester);
+    expect(estado.plus, isFalse);
+    await abrir(tester, '/importar');
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsNothing);
+    expect(find.text('Demo: usar un ejemplo'), findsNothing);
+    expect(find.text('Nuevo san'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/importar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(estado.plus, isTrue);
+    expect(find.text('Demo: usar un ejemplo'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Confirmar pagos: el texto va en dos líneas', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/validar');
+    expect(find.textContaining('Revisa en tu banco ('), findsOneWidget);
+    expect(find.textContaining('que llegó cada transferencia.'), findsOneWidget);
+    expect(find.text('Tienes unos segundos para deshacer; después queda en la libreta.'),
+        findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Estado de cuenta: «Período» arranca en la primera cuota y se puede acercar',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/estado');
+    expect(find.text('Pellizca o toca dos veces para acercar.'), findsOneWidget);
+    expect(find.text('30 sep – 3 dic 2026'), findsOneWidget);
+    expect(find.textContaining('15 jul'), findsNothing);
+    final Finder hoja = find.byType(InteractiveViewer);
+    final InteractiveViewer visor = tester.widget<InteractiveViewer>(hoja);
+    final TransformationController ctl = visor.transformationController!;
+    expect(ctl.value.getMaxScaleOnAxis(), 1.0);
+    await tester.tapAt(tester.getCenter(hoja));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(tester.getCenter(hoja));
+    await tester.pumpAndSettle();
+    expect(ctl.value.getMaxScaleOnAxis(), closeTo(2.0, 0.01));
+    await tester.tapAt(tester.getCenter(hoja));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(tester.getCenter(hoja));
+    await tester.pumpAndSettle();
+    expect(ctl.value.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
+    await cerrar(tester);
+  });
+
+  testWidgets('Inicio: «Cobrar» nombra a los atrasados como Turnos', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/inicio');
+    expect(find.text('San de la oficina · Darío S. está atrasado'), findsOneWidget);
+    expect(find.textContaining('tiene una atrasada'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('Contabilidad › Este mes: «Para ti, que se lo pasas a Junior M.»',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 5000));
+    await abrir(tester, '/san/contabilidad/mes');
+    expect(find.textContaining('Para ti, que se lo pasas a Junior M. (RD\$'), findsOneWidget);
+    expect(find.textContaining('Para Yokasta R., que se lo pasa'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('Apariencia: sin punto de color y con la elegida marcada',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/apariencia');
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Apariencia: el color y el modo se guardan y vuelven al abrir la app',
+      (WidgetTester tester) async {
+    final AlmacenEnMemoria telefonoFalso = AlmacenEnMemoria();
+    addTearDown(() {
+      apariencia.usarAlmacen(const AlmacenNulo());
+      apariencia.elegirPaleta('flamboyan');
+      apariencia.elegirModo(ThemeMode.system);
+    });
+    apariencia.usarAlmacen(telefonoFalso);
+    telefono(tester);
+    await abrir(tester, '/apariencia');
+    await tester.scrollUntilVisible(find.text('Cayena'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Cayena'));
+    await tester.pump();
+    await tester.tap(find.text('Oscuro'));
+    await tester.pump();
+    expect(telefonoFalso.datos['misan.paleta'], 'cayena');
+    expect(telefonoFalso.datos['misan.modo'], 'dark');
+    await cerrar(tester);
+    // «Cerrar y abrir la app»: la memoria se borra y lo guardado se lee al arrancar.
+    apariencia.usarAlmacen(const AlmacenNulo());
+    apariencia.elegirPaleta('flamboyan');
+    apariencia.elegirModo(ThemeMode.system);
+    expect(apariencia.paletaId, 'flamboyan');
+    apariencia.usarAlmacen(telefonoFalso);
+    expect(apariencia.paletaId, 'cayena');
+    expect(apariencia.modo, ThemeMode.dark);
+    await abrir(tester, '/estado');
+    final ThemeData t = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(t.extension<ColoresMiSan>()!.primario, paletaPorId('cayena').oscuro.primario);
     await cerrar(tester);
   });
 }

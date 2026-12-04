@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../tema.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/iconos.dart';
 
 class _Apartado {
@@ -112,13 +113,7 @@ class PantallaTerminos extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Términos y privacidad'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/perfil'),
-              ),
+        leading: BotonVolver('/perfil'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),

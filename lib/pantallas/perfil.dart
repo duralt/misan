@@ -99,15 +99,15 @@ class PantallaPerfil extends StatelessWidget {
                       hijos: <Widget>[
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                          titulo: 'Avisos',
+                          titulo: 'Cómo te avisamos',
                           subtitulo: estado.resumenCanales,
                           flecha: true,
-                          alTocar: () => Navigator.of(context).pushNamed('/avisos'),
+                          alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                         ),
                         ListenableBuilder(
                           listenable: apariencia,
                           builder: (BuildContext context, Widget? _) => Fila(
-                            inicio: const CuadritoIcono(IconoMiSan.persona),
+                            inicio: const CuadritoIcono(IconoMiSan.paleta),
                             titulo: 'Apariencia',
                             subtitulo: apariencia.resumen,
                             flecha: true,
@@ -115,7 +115,7 @@ class PantallaPerfil extends StatelessWidget {
                           ),
                         ),
                         Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+                          inicio: const CuadritoIcono(IconoMiSan.programado),
                           titulo: 'Recordatorios automáticos',
                           subtitulo: 'Gratis por notificación y correo · WhatsApp y SMS con Plus',
                           flecha: true,
@@ -159,7 +159,7 @@ class PantallaPerfil extends StatelessWidget {
                               duracion: const Duration(milliseconds: 1200)),
                         ),
                         Fila(
-                          inicio: const CuadritoIcono(IconoMiSan.documento),
+                          inicio: const CuadritoIcono(IconoMiSan.contrato),
                           titulo: 'Términos y privacidad',
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/terminos'),
@@ -175,7 +175,7 @@ class PantallaPerfil extends StatelessWidget {
                     const Grupo(
                       titulo: 'Acerca de',
                       hijos: <Widget>[
-                        Fila(titulo: 'MiSan 0.9.0', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: 'MiSan 0.9.1', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

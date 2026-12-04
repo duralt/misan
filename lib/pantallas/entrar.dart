@@ -6,6 +6,7 @@ import '../tema.dart';
 import '../widgets/cargando.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
+import 'bloqueo.dart' show textoPinIncorrecto;
 
 /// Entrar con cuenta, paso 3: el PIN. No hay contraseñas. Cualquier PIN de 6 dígitos
 /// menos 000000 entra a Inicio.
@@ -20,8 +21,14 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   String _pin = '';
   String? _error;
 
+  /// PIN equivocados. Con 5 se acaban los intentos.
+  int _errores = 0;
+  static const int _intentos = 5;
+
+  bool get _sinIntentos => _errores >= _intentos;
+
   void _digito(String d) {
-    if (_pin.length >= 6) return;
+    if (_sinIntentos || _pin.length >= 6) return;
     setState(() {
       _error = null;
       _pin += d;
@@ -41,7 +48,8 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
       HapticFeedback.mediumImpact();
       setState(() {
         _pin = '';
-        _error = 'PIN incorrecto';
+        _errores++;
+        _error = textoPinIncorrecto(_intentos - _errores);
       });
       return;
     }
@@ -61,22 +69,37 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
       paso: 3,
       progreso: false,
       titulo: 'Escribe tu PIN',
-      boton: 'Entrar',
-      alBoton: _pin.length == 6 ? _entrar : null,
+      boton: _sinIntentos ? 'Recibir un código' : 'Entrar',
+      alBoton: _sinIntentos
+          ? () => Navigator.of(context).pushNamed('/entrar/pin-nuevo')
+          : (_pin.length == 6 ? _entrar : null),
       hijos: <Widget>[
         Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
         if (_error != null)
           Semantics(liveRegion: true, child: ErrorConIcono(_error!)),
         const SizedBox(height: 16),
-        Center(child: TecladoPin(alDigito: _digito, alBorrar: _borrar, color: c.onSurface)),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.center,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pushNamed('/entrar/pin-nuevo'),
-            child: const Text('¿Olvidaste tu PIN?'),
+        Center(
+          child: TecladoPin(
+            activo: !_sinIntentos,
+            alDigito: _digito,
+            alBorrar: _borrar,
+            color: c.onSurface,
           ),
         ),
+        const SizedBox(height: 8),
+        if (!_sinIntentos)
+          Align(
+            alignment: Alignment.center,
+            child: _errores >= 2
+                ? FilledButton.tonal(
+                    onPressed: () => Navigator.of(context).pushNamed('/entrar/pin-nuevo'),
+                    child: const Text('¿Olvidaste tu PIN?'),
+                  )
+                : TextButton(
+                    onPressed: () => Navigator.of(context).pushNamed('/entrar/pin-nuevo'),
+                    child: const Text('¿Olvidaste tu PIN?'),
+                  ),
+          ),
       ],
     );
   }

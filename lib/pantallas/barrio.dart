@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/fila_miembro.dart';
 import '../widgets/selector_secciones.dart';
 import '../widgets/grupo.dart';
@@ -68,13 +69,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
           ),
           MenuSan(san: san),
         ],
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/sanes'),
-              ),
+        leading: BotonVolver('/sanes'),
       ),
       body: ListenableBuilder(
         listenable: estado,
@@ -622,13 +617,7 @@ class PantallaValidarRifa extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Confirmar pagos'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
         listenable: estado,

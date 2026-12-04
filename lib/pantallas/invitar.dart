@@ -3,6 +3,8 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/boton_demo.dart';
+import '../widgets/boton_volver.dart';
 import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
@@ -159,6 +161,35 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       showDragHandle: true,
       useSafeArea: true,
       builder: (BuildContext hoja) => _HojaWhatsApp(mensaje: _mensaje(), para: para),
+    );
+  }
+
+  /// «Más formas de invitar»: contactos, número y enlace, cada uno como antes.
+  void _masFormas() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) {
+        Widget opcion(String texto, VoidCallback accion) => ListTile(
+              title: Text(texto),
+              onTap: () {
+                Navigator.of(hoja).pop();
+                accion();
+              },
+            );
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              opcion('Elegir de mis contactos', _contactosHoja),
+              opcion('Invitar por número', _numeroHoja),
+              opcion('Copiar enlace', () => _copiar(_san.enlace, 'Enlace copiado')),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -392,17 +423,14 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       titulo: i.nombre,
       subtitulo: estadoTexto,
       pie: i.respuesta == 0
-          ? Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() {
-                  // Maqueta: alterna entre «Aceptó» y «No quiso entrar».
-                  final int conRespuesta =
-                      _invitados.where((_Invitado x) => x.tieneMiSan && x.respuesta != 0).length;
-                  i.respuesta = conRespuesta.isEven ? 1 : 2;
-                }),
-                child: const Text('Simular respuesta'),
-              ),
+          ? BotonDemo(
+              texto: 'Demo: simular respuesta',
+              alTocar: () => setState(() {
+                // Maqueta: alterna entre «Aceptó» y «No quiso entrar».
+                final int conRespuesta =
+                    _invitados.where((_Invitado x) => x.tieneMiSan && x.respuesta != 0).length;
+                i.respuesta = conRespuesta.isEven ? 1 : 2;
+              }),
             )
           : null,
     );
@@ -416,13 +444,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Invita a tu gente'),
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
-                onPressed: () => volver(context, '/inicio'),
-              ),
+        leading: BotonVolver('/inicio'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
@@ -451,24 +473,9 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                OutlinedButton(
-                  onPressed: _contactosHoja,
-                  child: const Text('Elegir de mis contactos'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () => _copiar(san.enlace, 'Enlace copiado'),
-                  child: const Text('Copiar enlace'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: _numeroHoja,
-                  child: const Text('Invitar por número'),
-                ),
-              ],
+            child: OutlinedButton(
+              onPressed: _masFormas,
+              child: const Text('Más formas de invitar'),
             ),
           ),
           Grupo(
@@ -526,17 +533,14 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: san.porNumeros
-                    ? () => abrirConEspera(context, '/san/contabilidad',
-                        mensaje: 'Armando quién le paga a quién…',
-                        duracion: const Duration(milliseconds: 900),
-                        soloLaPrimeraVez: true)
-                    : () => setState(() => _lleno = !_lleno),
-                child: Text(_lleno ? 'Volver a como está ahora' : 'Así se ve cuando estén todos'),
-              ),
+            child: BotonDemo(
+              texto: _lleno ? 'Demo: volver a como está' : 'Demo: ver cuando estén todos',
+              alTocar: san.porNumeros
+                  ? () => abrirConEspera(context, '/san/contabilidad',
+                      mensaje: 'Armando quién le paga a quién…',
+                      duracion: const Duration(milliseconds: 900),
+                      soloLaPrimeraVez: true)
+                  : () => setState(() => _lleno = !_lleno),
             ),
           ),
         ],
