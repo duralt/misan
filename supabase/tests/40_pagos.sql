@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -106,6 +106,19 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select lives_ok($$ select public.resolver_cambio(current_setting('t.cambio')::uuid, true) $$, 'Yokasta acepta el cambio');
 select is((select miembro_id from public.cobros where fecha_id = 'd1000000-0000-4000-8000-000000000002'), 'c1000000-0000-4000-8000-000000000007'::uuid,
   'Ahora la fecha 2 es de Junior');
+
+-- Quien cobra solo parte de sus números: Darío (3 números) cobra 1 en una fecha de 4,000 por número.
+reset role;
+update public.sanes set cuota = 1000, estado = 'activo' where id = 'b0000000-0000-4000-8000-000000000002';
+update public.cobros set numeros = 1 where fecha_id = 'd2000000-0000-4000-8000-000000000002'
+  and miembro_id = 'c2000000-0000-4000-8000-000000000002';
+select results_eq($$ select debe, al_dia from public.estado_cuotas
+                      where fecha_id = 'd2000000-0000-4000-8000-000000000002'
+                        and miembro_id = 'c2000000-0000-4000-8000-000000000002' $$,
+  $$ values (0, true) $$, 'Quien cobra parte de sus números no debe nada (cobro por número = cupo × cuota / por fecha)');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select throws_ok($$ select public.enviar_pago('d2000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000001', 100) $$,
+  'P0001', 'Ya no te falta nada por pagar en esa fecha', 'No se envía pago si no se debe nada');
 
 select * from finish();
 rollback;

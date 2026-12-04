@@ -762,9 +762,12 @@ begin
   if s.estado <> 'activo' then raise exception 'El san todavía no está activo'; end if;
   select * into m from public.miembros where id = v_yo;
   if p_monto is null or p_monto <= 0 then raise exception 'El monto tiene que ser mayor que cero'; end if;
+  -- Debe sus números por la cuota, menos lo que cobra en esa fecha (cobro por número = cupo × cuota / números por fecha).
   v_debe := greatest(
-    s.cuota * (m.numeros - coalesce((select sum(c.numeros) from public.cobros c
-                                      where c.fecha_id = p_fecha and c.miembro_id = v_yo), 0)),
+    s.cuota * m.numeros
+      - coalesce((select sum(c.numeros) from public.cobros c
+                   where c.fecha_id = p_fecha and c.miembro_id = v_yo), 0)
+        * (s.cupo * s.cuota / s.numeros_por_fecha),
     0);
   v_ya := coalesce((
     select sum(p.monto) from public.pagos p
@@ -1059,8 +1062,10 @@ join public.sanes s on s.id = f.san_id
 join public.miembros m on m.san_id = f.san_id and m.estado = 'activo'
 cross join lateral (
   select greatest(
-    s.cuota * (m.numeros - coalesce((select sum(c.numeros) from public.cobros c
-                                      where c.fecha_id = f.id and c.miembro_id = m.id), 0)),
+    s.cuota * m.numeros
+      - coalesce((select sum(c.numeros) from public.cobros c
+                   where c.fecha_id = f.id and c.miembro_id = m.id), 0)
+        * (s.cupo * s.cuota / s.numeros_por_fecha),
     0)::integer as debe
 ) d
 left join lateral (
