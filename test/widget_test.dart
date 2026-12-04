@@ -1918,6 +1918,13 @@ void main() {
   testWidgets('Inicio: «Cobrar» nombra a los atrasados como Turnos', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/inicio');
+    // «Para organizar» muestra 3 tareas; el resto está tras «Ver N más».
+    final Finder verMas = find.textContaining(RegExp(r'^Ver \d+ más$'));
+    if (verMas.evaluate().isNotEmpty) {
+      await tester.ensureVisible(verMas);
+      await tester.tap(verMas);
+      await tester.pumpAndSettle();
+    }
     expect(find.text('San de la oficina · Darío S. está atrasado'), findsOneWidget);
     expect(find.textContaining('tiene una atrasada'), findsNothing);
     await cerrar(tester);
