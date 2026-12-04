@@ -33,7 +33,8 @@ Todas las tablas tienen seguridad por filas (RLS) y la app no escribe directo: t
 - Cada quien ve y cambia lo suyo: su persona, su teléfono, su cuenta de cobro, sus ajustes y sus avisos.
 - Los miembros de un san ven sus miembros, fechas, cobros, pagos, sorteos y cambios de turno.
 - La organizadora además ve los teléfonos del san, el plan Plus, los recordatorios y las renovaciones.
-- `mensajes` no tiene permisos para la app.
+- Las capturas de pago (bucket `capturas`, rutas `{persona_id}/…`) las ven quien las sube, quien recibe el pago y la organizadora del san. `enviar_pago` solo acepta capturas propias que existan.
+- `mensajes` y `consultas_telefono` (contador de búsquedas de teléfonos, tope de 1,000 al día) no tienen permisos para la app.
 - Sin sesión solo se puede llamar `ver_invitacion` (la página de invitación).
 
 ## Funciones (RPC)
