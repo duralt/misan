@@ -1917,6 +1917,8 @@ void main() {
 
   testWidgets('Inicio: «Cobrar» nombra a los atrasados como Turnos', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
+    // Otras pruebas pudieron confirmar el pago de Darío: aquí vuelve a estar atrasado.
+    estado.deshacerConfirmacion(Gente.dario);
     await abrir(tester, '/inicio');
     // «Para organizar» muestra 3 tareas; el resto está tras «Ver N más».
     final Finder verMas = find.textContaining(RegExp(r'^Ver \d+ más$'));
