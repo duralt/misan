@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(16);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -50,20 +50,14 @@ select is((select array_agg(fecha order by n) from public.fechas where san_id = 
 select is(
   (select array_agg(c.miembro_id order by f.n) from public.cobros c join public.fechas f on f.id = c.fecha_id
     where f.san_id = current_setting('t.san')::uuid),
-  (select array_agg(m.id order by encode(extensions.digest(s.clave || ':' || m.id::text, 'sha256'), 'hex'))
+  (select array_agg(m.id order by encode(extensions.digest((select o.semilla from public.sorteos o where o.san_id = s.id) || ':' || m.id::text, 'sha256'), 'hex'))
      from public.miembros m join public.sanes s on s.id = m.san_id where m.san_id = current_setting('t.san')::uuid),
-  'El orden sale del sha256 de clave:miembro, así cualquiera lo puede comprobar');
+  'El orden sale del sha256 de semilla:miembro, así se puede comprobar después');
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.san')::uuid), 1, 'Queda el registro del sorteo');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'Sortear otra vez antes de empezar es posible');
-reset role;
-select is(
-  (select array_agg(c.miembro_id order by f.n) from public.cobros c join public.fechas f on f.id = c.fecha_id
-    where f.san_id = current_setting('t.san')::uuid),
-  (select array_agg(m.id order by encode(extensions.digest(s.clave || ':' || m.id::text, 'sha256'), 'hex'))
-     from public.miembros m join public.sanes s on s.id = m.san_id where m.san_id = current_setting('t.san')::uuid),
-  'El resultado es el mismo: el sorteo es determinista');
+select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Este san ya se sorteó',
+  'Un san se sortea una sola vez');
 
 -- rifa en cada entrega
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
@@ -76,7 +70,7 @@ select lives_ok($$ select public.activar_san(current_setting('t.rifa')::uuid) $$
 select lives_ok($$ select public.rifar_entrega((select id from public.fechas where san_id = current_setting('t.rifa')::uuid and n = 1)) $$,
   'Se rifa la primera entrega');
 select throws_ok($$ select public.rifar_entrega((select id from public.fechas where san_id = current_setting('t.rifa')::uuid and n = 1)) $$,
-  'P0001', 'Esa fecha ya tiene quién recibe', 'Una entrega no se rifa dos veces');
+  'P0001', 'Esta entrega ya se rifó', 'Una entrega no se rifa dos veces');
 select lives_ok($$ select public.rifar_entrega((select id from public.fechas where san_id = current_setting('t.rifa')::uuid and n = 2)) $$,
   'Se rifa la segunda entrega');
 select is((select count(distinct c.miembro_id)::int from public.cobros c join public.fechas f on f.id = c.fecha_id

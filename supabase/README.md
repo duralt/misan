@@ -49,7 +49,7 @@ Las llama la app con `supabase.rpc(...)`. Todas son `security definer` con `sear
 - Renovación: `preparar_renovacion`, `responder_renovacion`.
 - Vista `estado_cuotas`: cuánto debe, envió y tiene confirmado cada miembro en cada fecha.
 
-El sorteo es verificable: el orden sale de ordenar `sha256(clave || ':' || miembro_id)`.
+El sorteo es verificable: se genera una semilla al azar (que se guarda en `sorteos.semilla`) y el orden sale de ordenar `sha256(semilla || ':' || miembro_id)`. Un san se sortea una sola vez y cada entrega de una rifa también.
 
 ## Probar sin Docker
 
