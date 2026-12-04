@@ -1917,8 +1917,16 @@ void main() {
 
   testWidgets('Inicio: «Cobrar» nombra a los atrasados como Turnos', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
-    // Otras pruebas pudieron confirmar el pago de Darío: aquí vuelve a estar atrasado.
-    estado.deshacerConfirmacion(Gente.dario);
+    // Otras pruebas pudieron marcar a alguien «No llegó»: la frase sale del mismo conjunto
+    // que «Al día» de Turnos (atrasados y «No llegó»), sea cual sea hoy.
+    final List<CuotaMiembro> atrasados = estado.cuotasOficina
+        .where((CuotaMiembro q) =>
+            q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego)
+        .toList();
+    expect(atrasados, isNotEmpty);
+    final String esperado = atrasados.length == 1
+        ? 'San de la oficina · ${atrasados.first.miembro.corto} está atrasado'
+        : 'San de la oficina · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados';
     await abrir(tester, '/inicio');
     // «Para organizar» muestra 3 tareas; el resto está tras «Ver N más».
     final Finder verMas = find.textContaining(RegExp(r'^Ver \d+ más$'));
@@ -1927,7 +1935,7 @@ void main() {
       await tester.tap(verMas);
       await tester.pumpAndSettle();
     }
-    expect(find.text('San de la oficina · Darío S. está atrasado'), findsOneWidget);
+    expect(find.text(esperado), findsOneWidget);
     expect(find.textContaining('tiene una atrasada'), findsNothing);
     await cerrar(tester);
   });
