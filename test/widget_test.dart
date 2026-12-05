@@ -1129,6 +1129,8 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Google · yokasta.rodriguez@gmail.com'), findsOneWidget);
     expect(find.text('809-•••-0142 · confirmado'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cambiar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cambiar'));
     await tester.pumpAndSettle();
     expect(find.text('Tu número de celular'), findsOneWidget);
