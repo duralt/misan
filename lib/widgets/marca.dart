@@ -167,6 +167,17 @@ class _PintorMarca extends CustomPainter {
       blanco,
     );
     canvas.drawCircle(const Offset(110, 68), 12, blanco);
+    // El borde y el pompón son blancos: sobre una superficie clara (la pantalla de carga) llevan un
+    // contorno fino del color de contorno del tema para que se vean.
+    final Paint linea = Paint()
+      ..color = col.contorno
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 56, 94, 24), const Radius.circular(12)),
+      linea,
+    );
+    canvas.drawCircle(const Offset(110, 68), 12, linea);
     canvas.restore();
   }
 

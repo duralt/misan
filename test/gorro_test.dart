@@ -11,7 +11,7 @@ import 'package:misan/widgets/marca.dart';
 void main() {
   final GlobalKey llave = GlobalKey();
 
-  Widget app(double tam, {bool navidad = true, bool sinAnimar = false}) => MaterialApp(
+  Widget app(double tam, {bool navidad = true, bool sinAnimar = false, Color fondo = Colors.black}) => MaterialApp(
         theme: construirTema(paletaMarca, Brightness.light),
         builder: (BuildContext c, Widget? w) => MediaQuery(
           data: MediaQuery.of(c).copyWith(disableAnimations: sinAnimar),
@@ -22,7 +22,7 @@ void main() {
             child: RepaintBoundary(
               key: llave,
               child: ColoredBox(
-                color: Colors.black,
+                color: fondo,
                 child: SizedBox(
                   width: 400,
                   height: 400,
@@ -72,6 +72,22 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('sobre una superficie clara el pompón blanco lleva contorno (0.16.3)',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(app(150, fondo: Colors.white));
+    final double k = 150 / 192;
+    final double o = (400 - 150) / 2;
+    // El borde del pompón: centro (201.87, 30.99) y radio 12 × 0.96 = 11.52 en la rejilla de 192.
+    int masOscuro = 255;
+    for (final double dx in <double>[-0.6, 0, 0.6]) {
+      final List<int> p = await pixel(tester, o + (201.87 + 11.52 + dx) * k, o + 30.99 * k);
+      final int m = p.reduce((int a, int b) => a < b ? a : b);
+      if (m < masOscuro) masOscuro = m;
+    }
+    expect(masOscuro, lessThan(235), reason: 'sin contorno el borde se pierde en el blanco');
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('sin navidad no hay gorro en esos mismos puntos', (WidgetTester tester) async {
     await tester.pumpWidget(app(150, navidad: false));
