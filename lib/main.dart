@@ -42,10 +42,13 @@ import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
+import 'servidor/modo.dart';
+import 'servidor/servidor.dart';
+import 'servidor/servidor_supabase.dart';
 import 'tema.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -62,6 +65,11 @@ void main() {
   sinTerminar.usarAlmacen(almacen);
   estado.usarAlmacen(almacen);
   sinTerminar.revisar();
+  // Solo en el modo real (compilado con las llaves) se conecta a Supabase.
+  if (modoReal) {
+    await ServidorSupabase.iniciar(misanUrl, misanAnon);
+    servidor = ServidorSupabase();
+  }
   runApp(const MisanApp());
 }
 

@@ -1,0 +1,60 @@
+// La puerta al servidor. Solo `servidor_supabase.dart` conoce la librería de Supabase;
+// el resto de la app (y las pruebas, con `ServidorFalso`) habla con esta clase.
+
+/// Error que se le enseña a la persona tal cual llega (ya viene en español).
+class ErrorDeServidor implements Exception {
+  ErrorDeServidor(this.mensaje, {this.sinRed = false});
+
+  final String mensaje;
+
+  /// Verdadero cuando no hubo conexión con el servidor.
+  final bool sinRed;
+
+  @override
+  String toString() => 'ErrorDeServidor: $mensaje';
+}
+
+/// La sesión abierta: quién es la persona y con qué correo entró.
+class SesionReal {
+  const SesionReal({required this.personaId, required this.correo});
+
+  final String personaId;
+  final String correo;
+}
+
+abstract class Servidor {
+  /// La sesión actual, o null si nadie ha entrado.
+  SesionReal? get sesion;
+
+  /// Avisa cada vez que se abre o se cierra la sesión.
+  Stream<SesionReal?> get cambiosDeSesion;
+
+  /// Manda el código por correo; crea la cuenta si no existe.
+  Future<void> pedirCodigo(String correo);
+
+  /// Entra con el código de 6 cifras que llegó al correo.
+  Future<SesionReal> entrarConCodigo(String correo, String codigo);
+
+  Future<void> salir();
+
+  /// Llama a una función de la base.
+  Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]);
+
+  /// Lee filas de una tabla (la base decide cuáles puede ver la persona).
+  Future<List<Map<String, Object?>>> leer(
+    String tabla, {
+    String columnas = '*',
+    Map<String, Object?> iguales = const <String, Object?>{},
+    String? orden,
+  });
+
+  /// Cambia filas; solo `personas` (columnas con permiso).
+  Future<void> cambiar(
+    String tabla,
+    Map<String, Object?> valores, {
+    required Map<String, Object?> iguales,
+  });
+}
+
+/// El servidor del modo real. Se pone en `main()` solo si `modoReal`.
+late Servidor servidor;

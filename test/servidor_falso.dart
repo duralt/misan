@@ -1,0 +1,106 @@
+import 'dart:async';
+
+import 'package:misan/servidor/servidor.dart';
+
+/// Servidor de mentira para las pruebas: todo en memoria, nunca toca la red.
+class ServidorFalso implements Servidor {
+  ServidorFalso({this.codigoBueno = '123456', this.sesionInicial}) : _sesion = sesionInicial;
+
+  /// El código que este servidor acepta.
+  String codigoBueno;
+  final SesionReal? sesionInicial;
+
+  /// Cada llamada queda aquí, por ejemplo «pedirCodigo:ana@ejemplo.com».
+  final List<String> llamadas = <String>[];
+
+  /// Filas por tabla (personas, sanes...). Las pruebas las llenan a mano.
+  final Map<String, List<Map<String, Object?>>> tablas = <String, List<Map<String, Object?>>>{
+    'personas': <Map<String, Object?>>[],
+    'sanes': <Map<String, Object?>>[],
+  };
+
+  /// Lo que devuelve cada función por nombre.
+  final Map<String, Object?> respuestasRpc = <String, Object?>{};
+
+  final StreamController<SesionReal?> _cambios = StreamController<SesionReal?>.broadcast();
+  SesionReal? _sesion;
+  ErrorDeServidor? _error;
+
+  /// La próxima llamada que llegue al servidor falla con [error] (una sola vez).
+  void fallarCon(ErrorDeServidor error) => _error = error;
+
+  void _revisar() {
+    final ErrorDeServidor? e = _error;
+    if (e != null) {
+      _error = null;
+      throw e;
+    }
+  }
+
+  @override
+  SesionReal? get sesion => _sesion;
+
+  @override
+  Stream<SesionReal?> get cambiosDeSesion => _cambios.stream;
+
+  @override
+  Future<void> pedirCodigo(String correo) async {
+    llamadas.add('pedirCodigo:$correo');
+    _revisar();
+  }
+
+  @override
+  Future<SesionReal> entrarConCodigo(String correo, String codigo) async {
+    llamadas.add('entrarConCodigo:$correo:$codigo');
+    _revisar();
+    if (codigo != codigoBueno) throw ErrorDeServidor('Código incorrecto o vencido.');
+    final SesionReal s = SesionReal(personaId: 'persona-${correo.hashCode.abs()}', correo: correo);
+    _sesion = s;
+    _cambios.add(s);
+    return s;
+  }
+
+  @override
+  Future<void> salir() async {
+    llamadas.add('salir');
+    _revisar();
+    _sesion = null;
+    _cambios.add(null);
+  }
+
+  @override
+  Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]) async {
+    llamadas.add('rpc:$funcion');
+    _revisar();
+    return respuestasRpc[funcion];
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> leer(
+    String tabla, {
+    String columnas = '*',
+    Map<String, Object?> iguales = const <String, Object?>{},
+    String? orden,
+  }) async {
+    llamadas.add('leer:$tabla');
+    _revisar();
+    final List<Map<String, Object?>> filas = (tablas[tabla] ?? <Map<String, Object?>>[])
+        .where((Map<String, Object?> f) => iguales.entries.every((MapEntry<String, Object?> e) => f[e.key] == e.value))
+        .map((Map<String, Object?> f) => Map<String, Object?>.from(f))
+        .toList();
+    return filas;
+  }
+
+  @override
+  Future<void> cambiar(
+    String tabla,
+    Map<String, Object?> valores, {
+    required Map<String, Object?> iguales,
+  }) async {
+    llamadas.add('cambiar:$tabla');
+    _revisar();
+    for (final Map<String, Object?> f in tablas[tabla] ?? <Map<String, Object?>>[]) {
+      if (iguales.entries.every((MapEntry<String, Object?> e) => f[e.key] == e.value)) f.addAll(valores);
+    }
+  }
+}
