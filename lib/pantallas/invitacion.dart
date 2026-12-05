@@ -39,7 +39,9 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
     return m < 1 ? 1 : m;
   }
 
-  int get _numerosOk => _apartados ? _san.apartados : _numeros.clamp(1, _maximo);
+  int get _numerosOk => _apartados
+      ? _san.apartados
+      : ajustarCantidad(_numeros.clamp(1, _maximo).toInt(), _san.escala);
 
   String get _etiquetaNumeros => cantidadTexto(_numerosOk, _san.escala);
 
@@ -366,7 +368,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
   /// Lo que queda, sin lo apartado por pedidos que quien organiza todavía no aceptó.
   int get _quedan => _san.quedan - _eleccion.apartadosPorPedidos;
 
-  int get _n => _numeros.clamp(1, _maximo);
+  int get _n => ajustarCantidad(_numeros.clamp(1, _maximo).toInt(), _san.escala);
 
   /// Las fechas abiertas, en orden, con lo que cabe en cada una.
   List<MapEntry<int, int>> get _abiertas {

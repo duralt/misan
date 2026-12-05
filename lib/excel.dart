@@ -453,8 +453,9 @@ String? problemaDeFila(FilaImportada f, int valor,
     {required bool hayFechas, int? multiploTotal = 1}) {
   if (f.nombre.trim().isEmpty) return 'Falta el nombre';
   if (f.telefono.trim().isNotEmpty && f.telefonoOk == null) return 'Revisa este teléfono';
-  if (f.fraccion) return 'Lo mínimo es medio número.';
   final int? n = f.unidades;
+  // Medio o enteros: ½, 1, 2, 3… (1.5 y 2.5 no se aceptan, ni 0.25).
+  if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
   if (n == null || n <= 0) return 'Falta la cantidad de números';
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal ~/ 2) {
     return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${rd(n * valor * multiploTotal ~/ 2)}';

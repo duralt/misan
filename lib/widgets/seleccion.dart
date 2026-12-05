@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../datos.dart' show cantidadCorta;
+import '../datos.dart' show anteriorCantidad, cantidadCorta, siguienteCantidad;
 
 import 'grupo.dart';
 import 'iconos.dart';
@@ -17,7 +17,7 @@ class PasoContador extends StatelessWidget {
     this.escala = 1,
   });
 
-  /// Con 2, el contador va de medio en medio y muestra «½», «1½».
+  /// Con 2, el contador va ½ → 1 → 2 → 3… (nunca 1½) y muestra «½», «1», «2».
   final int escala;
   final int valor;
   final int minimo;
@@ -32,7 +32,9 @@ class PasoContador extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.remove_rounded),
           tooltip: escala == 2 ? 'Quitar medio número' : 'Menos',
-          onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
+          onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
+              ? () => alCambiar(anteriorCantidad(valor, escala))
+              : null,
         ),
         SizedBox(
           width: escala == 2 ? 40 : 32,
@@ -45,7 +47,9 @@ class PasoContador extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.add_rounded),
           tooltip: escala == 2 ? 'Agregar medio número' : 'Más',
-          onPressed: valor < maximo ? () => alCambiar(valor + 1) : null,
+          onPressed: siguienteCantidad(valor, escala) <= maximo
+              ? () => alCambiar(siguienteCantidad(valor, escala))
+              : null,
         ),
       ],
     );

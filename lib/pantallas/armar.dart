@@ -821,7 +821,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   Widget _ayuda(ThemeData t, int i) {
     final int faltan = _a.faltanEn(i);
     final int tope = _a.tope < faltan ? _a.tope : faltan;
-    final List<List<(int, int)>> formas = sugerenciasCupo(faltan, tope);
+    final List<List<(int, int)>> formas = sugerenciasCupo(faltan, tope, _a.escala);
     return SeparadorGrupo(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1122,7 +1122,7 @@ class _Pasos extends StatelessWidget {
     this.escala = 1,
   });
 
-  /// Con 2, el contador sube y baja de medio en medio y muestra «½», «1½».
+  /// Con 2, el contador va ½ → 1 → 2 → 3… (nunca 1½) y muestra «½», «1», «2».
   final int escala;
   final int valor;
   final int minimo;
@@ -1140,7 +1140,9 @@ class _Pasos extends StatelessWidget {
           icon: const Icon(Icons.remove_rounded),
           tooltip: quitar,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
+          onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
+              ? () => alCambiar(anteriorCantidad(valor, escala))
+              : null,
         ),
         SizedBox(
           width: escala == 2 ? 40 : 28,
@@ -1154,7 +1156,9 @@ class _Pasos extends StatelessWidget {
           icon: const Icon(Icons.add_rounded),
           tooltip: agregar,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: valor < maximo ? () => alCambiar(valor + 1) : null,
+          onPressed: siguienteCantidad(valor, escala) <= maximo
+              ? () => alCambiar(siguienteCantidad(valor, escala))
+              : null,
         ),
       ],
     );

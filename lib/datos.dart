@@ -812,6 +812,12 @@ class San {
       _participaciones ??
       <Participacion>[for (final Turno t in turnos) Participacion(t.miembro, 1)];
 
+  /// Quienes llevan una cantidad que no es medio ni entera (1½…): se marcan para corregir.
+  List<Miembro> get personasConCantidadMala => <Miembro>[
+        for (final Participacion p in participaciones)
+          if (!cantidadValida(p.numeros, escala)) p.miembro,
+      ];
+
   /// Suma de los números de todos.
   int get totalNumeros => participaciones.fold(0, (int a, Participacion p) => a + p.numeros);
 
@@ -1812,7 +1818,7 @@ final San contabilidad = San(
 
 /// Formas de completar lo que queda del cupo: cada una es una lista de grupos
 /// (personas, números cada una), de mayor a menor. Hasta 3, sin repetir.
-List<List<(int, int)>> sugerenciasCupo(int quedan, int tope) {
+List<List<(int, int)>> sugerenciasCupo(int quedan, int tope, [int escala = 1]) {
   if (quedan <= 0 || tope <= 0) return <List<(int, int)>>[];
   final List<List<(int, int)>> candidatas = <List<(int, int)>>[];
   final int tamano = quedan < tope ? quedan : tope;
@@ -1838,6 +1844,8 @@ List<List<(int, int)>> sugerenciasCupo(int quedan, int tope) {
   final List<List<(int, int)>> unicas = <List<(int, int)>>[];
   final Set<String> vistas = <String>{};
   for (final List<(int, int)> c in candidatas) {
+    // Con medios, nadie lleva 1½ ni 2½: cada grupo es de medio número o de enteros.
+    if (c.any(((int, int) g) => !cantidadValida(g.$2, escala))) continue;
     if (vistas.add(textoSugerencia(c))) unicas.add(c);
     if (unicas.length == 3) break;
   }
@@ -1892,6 +1900,36 @@ String cantidadTexto(int unidades, [int escala = 1]) {
   if (medio && e == 0) return 'medio número';
   if (!medio && e == 1) return '1 número';
   return '${cantidadSola(unidades, escala)} números';
+}
+
+/// Lo que dice el aviso cuando una cantidad no es medio ni entera.
+const String textoMediosOEnteros = 'Los números van de medio o enteros: ½, 1, 2, 3…';
+
+/// Una persona lleva medio número o números enteros (½, 1, 2, 3…), nunca 1½ ni 2½. Con
+/// [escala] 2 (todo en mitades) eso es 1 unidad, o un número par de unidades.
+bool cantidadValida(int unidades, [int escala = 1]) =>
+    unidades >= 0 && (escala != 2 || unidades <= 1 || unidades.isEven);
+
+/// Si [unidades] no es válida (1½, 2½…), la cantidad válida de abajo; si lo es, la misma.
+int ajustarCantidad(int unidades, [int escala = 1]) =>
+    cantidadValida(unidades, escala) ? unidades : unidades - 1;
+
+/// El siguiente paso de un control de cantidad: ½ → 1 → 2 → 3… (con escala 2, de 1 a 2 y
+/// luego de 2 en 2 mitades). Con escala 1, de 1 en 1.
+int siguienteCantidad(int unidades, [int escala = 1]) {
+  if (escala != 2) return unidades + 1;
+  if (unidades <= 0) return 1;
+  if (unidades == 1) return 2;
+  return ajustarCantidad(unidades, 2) + 2;
+}
+
+/// El paso de abajo: 3 → 2 → 1 → ½ (con escala 2, de 2 en 2 mitades, de 2 a 1).
+int anteriorCantidad(int unidades, [int escala = 1]) {
+  if (escala != 2) return unidades - 1;
+  if (unidades <= 1) return 0;
+  if (unidades == 2) return 1;
+  // 3 (1½, que no vale) baja a 2; de 4 en adelante, de 2 en 2.
+  return unidades.isOdd ? unidades - 1 : unidades - 2;
 }
 
 /// Para lector de pantalla: «medio», «uno y medio», «dos», «2 y medio».
@@ -2489,6 +2527,12 @@ class Armado {
           if (p.fecha == null) p,
       ];
 
+  /// Quienes llevan una cantidad que no es medio ni entera (por ejemplo 1½): hay que corregirlos.
+  List<PersonaArmada> get personasConCantidadMala => <PersonaArmada>[
+        for (final PersonaArmada p in personas)
+          if (!cantidadValida(numerosDe(p.id), escala)) p,
+      ];
+
   /// Cuántas personas están sin fecha (una persona cuenta una vez).
   int get personasSinFecha => sinFecha.map((Puesto p) => p.personaId).toSet().length;
 
@@ -2498,6 +2542,7 @@ class Armado {
   /// Nada sin dueño, nadie sin fecha y todas las fechas completas.
   bool get cuadra =>
       sinDueno == 0 &&
+      personasConCantidadMala.isEmpty &&
       porAceptar.isEmpty &&
       sinFecha.isEmpty &&
       fechasCompletas == fechas.length &&
@@ -2513,6 +2558,9 @@ class Armado {
   /// por repartir, personas sin fecha, la primera fecha incompleta y teléfonos.
   List<String> get razones {
     final List<String> r = <String>[];
+    for (final PersonaArmada m in personasConCantidadMala) {
+      r.add('${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)}. $textoMediosOEnteros');
+    }
     final int? pasada = fechaPasada;
     if (pasada != null) {
       final int sobra = ocupadosEn(pasada) - porFecha;
