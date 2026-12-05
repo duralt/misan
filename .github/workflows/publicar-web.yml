@@ -89,22 +89,28 @@ jobs:
         env:
           MISAN_URL: https://zvmtwchkghmzlstgussj.supabase.co
         run: |
-          set -eo pipefail
-          mv build/web "$RUNNER_TEMP/sitio"
-          if ! flutter build web --release --base-href /misan/beta/ --no-web-resources-cdn \
-               --dart-define=MISAN_URL="$MISAN_URL" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/anon")" 2>&1 | tee build_beta.log; then
-            grep -E "Error|error:|\.dart:[0-9]+" build_beta.log | head -40 | while IFS= read -r l; do echo "::error::BETA: $l"; done
-            exit 1
+          # Si la beta falla, la maqueta se publica igual: se compila en otra carpeta y solo se copia si salió bien.
+          set -o pipefail
+          beta() {
+            flutter build web --release --base-href /misan/beta/ --no-web-resources-cdn --output build/beta \
+              --dart-define=MISAN_URL="$MISAN_URL" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/anon")" 2>&1 | tee build_beta.log || return 1
+            test -f build/beta/canvaskit/canvaskit.wasm || return 1
+            bash .github/scripts/fijar_cache.sh build/beta || return 1
+            # La beta lleva la dirección del proyecto; la maqueta no. Primero se comprueba que los dos archivos existen.
+            jb=$(ls build/beta/main.*.dart.js 2>/dev/null | head -1); jm=$(ls build/web/main.*.dart.js 2>/dev/null | head -1)
+            [ -n "$jb" ] && [ -n "$jm" ] || { echo "::error::BETA: falta main.*.dart.js"; return 1; }
+            grep -q "zvmtwchkghmzlstgussj" "$jb" || { echo "::error::BETA: no lleva la dirección de Supabase"; return 1; }
+            if grep -q "zvmtwchkghmzlstgussj" "$jm"; then echo "::error::BETA: la maqueta lleva la dirección de Supabase"; return 1; fi
+            rm -rf build/web/beta && mv build/beta build/web/beta
+          }
+          if beta; then
+            echo "::notice::BETA compilada en /misan/beta/"
+          else
+            grep -E "Error|error:|\.dart:[0-9]+" build_beta.log 2>/dev/null | head -20 | while IFS= read -r l; do echo "::warning::BETA: $l"; done
+            rm -rf build/beta build/web/beta
+            echo "::warning::BETA NO PUBLICADA: falló la compilación conectada; se publica solo la maqueta."
           fi
-          test -f build/web/canvaskit/canvaskit.wasm
-          bash .github/scripts/fijar_cache.sh build/web
-          # La beta lleva la dirección del proyecto; la maqueta no.
-          grep -qs "zvmtwchkghmzlstgussj" build/web/main.*.dart.js || { echo "::error::la beta no lleva la dirección de Supabase"; exit 1; }
-          if grep -qs "zvmtwchkghmzlstgussj" "$RUNNER_TEMP"/sitio/main.*.dart.js; then echo "::error::la maqueta lleva la dirección de Supabase"; exit 1; fi
-          mv build/web "$RUNNER_TEMP/sitio/beta"
-          mv "$RUNNER_TEMP/sitio" build/web
           rm -f "$RUNNER_TEMP/anon"
-          echo "::notice::BETA compilada en /misan/beta/"
       - name: Avisar si no hubo beta
         if: steps.llave.outcome != 'success'
         run: echo "::warning::No se pudo leer la clave pública; se publica solo la maqueta."
