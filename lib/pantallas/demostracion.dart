@@ -99,8 +99,8 @@ class PantallaDemostracion extends StatelessWidget {
                         if (estado.salidaPagada(s.id, comoQuienPaga: true)) hecho = true;
                       }
                       for (final DivisionDeNumero d in estado.divisiones) {
-                        estado.adjuntarComprobanteDivision(d.id);
-                        if (estado.divisionPagada(d.id)) hecho = true;
+                        estado.adjuntarComprobanteDivision(d.id, comoQuienPaga: true);
+                        if (estado.divisionPagada(d.id, comoQuienPaga: true)) hecho = true;
                       }
                       avisar(context, hecho ? 'La persona nueva ya pagó.' : 'No hay nada esperando un pago.');
                     },

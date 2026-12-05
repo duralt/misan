@@ -2551,6 +2551,85 @@ class DivisionDeNumero {
   }
 }
 
+Map<String, Object?> _contextoAJson(ContextoDivision c) => <String, Object?>{
+      'clave': c.clave,
+      'sanId': c.sanId,
+      'sanNombre': c.sanNombre,
+      'mitades': c.mitades,
+      'cuota': c.cuotaNumero,
+      'cobro': c.cobroNumero,
+      'fecha': c.fecha,
+      'empezo': c.empezo,
+      'organiza': miembroAJson(c.organiza),
+      'enlace': c.enlace,
+      'de': miembroAJson(c.de),
+      'ganancia': c.gananciaPct,
+      'medios': c.medios,
+    };
+
+ContextoDivision _contextoDeJson(Map<String, Object?> j) {
+  Map<String, Object?> m(Object? o) => Map<String, Object?>.from(o! as Map<Object?, Object?>);
+  return ContextoDivision(
+    clave: j['clave']! as String,
+    sanId: j['sanId'] as String?,
+    sanNombre: j['sanNombre']! as String,
+    mitades: j['mitades']! as int,
+    cuotaNumero: j['cuota']! as int,
+    cobroNumero: j['cobro']! as int,
+    fecha: j['fecha'] as String?,
+    empezo: j['empezo'] == true,
+    organiza: miembroDeJson(m(j['organiza'])),
+    enlace: j['enlace']! as String,
+    de: miembroDeJson(m(j['de'])),
+    gananciaPct: (j['ganancia'] as int?) ?? 0,
+    medios: j['medios'] != false,
+  );
+}
+
+/// Una división para guardarla. Su pago no va aquí: vive en el libro.
+Map<String, Object?> divisionAJson(DivisionDeNumero d) => <String, Object?>{
+      'id': d.id,
+      'contexto': _contextoAJson(d.contexto),
+      'nombre': d.nombre,
+      'celular': d.celular,
+      'pasa': d.mitadesPasa,
+      'otraAcepto': d.otraAcepto,
+      'orgAcepto': d.orgAcepto,
+      'orgRechazo': d.orgRechazo,
+      'otraRechazo': d.otraRechazo,
+      'cancelada': d.cancelada,
+      'sinAplicar': d.sinAplicar,
+      'paraTi': d.paraTi,
+      'monto': d.pagoMonto,
+      'cuotas': d.pagoCuotas,
+      'adjunto': d.pagoComprobante,
+      'desde': d.desdeEntrega,
+      'pago': d.pagoEstado.name,
+    };
+
+DivisionDeNumero divisionDeJson(Map<String, Object?> j) => DivisionDeNumero(
+      id: j['id']! as String,
+      contexto: _contextoDeJson(Map<String, Object?>.from(j['contexto']! as Map<Object?, Object?>)),
+      nombre: j['nombre']! as String,
+      celular: j['celular']! as String,
+      mitadesPasa: j['pasa']! as int,
+      otraAcepto: j['otraAcepto'] == true,
+      orgAcepto: j['orgAcepto'] == true,
+      orgRechazo: j['orgRechazo'] == true,
+      otraRechazo: j['otraRechazo'] == true,
+      cancelada: j['cancelada'] == true,
+      sinAplicar: j['sinAplicar'] == true,
+      paraTi: j['paraTi'] == true,
+      pagoMonto: (j['monto'] as int?) ?? 0,
+      pagoCuotas: (j['cuotas'] as int?) ?? 0,
+      pagoComprobante: j['adjunto'] == true,
+      desdeEntrega: (j['desde'] as int?) ?? 0,
+      pagoEstado: EstadoPagoDivision.values
+              .where((EstadoPagoDivision e) => e.name == j['pago'])
+              .firstOrNull ??
+          EstadoPagoDivision.ninguno,
+    );
+
 /// El contexto de dividir lo de [san] (por números o que se rifa) para [de], o nulo si no es
 /// de esos sanes o [de] no lleva números. En un san «igual» no hay división.
 ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
@@ -4864,8 +4943,32 @@ class EstadoApp extends ChangeNotifier {
     final String? texto = _almacen.leer(claveLibro);
     if (texto == null) {
       _migrarGuardadosViejos();
-      return;
+    } else {
+      _leerLibroGuardado(texto);
     }
+    _pasarPagosDeSalidasViejas();
+  }
+
+  /// Una salida guardada antes de 0.16.4 con el pago enviado: el pago pasa al libro.
+  void _pasarPagosDeSalidasViejas() {
+    bool algo = false;
+    for (int i = 0; i < _salidas.length; i++) {
+      final SalidaDeSan s = _salidas[i];
+      if (s.tomador == null) continue;
+      final String clave = RegistroPago.claveDeTramite(s.sanId, s.id);
+      if (s.estado == EstadoSalida.pagoEnviado) {
+        if (_libro[clave] == null) _anotarPagoSalida(s, EstadoMovimiento.enviado, comprobante: s.comprobante);
+        _salidas[i] = s.copia(estado: EstadoSalida.aceptada);
+        algo = true;
+      } else if (s.estado == EstadoSalida.completada && _libro[clave] == null) {
+        _anotarPagoSalida(s, EstadoMovimiento.confirmado, comprobante: s.comprobante);
+        algo = true;
+      }
+    }
+    if (algo) _guardarSalidas();
+  }
+
+  void _leerLibroGuardado(String texto) {
     try {
       final Object? crudo = jsonDecode(texto);
       if (crudo is! Map || crudo['v'] != 2) return;
@@ -5031,6 +5134,7 @@ class EstadoApp extends ChangeNotifier {
   void usarAlmacen(AlmacenLocal almacen) {
     _almacen = almacen;
     _leerSorteos();
+    _leerDivisiones();
     _leerSalidas();
     _leerRifas();
     _leerLibro();
@@ -5846,10 +5950,81 @@ class EstadoApp extends ChangeNotifier {
   final List<DivisionDeNumero> _divisiones = <DivisionDeNumero>[];
   int _seqDivision = 0;
 
-  List<DivisionDeNumero> get divisiones => List<DivisionDeNumero>.unmodifiable(_divisiones);
+  /// Las divisiones como están: lo de cada solicitud, con el pago tal como está en el libro.
+  List<DivisionDeNumero> get divisiones => List<DivisionDeNumero>.unmodifiable(_vistasDivisiones);
+
+  List<DivisionDeNumero> get _vistasDivisiones =>
+      <DivisionDeNumero>[for (final DivisionDeNumero d in _divisiones) _divisionConPago(d)];
+
+  /// [d] con su pago leído del libro (el pago de una división vive solo ahí). Sin renglón en el
+  /// libro, el pago está por hacer (o no hace falta) y el comprobante es solo el que se adjuntó.
+  DivisionDeNumero _divisionConPago(DivisionDeNumero d) {
+    final RegistroPago? p = _libro[RegistroPago.claveDeTramite(d.contexto.clave, d.id)];
+    if (p == null) return d;
+    if (p.estado == EstadoMovimiento.confirmado) {
+      return d.copia(
+          pagoEstado: EstadoPagoDivision.confirmado,
+          pagoComprobante: p.comprobante,
+          cuandoConfirmo: p.cuando);
+    }
+    if (p.estado == EstadoMovimiento.enviado) {
+      return d.copia(pagoEstado: EstadoPagoDivision.enviado, pagoComprobante: p.comprobante);
+    }
+    return d;
+  }
+
+  /// Escribe en el libro el pago de la persona nueva a quien divide.
+  void _anotarPagoDivision(DivisionDeNumero d, EstadoMovimiento e, {required bool comprobante}) {
+    final Miembro nueva = miembroDeDivision(d);
+    final RegistroPago r = RegistroPago(
+      sanId: d.contexto.clave,
+      entrega: -1,
+      de: nueva.clave,
+      para: d.contexto.de.clave,
+      estado: e,
+      cuando: _soloDia(sinTerminar.hoy),
+      comprobante: comprobante,
+      tramite: d.id,
+      monto: d.pagoMonto,
+    );
+    _libro[r.clave] = r;
+    _conocer(nueva);
+    _conocer(d.contexto.de);
+    _guardarLibro();
+  }
+
+  static const String claveDivisiones = 'misan.divisiones.v1';
+
+  void _guardarDivisiones() {
+    _almacen.guardar(
+      claveDivisiones,
+      jsonEncode(<String, Object?>{
+        'v': 1,
+        'divisiones': <Object?>[for (final DivisionDeNumero d in _divisiones) divisionAJson(d)],
+      }),
+    );
+  }
+
+  void _leerDivisiones() {
+    _divisiones.clear();
+    _miembrosDeDivision.clear();
+    final String? texto = _almacen.leer(claveDivisiones);
+    if (texto == null) return;
+    try {
+      final Object? crudo = jsonDecode(texto);
+      if (crudo is! Map || crudo['v'] != 1 || crudo['divisiones'] is! List) return;
+      for (final Object? o in crudo['divisiones']! as List<Object?>) {
+        _divisiones.add(divisionDeJson(Map<String, Object?>.from(o! as Map<Object?, Object?>)));
+      }
+      _seqDivision = _divisiones.length;
+    } catch (_) {
+      // Guardado dañado: se empieza sin divisiones.
+      _divisiones.clear();
+    }
+  }
 
   DivisionDeNumero? divisionPorId(String id) {
-    for (final DivisionDeNumero d in _divisiones) {
+    for (final DivisionDeNumero d in _vistasDivisiones) {
       if (d.id == id) return d;
     }
     return null;
@@ -5857,7 +6032,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// La división abierta de Yokasta en ese san (una a la vez), o nula.
   DivisionDeNumero? divisionActiva(String clave) {
-    for (final DivisionDeNumero d in _divisiones) {
+    for (final DivisionDeNumero d in _vistasDivisiones) {
       if (d.contexto.clave == clave && d.contexto.de == Gente.yokasta && d.abierta) return d;
     }
     return null;
@@ -5866,7 +6041,7 @@ class EstadoApp extends ChangeNotifier {
   /// Lo que Yokasta ya pasó (en mitades) por divisiones aceptadas en ese san.
   int mitadesCedidas(String clave) {
     int n = 0;
-    for (final DivisionDeNumero d in _divisiones) {
+    for (final DivisionDeNumero d in _vistasDivisiones) {
       if (d.contexto.clave == clave &&
           d.contexto.de == Gente.yokasta &&
           d.fase == EstadoDivision.aceptada) {
@@ -5879,7 +6054,7 @@ class EstadoApp extends ChangeNotifier {
   /// Las divisiones que esperan a quien organiza uno de los sanes de Yokasta: solo si
   /// puede organizarlo, y nunca las suyas.
   List<DivisionDeNumero> get divisionesPorOrganizar => <DivisionDeNumero>[
-        for (final DivisionDeNumero d in _divisiones)
+        for (final DivisionDeNumero d in _vistasDivisiones)
           if (d.abierta && !d.orgAcepto && _laOrganizaYokasta(d)) d,
       ];
 
@@ -5892,19 +6067,19 @@ class EstadoApp extends ChangeNotifier {
 
   /// Las divisiones ya aceptadas por las dos partes en ese san, en el orden en que se aceptaron.
   List<DivisionDeNumero> divisionesAceptadas(String clave) => <DivisionDeNumero>[
-        for (final DivisionDeNumero d in _divisiones)
+        for (final DivisionDeNumero d in _vistasDivisiones)
           if (d.contexto.clave == clave && d.fase == EstadoDivision.aceptada) d,
       ];
 
   final Map<String, Miembro> _miembrosDeDivision = <String, Miembro>{};
 
   /// La persona nueva que entra al san por [d]: siempre la misma para esa división.
-  Miembro miembroDeDivision(DivisionDeNumero d) =>
-      _miembrosDeDivision.putIfAbsent(d.id, () => miembroImportado(d.nombre, d.celular));
+  Miembro miembroDeDivision(DivisionDeNumero d) => _miembrosDeDivision.putIfAbsent(
+      d.id, () => miembroImportado(d.nombre, d.celular, id: '${d.contexto.clave}-${d.id}-persona'));
 
   /// La invitación a llevar parte de un número que te hicieron a ti (la de Avisos), o nula.
   DivisionDeNumero? get invitacionParaTi {
-    for (final DivisionDeNumero d in _divisiones) {
+    for (final DivisionDeNumero d in _vistasDivisiones) {
       if (d.paraTi && d.abierta && !d.otraAcepto) return d;
     }
     return null;
@@ -5912,7 +6087,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// La última invitación que te hicieron a ti, aunque ya la hayas respondido.
   DivisionDeNumero? get ultimaInvitacionParaTi {
-    for (final DivisionDeNumero d in _divisiones.reversed) {
+    for (final DivisionDeNumero d in _vistasDivisiones.reversed) {
       if (d.paraTi) return d;
     }
     return null;
@@ -5929,7 +6104,7 @@ class EstadoApp extends ChangeNotifier {
       for (final Participacion p in san.participaciones) {
         final ContextoDivision? c = contextoDeSan(san, de: p.miembro);
         if (p.miembro == Gente.yokasta || c == null || !c.puedeDividir) continue;
-        if (_divisiones.any((DivisionDeNumero d) =>
+        if (_vistasDivisiones.any((DivisionDeNumero d) =>
             d.abierta && d.contexto.clave == c.clave && d.contexto.de == p.miembro)) {
           continue;
         }
@@ -6017,14 +6192,28 @@ class EstadoApp extends ChangeNotifier {
       mitadesPasa: mitadesPasa,
     );
     _divisiones.add(d);
+    _guardarDivisiones();
     notifyListeners();
     return d;
   }
 
+  /// Cambia lo guardado de una división (su pago se escribe en el libro, no aquí). [cambio]
+  /// recibe la división como está, con su pago.
   void _cambiarDivision(String id, DivisionDeNumero Function(DivisionDeNumero) cambio) {
     final int i = _divisiones.indexWhere((DivisionDeNumero d) => d.id == id);
     if (i < 0) return;
-    _divisiones[i] = cambio(_divisiones[i]);
+    final DivisionDeNumero antes = _divisiones[i];
+    final DivisionDeNumero vista = _divisionConPago(antes);
+    final DivisionDeNumero nueva = cambio(vista);
+    // Lo que viene del libro no se copia a la división: se queda lo que ella tenía.
+    _divisiones[i] = identical(vista, antes)
+        ? nueva
+        : nueva.copia(
+            pagoEstado: nueva.pagoEstado == vista.pagoEstado ? antes.pagoEstado : nueva.pagoEstado,
+            pagoComprobante:
+                nueva.pagoComprobante == vista.pagoComprobante ? antes.pagoComprobante : nueva.pagoComprobante,
+          );
+    _guardarDivisiones();
     notifyListeners();
   }
 
@@ -6093,10 +6282,14 @@ class EstadoApp extends ChangeNotifier {
         pagoMonto: c.pagado * d.mitadesPasa ~/ d.contexto.mitades,
         pagoCuotas: c.cuotas,
         desdeEntrega: cierreDeSalida(san, d.contexto.de, sinTerminar.hoy).desde,
-        pagoEstado: c.pagado == 0 ? EstadoPagoDivision.confirmado : EstadoPagoDivision.esperando,
-        cuandoConfirmo: c.pagado == 0 ? _soloDia(sinTerminar.hoy) : null,
+        pagoEstado: EstadoPagoDivision.esperando,
       ),
     );
+    // Si quien divide no ha pagado nada, no hay nada que devolver: queda confirmado en el libro.
+    if (c.pagado == 0) {
+      _anotarPagoDivision(divisionPorId(d.id)!, EstadoMovimiento.confirmado, comprobante: false);
+      notifyListeners();
+    }
     return true;
   }
 
@@ -6114,34 +6307,43 @@ class EstadoApp extends ChangeNotifier {
     return san != null && cuentaDeSalida(san, d.contexto.de).yaCobro;
   }
 
-  /// La persona nueva adjunta el comprobante de su pago.
-  bool adjuntarComprobanteDivision(String id) {
+  /// La persona nueva adjunta el comprobante de su pago. Solo lo hace quien paga: tú, si la
+  /// invitación es para ti; [comoQuienPaga] es para la demostración, que hace de la otra persona.
+  bool adjuntarComprobanteDivision(String id, {bool comoQuienPaga = false}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.esperando) return false;
+    if (!d.paraTi && !comoQuienPaga) return false;
     _cambiarDivision(id, (DivisionDeNumero x) => x.copia(pagoComprobante: true));
     return true;
   }
 
-  /// La persona nueva avisa que ya pagó. Sin comprobante no se puede marcar pagado.
-  bool divisionPagada(String id) {
+  /// La persona nueva avisa que ya pagó: queda en el libro como enviado. Sin comprobante no se
+  /// puede marcar pagado, y solo lo marca quien paga (véase [adjuntarComprobanteDivision]).
+  bool divisionPagada(String id, {bool comoQuienPaga = false}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.esperando || !d.pagoComprobante) return false;
-    _cambiarDivision(id, (DivisionDeNumero x) => x.copia(pagoEstado: EstadoPagoDivision.enviado));
+    if (!d.paraTi && !comoQuienPaga) return false;
+    _anotarPagoDivision(d, EstadoMovimiento.enviado, comprobante: true);
+    notifyListeners();
     return true;
   }
 
-  /// Quien divide confirma que le llegó (o no). Al confirmarse, la división vale desde la primera
-  /// fecha del san posterior a hoy; si en medio cambió lo ya pagado, el monto se recalcula y la
-  /// persona nueva tiene que pagar el nuevo (no se confirma). [comoQuienDivide] es para la demostración.
+  /// Quien divide confirma que le llegó (o no): queda en el libro. Al confirmarse, la división
+  /// vale desde la primera fecha del san posterior a hoy; si en medio cambió lo ya pagado, el
+  /// monto se recalcula y la persona nueva tiene que pagar el nuevo (no se confirma).
+  /// [comoQuienDivide] es para la demostración.
   bool confirmarPagoDivision(String id, {required bool llego, bool comoQuienDivide = false}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.enviado) return false;
     if (d.contexto.de != Gente.yokasta && !comoQuienDivide) return false;
     final San? san = sanPorId(d.contexto.clave);
+    final String clave = RegistroPago.claveDeTramite(d.contexto.clave, d.id);
     if (llego && san != null) {
       final ({int desde, int monto, int cuotas}) c = cierreDeSalida(san, d.contexto.de, sinTerminar.hoy);
       final int monto = c.monto * d.mitadesPasa ~/ d.contexto.mitades;
       if (monto != d.pagoMonto) {
+        _libro.remove(clave);
+        _guardarLibro();
         _cambiarDivision(
           id,
           (DivisionDeNumero x) => x.copia(
@@ -6153,30 +6355,26 @@ class EstadoApp extends ChangeNotifier {
         );
         return false;
       }
-      _cambiarDivision(
-        id,
-        (DivisionDeNumero x) => x.copia(
-          pagoEstado: EstadoPagoDivision.confirmado,
-          desdeEntrega: c.desde,
-          cuandoConfirmo: _soloDia(sinTerminar.hoy),
-        ),
-      );
+      _anotarPagoDivision(d, EstadoMovimiento.confirmado,
+          comprobante: _libro[clave]?.comprobante ?? d.pagoComprobante);
+      _cambiarDivision(id, (DivisionDeNumero x) => x.copia(desdeEntrega: c.desde));
       return true;
     }
+    _anotarPagoDivision(d, llego ? EstadoMovimiento.confirmado : EstadoMovimiento.noLlego,
+        comprobante: _libro[clave]?.comprobante ?? d.pagoComprobante);
+    // Si no llegó, hay que mandar otro comprobante.
     _cambiarDivision(
-      id,
-      (DivisionDeNumero x) => x.copia(
-        pagoEstado: llego ? EstadoPagoDivision.confirmado : EstadoPagoDivision.esperando,
-        cuandoConfirmo: llego ? _soloDia(sinTerminar.hoy) : null,
-        pagoComprobante: llego ? x.pagoComprobante : false,
-      ),
-    );
+        id,
+        (DivisionDeNumero x) => llego
+            ? x
+            : x.copia(pagoEstado: EstadoPagoDivision.esperando, pagoComprobante: false));
     return llego;
   }
 
   void limpiarDivisiones() {
     _divisiones.clear();
     _miembrosDeDivision.clear();
+    _libro.removeWhere((String k, RegistroPago x) => x.tramite.startsWith('division'));
     _seqDivision = 0;
   }
 
@@ -6187,10 +6385,46 @@ class EstadoApp extends ChangeNotifier {
 
   static const String claveSalidas = 'misan.salidas.v1';
 
-  List<SalidaDeSan> get salidas => List<SalidaDeSan>.unmodifiable(_salidas);
+  /// Las salidas como están: lo de cada solicitud, con el pago tal como está en el libro.
+  List<SalidaDeSan> get salidas => List<SalidaDeSan>.unmodifiable(_vistasSalidas);
+
+  List<SalidaDeSan> get _vistasSalidas =>
+      <SalidaDeSan>[for (final SalidaDeSan s in _salidas) _salidaConPago(s)];
+
+  /// [s] con su pago leído del libro (el pago de una salida vive solo ahí): enviado es «dice que
+  /// pagó», y el comprobante es el del pago. Sin renglón, el comprobante es solo el adjuntado.
+  SalidaDeSan _salidaConPago(SalidaDeSan s) {
+    final RegistroPago? p = _libro[RegistroPago.claveDeTramite(s.sanId, s.id)];
+    if (p == null) return s;
+    if (s.estado == EstadoSalida.aceptada && p.estado == EstadoMovimiento.enviado) {
+      return s.copia(estado: EstadoSalida.pagoEnviado, comprobante: p.comprobante);
+    }
+    if (s.estado == EstadoSalida.completada) return s.copia(comprobante: p.comprobante);
+    return s;
+  }
+
+  /// Escribe en el libro el pago de quien toma el número a quien sale.
+  void _anotarPagoSalida(SalidaDeSan s, EstadoMovimiento e, {required bool comprobante}) {
+    final RegistroPago r = RegistroPago(
+      sanId: s.sanId,
+      entrega: -1,
+      de: s.tomador!.clave,
+      para: s.quien.clave,
+      estado: e,
+      cuando: _soloDia(sinTerminar.hoy),
+      comprobante: comprobante,
+      tramite: s.id,
+      monto: s.monto,
+    );
+    _libro[r.clave] = r;
+    _conocer(s.tomador!);
+    _conocer(s.quien);
+    _guardarLibro();
+  }
+
 
   SalidaDeSan? salidaPorId(String id) {
-    for (final SalidaDeSan s in _salidas) {
+    for (final SalidaDeSan s in _vistasSalidas) {
       if (s.id == id) return s;
     }
     return null;
@@ -6198,7 +6432,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// La solicitud de salida abierta de [m] en [sanId], o nula (una a la vez por persona).
   SalidaDeSan? salidaAbiertaDe(String sanId, Miembro m) {
-    for (final SalidaDeSan s in _salidas) {
+    for (final SalidaDeSan s in _vistasSalidas) {
       if (s.sanId == sanId && s.quien == m && s.abierta) return s;
     }
     return null;
@@ -6206,13 +6440,13 @@ class EstadoApp extends ChangeNotifier {
 
   /// Las salidas ya hechas de ese san, en el orden en que se hicieron.
   List<SalidaDeSan> salidasCompletas(String sanId) => <SalidaDeSan>[
-        for (final SalidaDeSan s in _salidas)
+        for (final SalidaDeSan s in _vistasSalidas)
           if (s.sanId == sanId && s.completada) s,
       ];
 
   /// Las solicitudes de salida que esperan a quien organiza (de un san que la persona organiza).
   List<SalidaDeSan> get salidasPorOrganizar => <SalidaDeSan>[
-        for (final SalidaDeSan s in _salidas)
+        for (final SalidaDeSan s in _vistasSalidas)
           if (s.estado == EstadoSalida.pedida && _laOrganizaYokastaSan(s.sanId)) s,
       ];
 
@@ -6224,7 +6458,7 @@ class EstadoApp extends ChangeNotifier {
   /// Lo que se está haciendo con un número: a quien decide le sirven las solicitudes abiertas con
   /// el pago en camino.
   List<SalidaDeSan> get salidasEnCurso => <SalidaDeSan>[
-        for (final SalidaDeSan s in _salidas)
+        for (final SalidaDeSan s in _vistasSalidas)
           if (s.estado == EstadoSalida.aceptada || s.estado == EstadoSalida.pagoEnviado) s,
       ];
 
@@ -6310,13 +6544,14 @@ class EstadoApp extends ChangeNotifier {
     return true;
   }
 
-  /// Quien toma el número avisa que ya pagó. Sin comprobante no se puede marcar pagado, y solo lo
-  /// marca quien paga.
+  /// Quien toma el número avisa que ya pagó: queda en el libro como enviado. Sin comprobante no
+  /// se puede marcar pagado, y solo lo marca quien paga.
   bool salidaPagada(String id, {bool comoQuienPaga = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.aceptada || !s.comprobante) return false;
     if (s.tomador != Gente.yokasta && !comoQuienPaga) return false;
-    _cambiarSalida(id, (SalidaDeSan x) => x.copia(estado: EstadoSalida.pagoEnviado));
+    _anotarPagoSalida(s, EstadoMovimiento.enviado, comprobante: true);
+    notifyListeners();
     return true;
   }
 
@@ -6331,7 +6566,10 @@ class EstadoApp extends ChangeNotifier {
     final San? san = sanPorId(s.sanId);
     if (san == null) return false;
     final ({int desde, int monto, int cuotas}) c = cierreDeSalida(san, s.quien, sinTerminar.hoy);
+    final String clave = RegistroPago.claveDeTramite(s.sanId, s.id);
     if (c.monto != s.monto) {
+      _libro.remove(clave);
+      _guardarLibro();
       _cambiarSalida(
         id,
         (SalidaDeSan x) => x.copia(
@@ -6343,6 +6581,8 @@ class EstadoApp extends ChangeNotifier {
       );
       return false;
     }
+    _anotarPagoSalida(s, EstadoMovimiento.confirmado,
+        comprobante: _libro[clave]?.comprobante ?? s.comprobante);
     _cambiarSalida(
       id,
       (SalidaDeSan x) => x.copia(
@@ -6359,7 +6599,10 @@ class EstadoApp extends ChangeNotifier {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.pagoEnviado) return false;
     if (s.quien != Gente.yokasta && !comoQuienSale) return false;
-    _cambiarSalida(id, (SalidaDeSan x) => x.copia(estado: EstadoSalida.aceptada));
+    final String clave = RegistroPago.claveDeTramite(s.sanId, s.id);
+    _anotarPagoSalida(s, EstadoMovimiento.noLlego,
+        comprobante: _libro[clave]?.comprobante ?? s.comprobante);
+    notifyListeners();
     return true;
   }
 
