@@ -1,0 +1,30 @@
+# Mira o ajusta cómo manda Supabase el correo para entrar a MiSan (código de 6 cifras en vez de enlace).
+# Se corre a mano: Actions → Ajustar acceso → Run workflow. Por defecto solo mira.
+name: Ajustar acceso
+
+on:
+  workflow_dispatch:
+    inputs:
+      solo_ver:
+        description: 'Solo mostrar los ajustes, sin cambiar nada'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ajustar-acceso
+
+jobs:
+  acceso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Mirar o ajustar
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+          SOLO_VER: ${{ inputs.solo_ver }}
+        run: python3 .github/scripts/ajustar_acceso.py
