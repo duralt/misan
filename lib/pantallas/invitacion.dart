@@ -394,7 +394,9 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
 
   void _pedir() {
     if (!estado.sesion) {
+      // Lo que eligió se guarda y se envía al terminar el registro.
       estado.registro.entrandoA = _san;
+      estado.registro.pedidoPendiente = PedidoPropio(_n, _fecha);
       Navigator.of(context).pushNamed('/registro');
       return;
     }
@@ -631,7 +633,9 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
   }
 
   List<Widget> _cierre(ThemeData t, PedidoPropio? p) {
-    final bool porSorteo = p != null && p.aceptado && p.fecha == null;
+    // Sale del puesto real que quedó, haya pedido fecha o no.
+    final PuestoPropio? puesto = p != null && p.aceptado ? p.puesto : null;
+    final bool porSorteo = puesto != null && puesto.porSorteo;
     return <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -652,20 +656,23 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            'Tu fecha salió por sorteo: ${_fechaSorteada()}.',
+            'Tu fecha salió por sorteo: ${_fechaLarga(puesto!.fecha)}.',
             style: t.textTheme.bodyLarge,
           ),
         ),
     ];
   }
 
-  /// En la maqueta, la primera fecha que no estaba abierta.
-  String _fechaSorteada() {
+  /// En la demostración, el puesto que queda al aceptar: la fecha que pidió, o por sorteo la
+  /// primera que no estaba abierta.
+  PuestoPropio _puestoAlAceptar(PedidoPropio p) {
+    final int? f = p.fecha;
+    if (f != null) return PuestoPropio(f, porSorteo: false);
     int i = 0;
     while (_eleccion.caben.containsKey(i) && i < _san.fechas.length - 1) {
       i++;
     }
-    return _fechaLarga(i);
+    return PuestoPropio(i, porSorteo: true);
   }
 
   @override
@@ -697,7 +704,9 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
                   texto: 'Demo: me aceptaron',
                   alTocar: () {
                     estado.ponerPedidoPropio(
-                        _codigo, PedidoPropio(p.unidades, p.fecha, aceptado: true));
+                        _codigo,
+                        PedidoPropio(p.unidades, p.fecha,
+                            aceptado: true, puesto: _puestoAlAceptar(p)));
                     setState(() => _editando = false);
                   },
                 ),

@@ -191,19 +191,11 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('olvidé mi PIN: dígitos que no cuadran dan error', (WidgetTester tester) async {
+  testWidgets('olvidé mi PIN: se crea otro PIN sin pasar por la cédula', (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/entrar/pin-nuevo');
-    await tester.enterText(find.byType(TextField), '1111');
-    await tester.pump();
-    await tester.tap(find.text('Seguir'));
-    await tester.pump();
-    expect(find.text('Esos dígitos no coinciden con tu cédula'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '5673');
-    await tester.pump();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
     expect(find.text('Crea tu PIN de 6 dígitos'), findsOneWidget);
+    expect(find.textContaining('cédula'), findsNothing);
     await cerrar(tester);
   });
 
@@ -687,36 +679,30 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('el registro empieza en «Paso 1 de 6» y cuenta los pasos de la entrada con correo',
+  testWidgets('el registro cuenta los pasos de la entrada con correo: del 1 al 7 sin repetir',
       (WidgetTester tester) async {
     telefono(tester);
-    await abrir(tester, '/registro');
-    expect(find.text('Paso 1 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/correo');
-    expect(find.text('Paso 2 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/correo-codigo');
-    expect(find.text('Paso 2 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/telefono');
-    expect(find.text('Paso 3 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/codigo');
-    expect(find.text('Paso 3 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/datos');
-    expect(find.text('Paso 4 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/cuenta');
-    expect(find.text('Paso 4 de 6'), findsOneWidget);
-    await cerrar(tester);
-    await abrir(tester, '/registro/terminos');
-    expect(find.text('Paso 5 de 6'), findsOneWidget);
-    await cerrar(tester);
+    estado.registro.via = 'Correo';
+    final List<(String, String)> pantallas = <(String, String)>[
+      ('/registro', 'Paso 1 de 7'),
+      ('/registro/correo', 'Paso 2 de 7'),
+      ('/registro/correo-codigo', 'Paso 2 de 7'),
+      ('/registro/telefono', 'Paso 3 de 7'),
+      ('/registro/codigo', 'Paso 3 de 7'),
+      ('/registro/datos', 'Paso 4 de 7'),
+      ('/registro/cuenta', 'Paso 5 de 7'),
+      ('/registro/terminos', 'Paso 6 de 7'),
+    ];
+    for (final (String ruta, String paso) in pantallas) {
+      await abrir(tester, ruta);
+      if (ruta == '/registro') estado.registro.via = 'Correo';
+      expect(find.text(paso), findsOneWidget, reason: ruta);
+      await cerrar(tester);
+    }
     await abrir(tester, '/registro/seguridad');
     expect(find.text('Último paso'), findsOneWidget);
     await cerrar(tester);
+    estado.registro.reiniciar();
   });
 
   testWidgets('Pagar: Enviar está apagado sin comprobante y se enciende con él',
@@ -1062,19 +1048,17 @@ void main() {
     expect(find.text('¿Cómo quieres entrar?'), findsOneWidget);
     expect(find.text('Elige una. Con cualquiera entras sin contraseña.'), findsOneWidget);
     expect(find.text('Después confirmamos tu celular, una sola vez.'), findsOneWidget);
-    expect(find.text('Paso 1 de 6'), findsOneWidget);
+    expect(find.text('Paso 1 de 7'), findsOneWidget);
     await tester.tap(find.text('Seguir con Google'));
     await tester.pumpAndSettle();
     expect(find.text('Demostración'), findsOneWidget);
     await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
     await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 5'), findsOneWidget);
-    // WhatsApp es lo elegido.
-    final SegmentedButton<String> canal =
-        tester.widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>));
-    expect(canal.selected, <String>{'WhatsApp'});
+    expect(find.text('Paso 2 de 6'), findsOneWidget);
+    // Solo WhatsApp: ya no hay elección de SMS.
+    expect(find.byType(SegmentedButton<String>), findsNothing);
     await celularYCodigo(tester);
-    expect(find.text('Paso 3 de 5'), findsOneWidget);
+    expect(find.text('Paso 3 de 6'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Yokasta Rodríguez'), findsOneWidget);
     await datosHastaElFinal(tester, nombre: 'Yokasta Rodríguez', total: 5);
     await cerrar(tester);
@@ -1088,7 +1072,7 @@ void main() {
     await abrir(tester, '/registro');
     await tester.tap(find.text('Seguir con mi correo'));
     await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 6'), findsOneWidget);
+    expect(find.text('Paso 2 de 7'), findsOneWidget);
     expect(find.text('Te mandamos un código de 6 números para confirmar que el correo es tuyo.'),
         findsOneWidget);
     await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
@@ -1097,9 +1081,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Escribe el código que te llegó a y•••@gmail.com'), findsOneWidget);
     await escribirCodigo(tester);
-    expect(find.text('Paso 3 de 6'), findsOneWidget);
+    expect(find.text('Paso 3 de 7'), findsOneWidget);
     await celularYCodigo(tester);
-    expect(find.text('Paso 4 de 6'), findsWidgets);
+    expect(find.text('Paso 4 de 7'), findsOneWidget);
     await datosHastaElFinal(tester, total: 6);
     await cerrar(tester);
   });
@@ -1119,7 +1103,7 @@ void main() {
     await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
     await tester.pumpAndSettle();
     expect(estado.registro.correoEntrada, 'yokasta@icloud.com');
-    expect(find.text('Paso 2 de 5'), findsOneWidget);
+    expect(find.text('Paso 2 de 6'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -2821,7 +2805,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.15.1'), findsOneWidget);
+    expect(find.text('MiSan 0.15.2'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
@@ -2887,6 +2871,8 @@ void main() {
   testWidgets('/bloqueo: 5 intentos, el aviso dice cuántos quedan y al final pide un código',
       (WidgetTester tester) async {
     telefono(tester);
+    estado.registro.via = 'Correo';
+    addTearDown(estado.registro.reiniciar);
     await abrir(tester, '/bloqueo');
     expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsOneWidget);
     await pinMalo(tester);
@@ -2908,14 +2894,18 @@ void main() {
     expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isTrue);
     await pinMalo(tester);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Por seguridad, entra con un código por SMS.'), findsOneWidget);
+    expect(find.text('Por seguridad, entra con un código que te llega a tu correo.'),
+        findsOneWidget);
+    expect(find.textContaining('SMS'), findsNothing);
     expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isFalse);
     expect(find.widgetWithText(FilledButton, 'Recibir un código'), findsOneWidget);
     expect(find.text('¿Olvidaste tu PIN?'), findsNothing);
     await tester.tap(find.text('Recibir un código'));
     await tester.pumpAndSettle();
-    // Lleva al mismo flujo que «¿Olvidaste tu PIN?».
-    expect(find.text('¿Olvidaste tu PIN?'), findsOneWidget);
+    // Lleva al código del correo y después a crear otro PIN.
+    expect(find.textContaining('Escribe el código que te llegó a '), findsOneWidget);
+    await escribirCodigo(tester);
+    expect(find.text('Crea tu PIN de 6 dígitos'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
@@ -2923,6 +2913,8 @@ void main() {
   testWidgets('entrar: el mismo conteo de intentos y, al final, «Recibir un código»',
       (WidgetTester tester) async {
     telefono(tester);
+    estado.registro.via = 'Google';
+    addTearDown(estado.registro.reiniciar);
     await abrir(tester, '/entrar/pin');
     for (int i = 1; i <= 5; i++) {
       await pinMalo(tester);
@@ -2931,7 +2923,7 @@ void main() {
       if (i == 1) expect(find.text('Ese PIN no es. Te quedan 4 intentos.'), findsOneWidget);
       if (i == 4) expect(find.text('Ese PIN no es. Te queda 1 intento.'), findsOneWidget);
     }
-    expect(find.text('Por seguridad, entra con un código por SMS.'), findsOneWidget);
+    expect(find.text('Por seguridad, entra otra vez con Google.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Recibir un código'), findsOneWidget);
     expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isFalse);
     await cerrar(tester);

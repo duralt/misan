@@ -8,13 +8,43 @@ import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/entrada.dart' show correoDeMuestra, mostrarHojaProveedor;
 import '../widgets/teclado.dart';
 
+/// Cómo entró la persona. Si no se sabe, la maqueta supone Google (igual que Perfil).
+String viaDeEntrada() => estado.registro.via.isEmpty ? 'Google' : estado.registro.via;
+
 /// El mensaje de un PIN equivocado con los [quedan] intentos que sobran (0 = sin intentos).
-String textoPinIncorrecto(int quedan) {
-  if (quedan <= 0) return 'Por seguridad, entra con un código por SMS.';
+/// Sin intentos, el camino depende de cómo se registró la persona: nada de SMS.
+String textoPinIncorrecto(int quedan, {String? via}) {
+  if (quedan <= 0) {
+    switch (via ?? viaDeEntrada()) {
+      case 'Correo':
+        return 'Por seguridad, entra con un código que te llega a tu correo.';
+      case 'Apple':
+        return 'Por seguridad, entra otra vez con Apple.';
+      default:
+        return 'Por seguridad, entra otra vez con Google.';
+    }
+  }
   if (quedan == 1) return 'Ese PIN no es. Te queda 1 intento.';
   return 'Ese PIN no es. Te quedan $quedan intentos.';
+}
+
+/// «¿Olvidaste tu PIN?» y «Recibir un código»: el mismo camino que cuando se acaban los intentos
+/// (código al correo, o entrar otra vez con Google o Apple) y después se crea un PIN nuevo.
+Future<void> olvidarPin(BuildContext context) async {
+  final NavigatorState nav = Navigator.of(context);
+  final String via = viaDeEntrada();
+  if (via == 'Correo') {
+    if (estado.registro.correoEntrada.isEmpty) {
+      estado.registro.correoEntrada = correoDeMuestra('Correo');
+    }
+    await nav.pushNamed('/entrar/olvide');
+    return;
+  }
+  final bool? sigue = await mostrarHojaProveedor(context, via);
+  if (sigue == true) await nav.pushNamed('/entrar/pin-nuevo');
 }
 
 /// Pantalla de bloqueo: PIN de 6 dígitos o huella. En la maqueta cualquier PIN abre,
@@ -115,23 +145,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
     });
   }
 
-  void _olvido() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Olvidaste tu PIN?'),
-        content: Text(
-          'Te mandamos un código al ${estado.telefonoEnmascarado} para crear otro PIN.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Entendido'),
-          ),
-        ],
-      ),
-    );
-  }
+  void _olvido() => olvidarPin(context);
 
   Widget _mensaje(TextTheme tt) {
     final ColoresMiSan k = context.col;

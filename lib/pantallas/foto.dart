@@ -5,6 +5,7 @@ import '../datos.dart';
 import '../excel.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
+import '../widgets/nota_demo.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
@@ -189,11 +190,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
             _hoja(t),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Text(
-                'Demostración: esta lista es un ejemplo.',
-                style: t.textTheme.bodyMedium!.copyWith(
-                    color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
-              ),
+              child: const NotaDemostracion('esta lista es un ejemplo.'),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

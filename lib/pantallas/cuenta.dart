@@ -169,7 +169,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           children: <Widget>[
             if (widget.registro)
               CabezaRegistro(
-                paso: estado.registro.numeroDePaso(4),
+                paso: estado.registro.numeroDe(PasoDeRegistro.cuenta),
                 total: estado.registro.totalPasos,
                 titulo: '¿Dónde quieres recibir tu turno?',
               ),

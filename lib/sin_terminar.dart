@@ -471,10 +471,20 @@ class GestorSinTerminar extends ChangeNotifier {
     if (raiz is! Map<String, Object?> || raiz['v'] != versionSinTerminar) {
       throw const FormatException('versión');
     }
-    final List<SinTerminar> hechos = <SinTerminar>[
-      for (final Object? s in raiz['sanes']! as List<Object?>)
-        SinTerminar.deJson(Map<String, Object?>.from(s! as Map<Object?, Object?>)),
-    ];
+    // Un san guardado con cuentas que no valen (p. ej. medio número con cuota impar) no se carga:
+    // se descarta ese y los demás siguen.
+    final List<SinTerminar> hechos = <SinTerminar>[];
+    for (final Object? s in raiz['sanes']! as List<Object?>) {
+      try {
+        final SinTerminar x =
+            SinTerminar.deJson(Map<String, Object?>.from(s! as Map<Object?, Object?>));
+        final Map<String, Object?>? n = x.sanNuevo;
+        if (n != null) sanNuevoDeJson(n);
+        hechos.add(x);
+      } on ArgumentError {
+        continue;
+      }
+    }
     final List<(String, DateTime, String)> avisos = <(String, DateTime, String)>[
       for (final Object? a in raiz['avisos']! as List<Object?>)
         (

@@ -9,6 +9,7 @@ import '../widgets/foto_perfil.dart';
 import '../widgets/entrada.dart';
 import '../widgets/formatos.dart';
 import '../widgets/iconos.dart';
+import '../widgets/nota_demo.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
 
@@ -44,7 +45,8 @@ class _EstadoRegistroEntrada extends State<PantallaRegistroEntrada> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return PasoRegistro(
-      paso: 1,
+      paso: estado.registro.numeroDe(PasoDeRegistro.entrada),
+      total: estado.registro.totalPasos,
       titulo: '¿Cómo quieres entrar?',
       detalle: 'Elige una. Con cualquiera entras sin contraseña.',
       boton: null,
@@ -95,7 +97,7 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
   @override
   Widget build(BuildContext context) {
     return PasoRegistro(
-      paso: estado.registro.numeroDePaso(2),
+      paso: estado.registro.numeroDe(PasoDeRegistro.correo),
       total: estado.registro.totalPasos,
       progreso: !widget.entrar,
       titulo: 'Tu correo',
@@ -110,6 +112,8 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
           decoration: campo('Correo'),
           onChanged: (String _) => setState(() {}),
         ),
+        const SizedBox(height: 12),
+        const NotaDemostracion('en esta maqueta no se manda ningún correo.'),
       ],
     );
   }
@@ -129,17 +133,17 @@ class PantallaRegistroTelefono extends StatefulWidget {
 
 class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   late final TextEditingController _telefono;
-  String _canal = 'WhatsApp';
 
   @override
   void initState() {
     super.initState();
     _telefono = TextEditingController();
-    _canal = estado.registro.canalCodigo;
   }
 
   @override
   void dispose() {
+    // Si sale de aquí sin confirmar, el número en espera no se guarda.
+    estado.registro.telefonoEnEspera = null;
     _telefono.dispose();
     super.dispose();
   }
@@ -154,8 +158,9 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   bool get _valido => _digitos.length == 10 && !_prefijoMalo;
 
   void _enviar() {
-    estado.ponerTelefono(_digitos);
-    estado.registro.canalCodigo = _canal;
+    // El número se guarda solo cuando el código es correcto.
+    estado.registro.telefonoEnEspera = _digitos;
+    estado.registro.canalCodigo = 'WhatsApp';
     Navigator.of(context)
         .pushNamed(widget.cambiar ? '/perfil/celular/codigo' : '/registro/codigo');
   }
@@ -165,7 +170,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     return PasoRegistro(
-      paso: estado.registro.numeroDePaso(3),
+      paso: estado.registro.numeroDe(PasoDeRegistro.celular),
       total: estado.registro.totalPasos,
       progreso: !widget.cambiar,
       titulo: 'Tu número de celular',
@@ -201,19 +206,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
           ],
         ),
         if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),
-        const SizedBox(height: 24),
-        Text('Confirmarlo por:',
-            style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const <ButtonSegment<String>>[
-            ButtonSegment<String>(value: 'WhatsApp', label: Text('WhatsApp')),
-            ButtonSegment<String>(value: 'SMS', label: Text('SMS')),
-          ],
-          selected: <String>{_canal},
-          showSelectedIcon: false,
-          onSelectionChanged: (Set<String> s) => setState(() => _canal = s.first),
-        ),
+        const SizedBox(height: 16),
         const SizedBox(height: 8),
         Text('No te lo volvemos a pedir para entrar.',
             style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
@@ -225,7 +218,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
 // ---------- El código (del correo o del celular) ----------
 
 /// Para qué se pide el código: decide el texto, el número de paso y a dónde sigue.
-enum ModoCodigo { celular, correo, entrarCorreo, cambiarCelular }
+enum ModoCodigo { celular, correo, entrarCorreo, olvidePin, cambiarCelular }
 
 
 class PantallaRegistroCodigo extends StatefulWidget {
@@ -239,13 +232,24 @@ class PantallaRegistroCodigo extends StatefulWidget {
 
 class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
   static const int _espera = 45;
+  static const int _maximoReenvios = 3;
+  static const Duration _vida = Duration(minutes: 10);
 
   late final TextEditingController _codigo;
   final FocusNode _foco = FocusNode();
   Timer? _reloj;
+  Timer? _vence;
   int _segundos = _espera;
+
+  /// Los intentos son de la pantalla, no de cada código: pedir otro código no los devuelve.
   int _intentos = 3;
+  int _reenvios = 0;
+  bool _vencido = false;
+  bool _confirmado = false;
   String? _error;
+
+  bool get _delCelular =>
+      widget.modo == ModoCodigo.celular || widget.modo == ModoCodigo.cambiarCelular;
 
   @override
   void initState() {
@@ -253,6 +257,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     _codigo = TextEditingController();
     _foco.addListener(_alCambiarFoco);
     _arrancarReloj();
+    _arrancarVencimiento();
   }
 
   void _alCambiarFoco() {
@@ -262,6 +267,9 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
   @override
   void dispose() {
     _reloj?.cancel();
+    _vence?.cancel();
+    // Salir sin confirmar: el número nuevo no se guarda y queda el de antes.
+    if (_delCelular && !_confirmado) estado.registro.telefonoEnEspera = null;
     _foco.removeListener(_alCambiarFoco);
     _codigo.dispose();
     _foco.dispose();
@@ -281,28 +289,58 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     });
   }
 
+  /// El código vence a los 10 minutos de mandarlo.
+  void _arrancarVencimiento() {
+    _vence?.cancel();
+    _vencido = false;
+    _vence = Timer(_vida, () {
+      if (!mounted) return;
+      setState(() {
+        _vencido = true;
+        _codigo.clear();
+        _error = 'Ese código venció. Pide otro.';
+      });
+    });
+  }
+
   void _reenviar() {
+    if (_reenvios >= _maximoReenvios) return;
     setState(() {
+      _reenvios++;
       _error = null;
-      _intentos = 3;
       _codigo.clear();
     });
     _arrancarReloj();
+    _arrancarVencimiento();
     avisar(context, 'Te mandamos otro código');
   }
 
   void _verificar() {
+    if (_vencido) {
+      setState(() {
+        _codigo.clear();
+        _error = 'Ese código venció. Pide otro.';
+      });
+      return;
+    }
     if (_codigo.text == '000000') {
       setState(() {
         _intentos--;
         _codigo.clear();
         _error = _intentos > 0
             ? 'Ese código no es correcto. Te ${_intentos == 1 ? 'queda 1 intento' : 'quedan $_intentos intentos'}.'
-            : 'Ese código no es correcto. Pide otro código para seguir.';
+            : 'Ese código no es correcto. Vuelve atrás y empieza otra vez.';
       });
       return;
     }
     final NavigatorState nav = Navigator.of(context);
+    if (_delCelular) {
+      // Recién ahora el número pasa a ser el de la persona.
+      final String? nuevo = estado.registro.telefonoEnEspera;
+      if (nuevo != null) estado.ponerTelefono(nuevo);
+      estado.registro.telefonoEnEspera = null;
+      _confirmado = true;
+    }
     switch (widget.modo) {
       case ModoCodigo.celular:
         nav.pushNamed('/registro/datos');
@@ -310,6 +348,8 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
         nav.pushNamed('/registro/telefono');
       case ModoCodigo.entrarCorreo:
         nav.pushNamed('/entrar/pin');
+      case ModoCodigo.olvidePin:
+        nav.pushNamed('/entrar/pin-nuevo');
       case ModoCodigo.cambiarCelular:
         nav.popUntil((Route<dynamic> r) => r.settings.name == '/perfil' || r.isFirst);
         avisar(context, 'Tu número nuevo quedó confirmado.');
@@ -347,17 +387,20 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     final ColorScheme c = t.colorScheme;
     final bool sinIntentos = _intentos <= 0;
     final DatosRegistro r = estado.registro;
-    final bool deCorreo = widget.modo == ModoCodigo.correo || widget.modo == ModoCodigo.entrarCorreo;
+    final bool deCorreo = widget.modo == ModoCodigo.correo ||
+        widget.modo == ModoCodigo.entrarCorreo ||
+        (widget.modo == ModoCodigo.olvidePin && r.via == 'Correo');
+    final String telefonoCodigo = enmascararTelefono(r.telefonoEnEspera ?? estado.telefono);
     return PasoRegistro(
-      paso: r.numeroDePaso(deCorreo ? 2 : 3),
+      paso: r.numeroDe(deCorreo ? PasoDeRegistro.correo : PasoDeRegistro.celular),
       total: r.totalPasos,
       progreso: widget.modo == ModoCodigo.celular || widget.modo == ModoCodigo.correo,
       titulo: deCorreo
           ? 'Escribe el código que te llegó a ${r.correoEnmascarado}'
-          : 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
+          : 'Escribe el código que te llegó al $telefonoCodigo',
       detalle: deCorreo ? 'Lo mandamos a tu correo.' : 'Lo mandamos por ${r.canalCodigo}.',
       boton: 'Verificar código',
-      alBoton: _codigo.text.length == 6 && !sinIntentos ? _verificar : null,
+      alBoton: _codigo.text.length == 6 && !sinIntentos && !_vencido ? _verificar : null,
       hijos: <Widget>[
         Semantics(
           label: 'Código de 6 dígitos',
@@ -401,7 +444,12 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
         ),
         if (_error != null) ErrorConIcono(_error!),
         const SizedBox(height: 24),
-        if (_segundos > 0)
+        if (_reenvios >= _maximoReenvios)
+          Text(
+            'Ya pediste tres códigos. Vuelve a intentarlo más tarde.',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          )
+        else if (_segundos > 0)
           Text(
             'Reenviar código en $_segundos s',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
@@ -411,11 +459,10 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
             alignment: Alignment.centerLeft,
             child: TextButton(onPressed: _reenviar, child: const Text('Reenviar código')),
           ),
-        if (sinIntentos && _segundos > 0)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: _reenviar, child: const Text('Reenviar código')),
-          ),
+        const SizedBox(height: 12),
+        NotaDemostracion(deCorreo
+            ? 'en esta maqueta no se manda ningún correo. Escribe cualquier código menos 000000.'
+            : 'en esta maqueta no se manda ningún mensaje. Escribe cualquier código menos 000000.'),
       ],
     );
   }
@@ -502,7 +549,7 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
     final ColorScheme c = t.colorScheme;
     final bool esCedula = _tipo == TipoDocumento.cedula;
     return PasoRegistro(
-      paso: estado.registro.numeroDePaso(4),
+      paso: estado.registro.numeroDe(PasoDeRegistro.datos),
       total: estado.registro.totalPasos,
       titulo: 'Tus datos',
       boton: 'Seguir',
@@ -618,7 +665,7 @@ class _EstadoRegistroTerminos extends State<PantallaRegistroTerminos> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return PasoRegistro(
-      paso: estado.registro.numeroDePaso(5),
+      paso: estado.registro.numeroDe(PasoDeRegistro.terminos),
       total: estado.registro.totalPasos,
       titulo: 'Antes de empezar',
       boton: 'Aceptar y seguir',
@@ -706,9 +753,8 @@ class _EstadoRegistroSeguridad extends State<PantallaRegistroSeguridad> {
   }
 
   void _listo() {
-    estado.abrirSesion();
-    final SanNuevo? san = estado.registro.entrandoA;
-    estado.registro.entrandoA = null;
+    // Abre la sesión y envía el pedido que hizo antes de tener cuenta, si lo hizo.
+    final SanNuevo? san = estado.terminarRegistro();
     final NavigatorState nav = Navigator.of(context);
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     if (san == null) {
@@ -728,7 +774,7 @@ class _EstadoRegistroSeguridad extends State<PantallaRegistroSeguridad> {
         ? 'Crea tu PIN de 6 dígitos'
         : (_fase == 1 ? 'Repítelo' : 'Tu PIN está listo');
     return PasoRegistro(
-      paso: estado.registro.totalPasos,
+      paso: estado.registro.numeroDe(PasoDeRegistro.pin),
       total: estado.registro.totalPasos,
       etiqueta: 'Último paso',
       titulo: titulo,

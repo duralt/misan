@@ -14,18 +14,26 @@ void main() {
     expect(malos, isEmpty);
   });
 
-  test('registro: los pasos se cuentan sin el del correo con Google o Apple', () {
+  test('registro: los pasos salen de una sola lista por camino, sin repetir ni saltar', () {
     final DatosRegistro r = DatosRegistro();
-    expect(r.totalPasos, 6);
-    expect(<int>[for (int i = 1; i <= 6; i++) r.numeroDePaso(i)], <int>[1, 2, 3, 4, 5, 6]);
-    r.via = 'Google';
-    expect(r.totalPasos, 5);
-    expect(r.numeroDePaso(3), 2);
-    expect(r.numeroDePaso(6), 5);
+    for (final String via in <String>['Correo', 'Google', 'Apple']) {
+      r.via = via;
+      final List<int> numeros = <int>[for (final PasoDeRegistro p in r.pasos) r.numeroDe(p)];
+      expect(numeros, <int>[for (int i = 1; i <= r.totalPasos; i++) i], reason: via);
+      expect(r.numeroDe(r.pasos.last), r.totalPasos, reason: via);
+    }
     r.via = 'Correo';
+    expect(r.totalPasos, 7);
+    expect(r.pasos, contains(PasoDeRegistro.correo));
+    r.via = 'Google';
     expect(r.totalPasos, 6);
+    expect(r.pasos, isNot(contains(PasoDeRegistro.correo)));
+    expect(r.numeroDe(PasoDeRegistro.celular), 2);
+    r.via = 'Correo';
+    r.telefonoEnEspera = '8095550100';
     r.reiniciar();
     expect(r.via, '');
+    expect(r.telefonoEnEspera, isNull);
     expect(r.canalCodigo, 'WhatsApp');
   });
 

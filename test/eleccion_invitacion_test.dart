@@ -73,7 +73,8 @@ void main() {
     expect(find.text('RD\$1,000 por número en cada fecha · cada número cobra RD\$10,000'),
         findsOneWidget);
     expect(find.textContaining('10 fechas: del '), findsOneWidget);
-    expect(find.text('Quedan 37 de 100 números'), findsOneWidget);
+    expect(find.text('Quedan ${sanAlmacen.quedan - sanAlmacen.eleccion!.apartados} de 100 números'),
+        findsOneWidget);
     expect(find.text('Puedes pedir hasta el ${fechaCorta(DateTime(2026, 12, 11))}'),
         findsOneWidget);
     expect(find.text('¿Cuántos números quieres?'), findsOneWidget);
@@ -250,7 +251,12 @@ void main() {
           numerosOcupados: 150,
           medios: true,
           eleccion: EleccionAbierta(
-              hasta: DateTime(2026, 12, 11), caben: const <int, int>{2: 6}, apartados: 10),
+              hasta: DateTime(2026, 12, 11),
+              caben: const <int, int>{2: 6},
+              porAceptar: <PedidoEleccion>[
+                PedidoEleccion('p1', Gente.dario, 6, 2),
+                PedidoEleccion('p2', Gente.kelvin, 4),
+              ]),
         ));
     expect(find.text('Quedan 20 de 100 números'), findsOneWidget);
   });

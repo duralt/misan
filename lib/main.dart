@@ -114,6 +114,9 @@ class MisanApp extends StatelessWidget {
       case '/perfil/celular/codigo':
         pantalla = const PantallaRegistroCodigo(modo: ModoCodigo.cambiarCelular);
         break;
+      case '/entrar/olvide':
+        pantalla = const PantallaRegistroCodigo(modo: ModoCodigo.olvidePin);
+        break;
       case '/entrar/pin':
         pantalla = const PantallaEntrarPin();
         break;

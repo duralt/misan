@@ -3,6 +3,8 @@ import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 
+import 'sin_terminar.dart' show sinTerminar;
+
 enum Rol { administras, participas }
 
 enum EstadoTurno { recibio, proximo, futuro }
@@ -234,7 +236,7 @@ String duracionDe(Frecuencia f, int participantes) {
 
 /// Un san que todavía se está armando: la gente entra con un código o un enlace.
 class SanNuevo {
-  const SanNuevo({
+  SanNuevo({
     required this.nombre,
     required this.cuota,
     required this.participantes,
@@ -257,7 +259,12 @@ class SanNuevo {
     this.diasAntesRifa = 2,
     this.medios = false,
     this.eleccion,
-  }) : assert(!medios || cuota % 2 == 0, 'Con medio número, lo que paga cada número tiene que ser par.');
+  }) {
+    // Validación de verdad (un assert no corre en la versión publicada).
+    if (medios && cuota.isOdd) {
+      throw ArgumentError('Con medio número, lo que paga cada número tiene que ser par.');
+    }
+  }
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
@@ -313,12 +320,10 @@ class SanNuevo {
 
   /// Lo que pagan [u] unidades por fecha y lo que cobran (exacto: la cuota es par con medios).
   int cuotaDeU(int u) {
-    assert((u * cuota) % escala == 0, 'Con medio número, la cuota tiene que ser par.');
     return u * cuota ~/ escala;
   }
 
   int cobroDeU(int u) {
-    assert((u * cobroPorNumero) % escala == 0, 'Con medio número, el cobro tiene que ser par.');
     return u * cobroPorNumero ~/ escala;
   }
 
@@ -490,7 +495,12 @@ final SanNuevo sanAlmacen = SanNuevo(
   numerosPorFecha: 10,
   numerosOcupados: 63,
   // Quien organiza abrió tres fechas para que cada quien elija (la 2.ª, la 4.ª y la 7.ª).
-  eleccion: EleccionAbierta(hasta: DateTime(2026, 12, 11), caben: <int, int>{1: 3, 3: 5, 6: 1}),
+  eleccion: EleccionAbierta(
+    hasta: DateTime(2026, 12, 11),
+    caben: <int, int>{1: 3, 3: 5, 6: 1},
+    // Un pedido que Altagracia R. todavía no acepta: aparta su lugar.
+    porAceptar: <PedidoEleccion>[PedidoEleccion('almacen-1', Gente.dario, 2, 3)],
+  ),
 );
 
 /// El san de un enlace de invitación con elección abierta, por su código (con o sin guion).
@@ -1924,23 +1934,63 @@ class PedidoEleccion {
 /// Lo que se puede elegir por el enlace de un san ajeno: hasta cuándo y, de las fechas abiertas
 /// (posición en [SanNuevo.fechas]), cuántas unidades caben todavía en cada una.
 class EleccionAbierta {
-  const EleccionAbierta({required this.hasta, required this.caben, this.apartados = 0});
+  const EleccionAbierta({
+    required this.hasta,
+    required this.caben,
+    this.porAceptar = const <PedidoEleccion>[],
+  });
 
-  /// Lo apartado por pedidos por aceptar (en las unidades del san): no cuenta como lo que queda.
-  final int apartados;
+  /// La elección tal como la ve quien recibe el enlace, calculada del armado de quien organiza:
+  /// las fechas abiertas con lo que cabe en cada una y los pedidos que todavía no aceptó.
+  /// Nula si la elección no está abierta.
+  static EleccionAbierta? deArmado(Armado a) {
+    final DateTime? hasta = a.eligenHasta;
+    if (hasta == null) return null;
+    return EleccionAbierta(
+      hasta: hasta,
+      caben: <int, int>{
+        for (final int f in a.abiertas)
+          if (f >= 0 && f < a.fechas.length && a.faltanEn(f) > 0) f: a.faltanEn(f),
+      },
+      porAceptar: a.porAceptar,
+    );
+  }
+
+  /// Los pedidos que quien organiza todavía no aceptó: apartan su lugar.
+  final List<PedidoEleccion> porAceptar;
+
+  /// Lo apartado por esos pedidos (en las unidades del san): no cuenta como lo que queda.
+  int get apartados => apartadoDe(porAceptar);
+
   final DateTime hasta;
   final Map<int, int> caben;
 }
 
+/// Cuántas unidades apartan los [pedidos] que quien organiza todavía no aceptó.
+int apartadoDe(Iterable<PedidoEleccion> pedidos) =>
+    pedidos.fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+
 /// Lo que pidió quien recibió el enlace: cuántas unidades y qué fecha (nula: «que me lo rifen»).
 class PedidoPropio {
-  const PedidoPropio(this.unidades, this.fecha, {this.aceptado = false});
+  const PedidoPropio(this.unidades, this.fecha, {this.aceptado = false, this.puesto});
 
   final int unidades;
   final int? fecha;
 
   /// Verdadero cuando quien organiza lo aceptó.
   final bool aceptado;
+
+  /// El puesto real que quedó al aceptarlo (nulo mientras no lo aceptan).
+  final PuestoPropio? puesto;
+}
+
+/// La fecha en que quedó quien pidió, y si fue por sorteo o por lo que pidió.
+class PuestoPropio {
+  const PuestoPropio(this.fecha, {required this.porSorteo});
+
+  /// Posición en las fechas del san.
+  final int fecha;
+  final bool porSorteo;
 }
 
 /// Lo que dejó «Cerrar la elección»: si cerró, a cuántas personas sorteó y el acomodo.
@@ -2050,7 +2100,7 @@ class Armado {
       .where((PedidoEleccion p) => p.fecha == null)
       .fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
 
-  int get apartadoTotal => porAceptar.fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+  int get apartadoTotal => apartadoDe(porAceptar);
 
   /// Cuántas fechas abiertas hay con espacio para [cantidad]: las que se pueden elegir.
   List<int> fechasElegibles(int cantidad) => !eleccionAbierta
@@ -3304,6 +3354,15 @@ class CuotaHistorial {
 const String _horaConfirmacion = 'hoy, 10:05 a. m.';
 
 /// Lo que la persona va escribiendo en el registro (solo en memoria).
+/// «809-•••-0123» (los diez dígitos; si no son diez, tal cual).
+String enmascararTelefono(String t) {
+  if (t.length != 10) return t;
+  return '${t.substring(0, 3)}-•••-${t.substring(6)}';
+}
+
+/// Los pasos del registro. Cada camino (correo, Google, Apple) toma los que le tocan.
+enum PasoDeRegistro { entrada, correo, celular, datos, cuenta, terminos, pin }
+
 class DatosRegistro {
   String nombre = '';
   TipoDocumento tipoDocumento = TipoDocumento.cedula;
@@ -3322,13 +3381,31 @@ class DatosRegistro {
   /// El correo con el que entró (el de Google o Apple, o el que escribió).
   String correoEntrada = '';
 
-  /// Con Google o Apple no hay paso de correo: el registro tiene 5 pasos en vez de 6.
+  /// Con Google o Apple no hay paso de correo.
   bool get conCorreo => via != 'Google' && via != 'Apple';
 
-  int get totalPasos => conCorreo ? 6 : 5;
+  /// Los pasos de este camino, en orden: la única lista de la que sale «Paso n de m».
+  List<PasoDeRegistro> get pasos => <PasoDeRegistro>[
+        PasoDeRegistro.entrada,
+        if (conCorreo) PasoDeRegistro.correo,
+        PasoDeRegistro.celular,
+        PasoDeRegistro.datos,
+        PasoDeRegistro.cuenta,
+        PasoDeRegistro.terminos,
+        PasoDeRegistro.pin,
+      ];
 
-  /// El número que se ve de un paso lógico (1 cómo entrar, 2 correo, 3 celular, 4 datos, 5 términos, 6 PIN).
-  int numeroDePaso(int logico) => conCorreo || logico < 3 ? logico : logico - 1;
+  int get totalPasos => pasos.length;
+
+  /// El número (desde 1) de [paso] en este camino.
+  int numeroDe(PasoDeRegistro paso) => pasos.indexOf(paso) + 1;
+
+  /// El número que se confirma en el celular y todavía no se guardó: solo pasa a ser el de la
+  /// persona cuando el código es correcto. Si sale sin confirmar, se borra.
+  String? telefonoEnEspera;
+
+  /// Lo que pidió en una invitación antes de tener cuenta: se envía al terminar el registro.
+  PedidoPropio? pedidoPendiente;
 
   /// «y•••@gmail.com».
   String get correoEnmascarado {
@@ -3344,6 +3421,7 @@ class DatosRegistro {
     via = '';
     correoEntrada = '';
     canalCodigo = 'WhatsApp';
+    telefonoEnEspera = null;
   }
 
   /// Si viene de un enlace de invitación, el san al que va a entrar al terminar.
@@ -4005,7 +4083,14 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// Si la fecha límite de ese san ya pasó (en la maqueta, con un botón de demostración).
-  bool eleccionCerrada(String codigo) => _eleccionesCerradas.contains(codigo);
+  /// También se cierra sola cuando «hoy» (el reloj de la app) pasó de la fecha límite.
+  bool eleccionCerrada(String codigo) {
+    if (_eleccionesCerradas.contains(codigo)) return true;
+    final DateTime? hasta = sanDeInvitacion(codigo)?.eleccion?.hasta;
+    if (hasta == null) return false;
+    final DateTime hoy = sinTerminar.hoy;
+    return DateTime(hoy.year, hoy.month, hoy.day).isAfter(DateTime(hasta.year, hasta.month, hasta.day));
+  }
 
   void cerrarEleccionPropia(String codigo) {
     _eleccionesCerradas.add(codigo);
@@ -4470,10 +4555,18 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// «809-•••-0123».
-  String get telefonoEnmascarado {
-    final String t = _telefono;
-    if (t.length != 10) return t;
-    return '${t.substring(0, 3)}-•••-${t.substring(6)}';
+  String get telefonoEnmascarado => enmascararTelefono(_telefono);
+
+  /// Termina el registro: abre la sesión y, si venía de una invitación con un pedido hecho antes
+  /// de tener cuenta, lo envía ahora. Devuelve el san al que venía, si había.
+  SanNuevo? terminarRegistro() {
+    abrirSesion();
+    final SanNuevo? san = registro.entrandoA;
+    final PedidoPropio? pedido = registro.pedidoPendiente;
+    registro.entrandoA = null;
+    registro.pedidoPendiente = null;
+    if (san != null && pedido != null) ponerPedidoPropio(san.codigo, pedido);
+    return san;
   }
 
   // ---------- Bandeja de avisos ----------

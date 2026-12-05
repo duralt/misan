@@ -7,7 +7,7 @@ import '../widgets/cargando.dart';
 import '../widgets/entrada.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
-import 'bloqueo.dart' show textoPinIncorrecto;
+import 'bloqueo.dart' show olvidarPin, textoPinIncorrecto;
 
 /// «Ya tengo cuenta»: las mismas tres formas de entrar que al crear la cuenta. No pide el celular.
 class PantallaEntrar extends StatelessWidget {
@@ -87,6 +87,9 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   String _pin = '';
   String? _error;
 
+  /// Mientras entra, los botones quedan apagados: un doble toque no abre dos sesiones.
+  bool _entrando = false;
+
   /// PIN equivocados. Con 5 se acaban los intentos.
   int _errores = 0;
   static const int _intentos = 5;
@@ -94,7 +97,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   bool get _sinIntentos => _errores >= _intentos;
 
   void _digito(String d) {
-    if (_sinIntentos || _pin.length >= 6) return;
+    if (_entrando || _sinIntentos || _pin.length >= 6) return;
     setState(() {
       _error = null;
       _pin += d;
@@ -102,7 +105,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   }
 
   void _borrar() {
-    if (_pin.isEmpty) return;
+    if (_entrando || _pin.isEmpty) return;
     setState(() {
       _error = null;
       _pin = _pin.substring(0, _pin.length - 1);
@@ -110,6 +113,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   }
 
   Future<void> _entrar() async {
+    if (_entrando) return;
     if (_pin == '000000') {
       HapticFeedback.mediumImpact();
       setState(() {
@@ -119,6 +123,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
       });
       return;
     }
+    setState(() => _entrando = true);
     estado.abrirSesion();
     final NavigatorState nav = Navigator.of(context);
     await cargarCon(context,
@@ -136,9 +141,11 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
       progreso: false,
       titulo: 'Escribe tu PIN',
       boton: _sinIntentos ? 'Recibir un código' : 'Entrar',
-      alBoton: _sinIntentos
-          ? () => Navigator.of(context).pushNamed('/entrar/pin-nuevo')
-          : (_pin.length == 6 ? _entrar : null),
+      alBoton: _entrando
+          ? null
+          : (_sinIntentos
+              ? () => olvidarPin(context)
+              : (_pin.length == 6 ? _entrar : null)),
       hijos: <Widget>[
         Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
         if (_error != null)
@@ -146,7 +153,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
         const SizedBox(height: 16),
         Center(
           child: TecladoPin(
-            activo: !_sinIntentos,
+            activo: !_sinIntentos && !_entrando,
             alDigito: _digito,
             alBorrar: _borrar,
             color: c.onSurface,
@@ -158,11 +165,11 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
             alignment: Alignment.center,
             child: _errores >= 2
                 ? FilledButton.tonal(
-                    onPressed: () => Navigator.of(context).pushNamed('/entrar/pin-nuevo'),
+                    onPressed: _entrando ? null : () => olvidarPin(context),
                     child: const Text('¿Olvidaste tu PIN?'),
                   )
                 : TextButton(
-                    onPressed: () => Navigator.of(context).pushNamed('/entrar/pin-nuevo'),
+                    onPressed: _entrando ? null : () => olvidarPin(context),
                     child: const Text('¿Olvidaste tu PIN?'),
                   ),
           ),
@@ -171,7 +178,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   }
 }
 
-/// «Olvidé mi PIN»: se confirman los últimos 4 dígitos de la cédula y se crea otro PIN.
+/// «Olvidé mi PIN»: después de entrar otra vez (código al correo, Google o Apple) se crea otro PIN.
 class PantallaPinNuevo extends StatefulWidget {
   const PantallaPinNuevo({super.key});
 
@@ -180,37 +187,11 @@ class PantallaPinNuevo extends StatefulWidget {
 }
 
 class _EstadoPinNuevo extends State<PantallaPinNuevo> {
-  /// 0 = últimos 4 de la cédula, 1 = crear el PIN, 2 = repetirlo.
+  /// 0 = crear el PIN, 1 = repetirlo.
   int _fase = 0;
-  final TextEditingController _cedula = TextEditingController();
-  final FocusNode _foco = FocusNode();
   String _pin = '';
   String _primero = '';
   String? _error;
-
-  /// Los últimos 4 dígitos de la cédula de muestra.
-  String get _ultimos4 {
-    final String d = Gente.yokasta.cuenta.documento;
-    return d.substring(d.length - 4);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _foco.addListener(_refrescar);
-  }
-
-  void _refrescar() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _foco.removeListener(_refrescar);
-    _cedula.dispose();
-    _foco.dispose();
-    super.dispose();
-  }
 
   void _digito(String d) {
     if (_pin.length >= 6) return;
@@ -227,22 +208,10 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
 
   void _seguir() {
     if (_fase == 0) {
-      if (_cedula.text != _ultimos4) {
-        setState(() {
-          _error = 'Esos dígitos no coinciden con tu cédula';
-          _cedula.clear();
-        });
-        return;
-      }
-      setState(() {
-        _fase = 1;
-        _error = null;
-      });
-    } else if (_fase == 1) {
       setState(() {
         _primero = _pin;
         _pin = '';
-        _fase = 2;
+        _fase = 1;
       });
     } else if (_pin == _primero) {
       estado.abrirSesion();
@@ -250,7 +219,7 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
       avisar(context, 'Tu PIN nuevo está listo');
     } else {
       setState(() {
-        _fase = 1;
+        _fase = 0;
         _pin = '';
         _primero = '';
         _error = 'Los PIN no coinciden. Vuelve a crearlo.';
@@ -258,105 +227,24 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
     }
   }
 
-  Widget _caja(int i) {
-    final ThemeData t = Theme.of(context);
-    final ColorScheme c = t.colorScheme;
-    final String texto = _cedula.text;
-    final bool lleno = i < texto.length;
-    final bool activa = _foco.hasFocus && i == texto.length.clamp(0, 3);
-    return Container(
-      width: 48,
-      height: 56,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: _error != null ? c.error : (activa ? c.secondary : c.outline),
-          width: activa || _error != null ? 2 : 1,
-        ),
-      ),
-      child: Text(
-        lleno ? texto[i] : '',
-        style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra, fontSize: 24),
-      ),
-    );
-  }
-
-  List<Widget> _cuerpoCedula() {
-    return <Widget>[
-      Semantics(
-        label: 'Últimos 4 dígitos de la cédula',
-        textField: true,
-        child: SizedBox(
-          height: 56,
-          child: Stack(
-            children: <Widget>[
-              ExcludeSemantics(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    for (int i = 0; i < 4; i++) ...<Widget>[
-                      if (i > 0) const SizedBox(width: 12),
-                      _caja(i),
-                    ],
-                  ],
-                ),
-              ),
-              Positioned.fill(
-                child: TextField(
-                  controller: _cedula,
-                  focusNode: _foco,
-                  autofocus: true,
-                  maxLength: 4,
-                  keyboardType: TextInputType.number,
-                  enableInteractiveSelection: false,
-                  showCursor: false,
-                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: Color(0x00000000), fontSize: 1),
-                  decoration: const InputDecoration(
-                    counterText: '',
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                  ),
-                  onChanged: (String _) => setState(() => _error = null),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      if (_error != null) Semantics(liveRegion: true, child: ErrorConIcono(_error!)),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final ColorScheme c = Theme.of(context).colorScheme;
-    final String titulo = _fase == 0
-        ? 'Para crear otro PIN, confirma los últimos 4 dígitos de tu cédula'
-        : (_fase == 1 ? 'Crea tu PIN de 6 dígitos' : 'Repítelo');
     return PasoRegistro(
       paso: 3,
       progreso: false,
-      titulo: titulo,
-      detalle: _fase == 0 ? null : 'Lo usarás para abrir MiSan. No se lo des a nadie.',
-      boton: _fase == 2 ? 'Listo' : 'Seguir',
-      alBoton: _fase == 0
-          ? (_cedula.text.length == 4 ? _seguir : null)
-          : (_pin.length == 6 ? _seguir : null),
-      hijos: _fase == 0
-          ? _cuerpoCedula()
-          : <Widget>[
-              Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
-              if (_error != null) Semantics(liveRegion: true, child: ErrorConIcono(_error!)),
-              const SizedBox(height: 16),
-              Center(
-                child: TecladoPin(alDigito: _digito, alBorrar: _borrar, color: c.onSurface),
-              ),
-            ],
+      titulo: _fase == 0 ? 'Crea tu PIN de 6 dígitos' : 'Repítelo',
+      detalle: 'Lo usarás para abrir MiSan. No se lo des a nadie.',
+      boton: _fase == 1 ? 'Listo' : 'Seguir',
+      alBoton: _pin.length == 6 ? _seguir : null,
+      hijos: <Widget>[
+        Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
+        if (_error != null) Semantics(liveRegion: true, child: ErrorConIcono(_error!)),
+        const SizedBox(height: 16),
+        Center(
+          child: TecladoPin(alDigito: _digito, alBorrar: _borrar, color: c.onSurface),
+        ),
+      ],
     );
   }
 }
