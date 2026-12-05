@@ -700,8 +700,10 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
-                BotonDemo(
-                  texto: 'Demo: me aceptaron',
+                DemoDePantalla(
+                  id: 'me-aceptaron',
+                  titulo: 'Me aceptaron',
+                  detalle: 'Marca tu pedido como aceptado y te da un puesto.',
                   alTocar: () {
                     estado.ponerPedidoPropio(
                         _codigo,
@@ -716,8 +718,10 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         if (!cerrada)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: BotonDemo(
-              texto: 'Demo: llega la fecha límite',
+            child: DemoDePantalla(
+              id: 'fecha-limite-invitacion',
+              titulo: 'Llega la fecha límite',
+              detalle: 'Cierra la elección y hace el sorteo de los puestos.',
               alTocar: () {
                 estado.cerrarEleccionPropia(_codigo);
                 setState(() => _editando = false);

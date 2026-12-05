@@ -141,22 +141,33 @@ class _FilaFecha extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final bool cobrada = indice < san.proximaFecha;
     final int total = cobran.fold(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
-    // «Cobrada y confirmada» sale de lo confirmado, no solo de la fecha: si ya pasó y faltan
-    // pagos por confirmar, dice que falta.
+    // La etiqueta sale de lo confirmado, no solo de la fecha, también en fechas pasadas: las
+    // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
+    // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
+    // que te llega lo está.
     final AvanceDeCobro? avance = proxima ? estado.avanceDe(san) : null;
     final DateTime hoy = sinTerminar.hoy;
-    final bool paso = proxima && !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
-    final String etiqueta = cobrada
-        ? 'Cobrada y confirmada'
-        : (proxima
-            ? (paso
-                ? (avance == null
-                    ? 'Cobrada'
-                    : (avance.completo ? 'Cobrada y confirmada' : 'Cobrada · falta confirmar'))
-                : 'Próxima')
-            : '');
+    final bool paso = !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
+    final bool yoCobro = cobran.any((Cobro x) => x.miembro == Gente.yokasta);
+    final String etiqueta;
+    if (indice < san.proximaFecha) {
+      etiqueta = 'Cobrada y confirmada';
+    } else if (!paso) {
+      etiqueta = proxima ? 'Próxima' : '';
+    } else if (proxima) {
+      etiqueta = avance == null
+          ? 'Cobrada'
+          : (avance.completo ? 'Cobrada y confirmada' : 'Cobrada · falta confirmar');
+    } else {
+      // Fechas que el reloj de la app ya pasó y de las que todavía no hay nada confirmado.
+      etiqueta = yoCobro ? 'Cobrada · falta confirmar' : 'Cobrada';
+    }
+    final bool cobrada = etiqueta == 'Cobrada y confirmada';
+    // Lo que pasa por quien organiza en esa fecha (para «Por ti pasan …»).
+    final int pasan = avance != null && puedeOrganizar(san)
+        ? pasaPorLaOrganizadora(san, planDePagos(san: san, cobranEsaFecha: cobran), cobran)
+        : 0;
     return Semantics(
       container: true,
       child: Container(
@@ -199,7 +210,10 @@ class _FilaFecha extends StatelessWidget {
             if (avance != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text(avance.texto,
+                child: Text(
+                    pasan > 0
+                        ? 'Por ti pasan ${rd(pasan)} · confirmados ${rd(avance.confirmado)}'
+                        : avance.texto,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
               ),
             Padding(

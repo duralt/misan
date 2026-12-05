@@ -103,9 +103,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       for (final SinTerminar s in sinTerminar.lista)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.libreta),
-          titulo: '${s.enArmar ? 'Terminar de armar' : 'Terminar de crear'} '
-              '${s.nombre.trim().isEmpty ? 'tu san' : s.nombre.trim()}',
-          subtitulo: s.lineaFalta,
+          titulo: s.enArmar ? 'Terminar de armar' : 'Terminar de crear',
+          subtitulo: '${s.titulo} · ${s.faltaCorto}',
           flecha: true,
           alTocar: () => seguirSinTerminar(context, s),
         ),
@@ -118,7 +117,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
               p.fecha,
               Fila(
                 inicio: const CuadritoIcono(IconoMiSan.cuota),
-                titulo: 'Pagar tu cuota de ${rd(p.monto)}',
+                titulo: 'Pagar ${rd(p.monto)}',
                 subtitulo:
                     '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
                 flecha: true,
@@ -133,8 +132,10 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                 inicio: const CuadritoIcono(IconoMiSan.candado),
                 titulo: 'Esperando que ${p.para} confirme tu pago',
                 subtitulo: 'San familiar · cuota del ${fechaCorta(p.fecha)}',
-                pie: BotonDemo(
-                  texto: 'Demo: simular confirmación',
+                pie: DemoDePantalla(
+                  id: 'confirmacion-familiar',
+                  titulo: 'Simular confirmación del San familiar',
+                  detalle: 'Hace como si quien cobra hubiera confirmado tu pago.',
                   alTocar: estado.simularConfirmacionFamiliar,
                 ),
               ),
@@ -148,7 +149,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           p.fecha,
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
-            titulo: 'Pagar tu cuota de ${rd(p.monto)}',
+            titulo: 'Pagar ${rd(p.monto)}',
             subtitulo: '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
@@ -160,15 +161,15 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     final int porConfirmar = estado.porConfirmarOficina;
     final DesgloseCobro? tuyo = desgloseTuyo(oficina);
     final String sub = porConfirmar > 0
-        ? 'San de la oficina · confirma ${porConfirmar == 1 ? '1 pago que te enviaron' : '$porConfirmar pagos que te enviaron'}'
-        : 'San de la oficina · ${rd(estado.llegadoOficina)} confirmados';
+        ? 'San de la oficina · ${fechaConDia(oficina.fechaCuota)} · $porConfirmar por confirmar'
+        : 'San de la oficina · ${fechaConDia(oficina.fechaCuota)}';
     if (sanesTodos.contains(oficina)) {
     filas.add((
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuenta),
-        titulo: 'Te llegan ${rd(tuyo!.neto)} el ${fechaConDia(oficina.fechaCuota)}',
-        subtitulo: 'Tu turno de ${rd(tuyo.turno)} menos tu cuota · $sub',
+        titulo: 'Te llegan ${rd(tuyo!.neto)}',
+        subtitulo: sub,
         flecha: true,
         alTocar: () => porConfirmar > 0
             ? Navigator.of(context).pushNamed('/validar')
@@ -187,10 +188,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.comprobante),
-          titulo: s.seRifa
-              ? 'Recoges ${rd(a.total)} el ${fechaCorta(f)}'
-              : 'Te llegan ${rd(a.total)} el ${fechaCorta(f)}',
-          subtitulo: '${s.nombre} · ${a.texto}',
+          titulo: s.seRifa ? 'Recoges ${rd(a.total)}' : 'Te llegan ${rd(a.total)}',
+          subtitulo: '${s.nombre} · ${fechaCorta(f)}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/validar', arguments: s),
         ),
@@ -224,8 +223,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         entrega,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
-          titulo: 'Rifar la entrega del ${fechaCorta(entrega)}',
-          subtitulo: '${barrio.nombre} · ${n - estado.faltanPorPagar(barrio)} de $n confirmados',
+          titulo: 'Rifar la entrega',
+          subtitulo:
+              '${barrio.nombre} · ${fechaCorta(entrega)} · ${n - estado.faltanPorPagar(barrio)} de $n confirmados',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
         ),
@@ -238,8 +238,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         ultimaFechaDe(s),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.ronda),
-          titulo: 'Preparar el próximo ${s.nombre}',
-          subtitulo: 'Termina el ${fechaCorta(ultimaFechaDe(s))}',
+          titulo: 'Preparar el próximo san',
+          subtitulo: '${s.nombre} · termina el ${fechaCorta(ultimaFechaDe(s))}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/proximo', arguments: s),
         ),
@@ -254,17 +254,15 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                   q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego)
               .toList();
       final String nota = atrasados.isEmpty
-          ? '${oficina.nombre} · vencen el ${oficina.fechaCuota}'
+          ? '${oficina.nombre} · ${oficina.fechaCuota}'
           : (atrasados.length == 1
-              ? 'San de la oficina · ${atrasados.first.miembro.corto} está atrasado'
-              : 'San de la oficina · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados');
+              ? '${oficina.nombre} · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} está atrasado'
+              : '${oficina.nombre} · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados');
       tareas.add((
         fechaDe(oficina.fechaCuota),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-          titulo: deben == 1
-              ? 'Cobrar 1 cuota del ${oficina.fechaCuota}'
-              : 'Cobrar $deben cuotas del ${oficina.fechaCuota}',
+          titulo: deben == 1 ? 'Cobrar 1 cuota' : 'Cobrar $deben cuotas',
           subtitulo: nota,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
@@ -277,7 +275,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cambio),
           titulo: 'Aprobar un cambio de turno',
-          subtitulo: 'San de la oficina · Franklin T. y Yudelka B.',
+          subtitulo: '${oficina.nombre} · Franklin T. y Yudelka B.',
           flecha: true,
           alTocar: () => mostrarCambio(context, san: oficina),
         ),
@@ -359,11 +357,14 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          BandaPestana(
-            titulo: 'Mis sanes',
-            subtitulo: 'Jueves 3 de diciembre · la quincena cierra el 15',
-            inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
-            acciones: <Widget>[_acciones(context)],
+          ListenableBuilder(
+            listenable: sinTerminar,
+            builder: (BuildContext context, Widget? _) => BandaPestana(
+              titulo: 'Inicio',
+              subtitulo: fechaLarga(sinTerminar.hoy),
+              inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
+              acciones: <Widget>[_acciones(context)],
+            ),
           ),
           Expanded(
             child: ListenableBuilder(

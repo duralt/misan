@@ -306,17 +306,19 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Próxima'), findsOneWidget);
-      expect(find.textContaining('Confirmados RD\$0 · Faltan RD\$'), findsOneWidget);
+      // Lo que pasa por ti (no lo que se paga directo): «Por ti pasan … · confirmados …».
+      expect(find.textContaining('Por ti pasan RD\$'), findsOneWidget);
+      expect(find.textContaining(' · confirmados RD\$0'), findsOneWidget);
       final List<PagoRevisable> pagos = ajenos(estado, contabilidad);
       estado.confirmarRevision(contabilidad,
           llegaron: <Miembro>[pagos.first.de], noLlegaron: <Miembro>[]);
       await tester.pump();
-      expect(find.textContaining('Confirmados ${rd(sumaDe(pagos, pagos.first.de))} · Faltan RD\$'),
-          findsOneWidget);
+      expect(find.textContaining(' · confirmados RD\$0'), findsNothing);
+      expect(find.textContaining('Por ti pasan RD\$'), findsOneWidget);
       await cerrar(tester);
     });
 
-    testWidgets('Inicio y Pagos muestran lo confirmado del san por números',
+    testWidgets('Inicio y Pagos tienen una fila corta del san por números; la cifra va en Confirmar pagos',
         (WidgetTester tester) async {
       pantalla(tester);
       final List<PagoRevisable> pagos = ajenos(estado, contabilidad);
@@ -327,13 +329,23 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining(avance), findsWidgets);
+      expect(find.textContaining('San de Contabilidad · dom 27 dic'), findsOneWidget);
+      expect(find.textContaining(avance), findsNothing);
       await cerrar(tester);
 
       await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining(avance), findsWidgets);
+      expect(find.textContaining('San de Contabilidad · RD\$'), findsWidgets);
+      expect(find.textContaining(avance), findsNothing);
+      await cerrar(tester);
+
+      // La cifra completa vive en la pantalla de destino.
+      await tester.pumpWidget(MaterialApp(
+          theme: construirTema(paletaMarca, Brightness.light),
+          home: PantallaValidar(san: contabilidad)));
+      await tester.pump();
+      expect(find.text(avance), findsOneWidget);
       await cerrar(tester);
     });
   });

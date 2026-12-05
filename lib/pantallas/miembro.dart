@@ -29,6 +29,30 @@ Miembro _quienRecibe(San san, String fecha) {
   return san.organizadora;
 }
 
+/// Lo que hay de [m] en un san sin turnos (por números o que se rifa): sus números y lo que
+/// cobra o cobró. Vacío si todavía no hay nada.
+List<String> movimientosSinTurno(San san, Miembro m) {
+  final List<String> lineas = <String>[];
+  for (final Participacion p in san.participaciones) {
+    if (p.miembro == m) lineas.add('Tiene ${cantidadTexto(p.numeros, san.escala)}');
+  }
+  if (san.seRifa) {
+    for (final Rifa r in estado.rifasDe(san)) {
+      final int suyos = r.salieron.where((Boleto b) => b.miembro == m).length;
+      if (suyos > 0) {
+        lineas.add('Cobró el ${fechaCorta(r.fecha)} · ${rd(suyos * san.cobroPorNumero)}');
+      }
+    }
+  } else {
+    final List<DateTime> fechas = san.fechasCobro;
+    for (int i = 0; i < fechas.length && i < san.cobros.length; i++) {
+      final int suyos = san.cobros[i].where((Cobro c) => c.miembro == m).fold(0, (int a, Cobro c) => a + c.numeros);
+      if (suyos > 0) lineas.add('Cobra el ${fechaCorta(fechas[i])} · ${cantidadTexto(suyos, san.escala)}');
+    }
+  }
+  return lineas;
+}
+
 /// Historial de cuotas de una persona en un san.
 class PantallaMiembro extends StatelessWidget {
   const PantallaMiembro({super.key, this.sanId = 'oficina', this.miembro = Gente.junior});
@@ -146,10 +170,11 @@ class PantallaMiembro extends StatelessWidget {
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
           final List<Turno> turnos = estado.turnosDe(san);
-          final Turno turno = turnos.firstWhere(
-            (Turno u) => u.miembro == miembro,
-            orElse: () => turnos.first,
-          );
+          // Un san por números o que se rifa no tiene turnos: no se busca ninguno.
+          final Turno? turno = turnos.isEmpty
+              ? null
+              : turnos.firstWhere((Turno u) => u.miembro == miembro, orElse: () => turnos.first);
+          final List<String> sinTurno = turno == null ? movimientosSinTurno(san, miembro) : <String>[];
           // Quien solo participa ve de otra persona su nombre, su turno y su fecha, nada más.
           if (!puedeOrganizar(san) && miembro != Gente.yokasta) {
             return ListView(
@@ -170,10 +195,11 @@ class PantallaMiembro extends StatelessWidget {
                               child: Text(miembro.nombre, style: t.textTheme.titleLarge),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              'Turno ${turno.numero} · cobra el ${turno.fecha}',
-                              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-                            ),
+                            if (turno != null)
+                              Text(
+                                'Turno ${turno.numero} · cobra el ${turno.fecha}',
+                                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                              ),
                           ],
                         ),
                       ),
@@ -185,6 +211,14 @@ class PantallaMiembro extends StatelessWidget {
                   child: Text(san.nombre,
                       style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
                 ),
+                if (turno == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text(
+                      sinTurno.isEmpty ? 'Todavía no hay movimientos.' : sinTurno.join('\n'),
+                      style: t.textTheme.bodyMedium,
+                    ),
+                  ),
               ],
             );
           }
@@ -213,10 +247,11 @@ class PantallaMiembro extends StatelessWidget {
                             child: Text(miembro.nombre, style: t.textTheme.titleLarge),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            'Turno ${turno.numero} · recibe el ${turno.fecha}',
-                            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-                          ),
+                          if (turno != null)
+                            Text(
+                              'Turno ${turno.numero} · recibe el ${turno.fecha}',
+                              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                            ),
                           Text(
                             'Cobra en ${cuenta.banco} ${cuenta.enmascarada}',
                             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
@@ -243,12 +278,23 @@ class PantallaMiembro extends StatelessWidget {
                   ],
                 ),
               ),
-              Grupo(
-                titulo: 'Cuotas',
-                hijos: <Widget>[
-                  for (int i = 0; i < filas.length; i++) _fila(context, san, filas[i], i),
-                ],
-              ),
+              if (turno == null && filas.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Text(
+                    movimientosSinTurno(san, miembro).isEmpty
+                        ? 'Todavía no hay movimientos.'
+                        : movimientosSinTurno(san, miembro).join('\n'),
+                    style: t.textTheme.bodyMedium,
+                  ),
+                )
+              else
+                Grupo(
+                  titulo: 'Cuotas',
+                  hijos: <Widget>[
+                    for (int i = 0; i < filas.length; i++) _fila(context, san, filas[i], i),
+                  ],
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(

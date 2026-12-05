@@ -426,8 +426,10 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       titulo: i.nombre,
       subtitulo: estadoTexto,
       pie: i.respuesta == 0
-          ? BotonDemo(
-              texto: 'Demo: simular respuesta',
+          ? DemoDePantalla(
+              id: 'respuesta-${i.nombre}',
+              titulo: 'Simular respuesta de ${i.nombre}',
+              detalle: 'Alterna entre «Aceptó» y «No quiso entrar».',
               alTocar: () => setState(() {
                 // Maqueta: alterna entre «Aceptó» y «No quiso entrar».
                 final int conRespuesta =
@@ -536,8 +538,10 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-            child: BotonDemo(
-              texto: _lleno ? 'Demo: volver a como está' : 'Demo: ver cuando estén todos',
+            child: DemoDePantalla(
+              id: 'ver-todos',
+              titulo: _lleno ? 'Volver a como está' : 'Ver cuando estén todos',
+              detalle: 'Muestra la lista como quedaría con todas las personas dentro.',
               alTocar: san.porNumeros
                   ? () => abrirConEspera(context, '/san/contabilidad',
                       mensaje: 'Armando quién le paga a quién…',

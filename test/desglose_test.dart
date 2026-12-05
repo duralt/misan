@@ -264,13 +264,14 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Inicio: «Te llegan RD\$18,000» con el turno y la cuota', (WidgetTester tester) async {
+  testWidgets('Inicio: «Te llegan RD\$18,000» en una fila corta; la cuenta está en el san', (WidgetTester tester) async {
     pantalla(tester);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('Te llegan RD\$18,000 el mar 15 dic'), findsOneWidget);
-    expect(find.textContaining('Tu turno de RD\$20,000 menos tu cuota'), findsOneWidget);
+    expect(find.text('Te llegan RD\$18,000'), findsOneWidget);
+    expect(find.textContaining('San de la oficina · mar 15 dic'), findsOneWidget);
+    expect(find.textContaining('menos tu cuota'), findsNothing);
     expect(find.textContaining('Recibes RD\$20,000'), findsNothing);
     await cerrar(tester);
   });

@@ -90,13 +90,13 @@ class PantallaPagos extends StatelessWidget {
       final int faltan = estado.faltanPorPagar(r);
       final int n = r.participaciones.length;
       final String detalle = faltan == 0
-          ? 'Recogiste ${rd(r.entrega)} de $n · falta rifarla'
-          : '${rd((n - faltan) * r.cuota)} de ${rd(r.entrega)} · faltan $faltan por pagar';
+          ? '${r.nombre} · ${rd(r.entrega)} de $n · falta rifarla'
+          : '${r.nombre} · ${rd((n - faltan) * r.cuota)} de ${rd(r.entrega)} · faltan $faltan por pagar';
       filas.add((
         entrega,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
-          titulo: 'Entrega del ${fechaCorta(entrega)} · ${r.nombre}',
+          titulo: 'Entrega del ${fechaCorta(entrega)}',
           subtitulo: detalle,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed(rutaDeSan(r)),
@@ -112,9 +112,9 @@ class PantallaPagos extends StatelessWidget {
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
-        titulo: 'Cuota del ${oficina.fechaCuota} · ${oficina.nombre}',
+        titulo: 'Cuota del ${oficina.fechaCuota}',
         subtitulo:
-            '${rd(confirmado)} confirmados de ${rd(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
+            '${oficina.nombre} · ${rd(confirmado)} de ${rd(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ),
@@ -128,21 +128,14 @@ class PantallaPagos extends StatelessWidget {
       final DateTime f = nu.fechasCobro[nu.proximaFecha];
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
       final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
-      final List<Miembro> pasa = cobranPorLaOrganizadora(
-        nu,
-        planDePagos(san: nu, cobranEsaFecha: nu.cobros[nu.proximaFecha]),
-      );
-      final AvanceDeCobro? avance = estado.avanceDe(nu);
-      final String progreso = avance == null ? '' : ' · ${avance.texto}';
-      final String detalle = pasa.isEmpty
-          ? 'Te pagan ${rd(suma)} de ${personas.length} personas$progreso'
-          : 'Te pasan ${rd(suma)} de ${personas.length} personas$progreso; se los pasas a ${pasa.map((Miembro m) => m.corto).join(' y ')}';
+      // El detalle («se los pasas a …», lo confirmado) vive en la pantalla del mes.
+      final String detalle = '${nu.nombre} · ${rd(suma)} de ${personas.length} personas';
       filas.add((
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-          titulo: 'Cobro del ${fechaCorta(f)} · ${nu.nombre}',
-          subtitulo: conPunto(detalle),
+          titulo: 'Cobro del ${fechaCorta(f)}',
+          subtitulo: detalle,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('${rutaDeSan(nu)}/mes'),
         ),
@@ -152,27 +145,31 @@ class PantallaPagos extends StatelessWidget {
     return <Widget>[for (final (DateTime, Widget) f in filas) f.$2];
   }
 
-  /// «Tus pagos»: lo que viene, por fecha.
+  /// «Tus pagos»: lo que viene, por fecha. El título es el san; la línea de abajo, la cuota y a quién.
   List<Widget> _tusPagos(BuildContext context) {
     final List<Widget> filas = <Widget>[];
     for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
       final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
-      final String titulo = '${p.san.nombre} · cuota del $cuando';
+      final String cuota = 'Cuota del $cuando';
       switch (p.san.id) {
         case 'familiar':
           final String quien = p.para;
           switch (p.estado) {
             case EstadoPagoYo.enviado:
               filas.add(filaPago(
-                  titulo: titulo, monto: p.monto, subtitulo: 'Enviada, falta que $quien confirme'));
+                  titulo: p.san.nombre,
+                  monto: p.monto,
+                  subtitulo: '$cuota · enviada, falta que $quien confirme'));
               break;
             case EstadoPagoYo.confirmado:
-              filas.add(filaPago(titulo: titulo, monto: p.monto, subtitulo: 'Confirmada hoy'));
+              filas.add(filaPago(
+                  titulo: p.san.nombre, monto: p.monto, subtitulo: '$cuota · confirmada hoy'));
               break;
             default:
               filas.add(filaPago(
-                titulo: titulo,
+                titulo: p.san.nombre,
                 monto: p.monto,
+                subtitulo: '$cuota · a $quien',
                 estadoCuota: EstadoCuota.pendiente,
                 alTocar: () => Navigator.of(context).pushNamed('/pagar'),
               ));
@@ -180,9 +177,9 @@ class PantallaPagos extends StatelessWidget {
           break;
         case 'contabilidad':
           filas.add(filaPago(
-            titulo: titulo,
+            titulo: p.san.nombre,
             monto: p.monto,
-            subtitulo: 'Para ${p.para} · vence ${fechaCorta(p.fecha)}',
+            subtitulo: '$cuota · a ${p.para}',
             estadoCuota: EstadoCuota.pendiente,
             alTocar: () =>
                 Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
@@ -190,7 +187,7 @@ class PantallaPagos extends StatelessWidget {
           break;
         default:
           filas.add(filaPago(
-            titulo: titulo,
+            titulo: p.san.nombre,
             monto: p.monto,
             subtitulo: p.estado == EstadoPagoYo.propiaLaRecoges
                 ? 'Tu propia cuota · la recoges tú'
@@ -206,11 +203,11 @@ class PantallaPagos extends StatelessWidget {
     return <Widget>[
       for (final PagoDeYokasta p in estado.pagosHechosDeYokasta())
         filaPago(
-          titulo: '${p.san.nombre} · cuota del ${fechaCorta(p.fecha).substring(4)}',
+          titulo: p.san.nombre,
           monto: p.monto,
           subtitulo: p.san.id == 'contabilidad'
-              ? 'A ${p.para} · pagaste el ${p.pagoEl}'
-              : 'Pagaste el ${p.pagoEl}',
+              ? 'Cuota del ${fechaCorta(p.fecha).substring(4)} · a ${p.para} · pagaste el ${p.pagoEl}'
+              : 'Cuota del ${fechaCorta(p.fecha).substring(4)} · pagaste el ${p.pagoEl}',
         ),
     ];
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
+import 'package:misan/pantallas/demostracion.dart';
 import 'package:misan/pantallas/invitacion.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/seleccion.dart';
@@ -36,6 +37,19 @@ void main() {
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: ListView(children: <Widget>[TarjetaInvitacion(san: san)])),
       );
+
+  /// Las acciones de demostración se tocan desde Perfil › Demostración, encima de la pantalla.
+  Future<void> demo(WidgetTester tester, String titulo) async {
+    final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(titulo), 80,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text(titulo));
+    await tester.pump();
+    nav.pop();
+    await tester.pumpAndSettle();
+  }
 
   Future<void> abrir(WidgetTester tester, SanNuevo san) async {
     tester.view.physicalSize = const Size(390, 4000);
@@ -152,17 +166,17 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
   });
 
-  testWidgets('«Demo: me aceptaron» y la fecha límite con sorteo', (WidgetTester tester) async {
+  testWidgets('«Me aceptaron» (demostración) y la fecha límite con sorteo', (WidgetTester tester) async {
     final SanNuevo s = sanAlmacen;
     await abrir(tester, s);
     await tester.tap(find.text('Pedir mi puesto'));
     await tester.pump();
-    await tester.tap(find.text('Demo: me aceptaron'));
+    await demo(tester, 'Me aceptaron');
     await tester.pump();
     expect(find.text('Ya estás dentro de San del almacén.'), findsOneWidget);
     expect(find.text('Ir al inicio'), findsOneWidget);
     expect(estado.pedidosPendientes, isEmpty);
-    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await demo(tester, 'Llega la fecha límite');
     await tester.pump();
     expect(find.text('La elección cerró el ${fechaCorta(DateTime(2026, 12, 11))}.'),
         findsOneWidget);
@@ -177,9 +191,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Pedir mi puesto'));
     await tester.pump();
-    await tester.tap(find.text('Demo: me aceptaron'));
+    await demo(tester, 'Me aceptaron');
     await tester.pump();
-    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await demo(tester, 'Llega la fecha límite');
     await tester.pump();
     expect(find.textContaining('La elección cerró el'), findsOneWidget);
     expect(find.textContaining('salió por sorteo'), findsNothing);
@@ -226,7 +240,7 @@ void main() {
     await tester.tap(find.text('Pedir mi puesto'));
     await tester.pump();
     expect(find.textContaining('Falta que Altagracia R. te acepte'), findsOneWidget);
-    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await demo(tester, 'Llega la fecha límite');
     await tester.pump();
     expect(find.text('La elección cerró el ${fechaCorta(DateTime(2026, 12, 11))}.'), findsOneWidget);
     expect(find.text('Tu pedido no llegó a aceptarse. Habla con Altagracia R.'), findsOneWidget);

@@ -211,7 +211,13 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
-                        const Fila(titulo: 'MiSan 0.15.4', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(
+                          titulo: 'Demostración',
+                          subtitulo: 'Acciones que solo existen en la maqueta',
+                          flecha: true,
+                          alTocar: () => Navigator.of(context).pushNamed('/demostracion'),
+                        ),
+                        const Fila(titulo: 'MiSan 0.15.5', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

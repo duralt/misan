@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
-import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/plus.dart';
@@ -67,13 +66,6 @@ class PantallaPlus extends StatelessWidget {
                   for (final San s in sanesQueAdministras) _filaSan(context, s.nombre, s.id),
                   if (estado.plusEn('nuevo')) _filaSan(context, 'El san que estás creando', 'nuevo'),
                 ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: BotonDemo(
-                  texto: 'Demo: quitar Plus',
-                  alTocar: estado.desactivarPlus,
-                ),
               ),
             ],
           );

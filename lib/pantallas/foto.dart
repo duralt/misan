@@ -169,7 +169,12 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: BotonDemo(texto: 'Demo: usar una lista de ejemplo', alTocar: _demo),
+            child: DemoDePantalla(
+              id: 'lista-foto',
+              titulo: 'Usar una lista de ejemplo',
+              detalle: 'Hace como si la foto tuviera una lista de ejemplo.',
+              alTocar: _demo,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

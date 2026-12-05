@@ -283,6 +283,21 @@ class SinTerminar {
     ].join(' · ');
   }
 
+  /// Lo que falta, en pocas palabras, para una fila corta («faltan 5 números»). El detalle
+  /// completo está en [lineaFalta] y en la pantalla del san.
+  String get faltaCorto {
+    final Armado? a = armado;
+    if (a == null) return 'paso ${paso + 1} de 3';
+    final int sd = a.sinDueno;
+    if (sd > 0) {
+      final bool uno = sd == a.escala || (a.escala == 2 && sd == 1);
+      return '${uno ? 'falta' : 'faltan'} ${cantidadTexto(sd, a.escala)}';
+    }
+    final List<String> r = a.razones;
+    if (r.isEmpty) return 'listo para terminar';
+    return r.first[0].toLowerCase() + r.first.substring(1);
+  }
+
   /// «Lo tocaste hoy» / «ayer» / «hace 5 días» · «se borra el 4 ene».
   String lineaTocado(DateTime hoy) {
     final int d = diasSinTocar(hoy);

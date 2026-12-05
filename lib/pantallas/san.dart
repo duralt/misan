@@ -481,10 +481,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final List<CuotaMiembro> confirmadas = de((EstadoCuota e) => e == EstadoCuota.confirmado);
     final List<CuotaMiembro> propias = de((EstadoCuota e) => e == EstadoCuota.propia);
     final int deben = atrasadas.length + pendientes.length;
-    final int nConfirmados = confirmadas.length + propias.length;
+    // Una sola base, la misma de Confirmar pagos e Inicio: lo que le llega a quien cobra, sin su
+    // propia cuota (que no se paga a sí misma): el renglón de quien cobra no cuenta ni sale.
+    final int nConfirmados = confirmadas.length;
     final int nPorConfirmar = porConfirmar.length;
+    final int nOtros = todas.length - propias.length;
     final int cobrado = nConfirmados * san.cuota;
-    final int total = san.numeros * san.cuota;
+    final int total = nOtros * san.cuota;
     final int falta = deben;
     final bool yoRecibo = san.turnoProximo.miembro == Gente.yokasta;
 
@@ -494,14 +497,13 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     } else if (_filtro == 1) {
       visibles = porConfirmar;
     } else if (_filtro == 2) {
-      visibles = <CuotaMiembro>[...confirmadas, ...propias];
+      visibles = confirmadas;
     } else {
       visibles = <CuotaMiembro>[
         ...atrasadas,
         ...pendientes,
         ...porConfirmar,
         ...confirmadas,
-        ...propias,
       ];
     }
 
@@ -539,7 +541,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final String quienRecibe =
         yoRecibo ? 'la recibes tú' : 'la recibe ${san.turnoProximo.miembro.corto}';
     final String encabezado = 'Cuota del ${san.fechaCuota} · $quienRecibe';
-    final StringBuffer linea = StringBuffer('$nConfirmados de ${san.numeros} confirmados');
+    final StringBuffer linea = StringBuffer('$nConfirmados de $nOtros confirmados');
     if (nPorConfirmar > 0) linea.write(' · $nPorConfirmar por confirmar');
     if (falta > 0) {
       linea.write(' · faltan $falta');
@@ -595,9 +597,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 DesgloseCobroTarjeta(desgloseTuyo(san)!),
               ],
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                 children: <Widget>[
                   FilterChip(
                     label: Text('Deben $deben'),
@@ -605,25 +607,29 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 0),
                   ),
+                  const SizedBox(width: 8),
                   FilterChip(
                     label: Text('Por confirmar $nPorConfirmar'),
                     selected: _filtro == 1,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 1),
                   ),
+                  const SizedBox(width: 8),
                   FilterChip(
                     label: Text('Confirmados $nConfirmados'),
                     selected: _filtro == 2,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 2),
                   ),
+                  const SizedBox(width: 8),
                   FilterChip(
-                    label: Text('Todos ${todas.length}'),
+                    label: Text('Todos $nOtros'),
                     selected: _filtro == 3,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 3),
                   ),
                 ],
+                ),
               ),
             ],
           ),

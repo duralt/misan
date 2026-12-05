@@ -5,6 +5,10 @@ import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/barrio.dart' show ArgumentosEntrega;
+import 'package:misan/pantallas/estado_cuenta.dart' show ArgumentosEstado;
+import 'package:misan/pantallas/miembro.dart' show ArgumentosMiembro;
+import 'package:misan/pantallas/orden.dart' show ArgumentosOrden;
 
 /// 0.15.1: cada quien ve lo suyo. El rol va por san: en el San familiar solo participas y en el
 /// de la oficina organizas.
@@ -343,7 +347,6 @@ void main() {
     'Exportar a Excel',
     'Mandar a cada quien su parte',
     'Ver como si pagaran',
-    'Sacar del san',
   ];
 
   void soloParticipa() {
@@ -360,6 +363,61 @@ void main() {
       };
       expect(MisanApp.rutasConNombre.toSet(), deLaTabla);
       expect(deLaTabla.length, greaterThan(50));
+    });
+
+    test('cada etiqueta prohibida existe de verdad en lib/ (si no, la prueba no vigila nada)', () {
+      final StringBuffer fuente = StringBuffer();
+      for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
+        if (f is File && f.path.endsWith('.dart')) fuente.write(f.readAsStringSync());
+      }
+      final String todo = fuente.toString();
+      for (final String etiqueta in deOrganizar) {
+        expect(todo.contains(etiqueta), isTrue, reason: '«$etiqueta» no está en lib/');
+      }
+    });
+
+    testWidgets('rutas con argumentos y san sin terminar: nada de organizar para quien solo participa',
+        (WidgetTester tester) async {
+      soloParticipa();
+      rolesDePrueba![cooperativa.id] = Rol.participas;
+      rolesDePrueba!['nuevo-${sanCooperativa.codigo}'] = Rol.participas;
+      final List<(String, Object?)> casos = <(String, Object?)>[
+        ('/armar', cooperativa), // San: el que se está armando
+        ('/armar', familiar),
+        ('/proximo', cooperativa),
+        ('/validar', contabilidad),
+        ('/pagar', contabilidad),
+        ('/pagar', ArgumentosEntrega(barrio, Transferencia(Gente.yokasta, Gente.junior, 1000), DateTime(2026, 12, 5))),
+        ('/invitar', sanCooperativa), // SanNuevo
+        ('/miembro', const ArgumentosMiembro(sanId: 'contabilidad', miembro: Gente.junior)),
+        ('/estado', const ArgumentosEstado(sanId: 'oficina')),
+        ('/orden', const ArgumentosOrden(titulo: 'Orden', nombres: <String>['Ana', 'Luis'])),
+        ('/nuevo', 'cooperativa'), // texto: id de un san sin terminar
+      ];
+      for (final (String ruta, Object? args) in casos) {
+        await abrir(tester, '/inicio');
+        await irA(tester, ruta, args);
+        for (final String etiqueta in deOrganizar) {
+          expect(find.textContaining(etiqueta), findsNothing, reason: '$ruta ${args.runtimeType} · «$etiqueta»');
+        }
+        expect(tester.takeException(), isNull, reason: '$ruta ${args.runtimeType}');
+        await cerrar(tester);
+      }
+    });
+
+    testWidgets('/invitar decide con el rol del san, también el que se está creando',
+        (WidgetTester tester) async {
+      // Lo organiza ella en los datos, pero en esta prueba su rol ahí es solo participar.
+      expect(sanCooperativa.organiza, Gente.yokasta);
+      await abrir(tester, '/inicio');
+      await irA(tester, '/invitar', sanCooperativa);
+      expect(find.text(sinPermiso), findsNothing);
+      await cerrar(tester);
+      rolesDePrueba = <String, Rol>{'nuevo-${sanCooperativa.codigo}': Rol.participas};
+      await abrir(tester, '/inicio');
+      await irA(tester, '/invitar', sanCooperativa);
+      expect(find.text(sinPermiso), findsOneWidget);
+      await cerrar(tester);
     });
 
     testWidgets('en todas las rutas, quien solo participa no ve ninguna acción de organizar',

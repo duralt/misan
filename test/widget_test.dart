@@ -11,6 +11,7 @@ import 'package:misan/datos.dart';
 import 'package:misan/excel.dart' show miembroImportado;
 import 'package:misan/main.dart';
 import 'package:misan/navegador/fondo.dart';
+import 'package:misan/pantallas/demostracion.dart';
 import 'package:misan/pantallas/numeros.dart';
 import 'package:misan/sin_terminar.dart';
 import 'package:misan/pantallas/pagar.dart';
@@ -20,6 +21,7 @@ import 'package:misan/widgets/selector_secciones.dart';
 import 'package:misan/pantallas/validar.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/avatar.dart';
+import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/boton_demo.dart';
 import 'package:misan/widgets/teclado.dart';
 import 'package:misan/widgets/marca.dart';
@@ -81,6 +83,20 @@ void main() {
     await tester.pump();
   }
 
+  /// Las acciones de demostración ya no están en las pantallas: se abren desde Perfil › Demostración.
+  /// Abre esa pantalla encima de la que haya, toca [titulo] y vuelve.
+  Future<void> demo(WidgetTester tester, String titulo) async {
+    final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(titulo), 80,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text(titulo));
+    await tester.pump();
+    nav.pop();
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
     telefono(tester);
     await tester.pumpWidget(const MisanApp());
@@ -99,7 +115,7 @@ void main() {
   testWidgets('/inicio abre las pestañas', (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/inicio');
-    expect(find.text('Mis sanes'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BandaPestana), matching: find.text('Inicio')), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -114,7 +130,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
-    expect(find.text('Mis sanes'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BandaPestana), matching: find.text('Inicio')), findsOneWidget);
     expect(find.text('Hola de nuevo, Yokasta'), findsOneWidget);
     // El aviso tiene su propio reloj de 3 s: se deja correr antes de cerrar.
     await tester.pump(const Duration(seconds: 4));
@@ -600,7 +616,7 @@ void main() {
         .toList();
     expect(porPagar.length, greaterThanOrEqualTo(1));
     for (final PagoDeYokasta p in porPagar) {
-      expect(find.text('Pagar tu cuota de ${rd(p.monto)}'), findsOneWidget);
+      expect(find.text('Pagar ${rd(p.monto)}'), findsOneWidget);
       expect(find.textContaining('vence ${fechaCorta(p.fecha)}'), findsWidgets);
     }
     await cerrar(tester);
@@ -608,7 +624,7 @@ void main() {
     for (final PagoDeYokasta p in porPagar) {
       final String cuando =
           p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
-      expect(find.text('${p.san.nombre} · cuota del $cuando'), findsOneWidget);
+      expect(find.text('Cuota del $cuando · a ${p.para}'), findsOneWidget);
       expect(monto(p.monto), findsWidgets);
     }
     await cerrar(tester);
@@ -621,13 +637,15 @@ void main() {
     expect(find.text('Te van a pagar'), findsOneWidget);
     expect(find.text('Tus pagos'), findsOneWidget);
     expect(find.text('Ya pagaste'), findsOneWidget);
-    expect(find.text('San de Contabilidad · cuota del 27 dic'), findsOneWidget);
+    expect(find.textContaining('Cuota del 27 dic · a '), findsOneWidget);
     expect(monto(4000), findsWidgets);
-    expect(find.text('San del barrio · cuota del sáb 5 dic'), findsOneWidget);
+    expect(find.text('San del barrio'), findsWidgets);
     expect(find.text('Tu propia cuota · la recoges tú'), findsOneWidget);
-    expect(find.textContaining('Entrega del sáb 5 dic · San del barrio'), findsOneWidget);
-    expect(find.textContaining('Cobro del dom 27 dic · San de Contabilidad'), findsOneWidget);
-    expect(find.text('San de la oficina · cuota del 30 nov'), findsOneWidget);
+    expect(find.text('Entrega del sáb 5 dic'), findsOneWidget);
+    expect(find.textContaining('San del barrio · RD\$'), findsOneWidget);
+    expect(find.text('Cobro del dom 27 dic'), findsOneWidget);
+    expect(find.textContaining('San de Contabilidad · RD\$'), findsWidgets);
+    expect(find.textContaining('Cuota del 30 nov · pagaste el'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
@@ -660,8 +678,8 @@ void main() {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/inicio');
     expect(find.text('Te toca'), findsOneWidget);
-    expect(find.textContaining('Te llegan RD\$18,000 el mar 15 dic'), findsOneWidget);
-    expect(find.text('Rifar la entrega del sáb 5 dic'), findsOneWidget);
+    expect(find.text('Te llegan RD\$18,000'), findsOneWidget);
+    expect(find.text('Rifar la entrega'), findsOneWidget);
     if (estado.cambio == EstadoCambio.pendiente) {
       expect(find.text('Aprobar un cambio de turno'), findsOneWidget);
     }
@@ -1248,14 +1266,16 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Pagos: «se los pasas a …» no termina en punto doble', (WidgetTester tester) async {
+  testWidgets('Pagos es corto y «se lo pasas a …» vive en la pantalla del mes', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/pagos');
-    final Finder f = find.textContaining('se los pasas a');
-    expect(f, findsOneWidget);
-    final String texto = tester.widget<Text>(f).data!;
-    expect(texto.contains('..'), isFalse, reason: texto);
-    expect(texto.endsWith('Junior M.'), isTrue, reason: texto);
+    expect(find.textContaining('se los pasas a'), findsNothing);
+    expect(find.textContaining(';'), findsNothing);
+    await cerrar(tester);
+    await abrir(tester, '/san/contabilidad/mes');
+    final Finder f = find.textContaining('se lo pasas a');
+    expect(f, findsWidgets);
+    expect(tester.widget<Text>(f.first).data!.contains('..'), isFalse);
     await cerrar(tester);
   });
 
@@ -1879,14 +1899,14 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/armar: «Demo: llega un pedido» → «Por aceptar», «Aceptar», «No» con «Deshacer» y las marcas',
+  testWidgets('/armar: «Llega un pedido» (demostración) → «Por aceptar», «Aceptar», «No» con «Deshacer» y las marcas',
       (WidgetTester tester) async {
     pantalla(tester, grande);
     await abrir(tester, '/armar');
     await abrirEleccionDemo(tester, todas: true);
     expect(find.text('Se puede elegir'), findsNWidgets(3));
     expect(find.text('Por aceptar (1)'), findsNothing);
-    await tester.tap(find.text('Demo: llega un pedido'));
+    await demo(tester, 'Llega un pedido');
     await tester.pump();
     expect(find.text('Por aceptar (1)'), findsOneWidget);
     expect(find.text('Nicolás Ferreira'), findsOneWidget);
@@ -1900,7 +1920,7 @@ void main() {
     await tester.pump();
     expect(find.text('Eligió este turno'), findsOneWidget);
     // El segundo pedido: que se lo rifen; «No» lo quita y «Deshacer» lo devuelve.
-    await tester.tap(find.text('Demo: llega un pedido'));
+    await demo(tester, 'Llega un pedido');
     await tester.pump();
     expect(find.text('Por aceptar (1)'), findsOneWidget);
     expect(find.text('Yahaira Montás'), findsOneWidget);
@@ -1922,9 +1942,9 @@ void main() {
     pantalla(tester, grande);
     await abrir(tester, '/armar');
     await abrirEleccionDemo(tester, todas: true);
-    await tester.tap(find.text('Demo: llega un pedido'));
+    await demo(tester, 'Llega un pedido');
     await tester.pump();
-    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await demo(tester, 'Llega la fecha límite');
     await tester.pump();
     expect(find.text('Primero acepta o di que no a la persona que falta.'), findsOneWidget);
     expect(find.text('Elección abierta'), findsOneWidget);
@@ -2000,7 +2020,7 @@ void main() {
     expect(find.text('Tomar o elegir foto'), findsOneWidget);
     expect(find.text('Cuando esto esté listo, la foto se mandará a un servicio que lee imágenes y no se guardará.'), findsOneWidget);
     expect(find.text('Esto fue lo que leí. Revísalo.'), findsNothing);
-    await tester.tap(find.text('Demo: usar una lista de ejemplo'));
+    await demo(tester, 'Usar una lista de ejemplo');
     await tester.pumpAndSettle();
     expect(find.text('Esto fue lo que leí. Revísalo.'), findsOneWidget);
     expect(find.text('Demostración: esta lista es un ejemplo.'), findsOneWidget);
@@ -2029,7 +2049,8 @@ void main() {
     await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(find.text('Leer una lista en foto'), findsOneWidget);
-    expect(find.text('Demo: usar una lista de ejemplo'), findsOneWidget);
+    expect(find.textContaining('Demo: '), findsNothing);
+    expect(accionesDemo.value.any((AccionDemo a) => a.id == 'lista-foto'), isTrue);
     await cerrar(tester);
   });
 
@@ -2436,7 +2457,7 @@ void main() {
         findsOneWidget);
     expect(find.text('Descargar modelo'), findsOneWidget);
     expect(find.text('Un archivo listo para llenar en Excel y subirlo aquí.'), findsOneWidget);
-    await tester.tap(find.text('Demo: usar un ejemplo'));
+    await demo(tester, 'Usar un ejemplo');
     await tester.pumpAndSettle();
     expect(
         find.text(
@@ -2587,7 +2608,7 @@ void main() {
         findsOneWidget);
     expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 27'), findsOneWidget);
     expect(find.textContaining('Crear el próximo san'), findsNothing);
-    await tester.tap(find.text('Demo: simular respuestas'));
+    await demo(tester, 'Simular respuestas');
     await tester.pumpAndSettle();
     expect(find.text('Sí 20 · Otra cantidad 2 · No 3 · Sin responder 2'), findsOneWidget);
     expect(find.text('Quiere 4 (antes 6)'), findsOneWidget);
@@ -2616,7 +2637,8 @@ void main() {
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
     expect(find.text('Sí 0 · Otra cantidad 0 · No 0 · Sin responder 27'), findsOneWidget);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
-    expect(find.text('Demo: simular respuestas'), findsOneWidget);
+    expect(find.textContaining('Demo: '), findsNothing);
+    expect(accionesDemo.value.any((AccionDemo a) => a.id == 'simular-respuestas'), isTrue);
     await cerrar(tester);
   });
 
@@ -2805,7 +2827,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.15.4'), findsOneWidget);
+    expect(find.text('MiSan 0.15.5'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
@@ -2831,7 +2853,7 @@ void main() {
     expect(find.text('Plus activo'), findsOneWidget);
     expect(find.text('Activar'), findsNWidgets(2));
     await tester.pump(const Duration(seconds: 4));
-    await tester.tap(find.text('Demo: quitar Plus'));
+    await demo(tester, 'Quitar Plus');
     await tester.pump();
     expect(estado.plus, isFalse);
     await cerrar(tester);
@@ -2979,7 +3001,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tú sigues con tus 4 números.'), findsOneWidget);
     expect(find.text('Yokasta Rodríguez'), findsNothing);
-    await tester.tap(find.text('Demo: simular respuestas'));
+    await demo(tester, 'Simular respuestas');
     await tester.pumpAndSettle();
     expect(find.text('Sí 20 · Otra cantidad 2 · No 3 · Sin responder 2'), findsOneWidget);
     expect(find.text('Yokasta Rodríguez'), findsNothing);
@@ -2989,30 +3011,44 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Los controles de demostración empiezan con «Demo: »', (WidgetTester tester) async {
+  testWidgets('Ninguna pantalla dibuja «Demo: …»: todo está en Perfil › Demostración',
+      (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4200));
     estado.activarPlus('nuevo');
-    for (final String ruta in <String>['/invitar', '/importar', '/proximo']) {
+    for (final String ruta in <String>[
+      '/invitar', '/importar', '/proximo', '/sanes', '/plus', '/inicio', '/armar', '/foto',
+    ]) {
       await abrir(tester, ruta);
       if (ruta == '/proximo') {
         await tester.tap(find.text('Enviar por WhatsApp'));
         await tester.pumpAndSettle();
       }
-      final List<BotonDemo> demos =
-          tester.widgetList<BotonDemo>(find.byType(BotonDemo)).toList();
-      expect(demos, isNotEmpty, reason: ruta);
-      for (final BotonDemo d in demos) {
-        expect(d.texto.startsWith('Demo: '), isTrue, reason: '$ruta: ${d.texto}');
-      }
+      expect(find.textContaining('Demo: '), findsNothing, reason: ruta);
       await tester.pump(const Duration(seconds: 4));
       await cerrar(tester);
     }
-    await abrir(tester, '/invitar');
-    expect(find.text('Demo: simular respuesta'), findsWidgets);
-    expect(find.text('Demo: ver cuando estén todos'), findsOneWidget);
-    await tester.tap(find.text('Demo: ver cuando estén todos'));
+    // Perfil lleva la fila y la pantalla dice de qué se trata.
+    await abrir(tester, '/perfil');
+    expect(find.text('Demostración'), findsOneWidget);
+    await tester.tap(find.text('Demostración'));
     await tester.pumpAndSettle();
-    expect(find.text('Demo: volver a como está'), findsOneWidget);
+    expect(find.text('Esto solo existe en la maqueta.'), findsOneWidget);
+    expect(find.text('Pasar 23 días'), findsOneWidget);
+    expect(find.text('Pasar 7 días más'), findsOneWidget);
+    expect(find.text('Quitar Plus'), findsOneWidget);
+    expect(find.text('Ninguna por ahora'), findsOneWidget);
+    await cerrar(tester);
+    // Las de una pantalla abierta aparecen en la lista, cada una con su línea.
+    await abrir(tester, '/invitar');
+    expect(find.text('Demo: ver cuando estén todos'), findsNothing);
+    final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Ver cuando estén todos'), 80,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Ver cuando estén todos'), findsOneWidget);
+    expect(find.text('Muestra la lista como quedaría con todas las personas dentro.'),
+        findsOneWidget);
     await cerrar(tester);
     // Ningún texto viejo queda en el código.
     final StringBuffer fuente = StringBuffer();
@@ -3020,6 +3056,7 @@ void main() {
       if (f is File && f.path.endsWith('.dart')) fuente.write(f.readAsStringSync());
     }
     final String todo = fuente.toString();
+    expect(todo.contains("'Demo: "), isFalse);
     expect(todo.contains("'Simular respuesta'"), isFalse);
     expect(todo.contains("'Simular confirmación'"), isFalse);
     expect(todo.contains("'Así se ve cuando estén todos'"), isFalse);
@@ -3036,7 +3073,7 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Demo: usar un ejemplo'), findsNothing);
+    expect(accionesDemo.value.any((AccionDemo a) => a.id == 'ejemplo-excel'), isFalse);
     expect(find.text('Nuevo san'), findsOneWidget);
     await cerrar(tester);
     await abrir(tester, '/importar');
@@ -3044,7 +3081,7 @@ void main() {
     await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(estado.plus, isTrue);
-    expect(find.text('Demo: usar un ejemplo'), findsOneWidget);
+    expect(accionesDemo.value.any((AccionDemo a) => a.id == 'ejemplo-excel'), isTrue);
     await cerrar(tester);
   });
 
@@ -3094,8 +3131,8 @@ void main() {
         .toList();
     expect(atrasados, isNotEmpty);
     final String esperado = atrasados.length == 1
-        ? 'San de la oficina · ${atrasados.first.miembro.corto} está atrasado'
-        : 'San de la oficina · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados';
+        ? 'San de la oficina · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} está atrasado'
+        : 'San de la oficina · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados';
     await abrir(tester, '/inicio');
     // «Para organizar» muestra 3 tareas; el resto está tras «Ver N más».
     final Finder verMas = find.textContaining(RegExp(r'^Ver \d+ más$'));
@@ -3226,10 +3263,9 @@ void main() {
     testWidgets('Inicio trae un renglón por san sin terminar, primero', (WidgetTester tester) async {
       pantalla(tester, grande);
       await abrir(tester, '/inicio');
-      expect(find.text('Terminar de armar San de la cooperativa'), findsOneWidget);
-      expect(find.text('Faltan 5 números por repartir · hay 3 personas sin fecha · falta 1 teléfono'),
-          findsOneWidget);
-      await tester.tap(find.text('Terminar de armar San de la cooperativa'));
+      expect(find.text('Terminar de armar'), findsOneWidget);
+      expect(find.text('San de la cooperativa · faltan 5 números'), findsOneWidget);
+      await tester.tap(find.text('Terminar de armar'));
       await tester.pumpAndSettle();
       expect(find.text('Armar el san'), findsOneWidget);
       expect(find.text('Quedan 5 de 100'), findsOneWidget);
@@ -3291,10 +3327,10 @@ void main() {
     testWidgets('los botones de demostración: 23 días avisan en Avisos y 7 más borran', (WidgetTester tester) async {
       pantalla(tester, grande);
       await abrir(tester, '/sanes');
-      await tester.tap(find.text('Demo: pasar 23 días'));
+      await demo(tester, 'Pasar 23 días');
       await tester.pump();
       expect(sinTerminar.avisos.length, 1);
-      await tester.tap(find.text('Demo: pasar 7 días más'));
+      await demo(tester, 'Pasar 7 días más');
       await tester.pump();
       expect(sinTerminar.lista, isEmpty);
       expect(find.text('Sin terminar'), findsNothing);

@@ -20,8 +20,13 @@ String _gracia(San san) {
   if (san.gracia == 0) {
     return 'Sin días de gracia: si alguien no paga el sábado, queda atrasado.';
   }
-  return 'Hay ${san.gracia} días de gracia: si alguien no paga para el 17, queda atrasado. '
-      'Para la cuota del 30, para el 2.';
+  final int g = san.gracia;
+  if (san.frecuencia != 'quincenal') {
+    return 'Hay $g días de gracia: si alguien no paga a los $g días del sábado, queda atrasado.';
+  }
+  // Los límites salen de los días de gracia: el 15 + g, y el 30 + g (ya en el mes siguiente).
+  return 'Hay $g días de gracia: si alguien no paga para el ${15 + g}, queda atrasado. '
+      'Para la cuota del 30, para el $g.';
 }
 
 class _HojaReglas extends StatelessWidget {

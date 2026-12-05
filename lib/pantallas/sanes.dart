@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../sin_terminar.dart';
-import '../widgets/boton_demo.dart';
 import '../widgets/banda.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
@@ -39,6 +38,35 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
   void initState() {
     super.initState();
     sinTerminar.revisar();
+  }
+
+  /// «Nuevo san» y «Unirme con un código»: iguales, lado a lado; con letra muy grande no caben
+  /// y van uno encima del otro, del mismo ancho.
+  Widget _dosBotones(BuildContext context) {
+    final Widget nuevo = OutlinedButton.icon(
+      onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+      icon: const Icon(Icons.add_rounded),
+      label: const Text('Nuevo san'),
+    );
+    final Widget unirme = OutlinedButton.icon(
+      onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+      icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
+      label: const Text('Unirme con un código'),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[nuevo, const SizedBox(height: 8), unirme],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(child: nuevo),
+        const SizedBox(width: 8),
+        Expanded(child: unirme),
+      ],
+    );
   }
 
   /// Los sanes donde pediste tu puesto y todavía no te aceptan.
@@ -114,17 +142,6 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
             ],
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              BotonDemo(texto: 'Demo: pasar 23 días', alTocar: () => sinTerminar.pasarDias(23)),
-              BotonDemo(texto: 'Demo: pasar 7 días más', alTocar: () => sinTerminar.pasarDias(7)),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -185,22 +202,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
                 _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: <Widget>[
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Nuevo san'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pushNamed('/unirme'),
-                        icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
-                        label: const Text('Unirme con un código'),
-                      ),
-                    ],
-                  ),
+                  child: _dosBotones(context),
                 ),
               ],
             ),

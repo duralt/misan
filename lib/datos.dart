@@ -73,6 +73,12 @@ const List<String> _mesesLargos = <String>[
   'octubre', 'noviembre', 'diciembre',
 ];
 
+/// DateTime(2026, 12, 3) -> «Jueves 3 de diciembre» (con la inicial en mayúscula).
+String fechaLarga(DateTime d) {
+  final String dia = nombreDiaSemana(d.weekday);
+  return '${dia[0].toUpperCase()}${dia.substring(1)} ${d.day} de ${_mesesLargos[d.month - 1]}';
+}
+
 /// Un pago extra: un día más de pago en un mes (por ejemplo, diciembre con la regalía).
 /// Cada extra es una cuota más del mismo monto y un turno más.
 class PagoExtra {
@@ -3116,7 +3122,7 @@ final San cooperativa = San(
 San sanEnFormacion(SanNuevo n) => San(
       id: 'nuevo-${n.codigo}',
       nombre: n.nombre,
-      rol: Rol.administras,
+      rol: n.organiza == Gente.yokasta ? Rol.administras : Rol.participas,
       cuota: n.cuota,
       frecuencia: n.calendario.frecuencia.name,
       numeros: n.cupo,
@@ -3205,15 +3211,21 @@ final San barrio = San(
 );
 
 /// Solo para pruebas: reemplaza la lista de sanes de la persona (p. ej. quien no organiza ninguno).
+/// Solo se lee en modo de depuración: en una app publicada no tiene ningún efecto.
+@visibleForTesting
 List<San>? sanesDePrueba;
 
 /// Los sanes de la persona, en el orden de Sanes.
-List<San> get sanesTodos => sanesDePrueba ?? <San>[oficina, familiar, contabilidad, barrio];
+List<San> get sanesTodos =>
+    (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, contabilidad, barrio];
 
 /// Una sola regla para todo lo que es de quien organiza: el rol va por san.
-bool puedeOrganizar(San san) => (rolesDePrueba?[san.id] ?? san.rol) == Rol.administras;
+bool puedeOrganizar(San san) =>
+    ((kDebugMode ? rolesDePrueba?[san.id] : null) ?? san.rol) == Rol.administras;
 
 /// Solo para pruebas: el rol de la persona en cada san (por id), en vez del que trae el san.
+/// Solo se lee en modo de depuración: en una app publicada no tiene ningún efecto.
+@visibleForTesting
 Map<String, Rol>? rolesDePrueba;
 
 /// Los que administra: de aquí salen «administras N», Recordatorios y Plus.
@@ -3661,6 +3673,8 @@ class EstadoApp extends ChangeNotifier {
     _revNoLlego.clear();
     _revOtro.clear();
     _revCuando.clear();
+    // Los que ya pagaron la entrega del san que se rifa también son «lo confirmado».
+    _pagaronRifa.clear();
   }
 
   static Map<String, Set<String>> _mapaDeNombres(Object? crudo) {
@@ -5078,7 +5092,9 @@ class EstadoApp extends ChangeNotifier {
     final List<List<Cobro>> cobros = san.cobros;
     final int prox = san.proximaFecha;
     final List<CuotaHistorial> filas = <CuotaHistorial>[];
-    for (int i = 0; i <= prox && i < fechas.length; i++) {
+    final DateTime hoyApp = sinTerminar.hoy;
+    // Hasta la próxima fecha, y las que el reloj de la app ya pasó (esas no están confirmadas).
+    for (int i = 0; i < fechas.length && (i <= prox || !fechas[i].isAfter(hoyApp)); i++) {
       final String fecha = fechaCorta(fechas[i]).substring(4);
       if (cobros[i].any((Cobro c) => c.miembro == m)) {
         filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.propia));
@@ -5094,7 +5110,9 @@ class EstadoApp extends ChangeNotifier {
           conCaptura: true,
         ));
       } else {
-        filas.add(_filaDeRevision(san, m, fecha) ??
+        // Solo la próxima fecha tiene lo confirmado en «Confirmar pagos»; las que el reloj ya pasó
+        // después de ella siguen sin confirmar.
+        filas.add((i == prox ? _filaDeRevision(san, m, fecha) : null) ??
             CuotaHistorial(fecha: fecha, estado: EstadoCuota.pendiente));
       }
     }

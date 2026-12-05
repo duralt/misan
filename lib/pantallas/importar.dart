@@ -244,8 +244,10 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             onChanged: (String _) => _leerPegado(),
           ),
           const SizedBox(height: 12),
-          BotonDemo(
-            texto: 'Demo: usar un ejemplo',
+          DemoDePantalla(
+            id: 'ejemplo-excel',
+            titulo: 'Usar un ejemplo',
+            detalle: 'Pega una lista de ejemplo en el cuadro.',
             alTocar: () {
               _texto.text = ejemploExcel;
               _leerPegado();

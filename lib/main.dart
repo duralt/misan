@@ -9,6 +9,7 @@ import 'sin_terminar.dart';
 import 'datos.dart';
 import 'navegador/fondo.dart';
 import 'pantallas/apariencia.dart';
+import 'pantallas/demostracion.dart';
 import 'pantallas/armar.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
@@ -112,6 +113,7 @@ class MisanApp extends StatelessWidget {
     '/nuevo',
     '/como-te-avisamos',
     '/apariencia',
+    '/demostracion',
     '/bienvenida',
     '/registro',
     '/registro/correo',
@@ -256,6 +258,9 @@ class MisanApp extends StatelessWidget {
       case '/apariencia':
         pantalla = const PantallaApariencia();
         break;
+      case '/demostracion':
+        pantalla = const PantallaDemostracion();
+        break;
       case '/bienvenida':
         pantalla = const PantallaBienvenida();
         break;
@@ -320,7 +325,7 @@ class MisanApp extends StatelessWidget {
           // Invitar es de quien organiza el san: el que se está armando, o, de muestra, algún
           // san que la persona organice.
           final bool puede = args is SanNuevo
-              ? args.organiza == Gente.yokasta
+              ? puedeOrganizar(sanEnFormacion(args))
               : sanesQueAdministras.isNotEmpty;
           pantalla = puede
               ? PantallaInvitar(san: args is SanNuevo ? args : null)

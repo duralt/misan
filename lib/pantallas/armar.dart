@@ -517,26 +517,40 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             ),
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              FilledButton.tonal(
-                onPressed: () => _abrirAgregar(),
-                child: const Text('Agregar persona'),
-              ),
-              if (sin > 0)
-                OutlinedButton(
-                  onPressed: _acomodar,
-                  child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
-                ),
-              if (a.eleccionAbierta || a.sinDueno > 0)
-                OutlinedButton(
-                  onPressed: _abrirEleccion,
-                  child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
-                ),
-            ],
+          // El botón lleno es el paso que sigue: acomodar a quienes no tienen número, o agregar
+          // a alguien. Los otros dos van debajo, iguales y lado a lado.
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: sin > 0 ? _acomodar : () => _abrirAgregar(),
+              child: Text(sin == 0
+                  ? 'Agregar persona'
+                  : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
+            ),
           ),
+          if (sin > 0 || a.eleccionAbierta || a.sinDueno > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (sin > 0)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _abrirAgregar(),
+                      child: const Text('Agregar persona'),
+                    ),
+                  ),
+                if (sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
+                if (a.eleccionAbierta || a.sinDueno > 0)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _abrirEleccion,
+                      child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (a.eleccionAbierta)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -596,8 +610,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  BotonDemo(texto: 'Demo: llega un pedido', alTocar: _llegaUnPedido),
-                  BotonDemo(texto: 'Demo: llega la fecha límite', alTocar: _cerrarEleccion),
+                  DemoDePantalla(
+                    id: 'pedido-armar',
+                    titulo: 'Llega un pedido',
+                    detalle: 'Entra un pedido de números por aceptar.',
+                    alTocar: _llegaUnPedido,
+                  ),
+                  DemoDePantalla(
+                    id: 'fecha-limite-armar',
+                    titulo: 'Llega la fecha límite',
+                    detalle: 'Cierra la elección y reparte con sorteo los números que faltan.',
+                    alTocar: _cerrarEleccion,
+                  ),
                 ],
               ),
             ),

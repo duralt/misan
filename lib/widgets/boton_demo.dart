@@ -1,70 +1,83 @@
-import 'dart:ui' show PathMetric;
+import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
-import '../tema.dart';
+/// Una acción de demostración que una pantalla ofrece mientras está abierta.
+class AccionDemo {
+  const AccionDemo({required this.id, required this.titulo, required this.detalle, required this.alTocar});
 
-/// Botón de demostración: borde punteado y el texto «Demo: …». No es parte del producto.
-class BotonDemo extends StatelessWidget {
-  const BotonDemo({super.key, required this.texto, required this.alTocar});
+  final String id;
+  final String titulo;
+  final String detalle;
+  final VoidCallback alTocar;
+}
 
-  final String texto;
+/// Las acciones de demostración de las pantallas abiertas. Solo existen en la maqueta y se ven
+/// únicamente en Perfil › Demostración; ninguna pantalla real las dibuja.
+final ValueNotifier<List<AccionDemo>> accionesDemo = ValueNotifier<List<AccionDemo>>(<AccionDemo>[]);
+
+/// No dibuja nada: mientras está montado, ofrece su acción en Perfil › Demostración.
+class DemoDePantalla extends StatefulWidget {
+  const DemoDePantalla({
+    super.key,
+    required this.id,
+    required this.titulo,
+    required this.detalle,
+    required this.alTocar,
+  });
+
+  final String id;
+  final String titulo;
+  final String detalle;
   final VoidCallback alTocar;
 
   @override
-  Widget build(BuildContext context) {
-    final ThemeData t = Theme.of(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: InkWell(
-        onTap: alTocar,
-        borderRadius: BorderRadius.circular(8),
-        child: CustomPaint(
-          painter: _PintorPunteado(context.col.contorno),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  texto,
-                  style: t.textTheme.labelLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  State<DemoDePantalla> createState() => _EstadoDemoDePantalla();
 }
 
-class _PintorPunteado extends CustomPainter {
-  const _PintorPunteado(this.color);
-
-  final Color color;
+class _EstadoDemoDePantalla extends State<DemoDePantalla> {
+  AccionDemo? _puesta;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final Paint trazo = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final Path path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(0.75, 0.75, size.width - 1.5, size.height - 1.5),
-        const Radius.circular(8),
-      ));
-    for (final PathMetric m in path.computeMetrics()) {
-      double d = 0;
-      while (d < m.length) {
-        canvas.drawPath(m.extractPath(d, d + 3), trazo);
-        d += 6;
-      }
-    }
+  void initState() {
+    super.initState();
+    _poner();
+  }
+
+  /// Se ofrece al terminar el cuadro: avisar a Demostración durante la construcción no se puede.
+  void _poner() {
+    final AccionDemo nueva = AccionDemo(
+      id: widget.id,
+      titulo: widget.titulo,
+      detalle: widget.detalle,
+      alTocar: widget.alTocar,
+    );
+    final AccionDemo? vieja = _puesta;
+    _puesta = nueva;
+    scheduleMicrotask(() {
+      accionesDemo.value = <AccionDemo>[
+        ...accionesDemo.value.where((AccionDemo a) => a.id != nueva.id && a != vieja),
+        nueva,
+      ];
+    });
   }
 
   @override
-  bool shouldRepaint(covariant _PintorPunteado viejo) => viejo.color != color;
+  void didUpdateWidget(covariant DemoDePantalla viejo) {
+    super.didUpdateWidget(viejo);
+    _poner();
+  }
+
+  @override
+  void dispose() {
+    final AccionDemo? puesta = _puesta;
+    scheduleMicrotask(() {
+      accionesDemo.value = accionesDemo.value.where((AccionDemo a) => a != puesta).toList();
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

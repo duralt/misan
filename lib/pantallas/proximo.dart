@@ -273,8 +273,10 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: BotonDemo(
-                    texto: 'Demo: simular respuestas',
+                  child: DemoDePantalla(
+                    id: 'simular-respuestas',
+                    titulo: 'Simular respuestas',
+                    detalle: 'Llena las respuestas de la gente al aviso del próximo san.',
                     alTocar: () => estado.simularRespuestas(san),
                   ),
                 ),

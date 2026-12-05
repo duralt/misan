@@ -298,7 +298,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   style: _cifras(
                     t.textTheme.bodyLarge!,
                     color: c.onSurfaceVariant,
-                  ).copyWith(decoration: TextDecoration.lineThrough),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -308,6 +308,8 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          IconoMS(IconoMiSan.verificado, tam: 20, color: c.onSurfaceVariant),
         ],
       ),
     );
