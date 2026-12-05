@@ -118,20 +118,6 @@ void main() {
       expect(textoSugerencia(<(int, int)>[(4, 5)]), '4 personas de 5');
     });
 
-    test('«partir» no deja nada por debajo de medio número', () {
-      final Armado a = montar(2, 4, <(String, int, int?)>[('Medio', 1, 0), ('Uno', 2, 0), ('Uno y medio', 3, 1)]);
-      expect(identical(a.partir(0, 1, 1), a), isTrue);
-      final Armado b = a.partir(1, 1, 1);
-      expect(b.puestos.every((Puesto p) => p.numeros >= 1), isTrue);
-      expect(b.numerosDe('p2'), 2);
-      expect(b.puestos.where((Puesto p) => p.personaId == 'p2').map((Puesto p) => p.numeros).toList()..sort(),
-          <int>[1, 1]);
-      final Armado c = a.partir(2, 1, 0);
-      expect(c.puestos.where((Puesto p) => p.personaId == 'p3').map((Puesto p) => p.numeros).toList()..sort(),
-          <int>[1, 2]);
-      expect(identical(a.partir(1, 2, 1), a), isTrue);
-    });
-
     test('«Acomodar» con varias parejas de medio número: cada fecha suma lo mismo y nadie queda por debajo de ½', () {
       final List<(String, int, int?)> filas = <(String, int, int?)>[
         ('Dos A', 4, null),

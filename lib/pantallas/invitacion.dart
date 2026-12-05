@@ -536,6 +536,14 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
             ),
         ],
       ),
+      if (abiertas.isNotEmpty && abiertas.every((MapEntry<int, int> a) => a.value < n))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            'Tus ${cantidadTexto(n, san.escala)} no caben juntos en ninguna fecha abierta. Elige menos números o deja que te rifen.',
+            style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error),
+          ),
+        ),
       if (abiertas.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),

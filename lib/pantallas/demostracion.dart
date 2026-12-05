@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../sin_terminar.dart';
+import '../tema.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -46,6 +47,16 @@ class PantallaDemostracion extends StatelessWidget {
                     alTocar: () => sinTerminar.pasarDias(7),
                   ),
                   Fila(
+                    titulo: 'Ver la invitación que recibe la otra persona',
+                    subtitulo: 'Abre lo que ve quien recibe una solicitud de dividir un número.',
+                    alTocar: () => _verInvitacion(context, conElSanAndando: false),
+                  ),
+                  Fila(
+                    titulo: 'Pedir dividir con el san ya andando',
+                    subtitulo: 'Crea una solicitud en un san que ya empezó y abre su estado.',
+                    alTocar: () => _verInvitacion(context, conElSanAndando: true),
+                  ),
+                  Fila(
                     titulo: 'Quitar Plus',
                     subtitulo: 'Apaga Plus en todos tus sanes.',
                     alTocar: estado.desactivarPlus,
@@ -67,4 +78,35 @@ class PantallaDemostracion extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Crea (o reutiliza) una solicitud de dividir y la abre: la invitación de la otra persona, o el
+/// estado de la solicitud cuando el san ya está andando. Solo toca los datos si se pide aquí.
+void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
+  final NavigatorState nav = Navigator.of(context);
+  bool sirve(DivisionDeNumero x) =>
+      x.abierta && x.contexto.de == Gente.yokasta && (!conElSanAndando || x.contexto.empezo);
+  DivisionDeNumero? d;
+  for (final DivisionDeNumero x in estado.divisiones) {
+    if (sirve(x)) {
+      d = x;
+      break;
+    }
+  }
+  if (d == null) {
+    // Para la invitación sirve cualquier san; con el san andando, uno que ya empezó.
+    for (final San san in sanesTodos) {
+      final ContextoDivision? c = contextoDeSan(san);
+      if (c == null || !c.puedeDividir || (conElSanAndando && !c.empezo)) continue;
+      if (estado.divisionActiva(c.clave) != null) continue;
+      d = estado.crearDivision(c,
+          nombre: 'Nena Rosario', celular: '809-555-0166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+      break;
+    }
+  }
+  if (d == null) {
+    avisar(context, 'No hay un san donde se pueda mostrar esto ahora.');
+    return;
+  }
+  nav.pushNamed(conElSanAndando ? '/division' : '/division/invitada', arguments: d.id);
 }

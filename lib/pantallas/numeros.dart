@@ -6,6 +6,7 @@ import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import 'comprobar.dart';
 import 'dividir.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -558,6 +559,7 @@ class _PestanaMiembros extends StatelessWidget {
               ),
           ],
         ),
+        if (_clavePara(san) != null) _filaSorteo(san),
         if (organiza)
         Grupo(
           titulo: 'Cómo cobras en este san',
@@ -572,4 +574,46 @@ class _PestanaMiembros extends StatelessWidget {
       ],
     );
   }
+}
+
+/// La clave del sorteo de las fechas de [san], si se sorteó en la app (la de /armar o la del reparto).
+String? _clavePara(San san) {
+  final String? c = estado.sorteoDe(san.id)?.clave ?? san.clave;
+  return san.orden == OrdenSan.sorteo && c != null && c.isNotEmpty ? c : null;
+}
+
+/// «Sorteo de las fechas»: quien está en el san ve la clave y puede repetir el sorteo, no cambia nada.
+Widget _filaSorteo(San san) {
+  final SorteoGuardado? g = estado.sorteoDe(san.id);
+  final String clave = _clavePara(san)!;
+  return Grupo(
+    hijos: <Widget>[
+      Builder(
+        builder: (BuildContext context) => Fila(
+          inicio: const CuadritoIcono(IconoMiSan.sorteo),
+          titulo: 'Sorteo de las fechas',
+          subtitulo: 'Clave $clave · cualquiera puede comprobarlo',
+          flecha: true,
+          alTocar: () => mostrarComoSeComprueba(
+            context,
+            clave: clave,
+            cifras: g != null && g.clave == clave
+                ? cifrasDelSorteo(g.antes.personasPorSortear, g.antes.personasConTurnoPedido)
+                : cifrasDelSorteo(san.participaciones.length, 0),
+            repetir: () {
+              final List<List<Cobro>> cobros = san.cobros;
+              if (g != null && g.clave == clave) {
+                final Map<String, int?> actual = <String, int?>{
+                  for (int f = 0; f < cobros.length; f++)
+                    for (final Cobro c in cobros[f]) c.miembro.nombre: f,
+                };
+                return repetirSorteo(g.antes, clave, actual);
+              }
+              return repetirReparto(san, clave);
+            },
+          ),
+        ),
+      ),
+    ],
+  );
 }

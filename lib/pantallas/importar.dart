@@ -182,10 +182,14 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       ? 'Con medio número, lo que paga cada número tiene que ser par.'
       : null;
 
-  List<String?> get _problemas => <String?>[
-        for (final FilaImportada f in _filas)
-          problemaDeFila(f, _valor, hayFechas: _hayFechas, multiploTotal: _multiploTotal),
-      ];
+  List<String?> get _problemas {
+    final Set<int> dos = _hayFechas ? filasEnDosFechas(_filas) : <int>{};
+    return <String?>[
+      for (int i = 0; i < _filas.length; i++)
+        problemaDeFila(_filas[i], _valor, hayFechas: _hayFechas, multiploTotal: _multiploTotal) ??
+            (dos.contains(i) ? textoUnaFecha : null),
+    ];
+  }
 
   Future<void> _corregir(int i) async {
     final FilaImportada? nueva = await showModalBottomSheet<FilaImportada>(

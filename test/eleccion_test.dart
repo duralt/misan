@@ -323,7 +323,6 @@ void main() {
         expect(r.armado.faltanEn(f), greaterThanOrEqualTo(0));
       }
       expect(r.armado.porAceptar, hasLength(1));
-      expect(r.propuestas.every((PropuestaPartir p) => p.personaId != 'p3' || p.partes.every((x) => x.$2 <= 2)), isTrue);
     });
 
     test('con sitio para todos, se coloca a quien no tiene turno y al pedido le sigue cabiendo', () {

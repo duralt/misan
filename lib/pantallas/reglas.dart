@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import 'comprobar.dart';
 
 /// Hoja «Cómo funciona este san».
 /// [general]: la página «Cómo funciona un san», con todas las modalidades.
@@ -132,6 +133,16 @@ class _HojaReglas extends StatelessWidget {
 
 /// Hoja «Cómo se eligió el orden».
 Future<void> mostrarOrden(BuildContext context, San san) {
+  final String? clave = san.clave;
+  if (san.orden == OrdenSan.sorteo && clave != null) {
+    // Con sorteo en la app, la hoja es «Cómo se comprueba»: la clave y «Repetir el sorteo».
+    return mostrarComoSeComprueba(
+      context,
+      clave: clave,
+      cifras: cifrasDelSorteo(san.turnos.length, 0),
+      repetir: () => repetirOrdenDeTurnos(san, clave),
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

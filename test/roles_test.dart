@@ -349,6 +349,14 @@ void main() {
     'Ver como si pagaran',
   ];
 
+  /// Lo que sí hace quien solo participa (0.15.7): pedirle a otra persona que se quede con parte de
+  /// su número. «Enviar invitación» está dentro de esa hoja.
+  const List<String> deParticipar = <String>[
+    'Dividir mi número',
+    'Dividir mis números',
+    'Enviar invitación',
+  ];
+
   void soloParticipa() {
     rolesDePrueba = <String, Rol>{for (final San s in sanesTodos) s.id: Rol.participas};
   }
@@ -363,6 +371,18 @@ void main() {
       };
       expect(MisanApp.rutasConNombre.toSet(), deLaTabla);
       expect(deLaTabla.length, greaterThan(50));
+    });
+
+    test('lo de participar existe en lib/ y nunca está entre las acciones de organizar', () {
+      final StringBuffer fuente = StringBuffer();
+      for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
+        if (f is File && f.path.endsWith('.dart')) fuente.write(f.readAsStringSync());
+      }
+      final String todo = fuente.toString();
+      for (final String etiqueta in deParticipar) {
+        expect(todo.contains(etiqueta), isTrue, reason: '«$etiqueta» no está en lib/');
+        expect(deOrganizar.any((String o) => etiqueta.contains(o)), isFalse, reason: etiqueta);
+      }
     });
 
     test('cada etiqueta prohibida existe de verdad en lib/ (si no, la prueba no vigila nada)', () {

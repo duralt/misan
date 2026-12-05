@@ -291,7 +291,7 @@ void main() {
       expect(lugares('AAAA-BBBB'), isNot(lugares('CCCC-DDDD')));
     });
 
-    test('sin solución entera: la propuesta de partir suma lo de la persona y cabe', () {
+    test('sin solución entera: nadie se parte, la persona queda en «Sin turno todavía»', () {
       final Armado a = montar(2, 5, <(String, int, int?)>[
         ('Ana', 4, null),
         ('Beto', 4, null),
@@ -299,31 +299,21 @@ void main() {
       ]);
       final ResultadoAcomodo r = a.acomodar(semilla: 'PART-IR22');
       expect(r.sinLugar.length, 1);
-      expect(r.propuestas.length, 1);
-      expect(r.sinPropuesta, isEmpty);
-      final PropuestaPartir p = r.propuestas.single;
-      expect(p.personaId, r.sinLugar.single.id);
-      expect(p.numeros, a.numerosDe(p.personaId));
-      expect(p.partes.length, greaterThanOrEqualTo(2));
-      for (final (int, int) x in p.partes) {
-        expect(x.$2, lessThanOrEqualTo(r.armado.faltanEn(x.$1)), reason: 'fecha ${x.$1 + 1}');
-        expect(x.$2, greaterThan(0));
-      }
-      final Armado hecho = r.armado.partirEn(p.personaId, p.partes);
-      expect(hecho.personasSinFecha, 0);
-      expect(hecho.cuadra, isTrue);
-      expect(hecho.numerosDe(p.personaId), p.numeros);
+      final String id = r.sinLugar.single.id;
+      expect(r.armado.puestos.where((Puesto p) => p.personaId == id).single.fecha, isNull);
+      expect(r.armado.personasPartidas, isEmpty);
+      expect(r.armado.noCabeCompleto(id), isTrue);
+      expect(r.armado.notaSinFecha(id), 'No cabe completo');
     });
 
-    test('sin espacio no hay propuesta', () {
+    test('sin espacio, quien no cabe se queda sin fecha', () {
       final Armado a = montar(1, 5, <(String, int, int?)>[
         ('Fija', 3, 0),
         ('Grande', 4, null),
       ], tope: 5);
       final ResultadoAcomodo r = a.acomodar(semilla: 'SINE-SPAC');
       expect(r.sinLugar.length, 1);
-      expect(r.propuestas, isEmpty);
-      expect(r.sinPropuesta.single.nombre, 'Grande');
+      expect(r.sinLugar.single.nombre, 'Grande');
       expect(r.armado.puestos.firstWhere((Puesto p) => p.personaId == 'p2').fecha, isNull);
     });
 
@@ -371,15 +361,11 @@ void main() {
       expect(b.acomodar(semilla: 'AGOT-ADO2').agotado, isFalse);
     });
 
-    test('«partir» a mano: una persona de 5 queda con 2 y 3 en dos fechas sin cambiar los totales', () {
+    test('una persona no puede llevar más números de los que se cobran en una fecha', () {
       final Armado a = montar(2, 10, <(String, int, int?)>[('Cinco', 5, 0)]);
-      final Armado b = a.partir(0, 3, 1);
-      expect(b.puestos.length, 2);
-      expect(b.puestos.firstWhere((Puesto p) => p.fecha == 0).numeros, 2);
-      expect(b.puestos.firstWhere((Puesto p) => p.fecha == 1).numeros, 3);
-      expect(b.numerosDe('p1'), 5);
-      expect(b.sinDueno, a.sinDueno);
-      expect(b.ocupadosEn(0) + b.ocupadosEn(1), 5);
+      expect(() => a.cambiarPuesto(0, numeros: 11, fecha: 0), throwsArgumentError);
+      expect(a.cambiarPuesto(0, numeros: 10, fecha: 0).numerosDe('p1'), 10);
+      expect(textoTopePorFecha(10, 1), 'Una persona no puede llevar más números de los que se cobran en una fecha (10).');
     });
 
     test('una fecha pasada de números: faltanEn da 0, nadie se coloca ahí y la razón lo dice primero', () {

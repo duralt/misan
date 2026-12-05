@@ -127,6 +127,36 @@ void main() {
     expect(find.text('4 números · que te lo rifen'), findsOneWidget);
   });
 
+  testWidgets('si sus números no caben juntos en ninguna fecha abierta lo dice y no parte nada',
+      (WidgetTester tester) async {
+    final SanNuevo s = SanNuevo(
+      nombre: 'San chico',
+      cuota: 1000,
+      participantes: 10,
+      calendario: calendarioDeFrecuencia('mensual'),
+      primerPago: DateTime(2027, 1, 12),
+      organiza: Gente.yokasta,
+      modalidad: ModalidadSan.porNumeros,
+      topeNumeros: 10,
+      numerosPorFecha: 10,
+      numerosOcupados: 80,
+      eleccion: EleccionAbierta(hasta: DateTime(2026, 12, 11), caben: const <int, int>{0: 2, 1: 3}),
+    );
+    await abrir(tester, s);
+    const String aviso =
+        'no caben juntos en ninguna fecha abierta. Elige menos números o deja que te rifen.';
+    // Con 2 números cabe en las dos fechas.
+    expect(find.textContaining(aviso), findsNothing);
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
+    expect(find.textContaining(aviso), findsNothing);
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
+    expect(find.text('Tus 4 números $aviso'), findsOneWidget);
+    // Las dos fechas quedan apagadas: elegir una no es posible, solo el sorteo.
+    expect(habilitada(tester, '${larga(s, 1)} · caben 3'), isFalse);
+  });
+
   testWidgets('sin fechas abiertas: solo el sorteo y su línea', (WidgetTester tester) async {
     await abrir(tester, conMedios(caben: const <int, int>{}));
     expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);

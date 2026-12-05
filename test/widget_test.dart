@@ -1524,7 +1524,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/armar: si alguien no cabe entero abre «Para que cuadre» y «Partir así» lo deja en dos fechas',
+  testWidgets('/armar: si alguien no cabe entero abre «Para que cuadre» y nadie queda en dos fechas',
       (WidgetTester tester) async {
     pantalla(tester, grande);
     // Dos fechas de 5: 4, 4 y 2 no se pueden acomodar enteros (4 + 4 + 2 = 10, pero 2 no cabe).
@@ -1550,13 +1550,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Para que cuadre'), findsOneWidget);
     expect(find.textContaining('no le caben sus'), findsOneWidget);
-    expect(find.textContaining('en la fecha'), findsWidgets);
+    expect(find.textContaining('juntos.'), findsOneWidget);
     expect(find.text('Ahora no'), findsOneWidget);
-    await tester.tap(find.text('Partir así'));
+    expect(find.text('Partir así'), findsNothing);
+    await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Para que cuadre'), findsNothing);
-    expect(find.text('Cuadra: 10 de 10'), findsOneWidget);
-    expect(find.textContaining('Sin turno todavía'), findsNothing);
+    // Quien no cupo sigue sin fecha, con su nota; nadie se partió.
+    expect(find.text('No cabe completo'), findsOneWidget);
+    expect(find.text('Cuadra: 10 de 10'), findsNothing);
     await tester.pump(const Duration(seconds: 9));
     await cerrar(tester);
   });
@@ -2835,7 +2837,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.15.7'), findsOneWidget);
+    expect(find.text('MiSan 0.15.8'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

@@ -80,7 +80,8 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
   }
 
   /// Lo que hay que corregir en un renglón: el teléfono, o una cantidad que no es de medio ni entera.
-  String? _marca(FilaImportada f) {
+  String? _marca(FilaImportada f, [bool enDosFechas = false]) {
+    if (enDosFechas) return textoUnaFecha;
     if (f.telefono.isNotEmpty && f.telefonoOk == null) return 'Revisa este número';
     final int? n = f.unidades;
     if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
@@ -155,6 +156,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     final ThemeData t = Theme.of(context);
     final ColoresMiSan col = context.col;
     final List<FilaImportada>? filas = _filas;
+    final Set<int> dosFechas = filas == null ? <int>{} : filasEnDosFechas(filas);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Leer una lista en foto'),
@@ -218,16 +220,16 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
                 for (int i = 0; i < filas.length; i++)
                   Fila(
                     inicio: Icon(
-                      _marca(filas[i]) != null
+                      _marca(filas[i], dosFechas.contains(i)) != null
                           ? Icons.error_outline_rounded
                           : Icons.person_outline_rounded,
-                      color: _marca(filas[i]) != null ? col.error : t.colorScheme.onSurfaceVariant,
+                      color: _marca(filas[i], dosFechas.contains(i)) != null ? col.error : t.colorScheme.onSurfaceVariant,
                     ),
                     titulo: filas[i].nombre,
                     subtitulo: _lo(filas[i]),
-                    pie: _marca(filas[i]) != null
+                    pie: _marca(filas[i], dosFechas.contains(i)) != null
                         ? Text(
-                            _marca(filas[i])!,
+                            _marca(filas[i], dosFechas.contains(i))!,
                             style: t.textTheme.labelMedium!
                                 .copyWith(color: col.error, fontWeight: FontWeight.w600),
                           )

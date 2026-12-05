@@ -464,6 +464,26 @@ String? problemaDeFila(FilaImportada f, int valor,
   return null;
 }
 
+/// Los renglones de quien aparece en más de una fecha (el mismo teléfono o, si no hay, el mismo
+/// nombre): cada persona cobra en una sola fecha. No se juntan: se marcan para que se corrijan.
+Set<int> filasEnDosFechas(List<FilaImportada> filas) {
+  String clave(FilaImportada f) {
+    final String tel = f.telefono.replaceAll(RegExp(r'[^0-9]'), '');
+    return tel.isNotEmpty ? 't$tel' : 'n${_plano(f.nombre)}';
+  }
+
+  final Map<String, Set<DateTime>> fechas = <String, Set<DateTime>>{};
+  for (final FilaImportada f in filas) {
+    final DateTime? d = f.fecha;
+    if (f.nombre.trim().isEmpty || d == null) continue;
+    (fechas[clave(f)] ??= <DateTime>{}).add(d);
+  }
+  return <int>{
+    for (int i = 0; i < filas.length; i++)
+      if (filas[i].nombre.trim().isNotEmpty && (fechas[clave(filas[i])]?.length ?? 0) > 1) i,
+  };
+}
+
 /// Los avisos por fecha: cada fecha debe sumar lo mismo. Vacío si todo cuadra o no hay fechas.
 List<String> problemasDeFechas(List<FilaImportada> filas) {
   final Map<DateTime, int> sumas = <DateTime, int>{};

@@ -77,9 +77,14 @@ Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
         for (final PedidoEleccion e in a.porAceptar)
           <String, Object?>{'id': e.id, 'n': e.cantidad, 'f': e.fecha, ...miembroAJson(e.miembro)},
       ],
+      'marcas': a.marcas,
     };
 
-Armado armadoDeJson(Map<String, Object?> j) => Armado(
+/// Un san sin terminar viejo puede traer a alguien partido en dos fechas: se abre sin romperse y
+/// esa persona pasa a «Sin turno todavía» con la nota «Cada persona cobra en una sola fecha.».
+Armado armadoDeJson(Map<String, Object?> j) => _armadoCrudo(j).sinPartidos();
+
+Armado _armadoCrudo(Map<String, Object?> j) => Armado(
       fechas: <DateTime>[for (final Object? f in j['fechas']! as List<Object?>) _leerDia(f! as String)],
       personas: <PersonaArmada>[
         for (final Object? p in j['personas']! as List<Object?>)
@@ -110,6 +115,11 @@ Armado armadoDeJson(Map<String, Object?> j) => Armado(
           PedidoEleccion(_m(e)['id']! as String, miembroDeJson(_m(e)), _m(e)['n']! as int,
               _m(e)['f'] as int?),
       ],
+      marcas: <String, String>{
+        for (final MapEntry<Object?, Object?> e
+            in ((j['marcas'] as Map<Object?, Object?>?) ?? const <Object?, Object?>{}).entries)
+          e.key! as String: e.value! as String,
+      },
     );
 
 Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
