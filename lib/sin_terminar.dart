@@ -155,6 +155,8 @@ Map<String, Object?> filaAJson(FilaImportada f) => <String, Object?>{
       'nombre': f.nombre,
       'telefono': f.telefono,
       'numeros': f.numeros,
+      'medio': f.medio,
+      'fraccion': f.fraccion,
       'total': f.total,
       'fecha': f.fechaTexto,
     };
@@ -163,6 +165,8 @@ FilaImportada filaDeJson(Map<String, Object?> j) => FilaImportada(
       nombre: j['nombre']! as String,
       telefono: (j['telefono'] as String?) ?? '',
       numeros: j['numeros'] as int?,
+      medio: (j['medio'] as bool?) ?? false,
+      fraccion: (j['fraccion'] as bool?) ?? false,
       total: j['total'] as int?,
       fechaTexto: (j['fecha'] as String?) ?? '',
     );

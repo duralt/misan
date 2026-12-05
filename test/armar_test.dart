@@ -43,14 +43,16 @@ void main() {
   group('Armado con el demo de la cooperativa', () {
     test('quedan 5 de 100, 8 de 10 fechas completas y dos personas sin fecha', () {
       final Armado a = armadoCooperativa();
-      expect(a.cupo, 100);
-      expect(a.sinDueno, 5);
+      // El demo lleva medio número: todo va en mitades (200 = 100 números).
+      expect(a.escala, 2);
+      expect(a.cupo, 200);
+      expect(a.sinDueno, 10);
       expect(a.fechasCompletas, 7);
       expect(a.personasSinFecha, 3);
       expect(a.cuadra, isFalse);
-      expect(a.faltanEn(5), 2);
-      expect(a.faltanEn(8), 3);
-      expect(a.faltanEn(9), 10);
+      expect(a.faltanEn(5), 4);
+      expect(a.faltanEn(8), 6);
+      expect(a.faltanEn(9), 20);
       expect(a.repartePorFecha, 100000);
       expect(a.cobroPorNumero, 10000);
     });
@@ -58,7 +60,7 @@ void main() {
     test('la razón de «Listo» es una sola y sigue el orden: números, fechas, teléfonos', () {
       final Armado a = armadoCooperativa();
       expect(a.razonPendiente, 'Faltan 5 números por repartir.');
-      final Armado b = a.agregar(Gente.kelvin, 5).$1;
+      final Armado b = a.agregar(Gente.kelvin, 10).$1;
       expect(b.sinDueno, 0);
       expect(b.razonPendiente, 'Hay 4 personas sin fecha.');
     });
@@ -76,7 +78,7 @@ void main() {
         expect(r.colocados, 3, reason: semilla);
         expect(r.sinLugar, isEmpty, reason: semilla);
         expect(r.armado.personasSinFecha, 0, reason: semilla);
-        expect(r.armado.sinDueno, 5, reason: semilla);
+        expect(r.armado.sinDueno, 10, reason: semilla);
         for (int i = 0; i < r.armado.fechas.length; i++) {
           expect(r.armado.faltanEn(i) >= 0, isTrue, reason: '$semilla fecha ${i + 1}');
         }
@@ -89,14 +91,14 @@ void main() {
 
     test('«Turno pedido»: lo llevan quienes se pusieron a mano y se quita al mover a «Ninguno»', () {
       final Armado a = armadoCooperativa();
-      expect(a.puestos.where((Puesto p) => p.pedido).length, 3);
+      expect(a.puestos.where((Puesto p) => p.pedido).length, 4);
       expect(a.puestos.where((Puesto p) => p.fecha == null && p.pedido), isEmpty);
-      final Armado b = a.agregar(Gente.kelvin, 2, fecha: 9).$1;
+      final Armado b = a.agregar(Gente.kelvin, 4, fecha: 9).$1;
       expect(b.puestos.last.pedido, isTrue);
-      final Armado c = b.cambiarPuesto(b.puestos.length - 1, numeros: 2, fecha: null);
+      final Armado c = b.cambiarPuesto(b.puestos.length - 1, numeros: 4, fecha: null);
       expect(c.puestos.last.fecha, isNull);
       expect(c.puestos.last.pedido, isFalse);
-      final Armado d = a.agregar(Gente.kelvin, 2).$1;
+      final Armado d = a.agregar(Gente.kelvin, 4).$1;
       expect(d.puestos.last.pedido, isFalse);
     });
 
@@ -123,7 +125,7 @@ void main() {
     });
 
     test('con otra persona de 5 todavía hay una combinación completa: las 10 fechas cuadran', () {
-      final (Armado, String) hecho = armadoCooperativa().agregar(Gente.kelvin, 5);
+      final (Armado, String) hecho = armadoCooperativa().agregar(Gente.kelvin, 10);
       final ResultadoAcomodo r = hecho.$1.acomodar(semilla: 'ABCD-EFGH');
       expect(r.colocados, 4);
       expect(r.sinLugar, isEmpty);
@@ -136,17 +138,17 @@ void main() {
       final Armado a = armadoCooperativa();
       final String id = a.personas.firstWhere((PersonaArmada p) => p.nombre == 'Domingo Báez').id;
       final Armado sin = a.quitar(id);
-      expect(sin.sinDueno, 10);
+      expect(sin.sinDueno, 20);
       expect(sin.personasSinFecha, 2);
       expect(sin.personas.any((PersonaArmada p) => p.id == id), isFalse);
-      expect(a.sinDueno, 5);
+      expect(a.sinDueno, 10);
       expect(a.personasSinFecha, 3);
     });
 
     test('cabeEn: solo lo que falta en la fecha', () {
       final Armado a = armadoCooperativa();
-      expect(a.cabeEn(8, 3), isTrue);
-      expect(a.cabeEn(8, 4), isFalse);
+      expect(a.cabeEn(8, 6), isTrue);
+      expect(a.cabeEn(8, 7), isFalse);
       expect(a.cabeEn(0, 1), isFalse);
     });
 
@@ -163,7 +165,7 @@ void main() {
 
     test('con el teléfono puesto y todo repartido ya no queda razón pendiente', () {
       final Armado a =
-          armadoCooperativa().agregar(Gente.kelvin, 5).$1.acomodar(semilla: 'ABCD-EFGH').armado;
+          armadoCooperativa().agregar(Gente.kelvin, 10).$1.acomodar(semilla: 'ABCD-EFGH').armado;
       expect(a.razonPendiente, 'Falta 1 teléfono.');
       final PersonaArmada sin = a.personas.firstWhere((PersonaArmada p) => p.telefono.isEmpty);
       final Armado b = a.conPersona(sin.copiar(miembro: miembroConTelefono(sin.miembro, '809-555-0199')));

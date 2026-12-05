@@ -665,6 +665,7 @@ class San {
     this.fechasFijas,
     this.cobrosFijos,
     this.pedidos = const <int, int>{},
+    this.escala = 1,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -725,6 +726,18 @@ class San {
   /// persona en [participaciones] (dos personas con el mismo nombre no se confunden).
   final Map<int, int> pedidos;
 
+  /// Cuántas unidades tiene un número: 1 normalmente; 2 si el san admite medio número (entonces
+  /// `numeros`, `numerosPorFecha`, `topeNumeros` y los números de cada quien van en medios).
+  final int escala;
+
+  bool get medios => escala == 2;
+
+  /// Lo que cobran [unidades] en total (exacto: con medios, el valor es par).
+  int cobroDeUnidades(int unidades) => unidades * cobroPorNumero ~/ escala;
+
+  /// Lo que pagan [unidades] por fecha.
+  int cuotaDeUnidades(int unidades) => unidades * valorNumero ~/ escala;
+
   bool get seRifa => orden == OrdenSan.rifaCadaEntrega;
 
   /// Clave de una rifa: `{CODIGO}-{AAAA-MM-DD}-{cuántos quedaban}-{XXXX}`, p. ej.
@@ -762,10 +775,10 @@ class San {
   int get cobroPorNumero => valorNumero * nFechas;
 
   /// Lo que paga [m] en cada fecha: sus números × valor.
-  int cuotaDe(Miembro m) => numerosDe(m) * valorNumero;
+  int cuotaDe(Miembro m) => cuotaDeUnidades(numerosDe(m));
 
   /// Lo que cobra [m] en total: sus números × lo que cobra cada número.
-  int cobroDe(Miembro m) => numerosDe(m) * cobroPorNumero;
+  int cobroDe(Miembro m) => cobroDeUnidades(numerosDe(m));
 
   int numerosDe(Miembro m) {
     for (final Participacion p in participaciones) {
@@ -993,7 +1006,7 @@ List<Transferencia> planDePagos({
     neto[p.miembro] = -san.cuotaDe(p.miembro);
   }
   for (final Cobro c in cobranEsaFecha) {
-    neto[c.miembro] = (neto[c.miembro] ?? 0) + c.numeros * san.cobroPorNumero;
+    neto[c.miembro] = (neto[c.miembro] ?? 0) + san.cobroDeUnidades(c.numeros);
   }
   final List<MapEntry<Miembro, int>> pagan = neto.entries
       .where((MapEntry<Miembro, int> e) => e.value < 0)
@@ -1088,7 +1101,7 @@ int pasaPorLaOrganizadora(
   }
   final int cobroOrg = cobranEsaFecha
       .where((Cobro c) => c.miembro == org)
-      .fold(0, (int a, Cobro c) => a + c.numeros * san.cobroPorNumero);
+      .fold(0, (int a, Cobro c) => a + san.cobroDeUnidades(c.numeros));
   final int debe = san.cuotaDe(org) - cobroOrg;
   if (debe <= 0) return reenvia;
   final int aporte = debe - directo;
@@ -1202,7 +1215,7 @@ List<Transferencia> pagosAlReunir(San san) => <Transferencia>[
 List<Transferencia> entregasDeRifa(San san, List<Boleto> salieron) => <Transferencia>[
       for (final Cobro c in cobranDe(salieron))
         if (c.miembro != san.organizadora)
-          Transferencia(san.organizadora, c.miembro, c.numeros * san.cobroPorNumero),
+          Transferencia(san.organizadora, c.miembro, san.cobroDeUnidades(c.numeros)),
     ];
 
 /// Rifa unos días antes: el plan de siempre, con los ganadores como los que cobran.
@@ -1517,13 +1530,15 @@ List<List<(int, int)>> sugerenciasCupo(int quedan, int tope) {
   return unicas;
 }
 
-/// «4 personas de 5» («1 persona de 5») con un grupo; «2 de 5 y 1 de 3» con dos.
-String textoSugerencia(List<(int, int)> grupos) {
+/// «4 personas de 5» («1 persona de 5») con un grupo; «2 de 5 y 1 de 3» con dos. Con [escala] 2 las
+/// cantidades van en medios: «1 persona de 1½», «1 de 1 y 1 de medio».
+String textoSugerencia(List<(int, int)> grupos, [int escala = 1]) {
+  String cant(int u) => escala == 2 && u == 1 ? 'medio' : cantidadSola(u, escala);
   if (grupos.length == 1) {
     final (int personas, int numeros) = grupos.first;
-    return '$personas ${personas == 1 ? 'persona' : 'personas'} de $numeros';
+    return '$personas ${personas == 1 ? 'persona' : 'personas'} de ${cant(numeros)}';
   }
-  return grupos.map(((int, int) g) => '${g.$1} de ${g.$2}').join(' y ');
+  return grupos.map(((int, int) g) => '${g.$1} de ${cant(g.$2)}').join(' y ');
 }
 
 /// Cómo van las fechas con [asignados] números: «8 llenas · a la 9.ª le faltan 3 · 1 vacía».
@@ -1783,7 +1798,10 @@ class Armado {
   int get sinTelefono => personas.where((PersonaArmada p) => p.telefono.trim().isEmpty).length;
 
   /// Lo que se cobra en una fecha (todos los números de la fecha × lo que cobra cada uno).
-  int get repartePorFecha => cuota * cupo;
+  int get repartePorFecha => cuota * cupo ~/ escala;
+
+  /// Lo que cobran [unidades] en total (exacto: con medios, la cuota es par).
+  int montoDe(int unidades) => unidades * cobroPorNumero ~/ escala;
 
   /// Quién cobra en una fecha, cada persona una sola vez.
   List<Puesto> puestosEn(int fecha) => <Puesto>[
@@ -2144,7 +2162,18 @@ class Armado {
 /// Las cuentas de un san «por números» a partir de lo que paga cada número, lo que se reparte en
 /// cada fecha y cuántas fechas hay.
 class CuentasPorNumeros {
-  const CuentasPorNumeros._(this.numeros, this.porFecha, this.cadaNumeroCobra, this.error);
+  const CuentasPorNumeros._(this.numeros, this.porFecha, this.cadaNumeroCobra, this.error,
+      {this.medios = false, this.cuota = 0});
+
+  /// Si el san admite medio número (entonces [cuota] y lo que cobra cada número son pares).
+  final bool medios;
+
+  /// Lo que paga cada número por fecha.
+  final int cuota;
+
+  /// Lo que paga medio número por fecha y lo que cobra.
+  int get pagaMedio => cuota ~/ 2;
+  int get cobraMedio => cadaNumeroCobra ~/ 2;
 
   /// El cupo: lo que se reparte ÷ lo que paga cada número.
   final int numeros;
@@ -2165,9 +2194,17 @@ class CuentasPorNumeros {
 
 /// Función pura de la pantalla Nuevo san: [cuota] = lo que paga cada número por fecha;
 /// [reparte] = lo que se reparte en cada fecha; [fechas] = cuántas fechas hay.
-CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas) {
+CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas, {bool medios = false}) {
   if (cuota <= 0 || reparte <= 0 || fechas <= 0) {
     return const CuentasPorNumeros._(0, 0, 0, null);
+  }
+  if (medios && cuota.isOdd) {
+    return const CuentasPorNumeros._(
+        0, 0, 0, 'Con medio número, lo que paga cada número tiene que ser par.');
+  }
+  if (medios && (cuota * fechas).isOdd) {
+    return const CuentasPorNumeros._(
+        0, 0, 0, 'Con medio número, lo que cobra cada número tiene que ser par.');
   }
   if (reparte % cuota != 0) {
     return CuentasPorNumeros._(
@@ -2196,46 +2233,51 @@ CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas) {
     return CuentasPorNumeros._(numeros, 0, 0,
         '$numeros ${numeros == 1 ? 'número no se reparte' : 'números no se reparten'} parejo en $fechas fechas.$sugerencia');
   }
-  return CuentasPorNumeros._(numeros, numeros ~/ fechas, cuota * fechas, null);
+  return CuentasPorNumeros._(numeros, numeros ~/ fechas, cuota * fechas, null,
+      medios: medios, cuota: cuota);
 }
 
 /// «Son 100 números. Cada número cobra RD$10,000. En cada fecha cobran 10 números.»
 String fraseDeCuentas(CuentasPorNumeros c) {
   final String son = '${c.numeros} ${c.numeros == 1 ? 'número' : 'números'}';
   final String cobran = c.porFecha == 1 ? 'cobra 1 número' : 'cobran ${c.porFecha} números';
-  return 'Son $son. Cada número cobra ${rd(c.cadaNumeroCobra)}. En cada fecha $cobran.';
+  final String base = 'Son $son. Cada número cobra ${rd(c.cadaNumeroCobra)}. En cada fecha $cobran.';
+  if (!c.medios) return base;
+  return '$base Medio número paga ${rd(c.pagaMedio)} por fecha y cobra ${rd(c.cobraMedio)}.';
 }
 
-/// Una fila de la tabla del demo: quién, cuántos números, en qué fecha (posición, o nulo) y qué pidió.
+/// Una fila de la tabla del demo: quién, cuántos medios (2 = un número), en qué fecha (posición, o
+/// nulo) y si se le puso el turno a mano.
 typedef _FilaDemo = (Miembro, int, int?, bool);
 
 const List<_FilaDemo> _demoCooperativa = <_FilaDemo>[
-  (Gente.yokasta, 5, 0, false),
-  (Gente.ana, 3, 0, false),
-  (Gente.ramon, 2, 0, false),
-  (Gente.massiel, 5, 1, false),
-  (Gente.pedro, 5, 1, false),
-  (Gente.wanda, 4, 2, false),
-  (Gente.junior, 3, 2, false),
-  (Gente.yudelka, 3, 2, false),
-  (Gente.franklin, 5, 3, false),
-  (Gente.dario, 3, 3, false),
-  (Gente.altagracia, 2, 3, false),
-  (Gente.rafael, 5, 4, false),
-  (Gente.carolina, 5, 4, false),
-  (Gente.luis, 2, null, false),
-  (Gente.mildred, 4, 5, true),
-  (Gente.nena, 4, 5, false),
+  (Gente.yokasta, 10, 0, false),
+  (Gente.ana, 6, 0, false),
+  (Gente.ramon, 4, 0, false),
+  (Gente.massiel, 10, 1, false),
+  (Gente.pedro, 10, 1, false),
+  (Gente.wanda, 8, 2, false),
+  (Gente.junior, 6, 2, false),
+  (Gente.yudelka, 6, 2, false),
+  (Gente.franklin, 10, 3, false),
+  (Gente.dario, 6, 3, false),
+  (Gente.altagracia, 4, 3, false),
+  (Gente.rafael, 10, 4, false),
+  (Gente.carolina, 10, 4, false),
+  (Gente.luis, 4, null, false),
+  (Gente.mildred, 8, 5, true),
+  (Gente.nena, 8, 5, false),
   (Gente.kelvin, 1, 6, false),
-  (GenteConta.marisol, 4, 6, false),
-  (GenteConta.eddy, 5, 6, false),
-  (GenteConta.yaneris, 2, 7, false),
-  (GenteConta.wilkin, 3, 7, false),
-  (GenteConta.rosaura, 5, 7, false),
-  (GenteConta.esmeralda, 2, 8, true),
-  (GenteConta.anderson, 5, 8, true),
-  (GenteConta.katherine, 3, null, false),
-  (GenteConta.domingo, 5, null, false),
+  (GenteConta.lisbeth, 1, 6, true),
+  (GenteConta.marisol, 8, 6, false),
+  (GenteConta.eddy, 10, 6, false),
+  (GenteConta.yaneris, 4, 7, false),
+  (GenteConta.wilkin, 6, 7, false),
+  (GenteConta.rosaura, 10, 7, false),
+  (GenteConta.esmeralda, 4, 8, true),
+  (GenteConta.anderson, 10, 8, true),
+  (GenteConta.katherine, 6, null, false),
+  (GenteConta.domingo, 10, null, false),
 ];
 
 /// Las 10 fechas del «San de la cooperativa».
@@ -2270,10 +2312,11 @@ Armado armadoCooperativa() => Armado(
         for (int i = 0; i < _demoCooperativa.length; i++)
           Puesto('p${i + 1}', _demoCooperativa[i].$2, _demoCooperativa[i].$3, _demoCooperativa[i].$4),
       ],
-      cupo: 100,
-      porFecha: 10,
-      tope: 5,
+      cupo: 200,
+      porFecha: 20,
+      tope: 10,
       cuota: 1000,
+      escala: 2,
     );
 
 /// Las personas del demo como participaciones, para el [San] `cooperativa`.
@@ -2348,6 +2391,7 @@ Armado armadoInicial(San san) {
     porFecha: porFecha,
     tope: san.topeNumeros,
     cuota: san.valorNumero,
+    escala: san.escala,
   );
 }
 
@@ -2417,6 +2461,7 @@ San sanArmado(San base, Armado a) {
     diasAntesRifa: base.diasAntesRifa,
     fechasFijas: List<DateTime>.of(a.fechas),
     cobrosFijos: cobros,
+    escala: base.escala,
   );
 }
 
@@ -2446,7 +2491,7 @@ final San cooperativa = San(
   rol: Rol.administras,
   cuota: 1000,
   frecuencia: 'mensual',
-  numeros: 100,
+  numeros: 200,
   ganancia: 0,
   entrega: 100000,
   fechaCuota: '27 dic',
@@ -2464,11 +2509,12 @@ final San cooperativa = San(
   pagoVia: PagoVia.directo,
   asignaNumeros: AsignaNumeros.organizadora,
   valorNumero: 1000,
-  topeNumeros: 5,
-  numerosPorFecha: 10,
+  topeNumeros: 10,
+  numerosPorFecha: 20,
   participaciones: _gentCooperativa,
   calendario: const Calendario(Frecuencia.mensual, <int>[27]),
   primerPago: DateTime(2026, 12, 27),
+  escala: 2,
 );
 
 /// El san en formación que sale de /nuevo con «La organizadora»: solo Yokasta, con 0 números.
@@ -2478,7 +2524,7 @@ San sanEnFormacion(SanNuevo n) => San(
       rol: Rol.administras,
       cuota: n.cuota,
       frecuencia: n.calendario.frecuencia.name,
-      numeros: n.cupo,
+      numeros: n.cupo * (n.medios ? 2 : 1),
       ganancia: 0,
       entrega: n.cuota * n.participantes * n.numerosPorFecha,
       fechaCuota: fechaCorta(n.primerPago).substring(4),
@@ -2496,11 +2542,12 @@ San sanEnFormacion(SanNuevo n) => San(
       pagoVia: n.pagoVia,
       asignaNumeros: AsignaNumeros.organizadora,
       valorNumero: n.cuota,
-      topeNumeros: n.topeNumeros,
-      numerosPorFecha: n.numerosPorFecha,
+      topeNumeros: n.topeNumeros * (n.medios ? 2 : 1),
+      numerosPorFecha: n.numerosPorFecha * (n.medios ? 2 : 1),
       participaciones: <Participacion>[Participacion(n.organiza, 0)],
       calendario: n.calendario,
       primerPago: n.primerPago,
+      escala: n.medios ? 2 : 1,
     );
 
 /// La invitación de un san en formación (para «Invitar» desde /armar).
@@ -2517,10 +2564,11 @@ SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
       codigo: s.clave == null ? 'K7M2-QX9P' : s.clave!,
       modalidad: ModalidadSan.porNumeros,
       pagoVia: s.pagoVia,
-      topeNumeros: s.topeNumeros,
-      numerosPorFecha: s.numerosPorFecha,
-      numerosOcupados: ocupados,
+      topeNumeros: s.topeNumeros ~/ s.escala,
+      numerosPorFecha: s.numerosPorFecha ~/ s.escala,
+      numerosOcupados: ocupados ~/ s.escala,
       asignaNumeros: AsignaNumeros.organizadora,
+      medios: s.medios,
     );
 
 /// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir

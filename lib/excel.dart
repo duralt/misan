@@ -157,6 +157,43 @@ String fechaDMA(DateTime d) =>
 String fechaConAnio(DateTime d) => '${d.day} ${_meses[d.month - 1]} ${d.year}';
 
 /// Una fila de la tabla tal como se leyó: sin juzgarla todavía.
+/// Lo que se leyó de una celda de cantidad de números.
+class CantidadLeida {
+  const CantidadLeida(this.enteros, {this.medio = false, this.fraccion = false});
+
+  final int? enteros;
+  final bool medio;
+  final bool fraccion;
+}
+
+/// Lee «5», «0.5», «0,5», «.5», «½», «1/2», «medio», «1.5», «1,5», «1½», «1 1/2». Otra fracción
+/// («0.25», «1/3») queda marcada con `fraccion`. Los centavos de «5.00» se quitan.
+CantidadLeida leerCantidad(String texto) {
+  final String t = _plano(texto).replaceAll('\u00a0', ' ').trim();
+  if (t.isEmpty) return const CantidadLeida(null);
+  if (RegExp(r'^medio( numero)?$').hasMatch(t)) return const CantidadLeida(0, medio: true);
+  final RegExpMatch? m = RegExp(r'^(\d+)?\s*½$').firstMatch(t);
+  if (m != null) return CantidadLeida(int.parse(m.group(1) ?? '0'), medio: true);
+  final RegExpMatch? f = RegExp(r'^(?:(\d+)\s+)?(\d+)\s*/\s*(\d+)$').firstMatch(t);
+  if (f != null) {
+    final int e = int.parse(f.group(1) ?? '0');
+    final int a = int.parse(f.group(2)!);
+    final int b = int.parse(f.group(3)!);
+    if (b != 0 && a * 2 == b) return CantidadLeida(e, medio: true);
+    return CantidadLeida(e, fraccion: true);
+  }
+  final RegExpMatch? d = RegExp(r'^(\d*)[.,](\d{1,2})$').firstMatch(t);
+  if (d != null) {
+    final int e = int.parse(d.group(1)!.isEmpty ? '0' : d.group(1)!);
+    final String dec = d.group(2)!;
+    if (dec == '5' || dec == '50') return CantidadLeida(e, medio: true);
+    if (dec == '0' || dec == '00') return CantidadLeida(e);
+    return CantidadLeida(e, fraccion: true);
+  }
+  final String digitos = t.replaceAll(RegExp(r'[^0-9]'), '');
+  return CantidadLeida(digitos.isEmpty ? null : int.parse(digitos));
+}
+
 class FilaImportada {
   const FilaImportada({
     this.nombre = '',
@@ -164,11 +201,24 @@ class FilaImportada {
     this.numeros,
     this.total,
     this.fechaTexto = '',
+    this.medio = false,
+    this.fraccion = false,
   });
 
   final String nombre;
   final String telefono;
+
+  /// La parte entera de los números («1» en «1½»; 0 en «½»); nulo si la celda está vacía.
   final int? numeros;
+
+  /// Si a [numeros] se le suma medio número («½», «0,5», «1/2», «medio», «1.5»).
+  final bool medio;
+
+  /// Si la celda trae otra fracción («0.25», «1/3»): lo mínimo es medio número.
+  final bool fraccion;
+
+  /// Lo que lleva, en mitades de número (nulo si falta). «1½» son 3.
+  int? get unidades => numeros == null && !medio ? null : (numeros ?? 0) * 2 + (medio ? 1 : 0);
   final int? total;
   final String fechaTexto;
 
@@ -178,14 +228,21 @@ class FilaImportada {
     int? numeros,
     bool sinTotal = false,
     String? fechaTexto,
+    CantidadLeida? cantidad,
   }) =>
       FilaImportada(
         nombre: nombre ?? this.nombre,
         telefono: telefono ?? this.telefono,
-        numeros: numeros ?? this.numeros,
+        numeros: cantidad != null ? cantidad.enteros : (numeros ?? this.numeros),
         total: sinTotal ? null : total,
         fechaTexto: fechaTexto ?? this.fechaTexto,
+        medio: cantidad != null ? cantidad.medio : (numeros != null ? false : medio),
+        fraccion: cantidad != null ? cantidad.fraccion : (numeros != null ? false : fraccion),
       );
+
+  /// Lo que lleva, para escribirlo en una celda: «5», «0.5», «1.5».
+  String get cantidadEditable =>
+      numeros == null && !medio ? '' : (medio ? '${numeros ?? 0}.5' : '$numeros');
 
   /// El teléfono ya normalizado, o nulo si es inválido o está vacío.
   String? get telefonoOk => normalizarTelefono(telefono);
@@ -339,10 +396,13 @@ TablaLeida _leerTabla(String texto) {
     final String plano = _plano(nombre);
     // La fila de abajo con las sumas.
     if (plano == 'total' || plano == 'totales') continue;
+    final CantidadLeida cant = leerCantidad(celda(f, 'numeros'));
     r.add(FilaImportada(
       nombre: nombre,
       telefono: celda(f, 'telefono'),
-      numeros: entero(celda(f, 'numeros')),
+      numeros: cant.enteros,
+      medio: cant.medio,
+      fraccion: cant.fraccion,
       total: entero(celda(f, 'total')),
       fechaTexto: celda(f, 'fecha'),
     ));
@@ -370,11 +430,11 @@ int? valorDeFilas(List<FilaImportada> filas, {bool totalEsCobro = false, int fec
   int? valor;
   bool alguno = false;
   for (final FilaImportada f in filas) {
-    final int? n = f.numeros;
+    final int? n = f.unidades;
     final int? t = f.total;
     if (n == null || n <= 0 || t == null) continue;
-    if (t % n != 0) return null;
-    int v = t ~/ n;
+    if ((t * 2) % n != 0) return null;
+    int v = t * 2 ~/ n;
     if (totalEsCobro) {
       if (v % fechas != 0) return null;
       v = v ~/ fechas;
@@ -393,10 +453,11 @@ String? problemaDeFila(FilaImportada f, int valor,
     {required bool hayFechas, int? multiploTotal = 1}) {
   if (f.nombre.trim().isEmpty) return 'Falta el nombre';
   if (f.telefono.trim().isNotEmpty && f.telefonoOk == null) return 'Revisa este teléfono';
-  final int? n = f.numeros;
+  if (f.fraccion) return 'Lo mínimo es medio número.';
+  final int? n = f.unidades;
   if (n == null || n <= 0) return 'Falta la cantidad de números';
-  if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal) {
-    return 'El total no cuadra: $n ${n == 1 ? 'número es' : 'números son'} ${rd(n * valor * multiploTotal)}';
+  if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal ~/ 2) {
+    return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${rd(n * valor * multiploTotal ~/ 2)}';
   }
   // Quien no trae fecha queda «Sin fecha» al armar; un texto en vez de fecha es «primero», «último» o se ignora.
   return null;
@@ -407,8 +468,8 @@ List<String> problemasDeFechas(List<FilaImportada> filas) {
   final Map<DateTime, int> sumas = <DateTime, int>{};
   for (final FilaImportada f in filas) {
     final DateTime? d = f.fecha;
-    if (d == null || f.numeros == null) continue;
-    sumas[d] = (sumas[d] ?? 0) + f.numeros!;
+    if (d == null || f.unidades == null) continue;
+    sumas[d] = (sumas[d] ?? 0) + f.unidades!;
   }
   if (sumas.length < 2) return <String>[];
   final Map<int, int> frecuencia = <int, int>{};
@@ -424,7 +485,7 @@ List<String> problemasDeFechas(List<FilaImportada> filas) {
   return <String>[
     for (final DateTime d in fechas)
       if (sumas[d] != comun)
-        '${fechaConAnio(d)} suma ${sumas[d]} ${sumas[d] == 1 ? 'número' : 'números'}; las demás $comun',
+        '${fechaConAnio(d)} suma ${cantidadTexto(sumas[d]!, 2)}; las demás ${cantidadSola(comun, 2)}',
   ];
 }
 
@@ -442,6 +503,12 @@ String exportarCsv(San san) {
   return b.toString();
 }
 
+/// «5», «0.5», «1.5»: la cantidad para una celda de Excel.
+String _decimalDeUnidades(int unidades, int escala) {
+  if (escala != 2) return '$unidades';
+  return unidades.isOdd ? '${unidades ~/ 2}.5' : '${unidades ~/ 2}';
+}
+
 /// Las filas del san para exportar: títulos y una fila por persona, con los montos sin «RD\$».
 List<List<String>> filasDeSan(San san) {
   final List<DateTime> fechas = san.fechasCobro;
@@ -452,9 +519,9 @@ List<List<String>> filasDeSan(San san) {
       <String>[
         p.miembro.nombre,
         p.miembro.telefono,
-        '${p.numeros}',
-        '${p.numeros * san.valorNumero}',
-        '${p.numeros * san.cobroPorNumero}',
+        _decimalDeUnidades(p.numeros, san.escala),
+        '${san.cuotaDeUnidades(p.numeros)}',
+        '${san.cobroDeUnidades(p.numeros)}',
         <String>[
           for (int i = 0; i < cobros.length && i < fechas.length; i++)
             if (cobros[i].any((Cobro c) => c.miembro == p.miembro)) fechaDMA(fechas[i]),
@@ -544,15 +611,21 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
   final List<Miembro> gente = <Miembro>[
     for (final FilaImportada f in filas) miembroImportado(f.nombre, f.telefonoOk),
   ];
+  final bool hayMedios = filas.any((FilaImportada f) => f.medio);
+  final int escala = hayMedios ? 2 : 1;
+  // Con medio número todo va en mitades de número: las sumas salen exactas.
+  int unidadesDe(FilaImportada f) => hayMedios ? f.unidades! : f.numeros!;
   final List<Participacion> part = <Participacion>[
-    for (int i = 0; i < filas.length; i++) Participacion(gente[i], filas[i].numeros!),
+    for (int i = 0; i < filas.length; i++) Participacion(gente[i], unidadesDe(filas[i])),
   ];
   final int total = part.fold(0, (int a, Participacion p) => a + p.numeros);
   final int tope = part.fold(1, (int a, Participacion p) => p.numeros > a ? p.numeros : a);
   final bool hayFechas = filas.any((FilaImportada f) => f.fecha != null);
   List<DateTime>? fechasFijas;
   List<List<Cobro>>? cobrosFijos;
-  int porFecha = tamanoDeFecha(total);
+  int porFecha = total % escala == 0
+      ? escala * tamanoDeFecha(total ~/ escala)
+      : tamanoDeFecha(total);
   Calendario calendario = calendarioDeFrecuencia('mensual');
   DateTime primera = hoyMaqueta;
   if (hayFechas) {
@@ -566,7 +639,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
       for (final DateTime d in distintas)
         <Cobro>[
           for (int i = 0; i < filas.length; i++)
-            if (filas[i].fecha == d) Cobro(gente[i], filas[i].numeros!),
+            if (filas[i].fecha == d) Cobro(gente[i], unidadesDe(filas[i])),
         ],
     ];
     // Lo que suma cada fecha: la suma que más se repite (con empate, la mayor).
@@ -600,7 +673,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
     frecuencia: calendario.frecuencia.name,
     numeros: total,
     ganancia: 0,
-    entrega: valor * total,
+    entrega: valor * total ~/ escala,
     fechaCuota: fechaCorta(primera).substring(4),
     proximo: 0,
     tuNumero: 0,
@@ -623,6 +696,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
     primerPago: primera,
     fechasFijas: fechasFijas,
     cobrosFijos: cobrosFijos,
+    escala: escala,
     pedidos: <int, int>{
       for (int i = 0; i < filas.length; i++)
         if (filas[i].pedido != null) i: filas[i].pedido!,

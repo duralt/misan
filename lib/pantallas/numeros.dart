@@ -85,7 +85,7 @@ TextStyle _cifras(TextStyle base, {FontWeight? peso, Color? color}) => base.copy
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
 
-String _numerosTexto(int n) => n == 1 ? '1 número' : '$n números';
+String _numerosTexto(int n, [int escala = 1]) => cantidadTexto(n, escala);
 
 /// Cuántas fechas cobra [m] (si se divide, más de una).
 int _fechasQueCobra(San san, Miembro m) {
@@ -138,7 +138,7 @@ class _FilaFecha extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final bool cobrada = indice < san.proximaFecha;
-    final int total = cobran.fold(0, (int a, Cobro x) => a + x.numeros * san.cobroPorNumero);
+    final int total = cobran.fold(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
     final String etiqueta = cobrada ? 'Cobrada y confirmada' : (proxima ? 'Próxima' : '');
     return Semantics(
       container: true,
@@ -223,7 +223,7 @@ class _FilaFecha extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${x.miembro.corto} · ${_numerosTexto(x.numeros)}',
+                  '${x.miembro.corto} · ${_numerosTexto(x.numeros, san.escala)}',
                   style: t.textTheme.bodyMedium!.copyWith(
                     color: yo ? context.col.sobrePrimarioClaro : c.onSurface,
                     fontWeight: yo ? FontWeight.w600 : null,
@@ -239,7 +239,7 @@ class _FilaFecha extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            rd(x.numeros * san.cobroPorNumero),
+            rd(san.cobroDeUnidades(x.numeros)),
             style: _cifras(t.textTheme.bodyMedium!,
                 peso: FontWeight.w600, color: yo ? context.col.sobrePrimarioClaro : c.onSurface),
           ),
@@ -480,7 +480,7 @@ class _PestanaMiembros extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
-            '${san.participaciones.length} participantes · ${san.totalNumeros} números',
+            '${san.participaciones.length} participantes · ${cantidadSola(san.totalNumeros, san.escala)} números',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),
@@ -493,7 +493,7 @@ class _PestanaMiembros extends StatelessWidget {
                 titulo: gente[i].miembro.nombre,
                 marca: gente[i].miembro == Gente.yokasta ? 'Tú' : null,
                 subtitulo:
-                    '${_numerosTexto(gente[i].numeros)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha · ${mes(i, gente[i])}',
+                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha · ${mes(i, gente[i])}',
                 pie: san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
                         gente[i].miembro != san.organizadora
                     ? Text(

@@ -527,18 +527,26 @@ void main() {
     expect(resumenFilas(5, 10, 10), 'a la 1.ª le faltan 5 · 9 vacías');
   });
 
-  test('la cooperativa: 95 de 100 entre 26 personas, cuatro con 4 y tope 5', () {
+  test('la cooperativa lleva medio número: 95 de 100 entre 27 personas, en mitades', () {
+    // Todo va en mitades de número: 200 = 100 números, 20 = 10 por fecha, 10 = tope de 5.
+    expect(cooperativa.escala, 2);
     expect(cooperativa.asignaNumeros, AsignaNumeros.organizadora);
-    expect(cooperativa.numeros, 100);
-    expect(cooperativa.numerosPorFecha, 10);
-    expect(cooperativa.topeNumeros, 5);
+    expect(cooperativa.numeros, 200);
+    expect(cooperativa.numerosPorFecha, 20);
+    expect(cooperativa.topeNumeros, 10);
     expect(cooperativa.valorNumero, 1000);
-    expect(cooperativa.participaciones.length, 26);
-    expect(cooperativa.totalNumeros, 95);
-    expect(cooperativa.numeros - cooperativa.totalNumeros, 5);
-    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 4).length, 4);
-    expect(cooperativa.participaciones.every((Participacion p) => p.numeros <= 5), isTrue);
-    expect(cooperativa.numerosDe(Gente.yokasta), 5);
+    expect(cooperativa.participaciones.length, 27);
+    expect(cooperativa.totalNumeros, 190);
+    expect(cooperativa.numeros - cooperativa.totalNumeros, 10);
+    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 8).length, 4);
+    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 1).length, 2);
+    expect(cooperativa.participaciones.every((Participacion p) => p.numeros <= 10), isTrue);
+    expect(cooperativa.numerosDe(Gente.yokasta), 10);
+    // El dinero sale exacto: cada número paga RD$1,000 y cobra RD$10,000; medio número, la mitad.
+    expect(cooperativa.cobroPorNumero, 10000);
+    expect(cooperativa.cobroDeUnidades(1), 5000);
+    expect(cooperativa.cuotaDeUnidades(1), 500);
+    expect(cooperativa.cobroDe(Gente.yokasta), 50000);
   });
 
   test('los sanes que ya existían siguen igual y los de «igual» no cambian', () {

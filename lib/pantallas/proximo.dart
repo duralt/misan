@@ -71,7 +71,11 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final San san = _san;
     final Participacion p = _gente.first;
     final String nombre = p.miembro.nombre.split(' ').first;
-    final String suyos = p.numeros == 1 ? 'mi 1 número' : 'mis ${p.numeros} números';
+    final String suyos = switch (cantidadTexto(p.numeros, san.escala)) {
+      '1 número' => 'mi 1 número',
+      'medio número' => 'mi medio número',
+      final String t => 'mis $t',
+    };
     final String codigo = (san.clave ?? san.id).split('-').first;
     return 'Hola, $nombre. El ${san.nombre} termina el ${_diaMes(_ultima)}. '
         '¿Vas a participar en el próximo? Responde aquí: Sí, con $suyos · '
@@ -145,7 +149,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final int tope = _san.topeNumeros;
     switch (r.tipo) {
       case TipoRespuesta.si:
-        return p.numeros == 1 ? 'Sí · 1 número' : 'Sí · ${p.numeros} números';
+        return 'Sí · ${cantidadTexto(p.numeros, _san.escala)}';
       case TipoRespuesta.otraCantidad:
         return r.numeros > tope
             ? 'Quiere ${r.numeros}; el tope es $tope'
@@ -215,7 +219,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Text(
-                  '${san.participaciones.length} personas · ${san.numeros} números',
+                  '${san.participaciones.length} personas · ${cantidadSola(san.numeros, san.escala)} números',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

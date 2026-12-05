@@ -174,6 +174,8 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 ## Armar el san (0.10)
 
 - **Tira de casillas:** cada fecha lleva una fila de tantas casillas como números caben (`porFecha`). Las tomadas van rellenas con `secundarioClaro`; las libres solo con borde `primario`: **lo libre resalta**, porque es lo que hay que llenar. La tira es un solo nodo de accesibilidad («7 de 10 números tomados»).
+- **Media casilla (0.12):** con medio número, una casilla puede estar a medias: se rellena solo la mitad. El nodo de accesibilidad dice «9½ de 10 números tomados». Los contadores suben de ½ en ½ (se muestran «½», «1», «1½») y «Va a medias con otra persona» agrega a las dos personas con ½ en la misma fecha. Nunca hay trozos menores que ½.
+- **Se guarda solo (0.12):** los pasos de crear y armar llevan debajo del título «Se guarda solo»; lo sin terminar está en Inicio y en Sanes y caduca a los 30 días (aviso a los 23 y a los 29).
 - **Una sola razón:** el botón «Listo» se apaga y la barra de abajo dice una sola cosa, en este orden: números sin dueño, personas sin fecha, fechas incompletas, teléfonos que faltan.
 - **Fecha completa:** se pliega a un bloque de dos líneas (número, fecha y «Completa»; debajo los nombres cortos, sin tira ni lápiz); al abrirla aparecen la tira, el lápiz y las filas. Se abre sola si a alguien de esa fecha le falta el teléfono.
 - **La razón de abajo es un botón** («…, ir»): desplaza la lista hasta la fecha, «Sin fecha» o la primera persona sin teléfono que falta.

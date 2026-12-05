@@ -61,6 +61,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// 0 = en blanco, 1 = desde una plantilla (Plus).
   int _empezar = 0;
   int _nFechas = 10;
+  bool _medios = false;
   PagoVia _pagoVia = PagoVia.directo;
   Frecuencia _frecuencia = Frecuencia.quincenal;
 
@@ -101,6 +102,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'asigna': _asigna.name,
         'empezar': _empezar,
         'nFechas': _nFechas,
+        'medios': _medios,
         'pagoVia': _pagoVia.name,
         'frecuencia': _frecuencia.name,
         'preset': _preset,
@@ -150,6 +152,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _asigna = _enum(AsignaNumeros.values, c['asigna'], _asigna);
     _empezar = (c['empezar'] as int?) ?? _empezar;
     _nFechas = (c['nFechas'] as int?) ?? _nFechas;
+    _medios = (c['medios'] as bool?) ?? _medios;
     _pagoVia = _enum(PagoVia.values, c['pagoVia'], _pagoVia);
     _frecuencia = _enum(Frecuencia.values, c['frecuencia'], _frecuencia);
     _preset = (c['preset'] as int?) ?? _preset;
@@ -243,7 +246,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int get _reparteValor => int.tryParse(_reparte.text.trim()) ?? 0;
 
   /// Las cuentas de «por números»: cuánto paga cada número, cuánto se reparte y cuántas fechas.
-  CuentasPorNumeros get _cuentas => cuentasPorNumeros(_valorNumero, _reparteValor, _nFechas);
+  CuentasPorNumeros get _cuentas => cuentasPorNumeros(
+      _valorNumero, _reparteValor, _nFechas,
+      medios: _medios);
 
   /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
   int get _porFecha => _cuentas.porFecha;
@@ -348,6 +353,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       topeNumeros: _porNumeros ? _topeUsado : 1,
       numerosPorFecha: _porNumeros ? _porFecha : 1,
       asignaNumeros: _asigna,
+      medios: _porNumeros && _medios,
     );
     _terminado = true;
     if (_porNumeros && _asigna == AsignaNumeros.organizadora) {
@@ -605,6 +611,29 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 minimo: 2,
                 maximo: 60,
                 alCambiar: (int v) => setState(() => _nFechas = v),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Lo mínimo que se puede llevar', style: t.textTheme.bodyLarge),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<bool>(
+                      key: const Key('minimo-numero'),
+                      segments: const <ButtonSegment<bool>>[
+                        ButtonSegment<bool>(value: false, label: Text('Un número')),
+                        ButtonSegment<bool>(value: true, label: Text('Medio número')),
+                      ],
+                      selected: <bool>{_medios},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (Set<bool> s) => setState(() => _medios = s.first),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

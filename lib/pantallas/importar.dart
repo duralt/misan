@@ -172,6 +172,16 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   /// Cuántas veces está el valor en el total de una fila; nulo si no se puede revisar.
   int? get _multiploTotal => _totalEsCobro ? (_fechas > 0 ? _fechas : null) : 1;
 
+  /// Si alguna fila lleva medio número: todo el san se cuenta en mitades.
+  bool get _hayMedios => _filas.any((FilaImportada f) => f.medio);
+
+  int get _escala => _hayMedios ? 2 : 1;
+
+  /// Con medio número, lo que paga cada número tiene que ser par (si no, el medio no es exacto).
+  String? get _errorMedios => _hayMedios && _valor.isOdd
+      ? 'Con medio número, lo que paga cada número tiene que ser par.'
+      : null;
+
   List<String?> get _problemas => <String?>[
         for (final FilaImportada f in _filas)
           problemaDeFila(f, _valor, hayFechas: _hayFechas, multiploTotal: _multiploTotal),
@@ -273,15 +283,18 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final ColoresMiSan col = context.col;
     final int valor = _valor;
     final List<String?> problemas = _problemas;
-    final int total = _filas.fold(0, (int a, FilaImportada f) => a + (f.numeros ?? 0));
-    final int k = _hayFechas
-        ? _fechas
-        : (total <= 0 ? 0 : total ~/ tamanoDeFecha(total));
+    final int esc = _escala;
+    final int total =
+        _filas.fold(0, (int a, FilaImportada f) => a + (esc == 2 ? (f.unidades ?? 0) : (f.numeros ?? 0)));
+    final int porFecha =
+        total % esc == 0 ? esc * tamanoDeFecha(total ~/ esc) : tamanoDeFecha(total);
+    final int k = _hayFechas ? _fechas : (total <= 0 ? 0 : total ~/ porFecha);
+    final String totalTexto = cantidadSola(total, esc);
     final String personas = '${_filas.length} ${_filas.length == 1 ? 'persona' : 'personas'}';
     final String resumen = _inferido != null && _hayFechas
-        ? '$personas · $total números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
+        ? '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
             'Cada número paga ${rd(valor)} por fecha y cobra ${rd(valor * k)}.'
-        : '$personas · $total números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número';
+        : '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número';
     return <Widget>[
       if (_inferido == null) ...<Widget>[
         Padding(
@@ -309,6 +322,19 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           child: Text(resumen, style: t.textTheme.titleMedium),
         ),
       ),
+      if (_hayMedios)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Text('Este san lleva medio número.', style: t.textTheme.bodyMedium),
+          ),
+        ),
+      if (_errorMedios != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: ErrorConIcono(_errorMedios!),
+        ),
       if (_corregidas > 0)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -365,9 +391,9 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               titulo: _filas[i].nombre.isEmpty ? '—' : _filas[i].nombre,
               subtitulo: <String>[
                 if (_filas[i].telefono.isNotEmpty) _filas[i].telefonoOk ?? _filas[i].telefono,
-                if (_filas[i].numeros != null)
-                  '${_filas[i].numeros} ${_filas[i].numeros == 1 ? 'número' : 'números'} · '
-                      'cobra ${rd(_filas[i].numeros! * valor * (k < 1 ? 1 : k))}',
+                if (_filas[i].unidades != null)
+                  '${cantidadTexto(_filas[i].unidades!, 2)} · '
+                      'cobra ${rd(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
                 if (_filas[i].fechaTexto.isNotEmpty)
                   _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
               ].join(' · '),
@@ -391,7 +417,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final List<String?> problemas = _problemas;
     final int malas = problemas.where((String? p) => p != null).length;
     final List<String> deFechas = _hayFechas ? problemasDeFechas(_filas) : <String>[];
-    final bool puede = _filas.isNotEmpty && malas == 0 && deFechas.isEmpty;
+    final bool puede =
+        _filas.isNotEmpty && malas == 0 && deFechas.isEmpty && _errorMedios == null;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Traer desde Excel'),
@@ -462,7 +489,7 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
   late final TextEditingController _telefono =
       TextEditingController(text: widget.fila.telefono);
   late final TextEditingController _numeros =
-      TextEditingController(text: widget.fila.numeros?.toString() ?? '');
+      TextEditingController(text: widget.fila.cantidadEditable);
 
   @override
   void dispose() {
@@ -501,8 +528,7 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
             const SizedBox(height: 12),
             TextField(
               controller: _numeros,
-              keyboardType: TextInputType.number,
-              inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: campo('Números'),
             ),
             const SizedBox(height: 16),
@@ -510,7 +536,7 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
               onPressed: () => Navigator.of(context).pop(widget.fila.copiar(
                     nombre: _nombre.text.trim(),
                     telefono: _telefono.text.trim(),
-                    numeros: int.tryParse(_numeros.text.trim()),
+                    cantidad: leerCantidad(_numeros.text),
                     sinTotal: true,
                   )),
               child: const Text('Guardar cambios'),

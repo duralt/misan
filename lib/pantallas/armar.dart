@@ -15,7 +15,7 @@ import '../widgets/iconos.dart';
 import 'invitar.dart' show contactosMuestra;
 import 'numeros.dart';
 
-String _numerosTexto(int n) => n == 1 ? '1 número' : '$n números';
+String _numerosTexto(int n, [int escala = 1]) => cantidadTexto(n, escala);
 
 /// «Armar el san»: en una sola pantalla quien organiza decide quién lleva cuántos números y en qué
 /// fecha cobra. Cada fecha tiene que sumar sus números; MiSan dice qué falta y puede acomodar a
@@ -250,7 +250,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   void _abrirAgregar({int? fecha}) {
     if (_a.sinDueno <= 0) {
-      avisar(context, 'Ya están los ${_a.cupo} números repartidos.');
+      avisar(context, 'Ya están los ${cantidadSola(_a.cupo, _a.escala)} números repartidos.');
       return;
     }
     showModalBottomSheet<void>(
@@ -341,8 +341,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     style: grande,
                     children: <InlineSpan>[
                       TextSpan(text: cuadra ? 'Cuadra: ' : 'Quedan '),
-                      TextSpan(text: cuadra ? '${a.cupo}' : '${a.sinDueno}', style: cifra),
-                      TextSpan(text: ' de ${a.cupo}'),
+                      TextSpan(
+                          text: cantidadSola(cuadra ? a.cupo : a.sinDueno, a.escala), style: cifra),
+                      TextSpan(text: ' de ${cantidadSola(a.cupo, a.escala)}'),
                     ],
                   ),
                 ),
@@ -423,7 +424,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             _filaPuesto(
               t,
               p,
-              subtitulo: '${_numerosTexto(p.numeros)} · cobra ${rd(p.numeros * _a.cobroPorNumero)}',
+              subtitulo: '${_numerosTexto(p.numeros, _a.escala)} · cobra ${rd(_a.montoDe(p.numeros))}',
             ),
         ],
       ),
@@ -466,31 +467,28 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   Widget _tira(int i) {
     final ColoresMiSan col = context.col;
+    final int esc = _a.escala;
     final int tomadas = _a.ocupadosEn(i);
     final int total = _a.porFecha;
+    // Cada casilla es un número; con medio número, la mitad izquierda se pinta si solo hay medio.
+    final int casillas = (total + esc - 1) ~/ esc;
     return SeparadorGrupo(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Semantics(
           container: true,
-          label: '$tomadas de $total números tomados',
+          label: '${cantidadSola(tomadas, esc)} de ${cantidadSola(total, esc)} números tomados',
           excludeSemantics: true,
           child: Wrap(
             spacing: 4,
             runSpacing: 4,
             children: <Widget>[
-              for (int c = 0; c < total; c++)
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: c < tomadas ? col.secundarioClaro : null,
-                    border: Border.all(
-                      color: c < tomadas ? col.secundarioClaro : col.primario,
-                      width: 1.5,
-                    ),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
+              for (int c = 0; c < casillas; c++)
+                _Casilla(
+                  llena: tomadas >= (c + 1) * esc,
+                  media: esc == 2 && tomadas == c * esc + 1,
+                  relleno: col.secundarioClaro,
+                  borde: col.primario,
                 ),
             ],
           ),
@@ -535,7 +533,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                       ],
                     )
                   : Text(
-                      'Faltan $faltan',
+                      'Faltan ${cantidadSola(faltan, _a.escala)}',
                       style: t.textTheme.labelLarge!.copyWith(color: col.primario),
                     ),
             ),
@@ -553,7 +551,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Text(
-          'Caben $faltan: ${formas.map(textoSugerencia).join(' · ')}',
+          'Caben ${cantidadSola(faltan, _a.escala)}: ${formas.map((List<(int, int)> f) => textoSugerencia(f, _a.escala)).join(' · ')}',
           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ),
@@ -572,9 +570,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     Widget fila(Puesto p) => _filaPuesto(
           t,
           p,
-          subtitulo: _numerosTexto(p.numeros),
+          subtitulo: _numerosTexto(p.numeros, a.escala),
           fin: Text(
-            rd(p.numeros * a.cobroPorNumero),
+            rd(a.montoDe(p.numeros)),
             style: t.textTheme.bodyMedium!.copyWith(
               fontFamily: familiaLetra,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -584,7 +582,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final List<Widget> hijos = <Widget>[_cabeza(t, i, editar: !plegada), if (!plegada) _tira(i)];
     if (completa) {
       final String linea = gente
-          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} ${p.numeros}')
+          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} ${cantidadCorta(p.numeros, a.escala)}')
           .join(' · ');
       hijos.add(SeparadorGrupo(
         child: Semantics(
@@ -736,6 +734,41 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 }
 
 /// Un − y un + con nombre propio para el lector de pantalla.
+/// Una casilla de la tira: llena, con su mitad izquierda pintada (medio número) o vacía.
+class _Casilla extends StatelessWidget {
+  const _Casilla({required this.llena, required this.media, required this.relleno, required this.borde});
+
+  final bool llena;
+  final bool media;
+  final Color relleno;
+  final Color borde;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: llena ? relleno : null,
+        border: Border.all(color: llena ? relleno : borde, width: 1.5),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: media
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 9.5,
+                decoration: BoxDecoration(
+                  color: relleno,
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(3.5)),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}
+
 class _Pasos extends StatelessWidget {
   const _Pasos({
     required this.valor,
@@ -744,8 +777,11 @@ class _Pasos extends StatelessWidget {
     required this.alCambiar,
     this.quitar = 'Quitar un número',
     this.agregar = 'Agregar un número',
+    this.escala = 1,
   });
 
+  /// Con 2, el contador sube y baja de medio en medio y muestra «½», «1½».
+  final int escala;
   final int valor;
   final int minimo;
   final int maximo;
@@ -765,9 +801,9 @@ class _Pasos extends StatelessWidget {
           onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
         ),
         SizedBox(
-          width: 28,
+          width: escala == 2 ? 40 : 28,
           child: Text(
-            '$valor',
+            cantidadCorta(valor, escala),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -785,7 +821,7 @@ class _Pasos extends StatelessWidget {
 
 /// «1 · jue 17 dic · caben 5».
 String _opcionFecha(Armado a, int f, int caben) =>
-    '${f + 1} · ${fechaCorta(a.fechas[f])} · caben $caben';
+    '${f + 1} · ${fechaCorta(a.fechas[f])} · caben ${cantidadSola(caben, a.escala)}';
 
 /// «¿Qué turno pidió?»: «Ninguno» · «El primero» · «El último» · «Otro» (una lista de fechas).
 /// [cabe] dice cuántos números caben hoy en cada fecha (contando los de quien se edita);
@@ -829,7 +865,10 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 
   String _motivo(int f) {
     final int c = widget.cabe(f);
-    return c <= 0 ? 'La fecha ${f + 1} está completa.' : 'En la fecha ${f + 1} solo caben $c.';
+    if (c <= 0) return 'La fecha ${f + 1} está completa.';
+    final int e = widget.armado.escala;
+    if (e == 2 && c == 1) return 'En la fecha ${f + 1} solo cabe medio número.';
+    return 'En la fecha ${f + 1} solo caben ${cantidadSola(c, e)}.';
   }
 
   @override
@@ -858,7 +897,7 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
       _Turno.otro => '',
       _ => f == null
           ? ''
-          : 'Cobra el ${fechaCorta(a.fechas[f])} ${a.fechas[f].year} · caben ${widget.cabe(f)}',
+          : 'Cobra el ${fechaCorta(a.fechas[f])} ${a.fechas[f].year} · caben ${cantidadSola(widget.cabe(f), a.escala)}',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -931,13 +970,21 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   final TextEditingController _telefono = TextEditingController();
   final FocusNode _foco = FocusNode();
   Miembro? _contacto;
-  int _numeros = 1;
+  late int _numeros = _a.escala;
   late int? _fecha = widget.fechaInicial;
+
+  /// «Va a medias con otra persona»: dos personas con medio número cada una (solo con medios).
+  bool _medias = false;
+  final TextEditingController _nombre2 = TextEditingController();
+  final TextEditingController _telefono2 = TextEditingController();
+  String? _errorMedias;
 
   Armado get _a => widget.armado();
 
   @override
   void dispose() {
+    _nombre2.dispose();
+    _telefono2.dispose();
     _nombre.dispose();
     _telefono.dispose();
     _foco.dispose();
@@ -953,7 +1000,21 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   bool get _telefonoMal => _telefono.text.trim().isNotEmpty && normalizarTelefono(_telefono.text) == null;
 
-  bool get _puede => _nombre.text.trim().isNotEmpty && !_telefonoMal && _maximo >= 1 && _numeros >= 1;
+  bool get _telefono2Mal =>
+      _telefono2.text.trim().isNotEmpty && normalizarTelefono(_telefono2.text) == null;
+
+  bool get _puede =>
+      _nombre.text.trim().isNotEmpty &&
+      !_telefonoMal &&
+      _maximo >= 1 &&
+      _numeros >= 1 &&
+      (!_medias ||
+          (_nombre2.text.trim().isNotEmpty && !_telefono2Mal && _a.sinDueno >= 2));
+
+  Miembro _miembro2() {
+    final String? tel = normalizarTelefono(_telefono2.text);
+    return miembroImportado(_nombre2.text.trim(), tel);
+  }
 
   Miembro _miembro() {
     final String nombre = _nombre.text.trim();
@@ -965,7 +1026,17 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   void _agregar({required bool otra}) {
     if (!_puede) return;
-    widget.alAgregar(_miembro(), _numeros, _fecha);
+    if (_medias) {
+      final int? f = _fecha;
+      if (f != null && _a.faltanEn(f) < 2) {
+        setState(() => _errorMedias = 'En la fecha ${f + 1} solo cabe medio número.');
+        return;
+      }
+      widget.alAgregar(_miembro(), 1, f);
+      widget.alAgregar(_miembro2(), 1, f);
+    } else {
+      widget.alAgregar(_miembro(), _numeros, _fecha);
+    }
     if (!otra) {
       Navigator.of(context).pop();
       return;
@@ -973,6 +1044,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     setState(() {
       _nombre.clear();
       _telefono.clear();
+      _nombre2.clear();
+      _telefono2.clear();
+      _errorMedias = null;
       _contacto = null;
       if (_a.sinDueno <= 0) {
         Navigator.of(context).pop();
@@ -1090,18 +1164,59 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ),
               onChanged: (String _) => setState(() {}),
             ),
-            const SizedBox(height: 8),
+            if (_a.escala == 2)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Va a medias con otra persona'),
+                value: _medias,
+                onChanged: (bool v) => setState(() {
+                  _medias = v;
+                  _errorMedias = null;
+                }),
+              )
+            else
+              const SizedBox(height: 8),
+            if (_medias) ...<Widget>[
+              TextField(
+                controller: _nombre2,
+                textCapitalization: TextCapitalization.words,
+                decoration: campo('Nombre de la otra persona'),
+                onChanged: (String _) => setState(() => _errorMedias = null),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _telefono2,
+                keyboardType: TextInputType.phone,
+                decoration: campo('Teléfono', errorText: _telefono2Mal ? 'Revisa este teléfono' : null)
+                    .copyWith(
+                  helperText:
+                      'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                  helperMaxLines: 3,
+                ),
+                onChanged: (String _) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: <Widget>[
                 Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
                 _Pasos(
-                  valor: _numeros,
+                  valor: _medias ? 1 : _numeros,
                   minimo: 1,
-                  maximo: maximo < 1 ? 1 : maximo,
+                  maximo: _medias ? 1 : (maximo < 1 ? 1 : maximo),
+                  escala: _a.escala,
+                  quitar: _a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
+                  agregar: _a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
                   alCambiar: (int v) => setState(() => _numeros = v),
                 ),
               ],
             ),
+            if (_errorMedias != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(_errorMedias!,
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
+              ),
             const SizedBox(height: 4),
             const SizedBox(height: 8),
             _PreguntaTurno(
@@ -1187,12 +1302,14 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     if (suyos.length == 1) {
       final Puesto p = suyos.first;
       return p.fecha == null
-          ? '${_numerosTexto(total)} · sin fecha todavía'
-          : '${_numerosTexto(total)} · cobra ${rd(total * a.cobroPorNumero)} el ${fechaCorta(a.fechas[p.fecha!])}';
+          ? '${_numerosTexto(total, a.escala)} · sin fecha todavía'
+          : '${_numerosTexto(total, a.escala)} · cobra ${rd(a.montoDe(total))} el ${fechaCorta(a.fechas[p.fecha!])}';
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)
-        p.fecha == null ? '${p.numeros} sin fecha' : '${p.numeros} el ${diaMes(a.fechas[p.fecha!])}',
+        p.fecha == null
+            ? '${cantidadCorta(p.numeros, a.escala)} sin fecha'
+            : '${cantidadCorta(p.numeros, a.escala)} el ${diaMes(a.fechas[p.fecha!])}',
     ];
     return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
   }
@@ -1241,6 +1358,9 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                   valor: p.numeros,
                   minimo: 1,
                   maximo: maximo,
+                  escala: a.escala,
+                  quitar: a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
+                  agregar: a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
                   alCambiar: (int v) {
                     _cambiar(a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
                   },
@@ -1305,6 +1425,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                     valor: _paso,
                     minimo: 1,
                     maximo: p.numeros - 1,
+                    escala: a.escala,
                     quitar: 'Pasar uno menos',
                     agregar: 'Pasar uno más',
                     alCambiar: (int v) => setState(() => _paso = v),
@@ -1375,7 +1496,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
   String _texto(Armado a, PropuestaPartir p) {
     final List<String> partes = <String>[
       for (final (int, int) x in p.partes)
-        '${x.$2} en la fecha ${x.$1 + 1} (${fechaCorta(a.fechas[x.$1])})',
+        '${cantidadSola(x.$2, a.escala)} en la fecha ${x.$1 + 1} (${fechaCorta(a.fechas[x.$1])})',
     ];
     if (partes.length == 1) return partes.first;
     return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
@@ -1420,7 +1541,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text('A ${p.miembro.corto} no le caben sus $n números juntos.',
+                      Text('A ${p.miembro.corto} no le caben sus ${cantidadTexto(n, a.escala)} juntos.',
                           style: t.textTheme.bodyLarge),
                       const SizedBox(height: 4),
                       Text(_texto(a, prop),

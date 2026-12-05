@@ -1128,7 +1128,7 @@ void main() {
     expect(find.text('5 números · cobra RD\$50,000'), findsOneWidget);
     expect(find.text('No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.'),
         findsOneWidget);
-    expect(find.text('Turno pedido'), findsNWidgets(3));
+    expect(find.text('Turno pedido'), findsNWidgets(4));
     // Fechas
     expect(find.text('jue 17 dic 2026'), findsOneWidget);
     expect(find.text('mié 28 abr 2027'), findsOneWidget);
@@ -1210,7 +1210,7 @@ void main() {
     await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
     await tester.enterText(campoDe('Teléfono'), '809-555-0190');
     await tester.pump();
-    await tocarPaso(tester, 'Agregar un número', 4);
+    await tocarPaso(tester, 'Agregar medio número', 8);
     expect(find.text('¿Qué turno pidió?'), findsOneWidget);
     for (final String o in <String>['Ninguno', 'El primero', 'El último', 'Otro']) {
       expect(find.text(o), findsOneWidget);
@@ -1317,7 +1317,7 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Quedan 4 de 100'), findsOneWidget);
     expect(find.text('Hansel Soto'), findsOneWidget);
-    expect(find.text('Turno pedido'), findsNWidgets(4));
+    expect(find.text('Turno pedido'), findsNWidgets(5));
     expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     await cerrar(tester);
   });
@@ -1331,8 +1331,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¿Qué turno pidió?'), findsOneWidget);
     expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
-    await tocarPaso(tester, 'Agregar un número', 5);
-    expect(paso(tester, 'Agregar un número').onPressed, isNull);
+    await tocarPaso(tester, 'Agregar medio número', 10);
+    expect(paso(tester, 'Agregar medio número').onPressed, isNull);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('3')), findsOneWidget);
     await tester.enterText(campoDe('Nombre'), 'Prueba Uno');
     await tester.pump();
@@ -1344,8 +1344,8 @@ void main() {
     expect(find.text('Quedan 2 de 100'), findsOneWidget);
     expect(find.text('8 de 10 fechas completas · 3 personas sin fecha · faltan 2 teléfonos'), findsOneWidget);
     // La siguiente ya no puede pasar de lo que queda sin dueño.
-    await tocarPaso(tester, 'Agregar un número', 4);
-    expect(paso(tester, 'Agregar un número').onPressed, isNull);
+    await tocarPaso(tester, 'Agregar medio número', 8);
+    expect(paso(tester, 'Agregar medio número').onPressed, isNull);
     await cerrar(tester);
   });
 
@@ -1357,7 +1357,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
     await tester.pump();
-    await tocarPaso(tester, 'Agregar un número', 4);
+    await tocarPaso(tester, 'Agregar medio número', 8);
     await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agregar persona'));
@@ -1393,7 +1393,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
     await tester.pump();
-    await tocarPaso(tester, 'Agregar un número', 4);
+    await tocarPaso(tester, 'Agregar medio número', 8);
     await tester.ensureVisible(find.text('Agregar'));
     await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
@@ -1410,10 +1410,133 @@ void main() {
     // El demo tiene tope 5 y quedan 5 sin dueño: con tope 5 el «+» se apaga en 5, no en 6.
     await tester.tap(find.text('Agregar persona'));
     await tester.pumpAndSettle();
-    await tocarPaso(tester, 'Agregar un número', 4);
+    await tocarPaso(tester, 'Agregar medio número', 8);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('5')), findsOneWidget);
-    expect(paso(tester, 'Agregar un número').onPressed, isNull);
-    expect(paso(tester, 'Quitar un número').onPressed, isNotNull);
+    expect(paso(tester, 'Agregar medio número').onPressed, isNull);
+    expect(paso(tester, 'Quitar medio número').onPressed, isNotNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar con medio número: el contador sube de ½ en ½ desde 1 y se apaga en el tope',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    expect(find.text('Va a medias con otra persona'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('1')), findsOneWidget);
+    await tocarPaso(tester, 'Agregar medio número');
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('1½')), findsOneWidget);
+    await tocarPaso(tester, 'Quitar medio número', 2);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('½')), findsOneWidget);
+    expect(paso(tester, 'Quitar medio número').onPressed, isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar con medio número: «Va a medias» agrega a las dos personas con ½ en la misma vuelta',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
+    await tester.pump();
+    await tester.tap(find.text('Va a medias con otra persona'));
+    await tester.pump();
+    expect(find.text('Nombre de la otra persona'), findsOneWidget);
+    await tester.enterText(campoDe('Nombre de la otra persona'), 'Marcos Peña');
+    await tester.pump();
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Hansel Soto'), findsOneWidget);
+    expect(find.text('Marcos Peña'), findsOneWidget);
+    expect(find.text('Quedan 4 de 100'), findsOneWidget);
+    expect(find.text('Sin turno todavía (5)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar con medio número: si la fecha solo tiene lugar para medio, «Va a medias» lo dice',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    Miembro m(String n, String tel) => miembroImportado(n, tel);
+    estado.guardarArmado(
+      'cooperativa',
+      Armado(
+        fechas: <DateTime>[DateTime(2027, 1, 12), DateTime(2027, 2, 12)],
+        personas: <PersonaArmada>[PersonaArmada('p1', m('Ana Prueba', '809-555-0101'))],
+        puestos: const <Puesto>[Puesto('p1', 3, 0, true)],
+        cupo: 8,
+        porFecha: 4,
+        tope: 4,
+        cuota: 1000,
+        escala: 2,
+      ),
+    );
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Agregar aquí').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
+    await tester.pump();
+    await tester.tap(find.text('Va a medias con otra persona'));
+    await tester.pump();
+    await tester.enterText(campoDe('Nombre de la otra persona'), 'Marcos Peña');
+    await tester.pump();
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    expect(find.text('En la fecha 1 solo cabe medio número.'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar con medio número: la media casilla dice «9½ de 10 números tomados»',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    final SemanticsHandle h = tester.ensureSemantics();
+    Miembro m(String n, String tel) => miembroImportado(n, tel);
+    estado.guardarArmado(
+      'cooperativa',
+      Armado(
+        fechas: <DateTime>[DateTime(2027, 1, 12), DateTime(2027, 2, 12)],
+        personas: <PersonaArmada>[
+          PersonaArmada('p1', m('Ana Prueba', '809-555-0101')),
+          PersonaArmada('p2', m('Beto Prueba', '809-555-0102')),
+        ],
+        puestos: const <Puesto>[Puesto('p1', 19, 0, true), Puesto('p2', 10, 1, true)],
+        cupo: 40,
+        porFecha: 20,
+        tope: 10,
+        cuota: 1000,
+        escala: 2,
+      ),
+    );
+    await abrir(tester, '/armar');
+    expect(find.bySemanticsLabel('9½ de 10 números tomados'), findsOneWidget);
+    expect(find.bySemanticsLabel('5 de 10 números tomados'), findsOneWidget);
+    expect(find.text('Quedan 5½ de 20'), findsOneWidget);
+    h.dispose();
+    await cerrar(tester);
+  });
+
+  testWidgets('/nuevo: «Lo mínimo que se puede llevar» y el medio número exige cuotas pares',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/nuevo');
+    await tester.tap(find.text('Por números'));
+    await tester.pump();
+    expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
+    expect(find.text('Un número'), findsOneWidget);
+    expect(find.text('Medio número'), findsOneWidget);
+    expect(find.text('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'), findsNothing);
+    await tester.tap(find.text('Medio número'));
+    await tester.pump();
+    expect(find.textContaining('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'),
+        findsOneWidget);
+    await tester.enterText(find.byKey(const Key('cuota-numero')), '1001');
+    await tester.enterText(find.byKey(const Key('reparte-fecha')), '100100');
+    await tester.pump();
+    expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1460,6 +1583,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Leer una lista en foto'), findsOneWidget);
     expect(find.text('Demo: usar una lista de ejemplo'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/importar: «0,5», «½», «1/2» y «medio» hacen un san con medio número; «0.25» no',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 5000));
+    estado.activarPlus('nuevo');
+    await abrir(tester, '/importar');
+    await tester.enterText(
+        find.byType(TextField).first,
+        'Nombre\tTeléfono\tNúmeros\n'
+        'Ana Prueba\t809-555-0141\t5\n'
+        'Beto Prueba\t829-555-0142\t0,5\n'
+        'Carla Prueba\t849-555-0143\t½\n'
+        'Dani Prueba\t809-555-0144\t1/2\n'
+        'Eva Prueba\t809-555-0145\tmedio');
+    await tester.pumpAndSettle();
+    expect(find.text('Este san lleva medio número.'), findsOneWidget);
+    expect(find.textContaining('medio número · cobra RD\$500'), findsWidgets);
+    expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
+    await tester.enterText(
+        find.byType(TextField).first,
+        'Nombre\tTeléfono\tNúmeros\n'
+        'Ana Prueba\t809-555-0141\t5\n'
+        'Beto Prueba\t829-555-0142\t0.25');
+    await tester.pumpAndSettle();
+    expect(find.text('Lo mínimo es medio número.'), findsOneWidget);
+    expect(find.text('Este san lleva medio número.'), findsNothing);
+    expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
     await cerrar(tester);
   });
 
@@ -1526,15 +1680,17 @@ void main() {
       () {
     final Armado a = armadoCooperativa();
     expect(a.fechas.length, 10);
-    expect(a.sinDueno, 5);
+    // El demo lleva medio número: todo en mitades (10 = 5 números).
+    expect(a.escala, 2);
+    expect(a.sinDueno, 10);
     expect(a.fechasCompletas, 7);
     expect(a.personasSinFecha, 3);
     final PersonaArmada yokasta =
         a.personas.firstWhere((PersonaArmada p) => p.miembro == Gente.yokasta);
-    expect(a.puestos.where((Puesto p) => p.personaId == yokasta.id).single.numeros, 5);
+    expect(a.puestos.where((Puesto p) => p.personaId == yokasta.id).single.numeros, 10);
     expect(a.puestos.where((Puesto p) => p.personaId == yokasta.id).single.fecha, 0);
     expect(a.cuota, 1000);
-    expect(a.tope, 5);
+    expect(a.tope, 10);
   });
 
   testWidgets('/nuevo: «Por números» con «Quien organiza» lleva a /armar',
