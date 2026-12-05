@@ -74,46 +74,40 @@ jobs:
           ls -la build/web/canvaskit | head -20
           test -f build/web/canvaskit/canvaskit.wasm || { echo "::error::falta build/web/canvaskit/canvaskit.wasm"; exit 1; }
       - name: Fijar la versión en la caché del navegador
+        run: bash .github/scripts/fijar_cache.sh build/web
+      # La versión conectada a Supabase va aparte, en /misan/beta/. La maqueta de /misan/ no lleva llaves.
+      # Si no se puede leer la clave pública, se publica solo la maqueta.
+      - name: Leer la clave pública de Supabase
+        id: llave
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+        run: python3 .github/scripts/llave_publica.py "$RUNNER_TEMP/anon"
+      - name: Compilar la versión conectada (beta)
+        if: steps.llave.outcome == 'success'
+        env:
+          MISAN_URL: https://zvmtwchkghmzlstgussj.supabase.co
         run: |
-          set -e
-          sha=$(git rev-parse --short=8 HEAD)
-          cd build/web
-          test -f main.dart.js
-          mv main.dart.js "main.$sha.dart.js"
-          n=$(grep -o 'main\.dart\.js' flutter_bootstrap.js | wc -l)
-          echo "main.dart.js aparece $n vez/veces en flutter_bootstrap.js:"
-          grep -n -o '.\{0,50\}main\.dart\.js.\{0,30\}' flutter_bootstrap.js || true
-          if [ "$n" -lt 1 ]; then
-            echo "::error::main.dart.js no aparece en flutter_bootstrap.js"
+          set -eo pipefail
+          mv build/web "$RUNNER_TEMP/sitio"
+          if ! flutter build web --release --base-href /misan/beta/ --no-web-resources-cdn \
+               --dart-define=MISAN_URL="$MISAN_URL" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/anon")" 2>&1 | tee build_beta.log; then
+            grep -E "Error|error:|\.dart:[0-9]+" build_beta.log | head -40 | while IFS= read -r l; do echo "::error::BETA: $l"; done
             exit 1
           fi
-          # Se cambian todas las referencias a la vez para que ninguna apunte al nombre viejo.
-          sed -i "s/main\.dart\.js/main.$sha.dart.js/g" flutter_bootstrap.js
-          echo "::notice::referencias a main.dart.js cambiadas en flutter_bootstrap.js: $n"
-          if [ -f flutter_service_worker.js ]; then
-            sed -i "s/\"main\.dart\.js\"/\"main.$sha.dart.js\"/g" flutter_service_worker.js
-          fi
-          m=$(grep -o 'flutter_bootstrap\.js"' index.html | wc -l)
-          if [ "$m" -ne 1 ]; then
-            echo "::error::flutter_bootstrap.js aparece $m veces en index.html (debe ser 1)"
-            exit 1
-          fi
-          sed -i "s/flutter_bootstrap\.js\"/flutter_bootstrap.js?v=$sha\"/" index.html
-          # version.json: solo si algún script lo pide.
-          if [ -f version.json ] && grep -qs 'version\.json' flutter_bootstrap.js index.html flutter_service_worker.js; then
-            mv version.json "version.$sha.json"
-            sed -i "s/version\.json/version.$sha.json/g" flutter_bootstrap.js index.html flutter_service_worker.js 2>/dev/null || true
-          fi
-          # Prueba: ya no queda ningún main.dart.js sin sha.
-          if [ -e main.dart.js ] || grep -qs 'main\.dart\.js' flutter_bootstrap.js index.html; then
-            echo "::error::quedó un main.dart.js sin sha"
-            exit 1
-          fi
-          grep -q "main.$sha.dart.js" flutter_bootstrap.js
-          grep -q "flutter_bootstrap.js?v=$sha" index.html
-          sed -i "s/__SHA__/$sha/" index.html
-          ! grep -q "__SHA__" index.html
-          echo "::notice::caché fijada con $sha"
+          test -f build/web/canvaskit/canvaskit.wasm
+          bash .github/scripts/fijar_cache.sh build/web
+          # La beta lleva la dirección del proyecto; la maqueta no.
+          grep -qs "zvmtwchkghmzlstgussj" build/web/main.*.dart.js || { echo "::error::la beta no lleva la dirección de Supabase"; exit 1; }
+          if grep -qs "zvmtwchkghmzlstgussj" "$RUNNER_TEMP"/sitio/main.*.dart.js; then echo "::error::la maqueta lleva la dirección de Supabase"; exit 1; fi
+          mv build/web "$RUNNER_TEMP/sitio/beta"
+          mv "$RUNNER_TEMP/sitio" build/web
+          rm -f "$RUNNER_TEMP/anon"
+          echo "::notice::BETA compilada en /misan/beta/"
+      - name: Avisar si no hubo beta
+        if: steps.llave.outcome != 'success'
+        run: echo "::warning::No se pudo leer la clave pública; se publica solo la maqueta."
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
