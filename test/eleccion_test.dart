@@ -384,7 +384,7 @@ void main() {
                 organiza: Gente.yokasta,
                 medios: true,
               ),
-          throwsA(isA<AssertionError>()));
+          throwsArgumentError);
       final SanNuevo par = SanNuevo(
         nombre: 'Par',
         cuota: 1000,
