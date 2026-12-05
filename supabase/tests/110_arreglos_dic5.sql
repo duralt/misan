@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(45);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
