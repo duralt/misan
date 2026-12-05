@@ -193,7 +193,7 @@ void main() {
       // Guardado de antes: Ana Lucía F. cubrió la del 30 nov de Darío S.
       final AlmacenEnMemoria viejo = AlmacenEnMemoria()
         ..guardar(
-            claveSalidas,
+            EstadoApp.claveSalidas,
             jsonEncode(<String, Object?>{
               'v': 1,
               'salidas': <Object?>[],
