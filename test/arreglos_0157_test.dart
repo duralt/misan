@@ -454,6 +454,7 @@ void main() {
       // El san ya anda: «Aceptar» deja la solicitud esperando que Nena R. pague.
       await tester.tap(find.text('Aceptar'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Aceptaste. Falta que Nena R. le pague a Franklin T.'), findsOneWidget);
       expect(estado.divisionPorId(d.id)!.abierta, isTrue);
       expect(estado.divisionPorId(d.id)!.orgAcepto, isTrue);
