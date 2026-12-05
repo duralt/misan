@@ -61,3 +61,6 @@ jobs:
       - name: Aplicar migraciones
         if: ${{ !inputs.solo_ver }}
         run: supabase db push --db-url "$DB_URL" --yes
+      - name: Comprobar desde fuera que un desconocido no ve nada
+        if: ${{ !inputs.solo_ver }}
+        run: python3 .github/scripts/comprobar_base.py
