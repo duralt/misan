@@ -4,9 +4,75 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/cargando.dart';
+import '../widgets/entrada.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
 import 'bloqueo.dart' show textoPinIncorrecto;
+
+/// «Ya tengo cuenta»: las mismas tres formas de entrar que al crear la cuenta. No pide el celular.
+class PantallaEntrar extends StatelessWidget {
+  const PantallaEntrar({super.key});
+
+  void _elegir(BuildContext context, String via) {
+    if (via == 'Correo') {
+      estado.registro.via = 'Correo';
+      Navigator.of(context).pushNamed('/entrar/correo');
+      return;
+    }
+    entrarConProveedor(via);
+    Navigator.of(context).pushNamed('/entrar/pin');
+  }
+
+  void _cambieDeCelular(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'Entra con Google, Apple o tu correo, y después confirma tu número nuevo en Perfil.',
+                style: Theme.of(ctx).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Entendido'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PasoRegistro(
+      paso: 1,
+      progreso: false,
+      titulo: '¿Cómo quieres entrar?',
+      detalle: 'Elige una. Con cualquiera entras sin contraseña.',
+      boton: null,
+      alBoton: null,
+      hijos: <Widget>[
+        OpcionesEntrada(alElegir: (String via) => _elegir(context, via)),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => _cambieDeCelular(context),
+            child: const Text('Cambié de celular'),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// Entrar con cuenta, paso 3: el PIN. No hay contraseñas. Cualquier PIN de 6 dígitos
 /// menos 000000 entra a Inicio.

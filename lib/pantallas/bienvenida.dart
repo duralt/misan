@@ -55,7 +55,7 @@ class PantallaBienvenida extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   style: principal,
-                  onPressed: () => Navigator.of(context).pushNamed('/registro/telefono'),
+                  onPressed: () => Navigator.of(context).pushNamed('/registro'),
                   child: const Text('Crear mi cuenta'),
                 ),
                 const SizedBox(height: 12),
@@ -73,7 +73,7 @@ class PantallaBienvenida extends StatelessWidget {
                 const SizedBox(height: 4),
                 const SizedBox(height: 8),
                 Text(
-                  'Sin contraseñas: entras con tu número y un PIN.',
+                  'Sin contraseñas: entras con Google, Apple o tu correo.',
                   textAlign: TextAlign.center,
                   style: tt.labelMedium!.copyWith(color: k.sobreBandaSuave),
                 ),

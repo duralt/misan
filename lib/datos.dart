@@ -2977,8 +2977,38 @@ class DatosRegistro {
   String? paisPasaporte;
   String correo = '';
 
-  /// «SMS» o «WhatsApp».
-  String canalCodigo = 'SMS';
+  /// «SMS» o «WhatsApp»: por dónde se confirma el celular (WhatsApp por defecto).
+  String canalCodigo = 'WhatsApp';
+
+  /// Cómo entró: «Google», «Apple», «Correo» o vacío si todavía no eligió.
+  String via = '';
+
+  /// El correo con el que entró (el de Google o Apple, o el que escribió).
+  String correoEntrada = '';
+
+  /// Con Google o Apple no hay paso de correo: el registro tiene 5 pasos en vez de 6.
+  bool get conCorreo => via != 'Google' && via != 'Apple';
+
+  int get totalPasos => conCorreo ? 6 : 5;
+
+  /// El número que se ve de un paso lógico (1 cómo entrar, 2 correo, 3 celular, 4 datos, 5 términos, 6 PIN).
+  int numeroDePaso(int logico) => conCorreo || logico < 3 ? logico : logico - 1;
+
+  /// «y•••@gmail.com».
+  String get correoEnmascarado {
+    final int i = correoEntrada.indexOf('@');
+    if (i < 1) return correoEntrada;
+    return '${correoEntrada.substring(0, 1)}•••${correoEntrada.substring(i)}';
+  }
+
+  /// Empieza un registro nuevo (el san de la invitación se conserva).
+  void reiniciar() {
+    nombre = '';
+    correo = '';
+    via = '';
+    correoEntrada = '';
+    canalCodigo = 'WhatsApp';
+  }
 
   /// Si viene de un enlace de invitación, el san al que va a entrar al terminar.
   SanNuevo? entrandoA;
@@ -3152,7 +3182,7 @@ class EstadoApp extends ChangeNotifier {
   final Set<String> _noLlego = <String>{};
   final Set<String> _otraCaptura = <String>{};
   final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
-  String _telefono = '8095550123';
+  String _telefono = '8095550142';
   final DatosRegistro registro = DatosRegistro();
   bool _sesion = true;
   bool _invitablePorNumero = true;

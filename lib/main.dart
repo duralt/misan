@@ -99,10 +99,19 @@ class MisanApp extends StatelessWidget {
         pantalla = const PantallaPrincipal();
         break;
       case '/entrar':
-        pantalla = const PantallaRegistroTelefono(entrar: true);
+        pantalla = const PantallaEntrar();
+        break;
+      case '/entrar/correo':
+        pantalla = const PantallaRegistroCorreo(entrar: true);
         break;
       case '/entrar/codigo':
-        pantalla = const PantallaRegistroCodigo(entrar: true);
+        pantalla = const PantallaRegistroCodigo(modo: ModoCodigo.entrarCorreo);
+        break;
+      case '/perfil/celular':
+        pantalla = const PantallaRegistroTelefono(cambiar: true);
+        break;
+      case '/perfil/celular/codigo':
+        pantalla = const PantallaRegistroCodigo(modo: ModoCodigo.cambiarCelular);
         break;
       case '/entrar/pin':
         pantalla = const PantallaEntrarPin();
@@ -184,6 +193,14 @@ class MisanApp extends StatelessWidget {
         pantalla = const PantallaBienvenida();
         break;
       case '/registro':
+        pantalla = const PantallaRegistroEntrada();
+        break;
+      case '/registro/correo':
+        pantalla = const PantallaRegistroCorreo();
+        break;
+      case '/registro/correo-codigo':
+        pantalla = const PantallaRegistroCodigo(modo: ModoCodigo.correo);
+        break;
       case '/registro/telefono':
         pantalla = const PantallaRegistroTelefono();
         break;

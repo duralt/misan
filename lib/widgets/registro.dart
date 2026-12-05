@@ -106,13 +106,17 @@ class PasoRegistro extends StatelessWidget {
     this.etiqueta,
     this.detalle,
     this.progreso = true,
+    this.total = pasosRegistro,
   });
 
+  /// Tramos de la barra (5 si entró con Google o Apple).
+  final int total;
   final bool progreso;
   final int paso;
   final String titulo;
   final List<Widget> hijos;
-  final String boton;
+  /// Nulo: sin botón abajo (el paso se resuelve con sus propias opciones).
+  final String? boton;
 
   /// Nulo apaga el botón.
   final VoidCallback? alBoton;
@@ -129,17 +133,25 @@ class PasoRegistro extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: <Widget>[
           CabezaRegistro(
-              paso: paso, titulo: titulo, etiqueta: etiqueta, detalle: detalle, progreso: progreso),
+              paso: paso,
+              titulo: titulo,
+              etiqueta: etiqueta,
+              detalle: detalle,
+              progreso: progreso,
+              total: total),
           ...hijos,
         ],
       ),
-      bottomNavigationBar: BarraInferior(
-        hijos: <Widget>[
-          Expanded(
-            child: FilledButton(onPressed: alBoton, child: Text(boton, textAlign: TextAlign.center)),
-          ),
-        ],
-      ),
+      bottomNavigationBar: boton == null
+          ? null
+          : BarraInferior(
+              hijos: <Widget>[
+                Expanded(
+                  child: FilledButton(
+                      onPressed: alBoton, child: Text(boton!, textAlign: TextAlign.center)),
+                ),
+              ],
+            ),
     );
   }
 }

@@ -6,18 +6,122 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/foto_perfil.dart';
+import '../widgets/entrada.dart';
 import '../widgets/formatos.dart';
 import '../widgets/iconos.dart';
 import '../widgets/registro.dart';
 import '../widgets/teclado.dart';
 
-// ---------- Paso 1: teléfono ----------
+// ---------- Paso 1: cómo entrar ----------
+
+class PantallaRegistroEntrada extends StatefulWidget {
+  const PantallaRegistroEntrada({super.key});
+
+  @override
+  State<PantallaRegistroEntrada> createState() => _EstadoRegistroEntrada();
+}
+
+class _EstadoRegistroEntrada extends State<PantallaRegistroEntrada> {
+  @override
+  void initState() {
+    super.initState();
+    // Un registro nuevo empieza limpio (el san de la invitación, si viene, se conserva).
+    estado.registro.reiniciar();
+  }
+
+  void _elegir(String via) {
+    if (via == 'Correo') {
+      estado.registro.via = 'Correo';
+      Navigator.of(context).pushNamed('/registro/correo');
+      return;
+    }
+    // Google o Apple: ya vienen el nombre y el correo, y se salta el paso del correo.
+    entrarConProveedor(via);
+    Navigator.of(context).pushNamed('/registro/telefono');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return PasoRegistro(
+      paso: 1,
+      titulo: '¿Cómo quieres entrar?',
+      detalle: 'Elige una. Con cualquiera entras sin contraseña.',
+      boton: null,
+      alBoton: null,
+      hijos: <Widget>[
+        OpcionesEntrada(alElegir: _elegir),
+        const SizedBox(height: 16),
+        Text(
+          'Después confirmamos tu celular, una sola vez.',
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- Paso 2: correo ----------
+
+class PantallaRegistroCorreo extends StatefulWidget {
+  const PantallaRegistroCorreo({super.key, this.entrar = false});
+
+  /// Viene de «Ya tengo cuenta»: sin pasos contados, sigue al código de entrada.
+  final bool entrar;
+
+  @override
+  State<PantallaRegistroCorreo> createState() => _EstadoRegistroCorreo();
+}
+
+class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
+  final TextEditingController _correo = TextEditingController();
+
+  @override
+  void dispose() {
+    _correo.dispose();
+    super.dispose();
+  }
+
+  bool get _valido => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_correo.text.trim());
+
+  void _enviar() {
+    final DatosRegistro r = estado.registro;
+    r.via = 'Correo';
+    r.correoEntrada = _correo.text.trim();
+    Navigator.of(context)
+        .pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/correo-codigo');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PasoRegistro(
+      paso: estado.registro.numeroDePaso(2),
+      total: estado.registro.totalPasos,
+      progreso: !widget.entrar,
+      titulo: 'Tu correo',
+      detalle: 'Te mandamos un código de 6 números para confirmar que el correo es tuyo.',
+      boton: 'Enviarme el código',
+      alBoton: _valido ? _enviar : null,
+      hijos: <Widget>[
+        TextField(
+          controller: _correo,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const <String>[AutofillHints.email],
+          decoration: campo('Correo'),
+          onChanged: (String _) => setState(() {}),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- Paso 3: teléfono ----------
 
 class PantallaRegistroTelefono extends StatefulWidget {
-  const PantallaRegistroTelefono({super.key, this.entrar = false});
+  const PantallaRegistroTelefono({super.key, this.cambiar = false});
 
-  /// Viene de «Ya tengo cuenta»: mismo componente, sin pasos contados, sigue al código de entrada.
-  final bool entrar;
+  /// Viene de Perfil › Celular › Cambiar: mismo paso, sin pasos contados.
+  final bool cambiar;
 
   @override
   State<PantallaRegistroTelefono> createState() => _EstadoRegistroTelefono();
@@ -25,12 +129,13 @@ class PantallaRegistroTelefono extends StatefulWidget {
 
 class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   late final TextEditingController _telefono;
-  String _canal = 'SMS';
+  String _canal = 'WhatsApp';
 
   @override
   void initState() {
     super.initState();
     _telefono = TextEditingController();
+    _canal = estado.registro.canalCodigo;
   }
 
   @override
@@ -51,7 +156,8 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
   void _enviar() {
     estado.ponerTelefono(_digitos);
     estado.registro.canalCodigo = _canal;
-    Navigator.of(context).pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/codigo');
+    Navigator.of(context)
+        .pushNamed(widget.cambiar ? '/perfil/celular/codigo' : '/registro/codigo');
   }
 
   @override
@@ -59,13 +165,12 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     return PasoRegistro(
-      paso: 1,
-      progreso: !widget.entrar,
+      paso: estado.registro.numeroDePaso(3),
+      total: estado.registro.totalPasos,
+      progreso: !widget.cambiar,
       titulo: 'Tu número de celular',
-      detalle: widget.entrar
-          ? 'Te mandamos un código para confirmar que eres tú.'
-          : 'Te mandamos un código para confirmar que el número es tuyo.',
-      boton: 'Enviarme el código',
+      detalle: 'Lo confirmamos una sola vez. Así quien organiza un san sabe que eres tú.',
+      boton: 'Confirmar mi número',
       alBoton: _valido ? _enviar : null,
       hijos: <Widget>[
         Row(
@@ -97,30 +202,36 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
         ),
         if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),
         const SizedBox(height: 24),
-        Text('Recibir el código por:',
+        Text('Confirmarlo por:',
             style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
         const SizedBox(height: 8),
         SegmentedButton<String>(
           segments: const <ButtonSegment<String>>[
-            ButtonSegment<String>(value: 'SMS', label: Text('SMS')),
             ButtonSegment<String>(value: 'WhatsApp', label: Text('WhatsApp')),
+            ButtonSegment<String>(value: 'SMS', label: Text('SMS')),
           ],
           selected: <String>{_canal},
           showSelectedIcon: false,
           onSelectionChanged: (Set<String> s) => setState(() => _canal = s.first),
         ),
+        const SizedBox(height: 8),
+        Text('No te lo volvemos a pedir para entrar.',
+            style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
       ],
     );
   }
 }
 
-// ---------- Paso 2: código ----------
+// ---------- El código (del correo o del celular) ----------
+
+/// Para qué se pide el código: decide el texto, el número de paso y a dónde sigue.
+enum ModoCodigo { celular, correo, entrarCorreo, cambiarCelular }
+
 
 class PantallaRegistroCodigo extends StatefulWidget {
-  const PantallaRegistroCodigo({super.key, this.entrar = false});
+  const PantallaRegistroCodigo({super.key, this.modo = ModoCodigo.celular});
 
-  /// Viene de «Ya tengo cuenta»: al verificar sigue al PIN.
-  final bool entrar;
+  final ModoCodigo modo;
 
   @override
   State<PantallaRegistroCodigo> createState() => _EstadoRegistroCodigo();
@@ -191,7 +302,18 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
       });
       return;
     }
-    Navigator.of(context).pushNamed(widget.entrar ? '/entrar/pin' : '/registro/datos');
+    final NavigatorState nav = Navigator.of(context);
+    switch (widget.modo) {
+      case ModoCodigo.celular:
+        nav.pushNamed('/registro/datos');
+      case ModoCodigo.correo:
+        nav.pushNamed('/registro/telefono');
+      case ModoCodigo.entrarCorreo:
+        nav.pushNamed('/entrar/pin');
+      case ModoCodigo.cambiarCelular:
+        nav.popUntil((Route<dynamic> r) => r.settings.name == '/perfil' || r.isFirst);
+        avisar(context, 'Tu número nuevo quedó confirmado.');
+    }
   }
 
   Widget _caja(int i) {
@@ -224,11 +346,16 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final bool sinIntentos = _intentos <= 0;
+    final DatosRegistro r = estado.registro;
+    final bool deCorreo = widget.modo == ModoCodigo.correo || widget.modo == ModoCodigo.entrarCorreo;
     return PasoRegistro(
-      paso: 2,
-      progreso: !widget.entrar,
-      titulo: 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
-      detalle: 'Lo mandamos por ${estado.registro.canalCodigo}.',
+      paso: r.numeroDePaso(deCorreo ? 2 : 3),
+      total: r.totalPasos,
+      progreso: widget.modo == ModoCodigo.celular || widget.modo == ModoCodigo.correo,
+      titulo: deCorreo
+          ? 'Escribe el código que te llegó a ${r.correoEnmascarado}'
+          : 'Escribe el código que te llegó al ${estado.telefonoEnmascarado}',
+      detalle: deCorreo ? 'Lo mandamos a tu correo.' : 'Lo mandamos por ${r.canalCodigo}.',
       boton: 'Verificar código',
       alBoton: _codigo.text.length == 6 && !sinIntentos ? _verificar : null,
       hijos: <Widget>[
@@ -323,10 +450,11 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
   @override
   void initState() {
     super.initState();
-    _nombre = TextEditingController();
+    // Con Google o Apple el nombre ya viene; se puede corregir.
+    _nombre = TextEditingController(text: estado.registro.conCorreo ? '' : estado.registro.nombre);
     _cedula = TextEditingController();
     _pasaporte = TextEditingController();
-    _correo = TextEditingController();
+    _correo = TextEditingController(text: estado.registro.correoEntrada);
   }
 
   @override
@@ -374,7 +502,8 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
     final ColorScheme c = t.colorScheme;
     final bool esCedula = _tipo == TipoDocumento.cedula;
     return PasoRegistro(
-      paso: 3,
+      paso: estado.registro.numeroDePaso(4),
+      total: estado.registro.totalPasos,
       titulo: 'Tus datos',
       boton: 'Seguir',
       alBoton: _listo ? _seguir : null,
@@ -489,7 +618,8 @@ class _EstadoRegistroTerminos extends State<PantallaRegistroTerminos> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return PasoRegistro(
-      paso: 5,
+      paso: estado.registro.numeroDePaso(5),
+      total: estado.registro.totalPasos,
       titulo: 'Antes de empezar',
       boton: 'Aceptar y seguir',
       alBoton: _terminos && _datos
@@ -598,7 +728,8 @@ class _EstadoRegistroSeguridad extends State<PantallaRegistroSeguridad> {
         ? 'Crea tu PIN de 6 dígitos'
         : (_fase == 1 ? 'Repítelo' : 'Tu PIN está listo');
     return PasoRegistro(
-      paso: pasosRegistro,
+      paso: estado.registro.totalPasos,
+      total: estado.registro.totalPasos,
       etiqueta: 'Último paso',
       titulo: titulo,
       detalle: _fase == 2

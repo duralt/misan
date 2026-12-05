@@ -168,7 +168,11 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
             if (widget.registro)
-              const CabezaRegistro(paso: 4, titulo: '¿Dónde quieres recibir tu turno?'),
+              CabezaRegistro(
+                paso: estado.registro.numeroDePaso(4),
+                total: estado.registro.totalPasos,
+                titulo: '¿Dónde quieres recibir tu turno?',
+              ),
             Text(
               'Aquí te pagan cuando te toca recibir. MiSan no mueve dinero: solo le muestra esta cuenta a quien te tiene que pagar.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),

@@ -4,6 +4,7 @@ import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/entrada.dart' show correoDeMuestra;
 import '../widgets/banda.dart';
 import '../widgets/foto_perfil.dart';
 import '../widgets/grupo.dart';
@@ -21,6 +22,13 @@ class PantallaPerfil extends StatelessWidget {
     ];
     if (n.length == 1) return n.first;
     return '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
+  }
+
+  /// «Google · yokasta.rodriguez@gmail.com»; en la demostración, por defecto, Google.
+  static String _entrasCon() {
+    final DatosRegistro r = estado.registro;
+    if (r.via.isEmpty) return 'Google · ${correoDeMuestra('Google')}';
+    return '${r.via} · ${r.correoEntrada}';
   }
 
   @override
@@ -149,6 +157,20 @@ class PantallaPerfil extends StatelessWidget {
                           titulo: 'Bloquear ahora',
                           alTocar: () => Navigator.of(context).pushNamed('/bloqueo'),
                         ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.persona),
+                          titulo: 'Entras con',
+                          subtitulo: _entrasCon(),
+                        ),
+                        Fila(
+                          inicio: const CuadritoIcono(IconoMiSan.telefono),
+                          titulo: 'Celular',
+                          subtitulo: '${estado.telefonoEnmascarado} · confirmado',
+                          fin: TextButton(
+                            onPressed: () => Navigator.of(context).pushNamed('/perfil/celular'),
+                            child: const Text('Cambiar'),
+                          ),
+                        ),
                         MergeSemantics(
                           child: Fila(
                             inicio: const CuadritoIcono(IconoMiSan.telefono),
@@ -188,7 +210,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
-                        const Fila(titulo: 'MiSan 0.13.0', subtitulo: 'Maqueta con datos de prueba'),
+                        const Fila(titulo: 'MiSan 0.14.0', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

@@ -56,7 +56,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
   void _si() {
     if (!estado.sesion) {
       estado.registro.entrandoA = _san;
-      Navigator.of(context).pushNamed('/registro/telefono');
+      Navigator.of(context).pushNamed('/registro');
       return;
     }
     if (!_san.entranSolos) {
@@ -285,7 +285,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               child: TextButton(
                 onPressed: () {
                   estado.registro.entrandoA = san;
-                  Navigator.of(context).pushNamed('/registro/telefono');
+                  Navigator.of(context).pushNamed('/registro');
                 },
                 child: const Text('Todavía no tengo cuenta'),
               ),
@@ -379,7 +379,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
   void _pedir() {
     if (!estado.sesion) {
       estado.registro.entrandoA = _san;
-      Navigator.of(context).pushNamed('/registro/telefono');
+      Navigator.of(context).pushNamed('/registro');
       return;
     }
     estado.ponerPedidoPropio(_codigo, PedidoPropio(_n, _fecha));

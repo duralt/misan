@@ -30,6 +30,8 @@ void main() {
   tearDown(() {
     estado.limpiarArmados();
     estado.limpiarPedidosPropios();
+    estado.registro.reiniciar();
+    estado.registro.entrandoA = null;
     estado.limpiarRenovacion();
     estado.borrarPlantillas();
     estado.desactivarPlus();
@@ -88,6 +90,8 @@ void main() {
     expect(find.text('Crear mi cuenta'), findsOneWidget);
     expect(find.text('Ya tengo cuenta'), findsOneWidget);
     expect(find.text('Tengo una invitación'), findsOneWidget);
+    expect(find.text('Sin contraseñas: entras con Google, Apple o tu correo.'), findsOneWidget);
+    expect(find.textContaining('con tu número y un PIN'), findsNothing);
     await cerrar(tester);
   });
 
@@ -98,17 +102,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('entrar: número, código y PIN llevan a Inicio', (WidgetTester tester) async {
-    telefono(tester);
-    await abrir(tester, '/entrar');
-    await tester.enterText(find.byType(TextField), '8095550123');
-    await tester.pump();
-    await tester.tap(find.text('Enviarme el código'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.pump();
-    await tester.tap(find.text('Verificar código'));
-    await tester.pumpAndSettle();
+  Future<void> pinYEntrar(WidgetTester tester) async {
     expect(find.text('Escribe tu PIN'), findsWidgets);
     for (final String d in '123456'.split('')) {
       await tester.tap(find.text(d).last);
@@ -123,6 +117,76 @@ void main() {
     expect(find.text('Hola de nuevo, Yokasta'), findsOneWidget);
     // El aviso tiene su propio reloj de 3 s: se deja correr antes de cerrar.
     await tester.pump(const Duration(seconds: 4));
+  }
+
+  testWidgets('entrar con Google: hoja de demostración, PIN e Inicio; nunca pide el celular',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar');
+    expect(find.text('Seguir con Google'), findsOneWidget);
+    expect(find.text('Seguir con Apple'), findsOneWidget);
+    expect(find.text('Seguir con mi correo'), findsOneWidget);
+    expect(find.text('Cambié de celular'), findsOneWidget);
+    await tester.tap(find.text('Seguir con Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demostración'), findsOneWidget);
+    expect(find.text('Aquí se abre la ventana de Google para elegir tu cuenta.'), findsOneWidget);
+    await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu número de celular'), findsNothing);
+    await pinYEntrar(tester);
+    await cerrar(tester);
+  });
+
+  testWidgets('entrar con Apple: la hoja dice Apple y Cancelar no sigue',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar');
+    await tester.tap(find.text('Seguir con Apple'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aquí se abre la ventana de Apple para elegir tu cuenta.'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe tu PIN'), findsNothing);
+    await tester.tap(find.text('Seguir con Apple'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
+    await tester.pumpAndSettle();
+    await pinYEntrar(tester);
+    await cerrar(tester);
+  });
+
+  testWidgets('entrar con el correo: correo, código y PIN; nunca pide el celular',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar');
+    await tester.tap(find.text('Seguir con mi correo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu correo'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
+    await tester.pump();
+    await tester.tap(find.text('Enviarme el código'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe el código que te llegó a y•••@gmail.com'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Verificar código'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu número de celular'), findsNothing);
+    await pinYEntrar(tester);
+    await cerrar(tester);
+  });
+
+  testWidgets('«Cambié de celular» explica que se confirma en Perfil', (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/entrar');
+    await tester.tap(find.text('Cambié de celular'));
+    await tester.pumpAndSettle();
+    expect(find.text('Entra con Google, Apple o tu correo, y después confirma tu número nuevo en Perfil.'),
+        findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Entendido'), findsNothing);
     await cerrar(tester);
   });
 
@@ -431,6 +495,7 @@ void main() {
     '/entrar',
     '/entrar/codigo',
     '/entrar/pin',
+    '/entrar/correo',
     '/entrar/pin-nuevo',
     '/sanes',
     '/pagos',
@@ -452,12 +517,18 @@ void main() {
     '/apariencia',
     '/orden',
     '/bienvenida',
+    '/registro',
+    '/registro/correo',
+    '/registro/correo-codigo',
     '/registro/telefono',
     '/registro/codigo',
     '/registro/datos',
     '/registro/cuenta',
     '/registro/terminos',
     '/registro/seguridad',
+    '/perfil/celular',
+    '/perfil/celular/codigo',
+    '/entrar/correo',
     '/bloqueo',
     '/unirme',
     '/miembro',
@@ -614,16 +685,26 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('el registro empieza en «Paso 1 de 6»', (WidgetTester tester) async {
+  testWidgets('el registro empieza en «Paso 1 de 6» y cuenta los pasos de la entrada con correo',
+      (WidgetTester tester) async {
     telefono(tester);
-    await abrir(tester, '/registro/telefono');
+    await abrir(tester, '/registro');
     expect(find.text('Paso 1 de 6'), findsOneWidget);
     await cerrar(tester);
-    await abrir(tester, '/registro/codigo');
+    await abrir(tester, '/registro/correo');
     expect(find.text('Paso 2 de 6'), findsOneWidget);
     await cerrar(tester);
-    await abrir(tester, '/registro/datos');
+    await abrir(tester, '/registro/correo-codigo');
+    expect(find.text('Paso 2 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/telefono');
     expect(find.text('Paso 3 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/codigo');
+    expect(find.text('Paso 3 de 6'), findsOneWidget);
+    await cerrar(tester);
+    await abrir(tester, '/registro/datos');
+    expect(find.text('Paso 4 de 6'), findsOneWidget);
     await cerrar(tester);
     await abrir(tester, '/registro/cuenta');
     expect(find.text('Paso 4 de 6'), findsOneWidget);
@@ -748,12 +829,16 @@ void main() {
   const List<String> rutasDeMarca = <String>[
     '/',
     '/bienvenida',
+    '/registro',
+    '/registro/correo',
+    '/registro/correo-codigo',
     '/registro/telefono',
     '/registro/codigo',
     '/registro/datos',
     '/registro/cuenta',
     '/registro/terminos',
     '/registro/seguridad',
+    '/entrar/correo',
     '/entrar',
     '/entrar/codigo',
     '/entrar/pin',
@@ -880,7 +965,7 @@ void main() {
     telefono(tester);
     await abrir(tester, '/registro/telefono');
     bool encendido() => tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Enviarme el código'))
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirmar mi número'))
         .onPressed != null;
     expect(encendido(), isFalse);
     await tester.enterText(find.byType(TextField), '8005550123');
@@ -904,6 +989,159 @@ void main() {
     await tester.tap(find.text('Verificar código'));
     await tester.pump();
     expect(find.text('Ese código no es correcto. Te quedan 2 intentos.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  /// De la hoja de demostración al código del celular.
+  Future<void> escribirCodigo(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Verificar código'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> celularYCodigo(WidgetTester tester) async {
+    expect(find.text('Tu número de celular'), findsOneWidget);
+    expect(find.text('Lo confirmamos una sola vez. Así quien organiza un san sabe que eres tú.'),
+        findsOneWidget);
+    expect(find.text('No te lo volvemos a pedir para entrar.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '8095550142');
+    await tester.pump();
+    await tester.tap(find.text('Confirmar mi número'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe el código que te llegó al 809-•••-0142'), findsOneWidget);
+    expect(find.text('Lo mandamos por WhatsApp.'), findsOneWidget);
+    await escribirCodigo(tester);
+  }
+
+  /// «Tus datos» (con el nombre ya puesto si hace falta), cuenta, términos, PIN y «Tu cuenta está lista».
+  Future<void> datosHastaElFinal(WidgetTester tester, {String? nombre, required int total}) async {
+    expect(find.text('Tus datos'), findsOneWidget);
+    if (nombre != null) {
+      expect(find.widgetWithText(TextField, nombre), findsOneWidget);
+    } else {
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre completo'), 'Yokasta Rodríguez');
+    }
+    await tester.enterText(find.widgetWithText(TextField, 'Cédula'), '02134000005');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Dónde quieres recibir tu turno?'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Número de cuenta'), '1234567890');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antes de empezar'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox).at(0));
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.text('Aceptar y seguir'));
+    await tester.pumpAndSettle();
+    for (int vez = 0; vez < 2; vez++) {
+      for (final String d in '123456'.split('')) {
+        await tester.tap(find.text(d).last);
+        await tester.pump();
+      }
+    }
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu cuenta está lista'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  }
+
+  testWidgets('crear cuenta con Google: 5 pasos, WhatsApp por defecto y el nombre ya puesto',
+      (WidgetTester tester) async {
+    final CuentaCobro cuentaAntes = estado.cuenta;
+    addTearDown(() => estado.guardarCuenta(cuentaAntes));
+    pantalla(tester, const Size(390, 1600));
+    await abrir(tester, '/bienvenida');
+    await tester.tap(find.text('Crear mi cuenta'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cómo quieres entrar?'), findsOneWidget);
+    expect(find.text('Elige una. Con cualquiera entras sin contraseña.'), findsOneWidget);
+    expect(find.text('Después confirmamos tu celular, una sola vez.'), findsOneWidget);
+    expect(find.text('Paso 1 de 6'), findsOneWidget);
+    await tester.tap(find.text('Seguir con Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demostración'), findsOneWidget);
+    await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paso 2 de 5'), findsOneWidget);
+    // WhatsApp es lo elegido.
+    final SegmentedButton<String> canal =
+        tester.widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>));
+    expect(canal.selected, <String>{'WhatsApp'});
+    await celularYCodigo(tester);
+    expect(find.text('Paso 3 de 5'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Yokasta Rodríguez'), findsOneWidget);
+    await datosHastaElFinal(tester, nombre: 'Yokasta Rodríguez', total: 5);
+    await cerrar(tester);
+  });
+
+  testWidgets('crear cuenta con el correo: 6 pasos, el código del correo y después el del celular',
+      (WidgetTester tester) async {
+    final CuentaCobro cuentaAntes = estado.cuenta;
+    addTearDown(() => estado.guardarCuenta(cuentaAntes));
+    pantalla(tester, const Size(390, 1600));
+    await abrir(tester, '/registro');
+    await tester.tap(find.text('Seguir con mi correo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paso 2 de 6'), findsOneWidget);
+    expect(find.text('Te mandamos un código de 6 números para confirmar que el correo es tuyo.'),
+        findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
+    await tester.pump();
+    await tester.tap(find.text('Enviarme el código'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe el código que te llegó a y•••@gmail.com'), findsOneWidget);
+    await escribirCodigo(tester);
+    expect(find.text('Paso 3 de 6'), findsOneWidget);
+    await celularYCodigo(tester);
+    expect(find.text('Paso 4 de 6'), findsWidgets);
+    await datosHastaElFinal(tester, total: 6);
+    await cerrar(tester);
+  });
+
+  testWidgets('crear cuenta con Apple: el correo es el de Apple y Cancelar no sigue',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/registro');
+    await tester.tap(find.text('Seguir con Apple'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aquí se abre la ventana de Apple para elegir tu cuenta.'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cómo quieres entrar?'), findsOneWidget);
+    await tester.tap(find.text('Seguir con Apple'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir como Yokasta Rodríguez'));
+    await tester.pumpAndSettle();
+    expect(estado.registro.correoEntrada, 'yokasta@icloud.com');
+    expect(find.text('Paso 2 de 5'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Perfil: «Entras con» y «Celular», y «Cambiar» confirma el número nuevo',
+      (WidgetTester tester) async {
+    telefono(tester);
+    await abrir(tester, '/perfil');
+    await tester.scrollUntilVisible(find.text('Entras con'), 150,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Google · yokasta.rodriguez@gmail.com'), findsOneWidget);
+    expect(find.text('809-•••-0142 · confirmado'), findsOneWidget);
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu número de celular'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '8295550177');
+    await tester.pump();
+    await tester.tap(find.text('Confirmar mi número'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe el código que te llegó al 829-•••-0177'), findsOneWidget);
+    await escribirCodigo(tester);
+    expect(find.text('Tu número nuevo quedó confirmado.'), findsOneWidget);
+    expect(find.text('829-•••-0177 · confirmado'), findsOneWidget);
+    estado.ponerTelefono('8095550142');
+    await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
 
@@ -2552,7 +2790,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.13.0'), findsOneWidget);
+    expect(find.text('MiSan 0.14.0'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
