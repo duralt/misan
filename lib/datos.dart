@@ -4789,6 +4789,8 @@ class EstadoApp extends ChangeNotifier {
         estado: EstadoPagoYo.porPagar,
       ));
     }
+    // Solo los sanes que la persona tiene.
+    r.removeWhere((PagoDeYokasta p) => !sanesTodos.contains(p.san));
     r.sort((PagoDeYokasta a, PagoDeYokasta b) => a.fecha.compareTo(b.fecha));
     return r;
   }
@@ -4838,6 +4840,8 @@ class EstadoApp extends ChangeNotifier {
         pagoEl: '27 nov',
       ));
     }
+    // Solo los sanes que la persona tiene.
+    r.removeWhere((PagoDeYokasta p) => !sanesTodos.contains(p.san));
     r.sort((PagoDeYokasta a, PagoDeYokasta b) => b.fecha.compareTo(a.fecha));
     return r;
   }

@@ -41,8 +41,9 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Future<void> abrir(WidgetTester tester, String ruta) async {
+  Future<void> abrir(WidgetTester tester, String ruta, {double alto = 2400}) async {
     pantalla(tester);
+    tester.view.physicalSize = Size(390, alto);
     await tester.pumpWidget(MisanApp(rutaInicial: ruta));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -393,7 +394,7 @@ void main() {
       expect(find.text('La rifamos con papelito'), findsOneWidget);
       await cerrar(tester);
 
-      await abrir(tester, '/san/contabilidad/mes');
+      await abrir(tester, '/san/contabilidad/mes', alto: 9000);
       expect(find.textContaining('Ver como si pagaran'), findsOneWidget);
       expect(find.textContaining('Mandar a cada quien su parte'), findsOneWidget);
       await cerrar(tester);
@@ -446,7 +447,7 @@ void main() {
 
     testWidgets('con el rol de organizar, el san por números sí trae el plan y sus cuentas',
         (WidgetTester tester) async {
-      await abrir(tester, '/san/contabilidad/mes');
+      await abrir(tester, '/san/contabilidad/mes', alto: 9000);
       expect(find.textContaining('Se recogen'), findsOneWidget);
       await tester.tap(find.text('Miembros'));
       await tester.pump();
@@ -486,7 +487,9 @@ void main() {
       await abrir(tester, '/sanes');
       expect(find.text('Se rifa · participas'), findsOneWidget);
       expect(find.text('Por números · participas'), findsOneWidget);
-      expect(find.textContaining('administras'), findsNothing);
+      expect(find.text('Se rifa · administras'), findsNothing);
+      expect(find.text('Por números · administras'), findsNothing);
+      expect(find.text('${sanesTodos.length} sanes · administras 0'), findsOneWidget);
       await cerrar(tester);
       rolesDePrueba = null;
       await abrir(tester, '/sanes');
