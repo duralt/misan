@@ -5048,6 +5048,7 @@ class EstadoApp extends ChangeNotifier {
   /// Cuotas de [m] en [san], la más reciente primero. Sale de los mismos datos que Cuotas.
   List<CuotaHistorial> historialDe(San san, Miembro m) {
     if (san.porNumeros) return _historialNumeros(san, m);
+    if (san.seRifa && san.turnos.isEmpty) return _historialRifa(san, m);
     final bool semanal = san.frecuencia == 'semanal';
     final List<Turno> turnos = san.turnos.where((Turno t) => t.numero <= san.proximo).toList();
     // Días antes de la fecha en que se suele confirmar.
@@ -5089,6 +5090,37 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// Historial en un san por números: una fila por fecha hasta la próxima.
+  /// Historial de [m] en un san que se rifa en cada entrega (no tiene turnos): una fila por entrega
+  /// hecha, y la entrega en curso con lo que «Confirmar pagos» haya marcado (confirmado o «no llegó»).
+  List<CuotaHistorial> _historialRifa(San san, Miembro m) {
+    final List<DateTime> fechas = san.fechasCobro;
+    if (fechas.isEmpty) return <CuotaHistorial>[];
+    final List<Rifa> hechas = rifasDe(san);
+    final int actual = hechas.length.clamp(0, fechas.length - 1);
+    final Miembro recibe = san.organizadora;
+    final List<CuotaHistorial> filas = <CuotaHistorial>[];
+    for (int i = 0; i <= actual; i++) {
+      final String fecha = fechaCorta(fechas[i]).substring(4);
+      if (i < hechas.length) {
+        if (hechas[i].salieron.any((Boleto b) => b.miembro == m)) {
+          filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.propia));
+        } else {
+          filas.add(CuotaHistorial(
+            fecha: fecha,
+            estado: EstadoCuota.confirmado,
+            confirmo: recibe == Gente.yokasta ? 'tú' : recibe.corto,
+            confirmadoEn: '$fecha 10:05 a. m.',
+            conCaptura: true,
+          ));
+        }
+      } else {
+        filas.add(_filaDeRevision(san, m, fecha) ??
+            CuotaHistorial(fecha: fecha, estado: EstadoCuota.pendiente));
+      }
+    }
+    return filas.reversed.toList();
+  }
+
   List<CuotaHistorial> _historialNumeros(San san, Miembro m) {
     final List<DateTime> fechas = san.fechasCobro;
     final List<List<Cobro>> cobros = san.cobros;

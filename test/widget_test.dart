@@ -85,7 +85,7 @@ void main() {
 
   /// Las acciones de demostración ya no están en las pantallas: se abren desde Perfil › Demostración.
   /// Abre esa pantalla encima de la que haya, toca [titulo] y vuelve.
-  Future<void> demo(WidgetTester tester, String titulo) async {
+  Future<void> demo(WidgetTester tester, String titulo, {bool volver = true}) async {
     final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
     // Sin «pumpAndSettle»: los avisos de la pantalla de abajo no deben vencer mientras se pasa.
@@ -95,6 +95,8 @@ void main() {
         scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text(titulo));
     await tester.pump();
+    // Un aviso sale en la pantalla de arriba: con [volver] en falso se queda ahí para leerlo.
+    if (!volver) return;
     nav.pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
@@ -1947,9 +1949,11 @@ void main() {
     await abrirEleccionDemo(tester, todas: true);
     await demo(tester, 'Llega un pedido');
     await tester.pump();
-    await demo(tester, 'Llega la fecha límite');
-    await tester.pump();
+    await demo(tester, 'Llega la fecha límite', volver: false);
     expect(find.text('Primero acepta o di que no a la persona que falta.'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Elección abierta'), findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
     await tester.tap(find.text('Aceptar'));
