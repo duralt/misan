@@ -59,13 +59,15 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
         children: <Widget>[nuevo, const SizedBox(height: 8), unirme],
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Expanded(child: nuevo),
-        const SizedBox(width: 8),
-        Expanded(child: unirme),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(child: nuevo),
+          const SizedBox(width: 8),
+          Expanded(child: unirme),
+        ],
+      ),
     );
   }
 

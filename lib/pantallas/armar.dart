@@ -530,25 +530,27 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           ),
           if (sin > 0 || a.eleccionAbierta || a.sinDueno > 0) ...<Widget>[
             const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                if (sin > 0)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _abrirAgregar(),
-                      child: const Text('Agregar persona'),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (sin > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _abrirAgregar(),
+                        child: const Text('Agregar persona'),
+                      ),
                     ),
-                  ),
-                if (sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
-                if (a.eleccionAbierta || a.sinDueno > 0)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _abrirEleccion,
-                      child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
+                  if (sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
+                  if (a.eleccionAbierta || a.sinDueno > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _abrirEleccion,
+                        child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ],
           if (a.eleccionAbierta)
