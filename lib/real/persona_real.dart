@@ -34,7 +34,7 @@ class SanResumen {
 
 String _personaId() {
   final SesionReal? s = sesionReal.actual;
-  if (s == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.');
+  if (s == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
   return s.personaId;
 }
 
@@ -46,7 +46,8 @@ bool nombreValido(String texto) {
 
 Future<PersonaReal> miPersona() async {
   final String id = _personaId();
-  final List<Map<String, Object?>> filas = await servidor.leer('personas', iguales: <String, Object?>{'id': id});
+  final List<Map<String, Object?>> filas =
+      await vigilarSesion(() => servidor.leer('personas', iguales: <String, Object?>{'id': id}));
   if (filas.isEmpty) throw ErrorDeServidor('No encontramos tu perfil. Inténtalo otra vez.');
   final Map<String, Object?> f = filas.first;
   return PersonaReal(
@@ -63,17 +64,18 @@ Future<void> guardarNombre(String nombre, String apellido) async {
   if (!nombreValido(nombre) || !nombreValido(apellido)) {
     throw ErrorDeServidor('Escribe tu nombre y tu apellido, de 1 a 60 letras cada uno.');
   }
-  await servidor.cambiar(
-    'personas',
-    <String, Object?>{'nombre': nombre.trim(), 'apellido': apellido.trim()},
-    iguales: <String, Object?>{'id': _personaId()},
-  );
+  final String id = _personaId();
+  await vigilarSesion(() => servidor.cambiar(
+        'personas',
+        <String, Object?>{'nombre': nombre.trim(), 'apellido': apellido.trim()},
+        iguales: <String, Object?>{'id': id},
+      ));
 }
 
 /// Mis sanes, del más viejo al más nuevo (la base devuelve solo los míos).
 Future<List<SanResumen>> misSanes() async {
   final List<Map<String, Object?>> filas =
-      await servidor.leer('sanes', columnas: 'id,nombre,estado', orden: 'creado');
+      await vigilarSesion(() => servidor.leer('sanes', columnas: 'id,nombre,estado', orden: 'creado'));
   return filas
       .map((Map<String, Object?> f) => SanResumen(
             id: '${f['id']}',

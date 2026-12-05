@@ -123,4 +123,46 @@ void main() {
     // El aviso «Te mandamos otro código» deja un reloj de 3 s: se deja correr.
     await tester.pump(const Duration(seconds: 4));
   });
+
+  testWidgets('doble toque en «Entrar» en la pantalla: una sola llamada', (WidgetTester tester) async {
+    final ServidorFalso f = ServidorFalso();
+    prepararReal(f);
+    await abrir(tester);
+    await pedirCorreo(tester, 'ana@ejemplo.com');
+    f.demora = const Duration(milliseconds: 100);
+    await tester.enterText(find.byType(TextField), '999999');
+    await tester.pump();
+    await tester.tap(find.text('Entrar'));
+    await tester.pump();
+    await tester.tap(find.text('Entrar'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(f.llamadas.where((String l) => l.startsWith('entrarConCodigo')).length, 1);
+    await cerrar(tester);
+    await tester.pump(const Duration(seconds: 61));
+  });
+
+  for (final String ruta in <String>['/invitacion', '/u', '/u/ABC123', '/unirme', '/registro']) {
+    testWidgets('modo real sin sesión: $ruta lleva a Entrar y no enseña nada de la maqueta',
+        (WidgetTester tester) async {
+      prepararReal(ServidorFalso());
+      telefonoReal(tester);
+      await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu correo'), findsOneWidget);
+      expect(find.textContaining('San de la oficina'), findsNothing);
+      expect(find.textContaining('invitación'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('modo real con sesión: $ruta lleva a Inicio y no enseña nada de la maqueta',
+        (WidgetTester tester) async {
+      prepararReal(servidorConSesion());
+      telefonoReal(tester);
+      await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+      await tester.pumpAndSettle();
+      expect(find.text('Tus sanes'), findsOneWidget);
+      expect(find.textContaining('San de la oficina'), findsNothing);
+      await cerrar(tester);
+    });
+  }
 }

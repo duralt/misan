@@ -116,6 +116,9 @@ class ServidorFalso implements Servidor {
     Map<String, Object?> valores, {
     required Map<String, Object?> iguales,
   }) async {
+    if (tabla != 'personas' || iguales.isEmpty) {
+      throw ArgumentError('cambiar solo acepta la tabla personas y exige iguales.');
+    }
     llamadas.add('cambiar:$tabla');
     await _esperar();
     _revisar();

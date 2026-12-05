@@ -33,4 +33,13 @@ void main() {
     expect(f.sesion, isNull);
     expect(f.llamadas.first, 'pedirCodigo:ana@ejemplo.com');
   });
+
+  test('ServidorFalso.cambiar: solo personas y con iguales, si no ArgumentError', () async {
+    final ServidorFalso f = ServidorFalso();
+    await expectLater(f.cambiar('sanes', <String, Object?>{'a': 1}, iguales: <String, Object?>{'id': '1'}),
+        throwsArgumentError);
+    await expectLater(f.cambiar('personas', <String, Object?>{'a': 1}, iguales: <String, Object?>{}),
+        throwsArgumentError);
+    expect(f.llamadas, isEmpty);
+  });
 }

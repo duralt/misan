@@ -135,4 +135,70 @@ void main() {
     expect(find.text('Ana'), findsOneWidget);
     await cerrar(tester);
   });
+
+  testWidgets('sesión vencida al leer mi perfil: va a Entrar con el aviso', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    prepararReal(f);
+    telefonoReal(tester);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
+    await tester.pump();
+    // La primera lectura (persona) pasa; la de los sanes dice que la sesión venció.
+    await tester.pumpAndSettle();
+    expect(find.text('Hola, Ana'), findsOneWidget);
+    f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
+    await tester.tap(find.byTooltip('Mi perfil'));
+    await tester.pumpAndSettle();
+    // El perfil lee la persona: ahí se detecta la sesión vencida.
+    expect(sesionReal.actual, isNull);
+    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('sesión vencida en la lectura de sanes al abrir Inicio', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    prepararReal(f);
+    telefonoReal(tester);
+    f.demora = const Duration(milliseconds: 10);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
+    await tester.pump(const Duration(milliseconds: 15));
+    // miPersona ya respondió; la siguiente llamada es la de los sanes.
+    f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
+    await tester.pumpAndSettle();
+    expect(sesionReal.actual, isNull);
+    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
+    expect(find.textContaining('Hola'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('sesión vencida al guardar «Tus datos»: va a Entrar y no se pierde lo escrito',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '');
+    prepararReal(f);
+    await abrir(tester);
+    await tester.enterText(campo('Nombre'), 'Ana');
+    await tester.enterText(campo('Apellido'), 'Pérez');
+    await tester.pump();
+    f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(sesionReal.actual, isNull);
+    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
+    expect(f.tablas['personas']!.first['nombre'], '');
+    // Vuelve a entrar y lo escrito sigue ahí.
+    await tester.enterText(find.byType(TextField), 'ana@ejemplo.com');
+    await tester.pump();
+    await tester.tap(find.text('Enviarme el código'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tus datos'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Pérez'), findsOneWidget);
+    await cerrar(tester);
+  });
 }

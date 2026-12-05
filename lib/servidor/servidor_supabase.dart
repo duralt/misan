@@ -20,29 +20,12 @@ class ServidorSupabase implements Servidor {
     return SesionReal(personaId: s.user.id, correo: s.user.email ?? '');
   }
 
-  /// Traduce lo que lance la librería a [ErrorDeServidor]; sin red, el mensaje fijo.
+  /// Ejecuta [accion] y deja pasar solo [ErrorDeServidor] (ver [traducirError]).
   Future<T> _proteger<T>(Future<T> Function() accion) async {
     try {
       return await accion();
-    } on ErrorDeServidor {
-      rethrow;
-    } on AuthRetryableFetchException {
-      throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
-    } on AuthException catch (e) {
-      throw ErrorDeServidor(e.message);
-    } on PostgrestException catch (e) {
-      throw ErrorDeServidor(e.message);
-    } on TimeoutException {
-      throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
     } catch (e) {
-      // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.
-      // Se mira el nombre del tipo porque `SocketException` (dart:io) y `ClientException` (http)
-      // no se pueden importar aquí sin añadir dependencias.
-      final String tipo = e.runtimeType.toString();
-      if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
-        throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
-      }
-      throw ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
+      throw traducirError(e);
     }
   }
 
@@ -98,12 +81,70 @@ class ServidorSupabase implements Servidor {
     String tabla,
     Map<String, Object?> valores, {
     required Map<String, Object?> iguales,
-  }) =>
-      _proteger<void>(() async {
-        var q = _cliente.from(tabla).update(valores);
-        iguales.forEach((String columna, Object? valor) {
-          q = q.eq(columna, valor as Object);
-        });
-        await q;
+  }) async {
+    // Una regla de la app, no del servidor: solo `personas` y siempre con filtro.
+    if (tabla != 'personas' || iguales.isEmpty) {
+      throw ArgumentError('cambiar solo acepta la tabla personas y exige iguales.');
+    }
+    await _proteger<void>(() async {
+      var q = _cliente.from(tabla).update(valores);
+      iguales.forEach((String columna, Object? valor) {
+        q = q.eq(columna, valor as Object);
       });
+      await q;
+    });
+  }
+}
+
+const String _sinConexion = 'Sin conexión. Inténtalo otra vez.';
+
+/// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
+/// Los códigos son los de Supabase Auth (gotrue `ErrorCode`) y los de PostgREST.
+ErrorDeServidor traducirError(Object e) {
+  if (e is ErrorDeServidor) return e;
+  if (e is AuthRetryableFetchException) {
+    return ErrorDeServidor(_sinConexion, sinRed: true);
+  }
+  if (e is AuthException) {
+    final String? codigo = e.code;
+    final String? estado = e.statusCode;
+    if (e is AuthSessionMissingException ||
+        codigo == 'session_not_found' ||
+        codigo == 'refresh_token_not_found' ||
+        codigo == 'bad_jwt') {
+      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+    }
+    if (codigo == 'otp_expired' || codigo == 'invalid_credentials') {
+      return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
+    }
+    if (estado == '429' || codigo == 'over_email_send_rate_limit' || codigo == 'over_request_rate_limit') {
+      return ErrorDeServidor('Espera un momento antes de pedir otro código.');
+    }
+    if (codigo == 'email_address_not_authorized' ||
+        codigo == 'signup_disabled' ||
+        codigo == 'email_address_invalid') {
+      return ErrorDeServidor('No pudimos enviar el código a ese correo.');
+    }
+    if (estado == '401' || estado == '403') {
+      return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
+    }
+    return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
+  }
+  if (e is PostgrestException) {
+    // PGRST301 y PGRST303: JWT vencido o inválido; 401: la base no reconoce la sesión.
+    if (e.code == 'PGRST301' || e.code == 'PGRST303' || e.code == '401') {
+      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+    }
+    // Las funciones nuestras (P0001 y los demás) ya mandan su mensaje en español.
+    return ErrorDeServidor(e.message);
+  }
+  if (e is TimeoutException) return ErrorDeServidor(_sinConexion, sinRed: true);
+  // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.
+  // Se mira el nombre del tipo porque `SocketException` (dart:io) y `ClientException` (http)
+  // no se pueden importar aquí sin añadir dependencias.
+  final String tipo = e.runtimeType.toString();
+  if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
+    return ErrorDeServidor(_sinConexion, sinRed: true);
+  }
+  return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
 }

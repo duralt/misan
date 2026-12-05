@@ -46,7 +46,8 @@ class _EstadoInicioReal extends State<PantallaInicioReal> {
         _cargando = false;
       });
     } on ErrorDeServidor catch (e) {
-      if (mounted) {
+      // Con la sesión vencida la app ya va a «Entrar»: no se enseña un error aquí.
+      if (mounted && !e.sesionVencida) {
         setState(() {
           _error = e.mensaje;
           _cargando = false;

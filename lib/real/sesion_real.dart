@@ -10,6 +10,9 @@ class EstadoSesion extends ChangeNotifier {
   bool cargando = false;
   String? error;
 
+  /// Aviso en «Entrar» cuando la sesión venció (no es un error de lo que la persona hizo).
+  String? aviso;
+
   /// Correo al que se pidió el último código (la pantalla del código lo usa).
   String? correoPedido;
 
@@ -22,6 +25,7 @@ class EstadoSesion extends ChangeNotifier {
     actual = servidor.sesion;
     cargando = false;
     error = null;
+    aviso = null;
     correoPedido = null;
     _suscripcion = servidor.cambiosDeSesion.listen((SesionReal? s) {
       if (identical(s, actual)) return;
@@ -48,6 +52,7 @@ class EstadoSesion extends ChangeNotifier {
       _poner(errorNuevo: 'Escribe un correo válido.');
       return false;
     }
+    aviso = null;
     _poner(cargandoNuevo: true, limpiarError: true);
     try {
       await servidor.pedirCodigo(limpio);
@@ -71,6 +76,7 @@ class EstadoSesion extends ChangeNotifier {
     _poner(cargandoNuevo: true, limpiarError: true);
     try {
       actual = await servidor.entrarConCodigo(correo, codigo.trim());
+      aviso = null;
       _poner(cargandoNuevo: false);
       return true;
     } on ErrorDeServidor catch (e) {
@@ -88,8 +94,27 @@ class EstadoSesion extends ChangeNotifier {
       correoPedido = null;
       _poner(cargandoNuevo: false);
     } on ErrorDeServidor catch (e) {
+      if (e.sesionVencida) {
+        // Ya estaba cerrada del lado del servidor: queda cerrada también aquí.
+        actual = null;
+        correoPedido = null;
+        _poner(cargandoNuevo: false);
+        return;
+      }
       _poner(cargandoNuevo: false, errorNuevo: e.mensaje);
     }
+  }
+
+  /// La sesión ya no vale: se cierra la local y las pantallas llevan a «Entrar» con el aviso.
+  void vencida() {
+    if (actual == null && aviso != null) return;
+    actual = null;
+    correoPedido = null;
+    cargando = false;
+    aviso = 'Tu sesión venció. Entra otra vez.';
+    // Se intenta cerrar también en el servidor; si ya no vale, da igual.
+    servidor.salir().then<void>((_) {}, onError: (Object _) {});
+    notifyListeners();
   }
 
   /// Borra el error que se estaba enseñando. Con [avisar] falso no repinta (para initState).
@@ -108,3 +133,13 @@ class EstadoSesion extends ChangeNotifier {
 
 /// La sesión del modo real (global, como `estado` en la maqueta).
 final EstadoSesion sesionReal = EstadoSesion();
+
+/// Llama al servidor; si la sesión venció, cierra la local (la app va a «Entrar») y deja pasar el error.
+Future<T> vigilarSesion<T>(Future<T> Function() llamada) async {
+  try {
+    return await llamada();
+  } on ErrorDeServidor catch (e) {
+    if (e.sesionVencida) sesionReal.vencida();
+    rethrow;
+  }
+}

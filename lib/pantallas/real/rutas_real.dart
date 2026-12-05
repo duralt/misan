@@ -6,11 +6,10 @@ import 'entrar_real.dart';
 import 'inicio_real.dart';
 import 'vigila_sesion.dart';
 
-/// Rutas del modo real (solo se usan si `modoReal`). Devuelve null para las públicas
-/// («/invitacion» y «/u»), que siguen con las pantallas de siempre.
+/// Rutas del modo real (solo se usan si `modoReal`). Ninguna ruta lleva a una pantalla de la
+/// maqueta (ni siquiera «/invitacion» y «/u»: hasta la fase C2 se tratan como cualquier otra).
 /// Devuelve también el nombre de la ruta que de verdad se abre.
-({Widget pantalla, String nombre})? pantallaDelModoReal(String ruta) {
-  if (ruta == '/invitacion' || ruta == '/u' || ruta.startsWith('/u/')) return null;
+({Widget pantalla, String nombre}) pantallaDelModoReal(String ruta) {
   final bool haySesion = sesionReal.actual != null;
   if (!haySesion) {
     // Sin sesión, cualquier ruta lleva a Entrar (el código solo si ya se pidió uno).

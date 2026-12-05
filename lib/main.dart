@@ -42,15 +42,13 @@ import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
+import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
-import 'real/sesion_real.dart';
 import 'servidor/modo.dart';
-import 'servidor/servidor.dart';
-import 'servidor/servidor_supabase.dart';
 import 'tema.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -67,13 +65,13 @@ Future<void> main() async {
   sinTerminar.usarAlmacen(almacen);
   estado.usarAlmacen(almacen);
   sinTerminar.revisar();
-  // Solo en el modo real (compilado con las llaves) se conecta a Supabase.
+  // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
+  // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
-    await ServidorSupabase.iniciar(misanUrl, misanAnon);
-    servidor = ServidorSupabase();
-    sesionReal.iniciar();
+    runApp(const ArranqueReal(iniciar: iniciarModoReal, app: MisanApp()));
+  } else {
+    runApp(const MisanApp());
   }
-  runApp(const MisanApp());
 }
 
 class MisanApp extends StatelessWidget {
@@ -176,14 +174,12 @@ class MisanApp extends StatelessWidget {
     final String ruta = _normalizar(settings.name);
     // Modo real: pantallas propias (la maqueta no pasa por aquí).
     if (modoReal) {
-      final ({Widget pantalla, String nombre})? real = pantallaDelModoReal(ruta);
-      if (real != null) {
-        final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
-        return MaterialPageRoute<void>(
-          settings: RouteSettings(name: real.nombre),
-          builder: (BuildContext context) => vista,
-        );
-      }
+      final ({Widget pantalla, String nombre}) real = pantallaDelModoReal(ruta);
+      final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
+      return MaterialPageRoute<void>(
+        settings: RouteSettings(name: real.nombre),
+        builder: (BuildContext context) => vista,
+      );
     }
     Widget pantalla;
     String nombre = ruta;

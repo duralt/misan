@@ -3,9 +3,12 @@
 
 /// Error que se le enseña a la persona tal cual llega (ya viene en español).
 class ErrorDeServidor implements Exception {
-  ErrorDeServidor(this.mensaje, {this.sinRed = false});
+  ErrorDeServidor(this.mensaje, {this.sinRed = false, this.sesionVencida = false});
 
   final String mensaje;
+
+  /// Verdadero cuando la sesión ya no vale: hay que volver a entrar.
+  final bool sesionVencida;
 
   /// Verdadero cuando no hubo conexión con el servidor.
   final bool sinRed;
@@ -48,7 +51,8 @@ abstract class Servidor {
     String? orden,
   });
 
-  /// Cambia filas; solo `personas` (columnas con permiso).
+  /// Cambia filas; solo `personas` (columnas con permiso) y siempre con [iguales]:
+  /// con otra tabla o sin [iguales] lanza `ArgumentError`.
   Future<void> cambiar(
     String tabla,
     Map<String, Object?> valores, {

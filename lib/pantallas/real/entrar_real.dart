@@ -63,6 +63,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               onChanged: (String _) => sesionReal.olvidarError(),
             ),
             if (error != null) ErrorConIcono(error),
+            if (sesionReal.aviso != null) ErrorConIcono(sesionReal.aviso!),
           ],
         );
       },
