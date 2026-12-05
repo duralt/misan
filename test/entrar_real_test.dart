@@ -120,5 +120,7 @@ void main() {
     // Vuelve la espera.
     expect(find.text('Pedir otro código'), findsNothing);
     await cerrar(tester);
+    // El aviso «Te mandamos otro código» deja un reloj de 3 s: se deja correr.
+    await tester.pump(const Duration(seconds: 4));
   });
 }
