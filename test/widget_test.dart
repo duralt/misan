@@ -1608,7 +1608,7 @@ void main() {
     await tester.tap(find.text('jue 10 dic 2026'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('20'));
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('ACEPTAR'));
     await tester.pumpAndSettle();
     expect(find.text('Tiene que ser antes del primer pago (jue 17 dic).'), findsOneWidget);
     expect(
