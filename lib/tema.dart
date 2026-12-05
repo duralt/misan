@@ -1021,7 +1021,8 @@ void avisar(BuildContext context, String texto, {String? accion, VoidCallback? a
   final ScaffoldMessengerState m = claveAvisos.currentState ?? ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> ctl = m.showSnackBar(SnackBar(
-    content: Text(texto),
+    // El lector de pantalla lo anuncia sin que haya que buscarlo.
+    content: Semantics(liveRegion: true, child: Text(texto)),
     duration: Duration(seconds: accion != null ? 8 : 3),
     action: accion == null
         ? null

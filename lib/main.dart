@@ -432,7 +432,7 @@ class MisanApp extends StatelessWidget {
                 systemNavigationBarIconBrightness: iconos,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: _PintorFondo(child: hijo ?? const SizedBox.shrink()),
+              child: _PintorFondo(child: ColumnaCentrada(child: hijo ?? const SizedBox.shrink())),
             );
           },
           scaffoldMessengerKey: claveAvisos,
@@ -446,6 +446,43 @@ class MisanApp extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Ancho máximo de la app: MiSan es de teléfono y en pantalla ancha se ve como una columna.
+const double anchoMaximoApp = 640;
+
+/// En pantallas de más de [anchoMaximoApp] el contenido (rutas, hojas, diálogos, avisos y barra
+/// de abajo) va en una columna centrada, con una línea fina de contorno a cada lado. En teléfono
+/// no cambia nada. Dentro, `MediaQuery` dice el ancho de la columna, no el de la ventana.
+class ColumnaCentrada extends StatelessWidget {
+  const ColumnaCentrada({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData mq = MediaQuery.of(context);
+    if (mq.size.width <= anchoMaximoApp) return child;
+    final ColorScheme c = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: c.surfaceContainerHighest,
+      child: Center(
+        child: SizedBox(
+          width: anchoMaximoApp,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border.symmetric(vertical: BorderSide(color: c.outlineVariant)),
+            ),
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(anchoMaximoApp, mq.size.height)),
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

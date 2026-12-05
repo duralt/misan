@@ -1,6 +1,7 @@
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../tema.dart';
 import 'iconos.dart';
@@ -42,6 +43,18 @@ class PuntosPin extends StatelessWidget {
   }
 }
 
+/// Las teclas de dígito del teclado físico: primero 0–9 de arriba, luego 0–9 del bloque numérico.
+final List<LogicalKeyboardKey> _teclasDigito = <LogicalKeyboardKey>[
+  LogicalKeyboardKey.digit0, LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2,
+  LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5,
+  LogicalKeyboardKey.digit6, LogicalKeyboardKey.digit7, LogicalKeyboardKey.digit8,
+  LogicalKeyboardKey.digit9,
+  LogicalKeyboardKey.numpad0, LogicalKeyboardKey.numpad1, LogicalKeyboardKey.numpad2,
+  LogicalKeyboardKey.numpad3, LogicalKeyboardKey.numpad4, LogicalKeyboardKey.numpad5,
+  LogicalKeyboardKey.numpad6, LogicalKeyboardKey.numpad7, LogicalKeyboardKey.numpad8,
+  LogicalKeyboardKey.numpad9,
+];
+
 /// Teclado numérico propio de 3×4: teclas de 72 dp sin círculos, cifras de 28 sp.
 /// Abajo a la izquierda va la huella (si hay [alHuella]) y a la derecha, borrar.
 class TecladoPin extends StatelessWidget {
@@ -68,15 +81,35 @@ class TecladoPin extends StatelessWidget {
     return Expanded(
       child: Semantics(
         button: true,
+        enabled: activo,
         label: etiqueta,
         excludeSemantics: true,
         child: InkWell(
           onTap: alTocar,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(height: 72, child: Center(child: hijo)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Center(child: hijo),
+          ),
         ),
       ),
     );
+  }
+
+  /// Teclado físico (web, computadora): los dígitos y Retroceso, como las teclas de pantalla.
+  KeyEventResult _alTeclaFisica(FocusNode _, KeyEvent evento) {
+    if (evento is KeyUpEvent) return KeyEventResult.ignored;
+    if (evento.logicalKey == LogicalKeyboardKey.backspace) {
+      alBorrar();
+      return KeyEventResult.handled;
+    }
+    if (evento is! KeyDownEvent) return KeyEventResult.ignored;
+    final int i = _teclasDigito.indexOf(evento.logicalKey);
+    if (i >= 0) {
+      alDigito('${i % 10}');
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _digito(String d, Color color) {
@@ -132,7 +165,10 @@ class TecladoPin extends StatelessWidget {
         ],
       ),
     );
-    if (activo) return teclado;
-    return ExcludeSemantics(child: IgnorePointer(child: Opacity(opacity: 0.4, child: teclado)));
+    if (activo) return Focus(autofocus: true, onKeyEvent: _alTeclaFisica, child: teclado);
+    // Apagado pero a la vista del lector: se lee como deshabilitado, no desaparece.
+    return IgnorePointer(
+      child: Opacity(opacity: 0.4, child: teclado),
+    );
   }
 }

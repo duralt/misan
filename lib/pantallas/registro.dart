@@ -110,6 +110,11 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
           keyboardType: TextInputType.emailAddress,
           autofillHints: const <String>[AutofillHints.email],
           decoration: campo('Correo'),
+          textInputAction: TextInputAction.done,
+          // Enter hace lo mismo que «Enviarme el código».
+          onSubmitted: (String _) {
+            if (_valido) _enviar();
+          },
           onChanged: (String _) => setState(() {}),
         ),
         const SizedBox(height: 12),
@@ -200,6 +205,11 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
                 autofillHints: const <String>[AutofillHints.telephoneNumberNational],
                 inputFormatters: <TextInputFormatter>[FormatoTelefono()],
                 decoration: campoRegistro(context, 'Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
+                textInputAction: TextInputAction.done,
+                // Enter hace lo mismo que «Confirmar mi número».
+                onSubmitted: (String _) {
+                  if (_valido) _enviar();
+                },
                 onChanged: (String _) => setState(() {}),
               ),
             ),
@@ -362,9 +372,9 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     final String texto = _codigo.text;
     final bool lleno = i < texto.length;
     final bool activa = _foco.hasFocus && i == texto.length.clamp(0, 5);
+    // Mínimo 48×56: con la letra grande las cajas crecen con la cifra.
     return Container(
-      width: 48,
-      height: 56,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: c.surfaceContainerLow,
@@ -405,8 +415,8 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
         Semantics(
           label: 'Código de 6 dígitos',
           textField: true,
-          child: SizedBox(
-            height: 56,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
             child: Stack(
               children: <Widget>[
                 ExcludeSemantics(
@@ -435,6 +445,11 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
                       focusedBorder: InputBorder.none,
                       filled: false,
                     ),
+                    textInputAction: TextInputAction.done,
+                    // Enter hace lo mismo que el botón «Verificar código».
+                    onSubmitted: (String _) {
+                      if (_codigo.text.length == 6 && !sinIntentos && !_vencido) _verificar();
+                    },
                     onChanged: (String _) => setState(() => _error = null),
                   ),
                 ),

@@ -67,6 +67,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
               inputFormatters: <TextInputFormatter>[FormatoCodigoInvitacion()],
               decoration: campo('Código de invitación').copyWith(hintText: 'K7M2-QX9P'),
               style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra, letterSpacing: 2),
+              textInputAction: TextInputAction.done,
               onChanged: (String _) => setState(() {}),
             ),
           ),

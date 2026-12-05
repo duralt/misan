@@ -51,7 +51,12 @@ class Grupo extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8, bottom: 8),
             child: Row(
               children: <Widget>[
-                Expanded(child: Text(titulo!, style: t.textTheme.titleMedium)),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(titulo!, style: t.textTheme.titleMedium),
+                  ),
+                ),
                 if (accion != null) accion!,
               ],
             ),

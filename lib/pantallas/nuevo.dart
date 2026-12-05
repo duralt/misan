@@ -597,6 +597,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         controller: _nombre,
         textCapitalization: TextCapitalization.sentences,
         decoration: campo('Nombre del san'),
+        textInputAction: TextInputAction.done,
+        // Enter hace lo mismo que el botón de seguir.
+        onSubmitted: (String _) {
+          if (_puedeSeguir) _seguir();
+        },
         onChanged: (String _) => setState(() {}),
       ),
       const SizedBox(height: 16),
