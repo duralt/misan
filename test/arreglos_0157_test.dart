@@ -539,8 +539,9 @@ void main() {
       expect(find.text('¿Cuánto le pasas?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
-      // 2 números de RD$1,000 por fecha, cada uno cobra RD$10,000: 1 y 1.
-      expect(find.text('Tú: 1 número · pagas RD\$1,000 por fecha · te llegan RD\$9,000'),
+      // 2 números de RD$1,000 por fecha, cada uno cobra RD$10,000: 1 y 1. El almacén tiene ganancia
+      // de 5 %: de RD$10,000 se descuentan RD$1,000 de cuota y RD$500 de ganancia.
+      expect(find.text('Tú: 1 número · pagas RD\$1,000 por fecha · te llegan RD\$8,500'),
           findsOneWidget);
       await tester.tap(find.text('Enviar invitación'));
       await tester.pumpAndSettle();

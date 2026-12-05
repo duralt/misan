@@ -90,10 +90,11 @@ class _EstadoDemoDePantalla extends State<DemoDePantalla> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ruta = ModalRoute.of(context);
-    // Una pestaña escondida (IndexedStack apaga sus reloj) no ofrece su acción.
+    // Una pestaña escondida (IndexedStack apaga sus relojes) no ofrece su acción. Si la pantalla
+    // entera quedó tapada por otra (Demostración, por ejemplo), se deja como estaba.
     if (TickerMode.of(context)) {
       _poner();
-    } else {
+    } else if (_ruta?.isCurrent ?? true) {
       _quitar();
     }
   }
@@ -128,7 +129,7 @@ class _EstadoDemoDePantalla extends State<DemoDePantalla> {
   @override
   void didUpdateWidget(covariant DemoDePantalla viejo) {
     super.didUpdateWidget(viejo);
-    if (TickerMode.of(context)) _poner();
+    if (_puesta != null) _poner();
   }
 
   @override
