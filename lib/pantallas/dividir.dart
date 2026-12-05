@@ -8,7 +8,9 @@ import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
+import '../widgets/captura.dart';
 import '../widgets/campo_celular.dart';
+import '../widgets/grupo.dart';
 
 /// «Dividir mi número»: abre la hoja de tres pasos, o el estado si ya hay una división en espera.
 Future<void> dividirMiNumero(BuildContext context, ContextoDivision c) async {
@@ -344,6 +346,8 @@ class _EstadoPropio extends StatelessWidget {
           if (d.fase == EstadoDivision.esperaPago) ...<Widget>[
             const SizedBox(height: 12),
             Text(d.textoDelPago, style: t.textTheme.bodyLarge),
+            if (d.pagoComprobante)
+              Fila(inicio: const MiniaturaCaptura(), titulo: 'Comprobante de ${d.nombre}'),
             if (d.pagoEstado == EstadoPagoDivision.enviado)
               Wrap(
                 children: <Widget>[
@@ -443,7 +447,7 @@ class _ParaOrganizar extends StatelessWidget {
             Text(
                 estado.yaCobroQuienDivide(d)
                     ? '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.'
-                    : estado.conPagoCalculado(d).textoDelPago,
+                    : (d.orgAcepto ? d : estado.conPagoCalculado(d)).textoDelPago,
                 style: t.textTheme.bodyLarge),
             const SizedBox(height: 4),
             Text('Cuando le llegue ese pago, la división se aplica desde la fecha siguiente.',

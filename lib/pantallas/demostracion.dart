@@ -95,9 +95,11 @@ class PantallaDemostracion extends StatelessWidget {
                     alTocar: () {
                       bool hecho = false;
                       for (final SalidaDeSan s in estado.salidasEnCurso) {
-                        if (estado.salidaPagada(s.id)) hecho = true;
+                        estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true);
+                        if (estado.salidaPagada(s.id, comoQuienPaga: true)) hecho = true;
                       }
                       for (final DivisionDeNumero d in estado.divisiones) {
+                        estado.adjuntarComprobanteDivision(d.id);
                         if (estado.divisionPagada(d.id)) hecho = true;
                       }
                       avisar(context, hecho ? 'La persona nueva ya pagó.' : 'No hay nada esperando un pago.');

@@ -3,6 +3,7 @@ import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/libro.dart';
 import 'package:misan/salidas.dart';
+import 'package:misan/sin_terminar.dart';
 
 /// 0.16.2: salir de un san andando, quien ya cobró queda debiendo, «La cubro yo» y dividir con el
 /// san andando. Las cifras están hechas a mano.
@@ -45,6 +46,20 @@ void main() {
       expect(cuenta.textoParaQuienOrganiza, endsWith('No se puede sacar: queda debiendo.'));
     });
 
+    test('después de «La cubro yo» y «Ya me la pagó», lo pagado no suma dos veces: RD\$5,000', () {
+      final San san = sanPorId('demo-deuda')!;
+      expect(de(cuadreDe(san), Gente.ramon).pagado, 4000);
+      final DeudaDeCuota d = de(cuadreDe(san), Gente.ramon).deudas.first;
+      final Cubierta c = estado.cubrirCuota(san, d.entrega, Gente.ramon)!;
+      // No se puede cubrir dos veces la misma cuota.
+      expect(estado.cubrirCuota(sanPorId('demo-deuda')!, d.entrega, Gente.ramon), isNull);
+      expect(estado.cubiertaPagada(c.id), isTrue);
+      final Cuadre despues = cuadreDe(sanPorId('demo-deuda')!);
+      expect(de(despues, Gente.ramon).pagado, 5000);
+      expect(de(despues, Gente.ramon).saldo, 1000);
+      expect(despues.filas.fold(0, (int a, FilaCuadre f) => a + f.saldo), 0);
+    });
+
     test('«La cubro yo»: quien cubre queda en cero y la deuda pasa a ser con quien cubrió', () {
       final San san = sanPorId('demo-deuda')!;
       final DeudaDeCuota d = de(cuadreDe(san), Gente.ramon).deudas.first;
@@ -85,6 +100,9 @@ void main() {
       expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isTrue);
       expect(estado.salidaPorId(s.id)!.monto, cuenta.pagado);
       // Hasta que quien sale confirme, sigue en el san.
+      // Sin comprobante no se puede marcar pagado.
+      expect(estado.salidaPagada(s.id), isFalse);
+      expect(estado.adjuntarComprobanteSalida(s.id), isTrue);
       expect(estado.salidaPagada(s.id), isTrue);
       expect(sanPorId('oficina')!.numerosDe(sale), greaterThan(0));
       expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
@@ -107,11 +125,56 @@ void main() {
       expect(estado.salidaPorId(s.id)!.estado, EstadoSalida.pedida);
     });
 
+    test('vale desde la primera fecha posterior a la confirmación; lo que vence en medio sigue siendo de quien sale', () {
+      final Miembro sale = quienPuedeSalir()!;
+      final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
+      estado.aceptarSalida(s.id, tomador: Gente.yokasta);
+      estado.adjuntarComprobanteSalida(s.id);
+      // Pasan 23 días: la fecha del 15 dic (entrega 5) vence antes de que quien sale confirme.
+      sinTerminar.pasarDias(23);
+      addTearDown(sinTerminar.reiniciar);
+      expect(estado.salidaPagada(s.id), isTrue);
+      expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
+      // Hoy es 26 dic: la primera fecha posterior es la entrega 6 (30 dic).
+      expect(estado.salidaPorId(s.id)!.desdeEntrega, 6);
+      final San san = sanPorId('oficina')!;
+      expect(unidadesEn(san, 5, estado.traspasosDe(san))[sale], greaterThan(0));
+      expect(unidadesEn(san, 6, estado.traspasosDe(san))[sale], isNull);
+      // La del 15 dic no la pagó: queda atrasada a su nombre.
+      expect(de(cuadreDe(san), sale).deudas.any((DeudaDeCuota d) => d.entrega == 5), isTrue);
+    });
+
+    test('quien paga marca enviado y solo ella; quien no es dueña no cancela', () {
+      final Miembro sale = quienPuedeSalir()!;
+      final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
+      estado.aceptarSalida(s.id, tomador: sale == Gente.dario ? Gente.ana : Gente.dario);
+      expect(estado.adjuntarComprobanteSalida(s.id), isFalse);
+      expect(estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true), isTrue);
+      expect(estado.salidaPagada(s.id), isFalse);
+      expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
+    });
+
+    test('«Lo tomo yo» solo si quien organiza no lleva número o cobra en la misma fecha', () {
+      final San san = oficinaViva();
+      final Miembro sale = quienPuedeSalir()!;
+      // Yokasta cobra el 15 dic y quien sale en otra fecha.
+      expect(noPuedeTomarElNumero(san, Gente.yokasta, sale),
+          'Ya cobras en otra fecha de este san: busca a otra persona.');
+      final SalidaDeSan s = estado.pedirSalir(san, sale)!;
+      expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isFalse);
+      // Quien no lleva números en el san puede tomarlo.
+      final Miembro nueva = Gente.rafael;
+      expect(san.numerosDe(nueva), 0);
+      expect(noPuedeTomarElNumero(san, nueva, sale), isNull);
+    });
+
     test('una sola solicitud abierta por persona; cancelar la libera', () {
       final Miembro sale = quienPuedeSalir()!;
       final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
       expect(estado.pedirSalir(oficinaViva(), sale), isNull);
-      expect(estado.cancelarSalida(s.id), isTrue);
+      // Solo cancela quien la pidió.
+      expect(estado.cancelarSalida(s.id, como: Gente.yokasta), isFalse);
+      expect(estado.cancelarSalida(s.id, como: sale), isTrue);
       expect(estado.pedirSalir(oficinaViva(), sale), isNotNull);
     });
 

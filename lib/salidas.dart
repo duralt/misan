@@ -28,6 +28,7 @@ class SalidaDeSan {
     this.unidades = 0,
     this.desdeEntrega = 0,
     this.cuandoSalio,
+    this.comprobante = false,
   });
 
   final String id;
@@ -54,6 +55,9 @@ class SalidaDeSan {
   final int desdeEntrega;
   final DateTime? cuandoSalio;
 
+  /// Quien toma el número ya adjuntó el comprobante de su pago.
+  final bool comprobante;
+
   bool get abierta =>
       estado == EstadoSalida.pedida ||
       estado == EstadoSalida.aceptada ||
@@ -69,6 +73,7 @@ class SalidaDeSan {
     int? unidades,
     int? desdeEntrega,
     DateTime? cuandoSalio,
+    bool? comprobante,
   }) =>
       SalidaDeSan(
         id: id,
@@ -83,6 +88,7 @@ class SalidaDeSan {
         unidades: unidades ?? this.unidades,
         desdeEntrega: desdeEntrega ?? this.desdeEntrega,
         cuandoSalio: cuandoSalio ?? this.cuandoSalio,
+        comprobante: comprobante ?? this.comprobante,
       );
 
   /// Lo que dice el estado a quien pidió salir.
@@ -123,6 +129,7 @@ Map<String, Object?> salidaAJson(SalidaDeSan s) => <String, Object?>{
       'unidades': s.unidades,
       'desde': s.desdeEntrega,
       'cuando': s.cuandoSalio?.toIso8601String(),
+      'comprobante': s.comprobante,
     };
 
 SalidaDeSan salidaDeJson(Map<String, Object?> j) {
@@ -140,6 +147,7 @@ SalidaDeSan salidaDeJson(Map<String, Object?> j) {
     unidades: j['unidades']! as int,
     desdeEntrega: j['desde']! as int,
     cuandoSalio: j['cuando'] == null ? null : DateTime.tryParse(j['cuando']! as String),
+    comprobante: j['comprobante'] == true,
   );
 }
 
@@ -155,9 +163,13 @@ class Traspaso {
     required this.monto,
     required this.cuando,
     this.nota = '',
+    this.comprobante = false,
   });
 
   final String id;
+
+  /// Si quien pagó adjuntó el comprobante.
+  final bool comprobante;
 
   /// Quien tenía los números y quien los toma.
   final Miembro de;
@@ -339,8 +351,14 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
     pagado += x.monto;
   }
   final Set<int> cubiertas = <int>{
+    for (final Cubierta c in estado.cubiertasDe(san.id))
+      if (c.deudor == m) c.entrega,
+  };
+  // Un pago enviado que espera confirmación no cuenta como atrasado.
+  final Set<int> enviadas = <int>{
     for (final Movimiento x in libro)
-      if (x.tipo == TipoMovimiento.cuotaCubierta && x.de == m) x.fecha,
+      if (x.tipo == TipoMovimiento.cuota && x.de == m && x.estado == EstadoMovimiento.enviado)
+        x.fecha,
   };
   bool yaCobro;
   if (san.seRifa) {
@@ -355,7 +373,11 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
   int atrasadas = 0;
   for (final EntregaDelSan e in entregas) {
     if (e.indice > hasta) break;
-    if (!pagadas.contains(e.indice) && !cubiertas.contains(e.indice)) atrasadas++;
+    if (!pagadas.contains(e.indice) &&
+        !cubiertas.contains(e.indice) &&
+        !enviadas.contains(e.indice)) {
+      atrasadas++;
+    }
   }
   int desde = 0;
   while (desde < entregas.length && pagadas.contains(desde)) {
@@ -392,4 +414,31 @@ String invitacionDeSalida(San san, SalidaDeSan s, String enlace) {
   }
   return 'Tomas el número de ${s.quien.corto} en «${san.nombre}»: le pagas ${rd(s.monto)} por lo que '
       'ya puso, sigues pagando ${rd(cuota)} por fecha y $cobro. Entra aquí: $enlace';
+}
+
+/// Lo que vale una salida o una división si se confirma [hoy]: desde qué entrega paga quien toma
+/// el número (la primera con fecha posterior a [hoy] que quien sale no pagó), y lo que ya había
+/// pagado quien sale. Las fechas que vencen antes siguen siendo de quien sale.
+({int desde, int monto, int cuotas}) cierreDeSalida(San san, Miembro quien, DateTime hoy) {
+  final CuentaDeSalida c = cuentaDeSalida(san, quien);
+  final int despues = entregaVencida(entregasDe(san), hoy) + 1;
+  return (
+    desde: c.desdeEntrega > despues ? c.desdeEntrega : despues,
+    monto: c.pagado,
+    cuotas: c.cuotas,
+  );
+}
+
+/// Si [tomador] puede quedarse con el número de [quien]: quien ya lleva números en el san solo
+/// los suma si cobra en la misma fecha. Nulo si puede; si no, lo que se le dice.
+String? noPuedeTomarElNumero(San san, Miembro tomador, Miembro quien) {
+  if (san.seRifa || san.numerosDe(tomador) <= 0) return null;
+  Set<int> cobra(Miembro m) => <int>{
+        for (final EntregaDelSan e in entregasDe(san))
+          if (e.cobran.any(((Miembro, int) c) => c.$1 == m)) e.indice,
+      };
+  final Set<int> a = cobra(tomador);
+  final Set<int> b = cobra(quien);
+  if (a.length == b.length && a.containsAll(b)) return null;
+  return 'Ya cobras en otra fecha de este san: busca a otra persona.';
 }

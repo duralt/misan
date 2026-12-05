@@ -9,6 +9,7 @@ import '../salidas.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/campo_celular.dart';
+import '../widgets/captura.dart';
 import '../widgets/grupo.dart';
 import 'solo_organiza.dart';
 
@@ -103,6 +104,8 @@ class BandaSalida extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Semantics(liveRegion: true, child: Text(s.textoEstado, style: t.textTheme.bodyLarge)),
+                  if (s.estado == EstadoSalida.pagoEnviado && s.comprobante)
+                    Fila(inicio: const MiniaturaCaptura(), titulo: 'Comprobante de ${s.tomador!.corto}'),
                   Wrap(
                     children: <Widget>[
                       if (s.estado == EstadoSalida.pagoEnviado) ...<Widget>[
@@ -114,7 +117,7 @@ class BandaSalida extends StatelessWidget {
                           onPressed: () => estado.noLlegoSalida(s.id),
                           child: const Text('No me llegó'),
                         ),
-                      ] else
+                      ] else if (s.inicia == Gente.yokasta)
                         TextButton(
                           onPressed: () => estado.cancelarSalida(s.id),
                           child: const Text('Cancelar'),
@@ -228,10 +231,13 @@ class PantallaSalida extends StatelessWidget {
                     child: const Text('Lo toma otra persona'),
                   ),
                   const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: () => estado.aceptarSalida(s.id, tomador: Gente.yokasta),
-                    child: const Text('Lo tomo yo'),
-                  ),
+                  if (noPuedeTomarElNumero(san, Gente.yokasta, s.quien) case final String razon)
+                    Text(razon, style: t.textTheme.bodyMedium)
+                  else
+                    OutlinedButton(
+                      onPressed: () => estado.aceptarSalida(s.id, tomador: Gente.yokasta),
+                      child: const Text('Lo tomo yo'),
+                    ),
                   const SizedBox(height: 8),
                 ],
                 TextButton(
@@ -257,12 +263,22 @@ class PantallaSalida extends StatelessWidget {
                 Text('Hasta que ${s.quien.corto} confirme que le llegó, sigue en el san.',
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
-                if (pagoYo)
+                if (pagoYo) ...<Widget>[
+                  if (!s.comprobante)
+                    OutlinedButton(
+                      onPressed: () => estado.adjuntarComprobanteSalida(s.id),
+                      child: const Text('Subir comprobante'),
+                    )
+                  else
+                    Fila(inicio: const MiniaturaCaptura(), titulo: 'comprobante_${s.id}.jpg'),
+                  const SizedBox(height: 8),
+                  if (!s.comprobante)
+                    Text('Sube el comprobante para enviar.', style: t.textTheme.labelMedium),
                   FilledButton(
-                    onPressed: () => estado.salidaPagada(s.id),
+                    onPressed: s.comprobante ? () => estado.salidaPagada(s.id) : null,
                     child: Text('Ya pagué ${rd(s.monto)}'),
-                  )
-                else
+                  ),
+                ] else
                   Text('Esperando que ${s.tomador!.corto} pague.', style: t.textTheme.bodyLarge),
                 if (!pagoYo && s.tomador!.telefono.isNotEmpty)
                   Align(
@@ -273,13 +289,14 @@ class PantallaSalida extends StatelessWidget {
                       child: const Text('Enviar invitación'),
                     ),
                   ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: () => estado.cancelarSalida(s.id),
-                    child: const Text('Cancelar'),
+                if (s.inicia == Gente.yokasta)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => estado.cancelarSalida(s.id),
+                      child: const Text('Cancelar'),
+                    ),
                   ),
-                ),
               ]);
             case EstadoSalida.pagoEnviado:
               cuerpo.addAll(<Widget>[
@@ -344,7 +361,16 @@ class _EstadoHojaOtraPersona extends State<_HojaOtraPersona> {
   bool get _listo => _nombre.text.trim().length >= 2 && _celular.e164 != null;
 
   void _enviar() {
-    final Miembro nuevo = miembroImportado(_nombre.text.trim(), _celular.e164);
+    Miembro nuevo = miembroImportado(_nombre.text.trim(), _celular.e164);
+    // Si ya está en el san, es esa misma persona (por su celular).
+    for (final Participacion p in widget.san.participaciones) {
+      if (p.miembro.telefono.isNotEmpty && p.miembro.telefono == nuevo.telefono) nuevo = p.miembro;
+    }
+    final String? razon = noPuedeTomarElNumero(widget.san, nuevo, widget.salida.quien);
+    if (razon != null) {
+      avisar(context, razon);
+      return;
+    }
     if (!estado.aceptarSalida(widget.salida.id, tomador: nuevo)) return;
     final SalidaDeSan s = estado.salidaPorId(widget.salida.id)!;
     abrirEnlace(urlWhatsApp(nuevo.telefono,

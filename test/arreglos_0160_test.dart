@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/libro.dart';
+import 'package:misan/salidas.dart';
 import 'package:misan/main.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/xlsx/leer_xlsx.dart';
@@ -41,8 +42,8 @@ void main() {
   });
 
   /// Cuatro personas, RD$1,000 por entrega, cobra una por mes: 15 dic, 15 ene, 15 feb, 15 mar.
-  San chico({int pct = 0}) => San(
-        id: 'chico',
+  San _chicoBase({int pct = 0, String id = 'chico'}) => San(
+        id: id,
         nombre: 'San chico',
         rol: Rol.administras,
         cuota: 1000,
@@ -72,6 +73,18 @@ void main() {
           CuotaMiembro(Gente.pedro, EstadoCuota.pendiente, 'x'),
         ],
       );
+
+  /// El mismo san con todo lo vencido pagado y sellado en el libro (una cuota sin pago no cuenta
+  /// como pagada, así que cada pago se sella a mano).
+  San chico({int pct = 0}) {
+    final San san = _chicoBase(pct: pct);
+    for (final EntregaDelSan e in entregasDe(san)) {
+      for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, const <Traspaso>[])) {
+        estado.sellarParaPrueba(san.id, e.indice, t.$1, EstadoMovimiento.confirmado, e.fecha);
+      }
+    }
+    return san;
+  }
 
   // Primero de febrero de 2027: vencieron la entrega de dic y la de ene.
   final DateTime febrero = DateTime(2027, 2, 1);
@@ -155,6 +168,42 @@ void main() {
     });
   });
 
+  group('una cuota vencida sin pago no está pagada (0.16.3)', () {
+    test('Pedro no pagó dos fechas de RD\$1,000: debe RD\$2,000 y faltan RD\$2,000 por cuadrar', () {
+      final San san = _chicoBase(id: 'chico-sin-pedro');
+      for (final EntregaDelSan e in entregasDe(san)) {
+        for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, const <Traspaso>[])) {
+          if (t.$1 == Gente.pedro) continue;
+          estado.sellarParaPrueba(san.id, e.indice, t.$1, EstadoMovimiento.confirmado, e.fecha);
+        }
+      }
+      final Cuadre c = cuadreDe(san, hoy: febrero);
+      expect(de(c, Gente.pedro).textoSaldo, 'Debe RD\$2,000');
+      expect(de(c, Gente.pedro).pagado, 0);
+      expect(de(c, Gente.pedro).deudas.length, 2);
+      expect(de(c, Gente.ana).textoSaldo, 'Se le debe RD\$1,000');
+      expect(de(c, Gente.ramon).textoSaldo, 'Se le debe RD\$1,000');
+      expect(c.porCuadrar, 2000);
+      expect(c.linea, 'Faltan RD\$2,000 por cuadrar.');
+    });
+
+    test('sin ningún sello nadie ha pagado: cada quien debe su parte', () {
+      final Cuadre c = cuadreDe(_chicoBase(id: 'chico-vacio'), hoy: febrero);
+      // Ana cobra 4,000 en dic y Ramón 4,000 en ene; cada quien debía 2,000 en total.
+      expect(de(c, Gente.pedro).saldo, 2000);
+      expect(de(c, Gente.yokasta).saldo, 2000);
+      expect(c.filas.fold(0, (int a, FilaCuadre f) => a + f.saldo), 0);
+    });
+
+    test('dos personas con el mismo nombre no se pisan el sello', () {
+      final Miembro a = Miembro('Nena Rosario', 'Nena R.', 'NR', telefono: '+18095550166', cuenta: Gente.ana.cuenta);
+      final Miembro b = Miembro('Nena Rosario', 'Nena R.', 'NR', telefono: '+18295550177', cuenta: Gente.ana.cuenta);
+      estado.sellarParaPrueba('x-sellos', 0, a, EstadoMovimiento.confirmado, DateTime(2026, 12, 1));
+      expect(estado.sellosDelLibro['x-sellos|0|${a.clave}'], isNotNull);
+      expect(estado.sellosDelLibro['x-sellos|0|${b.clave}'], isNull);
+    });
+  });
+
   group('el libro', () {
     test('cada cuota queda como un movimiento de quien paga a quien cobra', () {
       final List<Movimiento> m =
@@ -178,7 +227,7 @@ void main() {
       estado.usarAlmacen(almacen);
       estado.limpiarEnMemoria();
       estado.confirmarPago(Gente.wanda);
-      final String clave = 'oficina|${fechaActualDe(oficina)}|${Gente.wanda.nombre}';
+      final String clave = 'oficina|${fechaActualDe(oficina)}|${Gente.wanda.clave}';
       expect(estado.sellosDelLibro[clave]?.estado, EstadoMovimiento.confirmado);
       estado.limpiarEnMemoria();
       expect(estado.sellosDelLibro, isEmpty);

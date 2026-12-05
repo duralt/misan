@@ -97,6 +97,17 @@ const Set<String> _atrasosDeDemostracion = <String>{
   'demo-deuda|5|Ramón Peña',
 };
 
+/// Los sanes de muestra y el día en que empieza la maqueta: lo que venció antes ya estaba pagado.
+const Set<String> _sanesDeMuestra = <String>{
+  'oficina',
+  'familiar',
+  'contabilidad',
+  'barrio',
+  'cooperativa',
+  'demo-deuda',
+};
+final DateTime _inicioDeLaMaqueta = DateTime(2026, 12, 3);
+
 DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Las entregas del san, de la primera a la última. Vacío si las cuentas del san no cuadran.
@@ -218,18 +229,24 @@ List<(Miembro, Miembro, int)> transferenciasDeEntrega(San san, EntregaDelSan e, 
   return _transferencias(neto);
 }
 
-/// Cómo está el pago de [m] en la entrega [k] de [san]: lo sellado, si hay; si no, la entrega ya
-/// vencida cuenta como confirmada (salvo los atrasos de la demostración) y la entrega en curso
-/// sale de lo que se ha confirmado en pantalla. Nulo si no hay pago.
+/// Cómo está el pago de [m] en la entrega [k] de [san]: lo sellado, si hay; si no, la entrega en
+/// curso sale de lo que se ha confirmado en pantalla. Lo que no tiene pago confirmado está
+/// pendiente y, si su fecha ya pasó, atrasado: nunca se da por pagado. La única excepción es la
+/// historia de los sanes de muestra, que ya venía pagada antes de que la maqueta empezara.
+/// Nulo si no hay pago.
 (EstadoMovimiento, DateTime)? _estadoDelPago(San san, int k, Miembro m, DateTime fechaEntrega) {
-  final SelloLibro? sello = estado.sellosDelLibro['${san.id}|$k|${m.nombre}'];
+  final SelloLibro? sello = estado.sellosDelLibro['${san.id}|$k|${m.clave}'];
   if (sello != null) return (sello.estado, sello.cuando);
   if (k == fechaActualDe(san)) {
     final EstadoMovimiento? vivo = estado.estadoVivoDe(san, m);
     return vivo == null ? null : (vivo, _dia(sinTerminar.hoy));
   }
-  if (_atrasosDeDemostracion.contains('${san.id}|$k|${m.nombre}')) return null;
-  return (EstadoMovimiento.confirmado, fechaEntrega);
+  if (_sanesDeMuestra.contains(san.id) &&
+      !_dia(fechaEntrega).isAfter(_inicioDeLaMaqueta) &&
+      !_atrasosDeDemostracion.contains('${san.id}|$k|${m.nombre}')) {
+    return (EstadoMovimiento.confirmado, fechaEntrega);
+  }
+  return null;
 }
 
 /// El libro de [san]: todos sus movimientos, de la primera entrega a la última.
@@ -239,6 +256,8 @@ List<Movimiento> movimientosDe(San san) {
   final List<Traspaso> traspasos = estado.traspasosDe(san);
   final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
   int n = 0;
+  // Lo que cada deudor debe por las cuotas que otra persona cubrió, por «entrega|persona».
+  final Map<String, int> cubiertoPor = <String, int>{};
   for (final EntregaDelSan e in entregasDe(san)) {
     final Map<Miembro, int> cuota = <Miembro, int>{
       for (final MapEntry<Miembro, int> p in unidadesEn(san, e.indice, traspasos).entries)
@@ -254,12 +273,13 @@ List<Movimiento> movimientosDe(San san) {
       if (cubierta != null) {
         // Quien organiza la cubrió: a quien cobra ya le llegó.
         algo[t.$2] = true;
+        cubiertoPor['${e.indice}|${t.$1.clave}'] = (cubiertoPor['${e.indice}|${t.$1.clave}'] ?? 0) + t.$3;
         deEntrega.add(Movimiento(
           id: '${san.id}-${e.indice}-${n++}',
           sanId: san.id,
           tipo: TipoMovimiento.cuotaCubierta,
           fecha: e.indice,
-          de: t.$1,
+          de: cubierta.cubrio,
           para: t.$2,
           monto: t.$3,
           estado: EstadoMovimiento.confirmado,
@@ -283,7 +303,7 @@ List<Movimiento> movimientosDe(San san) {
         de: t.$1,
         para: t.$2,
         monto: t.$3,
-        comprobante: true,
+        comprobante: s.$1 != EstadoMovimiento.noLlego,
         estado: s.$1,
         cuando: s.$2,
       ));
@@ -351,7 +371,7 @@ List<Movimiento> movimientosDe(San san) {
       de: t.a,
       para: t.de,
       monto: t.monto,
-      comprobante: true,
+      comprobante: t.comprobante,
       estado: EstadoMovimiento.confirmado,
       cuando: t.cuando,
       nota: t.nota,
@@ -359,10 +379,7 @@ List<Movimiento> movimientosDe(San san) {
   }
   for (final Cubierta c in cubiertas) {
     if (!c.pagada) continue;
-    final int monto = r
-        .where((Movimiento x) =>
-            x.tipo == TipoMovimiento.cuotaCubierta && x.de == c.deudor && x.fecha == c.entrega)
-        .fold(0, (int a, Movimiento x) => a + x.monto);
+    final int monto = cubiertoPor['${c.entrega}|${c.deudor.clave}'] ?? 0;
     if (monto <= 0) continue;
     r.add(Movimiento(
       id: '${san.id}-pago-${c.id}',
@@ -372,7 +389,6 @@ List<Movimiento> movimientosDe(San san) {
       de: c.deudor,
       para: c.cubrio,
       monto: monto,
-      comprobante: true,
       estado: EstadoMovimiento.confirmado,
       cuando: c.cuando,
       nota: 'Pagó la cuota que ${c.cubrio.corto} cubrió.',
@@ -490,7 +506,6 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
   final List<Movimiento> libro = movimientosDe(san);
   final Miembro org = san.organizadora;
   final List<Traspaso> traspasos = estado.traspasosDe(san);
-  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
   // Quienes cuentan: los de ahora y quienes ya salieron (con su fila al día y su nota).
   final List<(Miembro, String, String)> gente = <(Miembro, String, String)>[
     for (final Participacion p in san.participaciones)
@@ -522,15 +537,8 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
       if (m == t.a) pagadoDebido += t.monto;
       if (m == t.de) cobradoDebido += t.monto;
     }
-    for (final Cubierta c in cubiertas) {
-      if (c.entrega > hasta) continue;
-      final int monto = libro
-          .where((Movimiento x) =>
-              x.tipo == TipoMovimiento.cuotaCubierta && x.de == c.deudor && x.fecha == c.entrega)
-          .fold(0, (int a, Movimiento x) => a + x.monto);
-      if (m == c.deudor) pagadoDebido += monto;
-      if (m == c.cubrio) cobradoDebido += monto;
-    }
+    // Una cuota cubierta no cambia lo que se debe: la puso quien cubrió (cuenta como su pago) y
+    // quien la debía la devuelve con un pago entre personas.
     int pagado = 0;
     int cobrado = 0;
     final List<Movimiento> suyos = <Movimiento>[];

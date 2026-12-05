@@ -711,6 +711,9 @@ class Miembro {
   /// Índice (0 a 7) del avatar elegido; null si usa iniciales.
   final int? avatar;
   final CuentaCobro cuenta;
+
+  /// Con qué se reconoce a la persona en el libro: su celular (único) y, si no tiene, su nombre.
+  String get clave => telefono.isNotEmpty ? telefono : nombre;
 }
 
 class Turno {
@@ -2360,6 +2363,7 @@ class DivisionDeNumero {
     this.paraTi = false,
     this.pagoMonto = 0,
     this.pagoCuotas = 0,
+    this.pagoComprobante = false,
     this.desdeEntrega = 0,
     this.pagoEstado = EstadoPagoDivision.ninguno,
     this.cuandoConfirmo,
@@ -2372,6 +2376,9 @@ class DivisionDeNumero {
   /// pagado), en cuántas cuotas, desde qué entrega paga cada quien lo suyo y cómo va el pago.
   final int pagoMonto;
   final int pagoCuotas;
+
+  /// La persona nueva ya adjuntó el comprobante de su pago.
+  final bool pagoComprobante;
   final int desdeEntrega;
   final EstadoPagoDivision pagoEstado;
   final DateTime? cuandoConfirmo;
@@ -2402,6 +2409,7 @@ class DivisionDeNumero {
     bool? sinAplicar,
     int? pagoMonto,
     int? pagoCuotas,
+    bool? pagoComprobante,
     int? desdeEntrega,
     EstadoPagoDivision? pagoEstado,
     DateTime? cuandoConfirmo,
@@ -2421,6 +2429,7 @@ class DivisionDeNumero {
         paraTi: paraTi,
         pagoMonto: pagoMonto ?? this.pagoMonto,
         pagoCuotas: pagoCuotas ?? this.pagoCuotas,
+        pagoComprobante: pagoComprobante ?? this.pagoComprobante,
         desdeEntrega: desdeEntrega ?? this.desdeEntrega,
         pagoEstado: pagoEstado ?? this.pagoEstado,
         cuandoConfirmo: cuandoConfirmo ?? this.cuandoConfirmo,
@@ -4734,6 +4743,13 @@ class EstadoApp extends ChangeNotifier {
     return null;
   }
 
+  /// Solo para pruebas: deja sellado el pago de [m] en la entrega [k] de [sanId].
+  @visibleForTesting
+  void sellarParaPrueba(String sanId, int k, Miembro m, EstadoMovimiento e, DateTime cuando) {
+    _sellos['$sanId|$k|${m.clave}'] =
+        SelloLibro(e, '${cuando.year}-${cuando.month.toString().padLeft(2, '0')}-${cuando.day.toString().padLeft(2, '0')}');
+  }
+
   /// Sella en el libro lo que hoy se ve de la entrega en curso de [san] (confirmado o «No me
   /// llegó»); lo que ya no lo está se quita. Se llama al guardar y antes de pasar de entrega.
   void _sellarActual(San san) {
@@ -4742,7 +4758,7 @@ class EstadoApp extends ChangeNotifier {
     final String hoy = '${h.year}-${h.month.toString().padLeft(2, '0')}-${h.day.toString().padLeft(2, '0')}';
     bool cambio = false;
     for (final Participacion p in san.participaciones) {
-      final String clave = '${san.id}|$k|${p.miembro.nombre}';
+      final String clave = '${san.id}|$k|${p.miembro.clave}';
       final EstadoMovimiento? e = estadoVivoDe(san, p.miembro);
       final SelloLibro? antes = _sellos[clave];
       if (e == null || e == EstadoMovimiento.enviado) {
@@ -5136,6 +5152,7 @@ class EstadoApp extends ChangeNotifier {
   }
 
   void confirmarPago(Miembro m) {
+    if (_confirmados.contains(m.nombre) && !_noLlego.contains(m.nombre)) return;
     _noLlego.remove(m.nombre);
     _otraCaptura.remove(m.nombre);
     _confirmados.add(m.nombre);
@@ -5884,9 +5901,9 @@ class EstadoApp extends ChangeNotifier {
         orgAcepto: true,
         pagoMonto: c.pagado * d.mitadesPasa ~/ d.contexto.mitades,
         pagoCuotas: c.cuotas,
-        desdeEntrega: c.desdeEntrega,
+        desdeEntrega: cierreDeSalida(san, d.contexto.de, sinTerminar.hoy).desde,
         pagoEstado: c.pagado == 0 ? EstadoPagoDivision.confirmado : EstadoPagoDivision.esperando,
-        cuandoConfirmo: _soloDia(sinTerminar.hoy),
+        cuandoConfirmo: c.pagado == 0 ? _soloDia(sinTerminar.hoy) : null,
       ),
     );
     return true;
@@ -5906,25 +5923,61 @@ class EstadoApp extends ChangeNotifier {
     return san != null && cuentaDeSalida(san, d.contexto.de).yaCobro;
   }
 
-  /// La persona nueva avisa que ya pagó (con su comprobante).
-  bool divisionPagada(String id) {
+  /// La persona nueva adjunta el comprobante de su pago.
+  bool adjuntarComprobanteDivision(String id) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.esperando) return false;
+    _cambiarDivision(id, (DivisionDeNumero x) => x.copia(pagoComprobante: true));
+    return true;
+  }
+
+  /// La persona nueva avisa que ya pagó. Sin comprobante no se puede marcar pagado.
+  bool divisionPagada(String id) {
+    final DivisionDeNumero? d = divisionPorId(id);
+    if (d == null || d.pagoEstado != EstadoPagoDivision.esperando || !d.pagoComprobante) return false;
     _cambiarDivision(id, (DivisionDeNumero x) => x.copia(pagoEstado: EstadoPagoDivision.enviado));
     return true;
   }
 
-  /// Quien divide confirma que le llegó (o no): al confirmarse, la división se aplica desde esa
-  /// entrega. [comoQuienDivide] es para la demostración.
+  /// Quien divide confirma que le llegó (o no). Al confirmarse, la división vale desde la primera
+  /// fecha del san posterior a hoy; si en medio cambió lo ya pagado, el monto se recalcula y la
+  /// persona nueva tiene que pagar el nuevo (no se confirma). [comoQuienDivide] es para la demostración.
   bool confirmarPagoDivision(String id, {required bool llego, bool comoQuienDivide = false}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.enviado) return false;
     if (d.contexto.de != Gente.yokasta && !comoQuienDivide) return false;
+    final San? san = sanPorId(d.contexto.clave);
+    if (llego && san != null) {
+      final ({int desde, int monto, int cuotas}) c = cierreDeSalida(san, d.contexto.de, sinTerminar.hoy);
+      final int monto = c.monto * d.mitadesPasa ~/ d.contexto.mitades;
+      if (monto != d.pagoMonto) {
+        _cambiarDivision(
+          id,
+          (DivisionDeNumero x) => x.copia(
+            pagoMonto: monto,
+            pagoCuotas: c.cuotas,
+            pagoComprobante: false,
+            pagoEstado: EstadoPagoDivision.esperando,
+          ),
+        );
+        return false;
+      }
+      _cambiarDivision(
+        id,
+        (DivisionDeNumero x) => x.copia(
+          pagoEstado: EstadoPagoDivision.confirmado,
+          desdeEntrega: c.desde,
+          cuandoConfirmo: _soloDia(sinTerminar.hoy),
+        ),
+      );
+      return true;
+    }
     _cambiarDivision(
       id,
       (DivisionDeNumero x) => x.copia(
         pagoEstado: llego ? EstadoPagoDivision.confirmado : EstadoPagoDivision.esperando,
         cuandoConfirmo: llego ? _soloDia(sinTerminar.hoy) : null,
+        pagoComprobante: llego ? x.pagoComprobante : false,
       ),
     );
     return llego;
@@ -6013,12 +6066,14 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Quien pidió salir (o quien organiza) la cancela, mientras no haya pagado nadie.
-  bool cancelarSalida(String id) {
+  /// Quien pidió la salida (quien sale, o quien organiza si la sacó) la cancela, mientras no haya
+  /// pagado nadie. [como] es quien llama; por defecto, la persona de la sesión.
+  bool cancelarSalida(String id, {Miembro? como}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || (s.estado != EstadoSalida.pedida && s.estado != EstadoSalida.aceptada)) {
       return false;
     }
+    if (s.inicia != (como ?? Gente.yokasta)) return false;
     _cambiarSalida(id, (SalidaDeSan x) => x.copia(estado: EstadoSalida.cancelada));
     return true;
   }
@@ -6040,6 +6095,7 @@ class EstadoApp extends ChangeNotifier {
     if (s == null || s.estado != EstadoSalida.pedida || !_laOrganizaYokastaSan(s.sanId)) return false;
     final San? san = sanPorId(s.sanId);
     if (san == null || tomador == s.quien) return false;
+    if (noPuedeTomarElNumero(san, tomador, s.quien) != null) return false;
     final CuentaDeSalida c = cuentaDeSalida(san, s.quien);
     if (!c.puedeSalir) return false;
     _cambiarSalida(
@@ -6056,23 +6112,55 @@ class EstadoApp extends ChangeNotifier {
     return true;
   }
 
-  /// Quien toma el número avisa que ya pagó (con su comprobante).
-  bool salidaPagada(String id) {
+  /// Quien toma el número adjunta el comprobante de su pago. [comoQuienPaga] es para la demostración.
+  bool adjuntarComprobanteSalida(String id, {bool comoQuienPaga = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.aceptada) return false;
+    if (s.tomador != Gente.yokasta && !comoQuienPaga) return false;
+    _cambiarSalida(id, (SalidaDeSan x) => x.copia(comprobante: true));
+    return true;
+  }
+
+  /// Quien toma el número avisa que ya pagó. Sin comprobante no se puede marcar pagado, y solo lo
+  /// marca quien paga.
+  bool salidaPagada(String id, {bool comoQuienPaga = false}) {
+    final SalidaDeSan? s = salidaPorId(id);
+    if (s == null || s.estado != EstadoSalida.aceptada || !s.comprobante) return false;
+    if (s.tomador != Gente.yokasta && !comoQuienPaga) return false;
     _cambiarSalida(id, (SalidaDeSan x) => x.copia(estado: EstadoSalida.pagoEnviado));
     return true;
   }
 
-  /// Quien sale confirma que le llegó el pago: desde ahí el número es de quien lo toma.
+  /// Quien sale confirma que le llegó el pago: desde ahí el número es de quien lo toma, a partir
+  /// de la primera fecha del san posterior a hoy. Si en medio cambió lo que había pagado, el monto
+  /// se recalcula y quien toma el número tiene que pagar el nuevo (no se confirma).
   /// [comoQuienSale] es para la demostración, que hace de la otra persona.
   bool confirmarSalida(String id, {bool comoQuienSale = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.pagoEnviado) return false;
     if (s.quien != Gente.yokasta && !comoQuienSale) return false;
+    final San? san = sanPorId(s.sanId);
+    if (san == null) return false;
+    final ({int desde, int monto, int cuotas}) c = cierreDeSalida(san, s.quien, sinTerminar.hoy);
+    if (c.monto != s.monto) {
+      _cambiarSalida(
+        id,
+        (SalidaDeSan x) => x.copia(
+          estado: EstadoSalida.aceptada,
+          monto: c.monto,
+          cuotas: c.cuotas,
+          comprobante: false,
+        ),
+      );
+      return false;
+    }
     _cambiarSalida(
       id,
-      (SalidaDeSan x) => x.copia(estado: EstadoSalida.completada, cuandoSalio: _soloDia(sinTerminar.hoy)),
+      (SalidaDeSan x) => x.copia(
+        estado: EstadoSalida.completada,
+        desdeEntrega: c.desde,
+        cuandoSalio: _soloDia(sinTerminar.hoy),
+      ),
     );
     return true;
   }
@@ -6099,6 +6187,7 @@ class EstadoApp extends ChangeNotifier {
               desde: d.desdeEntrega,
               monto: d.pagoMonto,
               cuando: d.cuandoConfirmo ?? _soloDia(sinTerminar.hoy),
+              comprobante: d.pagoComprobante,
             ),
         for (final SalidaDeSan s in salidasCompletas(san.id))
           Traspaso(
@@ -6110,6 +6199,7 @@ class EstadoApp extends ChangeNotifier {
             monto: s.monto,
             cuando: s.cuandoSalio ?? _soloDia(sinTerminar.hoy),
             nota: s.notaDeSalida,
+            comprobante: s.comprobante,
           ),
       ];
 
@@ -6122,6 +6212,10 @@ class EstadoApp extends ChangeNotifier {
   /// cuota a quien organiza. Nulo si no puede (no organiza el san, o ya está cubierta).
   Cubierta? cubrirCuota(San san, int entrega, Miembro deudor) {
     if (!puedeOrganizar(san) || deudor == san.organizadora) return null;
+    // Solo se cubre una cuota que de verdad está sin pagar (vencida y sin pago ni cubierta).
+    if (!deudasDe(san, deudor).any((DeudaDeCuota d) => d.entrega == entrega && d.cubierta == null)) {
+      return null;
+    }
     if (_cubiertas.any((Cubierta c) => c.sanId == san.id && c.entrega == entrega && c.deudor == deudor)) {
       return null;
     }
