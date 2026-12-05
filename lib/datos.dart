@@ -1245,7 +1245,14 @@ class PagoRevisable {
     this.repetido = false,
     this.usadaEn = '',
     this.pidioOtro = false,
+    this.entrega,
+    this.etiqueta = '',
   });
+
+  /// La entrega de una cuota atrasada (nula: la en curso) y cómo se nombra
+  /// («Cuota del 15 nov · atrasada»).
+  final int? entrega;
+  final String etiqueta;
 
   final Miembro de;
   final int monto;
@@ -4846,14 +4853,42 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// A quién le llega lo que la persona de la sesión confirma en la entrega en curso de [san].
-  Miembro _recibeEnCurso(San san) {
+  Miembro _recibeEnCurso(San san) => _recibeEn(san, _fechaActual(san));
+
+  /// A quién le llega lo que se confirma en la entrega [k] de [san]: quien organiza en un san que
+  /// se rifa, la persona de la sesión en uno por números, quien cobra esa fecha en uno de turnos.
+  Miembro _recibeEn(San san, int k) {
     if (san.seRifa) return san.organizadora;
     if (san.porNumeros) return Gente.yokasta;
     final List<EntregaDelSan> es = entregasDe(san);
-    final int k = _fechaActual(san);
     return k >= 0 && k < es.length && es[k].cobran.isNotEmpty
         ? es[k].cobran.first.$1
         : san.turnoProximo.miembro;
+  }
+
+  /// Si a la persona de la sesión le toca confirmar lo que [de] paga en la entrega [k] de [san]:
+  /// solo quien recibe ese pago (o quien organiza, cuando el pago le llega a través de ella).
+  bool _leTocaConfirmar(San san, int k, Miembro de) {
+    if (san.seRifa) return puedeOrganizar(san);
+    final List<EntregaDelSan> es = entregasDe(san);
+    if (k < 0 || k >= es.length) return false;
+    if (san.porNumeros) {
+      if (k == _fechaActual(san)) {
+        return transferenciasQueRecibe(san).any((Transferencia t) => t.de == de);
+      }
+      return transferenciasDeEntrega(san, es[k], traspasosDe(san)).any(((Miembro, Miembro, int) t) =>
+          t.$1 == de &&
+          (t.$2 == Gente.yokasta || (puedeOrganizar(san) && _vaPorQuienOrganiza(san, t.$2))));
+    }
+    // De turnos: quien recibe esa fecha es la persona de la sesión, y [de] le paga ahí.
+    return de != Gente.yokasta && es[k].cobran.any(((Miembro, int) c) => c.$1 == Gente.yokasta);
+  }
+
+  /// La cuota que quien organiza le cubrió a [de] en la entrega [k] de [san], o nula. Desde que
+  /// está cubierta, [de] le debe a quien la cubrió y no a quien cobra.
+  RegistroPago? _cubiertaEn(San san, int k, Miembro de) {
+    final RegistroPago? r = _leer(san.id, k, de.clave, RegistroPago.todos);
+    return r != null && r.cubierta ? r : null;
   }
 
   /// El pago de [m] en la entrega en curso de [san], a quien recibe ahí.
@@ -4884,9 +4919,11 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// Escribe en el libro cómo quedó el pago de [de] a [para] en la entrega [k] de [san]. Lo que
-  /// ya traía (comprobante, cuándo lo mandó, referencia) se conserva.
-  void _anotar(San san, int k, Miembro de, Miembro para, EstadoMovimiento e,
+  /// ya traía (comprobante, cuándo lo mandó, referencia) se conserva. Una cuota cubierta no se
+  /// paga a quien cobra: no se escribe nada y devuelve falso.
+  bool _anotar(San san, int k, Miembro de, Miembro para, EstadoMovimiento e,
       {bool? comprobante, String? hora}) {
+    if (_cubiertaEn(san, k, de) != null) return false;
     final RegistroPago? antes = pagoEn(san, k, de, para);
     final RegistroPago r = RegistroPago(
       sanId: san.id,
@@ -4903,11 +4940,23 @@ class EstadoApp extends ChangeNotifier {
     _libro[r.clave] = r;
     _conocer(de);
     _conocer(para);
+    return true;
   }
 
-  /// Escribe [e] para lo que [m] paga en la entrega en curso de [san] a la persona que confirma.
-  void _anotarEnCurso(San san, Miembro m, EstadoMovimiento e) =>
-      _anotar(san, _fechaActual(san), m, _recibeEnCurso(san), e);
+  /// Escribe [e] para lo que [m] paga en la entrega [entrega] de [san] (la en curso si no se dice)
+  /// a quien lo recibe ahí.
+  bool _anotarEnCurso(San san, Miembro m, EstadoMovimiento e, {int? entrega}) {
+    final int k = entrega ?? _fechaActual(san);
+    return _anotar(san, k, m, _recibeEn(san, k), e);
+  }
+
+  /// Escribe [e] para [m] en la entrega [entrega] solo si a la persona de la sesión le toca
+  /// confirmarlo. Falso si no le toca o si la cuota está cubierta.
+  bool _confirmarSiToca(San san, Miembro m, EstadoMovimiento e, {int? entrega}) {
+    final int k = entrega ?? _fechaActual(san);
+    if (!_leTocaConfirmar(san, k, m)) return false;
+    return _anotarEnCurso(san, m, e, entrega: k);
+  }
 
   /// Solo para pruebas: deja escrito el pago de [m] en la entrega [k] de [sanId] (a quien le toque).
   @visibleForTesting
@@ -4940,6 +4989,9 @@ class EstadoApp extends ChangeNotifier {
   void _leerLibro() {
     _libro.clear();
     _personasDelLibro.clear();
+    _filasNoLeidas = 0;
+    _libroConProblemas = false;
+    _avisoLibroCerrado = false;
     final String? texto = _almacen.leer(claveLibro);
     if (texto == null) {
       _migrarGuardadosViejos();
@@ -4968,30 +5020,75 @@ class EstadoApp extends ChangeNotifier {
     if (algo) _guardarSalidas();
   }
 
+  /// Dónde queda la copia de un libro guardado que no se pudo leer entero (no se pisa nunca).
+  static const String claveRespaldoLibro = 'misan.libro.v2.respaldo';
+
+  /// Cuántos pagos guardados no se pudieron leer al abrir (0 si todo se leyó). Con alguno, Inicio
+  /// avisa una vez y lo guardado queda copiado en [claveRespaldoLibro].
+  int get filasNoLeidas => _filasNoLeidas;
+  int _filasNoLeidas = 0;
+
+  /// Lo guardado del libro no se leyó entero.
+  bool get libroConProblemas => _libroConProblemas;
+  bool _libroConProblemas = false;
+  bool _avisoLibroCerrado = false;
+
+  /// El aviso de Inicio: se ve una vez, hasta que se cierra.
+  bool get avisoDelLibro => _libroConProblemas && !_avisoLibroCerrado;
+
+  void cerrarAvisoDelLibro() {
+    _avisoLibroCerrado = true;
+    notifyListeners();
+  }
+
+  /// Lo guardado no se pudo leer entero: se copia tal cual (una sola vez) y se avisa. Nunca se
+  /// borra en silencio.
+  void _problemaAlLeer(String texto, int filas) {
+    _libroConProblemas = true;
+    _filasNoLeidas += filas;
+    if (_almacen.leer(claveRespaldoLibro) == null) _almacen.guardar(claveRespaldoLibro, texto);
+  }
+
   void _leerLibroGuardado(String texto) {
+    Object? crudo;
     try {
-      final Object? crudo = jsonDecode(texto);
-      if (crudo is! Map || crudo['v'] != 2) return;
-      final Object? personas = crudo['personas'];
-      if (personas is List) {
-        for (final Object? o in personas) {
-          if (o is! Map) continue;
-          final Miembro m = miembroDeJson(Map<String, Object?>.from(o));
-          _personasDelLibro[m.clave] = m;
-        }
-      }
-      final Object? pagos = crudo['pagos'];
-      if (pagos is List) {
-        for (final Object? o in pagos) {
-          final RegistroPago? r = RegistroPago.deJson(o);
-          if (r != null) _libro[r.clave] = r;
-        }
-      }
+      crudo = jsonDecode(texto);
     } catch (_) {
-      // Guardado dañado: se ignora y se empieza limpio.
-      _libro.clear();
-      _personasDelLibro.clear();
+      _problemaAlLeer(texto, 1);
+      return;
     }
+    if (crudo is! Map || crudo['v'] != 2) {
+      final Object? pagos = crudo is Map ? crudo['pagos'] : null;
+      _problemaAlLeer(texto, pagos is List && pagos.isNotEmpty ? pagos.length : 1);
+      return;
+    }
+    // Lo que se lee se conserva; lo que no, se cuenta.
+    int malas = 0;
+    final Object? personas = crudo['personas'];
+    if (personas is List) {
+      for (final Object? o in personas) {
+        try {
+          final Miembro m = miembroDeJson(Map<String, Object?>.from(o! as Map<Object?, Object?>));
+          _personasDelLibro[m.clave] = m;
+        } catch (_) {
+          // Una persona que no se lee: sus pagos igual se leen por su identificador.
+        }
+      }
+    }
+    final Object? pagos = crudo['pagos'];
+    if (pagos is List) {
+      for (final Object? o in pagos) {
+        final RegistroPago? r = RegistroPago.deJson(o);
+        if (r == null) {
+          malas++;
+        } else {
+          _libro[r.clave] = r;
+        }
+      }
+    } else if (pagos != null) {
+      malas++;
+    }
+    if (malas > 0) _problemaAlLeer(texto, malas);
   }
 
   /// La persona de [san] que un guardado de antes de 0.16.4 nombraba por su celular o su nombre.
@@ -5001,18 +5098,23 @@ class EstadoApp extends ChangeNotifier {
       for (final Turno t in san.turnos) t.miembro,
     ];
     for (final Miembro m in gente) {
-      if (m.clave == quien || m.telefono == quien) return m;
+      if ((m.id.isNotEmpty && m.id == quien) || (m.telefono.isNotEmpty && m.telefono == quien)) return m;
     }
-    for (final Miembro m in gente) {
-      if (m.nombre == quien) return m;
-    }
-    return null;
+    // Por nombre solo si nadie más en el san se llama igual: con dos, el pago no se atribuye.
+    final Set<String> conEseNombre = <String>{
+      for (final Miembro m in gente)
+        if (m.nombre == quien) m.clave,
+    };
+    if (conEseNombre.length != 1) return null;
+    return gente.firstWhere((Miembro m) => m.nombre == quien);
   }
 
   /// Un guardado de antes de 0.16.4 (lo confirmado por nombre o por celular, y las cuotas
   /// cubiertas que vivían con las salidas) pasa al libro, por identificador, y queda guardado así.
   void _migrarGuardadosViejos() {
     bool algo = false;
+    // Lo que no se puede atribuir a una sola persona (dos con el mismo nombre) no se adivina.
+    int sinAtribuir = 0;
     DateTime hoy() => _soloDia(sinTerminar.hoy);
     EstadoMovimiento? estadoDe(Object? e) =>
         EstadoMovimiento.values.where((EstadoMovimiento x) => x.name == e).firstOrNull;
@@ -5047,7 +5149,11 @@ class EstadoApp extends ChangeNotifier {
           final DateTime? c = v['c'] is String ? DateTime.tryParse(v['c']! as String) : null;
           if (san == null || i == null || e == null || c == null) return;
           final Miembro? m = _personaVieja(san, partes[2]);
-          if (m != null) escribir(san, i, m, RegistroPago.todos, e, c);
+          if (m == null) {
+            sinAtribuir++;
+          } else {
+            escribir(san, i, m, RegistroPago.todos, e, c);
+          }
         });
       }
     } catch (_) {
@@ -5064,7 +5170,10 @@ class EstadoApp extends ChangeNotifier {
           for (final Object? n in nombres) {
             if (n is! String) continue;
             final Miembro? m = _personaVieja(san, n);
-            if (m == null) continue;
+            if (m == null) {
+              sinAtribuir++;
+              continue;
+            }
             final Object? iso = cuandos is Map ? cuandos[n] : null;
             final DateTime c = (iso is String ? DateTime.tryParse(iso) : null) ?? hoy();
             escribir(san, _fechaActual(san), m, _recibeEnCurso(san).clave, e, c);
@@ -5104,9 +5213,13 @@ class EstadoApp extends ChangeNotifier {
           final Cubierta c = cubiertaDeJson(Map<String, Object?>.from(o));
           final San? san = sanPorId(c.sanId);
           if (san == null) continue;
-          final Miembro deudor = _personaVieja(san, c.deudor.telefono) ??
-              _personaVieja(san, c.deudor.nombre) ??
-              c.deudor;
+          final Miembro? deudor = c.deudor.telefono.isNotEmpty
+              ? _personaVieja(san, c.deudor.telefono)
+              : _personaVieja(san, c.deudor.nombre);
+          if (deudor == null) {
+            sinAtribuir++;
+            continue;
+          }
           final RegistroPago r = RegistroPago(
             sanId: c.sanId,
             entrega: c.entrega,
@@ -5126,6 +5239,15 @@ class EstadoApp extends ChangeNotifier {
       }
     } catch (_) {
       // Guardado dañado: se ignora.
+    }
+    if (sinAtribuir > 0) {
+      _problemaAlLeer(
+          jsonEncode(<String, Object?>{
+            claveRevisiones: _almacen.leer(claveRevisiones),
+            _claveLibroV1: _almacen.leer(_claveLibroV1),
+            claveSalidas: _almacen.leer(claveSalidas),
+          }),
+          sinAtribuir);
     }
     if (algo) _guardarLibro();
   }
@@ -5239,11 +5361,12 @@ class EstadoApp extends ChangeNotifier {
   int faltanPorPagar(San san) => san.participaciones.length - pagaronDe(san).length;
 
   /// Quien organiza confirma el pago de [m] («Me llegó»).
-  void confirmarPagoRifa(San san, Miembro m) {
-    if (pagaronDe(san).contains(m)) return;
-    _anotarEnCurso(san, m, EstadoMovimiento.confirmado);
+  bool confirmarPagoRifa(San san, Miembro m) {
+    if (pagaronDe(san).contains(m)) return false;
+    if (!_confirmarSiToca(san, m, EstadoMovimiento.confirmado)) return false;
     _guardarLibro();
     notifyListeners();
+    return true;
   }
 
   /// Lo que se entregó en total en las rifas hechas.
@@ -5444,6 +5567,12 @@ class EstadoApp extends ChangeNotifier {
               ? 'Tu propia cuota · cuenta como pagada'
               : 'Cobra en esta fecha · su cuota se descuenta de lo que cobra');
     }
+    // Cubierta en esta entrega: a quien cobra ya le llegó; la persona le debe a quien la cubrió.
+    final RegistroPago? cubierta = _cubiertaEn(san, k, m);
+    if (cubierta != null) {
+      final Miembro? quien = miembroDelLibro(san, cubierta.cubrio);
+      return CuotaMiembro(m, EstadoCuota.confirmado, 'La cubrió ${quien?.corto ?? 'quien organiza'}');
+    }
     final RegistroPago? p = pagoEn(san, k, m, recibe, fecha: e.fecha);
     if (p != null && !p.cubierta) {
       switch (p.estado) {
@@ -5514,11 +5643,13 @@ class EstadoApp extends ChangeNotifier {
       _contarEn(san, (EstadoCuota e) => e == EstadoCuota.atrasado || e == EstadoCuota.noLlego);
 
   /// Confirma la cuota de [m] en la quincena en curso del San de la oficina.
-  void confirmarPago(Miembro m) {
-    if (_pagoEnCurso(_oficina, m)?.estado == EstadoMovimiento.confirmado) return;
-    _anotarEnCurso(_oficina, m, EstadoMovimiento.confirmado);
+  /// Solo quien recibe esa cuota; falso si no le toca o si la cuota está cubierta.
+  bool confirmarPago(Miembro m) {
+    if (_pagoEnCurso(_oficina, m)?.estado == EstadoMovimiento.confirmado) return false;
+    if (!_confirmarSiToca(_oficina, m, EstadoMovimiento.confirmado)) return false;
     _guardarLibro();
     notifyListeners();
+    return true;
   }
 
   /// Los pagos de [san] que quien recibe revisa en «Confirmar pagos» (los tres tipos de san), con
@@ -5585,22 +5716,79 @@ class EstadoApp extends ChangeNotifier {
   /// Guarda en el libro lo que se confirmó al final de «Confirmar pagos»: los que [llegaron]
   /// quedan confirmados y los que [noLlegaron] quedan como no llegados (y se les avisa). Va por
   /// persona y por san: nunca toca a otra persona que se llame igual.
-  void confirmarRevision(San san, {required Iterable<Miembro> llegaron, required Iterable<Miembro> noLlegaron}) {
+  /// [entrega] es la de esos pagos (la en curso si no se dice; una atrasada, la suya). Solo
+  /// escribe lo que le toca confirmar a la persona de la sesión y nunca sobre una cuota cubierta:
+  /// devuelve falso si algo no se escribió.
+  bool confirmarRevision(San san,
+      {required Iterable<Miembro> llegaron, required Iterable<Miembro> noLlegaron, int? entrega}) {
+    bool todo = true;
     for (final Miembro m in llegaron) {
-      _anotarEnCurso(san, m, EstadoMovimiento.confirmado);
+      todo = _confirmarSiToca(san, m, EstadoMovimiento.confirmado, entrega: entrega) && todo;
     }
     for (final Miembro m in noLlegaron) {
-      _anotarEnCurso(san, m, EstadoMovimiento.noLlego);
+      todo = _confirmarSiToca(san, m, EstadoMovimiento.noLlego, entrega: entrega) && todo;
     }
     _guardarLibro();
     notifyListeners();
+    return todo;
   }
 
   /// Quien recibe le pide otro comprobante a [m]: el pago sigue por revisar.
-  void pedirOtroComprobante(San san, Miembro m) {
-    _anotarEnCurso(san, m, EstadoMovimiento.pideOtro);
+  bool pedirOtroComprobante(San san, Miembro m, {int? entrega}) {
+    if (!_confirmarSiToca(san, m, EstadoMovimiento.pideOtro, entrega: entrega)) return false;
     _guardarLibro();
     notifyListeners();
+    return true;
+  }
+
+  /// Pagar una cuota atrasada en SU entrega [k], a quien cobró esa fecha: queda enviada, por
+  /// confirmar. Solo la paga quien la debe ([de], la persona de la sesión si no se dice;
+  /// [comoQuienPaga] es para la demostración). Falso si no está atrasada o está cubierta.
+  bool pagarCuotaAtrasada(San san, int k,
+      {Miembro de = Gente.yokasta, bool comoQuienPaga = false, bool comprobante = true}) {
+    if (de != Gente.yokasta && !comoQuienPaga) return false;
+    if (_cubiertaEn(san, k, de) != null) return false;
+    final List<DeudaDeCuota> deudas = <DeudaDeCuota>[
+      for (final DeudaDeCuota d in deudasDe(san, de))
+        if (d.entrega == k && d.cubierta == null) d,
+    ];
+    if (deudas.isEmpty) return false;
+    for (final DeudaDeCuota d in deudas) {
+      _anotar(san, k, de, d.para, EstadoMovimiento.enviado, comprobante: comprobante);
+    }
+    _guardarLibro();
+    notifyListeners();
+    return true;
+  }
+
+  /// Las cuotas atrasadas que le mandaron a la persona de la sesión, cada una en su entrega
+  /// («Cuota del 15 nov · atrasada»), para confirmarlas o marcar que no llegaron.
+  List<PagoRevisable> pagosAtrasadosParaRevisar(San san) {
+    final List<EntregaDelSan> es = entregasDe(san);
+    final int actual = _fechaActual(san);
+    final List<PagoRevisable> r = <PagoRevisable>[];
+    for (final EntregaDelSan e in es) {
+      if (e.indice >= actual) break;
+      for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasosDe(san))) {
+        if (!_leTocaConfirmar(san, e.indice, t.$1)) continue;
+        final RegistroPago? p = pagoEn(san, e.indice, t.$1, t.$2, fecha: e.fecha);
+        if (p == null || p.semilla || p.cubierta) continue;
+        if (p.estado == EstadoMovimiento.confirmado) continue;
+        final PagoRevisable x = _revisable(t.$1, t.$3, p);
+        r.add(PagoRevisable(
+          de: x.de,
+          monto: x.monto,
+          estado: x.estado,
+          tieneComprobante: x.tieneComprobante,
+          cuando: x.cuando,
+          referencia: x.referencia,
+          pidioOtro: x.pidioOtro,
+          entrega: e.indice,
+          etiqueta: 'Cuota del ${fechaCorta(e.fecha).substring(4)} · atrasada',
+        ));
+      }
+    }
+    return r;
   }
 
   /// La fecha de la cuota anterior a la próxima de [san] («30 nov»), de sus turnos.
@@ -5728,23 +5916,26 @@ class EstadoApp extends ChangeNotifier {
   /// Deshace lo que se escribió de la cuota de [m] en la quincena en curso de la oficina.
   void deshacerConfirmacion(Miembro m) {
     final San san = _oficina;
+    if (!_leTocaConfirmar(san, _fechaActual(san), m)) return;
     _libro.remove(RegistroPago.claveDe(
         san.id, _fechaActual(san), m.clave, _recibeEnCurso(san).clave));
     _guardarLibro();
     notifyListeners();
   }
 
-  void marcarNoLlego(Miembro m) {
-    _anotarEnCurso(_oficina, m, EstadoMovimiento.noLlego);
+  bool marcarNoLlego(Miembro m) {
+    if (!_confirmarSiToca(_oficina, m, EstadoMovimiento.noLlego)) return false;
     _guardarLibro();
     notifyListeners();
+    return true;
   }
 
   /// Quien recibe le pide otra captura a quien pagó: la cuota vuelve a pendiente.
-  void pedirOtraCaptura(Miembro m) {
-    _anotarEnCurso(_oficina, m, EstadoMovimiento.pideOtro);
+  bool pedirOtraCaptura(Miembro m) {
+    if (!_confirmarSiToca(_oficina, m, EstadoMovimiento.pideOtro)) return false;
     _guardarLibro();
     notifyListeners();
+    return true;
   }
 
   // ---------- Cambio de turno 8 <-> 9 ----------
@@ -6653,6 +6844,7 @@ class EstadoApp extends ChangeNotifier {
         cubrio: cubrio,
         cuando: x.cuando,
         pagada: x.devuelta,
+        enviada: x.devueltaEnviada,
       ));
     }
     return r;
@@ -6663,10 +6855,26 @@ class EstadoApp extends ChangeNotifier {
   /// ya está cubierta).
   Cubierta? cubrirCuota(San san, int entrega, Miembro deudor) {
     if (!puedeOrganizar(san) || deudor == san.organizadora) return null;
-    // Solo se cubre una cuota que de verdad está sin pagar (vencida y sin pago ni cubierta).
-    if (!deudasDe(san, deudor).any((DeudaDeCuota d) => d.entrega == entrega && d.cubierta == null)) {
-      return null;
+    // Solo se cubre una cuota que de verdad está sin pagar: vencida y sin pago, o la de la
+    // entrega en curso sin nada enviado ni confirmado.
+    final bool vencidaSinPagar =
+        deudasDe(san, deudor).any((DeudaDeCuota d) => d.entrega == entrega && d.cubierta == null);
+    bool enCursoSinPagar = false;
+    if (!vencidaSinPagar && entrega == _fechaActual(san)) {
+      final List<EntregaDelSan> es = entregasDe(san);
+      if (entrega >= 0 && entrega < es.length) {
+        final List<(Miembro, Miembro, int)> suyas = <(Miembro, Miembro, int)>[
+          for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, es[entrega], traspasosDe(san)))
+            if (t.$1 == deudor) t,
+        ];
+        enCursoSinPagar = suyas.isNotEmpty &&
+            suyas.every(((Miembro, Miembro, int) t) {
+              final EstadoMovimiento? e = pagoEn(san, entrega, deudor, t.$2)?.estado;
+              return e != EstadoMovimiento.confirmado && e != EstadoMovimiento.enviado;
+            });
+      }
     }
+    if (!vencidaSinPagar && !enCursoSinPagar) return null;
     final String clave = RegistroPago.claveDe(san.id, entrega, deudor.clave, RegistroPago.todos);
     if (_libro[clave]?.cubierta ?? false) return null;
     // Lo que hubiera de esa cuota (un «No me llegó») queda dentro de la cubierta.
@@ -6692,13 +6900,37 @@ class EstadoApp extends ChangeNotifier {
   }
 
   /// La persona le pagó a quien cubrió su cuota (lo confirma quien cubrió). Queda en el libro.
-  bool cubiertaPagada(String id) {
+  /// Solo lo confirma quien cubrió ([comoQuienCubrio] es para la demostración).
+  bool cubiertaPagada(String id, {bool comoQuienCubrio = false}) {
     final RegistroPago? x = _libro[id];
     if (x == null || !x.cubierta || x.devuelta) return false;
+    if (x.cubrio != Gente.yokasta.clave && !comoQuienCubrio) return false;
     _libro[id] = x.copia(devuelta: true, devueltaCuando: _soloDia(sinTerminar.hoy));
     _guardarLibro();
     notifyListeners();
     return true;
+  }
+
+  /// Quien debía avisa que ya le pagó a quien cubrió su cuota (falta que lo confirme). Solo lo
+  /// marca quien debe ([comoQuienPaga] es para la demostración).
+  bool marcarDevolucionEnviada(String id, {bool comoQuienPaga = false}) {
+    final RegistroPago? x = _libro[id];
+    if (x == null || !x.cubierta || x.devuelta || x.devueltaEnviada) return false;
+    if (x.de != Gente.yokasta.clave && !comoQuienPaga) return false;
+    _libro[id] = x.copia(devueltaEnviada: true);
+    _guardarLibro();
+    notifyListeners();
+    return true;
+  }
+
+  /// La cuota tuya que quien organiza cubrió en la entrega en curso de [san] y todavía no le
+  /// pagas, o nula.
+  Cubierta? cubiertaDeLaSesion(San san) {
+    final int k = _fechaActual(san);
+    for (final Cubierta c in cubiertasDe(san.id, san: san)) {
+      if (c.entrega == k && c.deudor == Gente.yokasta && !c.pagada) return c;
+    }
+    return null;
   }
 
   void _guardarSalidas() {

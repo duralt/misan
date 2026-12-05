@@ -196,7 +196,11 @@ class Cubierta {
     required this.cubrio,
     required this.cuando,
     this.pagada = false,
+    this.enviada = false,
   });
+
+  /// Quien debía dice que ya le pagó a quien cubrió; falta que lo confirme.
+  final bool enviada;
 
   final String id;
   final String sanId;
@@ -216,6 +220,7 @@ class Cubierta {
         cubrio: cubrio,
         cuando: cuando,
         pagada: pagada ?? this.pagada,
+        enviada: enviada,
       );
 }
 
@@ -393,10 +398,11 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
   }
   final int cuota = san.cuotaDe(m);
   final int faltan = entregas.length - cubiertasYa.length - cubiertas.length;
+  // Quien ya cobró no sale: no hay nada que devolverle (aunque quien llama no mire [puedeSalir]).
   return CuentaDeSalida(
     quien: m,
-    pagado: pagado,
-    cuotas: pagadas.length,
+    pagado: yaCobro ? 0 : pagado,
+    cuotas: yaCobro ? 0 : pagadas.length,
     yaCobro: yaCobro,
     faltan: faltan < 0 ? 0 : faltan,
     deuda: (faltan < 0 ? 0 : faltan) * cuota,

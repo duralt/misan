@@ -432,6 +432,23 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: <Widget>[
+                    // Lo guardado del libro no se leyó entero: se avisa una vez (se guardó copia).
+                    if (estado.avisoDelLibro)
+                      Grupo(
+                        margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        hijos: <Widget>[
+                          Fila(
+                            inicio: const Icon(Icons.info_outline_rounded),
+                            titulo: 'No pudimos leer algunos pagos guardados en este teléfono. '
+                                'Guardamos una copia por si hace falta.',
+                            fin: IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              tooltip: 'Cerrar aviso',
+                              onPressed: estado.cerrarAvisoDelLibro,
+                            ),
+                          ),
+                        ],
+                      ),
                     Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
                     if (organizar.isNotEmpty)
                       Grupo(

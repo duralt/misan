@@ -68,6 +68,7 @@ class RegistroPago {
     this.cubrio = '',
     this.devuelta = false,
     this.devueltaCuando,
+    this.devueltaEnviada = false,
     this.tramite = '',
     this.monto = 0,
     this.semilla = false,
@@ -101,6 +102,9 @@ class RegistroPago {
   final bool devuelta;
   final DateTime? devueltaCuando;
 
+  /// Quien debía dice que ya le pagó a quien cubrió (falta que lo confirme).
+  final bool devueltaEnviada;
+
   /// El id de la salida o la división de este pago (vacío en una cuota).
   final String tramite;
 
@@ -127,6 +131,7 @@ class RegistroPago {
     String? cubrio,
     bool? devuelta,
     DateTime? devueltaCuando,
+    bool? devueltaEnviada,
     int? monto,
     int? entrega,
   }) =>
@@ -145,6 +150,7 @@ class RegistroPago {
         cubrio: cubrio ?? this.cubrio,
         devuelta: devuelta ?? this.devuelta,
         devueltaCuando: devueltaCuando ?? this.devueltaCuando,
+        devueltaEnviada: devueltaEnviada ?? this.devueltaEnviada,
         tramite: tramite,
         monto: monto ?? this.monto,
       );
@@ -164,6 +170,7 @@ class RegistroPago {
         if (cubrio.isNotEmpty) 'cubrio': cubrio,
         if (devuelta) 'dev': true,
         if (devueltaCuando != null) 'devc': _diaIso(devueltaCuando!),
+        if (devueltaEnviada) 'deve': true,
         if (tramite.isNotEmpty) 't': tramite,
         if (monto != 0) 'm': monto,
       };
@@ -195,6 +202,7 @@ class RegistroPago {
       cubrio: texto('cubrio'),
       devuelta: j['dev'] == true,
       devueltaCuando: j['devc'] is String ? DateTime.tryParse(j['devc']! as String) : null,
+      devueltaEnviada: j['deve'] == true,
       tramite: texto('t'),
       monto: j['m'] is int ? j['m']! as int : 0,
     );
@@ -639,7 +647,12 @@ List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
   final List<Cubierta> cubiertas = estado.cubiertasDe(san.id, san: san);
   final List<DeudaDeCuota> r = <DeudaDeCuota>[];
   for (final EntregaDelSan e in entregas) {
-    if (e.indice > hasta) break;
+    // Lo vencido sin pagar es deuda; una cuota cubierta se le debe a quien la cubrió desde que
+    // la cubrió, aunque su fecha no haya llegado.
+    final bool vencida = e.indice <= hasta;
+    if (!vencida && !cubiertas.any((Cubierta x) => x.entrega == e.indice && x.deudor.clave == m.clave)) {
+      continue;
+    }
     final List<(Miembro, Miembro, int)> suyas = <(Miembro, Miembro, int)>[
       for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos))
         if (t.$1 == m) t,

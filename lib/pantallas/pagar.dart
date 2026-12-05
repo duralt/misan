@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../salidas.dart' show Cubierta;
 import '../widgets/boton_volver.dart';
 import 'barrio.dart';
 import '../tema.dart';
@@ -85,6 +86,34 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
       body: ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
+          // Si quien organiza cubrió tu cuota, ya no se le paga a quien cobra: se le paga a quien
+          // la cubrió.
+          final Cubierta? cubierta = estado.cubiertaDeLaSesion(sanPorId(familiar.id) ?? familiar);
+          if (cubierta != null) {
+            final String quien = cubierta.cubrio.corto;
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '$quien cubrió tu cuota del ${familiar.fechaCuota}. Págale a $quien.',
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: cubierta.enviada
+                          ? null
+                          : () => estado.marcarDevolucionEnviada(cubierta.id),
+                      child: Text(cubierta.enviada ? 'Falta que $quien confirme' : 'Ya le pagué a $quien'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (estado.pagoFamiliar != PagoFamiliar.pendiente) {
             return Center(
               child: Padding(

@@ -32,11 +32,12 @@ void main() {
   });
 
   test('de turnos: una cuota cubierta por quien organiza no cuenta como pagada por quien la debía', () {
-    // San de la cuadra, RD$1,000: Ramón P. pagó 4 de las 6 vencidas (cobró el 30 sep).
-    final San san = sanPorId('demo-deuda')!;
-    expect(estado.cubrirCuota(san, 4, Gente.ramon), isNotNull);
-    expect(cuentaDeSalida(san, Gente.ramon).pagado, 4000);
-    expect(cuentaDeSalida(san, Gente.ramon).cuotas, 4);
+    // San de la oficina, RD$2,000: Darío S. pagó 4 de las 5 vencidas; la del 30 nov la cubre
+    // quien organiza: se le devolverían 4 × 2,000 = RD$8,000.
+    final San ofi = sanPorId('oficina')!;
+    expect(estado.cubrirCuota(ofi, 4, Gente.dario), isNotNull);
+    expect(cuentaDeSalida(ofi, Gente.dario).cuotas, 4);
+    expect(cuentaDeSalida(ofi, Gente.dario).pagado, 8000);
   });
 
   test('por números: lo confirmado de la próxima fecha (27 dic) no cuenta todavía', () {
