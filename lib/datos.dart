@@ -5092,7 +5092,11 @@ class EstadoApp extends ChangeNotifier {
   List<CuotaHistorial> _historialNumeros(San san, Miembro m) {
     final List<DateTime> fechas = san.fechasCobro;
     final List<List<Cobro>> cobros = san.cobros;
-    final int prox = san.proximaFecha;
+    // En el san que se rifa la entrega en curso es la que sigue a las rifas ya hechas: es donde
+    // «Confirmar pagos» deja lo confirmado y lo que «no llegó».
+    final int prox = san.seRifa && fechas.isNotEmpty
+        ? rifasDe(san).length.clamp(0, fechas.length - 1)
+        : san.proximaFecha;
     final List<CuotaHistorial> filas = <CuotaHistorial>[];
     final DateTime hoyApp = sinTerminar.hoy;
     // Hasta la próxima fecha, y las que el reloj de la app ya pasó (esas no están confirmadas).

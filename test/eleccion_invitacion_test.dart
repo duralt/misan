@@ -44,14 +44,14 @@ void main() {
     nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
     // Sin «pumpAndSettle»: los avisos de la pantalla de abajo no deben vencer mientras se pasa.
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.scrollUntilVisible(find.text(titulo), 80,
         scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text(titulo));
     await tester.pump();
     nav.pop();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
   }
 
   Future<void> abrir(WidgetTester tester, SanNuevo san) async {

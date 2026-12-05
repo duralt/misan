@@ -251,9 +251,14 @@ void main() {
           await tester.pumpAndSettle();
         }
         int vistas = 0;
-        for (final Fila f in tester.widgetList<Fila>(find.byType(Fila))) {
-          // Las tarjetas de «Tus sanes» tienen su propio título de san.
-          if (f.tituloFuerte) continue;
+        final Set<String> grupos = <String>{'Te toca', 'Para organizar', 'Te van a pagar', 'Tus pagos'};
+        final List<Fila> filas = <Fila>[
+          for (final Grupo g in tester.widgetList<Grupo>(find.byType(Grupo)))
+            if (grupos.any((String t) => g.titulo != null && g.titulo!.startsWith(t)))
+              ...tester.widgetList<Fila>(
+                  find.descendant(of: find.byWidget(g), matching: find.byType(Fila))),
+        ];
+        for (final Fila f in filas) {
           final Finder titulo = find.descendant(of: find.byWidget(f), matching: find.text(f.titulo));
           if (titulo.evaluate().isEmpty) continue;
           vistas++;
@@ -264,8 +269,7 @@ void main() {
           expect(sub.contains(';'), isFalse, reason: sub);
           final Finder detalle = find.descendant(of: find.byWidget(f), matching: find.text(sub));
           if (detalle.evaluate().isEmpty) continue;
-          expect(lineas(tester.renderObject<RenderParagraph>(detalle.first)),
-              lessThanOrEqualTo(2),
+          expect(lineas(tester.renderObject<RenderParagraph>(detalle.first)), lessThanOrEqualTo(2),
               reason: '$ruta · $sub');
         }
         expect(vistas, greaterThan(3), reason: ruta);

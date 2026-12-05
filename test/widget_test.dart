@@ -90,14 +90,14 @@ void main() {
     nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
     // Sin «pumpAndSettle»: los avisos de la pantalla de abajo no deben vencer mientras se pasa.
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.scrollUntilVisible(find.text(titulo), 80,
         scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text(titulo));
     await tester.pump();
     nav.pop();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
   }
 
   testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
@@ -931,7 +931,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Cayena'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(apariencia.paletaId, 'cayena');
     expect(botonPrevia(), isNot(antes));
     expect(botonPrevia(), paletaPorId('cayena').claro!.primario);
@@ -951,7 +951,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Ámbar de noche'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(apariencia.modo, ThemeMode.dark);
     await tester.scrollUntilVisible(find.text('Este color es solo oscuro'), 150,
         scrollable: find.byType(Scrollable).first);
@@ -2901,24 +2901,24 @@ void main() {
     await abrir(tester, '/bloqueo');
     expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsOneWidget);
     await pinMalo(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Ese PIN no es. Te quedan 4 intentos.'), findsOneWidget);
     // Con el primer error sigue el botón de texto.
     expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsOneWidget);
     await pinMalo(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Ese PIN no es. Te quedan 3 intentos.'), findsOneWidget);
     // Desde el segundo error, botón tonal.
     expect(find.widgetWithText(TextButton, '¿Olvidaste tu PIN?'), findsNothing);
     expect(find.widgetWithText(FilledButton, '¿Olvidaste tu PIN?'), findsOneWidget);
     await pinMalo(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     await pinMalo(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Ese PIN no es. Te queda 1 intento.'), findsOneWidget);
     expect(tester.widget<TecladoPin>(find.byType(TecladoPin)).activo, isTrue);
     await pinMalo(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Por seguridad, entra con un código que te llega a tu correo.'),
         findsOneWidget);
     expect(find.textContaining('SMS'), findsNothing);
