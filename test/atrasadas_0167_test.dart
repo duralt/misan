@@ -4,6 +4,7 @@ import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/libro.dart';
 import 'package:misan/pantallas/validar.dart';
+import 'package:misan/salidas.dart';
 import 'package:misan/tema.dart';
 
 /// 0.16.7: pagar y confirmar una cuota atrasada desde las pantallas. Cifras a mano.
