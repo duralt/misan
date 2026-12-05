@@ -267,11 +267,11 @@ void main() {
         await abrir(tester, ruta);
         expect(tester.takeException(), isNull, reason: nombre);
         if (boton != null) {
-          final Finder b = find.text(boton).first;
-          if (b.evaluate().isEmpty) {
+          if (find.text(boton).evaluate().isEmpty) {
             await tester.scrollUntilVisible(find.text(boton), 300,
                 scrollable: find.byType(Scrollable).first);
           }
+          final Finder b = find.text(boton).first;
           await tester.ensureVisible(b);
           await tester.pump();
           final Rect r = tester.getRect(b);
