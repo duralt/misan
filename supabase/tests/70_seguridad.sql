@@ -79,9 +79,9 @@ select throws_ok($$ select * from public.consultas_telefono $$, '42501', null, '
 select set_config('t.s', public.crear_san('{"nombre":"Tel","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":4,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.inv', public.invitar(current_setting('t.s')::uuid, 'Sin formato', '809-555-0098', 1)::text, true);
 reset role;
-insert into auth.users (id, instance_id, aud, role, email, phone, raw_user_meta_data)
+insert into auth.users (id, instance_id, aud, role, email, phone, phone_confirmed_at, raw_user_meta_data)
 values ('a0000000-0000-4000-8000-000000000098', '00000000-0000-0000-0000-000000000000',
-        'authenticated', 'authenticated', 'sinformato@misan.test', '8095550098', '{"nombre":"Sin"}');
+        'authenticated', 'authenticated', 'sinformato@misan.test', '8095550098', now(), '{"nombre":"Sin"}');
 select is((select telefono from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000098'),
   '+18095550098', 'El teléfono de la cuenta se guarda normalizado');
 select is((select persona_id from public.miembros where id = current_setting('t.inv')::uuid),

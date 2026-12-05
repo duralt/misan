@@ -26,6 +26,7 @@ insert into auth.users (id, instance_id, aud, role, email, phone, raw_user_meta_
 values ('a0000000-0000-4000-8000-000000000077', '00000000-0000-0000-0000-000000000000',
         'authenticated', 'authenticated', 'nueva@misan.test', '18095550077',
         '{"nombre":"Nueva","apellido":"Persona"}');
+update auth.users set phone_confirmed_at = now() where id = 'a0000000-0000-4000-8000-000000000077';
 select is((select nombre from public.personas where id = 'a0000000-0000-4000-8000-000000000077'), 'Nueva',
   'Al registrarse nace la persona con su nombre');
 select is((select telefono from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000077'),

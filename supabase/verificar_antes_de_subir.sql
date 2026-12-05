@@ -1,0 +1,17 @@
+-- Corre esto en la base REAL antes de subir las migraciones 20261205180000 y 20261205200000.
+-- Cada fila debe dar 0; si no, esas filas harían fallar la restricción nueva.
+select 'miembros con cantidad que no es ½ ni entera' as revisar, count(*) as filas
+  from public.miembros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
+union all
+select 'cobros con cantidad que no es ½ ni entera', count(*)
+  from public.cobros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
+union all
+select 'plantilla_miembros con cantidad que no es ½ ni entera', count(*)
+  from public.plantilla_miembros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
+union all
+select 'respuestas_renovacion con cantidad que no es ½ ni entera', count(*)
+  from public.respuestas_renovacion
+ where numeros is not null and not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
+union all
+select 'miembros con cobros en más de una fecha', count(*)
+  from (select miembro_id from public.cobros group by miembro_id having count(*) > 1) x;

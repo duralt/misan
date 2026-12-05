@@ -84,3 +84,13 @@ Los secretos nunca van en el repositorio. El seed no se sube.
 - Ganancia de quien organiza: `sanes.ganancia_pct` (0 a 10, apagada por defecto), `crear_san` la acepta (`ganancia_pct`), `cambiar_ganancia` solo antes de que entre alguien, `enviar_ganancia(fecha)` crea un pago tipo `ganancia` que confirma quien organiza con `revisar_pago` (quien cobra a través de quien organiza no lo crea). `estado_cuotas` suma `bruto`, `cuota_propia`, `ganancia` y `neto`; `ver_invitacion` devuelve `ganancia_pct` y `ganancia_por_numero`.
 - Dividir mi número: `pedir_division`, `responder_division_persona`, `responder_division` (quien organiza), `cancelar_division`. Con el san sin empezar, al aceptar las dos partes entra la persona nueva con su parte y su cobro en la misma fecha; con el san andando queda `pendiente_cuadre` y no se toca nada.
 - Sorteo comprobable: `sorteos` guarda clave, semilla, fecha, `entrada` (quiénes y con cuántos números) y `fuera` (quienes pidieron turno); no se edita ni se borra con el san andando. `ver_sorteo(san)` lo lee cualquier miembro, con los `movimientos` hechos a mano después.
+
+## Arreglos de la revisión (migración `20261205200000_reglas_dic5_arreglos.sql`)
+
+- **Teléfono validado:** `personas_privado.telefono_validado_en` (nulo = sin validar). Solo un teléfono validado enlaza invitaciones y divisiones, sale en `buscar_por_telefono` y cuenta en `ver_invitacion`/RLS. Queda validado si la cuenta lo confirmó (`auth.users.phone_confirmed_at`) o si el servidor llama `validar_telefono(persona, teléfono)` (solo `service_role`). Un teléfono validado no puede estar en dos personas; uno sin validar no estorba.
+- **Sorteo sin semilla escogida:** `pedir_semilla(san, lista)` da la semilla (la misma para la misma lista, otra y un intento más para una lista distinta). `armar_san` solo acepta la última semilla dada y la misma lista; si no: «La lista cambió: pide el sorteo otra vez.» `ver_sorteo` devuelve los intentos, las rifas y los movimientos (también por `cambiar_fecha` y por dividir).
+- **Rifas:** un san que se rifa no admite medios ni dividir un número (la app debe ocultarlo).
+- **Ganancia:** un solo pago de ganancia por fecha y persona; `lo_que_te_llega(fecha, miembro)` da bruto, cuota propia, ganancia y neto.
+- **Dividir:** la parte de la persona nueva respeta el tope; una división `pendiente_cuadre` la puede cancelar quien la pidió o rechazar quien organiza.
+- **Borradores:** se guardan sin validar las cantidades ni las fechas; la validación real es al armar. `leer_borrador` no las revisa.
+- **Antes de subir a producción:** corre `verificar_antes_de_subir.sql` en la base real; si alguna fila no da 0, las migraciones de DB4 fallarían.

@@ -154,9 +154,9 @@ select throws_ok($$ select public.enviar_ganancia('d1000000-0000-4000-8000-00000
 -- D4 · dividir mi número (san con medios: Marisol 1 · Eddy 1 · Darío 4 · Junior 3 · Ana 2 · Sin cuenta 1)
 -- =====================================================================
 reset role;
-insert into auth.users (id, instance_id, aud, role, email, phone, raw_user_meta_data)
+insert into auth.users (id, instance_id, aud, role, email, phone, phone_confirmed_at, raw_user_meta_data)
 select ('a0000000-0000-4000-8000-00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-       'nuevo' || n || '@misan.test', '1809555' || n, jsonb_build_object('nombre', 'Nuevo' || n, 'apellido', 'Prueba')
+       'nuevo' || n || '@misan.test', '1809555' || n, now(), jsonb_build_object('nombre', 'Nuevo' || n, 'apellido', 'Prueba')
 from (values ('0071'), ('0072'), ('0073'), ('0074')) v(n);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.s', public.crear_san('{"nombre":"Dividir","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":12,"numeros_por_fecha":6,"tope_por_persona":5,"medios":true,"orden":"a_mano","primer_pago":"2027-03-01","mis_numeros":1}'::jsonb)::text, true);
@@ -344,12 +344,14 @@ select throws_ok($$ delete from public.sorteos where san_id = current_setting('t
 
 -- armar_san con semilla guarda entrada y fuera
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select set_config('t.g2', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},
+      {"nombre":"B Prueba","telefono":"809-555-0403","numeros":2,"cobros":[{"n":2,"numeros":2}]}]', true);
+select set_config('t.sem', public.pedir_semilla(current_setting('t.d2')::uuid, current_setting('t.g2')::jsonb), true);
 select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
-    '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},
-      {"nombre":"B Prueba","telefono":"809-555-0403","numeros":2,"cobros":[{"n":2,"numeros":2}]}]'::jsonb, 'semilla-prueba');
+    current_setting('t.g2')::jsonb, current_setting('t.sem'));
 select is(jsonb_array_length(public.ver_sorteo(current_setting('t.d2')::uuid) -> 'entrada'), 1, 'armar_san guarda quién entró al sorteo (1)');
 select is(jsonb_array_length(public.ver_sorteo(current_setting('t.d2')::uuid) -> 'fuera'), 1, 'Y quién quedó fuera por turno pedido (1)');
-select is(public.ver_sorteo(current_setting('t.d2')::uuid) ->> 'semilla', 'semilla-prueba', 'Con su semilla');
+select is(public.ver_sorteo(current_setting('t.d2')::uuid) ->> 'semilla', current_setting('t.sem'), 'Con su semilla');
 
 select * from finish();
 rollback;
