@@ -37,9 +37,23 @@ jobs:
           done
       - name: Enlazar con el proyecto
         run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
-      - name: Ver lo pendiente
-        if: ${{ inputs.solo_ver }}
-        run: supabase db push --remote --dry-run
+      # Los runners de GitHub no tienen IPv6 y la conexión directa a la base es solo IPv6:
+      # se entra por el pooler de Supabase (IPv4, modo sesión, puerto 5432).
+      - name: Conectar por el pooler (IPv4) y ver lo pendiente
+        run: |
+          ENC=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))')
+          echo "::add-mask::$ENC"
+          for h in aws-0-us-east-1 aws-1-us-east-1; do
+            URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENC}@${h}.pooler.supabase.com:5432/postgres"
+            echo "::add-mask::$URL"
+            echo "Probando $h…"
+            if supabase db push --db-url "$URL" --dry-run; then
+              echo "DB_URL=$URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::error::No se pudo conectar a la base por el pooler de Supabase"
+          exit 1
       - name: Aplicar migraciones
         if: ${{ !inputs.solo_ver }}
-        run: supabase db push --remote --yes
+        run: supabase db push --db-url "$DB_URL" --yes
