@@ -343,10 +343,18 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
   final List<EntregaDelSan> entregas = entregasDe(san);
   final List<Movimiento> libro = movimientosDe(san);
   final int hasta = entregaVencida(entregas, sinTerminar.hoy);
+  // Lo que de verdad pagó: sus cuotas confirmadas en el libro hasta hoy (la suya del día que ya
+  // cobró se descontó de lo que cobró). Su propia cuota de una fecha que todavía no cobra no es un
+  // pago, y la que cubrió quien organiza tampoco es suya (la puso quien organiza). Es lo que se le
+  // devuelve al salir, ni un peso más.
   final Set<int> pagadas = <int>{};
+  // Todas las cuotas que ya tiene cubiertas (también la suya del día que cobra), para lo que falta.
+  final Set<int> cubiertasYa = <int>{};
   int pagado = 0;
   for (final Movimiento x in libro) {
     if (x.tipo != TipoMovimiento.cuota || x.de != m || !x.confirmado) continue;
+    cubiertasYa.add(x.fecha);
+    if (x.fecha > hasta) continue;
     pagadas.add(x.fecha);
     pagado += x.monto;
   }
@@ -384,7 +392,7 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
     desde++;
   }
   final int cuota = san.cuotaDe(m);
-  final int faltan = entregas.length - pagadas.length - cubiertas.length;
+  final int faltan = entregas.length - cubiertasYa.length - cubiertas.length;
   return CuentaDeSalida(
     quien: m,
     pagado: pagado,
