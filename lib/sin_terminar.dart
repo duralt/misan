@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'almacen/almacen_base.dart';
 import 'datos.dart';
 import 'excel.dart';
+import 'pantallas/invitar.dart' show contactosMuestra;
 
 /// La clave del almacén donde vive la lista de sanes sin terminar (un solo JSON con versión).
 const String claveSinTerminar = 'misan.sin_terminar';
@@ -15,6 +16,8 @@ const int diasDeVidaSinTerminar = 30;
 
 String _dia(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+Map<String, Object?> _m(Object? o) => Map<String, Object?>.from(o! as Map<Object?, Object?>);
 
 DateTime _leerDia(String s) {
   final List<int> p = s.split('-').map(int.parse).toList();
@@ -67,16 +70,15 @@ Armado armadoDeJson(Map<String, Object?> j) => Armado(
       fechas: <DateTime>[for (final Object? f in j['fechas']! as List<Object?>) _leerDia(f! as String)],
       personas: <PersonaArmada>[
         for (final Object? p in j['personas']! as List<Object?>)
-          PersonaArmada((p! as Map<String, Object?>)['id']! as String,
-              miembroDeJson(p as Map<String, Object?>)),
+          PersonaArmada(_m(p)['id']! as String, miembroDeJson(_m(p))),
       ],
       puestos: <Puesto>[
         for (final Object? p in j['puestos']! as List<Object?>)
           Puesto(
-            (p! as Map<String, Object?>)['p']! as String,
-            p['n']! as int,
-            p['f'] as int?,
-            (p['pe'] as bool?) ?? false,
+            _m(p)['p']! as String,
+            _m(p)['n']! as int,
+            _m(p)['f'] as int?,
+            (_m(p)['pe'] as bool?) ?? false,
           ),
       ],
       cupo: j['cupo']! as int,
@@ -124,9 +126,9 @@ SanNuevo sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
         extras: <PagoExtra>[
           for (final Object? e in j['extras']! as List<Object?>)
             PagoExtra(
-              mes: (e! as Map<String, Object?>)['mes']! as int,
-              dia: e['dia']! as int,
-              nombre: e['nombre']! as String,
+              mes: _m(e)['mes']! as int,
+              dia: _m(e)['dia']! as int,
+              nombre: _m(e)['nombre']! as String,
             ),
         ],
       ),
@@ -442,9 +444,9 @@ class GestorSinTerminar extends ChangeNotifier {
     final List<(String, DateTime, String)> avisos = <(String, DateTime, String)>[
       for (final Object? a in raiz['avisos']! as List<Object?>)
         (
-          (a! as Map<String, Object?>)['texto']! as String,
-          _leerDia(a['dia']! as String),
-          a['id']! as String,
+          _m(a)['texto']! as String,
+          _leerDia(_m(a)['dia']! as String),
+          _m(a)['id']! as String,
         ),
     ];
     final int desfase = raiz['desfase']! as int;
