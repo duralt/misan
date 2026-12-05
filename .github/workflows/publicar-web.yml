@@ -92,7 +92,7 @@ jobs:
           # Si la beta falla, la maqueta se publica igual: se compila en otra carpeta y solo se copia si salió bien.
           set -o pipefail
           beta() {
-            flutter build web --release --base-href /misan/beta/ --no-web-resources-cdn --output build/beta \
+            flutter build web --release --base-href /misan/beta/ --no-web-resources-cdn --output "$PWD/build/beta" \
               --dart-define=MISAN_URL="$MISAN_URL" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/anon")" 2>&1 | tee build_beta.log || return 1
             test -f build/beta/canvaskit/canvaskit.wasm || return 1
             bash .github/scripts/fijar_cache.sh build/beta || return 1
