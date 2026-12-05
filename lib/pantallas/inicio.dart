@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../salidas.dart' show EstadoSalida, SalidaDeSan;
 import '../sin_terminar.dart';
 import 'sanes.dart' show seguirSinTerminar;
 import '../tema.dart';
@@ -291,6 +292,23 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           subtitulo: '${d.contexto.sanNombre} · ${d.quienes}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/division', arguments: d.id),
+        ),
+      ));
+    }
+    // Las salidas: lo que pidió quien quiere salir, y el pago de quien organiza cuando toma el número.
+    for (final SalidaDeSan s in estado.salidas) {
+      final San? san = sanPorId(s.sanId);
+      if (san == null || !puedeOrganizar(san)) continue;
+      final bool porPagar = s.estado == EstadoSalida.aceptada && s.tomador == Gente.yokasta;
+      if (s.estado != EstadoSalida.pedida && !porPagar) continue;
+      tareas.add((
+        null,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.persona),
+          titulo: porPagar ? 'Pagar el número de ${s.quien.corto}' : 'Pedido de salida',
+          subtitulo: '${s.sanNombre} · ${s.quien.corto}',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: s.id),
         ),
       ));
     }

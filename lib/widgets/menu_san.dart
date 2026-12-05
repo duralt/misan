@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../libro.dart';
+import '../sin_terminar.dart' show sinTerminar;
+import '../pantallas/salida.dart' show hojaPedirSalir;
 import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
 import '../tema.dart';
@@ -12,6 +15,9 @@ import 'plus.dart';
 /// Los sanes que tienen estado de cuenta de muestra.
 bool _tieneEstado(San san) =>
     san.id == 'oficina' || san.id == 'familiar' || san.id == 'contabilidad' || san.id == 'barrio';
+
+/// El san ya anda: llegó la fecha de su primera entrega.
+bool _yaAnda(San san) => entregaVencida(entregasDe(san), sinTerminar.hoy) >= 0;
 
 /// Hoja «Guardar como plantilla»: el resumen y el botón «Guardar plantilla».
 void hojaGuardarPlantilla(BuildContext context, San san) {
@@ -90,6 +96,9 @@ class MenuSan extends StatelessWidget {
               duracion: const Duration(milliseconds: 1200),
             );
             break;
+          case 'salir':
+            hojaPedirSalir(context, san);
+            break;
           case 'cuadre':
             Navigator.of(context).pushNamed('/cuadre', arguments: san.id);
             break;
@@ -118,6 +127,11 @@ class MenuSan extends StatelessWidget {
           value: 'cuadre',
           child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
         ),
+        if (!admin && _yaAnda(san))
+          const PopupMenuItem<String>(
+            value: 'salir',
+            child: Text('Pedir salir del san'),
+          ),
         if (ofreceDividir(contextoDeSan(san)))
           PopupMenuItem<String>(
             value: 'dividir',

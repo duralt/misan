@@ -10,6 +10,7 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'dividir.dart';
+import 'salida.dart' show BandaSalida;
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
@@ -71,6 +72,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
+          BandaSalida(san: san),
           SelectorSecciones(
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
             actual: _vista,

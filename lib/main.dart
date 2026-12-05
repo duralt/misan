@@ -36,6 +36,7 @@ import 'pantallas/recordatorios.dart';
 import 'pantallas/registro.dart';
 import 'pantallas/san.dart';
 import 'pantallas/cuadre.dart';
+import 'pantallas/salida.dart';
 import 'pantallas/solo_organiza.dart';
 import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
@@ -146,6 +147,7 @@ class MisanApp extends StatelessWidget {
     '/san/primas',
     '/orden',
     '/cuadre',
+    '/salida',
   ];
 
   /// Pantallas que siempre se ven en la marca (Flamboyán claro).
@@ -324,6 +326,12 @@ class MisanApp extends StatelessWidget {
         {
           final Object? args = settings.arguments;
           pantalla = PantallaDivisionInvitada(id: args is String ? args : '');
+        }
+        break;
+      case '/salida':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaSalida(id: args is String ? args : '');
         }
         break;
       case '/cuadre':

@@ -251,13 +251,14 @@ void main() {
       expect(estado.mitadesCedidas('contabilidad'), 0);
     });
 
-    test('con el san ya andando, aceptar solo deja la solicitud pendiente', () {
+    test('con el san ya andando, aceptar deja la solicitud esperando el pago', () {
       final DivisionDeNumero d = crear(contexto(empezo: true));
       estado.respondeLaOtra(d.id, acepta: true);
-      expect(estado.simulaQuienOrganiza(d.id, acepta: true), isFalse);
+      expect(estado.simulaQuienOrganiza(d.id, acepta: true), isTrue);
       final DivisionDeNumero despues = estado.divisionPorId(d.id)!;
       expect(despues.abierta, isTrue);
-      expect(despues.orgAcepto, isFalse);
+      expect(despues.orgAcepto, isTrue);
+      expect(despues.fase, EstadoDivision.esperaPago);
       expect(estado.mitadesCedidas('contabilidad'), 0);
     });
   });
@@ -451,12 +452,12 @@ void main() {
       expect(find.text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.'),
           findsOneWidget);
       expect(find.text('No aceptar'), findsOneWidget);
-      // El san ya anda: «Aceptar» avisa y la solicitud sigue pendiente.
+      // El san ya anda: «Aceptar» deja la solicitud esperando que Nena R. pague.
       await tester.tap(find.text('Aceptar'));
       await tester.pump();
-      expect(find.text('Esto llega con el cuadre del san.'), findsOneWidget);
+      expect(find.text('Aceptaste. Falta que Nena R. le pague a Franklin T.'), findsOneWidget);
       expect(estado.divisionPorId(d.id)!.abierta, isTrue);
-      expect(estado.divisionPorId(d.id)!.orgAcepto, isFalse);
+      expect(estado.divisionPorId(d.id)!.orgAcepto, isTrue);
       await cerrar(tester);
 
       soloParticipa();

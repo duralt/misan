@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../salidas.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/boton_demo.dart';
@@ -75,6 +76,53 @@ class PantallaDemostracion extends StatelessWidget {
                     titulo: 'Pedir dividir con el san ya andando',
                     subtitulo: 'Crea una solicitud en un san que ya empezó y abre su estado.',
                     alTocar: () => _verInvitacion(context, conElSanAndando: true),
+                  ),
+                  Fila(
+                    titulo: 'Rafael R. pide salir',
+                    subtitulo: 'Deja un pedido de salida en un san tuyo que ya anda y lo abre.',
+                    alTocar: () {
+                      final SalidaDeSan? s = estado.sembrarSalidaPorOrganizar();
+                      if (s == null) {
+                        avisar(context, 'No hay un san tuyo, ya andando, donde se pueda mostrar esto.');
+                        return;
+                      }
+                      Navigator.of(context).pushNamed('/salida', arguments: s.id);
+                    },
+                  ),
+                  Fila(
+                    titulo: 'Hacer que la persona nueva acepte y pague',
+                    subtitulo: 'Pasa la salida o la división en curso a «pagó, falta que lo confirmen».',
+                    alTocar: () {
+                      bool hecho = false;
+                      for (final SalidaDeSan s in estado.salidasEnCurso) {
+                        if (estado.salidaPagada(s.id)) hecho = true;
+                      }
+                      for (final DivisionDeNumero d in estado.divisiones) {
+                        if (estado.divisionPagada(d.id)) hecho = true;
+                      }
+                      avisar(context, hecho ? 'La persona nueva ya pagó.' : 'No hay nada esperando un pago.');
+                    },
+                  ),
+                  Fila(
+                    titulo: 'Hacer que quien sale confirme',
+                    subtitulo: 'Quien sale (o divide) confirma que le llegó el pago.',
+                    alTocar: () {
+                      bool hecho = false;
+                      for (final SalidaDeSan s in estado.salidas) {
+                        if (estado.confirmarSalida(s.id, comoQuienSale: true)) hecho = true;
+                      }
+                      for (final DivisionDeNumero d in estado.divisiones) {
+                        if (estado.confirmarPagoDivision(d.id, llego: true, comoQuienDivide: true)) {
+                          hecho = true;
+                        }
+                      }
+                      avisar(context, hecho ? 'Quien sale confirmó el pago.' : 'No hay ningún pago por confirmar.');
+                    },
+                  ),
+                  Fila(
+                    titulo: 'Ver el cuadre de alguien que ya cobró y debe cuotas',
+                    subtitulo: 'Abre un san de ejemplo donde Ramón P. ya cobró y le faltan dos cuotas.',
+                    alTocar: () => Navigator.of(context).pushNamed('/cuadre', arguments: 'demo-deuda'),
                   ),
                   Fila(
                     titulo: 'Quitar Plus',

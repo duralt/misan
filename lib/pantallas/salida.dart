@@ -1,0 +1,390 @@
+import 'package:flutter/material.dart';
+
+import '../archivos/archivos.dart';
+import '../datos.dart';
+import '../excel.dart' show miembroImportado;
+import '../libro.dart';
+import '../paises.dart';
+import '../salidas.dart';
+import '../tema.dart';
+import '../widgets/boton_volver.dart';
+import '../widgets/campo_celular.dart';
+import '../widgets/grupo.dart';
+import 'solo_organiza.dart';
+
+/// El enlace que lleva a quien toma el número al san.
+String _enlaceDe(San san) => 'misan.do/u/${san.clave ?? san.id}';
+
+/// La hoja «Pedir salir del san» de quien participa: el caso de esa persona, ya calculado.
+void hojaPedirSalir(BuildContext context, San san) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaPedirSalir(san: san),
+  );
+}
+
+class _HojaPedirSalir extends StatelessWidget {
+  const _HojaPedirSalir({required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final CuentaDeSalida c = cuentaDeSalida(san, Gente.yokasta);
+    final SalidaDeSan? abierta = estado.salidaAbiertaDe(san.id, Gente.yokasta);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text('Pedir salir del san', style: t.textTheme.titleLarge)),
+            const SizedBox(height: 8),
+            Text('Quien organiza decide. Te decimos cómo quedan las cuentas.',
+                style: t.textTheme.bodyLarge),
+            const SizedBox(height: 12),
+            Text(abierta != null ? abierta.textoEstado : c.textoDelCaso, style: t.textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            if (abierta == null && c.puedeSalir)
+              FilledButton(
+                onPressed: () {
+                  estado.pedirSalir(san, Gente.yokasta);
+                  Navigator.of(context).pop();
+                  avisar(context, 'Pediste salir. Falta quien organiza.');
+                },
+                child: const Text('Pedir salir'),
+              )
+            else
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Entendido'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lo que se ve arriba de un san sobre las salidas: a quien pidió salir, cómo va; a quien
+/// organiza, los pedidos de salida de ese san.
+class BandaSalida extends StatelessWidget {
+  const BandaSalida({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final ThemeData t = Theme.of(context);
+        final bool admin = puedeOrganizar(san);
+        final List<Widget> filas = <Widget>[];
+        for (final SalidaDeSan s in estado.salidas) {
+          if (s.sanId != san.id || !s.abierta) continue;
+          if (admin) {
+            filas.add(Fila(
+              titulo: 'Pedido de salida',
+              subtitulo: '${s.sanNombre} · ${s.quien.corto}',
+              flecha: true,
+              alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: s.id),
+            ));
+          } else if (s.quien == Gente.yokasta) {
+            filas.add(Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Semantics(liveRegion: true, child: Text(s.textoEstado, style: t.textTheme.bodyLarge)),
+                  Wrap(
+                    children: <Widget>[
+                      if (s.estado == EstadoSalida.pagoEnviado) ...<Widget>[
+                        TextButton(
+                          onPressed: () => estado.confirmarSalida(s.id),
+                          child: const Text('Me llegó'),
+                        ),
+                        TextButton(
+                          onPressed: () => estado.noLlegoSalida(s.id),
+                          child: const Text('No me llegó'),
+                        ),
+                      ] else
+                        TextButton(
+                          onPressed: () => estado.cancelarSalida(s.id),
+                          child: const Text('Cancelar'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ));
+          }
+        }
+        if (filas.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: filas);
+      },
+    );
+  }
+}
+
+/// «Sacar del san», en la ficha de un miembro: solo quien organiza.
+class BotonSacarDelSan extends StatelessWidget {
+  const BotonSacarDelSan({super.key, required this.san, required this.miembro});
+
+  final San san;
+  final Miembro miembro;
+
+  void _sacar(BuildContext context) {
+    final SalidaDeSan? abierta = estado.salidaAbiertaDe(san.id, miembro);
+    if (abierta != null) {
+      Navigator.of(context).pushNamed('/salida', arguments: abierta.id);
+      return;
+    }
+    final CuentaDeSalida c = cuentaDeSalida(san, miembro);
+    if (!c.puedeSalir) {
+      showDialog<void>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: const Text('Sacar del san'),
+          content: Text(c.yaCobro
+              ? c.textoParaQuienOrganiza
+              : '${miembro.corto} tiene cuotas atrasadas (${rd(c.deudaAtrasada)}). '
+                  'No se puede sacar hasta que las pague o las cubras.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Entendido')),
+          ],
+        ),
+      );
+      return;
+    }
+    final SalidaDeSan? s = estado.pedirSalir(san, miembro, inicia: Gente.yokasta);
+    if (s != null) Navigator.of(context).pushNamed('/salida', arguments: s.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!puedeOrganizar(san) || miembro == san.organizadora || san.numerosDe(miembro) <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton(
+          onPressed: () => _sacar(context),
+          child: const Text('Sacar del san'),
+        ),
+      ),
+    );
+  }
+}
+
+/// El pedido de salida, para quien organiza: las cuentas y los caminos.
+class PantallaSalida extends StatelessWidget {
+  const PantallaSalida({super.key, required this.id});
+
+  final String id;
+
+  void _otraPersona(BuildContext context, SalidaDeSan s, San san) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => _HojaOtraPersona(salida: s, san: san),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SalidaDeSan? inicial = estado.salidaPorId(id);
+    final San? sanInicial = inicial == null ? null : sanPorId(inicial.sanId);
+    if (inicial == null || sanInicial == null) return const PantallaSanNoExiste();
+    if (!puedeOrganizar(sanInicial)) return const PantallaSoloOrganiza();
+    final ThemeData t = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pedido de salida'), leading: BotonVolver('/inicio')),
+      body: ListenableBuilder(
+        listenable: estado,
+        builder: (BuildContext context, Widget? _) {
+          final SalidaDeSan s = estado.salidaPorId(id)!;
+          final San san = sanPorId(s.sanId) ?? sanInicial;
+          final CuentaDeSalida c = cuentaDeSalida(san, s.quien);
+          final List<Widget> cuerpo = <Widget>[];
+          switch (s.estado) {
+            case EstadoSalida.pedida:
+              cuerpo.addAll(<Widget>[
+                Text(c.textoParaQuienOrganiza, style: t.textTheme.bodyLarge),
+                const SizedBox(height: 16),
+                if (c.puedeSalir) ...<Widget>[
+                  FilledButton(
+                    onPressed: () => _otraPersona(context, s, san),
+                    child: const Text('Lo toma otra persona'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => estado.aceptarSalida(s.id, tomador: Gente.yokasta),
+                    child: const Text('Lo tomo yo'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                TextButton(
+                  onPressed: () {
+                    if (s.inicia == s.quien) {
+                      estado.rechazarSalida(s.id);
+                    } else {
+                      estado.cancelarSalida(s.id);
+                    }
+                  },
+                  child: Text(s.inicia == s.quien ? 'No aceptar' : 'Cancelar'),
+                ),
+              ]);
+            case EstadoSalida.aceptada:
+              final bool pagoYo = s.tomador == Gente.yokasta;
+              cuerpo.addAll(<Widget>[
+                Text(
+                  '${s.tomador!.corto} toma el número de ${s.quien.corto} y le paga ${rd(s.monto)} '
+                  'por lo que ya puso (${s.cuotas == 1 ? '1 cuota' : '${s.cuotas} cuotas'}).',
+                  style: t.textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 8),
+                Text('Hasta que ${s.quien.corto} confirme que le llegó, sigue en el san.',
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 16),
+                if (pagoYo)
+                  FilledButton(
+                    onPressed: () => estado.salidaPagada(s.id),
+                    child: Text('Ya pagué ${rd(s.monto)}'),
+                  )
+                else
+                  Text('Esperando que ${s.tomador!.corto} pague.', style: t.textTheme.bodyLarge),
+                if (!pagoYo && s.tomador!.telefono.isNotEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => abrirEnlace(urlWhatsApp(s.tomador!.telefono,
+                          texto: invitacionDeSalida(san, s, _enlaceDe(san)))),
+                      child: const Text('Enviar invitación'),
+                    ),
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: () => estado.cancelarSalida(s.id),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+              ]);
+            case EstadoSalida.pagoEnviado:
+              cuerpo.addAll(<Widget>[
+                Text(
+                  '${s.tomador!.corto} dice que pagó ${rd(s.monto)}. '
+                  'Falta que ${s.quien.corto} confirme que le llegó.',
+                  style: t.textTheme.bodyLarge,
+                ),
+              ]);
+            case EstadoSalida.completada:
+              cuerpo.addAll(<Widget>[
+                Text(s.notaDeSalida, style: t.textTheme.bodyLarge),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).pushNamed('/cuadre', arguments: san.id),
+                  child: const Text('Ver el cuadre'),
+                ),
+              ]);
+            case EstadoSalida.rechazada:
+              cuerpo.add(Text('No aceptaste la salida de ${s.quien.corto}.', style: t.textTheme.bodyLarge));
+            case EstadoSalida.cancelada:
+              cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: <Widget>[
+              Semantics(header: true, child: Text('Pedido de salida', style: t.textTheme.titleLarge)),
+              const SizedBox(height: 4),
+              Text('${s.sanNombre} · ${s.quien.corto}',
+                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              ...cuerpo,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HojaOtraPersona extends StatefulWidget {
+  const _HojaOtraPersona({required this.salida, required this.san});
+
+  final SalidaDeSan salida;
+  final San san;
+
+  @override
+  State<_HojaOtraPersona> createState() => _EstadoHojaOtraPersona();
+}
+
+class _EstadoHojaOtraPersona extends State<_HojaOtraPersona> {
+  final TextEditingController _nombre = TextEditingController();
+  final ControladorCelular _celular = ControladorCelular();
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _celular.dispose();
+    super.dispose();
+  }
+
+  bool get _listo => _nombre.text.trim().length >= 2 && _celular.e164 != null;
+
+  void _enviar() {
+    final Miembro nuevo = miembroImportado(_nombre.text.trim(), _celular.e164);
+    if (!estado.aceptarSalida(widget.salida.id, tomador: nuevo)) return;
+    final SalidaDeSan s = estado.salidaPorId(widget.salida.id)!;
+    abrirEnlace(urlWhatsApp(nuevo.telefono,
+        texto: invitacionDeSalida(widget.san, s, _enlaceDe(widget.san))));
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text('¿Quién toma el número?', style: t.textTheme.titleLarge)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nombre,
+              textCapitalization: TextCapitalization.words,
+              decoration: campo('Nombre'),
+              onChanged: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoCelular(
+              controlador: _celular,
+              decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+              alCambiar: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _listo ? _enviar : null,
+              child: const Text('Mandar invitación'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

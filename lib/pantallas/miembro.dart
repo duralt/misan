@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import 'salida.dart' show BotonSacarDelSan;
 import 'solo_organiza.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
@@ -305,6 +306,7 @@ class PantallaMiembro extends StatelessWidget {
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
+              BotonSacarDelSan(san: san, miembro: miembro),
             ],
           );
         },

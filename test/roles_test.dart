@@ -346,6 +346,9 @@ void main() {
     'Preparar el próximo san',
     'Guardar como plantilla',
     'Cuadre del san',
+    'Sacar del san',
+    'Lo tomo yo',
+    'La cubro yo',
     'Descargar el cuadre',
     'Exportar a Excel',
     'Mandar a cada quien su parte',
@@ -358,6 +361,8 @@ void main() {
     'Dividir mi número',
     'Dividir mis números',
     'Enviar invitación',
+    'Pedir salir del san',
+    'Mi cuadre',
   ];
 
   void soloParticipa() {
@@ -414,6 +419,7 @@ void main() {
         ('/invitar', sanCooperativa), // SanNuevo
         ('/miembro', const ArgumentosMiembro(sanId: 'contabilidad', miembro: Gente.junior)),
         ('/estado', const ArgumentosEstado(sanId: 'oficina')),
+        ('/salida', 'salida-1'),
         ('/orden', const ArgumentosOrden(titulo: 'Orden', nombres: <String>['Ana', 'Luis'])),
         ('/nuevo', 'cooperativa'), // texto: id de un san sin terminar
       ];

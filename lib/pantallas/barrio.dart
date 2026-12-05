@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import 'salida.dart' show BandaSalida;
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
@@ -117,6 +118,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
+              BandaSalida(san: san),
               SelectorSecciones(
                 etiquetas: const <String>['Entregas', 'Miembros'],
                 actual: _vista,

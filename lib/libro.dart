@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'datos.dart';
+import 'salidas.dart';
 import 'sin_terminar.dart' show sinTerminar;
 import 'xlsx/escribir_xlsx.dart';
 
@@ -90,7 +91,11 @@ class EntregaDelSan {
 }
 
 /// Los atrasos de la demostración: «san|entrega|nombre» de quien no pagó una entrega ya vencida.
-const Set<String> _atrasosDeDemostracion = <String>{'oficina|4|Darío Santana'};
+const Set<String> _atrasosDeDemostracion = <String>{
+  'oficina|4|Darío Santana',
+  'demo-deuda|4|Ramón Peña',
+  'demo-deuda|5|Ramón Peña',
+};
 
 DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -178,6 +183,41 @@ List<(Miembro, Miembro, int)> _transferencias(Map<Miembro, int> neto) {
   return r;
 }
 
+/// Los números de cada persona en la entrega [k]: los de ahora, deshaciendo los traspasos que
+/// empiezan después (quien tenía el número antes de pasarlo sigue siendo quien pagaba antes).
+Map<Miembro, int> unidadesEn(San san, int k, List<Traspaso> traspasos) {
+  final Map<Miembro, int> r = <Miembro, int>{
+    for (final Participacion p in san.participaciones)
+      if (p.numeros > 0) p.miembro: p.numeros,
+  };
+  for (final Traspaso t in traspasos.reversed) {
+    if (k >= t.desde) continue;
+    final int quedan = (r[t.a] ?? 0) - t.unidades;
+    if (quedan > 0) {
+      r[t.a] = quedan;
+    } else {
+      r.remove(t.a);
+    }
+    r[t.de] = (r[t.de] ?? 0) + t.unidades;
+  }
+  return r;
+}
+
+/// Quién le paga a quién en la entrega [e], con lo que cada quien tiene en ella.
+List<(Miembro, Miembro, int)> transferenciasDeEntrega(San san, EntregaDelSan e, List<Traspaso> traspasos) {
+  final Map<Miembro, int> numeros = unidadesEn(san, e.indice, traspasos);
+  final Map<Miembro, int> cuota = <Miembro, int>{
+    for (final MapEntry<Miembro, int> p in numeros.entries) p.key: san.cuotaDeUnidades(p.value),
+  };
+  final Map<Miembro, int> neto = <Miembro, int>{
+    for (final MapEntry<Miembro, int> c in cuota.entries) c.key: -c.value,
+  };
+  for (final (Miembro, int) c in e.cobran) {
+    neto[c.$1] = (neto[c.$1] ?? 0) + c.$2;
+  }
+  return _transferencias(neto);
+}
+
 /// Cómo está el pago de [m] en la entrega [k] de [san]: lo sellado, si hay; si no, la entrega ya
 /// vencida cuenta como confirmada (salvo los atrasos de la demostración) y la entrega en curso
 /// sale de lo que se ha confirmado en pantalla. Nulo si no hay pago.
@@ -196,22 +236,38 @@ List<(Miembro, Miembro, int)> _transferencias(Map<Miembro, int> neto) {
 List<Movimiento> movimientosDe(San san) {
   final List<Movimiento> r = <Movimiento>[];
   final Miembro org = san.organizadora;
+  final List<Traspaso> traspasos = estado.traspasosDe(san);
+  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
   int n = 0;
   for (final EntregaDelSan e in entregasDe(san)) {
     final Map<Miembro, int> cuota = <Miembro, int>{
-      for (final Participacion p in san.participaciones)
-        if (p.numeros > 0) p.miembro: san.cuotaDe(p.miembro),
+      for (final MapEntry<Miembro, int> p in unidadesEn(san, e.indice, traspasos).entries)
+        p.key: san.cuotaDeUnidades(p.value),
     };
     final Map<Miembro, int> bruto = <Miembro, int>{for (final (Miembro, int) c in e.cobran) c.$1: c.$2};
-    final Map<Miembro, int> neto = <Miembro, int>{
-      for (final MapEntry<Miembro, int> c in cuota.entries) c.key: -c.value,
-    };
-    bruto.forEach((Miembro m, int b) => neto[m] = (neto[m] ?? 0) + b);
     // Lo que cada cobrador recibe de los demás, para saber si su cobro está completo.
     final Map<Miembro, bool> completo = <Miembro, bool>{for (final Miembro c in bruto.keys) c: true};
     final Map<Miembro, bool> algo = <Miembro, bool>{for (final Miembro c in bruto.keys) c: false};
     final List<Movimiento> deEntrega = <Movimiento>[];
-    for (final (Miembro, Miembro, int) t in _transferencias(neto)) {
+    for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos)) {
+      final Cubierta? cubierta = _cubiertaDe(cubiertas, e.indice, t.$1);
+      if (cubierta != null) {
+        // Quien organiza la cubrió: a quien cobra ya le llegó.
+        algo[t.$2] = true;
+        deEntrega.add(Movimiento(
+          id: '${san.id}-${e.indice}-${n++}',
+          sanId: san.id,
+          tipo: TipoMovimiento.cuotaCubierta,
+          fecha: e.indice,
+          de: t.$1,
+          para: t.$2,
+          monto: t.$3,
+          estado: EstadoMovimiento.confirmado,
+          cuando: cubierta.cuando,
+          nota: 'La cubrió ${cubierta.cubrio.corto}.',
+        ));
+        continue;
+      }
       final (EstadoMovimiento, DateTime)? s = _estadoDelPago(san, e.indice, t.$1, e.fecha);
       if (s == null) {
         completo[t.$2] = false;
@@ -283,6 +339,88 @@ List<Movimiento> movimientosDe(San san) {
     }
     r.addAll(deEntrega);
   }
+  // Lo que se paga entre personas: quien toma un número le devuelve a quien lo dejó lo ya pagado,
+  // y quien debía una cuota cubierta le paga a quien la cubrió.
+  for (final Traspaso t in traspasos) {
+    if (t.monto <= 0) continue;
+    r.add(Movimiento(
+      id: '${san.id}-${t.id}',
+      sanId: san.id,
+      tipo: TipoMovimiento.pagoEntrePersonas,
+      fecha: t.desde > 0 ? t.desde - 1 : 0,
+      de: t.a,
+      para: t.de,
+      monto: t.monto,
+      comprobante: true,
+      estado: EstadoMovimiento.confirmado,
+      cuando: t.cuando,
+      nota: t.nota,
+    ));
+  }
+  for (final Cubierta c in cubiertas) {
+    if (!c.pagada) continue;
+    final int monto = r
+        .where((Movimiento x) =>
+            x.tipo == TipoMovimiento.cuotaCubierta && x.de == c.deudor && x.fecha == c.entrega)
+        .fold(0, (int a, Movimiento x) => a + x.monto);
+    if (monto <= 0) continue;
+    r.add(Movimiento(
+      id: '${san.id}-pago-${c.id}',
+      sanId: san.id,
+      tipo: TipoMovimiento.pagoEntrePersonas,
+      fecha: c.entrega,
+      de: c.deudor,
+      para: c.cubrio,
+      monto: monto,
+      comprobante: true,
+      estado: EstadoMovimiento.confirmado,
+      cuando: c.cuando,
+      nota: 'Pagó la cuota que ${c.cubrio.corto} cubrió.',
+    ));
+  }
+  return r;
+}
+
+Cubierta? _cubiertaDe(List<Cubierta> cubiertas, int entrega, Miembro deudor) {
+  for (final Cubierta c in cubiertas) {
+    if (c.entrega == entrega && c.deudor == deudor) return c;
+  }
+  return null;
+}
+
+/// Las cuotas atrasadas de [m]: las vencidas que no pagó (con a quién se le debe y de qué fecha)
+/// y las que quien organiza cubrió y todavía no le paga.
+List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
+  final List<EntregaDelSan> entregas = entregasDe(san);
+  final int hasta = entregaVencida(entregas, hoy ?? sinTerminar.hoy);
+  final List<Traspaso> traspasos = estado.traspasosDe(san);
+  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
+  final List<DeudaDeCuota> r = <DeudaDeCuota>[];
+  for (final EntregaDelSan e in entregas) {
+    if (e.indice > hasta) break;
+    final Cubierta? c = _cubiertaDe(cubiertas, e.indice, m);
+    final int monto = transferenciasDeEntrega(san, e, traspasos)
+        .where(((Miembro, Miembro, int) t) => t.$1 == m)
+        .fold(0, (int a, (Miembro, Miembro, int) t) => a + t.$3);
+    if (c != null) {
+      if (!c.pagada && monto > 0) {
+        r.add(DeudaDeCuota(
+            entrega: e.indice,
+            fecha: e.fecha,
+            para: c.cubrio,
+            monto: monto,
+            cubiertaPor: c.cubrio,
+            cubierta: c));
+      }
+      continue;
+    }
+    for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos)) {
+      if (t.$1 != m) continue;
+      final (EstadoMovimiento, DateTime)? s = _estadoDelPago(san, e.indice, m, e.fecha);
+      if (s != null && s.$1 != EstadoMovimiento.noLlego) continue;
+      r.add(DeudaDeCuota(entrega: e.indice, fecha: e.fecha, para: t.$2, monto: t.$3));
+    }
+  }
   return r;
 }
 
@@ -304,7 +442,15 @@ class FilaCuadre {
     required this.cobrado,
     required this.saldo,
     required this.movimientos,
+    this.nota = '',
+    this.deudas = const <DeudaDeCuota>[],
   });
+
+  /// «Salió el 12 dic · su número lo tomó Nena R.», o vacío.
+  final String nota;
+
+  /// Sus cuotas atrasadas, con a quién se le deben y de qué fecha.
+  final List<DeudaDeCuota> deudas;
 
   final Miembro miembro;
   final String numeros;
@@ -339,18 +485,28 @@ class Cuadre {
 /// El cuadre de [san] a [hoy] (el «hoy» de la app si no se dice).
 Cuadre cuadreDe(San san, {DateTime? hoy}) {
   final List<EntregaDelSan> entregas = entregasDe(san);
-  final int hasta = entregaVencida(entregas, hoy ?? sinTerminar.hoy);
+  final DateTime dia = hoy ?? sinTerminar.hoy;
+  final int hasta = entregaVencida(entregas, dia);
   final List<Movimiento> libro = movimientosDe(san);
   final Miembro org = san.organizadora;
+  final List<Traspaso> traspasos = estado.traspasosDe(san);
+  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
+  // Quienes cuentan: los de ahora y quienes ya salieron (con su fila al día y su nota).
+  final List<(Miembro, String, String)> gente = <(Miembro, String, String)>[
+    for (final Participacion p in san.participaciones)
+      if (p.numeros > 0) (p.miembro, cantidadTexto(p.numeros, san.escala), ''),
+  ];
+  for (final Traspaso t in traspasos) {
+    if (t.nota.isEmpty || gente.any(((Miembro, String, String) g) => g.$1 == t.de)) continue;
+    gente.add((t.de, 'Salió', t.nota));
+  }
   final List<FilaCuadre> filas = <FilaCuadre>[];
-  for (final Participacion p in san.participaciones) {
-    if (p.numeros <= 0) continue;
-    final Miembro m = p.miembro;
+  for (final (Miembro m, String numeros, String nota) in gente) {
     int pagadoDebido = 0;
     int cobradoDebido = 0;
     for (final EntregaDelSan e in entregas) {
       if (e.indice > hasta) break;
-      pagadoDebido += san.cuotaDe(m);
+      pagadoDebido += san.cuotaDeUnidades(unidadesEn(san, e.indice, traspasos)[m] ?? 0);
       for (final (Miembro, int) c in e.cobran) {
         if (c.$1 == m) {
           cobradoDebido += c.$2;
@@ -359,6 +515,21 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
           cobradoDebido += san.gananciaDe(c.$2);
         }
       }
+    }
+    // Lo que se debe entre personas: lo del traspaso de un número y lo de una cuota cubierta.
+    for (final Traspaso t in traspasos) {
+      if (t.monto <= 0 || (t.desde > 0 ? t.desde - 1 : 0) > hasta) continue;
+      if (m == t.a) pagadoDebido += t.monto;
+      if (m == t.de) cobradoDebido += t.monto;
+    }
+    for (final Cubierta c in cubiertas) {
+      if (c.entrega > hasta) continue;
+      final int monto = libro
+          .where((Movimiento x) =>
+              x.tipo == TipoMovimiento.cuotaCubierta && x.de == c.deudor && x.fecha == c.entrega)
+          .fold(0, (int a, Movimiento x) => a + x.monto);
+      if (m == c.deudor) pagadoDebido += monto;
+      if (m == c.cubrio) cobradoDebido += monto;
     }
     int pagado = 0;
     int cobrado = 0;
@@ -372,11 +543,13 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
     }
     filas.add(FilaCuadre(
       miembro: m,
-      numeros: cantidadTexto(p.numeros, san.escala),
+      numeros: numeros,
       pagado: pagado,
       cobrado: cobrado,
       saldo: (cobrado - pagado) - (cobradoDebido - pagadoDebido),
       movimientos: suyos,
+      nota: nota,
+      deudas: deudasDe(san, m, hoy: dia),
     ));
   }
   return Cuadre(san, filas, libro, hasta);

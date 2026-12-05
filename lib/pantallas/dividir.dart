@@ -341,6 +341,23 @@ class _EstadoPropio extends StatelessWidget {
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           ..._cuentas(context, d),
+          if (d.fase == EstadoDivision.esperaPago) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(d.textoDelPago, style: t.textTheme.bodyLarge),
+            if (d.pagoEstado == EstadoPagoDivision.enviado)
+              Wrap(
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () => estado.confirmarPagoDivision(d.id, llego: true),
+                    child: const Text('Me llegó'),
+                  ),
+                  TextButton(
+                    onPressed: () => estado.confirmarPagoDivision(d.id, llego: false),
+                    child: const Text('No me llegó'),
+                  ),
+                ],
+              ),
+          ],
           if (d.abierta) ...<Widget>[
             const SizedBox(height: 12),
             if (d.fase == EstadoDivision.espera && !d.contexto.empezo)
@@ -388,9 +405,13 @@ class _ParaOrganizar extends StatelessWidget {
     final bool listo = estado.respondeQuienOrganiza(d.id, acepta: true);
     if (listo) {
       Navigator.of(context).pop();
-      avisar(context, 'Aceptaste la división.');
-    } else if (d.contexto.empezo) {
-      avisar(context, 'Esto llega con el cuadre del san.');
+      avisar(
+          context,
+          d.contexto.empezo
+              ? 'Aceptaste. Falta que ${d.nombre} le pague a ${d.contexto.de.corto}.'
+              : 'Aceptaste la división.');
+    } else if (d.contexto.empezo && estado.yaCobroQuienDivide(d)) {
+      avisar(context, '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.');
     }
   }
 
@@ -419,11 +440,18 @@ class _ParaOrganizar extends StatelessWidget {
           Text('Celular de ${d.nombre}: ${celularBonito(d.celular)}', style: t.textTheme.bodyLarge),
           if (d.contexto.empezo) ...<Widget>[
             const SizedBox(height: 8),
-            Text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.',
+            Text(
+                estado.yaCobroQuienDivide(d)
+                    ? '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.'
+                    : estado.conPagoCalculado(d).textoDelPago,
+                style: t.textTheme.bodyLarge),
+            const SizedBox(height: 4),
+            Text('Cuando le llegue ese pago, la división se aplica desde la fecha siguiente.',
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ],
           const SizedBox(height: 16),
-          FilledButton(onPressed: () => _aceptar(context), child: const Text('Aceptar')),
+          if (!(d.contexto.empezo && estado.yaCobroQuienDivide(d)))
+            FilledButton(onPressed: () => _aceptar(context), child: const Text('Aceptar')),
           const SizedBox(height: 8),
           OutlinedButton(onPressed: () => _noAceptar(context), child: const Text('No aceptar')),
         ],

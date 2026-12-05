@@ -24,6 +24,7 @@ import 'hoja_recordar.dart';
 import 'miembro.dart';
 import 'pagos.dart';
 import 'reglas.dart';
+import 'salida.dart' show BandaSalida;
 import 'solo_organiza.dart';
 
 class PantallaSan extends StatefulWidget {
@@ -758,6 +759,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   ],
                 ),
               ),
+              BandaSalida(san: san),
               SelectorSecciones(
                 etiquetas: const <String>['Turnos', 'Cuotas', 'Miembros'],
                 actual: _vista,

@@ -4,6 +4,7 @@ import '../archivos/archivos.dart';
 import '../ayudas.dart';
 import '../datos.dart';
 import '../libro.dart';
+import '../salidas.dart';
 import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/boton_volver.dart';
@@ -17,7 +18,7 @@ class PantallaCuadre extends StatelessWidget {
 
   final String sanId;
 
-  void _detalle(BuildContext context, Cuadre c, FilaCuadre f) {
+  void _detalle(BuildContext context, Cuadre c, FilaCuadre f, {required bool admin}) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -36,6 +37,37 @@ class PantallaCuadre extends StatelessWidget {
                 Semantics(header: true, child: Text(f.miembro.nombre, style: t.textTheme.titleLarge)),
                 const SizedBox(height: 4),
                 Text(f.textoSaldo, style: t.textTheme.titleMedium),
+                if (f.nota.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(f.nota, style: t.textTheme.bodyMedium),
+                ],
+                if (f.deudas.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 12),
+                  for (final DeudaDeCuota d in f.deudas) ...<Widget>[
+                    Text(d.texto, style: t.textTheme.bodyLarge),
+                    if (admin && f.miembro != c.san.organizadora)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: d.cubierta == null
+                            ? TextButton(
+                                onPressed: () {
+                                  estado.cubrirCuota(c.san, d.entrega, f.miembro);
+                                  Navigator.of(hoja).pop();
+                                  avisar(context,
+                                      'Cubriste la cuota de ${f.miembro.corto} del ${fechaCorta(d.fecha).substring(4)}.');
+                                },
+                                child: const Text('La cubro yo'),
+                              )
+                            : TextButton(
+                                onPressed: () {
+                                  estado.cubiertaPagada(d.cubierta!.id);
+                                  Navigator.of(hoja).pop();
+                                },
+                                child: const Text('Ya me la pagó'),
+                              ),
+                      ),
+                  ],
+                ],
                 const SizedBox(height: 12),
                 Text('Ha pagado ${rd(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
                 Text('Ha cobrado ${rd(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
@@ -102,11 +134,12 @@ class PantallaCuadre extends StatelessWidget {
                   for (final FilaCuadre f in filas)
                     Fila(
                       titulo: f.miembro.nombre,
+                      subtitulo: f.nota.isEmpty ? null : f.nota,
                       fin: Text(f.textoSaldo,
                           style: t.textTheme.bodyMedium!
                               .copyWith(color: t.colorScheme.onSurfaceVariant)),
                       flecha: true,
-                      alTocar: () => _detalle(context, c, f),
+                      alTocar: () => _detalle(context, c, f, admin: admin),
                     ),
                 ],
               ),
