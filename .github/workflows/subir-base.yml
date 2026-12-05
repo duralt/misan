@@ -43,7 +43,9 @@ jobs:
         run: |
           ENC=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))')
           echo "::add-mask::$ENC"
-          for h in aws-0-us-east-1 aws-1-us-east-1; do
+          REGION=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID" | python3 -c 'import sys,json;print(json.load(sys.stdin)["region"])')
+          echo "Región del proyecto: $REGION"
+          for h in "aws-0-$REGION" "aws-1-$REGION"; do
             URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENC}@${h}.pooler.supabase.com:5432/postgres"
             echo "::add-mask::$URL"
             echo "Probando $h…"
