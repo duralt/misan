@@ -1138,7 +1138,7 @@ void main() {
     expect(find.text('Faltan 10'), findsOneWidget);
     expect(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'), findsOneWidget);
     expect(find.text('Nadie cobra todavía en esta fecha.'), findsOneWidget);
-    expect(find.text('Caben 3: 1 persona de 3 · 1 de 2 y 1 de 1'), findsOneWidget);
+    expect(find.text('Caben 3: 1 persona de 3 · 2 personas de 1½ · 3 personas de 1'), findsOneWidget);
     // Las completas van plegadas, sin lápiz y sin tira; las que faltan, con las dos.
     expect(find.byTooltip('Cambiar la fecha 1'), findsNothing);
     expect(find.byTooltip('Cambiar la fecha 9'), findsOneWidget);
