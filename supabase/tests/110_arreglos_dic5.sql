@@ -87,7 +87,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.cambiar_fecha((select id from public.fechas where san_id = current_setting('t.s')::uuid and n = 2), '2027-05-12') $$, 'Se cambia una fecha después del sorteo');
 select is((select count(*)::int from public.movimientos_sorteo where san_id = current_setting('t.s')::uuid and a_fecha = '2027-05-12'), 1, 'Queda anotado el cambio de fecha');
 select lives_ok($$ select public.responder_division(current_setting('t.dv')::uuid, true) $$, 'Quien organiza acepta la división');
-select is((select count(*)::int from public.movimientos_sorteo where san_id = current_setting('t.s')::uuid and de_fecha is null), 1, 'Queda anotada la persona que entró por la división');
+select is((select count(*)::int from public.movimientos_sorteo where san_id = current_setting('t.s')::uuid and tipo = 'entra'), 1, 'Queda anotada la persona que entró por la división');
 
 -- rifa: ver_sorteo incluye las rifas; con medios o divisiones, no
 select throws_ok($$ select public.crear_san('{"nombre":"R","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"medios":true,"orden":"rifa_cada_entrega","primer_pago":"2027-06-07"}'::jsonb) $$,

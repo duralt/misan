@@ -55,8 +55,8 @@ select is((select semilla from public.sorteos where san_id = current_setting('t.
   'La clave que se devuelve es la guardada');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.r2', public.sortear_reparto(current_setting('t.san')::uuid)::text, true);
-select is((current_setting('t.r2')::jsonb ->> 'veces')::int, 2, 'Se puede sortear de nuevo antes de empezar: ya van 2');
+select throws_ok($$ select public.sortear_reparto(current_setting('t.san')::uuid) $$, 'P0001', 'Este san ya se sorteó con esta lista.',
+  'Con la misma lista no se sortea otra vez');
 
 -- rifa en cada entrega
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');

@@ -1,4 +1,4 @@
--- Corre esto en la base REAL antes de subir las migraciones 20261205180000, 20261205200000 y 20261205220000.
+-- Corre esto en la base REAL antes de subir las migraciones 20261205180000, 20261205200000, 20261205220000 y 20261205233000.
 -- Cada fila debe dar 0; si no, esas filas harían fallar la restricción nueva.
 select 'miembros con cantidad que no es ½ ni entera' as revisar, count(*) as filas
   from public.miembros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
@@ -19,4 +19,12 @@ union all
 select 'miembros de sanes que se rifan con números distintos a una entrega (no podrían activarse)', count(*)
   from public.miembros m join public.sanes s on s.id = m.san_id
  where s.orden = 'rifa_cada_entrega' and s.estado = 'formando' and m.estado in ('invitado', 'activo')
-   and m.numeros <> s.numeros_por_fecha;
+   and m.numeros <> s.numeros_por_fecha
+union all
+select 'sorteos de lista (fecha_id nulo) guardados antes de DB7: quedan sin huella ni foto', count(*)
+  from public.sorteos where fecha_id is null and huella is null
+union all
+select 'invitaciones sin responder en sanes por sorteo que ya tienen sorteo (revisar si hay que retirarlas)', count(*)
+  from public.miembros m join public.sanes s on s.id = m.san_id
+ where m.estado = 'invitado' and s.orden = 'sorteo_app' and s.estado = 'formando'
+   and exists (select 1 from public.sorteos o where o.san_id = s.id and o.fecha_id is null);
