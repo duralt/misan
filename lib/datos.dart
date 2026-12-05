@@ -1596,9 +1596,6 @@ class ResultadoAcomodo {
   /// Verdadero si se acabó el tope de pasos antes de terminar la búsqueda.
   final bool agotado;
 
-  /// Verdadero si se acabó el tope de pasos antes de terminar la búsqueda.
-  final bool agotado;
-
   /// Quienes no caben enteros ni partidos: sobran números.
   List<PersonaArmada> get sinPropuesta => <PersonaArmada>[
         for (final PersonaArmada p in sinLugar)
