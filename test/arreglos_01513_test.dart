@@ -138,8 +138,12 @@ void main() {
       await abrir(tester, '/pagos');
       final String despues = textoCobro(tester);
       final Match d = filaCobro.firstMatch(despues)!;
-      expect(d.group(1), a.group(1), reason: 'lo que pasa por ti no cambia');
+      // Quien divide y quien entra son dos pagos, no uno: no se pierde ninguno.
       expect(int.parse(d.group(2)!), int.parse(a.group(2)!) + 1);
+      final int suma = estado
+          .transferenciasQueRecibe(contabilidad)
+          .fold(0, (int s, Transferencia x) => s + x.monto);
+      expect(d.group(1), miles(suma));
       await cerrar(tester);
     });
 
@@ -180,7 +184,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Quien organiza gana por organizar'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsOneWidget);
-      expect(find.byType(Switch), findsNothing);
+      expect(find.text('Sin ganancia'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
     });
@@ -200,6 +204,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Quien organiza gana por organizar'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsNothing);
+      expect(find.text('Sin ganancia'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
     });

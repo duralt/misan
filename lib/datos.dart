@@ -5522,9 +5522,10 @@ class EstadoApp extends ChangeNotifier {
     }
     if (d.contexto.empezo) return false;
     // Si quien divide ya no lleva esos números, no se calla: queda «No se pudo aplicar…».
-    final San? san = sanDeDivision(d.contexto.clave);
-    final int unidades = san == null ? 0 : d.mitadesPasa * san.escala ~/ 2;
-    if (san == null || unidades <= 0 || san.numerosDe(d.contexto.de) < unidades) {
+    // (Una invitación todavía en formación no es un san de la persona: ahí no se comprueba.)
+    final San? san = sanPorId(d.contexto.clave);
+    final int unidades = san == null ? 1 : d.mitadesPasa * san.escala ~/ 2;
+    if (san != null && (unidades <= 0 || san.numerosDe(d.contexto.de) < unidades)) {
       _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgAcepto: true, sinAplicar: true));
       return false;
     }

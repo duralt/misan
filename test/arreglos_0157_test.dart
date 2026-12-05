@@ -216,7 +216,7 @@ void main() {
 
   group('los estados', () {
     test('espera, aceptó la otra, aceptada', () {
-      final DivisionDeNumero d = crear(contexto());
+      final DivisionDeNumero d = crear(contexto(mitades: 4), pasa: 2);
       expect(d.textoEstado, 'Esperando a Nena R.');
       expect(estado.divisionActiva('contabilidad')?.id, d.id);
       estado.respondeLaOtra(d.id, acepta: true);
@@ -224,7 +224,7 @@ void main() {
       expect(estado.simulaQuienOrganiza(d.id, acepta: true), isTrue);
       expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.aceptada);
       expect(estado.divisionActiva('contabilidad'), isNull);
-      expect(estado.mitadesCedidas('contabilidad'), 1);
+      expect(estado.mitadesCedidas('contabilidad'), 2);
     });
 
     test('quien organiza no aceptó', () {
