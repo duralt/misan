@@ -90,6 +90,9 @@ class MenuSan extends StatelessWidget {
               duracion: const Duration(milliseconds: 1200),
             );
             break;
+          case 'cuadre':
+            Navigator.of(context).pushNamed('/cuadre', arguments: san.id);
+            break;
           case 'plantilla':
             hojaGuardarPlantilla(context, san);
             break;
@@ -111,6 +114,10 @@ class MenuSan extends StatelessWidget {
             value: 'estado',
             child: Text('Estado de cuenta (PDF)'),
           ),
+        PopupMenuItem<String>(
+          value: 'cuadre',
+          child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+        ),
         if (ofreceDividir(contextoDeSan(san)))
           PopupMenuItem<String>(
             value: 'dividir',

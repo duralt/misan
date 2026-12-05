@@ -345,6 +345,8 @@ void main() {
     'Cambiar turnos',
     'Preparar el próximo san',
     'Guardar como plantilla',
+    'Cuadre del san',
+    'Descargar el cuadre',
     'Exportar a Excel',
     'Mandar a cada quien su parte',
     'Ver como si pagaran',

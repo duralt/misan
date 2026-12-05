@@ -117,6 +117,12 @@ class Ayudas {
     texto: 'Las reglas de este san: quién cobra, cuándo y cómo se comprueba.',
   );
 
+  static const TextoAyuda cuadre = TextoAyuda(
+    titulo: 'El cuadre',
+    texto:
+        'El cuadre dice, persona por persona, cuánto ha puesto, cuánto ha recibido y si debe o se le debe. Sirve para revisar que todo esté claro.',
+  );
+
   static const TextoAyuda plusPorSan = TextoAyuda(
     titulo: 'Plus por san',
     texto: 'Plus se activa en cada san por separado: RD\$199 al mes por san.',
@@ -142,5 +148,6 @@ class Ayudas {
     sanSinTerminar,
     plusPorSan,
     comoFunciona,
+    cuadre,
   ];
 }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
 import 'excel.dart' show miembroImportado;
+import 'libro.dart' show EstadoMovimiento, fechaActualDe;
 import 'sin_terminar.dart' show armadoAJson, armadoDeJson, sinTerminar;
 
 enum Rol { administras, participas }
@@ -4483,6 +4484,16 @@ class RespuestaRenovacion {
   return (a, b, c, d);
 }
 
+/// Lo que quedó sellado de un pago: cómo terminó y el día (`2026-12-03`).
+class SelloLibro {
+  const SelloLibro(this.estado, this.cuandoTexto);
+
+  final EstadoMovimiento estado;
+  final String cuandoTexto;
+
+  DateTime get cuando => DateTime.tryParse(cuandoTexto) ?? DateTime(2026, 12, 3);
+}
+
 /// Lo que cambia al tocar. Las pantallas escuchan con ListenableBuilder.
 class EstadoApp extends ChangeNotifier {
   final Set<String> _confirmados = <String>{};
@@ -4499,11 +4510,118 @@ class EstadoApp extends ChangeNotifier {
 
   AlmacenLocal _almacen = const AlmacenNulo();
 
+  // ---------- El libro de movimientos (véase libro.dart) ----------
+
+  /// Lo confirmado (o marcado) de cada pago, por «san|entrega|nombre»: así no se pierde al pasar a
+  /// la siguiente entrega. Se guarda en el almacén; un guardado viejo sin libro se abre vacío y
+  /// el libro se genera igual.
+  final Map<String, SelloLibro> _sellos = <String, SelloLibro>{};
+
+  Map<String, SelloLibro> get sellosDelLibro => Map<String, SelloLibro>.unmodifiable(_sellos);
+
+  static const String claveLibro = 'misan.libro.v1';
+
+  /// Cómo está el pago de [m] en la entrega en curso de [san] (nulo si todavía no hay pago).
+  EstadoMovimiento? estadoVivoDe(San san, Miembro m) {
+    final String n = m.nombre;
+    if (san.id == 'oficina') {
+      for (final CuotaMiembro c in cuotasOficina) {
+        if (c.miembro != m) continue;
+        switch (c.estado) {
+          case EstadoCuota.confirmado:
+          case EstadoCuota.propia:
+            return EstadoMovimiento.confirmado;
+          case EstadoCuota.porConfirmar:
+            return EstadoMovimiento.enviado;
+          case EstadoCuota.noLlego:
+            return EstadoMovimiento.noLlego;
+          case EstadoCuota.pendiente:
+          case EstadoCuota.atrasado:
+            return null;
+        }
+      }
+      return null;
+    }
+    if (_revNoLlego[san.id]?.contains(n) ?? false) return EstadoMovimiento.noLlego;
+    if (_revConfirmados[san.id]?.contains(n) ?? false) return EstadoMovimiento.confirmado;
+    if (san.seRifa) {
+      return pagaronDe(san).contains(m) ? EstadoMovimiento.confirmado : EstadoMovimiento.enviado;
+    }
+    if (san.porNumeros) {
+      final List<Transferencia> mias = transferenciasQueRecibe(san);
+      if (mias.any((Transferencia t) => t.de == m)) return EstadoMovimiento.enviado;
+    }
+    return null;
+  }
+
+  /// Sella en el libro lo que hoy se ve de la entrega en curso de [san] (confirmado o «No me
+  /// llegó»); lo que ya no lo está se quita. Se llama al guardar y antes de pasar de entrega.
+  void _sellarActual(San san) {
+    final int k = fechaActualDe(san);
+    final DateTime h = sinTerminar.hoy;
+    final String hoy = '${h.year}-${h.month.toString().padLeft(2, '0')}-${h.day.toString().padLeft(2, '0')}';
+    bool cambio = false;
+    for (final Participacion p in san.participaciones) {
+      final String clave = '${san.id}|$k|${p.miembro.nombre}';
+      final EstadoMovimiento? e = estadoVivoDe(san, p.miembro);
+      final SelloLibro? antes = _sellos[clave];
+      if (e == null || e == EstadoMovimiento.enviado) {
+        if (antes != null) {
+          _sellos.remove(clave);
+          cambio = true;
+        }
+        continue;
+      }
+      final String cuando = antes != null && antes.estado == e
+          ? antes.cuandoTexto
+          : (_revCuando[san.id]?[p.miembro.nombre] ?? hoy);
+      if (antes == null || antes.estado != e) {
+        _sellos[clave] = SelloLibro(e, cuando);
+        cambio = true;
+      }
+    }
+    if (cambio) _guardarLibro();
+  }
+
+  void _guardarLibro() {
+    _almacen.guardar(
+      claveLibro,
+      jsonEncode(<String, Object?>{
+        'v': 1,
+        'sellos': <String, Object?>{
+          for (final MapEntry<String, SelloLibro> e in _sellos.entries)
+            e.key: <String, Object?>{'e': e.value.estado.name, 'c': e.value.cuandoTexto},
+        },
+      }),
+    );
+  }
+
+  void _leerLibro() {
+    _sellos.clear();
+    final String? texto = _almacen.leer(claveLibro);
+    if (texto == null) return;
+    try {
+      final Object? crudo = jsonDecode(texto);
+      if (crudo is! Map || crudo['v'] != 1 || crudo['sellos'] is! Map) return;
+      (crudo['sellos'] as Map<Object?, Object?>).forEach((Object? k, Object? v) {
+        if (k is String && v is Map && v['e'] is String && v['c'] is String) {
+          final EstadoMovimiento? e = EstadoMovimiento.values
+              .where((EstadoMovimiento x) => x.name == v['e'])
+              .firstOrNull;
+          if (e != null) _sellos[k] = SelloLibro(e, v['c']! as String);
+        }
+      });
+    } catch (_) {
+      _sellos.clear();
+    }
+  }
+
   /// Usa [almacen] para que lo confirmado sobreviva a recargar la página, y lee lo ya guardado.
   void usarAlmacen(AlmacenLocal almacen) {
     _almacen = almacen;
     _leerRevisiones();
     _leerSorteos();
+    _leerLibro();
     notifyListeners();
   }
 
@@ -4516,6 +4634,7 @@ class EstadoApp extends ChangeNotifier {
     _revNoLlego.clear();
     _revOtro.clear();
     _revCuando.clear();
+    _sellos.clear();
     _sorteos.clear();
     // Los que ya pagaron la entrega del san que se rifa también son «lo confirmado».
     _pagaronRifa.clear();
@@ -4585,6 +4704,9 @@ class EstadoApp extends ChangeNotifier {
   }
 
   void _guardarRevisiones() {
+    for (final San san in sanesTodos) {
+      _sellarActual(san);
+    }
     _almacen.guardar(
       claveRevisiones,
       jsonEncode(<String, Object?>{
@@ -4751,6 +4873,8 @@ class EstadoApp extends ChangeNotifier {
   }
 
   void _guardarRifa(San san, Rifa r) {
+    // Lo confirmado de esta entrega queda sellado en el libro antes de pasar a la siguiente.
+    _sellarActual(san);
     _rifas[san.id] = <Rifa>[...rifasDe(san), r];
     // Los pagos de la próxima entrega llegan simulados como «por confirmar» (los mandaron todos).
     // La propia cuota de quien organiza ya está contada.

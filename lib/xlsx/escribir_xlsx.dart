@@ -24,7 +24,10 @@ String _letras(int c) {
 
 /// Un .xlsx mínimo y válido con [filas] como texto en una hoja llamada [hoja]: zip sin comprimir
 /// (método 0, con CRC-32), todas las celdas como `inlineStr` y columnas un poco anchas.
-Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) {
+Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) =>
+    escribirXlsxHojas(<String, List<List<String>>>{hoja: filas});
+
+String _hojaXml(List<List<String>> filas) {
   final int ancho = filas.fold(0, (int a, List<String> f) => f.length > a ? f.length : a);
   final StringBuffer datos = StringBuffer();
   for (int i = 0; i < filas.length; i++) {
@@ -40,6 +43,14 @@ Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) {
   final String columnas = ancho == 0
       ? ''
       : '<cols><col min="1" max="$ancho" width="22" customWidth="1"/></cols>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      '$columnas<sheetData>$datos</sheetData></worksheet>';
+}
+
+/// Un .xlsx con varias hojas, en el orden del mapa (`xl/worksheets/sheet1.xml`, `sheet2.xml`…).
+Uint8List escribirXlsxHojas(Map<String, List<List<String>>> hojas) {
+  final List<String> nombres = hojas.keys.toList();
   final Map<String, String> archivos = <String, String>{
     '[Content_Types].xml':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -47,7 +58,7 @@ Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) {
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '${<String>[for (int i = 0; i < nombres.length; i++) '<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}'
             '</Types>',
     '_rels/.rels':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -58,16 +69,13 @@ Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) {
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<sheets><sheet name="${_x(hoja)}" sheetId="1" r:id="rId1"/></sheets></workbook>',
+            '<sheets>${<String>[for (int i = 0; i < nombres.length; i++) '<sheet name="${_x(nombres[i])}" sheetId="${i + 1}" r:id="rId${i + 1}"/>'].join()}</sheets></workbook>',
     'xl/_rels/workbook.xml.rels':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '${<String>[for (int i = 0; i < nombres.length; i++) '<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>'].join()}'
             '</Relationships>',
-    'xl/worksheets/sheet1.xml':
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            '$columnas<sheetData>$datos</sheetData></worksheet>',
+    for (int i = 0; i < nombres.length; i++) 'xl/worksheets/sheet${i + 1}.xml': _hojaXml(hojas[nombres[i]]!),
   };
   return _zip(<String, Uint8List>{
     for (final MapEntry<String, String> e in archivos.entries)
