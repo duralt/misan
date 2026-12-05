@@ -16,7 +16,7 @@ Future<void> mostrarComoSeComprueba(
   BuildContext context, {
   required String clave,
   required String cifras,
-  required RepeticionSorteo Function() repetir,
+  required RepeticionSorteo Function()? repetir,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -32,7 +32,7 @@ class _HojaComprobar extends StatefulWidget {
 
   final String clave;
   final String cifras;
-  final RepeticionSorteo Function() repetir;
+  final RepeticionSorteo Function()? repetir;
 
   @override
   State<_HojaComprobar> createState() => _EstadoHojaComprobar();
@@ -86,10 +86,13 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
             Text(widget.cifras,
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
             const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => setState(() => _resultado = widget.repetir()),
-              child: const Text('Repetir el sorteo'),
-            ),
+            if (widget.repetir == null)
+              Text(textoSorteoNoSeRepite, style: t.textTheme.bodyLarge)
+            else
+              OutlinedButton(
+                onPressed: () => setState(() => _resultado = widget.repetir!()),
+                child: const Text('Repetir el sorteo'),
+              ),
             if (r != null) ...<Widget>[
               const SizedBox(height: 12),
               Row(
@@ -101,7 +104,7 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
                   Expanded(child: Text(r.texto, style: t.textTheme.bodyLarge)),
                 ],
               ),
-              if (!r.saleIgual)
+              if (!r.saleIgual && r.movidos.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4, left: 32),
                   child: Text(r.movidos.join(', '),
@@ -120,6 +123,10 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
   }
 }
 
+/// Lo que dice la hoja cuando no se guardó la lista con la que se sorteó.
+const String textoSorteoNoSeRepite =
+    'Este sorteo no se puede repetir aquí: no se guardó la lista con la que se hizo.';
+
 /// Las cifras de la hoja: «Se sortearon 12 personas · 15 pidieron su turno y no entraron al sorteo.»
 String cifrasDelSorteo(int sorteadas, int pidieron) {
   final String a = 'Se sortearon $sorteadas ${sorteadas == 1 ? 'persona' : 'personas'}';
@@ -137,18 +144,4 @@ RepeticionSorteo repetirOrdenDeTurnos(San san, String clave) {
     if (sale[i] != hoy[i].miembro.nombre) movidos.add(hoy[i].miembro.corto);
   }
   return RepeticionSorteo(hoy.length, hoy.length - movidos.length, movidos);
-}
-
-/// «Repetir el sorteo» de un san por números sin lista guardada: el reparto que da la clave con las
-/// mismas personas contra lo que cobra cada una hoy.
-RepeticionSorteo repetirReparto(San san, String clave) {
-  // El mismo algoritmo que sortea (Armado.acomodar), sobre la lista que entró (todos sin fecha),
-  // contra lo que el san tiene hoy.
-  final Armado lista = armadoInicial(san, sinFechas: true);
-  final List<List<Cobro>> hoy = san.cobros;
-  final Map<String, int?> actual = <String, int?>{
-    for (int f = 0; f < hoy.length; f++)
-      for (final Cobro c in hoy[f]) c.miembro.nombre: f,
-  };
-  return repetirSorteo(lista, clave, actual);
 }

@@ -627,17 +627,16 @@ Widget _filaSorteo(San san) {
             cifras: g != null && g.clave == clave
                 ? cifrasDelSorteo(g.antes.personasPorSortear, g.antes.personasConTurnoPedido)
                 : cifrasDelSorteo(san.participaciones.length, 0),
-            repetir: () {
-              final List<List<Cobro>> cobros = san.cobros;
-              if (g != null && g.clave == clave) {
-                final Map<String, int?> actual = <String, int?>{
-                  for (int f = 0; f < cobros.length; f++)
-                    for (final Cobro c in cobros[f]) c.miembro.nombre: f,
-                };
-                return repetirSorteo(g.antes, clave, actual);
-              }
-              return repetirReparto(san, clave);
-            },
+            repetir: g == null || g.clave != clave
+                ? null
+                : () {
+                    final List<List<Cobro>> cobros = san.cobros;
+                    final Map<String, int?> actual = <String, int?>{
+                      for (int f = 0; f < cobros.length; f++)
+                        for (final Cobro c in cobros[f]) c.miembro.nombre: f,
+                    };
+                    return repetirSorteo(g.antes, clave, actual);
+                  },
           ),
         ),
       ),

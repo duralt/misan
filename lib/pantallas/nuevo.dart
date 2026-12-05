@@ -272,8 +272,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _valorNumero, _reparteValor, _nFechas,
       medios: _medios);
 
-  /// Mismo criterio que [SanNuevo.puedeCambiarGanancia]: solo mientras no haya nadie dentro.
-  bool get _puedeCambiarGanancia => widget.dentro <= 1;
+  /// Una sola regla (la de [SanNuevo.puedeCambiarGanancia]): solo mientras no haya nadie dentro.
+  bool get _puedeCambiarGanancia => puedeCambiarGananciaCon(widget.dentro);
 
   /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
   int get _porFecha => _cuentas.porFecha;
@@ -706,7 +706,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
+              _topeTocado && _tope > _porFecha
+                  ? 'El máximo por persona bajó a $_porFecha: es lo que se cobra en una fecha.'
+                  : 'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),

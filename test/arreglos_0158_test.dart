@@ -475,8 +475,18 @@ void main() {
     for (final San san in <San>[oficina, contabilidad]) {
       final String clave = san.clave!;
       expect(san.orden, OrdenSan.sorteo);
-      final RepeticionSorteo r =
-          san.porNumeros ? repetirReparto(san, clave) : repetirOrdenDeTurnos(san, clave);
+      final RepeticionSorteo r;
+      if (san.porNumeros) {
+        final SorteoGuardado g = estado.sorteoDe(san.id)!;
+        expect(g.clave, clave);
+        r = repetirSorteo(g.antes, clave, <String, int?>{
+          for (int f = 0; f < san.cobros.length; f++)
+            for (final Cobro c in san.cobros[f]) c.miembro.nombre: f,
+        });
+        expect(r.total, san.participaciones.length, reason: san.id);
+      } else {
+        r = repetirOrdenDeTurnos(san, clave);
+      }
       expect(r.saleIgual, isTrue, reason: san.id);
     }
   });

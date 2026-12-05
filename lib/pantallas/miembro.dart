@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import 'solo_organiza.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/captura.dart';
@@ -160,7 +161,9 @@ class PantallaMiembro extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final San san = sanPorId(sanId);
+    final San? existe = sanPorId(sanId);
+    if (existe == null) return const PantallaSanNoExiste();
+    final San san = existe;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Historial'),

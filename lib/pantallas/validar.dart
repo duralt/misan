@@ -349,7 +349,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                       child: TextButton(
                         onPressed: () => mostrarDesglose(context, desglose,
                             titulo: 'Las cuentas de tu turno'),
-                        child: Text('Ver las cuentas: ${rd(desglose.turno)} menos tu cuota'),
+                        child: Text(
+                            'Ver las cuentas: ${rd(desglose.turno)} menos tu cuota${desglose.ganancia > 0 ? ' y la ganancia de quien organiza' : ''}'),
                       ),
                     ),
                   ),

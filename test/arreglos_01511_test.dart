@@ -271,12 +271,13 @@ void main() {
       expect(nuevo(tope: 4, apartados: 1).topeNumeros, 4);
     });
 
-    test('un borrador guardado con 1½ no se corrige en silencio', () {
+    test('la cantidad de un borrador con 1½ baja al entero de abajo para corregirla', () {
       final Map<String, Object?> j = sanNuevoAJson(nuevo(tope: 4, apartados: 2));
       j['topeNumeros'] = 3;
       expect(() => sanNuevoDeJson(j), throwsArgumentError);
-      expect(sanNuevoDeJson(sanNuevoAJson(nuevo(tope: 4, apartados: 2))).topeNumeros, 4);
+      expect(sanNuevoDeJson(jsonSanNuevoCorregido(j)).topeNumeros, 2);
     });
+  });
   });
 
   group('4 · la foto no sigue con una cantidad de 1½', () {

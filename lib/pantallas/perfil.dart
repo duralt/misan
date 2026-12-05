@@ -18,7 +18,7 @@ class PantallaPerfil extends StatelessWidget {
   static String _nombresPlus() {
     final List<String> n = <String>[
       for (final String id in estado.sanesPlus)
-        id == 'nuevo' ? 'el san que estás creando' : sanPorId(id).nombre,
+        id == 'nuevo' ? 'el san que estás creando' : sanPorId(id)?.nombre ?? 'un san que ya no existe',
     ];
     if (n.length == 1) return n.first;
     return '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
@@ -217,7 +217,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/demostracion'),
                         ),
-                        const Fila(titulo: 'MiSan 0.15.12', subtitulo: 'Maqueta con datos de prueba'),
+                        const Fila(titulo: 'MiSan 0.15.13', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

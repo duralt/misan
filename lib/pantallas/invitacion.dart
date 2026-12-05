@@ -252,7 +252,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               Fila(titulo: san.frecuenciaLinea),
               Fila(titulo: '${san.participantes} participantes, ${san.dentro} ya dentro'),
               Fila(titulo: 'Cada turno recibe ${rd(san.entrega)}'),
-              Fila(titulo: 'Ese día no pagas tu cuota: te llegan ${rd(san.netoDeU(1))}.'),
+              Fila(titulo: san.lineaNeto(1)),
             ],
             Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
             for (final String linea in san.lineasExtras) Fila(titulo: linea),

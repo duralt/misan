@@ -405,15 +405,19 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final String? k = _clave;
     final SorteoGuardado? g = estado.sorteoDe(widget.san.id);
     if (k == null) return;
-    // Sin la lista guardada (se reabrió el san) se repite sobre lo que hay en pantalla.
-    final Armado antes = g != null && g.clave == k ? g.antes : _a;
+    // Sin la lista con la que se sorteó no se finge: la hoja lo dice y no ofrece repetir.
+    final Armado? antes = g != null && g.clave == k ? g.antes : null;
     mostrarComoSeComprueba(
       context,
       clave: k,
-      cifras: cifrasDelSorteo(antes.personasPorSortear, antes.personasConTurnoPedido),
-      repetir: () => repetirSorteo(antes, k, <String, int?>{
-        for (final PersonaArmada p in _a.personas) p.miembro.nombre: _a.fechaDe(p.id),
-      }),
+      cifras: antes == null
+          ? cifrasDelSorteo(_a.personasPorSortear, _a.personasConTurnoPedido)
+          : cifrasDelSorteo(antes.personasPorSortear, antes.personasConTurnoPedido),
+      repetir: antes == null
+          ? null
+          : () => repetirSorteo(antes, k, <String, int?>{
+                for (final PersonaArmada p in _a.personas) p.miembro.nombre: _a.fechaDe(p.id),
+              }),
     );
   }
 

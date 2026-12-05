@@ -24,6 +24,7 @@ import 'hoja_recordar.dart';
 import 'miembro.dart';
 import 'pagos.dart';
 import 'reglas.dart';
+import 'solo_organiza.dart';
 
 class PantallaSan extends StatefulWidget {
   const PantallaSan({
@@ -46,7 +47,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
   int _filtro = 0;
   bool _abierto = false;
 
-  San get _san => sanPorId(widget.id);
+  San get _san => sanPorId(widget.id)!;
 
   @override
   void initState() {
@@ -708,6 +709,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   @override
   Widget build(BuildContext context) {
+    if (sanPorId(widget.id) == null) return const PantallaSanNoExiste();
     final San san = _san;
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;

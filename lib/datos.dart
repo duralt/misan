@@ -242,6 +242,10 @@ String duracionDe(Frecuencia f, int participantes) {
   }
 }
 
+/// La regla de la ganancia: solo se pone o cambia mientras no haya nadie dentro (más que quien
+/// organiza). La usan [SanNuevo] y la pantalla de Nuevo.
+bool puedeCambiarGananciaCon(int dentro) => dentro <= 1;
+
 /// Un san que todavía se está armando: la gente entra con un código o un enlace.
 class SanNuevo {
   SanNuevo({
@@ -296,7 +300,7 @@ class SanNuevo {
   final int gananciaPct;
 
   /// Solo se puede poner o cambiar mientras no haya nadie dentro (más que quien organiza).
-  bool get puedeCambiarGanancia => dentro <= 1;
+  bool get puedeCambiarGanancia => puedeCambiarGananciaCon(dentro);
 
   /// La ganancia de quien organiza sobre un cobro de [cobro] pesos (hacia abajo, en pesos enteros).
   int gananciaDe(int cobro) => cobro * gananciaPct ~/ 100;
@@ -2266,7 +2270,7 @@ class PedidoPropio {
 // ---------- 0.15.7: «Dividir mi número» ----------
 
 /// Dónde está una división: lo que se ve en el estado de la solicitud.
-enum EstadoDivision { espera, aceptoOtra, aceptada, orgNoAcepto, otraNoAcepto, cancelada }
+enum EstadoDivision { espera, aceptoOtra, aceptada, orgNoAcepto, otraNoAcepto, cancelada, noAplicada }
 
 /// Lo que hace falta saber de un san «por números» o «que se rifa» para dividir un número:
 /// todo en mitades de número (la división siempre es en mitades, aunque el san no admita
@@ -2346,6 +2350,7 @@ class DivisionDeNumero {
     this.orgRechazo = false,
     this.otraRechazo = false,
     this.cancelada = false,
+    this.sinAplicar = false,
     this.paraTi = false,
   });
 
@@ -2366,12 +2371,16 @@ class DivisionDeNumero {
   final bool otraRechazo;
   final bool cancelada;
 
+  /// Las dos partes aceptaron, pero quien divide ya no lleva esos números: no se pudo aplicar.
+  final bool sinAplicar;
+
   DivisionDeNumero copia({
     bool? otraAcepto,
     bool? orgAcepto,
     bool? orgRechazo,
     bool? otraRechazo,
     bool? cancelada,
+    bool? sinAplicar,
   }) =>
       DivisionDeNumero(
         id: id,
@@ -2384,11 +2393,13 @@ class DivisionDeNumero {
         orgRechazo: orgRechazo ?? this.orgRechazo,
         otraRechazo: otraRechazo ?? this.otraRechazo,
         cancelada: cancelada ?? this.cancelada,
+        sinAplicar: sinAplicar ?? this.sinAplicar,
         paraTi: paraTi,
       );
 
   EstadoDivision get fase {
     if (cancelada) return EstadoDivision.cancelada;
+    if (sinAplicar) return EstadoDivision.noAplicada;
     if (orgRechazo) return EstadoDivision.orgNoAcepto;
     if (otraRechazo) return EstadoDivision.otraNoAcepto;
     if (otraAcepto && orgAcepto) return EstadoDivision.aceptada;
@@ -2440,6 +2451,10 @@ class DivisionDeNumero {
   /// Para quien lee desde fuera: «Franklin T. con Nena R.».
   String get quienes => '${contexto.de.corto} con $nombre';
 
+  /// Lo que ven los tres cuando la división no se pudo aplicar.
+  String get textoNoAplicada =>
+      'No se pudo aplicar la división: ${contexto.de.corto} ya no lleva esos números.';
+
   /// Lo que dice el estado a quien pidió la división.
   String get textoEstado {
     switch (fase) {
@@ -2455,6 +2470,8 @@ class DivisionDeNumero {
         return '$nombre no aceptó. Tu número sigue completo.';
       case EstadoDivision.cancelada:
         return 'Cancelaste la división. Tu número sigue completo.';
+      case EstadoDivision.noAplicada:
+        return textoNoAplicada;
     }
   }
 }
@@ -3876,8 +3893,8 @@ List<San>? sanesDePrueba;
 
 /// El San de Contabilidad y el del barrio, ya con las divisiones aceptadas. Es la única puerta:
 /// ninguna pantalla lee la constante cruda de la demostración.
-San get contabilidad => sanPorId('contabilidad');
-San get barrio => sanPorId('barrio');
+San get contabilidad => sanPorId('contabilidad')!;
+San get barrio => sanPorId('barrio')!;
 
 /// Los sanes de la persona, en el orden de Sanes, con las divisiones de número ya aceptadas.
 List<San> get sanesTodos => <San>[
@@ -4033,9 +4050,19 @@ String vistaPreviaRecordatorio(String id) {
   }
 }
 
-San sanPorId(String id) => sanConDivisiones(id == 'familiar'
-    ? familiar
-    : (id == 'contabilidad' ? _contabilidadBase : (id == 'barrio' ? _barrioBase : oficina)));
+/// La única puerta para leer un san por su id, con las divisiones aceptadas. Nulo si ese san no
+/// existe (nunca se cae a otro).
+San? sanPorId(String id) {
+  final San? base = switch (id) {
+    'oficina' => oficina,
+    'familiar' => familiar,
+    'contabilidad' => _contabilidadBase,
+    'barrio' => _barrioBase,
+    'cooperativa' => cooperativa,
+    _ => null,
+  };
+  return base == null ? null : sanConDivisiones(base);
+}
 
 const String _letrasClave = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -4093,9 +4120,12 @@ class RepeticionSorteo {
   /// Nombres de quienes hoy están en otra fecha (o sin fecha).
   final List<String> movidos;
 
-  bool get saleIgual => movidos.isEmpty;
+  /// Sin nadie que comparar nunca es «Sale igual».
+  bool get saleIgual => total > 0 && movidos.isEmpty;
 
-  String get texto => saleIgual
+  String get texto => total == 0
+      ? 'No había a quién sortear: no hay nada que comparar.'
+      : saleIgual
       ? 'Sale igual: $igual de $total personas en la misma fecha.'
       : 'Ya no sale igual: después del sorteo se movió a ${movidos.length} '
           '${movidos.length == 1 ? 'persona' : 'personas'} a mano.';
@@ -5491,6 +5521,13 @@ class EstadoApp extends ChangeNotifier {
       return false;
     }
     if (d.contexto.empezo) return false;
+    // Si quien divide ya no lleva esos números, no se calla: queda «No se pudo aplicar…».
+    final San? san = sanDeDivision(d.contexto.clave);
+    final int unidades = san == null ? 0 : d.mitadesPasa * san.escala ~/ 2;
+    if (san == null || unidades <= 0 || san.numerosDe(d.contexto.de) < unidades) {
+      _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgAcepto: true, sinAplicar: true));
+      return false;
+    }
     _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgAcepto: true));
     return true;
   }

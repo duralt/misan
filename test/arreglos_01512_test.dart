@@ -89,7 +89,62 @@ void main() {
     });
   });
 
+  group('4 · una división que no se pudo aplicar no dice «aceptada»', () {
+    test('si quien divide ya no lleva esos números queda «No se pudo aplicar…» para los tres', () {
+      final DivisionDeNumero base = estado.sembrarDivisionPorOrganizar()!;
+      final ContextoDivision c = base.contexto;
+      final San san = sanDeDivision(c.clave)!;
+      final int lleva = san.numerosDe(c.de);
+      // Pide pasar más de lo que lleva (unidades del san, en mitades de número).
+      final int pasa = (lleva + 2) * 2 ~/ san.escala;
+      final ContextoDivision grande = ContextoDivision(
+        clave: c.clave,
+        sanId: c.sanId,
+        sanNombre: c.sanNombre,
+        mitades: pasa * 2,
+        cuotaNumero: c.cuotaNumero,
+        cobroNumero: c.cobroNumero,
+        fecha: c.fecha,
+        empezo: false,
+        organiza: c.organiza,
+        enlace: c.enlace,
+        de: c.de,
+      );
+      final DivisionDeNumero d = estado.crearDivision(grande,
+          nombre: 'Nena Rosario', celular: '809-555-0166', mitadesPasa: pasa);
+      estado.respondeLaOtra(d.id, acepta: true);
+      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isFalse);
+      final DivisionDeNumero despues = estado.divisionPorId(d.id)!;
+      expect(despues.fase, EstadoDivision.noAplicada);
+      expect(despues.fase == EstadoDivision.aceptada, isFalse);
+      expect(despues.textoEstado,
+          'No se pudo aplicar la división: ${c.de.corto} ya no lleva esos números.');
+      expect(estado.divisionesAceptadas(c.clave).any((DivisionDeNumero x) => x.id == d.id), isFalse);
+      // El san no cambia por ella.
+      expect(sanDeDivision(c.clave)!.numerosDe(c.de), lleva);
+    });
+  });
+
   group('A · «Repetir el sorteo» compara con un solo algoritmo y sobrevive a recargar', () {
+  /// El reparto de Contabilidad con la clave CONTA-2026-1369, escrito a mano: la fecha de cada quien.
+  const List<List<String>> repartoEscrito = <List<String>>[
+    <String>['Wanda Encarnación', 'Darío Santana', 'Luis Rodríguez', 'Esmeralda Cruz', 'Anderson Vólquez'],
+    <String>['Ana Lucía Féliz', 'Junior Matos'],
+    <String>['Ramón Peña', 'Altagracia Rodríguez', 'Kelvin Mejía', 'Marisol Cabrera', 'Katherine Ventura'],
+    <String>['Wilkin Sosa', 'Domingo Báez', 'Johan Tejeda'],
+    <String>['Pedro Almonte', 'Eddy Núñez', 'Yaneris Polanco'],
+    <String>['Massiel Ureña', 'Franklin Tavárez'],
+    <String>['Carolina Mejía', 'Nena Rodríguez'],
+    <String>['Yokasta Rodríguez', 'Rosaura Guzmán'],
+    <String>['Rafael Rodríguez', 'Lisbeth Ortiz'],
+    <String>['Yudelka Batista', 'Mildred Peña'],
+  ];
+
+  Map<String, int?> fechasEscritas() => <String, int?>{
+    for (int f = 0; f < repartoEscrito.length; f++)
+      for (final String n in repartoEscrito[f]) n: f,
+  };
+
     Map<String, int?> hoy(San san) => <String, int?>{
           for (int f = 0; f < san.cobros.length; f++)
             for (final Cobro c in san.cobros[f]) c.miembro.nombre: f,
@@ -125,31 +180,45 @@ void main() {
       expect(r.movidos.contains(ma.corto), isTrue);
     });
 
-    test('Contabilidad queda como la dejó el algoritmo que la compara', () {
+    test('con la clave CONTA-2026-1369 y su lista, cada quien cae en la fecha escrita a mano', () {
       final SorteoGuardado g = estado.sorteoDe('contabilidad')!;
-      expect(g.clave, contabilidad.clave);
+      expect(g.clave, 'CONTA-2026-1369');
+      expect(g.antes.personasSinFecha, g.antes.personas.length);
       final Armado re = g.antes.acomodar(semilla: g.clave).armado;
+      final Map<String, int?> escrito = fechasEscritas();
       for (final PersonaArmada p in g.antes.personas) {
-        if (g.antes.numerosDe(p.id) == 0) continue;
-        expect(re.fechaDe(p.id), isNotNull, reason: p.miembro.nombre);
+        expect(re.fechaDe(p.id), escrito[p.miembro.nombre], reason: p.miembro.nombre);
       }
+      // La que se ve en pantalla es la misma que la escrita.
+      expect(hoy(contabilidad), escrito);
     });
 
     test('lo sorteado se guarda y, al reconstruir el estado desde el almacén, sigue igual', () {
       final AlmacenEnMemoria mem = AlmacenEnMemoria();
+      final SorteoGuardado original = estado.sorteoDe('contabilidad')!;
       final EstadoApp uno = EstadoApp()..usarAlmacen(mem);
-      final Armado lista = armadoInicial(contabilidad, sinFechas: true);
-      uno.guardarSorteo('otro-san', lista, 'ABCD-1234');
+      uno.guardarSorteo('contabilidad', original.antes, 'CONTA-2026-1369');
       expect(mem.datos.keys.any((String k) => k == EstadoApp.claveSorteos), isTrue);
       final EstadoApp dos = EstadoApp()..usarAlmacen(mem);
-      final SorteoGuardado? g = dos.sorteoDe('otro-san');
-      expect(g, isNotNull);
-      expect(g!.clave, 'ABCD-1234');
-      final RepeticionSorteo r = repetirSorteo(g.antes, g.clave, <String, int?>{
-        for (final PersonaArmada p in g.antes.personas)
-          p.miembro.nombre: g.antes.acomodar(semilla: g.clave).armado.fechaDe(p.id),
-      });
+      final SorteoGuardado g = dos.sorteoDe('contabilidad')!;
+      expect(g.clave, 'CONTA-2026-1369');
+      expect(g.antes.personas.length, 28);
+      final RepeticionSorteo r = repetirSorteo(g.antes, g.clave, fechasEscritas());
+      expect(r.total, 28);
       expect(r.saleIgual, isTrue);
+      // Y si se mueve a alguien a mano, ya no sale igual y dice su nombre.
+      final Map<String, int?> movido = fechasEscritas()
+        ..['Ana Lucía Féliz'] = 9
+        ..['Yudelka Batista'] = 1;
+      final RepeticionSorteo m = repetirSorteo(g.antes, g.clave, movido);
+      expect(m.saleIgual, isFalse);
+      expect(m.movidos.toSet(), <String>{'Ana Lucía F.', 'Yudelka B.'});
+    });
+
+    test('cero personas comparadas nunca es «Sale igual»', () {
+      const RepeticionSorteo vacio = RepeticionSorteo(0, 0, <String>[]);
+      expect(vacio.saleIgual, isFalse);
+      expect(vacio.texto.startsWith('Sale igual'), isFalse);
     });
   });
 
@@ -261,7 +330,7 @@ void main() {
   });
 
   group('F · cabos sueltos', () {
-    test('un borrador con 1½ no se corrige en silencio: no se abre', () {
+    test('un san sin terminar con 1½ se abre igual, con la cantidad en el entero de abajo y sin aviso', () {
       final SanNuevo ok = SanNuevo(
         nombre: 'San de prueba',
         cuota: 1000,
@@ -276,6 +345,28 @@ void main() {
       );
       final Map<String, Object?> json = sanNuevoAJson(ok)..['topeNumeros'] = 3;
       expect(() => sanNuevoDeJson(json), throwsArgumentError);
+      final AlmacenEnMemoria mem = AlmacenEnMemoria();
+      GestorSinTerminar()
+        ..usarAlmacen(mem)
+        ..guardar(SinTerminar(
+          id: 'nuevo-prueba',
+          origen: OrigenSinTerminar.nuevo,
+          nombre: 'San de prueba',
+          tocado: DateTime(2026, 12, 1),
+          sanNuevo: json,
+        ));
+      final GestorSinTerminar g = GestorSinTerminar()..usarAlmacen(mem);
+      expect(g.tomarAvisoDeDescarte(), isNull);
+      final SinTerminar abierto = g.lista.firstWhere((SinTerminar x) => x.id == 'nuevo-prueba');
+      expect(sanNuevoDeJson(abierto.sanNuevo!).topeNumeros, 2);
+    });
+
+    test('un guardado que de verdad no se puede leer sí avisa y empieza de nuevo', () {
+      final AlmacenEnMemoria mem = AlmacenEnMemoria()
+        ..guardar(claveSinTerminar, '{esto no es json');
+      final GestorSinTerminar g = GestorSinTerminar()..usarAlmacen(mem);
+      expect(g.tomarAvisoDeDescarte(),
+          'No pudimos abrir tu san sin terminar. Tendrás que empezarlo de nuevo.');
     });
 
     test('los textos de «Por números» y «Dividir mi número» son exactamente estos', () {

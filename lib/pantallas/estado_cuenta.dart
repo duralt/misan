@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import 'solo_organiza.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_volver.dart';
@@ -53,7 +54,9 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final San san = widget.san ?? sanPorId(widget.sanId);
+    final San? existe = widget.san ?? sanPorId(widget.sanId);
+    if (existe == null) return const PantallaSanNoExiste();
+    final San san = existe;
     // Quien solo participa ve su propio estado de cuenta, no el de otras personas.
     final Miembro quien = puedeOrganizar(san) ? (widget.miembro ?? Gente.yokasta) : Gente.yokasta;
     final ThemeData t = Theme.of(context);

@@ -160,6 +160,21 @@ Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
 /// lo trata como un san que no se puede abrir (se avisa y se decide).
 SanNuevo sanNuevoDeJson(Map<String, Object?> j) => _sanNuevoDeJson(j);
 
+/// El json de un san sin terminar con las cantidades no válidas (1½, 2½…) bajadas al valor de
+/// abajo, como propuesta sin confirmar: el san se abre y quien organiza la corrige. Si ya valen,
+/// devuelve el mismo [j].
+Map<String, Object?> jsonSanNuevoCorregido(Map<String, Object?> j) {
+  final int escala = (j['medios'] as bool? ?? false) ? 2 : 1;
+  final int tope = j['topeNumeros']! as int;
+  final int apartados = j['apartados']! as int;
+  if (cantidadValida(tope, escala) && cantidadValida(apartados, escala)) return j;
+  return <String, Object?>{
+    ...j,
+    'topeNumeros': ajustarCantidad(tope, escala),
+    'apartados': ajustarCantidad(apartados, escala),
+  };
+}
+
 SanNuevo _sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
       nombre: j['nombre']! as String,
       cuota: j['cuota']! as int,
@@ -277,7 +292,7 @@ class SinTerminar {
   San? get san {
     switch (origen) {
       case OrigenSinTerminar.demo:
-        return cooperativa;
+        return sanPorId('cooperativa');
       case OrigenSinTerminar.nuevo:
         final Map<String, Object?>? n = sanNuevo;
         return n == null ? null : sanEnFormacion(sanNuevoDeJson(n));
@@ -469,9 +484,9 @@ class GestorSinTerminar extends ChangeNotifier {
 
   /// El demo: el «San de la cooperativa» tocado hace 5 días.
   SinTerminar _demo() => SinTerminar(
-        id: cooperativa.id,
+        id: sanPorId('cooperativa')!.id,
         origen: OrigenSinTerminar.demo,
-        nombre: cooperativa.nombre,
+        nombre: sanPorId('cooperativa')!.nombre,
         tocado: DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day - 5),
         armado: armadoCooperativa(),
       );
@@ -529,7 +544,12 @@ class GestorSinTerminar extends ChangeNotifier {
         final SinTerminar x =
             SinTerminar.deJson(Map<String, Object?>.from(s! as Map<Object?, Object?>));
         final Map<String, Object?>? n = x.sanNuevo;
-        if (n != null) sanNuevoDeJson(n);
+        if (n != null) {
+          // Una cantidad no válida no tira el san: se baja al entero de abajo y se abre.
+          final Map<String, Object?> bueno = jsonSanNuevoCorregido(n);
+          sanNuevoDeJson(bueno);
+          x.sanNuevo = bueno;
+        }
         hechos.add(x);
       } on ArgumentError {
         _descartado = true;

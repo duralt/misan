@@ -352,7 +352,7 @@ class MisanApp extends StatelessWidget {
       case '/asignar':
         {
           final Object? args = settings.arguments;
-          final San sanArmar = args is San ? args : cooperativa;
+          final San sanArmar = args is San ? args : sanPorId('cooperativa')!;
           pantalla = puedeOrganizar(sanArmar)
               ? PantallaArmar(san: sanArmar)
               : const PantallaSoloOrganiza();
@@ -395,7 +395,7 @@ class MisanApp extends StatelessWidget {
             ruta.startsWith('/recordatorios/') ? ruta.substring('/recordatorios/'.length) : '';
         if (idRecordatorios.isNotEmpty &&
             sanesTodos.any((San s) => s.id == idRecordatorios)) {
-          final San sanRec = sanPorId(idRecordatorios);
+          final San sanRec = sanPorId(idRecordatorios)!;
           pantalla = puedeOrganizar(sanRec)
               ? PantallaRecordatorios(san: sanRec)
               : const PantallaSoloOrganiza();
