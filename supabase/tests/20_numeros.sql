@@ -17,7 +17,7 @@ select set_config('t.rep', public.reparto_guardado('b0000000-0000-4000-8000-0000
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.asignar_numeros('c2000000-0000-4000-8000-000000000002', 7) $$,
-  'P0001', 'Pasa el tope de 6 por persona', 'asignar_numeros respeta el tope');
+  'P0001', 'Una persona no puede llevar más números de los que se cobran en una fecha.', 'asignar_numeros no pasa lo que se cobra en una fecha');
 select throws_ok($$ select public.asignar_numeros('c2000000-0000-4000-8000-000000000002', 4) $$,
   'P0001', 'Solo quedan 3 números', 'asignar_numeros respeta el cupo');
 select lives_ok($$ select public.asignar_numeros('c2000000-0000-4000-8000-000000000002', 3) $$, 'Reasignar los mismos números está bien');
@@ -40,7 +40,7 @@ select throws_ok($$ select public.guardar_reparto('b0000000-0000-4000-8000-00000
 select lives_ok($$ select public.guardar_reparto('b0000000-0000-4000-8000-000000000002', current_setting('t.rep')::jsonb) $$,
   'Un reparto válido se guarda');
 select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
-           where f.san_id = 'b0000000-0000-4000-8000-000000000002'), 8, 'Quedaron los 8 cobros del reparto');
+           where f.san_id = 'b0000000-0000-4000-8000-000000000002'), 5, 'Quedaron los 5 cobros del reparto');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.activar_san('b0000000-0000-4000-8000-000000000002') $$,

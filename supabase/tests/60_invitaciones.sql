@@ -15,7 +15,7 @@ end $f$;
 
 -- Una invitación a un número sin cuenta se engancha cuando esa persona se registra.
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.san', public.crear_san('{"nombre":"Invitadas","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":4,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.san', public.crear_san('{"nombre":"Invitadas","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":4,"numeros_por_fecha":4,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.clave', (select clave from public.sanes where id = current_setting('t.san')::uuid), true);
 select set_config('t.inv', public.invitar(current_setting('t.san')::uuid, 'Nueva', '809-555-0077', 1)::text, true);
 select is((select persona_id from public.miembros where id = current_setting('t.inv')::uuid), null::uuid,

@@ -118,12 +118,11 @@ select set_config('t.fechas', (
   from unnest(array['2027-01-04','2027-01-09','2027-01-23','2027-01-30','2027-02-06','2027-02-13',
                     '2027-02-20','2027-02-27','2027-03-06','2027-03-13']::date[]) with ordinality t(f, n))::text, true);
 select set_config('t.gente', (
-  with nums(i, k) as (
-    select i, case when i = 1 then 5 when i <= 19 then 4 when i <= 25 then 3 when i = 26 then 3 else 2 end
-    from generate_series(1, 27) i),
-  pos as (
-    select i, k, coalesce(sum(k) over (order by i rows between unbounded preceding and 1 preceding), 0)::int as ini
-    from nums)
+  with g as (
+    select a.d, x.k::text::numeric as k, row_number() over (order by a.d, x.o) as i
+    from jsonb_array_elements('[[5,5],[4,3,3],[4,4,2],[4,3,3],[4,4,2],[4,3,3],[4,4,2],[5,5],[4,3,3],[5,5]]'::jsonb)
+           with ordinality a(arr, d),
+         jsonb_array_elements(a.arr) with ordinality x(k, o))
   select jsonb_agg(jsonb_build_object(
     'nombre', 'Persona de prueba ' || lpad(i::text, 2, '0'),
     'telefono', case when i = 1 then null when i = 10 then '809-555-0004'
@@ -131,9 +130,8 @@ select set_config('t.gente', (
     'numeros', k,
     'pedido', case when i % 7 = 0 then 'ultimos' else null end,
     'yo', i = 1,
-    'cobros', (select jsonb_agg(jsonb_build_object('n', d, 'numeros', c, 'pedido', pos.i % 5 = 0) order by d)
-               from (select (p / 10) + 1 as d, count(*) as c from generate_series(pos.ini, pos.ini + pos.k - 1) p group by 1) q)
-  ) order by i) from pos)::text, true);
+    'cobros', jsonb_build_array(jsonb_build_object('n', d, 'numeros', k, 'pedido', i % 5 = 0))
+  ) order by i) from g)::text, true);
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
@@ -144,10 +142,10 @@ select throws_ok($$ select public.armar_san('b0000000-0000-4000-8000-00000000000
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
-    (current_setting('t.gente')::jsonb - 26) - 25) $$,
+    current_setting('t.gente')::jsonb - 26) $$,
   'P0001', 'Faltan 5 números por repartir', 'Si faltan números, dice cuántos');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
-    jsonb_set(current_setting('t.gente')::jsonb, '{20,cobros,0,n}', '10')) $$,
+    jsonb_set(current_setting('t.gente')::jsonb, '{23,cobros,0,n}', '10')) $$,
   'P0001', 'La fecha 9 suma 7 de 10', 'Si una fecha no suma, dice cuál');
 select throws_like($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
     jsonb_set(current_setting('t.gente')::jsonb, '{5,numeros}', '6')) $$,
@@ -159,8 +157,8 @@ select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, curr
     jsonb_set(current_setting('t.gente')::jsonb, '{4,nombre}', '"  "')) $$,
   'P0001', 'Falta el nombre de una persona', 'Cada persona lleva nombre');
 select throws_like($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
-    jsonb_set(current_setting('t.gente')::jsonb, '{2,cobros,1,numeros}', '1')) $$,
-  'Persona de prueba 03 lleva 4 números pero sus cobros suman 2', 'Los cobros de cada persona suman sus números');
+    jsonb_set(current_setting('t.gente')::jsonb, '{2,cobros,0,numeros}', '1')) $$,
+  'Persona de prueba 03 lleva 4 números pero sus cobros suman 1', 'Los cobros de cada persona suman sus números');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid,
     jsonb_set(current_setting('t.fechas')::jsonb, '{9,n}', '12'), current_setting('t.gente')::jsonb) $$,
   'P0001', 'Las fechas tienen que numerarse del 1 al 10, sin huecos', 'Las fechas van del 1 al 10 sin huecos');
@@ -190,8 +188,8 @@ select is((select count(*)::int from public.estado_cuotas
 select is((select numeros::int from public.miembros where id = current_setting('t.org')::uuid), 5,
   'La organizadora quedó con sus 5 números');
 select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
-            where f.san_id = current_setting('t.big')::uuid and c.pedido), 8,
-  'El turno pedido se guarda en los cobros (5 personas, 8 cobros)');
+            where f.san_id = current_setting('t.big')::uuid and c.pedido), 5,
+  'El turno pedido se guarda en los cobros (5 personas, 5 cobros)');
 select is((select count(*)::int from public.miembros_contacto c join public.miembros m on m.id = c.miembro_id
             where m.san_id = current_setting('t.big')::uuid and m.rol = 'miembro'), 26,
   'Cada persona (menos quien organiza) tiene su contacto');

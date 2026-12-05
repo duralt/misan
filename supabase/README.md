@@ -15,7 +15,9 @@ pruebas (`tests/`) y la configuración local (`config.toml`). La app Flutter tod
 | `miembros_contacto` | Teléfono de cada miembro (opcional), para que la organizadora lo vea y para enganchar invitaciones. |
 | `fechas`, `cobros` | Las fechas de entrega y quién cobra en cada una, con cuántos números, si cobra directo o por quien organiza, y si pidió ese turno (`pedido`). |
 | `borradores` | Sanes sin terminar de cada persona (el armado a medias en JSON). Solo por función; se avisan y se borran a los 30 días sin tocar. |
-| `pagos` | Pagos de cuota y traspasos: quién, a quién, cuánto, estado y captura. |
+| `divisiones` | Pedidos de dividir un número entre quien participa y otra persona, con su estado. La ven quien divide, la persona invitada y quien organiza. |
+| `movimientos_sorteo` | Quién se movió de fecha a mano después de un sorteo. |
+| `pagos` | Pagos de cuota, traspasos y ganancia: quién, a quién, cuánto, estado y captura. |
 | `sorteos` | Registro de cada sorteo o rifa, con la clave y el resultado, para poder comprobarlo. |
 | `cambios_turno` | Pedidos de cambio de fecha entre dos miembros y su resolución. |
 | `planes_plus` | Qué sanes tienen MiSan Plus (el Plus es por san). |
@@ -74,3 +76,11 @@ El seed (`seed.sql`) crea seis personas (teléfonos `+18095550001` a `+180955500
    desmarcar «Solo mostrar».
 
 Los secretos nunca van en el repositorio. El seed no se sube.
+
+## Reglas del 5 de diciembre (migración `20261205180000_reglas_dic5.sql`)
+
+- Una persona lleva ½ o números enteros (½, 1, 2, 3…), nunca 1½; el ½ solo en sanes con `medios`. Nadie lleva más números de los que se cobran en una fecha.
+- Cada persona cobra en una sola fecha (índice único en `cobros.miembro_id`). `resolver_cambio` mueve de fecha el cobro de cada quien y solo cambia turnos entre quienes llevan los mismos números.
+- Ganancia de quien organiza: `sanes.ganancia_pct` (0 a 10, apagada por defecto), `crear_san` la acepta (`ganancia_pct`), `cambiar_ganancia` solo antes de que entre alguien, `enviar_ganancia(fecha)` crea un pago tipo `ganancia` que confirma quien organiza con `revisar_pago` (quien cobra a través de quien organiza no lo crea). `estado_cuotas` suma `bruto`, `cuota_propia`, `ganancia` y `neto`; `ver_invitacion` devuelve `ganancia_pct` y `ganancia_por_numero`.
+- Dividir mi número: `pedir_division`, `responder_division_persona`, `responder_division` (quien organiza), `cancelar_division`. Con el san sin empezar, al aceptar las dos partes entra la persona nueva con su parte y su cobro en la misma fecha; con el san andando queda `pendiente_cuadre` y no se toca nada.
+- Sorteo comprobable: `sorteos` guarda clave, semilla, fecha, `entrada` (quiénes y con cuántos números) y `fuera` (quienes pidieron turno); no se edita ni se borra con el san andando. `ver_sorteo(san)` lo lee cualquier miembro, con los `movimientos` hechos a mano después.

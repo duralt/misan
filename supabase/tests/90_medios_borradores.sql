@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(82);
+select plan(89);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -20,40 +20,56 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.crear_san('{"nombre":"Impar","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1001,"cupo":6,"numeros_por_fecha":2,"medios":true,"orden":"a_mano","primer_pago":"2027-02-01"}'::jsonb) $$,
   'P0001', 'Con medio número, lo que paga cada número tiene que ser par', 'Con medios, la cuota tiene que ser par');
 select throws_ok($$ select public.crear_san('{"nombre":"Cuarto","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":6,"numeros_por_fecha":2,"medios":true,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":0.25}'::jsonb) $$,
-  'P0001', 'Lo mínimo es medio número', 'crear_san con medios rechaza 0.25');
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'crear_san con medios rechaza 0.25');
 select throws_ok($$ select public.crear_san('{"nombre":"Sin medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":6,"numeros_por_fecha":2,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":0.5}'::jsonb) $$,
   'P0001', 'Este san no admite medio número', 'crear_san sin medios rechaza 0.5');
 
-select set_config('t.med', public.crear_san('{"nombre":"Con medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":6,"numeros_por_fecha":2,"tope_por_persona":5,"medios":true,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":1.5}'::jsonb)::text, true);
+select set_config('t.med', public.crear_san('{"nombre":"Con medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":6,"numeros_por_fecha":2,"tope_por_persona":5,"medios":true,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.nomed', public.crear_san('{"nombre":"Sin medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":6,"numeros_por_fecha":2,"tope_por_persona":5,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
-select is((select numeros from public.miembros where san_id = current_setting('t.med')::uuid and rol = 'organizadora'), 1.5,
-  'Con medios, quien organiza lleva 1.5');
+select is((select numeros from public.miembros where san_id = current_setting('t.med')::uuid and rol = 'organizadora'), 1.0,
+  'Con medios, quien organiza lleva 1');
 select is((select medios from public.sanes where id = current_setting('t.med')::uuid), true, 'El san guarda que admite medios');
 
 select lives_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Medio Prueba', '809-555-0301', 0.5) $$,
   'Un san con medios acepta 0.5');
-select lives_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Uno y medio', '809-555-0302', 1.5) $$,
-  'Un san con medios acepta 1.5');
+select lives_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Uno Prueba', '809-555-0302', 1) $$,
+  'Y acepta 1');
+select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Uno y medio', '809-555-0307', 1.5) $$,
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'Pero no 1.5');
+select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Dos y medio', '809-555-0308', 2.5) $$,
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'Ni 2.5');
 select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Cuarto Prueba', '809-555-0303', 0.25) $$,
-  'P0001', 'Lo mínimo es medio número', 'Un san con medios rechaza 0.25');
-select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Muchos Prueba', '809-555-0304', 3) $$,
-  'P0001', 'Solo quedan 2.5 números', 'Los números que quedan salen sin ceros de más');
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'Un san con medios rechaza 0.25');
+select lives_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Dos Prueba', '809-555-0304', 2) $$, 'Acepta 2');
+select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Muchos Prueba', '809-555-0309', 2) $$,
+  'P0001', 'Solo quedan 1.5 números', 'Los números que quedan salen sin ceros de más');
+select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Tres Prueba', '809-555-0310', 3) $$,
+  'P0001', 'Una persona no puede llevar más números de los que se cobran en una fecha.', 'Nadie lleva más de lo que se cobra en una fecha');
 select throws_ok($$ select public.invitar(current_setting('t.nomed')::uuid, 'Medio Prueba', '809-555-0305', 0.5) $$,
   'P0001', 'Este san no admite medio número', 'Un san sin medios rechaza 0.5');
-select is((select sum(numeros) from public.miembros where san_id = current_setting('t.med')::uuid), 3.5,
+select is((select sum(numeros) from public.miembros where san_id = current_setting('t.med')::uuid), 4.5,
   'Los números suman con medios');
-select lives_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.med')::uuid and nombre = 'Medio Prueba'), 2.5) $$,
-  'asignar_numeros acepta medios');
-select throws_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.med')::uuid and nombre = 'Medio Prueba'), 2.75) $$,
-  'P0001', 'Lo mínimo es medio número', 'asignar_numeros rechaza 0.25 de más');
-select throws_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.nomed')::uuid and rol = 'organizadora'), 1.5) $$,
-  'P0001', 'Este san no admite medio número', 'asignar_numeros sin medios rechaza 1.5');
+select lives_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.med')::uuid and nombre = 'Medio Prueba'), 1) $$,
+  'asignar_numeros acepta enteros');
+select throws_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.med')::uuid and nombre = 'Medio Prueba'), 1.5) $$,
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'asignar_numeros rechaza 1.5');
+select throws_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.nomed')::uuid and rol = 'organizadora'), 0.5) $$,
+  'P0001', 'Este san no admite medio número', 'asignar_numeros sin medios rechaza 0.5');
 select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Cero Prueba', '809-555-0306', 0) $$,
   'P0001', 'Los números tienen que ser más de cero', 'Cero no vale');
 select is((select medios from public.ver_invitacion((select clave from public.sanes where id = current_setting('t.med')::uuid))), true,
   'ver_invitacion dice si el san admite medios');
-select is((select lugares_libres from public.ver_invitacion((select clave from public.sanes where id = current_setting('t.med')::uuid))), 0.5,
-  'Y los lugares libres pueden ser medios');
+select is((select lugares_libres from public.ver_invitacion((select clave from public.sanes where id = current_setting('t.med')::uuid))), 1.0,
+  'Y los lugares libres se cuentan bien');
+select throws_ok($$ select public.guardar_reparto(current_setting('t.med')::uuid,
+    '[{"n":1,"fecha":"2027-02-01","cobros":[{"miembro":"c9000000-0000-4000-8000-000000000001","numeros":1.5,"via":"directo"}]}]') $$,
+  'P0001', null, 'guardar_reparto tampoco acepta 1.5 (ni nada fuera de regla)');
+reset role;
+select throws_ok($$ insert into public.miembros (san_id, nombre, numeros) values (current_setting('t.med')::uuid, 'Tabla', 1.5) $$,
+  '23514', null, 'La tabla miembros rechaza 1.5');
+select throws_ok($$ insert into public.miembros (san_id, nombre, numeros) values (current_setting('t.med')::uuid, 'Tabla', 0.25) $$,
+  '23514', null, 'La tabla miembros rechaza 0.25');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 
 -- armar_san con medios: 100 números, 10 por fecha, cuota 1,000; la organizadora cobra sus 5 en la fecha 1
 select set_config('t.big', public.crear_san('{"nombre":"San con medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":100,"numeros_por_fecha":10,"tope_por_persona":5,"medios":true,"orden":"a_mano","primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
@@ -63,50 +79,46 @@ select set_config('t.fechas', (
   select jsonb_agg(jsonb_build_object('n', n, 'fecha', f) order by n)
   from unnest(array['2027-01-04','2027-01-09','2027-01-23','2027-01-30','2027-02-06','2027-02-13',
                     '2027-02-20','2027-02-27','2027-03-06','2027-03-13']::date[]) with ordinality t(f, n))::text, true);
--- 5 + 18 de 4 + 6 de 3 + 2 + 1.5 + 0.5 + 0.5 + 0.5; las tres últimas medias caen juntas en la fecha 10
+-- Como en el otro armado, pero la última fecha lleva 5 + 4 + 0.5 + 0.5: dos medios juntos en la fecha 10
 select set_config('t.gente', (
-  with nums(i, k) as (
-    select i, case when i = 1 then 5 when i <= 19 then 4 when i <= 25 then 3 when i = 26 then 2
-                   when i = 27 then 1.5 else 0.5 end
-    from generate_series(1, 30) i),
-  pos as (
-    select i, k, (coalesce(sum(k * 2) over (order by i rows between unbounded preceding and 1 preceding), 0))::int as ini
-    from nums)
+  with g as (
+    select a.d, x.k::text::numeric as k, row_number() over (order by a.d, x.o) as i
+    from jsonb_array_elements('[[5,5],[4,3,3],[4,4,2],[4,3,3],[4,4,2],[4,3,3],[4,4,2],[5,5],[4,3,3],[5,4,0.5,0.5]]'::jsonb)
+           with ordinality a(arr, d),
+         jsonb_array_elements(a.arr) with ordinality x(k, o))
   select jsonb_agg(jsonb_build_object(
     'nombre', 'Persona de medio ' || lpad(i::text, 2, '0'),
     'telefono', case when i = 1 then null else '809-555-' || lpad((2100 + i)::text, 4, '0') end,
     'numeros', k,
     'yo', i = 1,
-    'cobros', (select jsonb_agg(jsonb_build_object('n', d, 'numeros', c, 'pedido', pos.i % 6 = 0) order by d)
-               from (select (p / 20) + 1 as d, count(*) * 0.5 as c
-                       from generate_series(pos.ini, pos.ini + (pos.k * 2)::int - 1) p group by 1) q)
-  ) order by i) from pos)::text, true);
+    'cobros', jsonb_build_array(jsonb_build_object('n', d, 'numeros', k, 'pedido', i % 6 = 0))
+  ) order by i) from g)::text, true);
 
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
-    jsonb_set(current_setting('t.gente')::jsonb, '{29,numeros}', '0.25')) $$,
-  'P0001', 'Lo mínimo es medio número', 'armar_san rechaza 0.25 en un san con medios');
+    jsonb_set(current_setting('t.gente')::jsonb, '{28,numeros}', '0.25')) $$,
+  'P0001', 'Los números van de medio o enteros: ½, 1, 2, 3…', 'armar_san rechaza 0.25 en un san con medios');
 select set_config('t.nm', public.crear_san('{"nombre":"Cien sin medios","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":100,"numeros_por_fecha":10,"tope_por_persona":5,"orden":"a_mano","primer_pago":"2027-01-04"}'::jsonb)::text, true);
 select throws_ok($$ select public.armar_san(current_setting('t.nm')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
   'P0001', 'Este san no admite medio número', 'armar_san sin medios rechaza medios');
 
 select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb, 'semilla-uno') $$,
   'armar_san con medios guarda el armado');
-select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 30, 'Quedan 30 miembros');
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 29, 'Quedan 29 miembros');
 select is((select sum(numeros) from public.miembros where san_id = current_setting('t.big')::uuid), 100.0,
   'Los números suman 100 con las medias');
 select is((select count(*)::int from public.fechas f where f.san_id = current_setting('t.big')::uuid
             and (select sum(c.numeros) from public.cobros c where c.fecha_id = f.id) = 10), 10,
   'Todas las fechas suman 10');
 select is((select count(*)::int from public.cobros c join public.miembros m on m.id = c.miembro_id
-            where m.san_id = current_setting('t.big')::uuid and c.numeros = 0.5), 3,
-  'Hay tres cobros de medio número, juntos en la misma fecha');
+            where m.san_id = current_setting('t.big')::uuid and c.numeros = 0.5), 2,
+  'Hay dos cobros de medio número, juntos en la misma fecha');
 select is((select count(distinct f.n)::int from public.cobros c join public.miembros m on m.id = c.miembro_id
             join public.fechas f on f.id = c.fecha_id
             where m.san_id = current_setting('t.big')::uuid and c.numeros = 0.5), 1, 'Todos en la fecha 10');
 
 -- Turno pedido por cobro y semilla del sorteo
 select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
-            where f.san_id = current_setting('t.big')::uuid and c.pedido), 7,
+            where f.san_id = current_setting('t.big')::uuid and c.pedido), 4,
   'El pedido se guarda en los cobros de quienes lo pidieron');
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.big')::uuid and semilla = 'semilla-uno'), 1,
   'Con semilla se guarda el sorteo');
@@ -131,7 +143,7 @@ select is((select count(*)::int from public.sorteos where san_id = current_setti
   'Sin semilla no queda un sorteo viejo que ya no corresponde');
 select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb, 'semilla-tres') $$,
   'Y se puede volver a armar con semilla');
-select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 30,
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 29,
   'Sin duplicar miembros');
 
 -- Dinero: quien lleva 0.5 debe 500 por fecha; en su fecha cobra 5,000 y no debe

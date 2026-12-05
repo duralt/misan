@@ -117,7 +117,7 @@ select results_eq($$ select debe, al_dia from public.estado_cuotas
                         and miembro_id = 'c2000000-0000-4000-8000-000000000002' $$,
   $$ values (0, true) $$, 'Quien cobra parte de sus números no debe nada (cobro por número = cupo × cuota / por fecha)');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
-select throws_ok($$ select public.enviar_pago('d2000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000001', 100) $$,
+select throws_ok($$ select public.enviar_pago('d2000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000003', 100) $$,
   'P0001', 'Ya no te falta nada por pagar en esa fecha', 'No se envía pago si no se debe nada');
 
 select * from finish();

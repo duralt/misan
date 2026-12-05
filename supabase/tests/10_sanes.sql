@@ -14,7 +14,7 @@ begin
 end $f$;
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select set_config('t.san', public.crear_san('{"nombre":"Prueba","modalidad":"igual","frecuencia":"quincenal","dias":[15,30],"cuota":1000,"cupo":4,"tope_por_persona":3,"primer_pago":"2027-01-15","mis_numeros":1}'::jsonb)::text, true) $$,
+select lives_ok($$ select set_config('t.san', public.crear_san('{"nombre":"Prueba","modalidad":"igual","frecuencia":"quincenal","dias":[15,30],"cuota":1000,"cupo":4,"numeros_por_fecha":4,"tope_por_persona":3,"primer_pago":"2027-01-15","mis_numeros":1}'::jsonb)::text, true) $$,
   'Marisol crea un san');
 select is((select rol::text from public.miembros where san_id = current_setting('t.san')::uuid), 'organizadora',
   'Quien crea el san queda como organizadora');
