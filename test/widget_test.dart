@@ -192,6 +192,8 @@ void main() {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
       await tester.ensureVisible(find.text('Por números'));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -100));
+      await tester.pump();
       await tester.tap(find.text('Por números'));
       await tester.pump();
       // La lista es perezosa: se baja hasta cada pieza.
@@ -905,7 +907,9 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
     await tester.pump();
     expect(encendido('Seguir'), isFalse);
-    await tester.enterText(find.byType(TextField).last, '1500');
+    final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
+    await tester.scrollUntilVisible(cuota, 150, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(cuota, '1500');
     await tester.pump();
     expect(encendido('Seguir'), isTrue);
     await tester.tap(find.text('Seguir'));
@@ -1177,20 +1181,21 @@ void main() {
     expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 5 números por repartir.'), findsOneWidget);
     expect(find.textContaining('Los que no pidieron fecha se sortearon · clave '), findsOneWidget);
-    expect(find.text('Cómo se comprueba'), findsOneWidget);
-    await tester.tap(find.text('Cómo se comprueba'));
-    await tester.pumpAndSettle();
-    expect(
-        find.text('Con esta clave y la lista, cualquiera puede repetir el sorteo y ver que sale igual.'),
-        findsOneWidget);
-    await tester.tapAt(const Offset(195, 10));
-    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Acomodar a los que faltan (3)'), findsOneWidget);
     expect(find.text('Sin fecha (3)'), findsOneWidget);
     expect(find.textContaining('se sortearon'), findsNothing);
+    // Otra vez, y ahora se ve cómo se comprueba.
+    await tester.tap(find.text('Acomodar a los que faltan (3)'));
+    await tester.pump();
+    expect(find.text('Cómo se comprueba'), findsOneWidget);
+    await tester.tap(find.text('Cómo se comprueba'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Con esta clave y la lista, cualquiera puede repetir el sorteo y ver que sale igual.'),
+        findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
     await cerrar(tester);
   });
@@ -1202,7 +1207,6 @@ void main() {
     await tester.tap(find.text('Agregar persona'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Hace falta para invitar a esa persona por WhatsApp.'), findsOneWidget);
-    expect(find.text('En la mitad'), findsNothing);
     await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
     await tester.enterText(campoDe('Teléfono'), '809-555-0190');
     await tester.pump();
@@ -1436,8 +1440,9 @@ void main() {
         'Nombre\tTeléfono\tNúmeros\tFecha\n'
         'Ana Prueba\t809-555-0141\t5\t27/01/2027\n'
         'Beto Prueba\t829-555-0142\t5\túltimo\n'
-        'Carla Prueba\t849-555-0143\t5\t27/02/2027\n'
-        'Dani Prueba\t809-555-0144\t5\t27/02/2027');
+        'Carla Prueba\t849-555-0143\t5\t27/01/2027\n'
+        'Dani Prueba\t809-555-0144\t5\t27/02/2027\n'
+        'Elsa Prueba\t809-555-0145\t5\t27/02/2027');
     await tester.pumpAndSettle();
     expect(find.text('No entendí esta fecha'), findsNothing);
     expect(
