@@ -41,6 +41,32 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
     sinTerminar.revisar();
   }
 
+  /// Los sanes donde pediste tu puesto y todavía no te aceptan.
+  Widget _pendientes(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final List<SanNuevo> lista = <SanNuevo>[
+      for (final String c in estado.pedidosPendientes)
+        if (sanDeInvitacion(c) != null) sanDeInvitacion(c)!,
+    ];
+    if (lista.isEmpty) return const SizedBox.shrink();
+    return Grupo(
+      hijos: <Widget>[
+        for (final SanNuevo s in lista)
+          Fila(
+            titulo: s.nombre,
+            tituloFuerte: true,
+            subtitulo: 'Pendiente de que te acepten',
+            fin: Text(
+              'Pediste ${cantidadTexto(estado.pedidoPropio(s.codigo)!.unidades, s.escala)}',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/u/${s.codigo.replaceAll('-', '')}'),
+          ),
+      ],
+    );
+  }
+
   Widget _sinTerminar(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final List<SinTerminar> lista = sinTerminar.lista;
@@ -144,7 +170,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
           BandaPestana(titulo: 'Sanes', subtitulo: resumenSanes),
           Expanded(
             child: ListenableBuilder(
-              listenable: sinTerminar,
+              listenable: Listenable.merge(<Listenable>[sinTerminar, estado]),
               builder: (BuildContext context, Widget? _) => ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
@@ -152,6 +178,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
                 _grupoSan(context, familiar),
                 const ResumenSanNumeros(),
                 const ResumenSanBarrio(),
+                _pendientes(context),
                 _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

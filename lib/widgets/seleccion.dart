@@ -62,6 +62,7 @@ class OpcionSeleccion extends StatelessWidget {
     required this.elegida,
     required this.alTocar,
     this.plus = false,
+    this.habilitada = true,
   });
 
   final IconoMiSan icono;
@@ -69,6 +70,9 @@ class OpcionSeleccion extends StatelessWidget {
   final String? detalle;
   final bool elegida;
   final VoidCallback alTocar;
+
+  /// Apagada: no se puede elegir (sale atenuada y sin tocar).
+  final bool habilitada;
 
   /// Con la etiqueta «Plus» junto al círculo (funciones de MiSan Plus).
   final bool plus;
@@ -80,11 +84,14 @@ class OpcionSeleccion extends StatelessWidget {
       child: Semantics(
         inMutuallyExclusiveGroup: true,
         checked: elegida,
-        child: Fila(
+        enabled: habilitada,
+        child: Opacity(
+          opacity: habilitada ? 1 : 0.5,
+          child: Fila(
           inicio: CuadritoIcono(icono),
           titulo: titulo,
           subtitulo: detalle,
-          alTocar: alTocar,
+          alTocar: habilitada ? alTocar : null,
           fin: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -110,6 +117,7 @@ class OpcionSeleccion extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

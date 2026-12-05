@@ -256,10 +256,14 @@ class SanNuevo {
     this.cuandoRifa = CuandoRifa.alReunir,
     this.diasAntesRifa = 2,
     this.medios = false,
+    this.eleccion,
   });
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
+
+  /// Si quien organiza abrió el san para que cada quien elija su fecha por el enlace.
+  final EleccionAbierta? eleccion;
 
   /// Solo «por números»: quién decide cuántos números lleva cada quien.
   final AsignaNumeros asignaNumeros;
@@ -472,7 +476,15 @@ final SanNuevo sanAlmacen = SanNuevo(
   topeNumeros: 6,
   numerosPorFecha: 10,
   numerosOcupados: 63,
+  // Quien organiza abrió tres fechas para que cada quien elija (la 2.ª, la 4.ª y la 7.ª).
+  eleccion: EleccionAbierta(hasta: DateTime(2026, 12, 11), caben: <int, int>{1: 3, 3: 5, 6: 1}),
 );
+
+/// El san de un enlace de invitación con elección abierta, por su código (con o sin guion).
+SanNuevo? sanDeInvitacion(String codigo) =>
+    codigo.replaceAll('-', '').toUpperCase() == sanAlmacen.codigo.replaceAll('-', '')
+        ? sanAlmacen
+        : null;
 
 /// La invitación al «San de la cooperativa»: Yokasta R. le apartó 5 números a quien la recibe.
 final SanNuevo sanCooperativa = SanNuevo(
@@ -1655,6 +1667,26 @@ class PedidoEleccion {
 
   String get nombre => miembro.nombre;
   String get telefono => miembro.telefono;
+}
+
+/// Lo que se puede elegir por el enlace de un san ajeno: hasta cuándo y, de las fechas abiertas
+/// (posición en [SanNuevo.fechas]), cuántas unidades caben todavía en cada una.
+class EleccionAbierta {
+  const EleccionAbierta({required this.hasta, required this.caben});
+
+  final DateTime hasta;
+  final Map<int, int> caben;
+}
+
+/// Lo que pidió quien recibió el enlace: cuántas unidades y qué fecha (nula: «que me lo rifen»).
+class PedidoPropio {
+  const PedidoPropio(this.unidades, this.fecha, {this.aceptado = false});
+
+  final int unidades;
+  final int? fecha;
+
+  /// Verdadero cuando quien organiza lo aceptó.
+  final bool aceptado;
 }
 
 /// Lo que dejó «Cerrar la elección»: si cerró, a cuántas personas sorteó y el acomodo.
@@ -3422,6 +3454,43 @@ class EstadoApp extends ChangeNotifier {
   void limpiarArmados() {
     _armados.clear();
     _clavesArmado.clear();
+  }
+
+  // ---------- 0.13: lo que pide quien recibe el enlace ----------
+
+  final Map<String, PedidoPropio> _pedidosPropios = <String, PedidoPropio>{};
+  final Set<String> _eleccionesCerradas = <String>{};
+
+  /// El pedido de esta persona en el san con ese [codigo] de invitación, o nulo.
+  PedidoPropio? pedidoPropio(String codigo) => _pedidosPropios[codigo];
+
+  /// Los códigos de los sanes donde esta persona pidió su puesto y todavía no la aceptan.
+  List<String> get pedidosPendientes => <String>[
+        for (final MapEntry<String, PedidoPropio> e in _pedidosPropios.entries)
+          if (!e.value.aceptado) e.key,
+      ];
+
+  void ponerPedidoPropio(String codigo, PedidoPropio pedido) {
+    _pedidosPropios[codigo] = pedido;
+    notifyListeners();
+  }
+
+  void quitarPedidoPropio(String codigo) {
+    _pedidosPropios.remove(codigo);
+    notifyListeners();
+  }
+
+  /// Si la fecha límite de ese san ya pasó (en la maqueta, con un botón de demostración).
+  bool eleccionCerrada(String codigo) => _eleccionesCerradas.contains(codigo);
+
+  void cerrarEleccionPropia(String codigo) {
+    _eleccionesCerradas.add(codigo);
+    notifyListeners();
+  }
+
+  void limpiarPedidosPropios() {
+    _pedidosPropios.clear();
+    _eleccionesCerradas.clear();
   }
 
   /// La clave con la que se sorteó a quienes no pidieron fecha en el último «Acomodar» de [id].

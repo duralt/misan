@@ -29,6 +29,7 @@ void main() {
   // cada prueba empieza limpia.
   tearDown(() {
     estado.limpiarArmados();
+    estado.limpiarPedidosPropios();
     estado.limpiarRenovacion();
     estado.borrarPlantillas();
     estado.desactivarPlus();
@@ -311,19 +312,28 @@ void main() {
     });
   }
 
-  testWidgets('/u/R9T4ALMC: invitación por números con contador', (WidgetTester tester) async {
-    telefono(tester);
+  testWidgets('/u/R9T4ALMC: invitación abierta para elegir, con contador y fechas',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/u/R9T4ALMC');
     expect(find.textContaining('te invitó a formar parte de «San del almacén»'), findsOneWidget);
-    expect(find.text('¿Cuántos números vas a llevar?'), findsOneWidget);
-    expect(find.text('Pagas RD\$4,000 cada 27 · cobras RD\$40,000 en tu fecha'), findsOneWidget);
-    expect(find.text('Al entrar te comprometes a pagar RD\$4,000 cada 27 durante 10 meses.'),
-        findsOneWidget);
-    expect(find.text('Sí, entro con 4 números'), findsOneWidget);
-    expect(find.text('No, gracias'), findsOneWidget);
-    expect(find.text('¿Cómo quieres cobrar?'), findsOneWidget);
-    expect(find.text('Directo a mi cuenta'), findsOneWidget);
-    expect(find.text('A través de Altagracia R.'), findsOneWidget);
+    expect(find.text('¿Cuántos números quieres?'), findsOneWidget);
+    expect(find.text('Pagas RD\$2,000 en cada fecha y cobras RD\$20,000.'), findsOneWidget);
+    expect(find.text('¿Cuándo quieres cobrar?'), findsOneWidget);
+    expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);
+    expect(find.text('Pedir mi puesto'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Sanes: lo pedido sale como «Pendiente de que te acepten»', (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    estado.ponerPedidoPropio(sanAlmacen.codigo, const PedidoPropio(4, null));
+    await abrir(tester, '/sanes');
+    expect(find.text('Pendiente de que te acepten'), findsOneWidget);
+    expect(find.text('San del almacén'), findsOneWidget);
+    estado.ponerPedidoPropio(sanAlmacen.codigo, const PedidoPropio(4, null, aceptado: true));
+    await tester.pump();
+    expect(find.text('Pendiente de que te acepten'), findsNothing);
     await cerrar(tester);
   });
 
@@ -2015,11 +2025,11 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/u/R9T4ALMC no cambia: sigue escogiendo y no hay «Pedir otra cantidad»',
+  testWidgets('/u/R9T4ALMC abierto: no hay «Pedir otra cantidad» ni «¿Cómo quieres cobrar?»',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/u/R9T4ALMC');
-    expect(find.text('¿Cuántos números vas a llevar?'), findsOneWidget);
+    expect(find.text('¿Cuántos números vas a llevar?'), findsNothing);
     expect(find.text('Pedir otra cantidad'), findsNothing);
     await cerrar(tester);
   });

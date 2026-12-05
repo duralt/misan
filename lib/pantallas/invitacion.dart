@@ -5,6 +5,7 @@ import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
+import '../widgets/boton_demo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/seleccion.dart';
 
@@ -186,6 +187,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
 
   @override
   Widget build(BuildContext context) {
+    if (_san.porNumeros && _san.eleccion != null) return TarjetaEleccion(san: _san);
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final SanNuevo san = _san;
@@ -303,6 +305,358 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             child: Text(
               'Te avisamos cuando ${org.corto} te apruebe.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// La invitación a un san «por números» que quien organiza abrió para que cada quien elija:
+/// cuántos números quiere y en qué fecha cobrar (o «que me lo rifen»). Después de pedir, queda
+/// «Pediste tu puesto» hasta que quien organiza acepte.
+class TarjetaEleccion extends StatefulWidget {
+  const TarjetaEleccion({super.key, required this.san});
+
+  final SanNuevo san;
+
+  @override
+  State<TarjetaEleccion> createState() => _EstadoTarjetaEleccion();
+}
+
+class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
+  late int _numeros;
+  int? _fecha;
+  bool _editando = false;
+
+  SanNuevo get _san => widget.san;
+  EleccionAbierta get _eleccion => _san.eleccion!;
+  String get _codigo => _san.codigo;
+  PedidoPropio? get _pedido => estado.pedidoPropio(_codigo);
+  bool get _cerrada => estado.eleccionCerrada(_codigo);
+
+  @override
+  void initState() {
+    super.initState();
+    final PedidoPropio? p = estado.pedidoPropio(_codigo);
+    _numeros = p?.unidades ?? (2 * _san.escala).clamp(1, _maximo);
+    _fecha = p?.fecha;
+  }
+
+  /// Lo más que puede pedir: el máximo por persona o lo que queda, lo que sea menos.
+  int get _maximo {
+    final int m = _san.topeNumeros < _san.quedan ? _san.topeNumeros : _san.quedan;
+    return m < 1 ? 1 : m;
+  }
+
+  int get _n => _numeros.clamp(1, _maximo);
+
+  /// Las fechas abiertas, en orden, con lo que cabe en cada una.
+  List<MapEntry<int, int>> get _abiertas {
+    final List<MapEntry<int, int>> l = _eleccion.caben.entries.toList();
+    l.sort((MapEntry<int, int> a, MapEntry<int, int> b) => a.key.compareTo(b.key));
+    return l;
+  }
+
+  String _fechaLarga(int i) {
+    final DateTime f = _san.fechas[i];
+    return '${fechaCorta(f)} ${f.year}';
+  }
+
+  String _lineaPedido(PedidoPropio p) {
+    final String num = cantidadTexto(p.unidades, _san.escala);
+    return p.fecha == null ? '$num · que te lo rifen' : '$num · ${_fechaLarga(p.fecha!)}';
+  }
+
+  void _cambiarNumeros(int v) {
+    setState(() {
+      _numeros = v;
+      final int? f = _fecha;
+      if (f != null && v > (_eleccion.caben[f] ?? 0)) _fecha = null;
+    });
+  }
+
+  void _pedir() {
+    if (!estado.sesion) {
+      estado.registro.entrandoA = _san;
+      Navigator.of(context).pushNamed('/registro/telefono');
+      return;
+    }
+    estado.ponerPedidoPropio(_codigo, PedidoPropio(_n, _fecha));
+    setState(() => _editando = false);
+  }
+
+  void _retirar() {
+    final PedidoPropio? antes = _pedido;
+    if (antes == null) return;
+    estado.quitarPedidoPropio(_codigo);
+    setState(() => _editando = false);
+    avisar(context, 'Retiraste tu pedido', accion: 'Deshacer', alTocar: () {
+      estado.ponerPedidoPropio(_codigo, antes);
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _irAlInicio() {
+    Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
+  }
+
+  List<Widget> _cabeza(ThemeData t) {
+    final Miembro org = _san.organiza;
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            AvatarPersona(org, tam: 56),
+            const SizedBox(height: 12),
+            Semantics(
+              header: true,
+              child: Text(
+                '${org.corto} te invitó a formar parte de «${_san.nombre}»',
+                style: t.textTheme.titleLarge,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _datos() {
+    final SanNuevo san = _san;
+    final List<DateTime> f = san.fechas;
+    return <Widget>[
+      Grupo(
+        hijos: <Widget>[
+          Fila(
+              titulo:
+                  '${rd(san.cuota)} por número en cada fecha · cada número cobra ${rd(san.cobroPorNumero)}'),
+          Fila(
+              titulo:
+                  '${f.length} fechas: del ${fechaCorta(f.first)} al ${fechaCorta(f.last)}'),
+          Fila(
+              titulo:
+                  'Quedan ${cantidadSola(san.quedan, san.escala)} de ${cantidadSola(san.cupo, san.escala)} números'),
+          Fila(titulo: 'Puedes pedir hasta el ${fechaCorta(_eleccion.hasta)}'),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _formulario(ThemeData t) {
+    final SanNuevo san = _san;
+    final int n = _n;
+    final List<MapEntry<int, int>> abiertas = _abiertas;
+    return <Widget>[
+      ..._datos(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Semantics(
+          header: true,
+          child: Text('¿Cuántos números quieres?', style: t.textTheme.titleMedium),
+        ),
+      ),
+      Grupo(
+        hijos: <Widget>[
+          Fila(
+            titulo: 'Números',
+            fin: PasoContador(
+              valor: n,
+              minimo: 1,
+              maximo: _maximo,
+              escala: san.escala,
+              alCambiar: _cambiarNumeros,
+            ),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            'Pagas ${rd(san.cuotaDeU(n))} en cada fecha y cobras ${rd(san.cobroDeU(n))}.',
+            style: t.textTheme.bodyLarge,
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Semantics(
+          header: true,
+          child: Text('¿Cuándo quieres cobrar?', style: t.textTheme.titleMedium),
+        ),
+      ),
+      Grupo(
+        sangria: 72,
+        hijos: <Widget>[
+          OpcionSeleccion(
+            icono: IconoMiSan.sorteo,
+            titulo: 'Me da igual: que me lo rifen',
+            detalle:
+                'El ${fechaCorta(_eleccion.hasta)} MiSan sortea las fechas que queden entre quienes no eligieron.',
+            elegida: _fecha == null,
+            alTocar: () => setState(() => _fecha = null),
+          ),
+          for (final MapEntry<int, int> a in abiertas)
+            OpcionSeleccion(
+              icono: IconoMiSan.programado,
+              titulo: '${_fechaLarga(a.key)} · caben ${cantidadSola(a.value, san.escala)}',
+              detalle: n > a.value ? 'solo cabe ${cantidadSola(a.value, san.escala)}' : null,
+              elegida: _fecha == a.key,
+              habilitada: n <= a.value,
+              alTocar: () => setState(() => _fecha = a.key),
+            ),
+        ],
+      ),
+      if (abiertas.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          child: Text(
+            'En este san las fechas se reparten por sorteo.',
+            style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: FilledButton(onPressed: _pedir, child: const Text('Pedir mi puesto')),
+      ),
+    ];
+  }
+
+  List<Widget> _pendiente(ThemeData t, PedidoPropio p) {
+    final Miembro org = _san.organiza;
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Semantics(
+          header: true,
+          child: Text('Pediste tu puesto', style: t.textTheme.titleMedium),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(_lineaPedido(p), style: t.textTheme.bodyLarge),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(
+          'Falta que ${org.corto} te acepte. Tu puesto queda apartado mientras tanto.',
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      ),
+      if (!_cerrada)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Wrap(
+            spacing: 8,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => setState(() => _editando = true),
+                child: const Text('Cambiar'),
+              ),
+              TextButton(onPressed: _retirar, child: const Text('Retirar mi pedido')),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _dentro(ThemeData t, PedidoPropio p) {
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Semantics(
+          header: true,
+          child: Text('Ya estás dentro de ${_san.nombre}.', style: t.textTheme.titleMedium),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(_lineaPedido(p), style: t.textTheme.bodyLarge),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: FilledButton(onPressed: _irAlInicio, child: const Text('Ir al inicio')),
+      ),
+    ];
+  }
+
+  List<Widget> _cierre(ThemeData t, PedidoPropio? p) {
+    final bool porSorteo = p != null && p.aceptado && p.fecha == null;
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Text(
+          'La elección cerró el ${fechaCorta(_eleccion.hasta)}.',
+          style: t.textTheme.bodyLarge,
+        ),
+      ),
+      if (porSorteo)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            'Tu fecha salió por sorteo: ${_fechaSorteada()}.',
+            style: t.textTheme.bodyLarge,
+          ),
+        ),
+    ];
+  }
+
+  /// En la maqueta, la primera fecha que no estaba abierta.
+  String _fechaSorteada() {
+    int i = 0;
+    while (_eleccion.caben.containsKey(i) && i < _san.fechas.length - 1) {
+      i++;
+    }
+    return _fechaLarga(i);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final PedidoPropio? p = _pedido;
+    final bool cerrada = _cerrada;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ..._cabeza(t),
+        if (cerrada) ..._cierre(t, p),
+        if (p != null && p.aceptado)
+          ..._dentro(t, p)
+        else if (p != null && !_editando)
+          ..._pendiente(t, p)
+        else if (!cerrada)
+          ..._formulario(t),
+        if (!cerrada && p != null && !p.aceptado)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                BotonDemo(
+                  texto: 'Demo: me aceptaron',
+                  alTocar: () {
+                    estado.ponerPedidoPropio(
+                        _codigo, PedidoPropio(p.unidades, p.fecha, aceptado: true));
+                    setState(() => _editando = false);
+                  },
+                ),
+              ],
+            ),
+          ),
+        if (!cerrada)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: BotonDemo(
+              texto: 'Demo: llega la fecha límite',
+              alTocar: () {
+                estado.cerrarEleccionPropia(_codigo);
+                setState(() => _editando = false);
+              },
             ),
           ),
       ],

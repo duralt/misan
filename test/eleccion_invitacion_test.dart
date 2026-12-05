@@ -1,0 +1,208 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart';
+import 'package:misan/pantallas/invitacion.dart';
+import 'package:misan/tema.dart';
+import 'package:misan/widgets/seleccion.dart';
+
+/// 0.13.0 B: la invitación a un san abierto para elegir (cuántos números y en qué fecha).
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Future<void> cargar(String familia, List<String> archivos) async {
+      final FontLoader l = FontLoader(familia);
+      for (final String a in archivos) {
+        l.addFont(Future<ByteData>.value(
+            ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+      }
+      await l.load();
+    }
+
+    await cargar('IBMPlexSans', <String>[
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans-Medium.ttf',
+      'IBMPlexSans-SemiBold.ttf',
+      'IBMPlexSans-Bold.ttf',
+    ]);
+    await cargar('Fraunces', <String>['Fraunces-Medium.ttf', 'Fraunces-SemiBold.ttf']);
+  });
+
+  tearDown(estado.limpiarPedidosPropios);
+
+  Widget envolver(SanNuevo san) => MaterialApp(
+        theme: construirTema(paletaMarca, Brightness.light),
+        home: Scaffold(body: ListView(children: <Widget>[TarjetaInvitacion(san: san)])),
+      );
+
+  Future<void> abrir(WidgetTester tester, SanNuevo san) async {
+    tester.view.physicalSize = const Size(390, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(envolver(san));
+    await tester.pump();
+  }
+
+  SanNuevo conMedios({Map<int, int> caben = const <int, int>{0: 1, 2: 6}}) => SanNuevo(
+        nombre: 'San de medios',
+        cuota: 1000,
+        participantes: 10,
+        calendario: calendarioDeFrecuencia('mensual'),
+        primerPago: DateTime(2027, 1, 12),
+        organiza: Gente.yokasta,
+        modalidad: ModalidadSan.porNumeros,
+        topeNumeros: 10,
+        numerosPorFecha: 20,
+        numerosOcupados: 150,
+        medios: true,
+        eleccion: EleccionAbierta(hasta: DateTime(2026, 12, 11), caben: caben),
+      );
+
+  String larga(SanNuevo s, int i) => '${fechaCorta(s.fechas[i])} ${s.fechas[i].year}';
+
+  bool habilitada(WidgetTester tester, String titulo) => tester
+      .widget<OpcionSeleccion>(find.ancestor(
+          of: find.text(titulo), matching: find.byType(OpcionSeleccion)))
+      .habilitada;
+
+  testWidgets('muestra los datos y el contador con su línea en vivo', (WidgetTester tester) async {
+    final SanNuevo s = sanAlmacen;
+    await abrir(tester, s);
+    expect(find.text('RD\$1,000 por número en cada fecha · cada número cobra RD\$10,000'),
+        findsOneWidget);
+    expect(find.textContaining('10 fechas: del '), findsOneWidget);
+    expect(find.text('Quedan 37 de 100 números'), findsOneWidget);
+    expect(find.text('Puedes pedir hasta el ${fechaCorta(DateTime(2026, 12, 11))}'),
+        findsOneWidget);
+    expect(find.text('¿Cuántos números quieres?'), findsOneWidget);
+    expect(find.text('Pagas RD\$2,000 en cada fecha y cobras RD\$20,000.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
+    expect(find.text('Pagas RD\$3,000 en cada fecha y cobras RD\$30,000.'), findsOneWidget);
+    expect(find.text('Pedir mi puesto'), findsOneWidget);
+    expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);
+    expect(find.textContaining('MiSan sortea las fechas que queden'), findsOneWidget);
+  });
+
+  testWidgets('la opción que no cabe sale apagada y se suelta al subir la cantidad',
+      (WidgetTester tester) async {
+    final SanNuevo s = sanAlmacen; // caben 3, 5 y 1
+    await abrir(tester, s);
+    final String unica = '${larga(s, 6)} · caben 1';
+    expect(habilitada(tester, unica), isFalse);
+    expect(find.text('solo cabe 1'), findsOneWidget);
+    final String tres = '${larga(s, 1)} · caben 3';
+    expect(habilitada(tester, tres), isTrue);
+    await tester.tap(find.text(tres));
+    await tester.pump();
+    // Subir a 4 números: la fecha donde caben 3 ya no sirve y se vuelve al sorteo.
+    await tester.tap(find.byTooltip('Más'));
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
+    expect(habilitada(tester, tres), isFalse);
+    expect(find.text('solo cabe 3'), findsOneWidget);
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    expect(find.text('4 números · que te lo rifen'), findsOneWidget);
+  });
+
+  testWidgets('sin fechas abiertas: solo el sorteo y su línea', (WidgetTester tester) async {
+    await abrir(tester, conMedios(caben: const <int, int>{}));
+    expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);
+    expect(find.text('En este san las fechas se reparten por sorteo.'), findsOneWidget);
+    expect(find.byType(OpcionSeleccion), findsOneWidget);
+  });
+
+  testWidgets('pedir el puesto, cambiar, retirar con Deshacer', (WidgetTester tester) async {
+    final SanNuevo s = sanAlmacen;
+    await abrir(tester, s);
+    await tester.tap(find.text('${larga(s, 1)} · caben 3'));
+    await tester.pump();
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    expect(find.text('Pediste tu puesto'), findsOneWidget);
+    expect(find.text('2 números · ${larga(s, 1)}'), findsOneWidget);
+    expect(find.text('Falta que Altagracia R. te acepte. Tu puesto queda apartado mientras tanto.'),
+        findsOneWidget);
+    expect(estado.pedidosPendientes, <String>[s.codigo]);
+    // Cambiar: vuelve al formulario con lo que había elegido.
+    await tester.tap(find.text('Cambiar'));
+    await tester.pump();
+    expect(find.text('Pedir mi puesto'), findsOneWidget);
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    expect(find.text('3 números · que te lo rifen'), findsOneWidget);
+    // Retirar y deshacer.
+    await tester.tap(find.text('Retirar mi pedido'));
+    await tester.pump();
+    expect(estado.pedidoPropio(s.codigo), isNull);
+    expect(find.text('Pedir mi puesto'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    expect(find.text('Pediste tu puesto'), findsOneWidget);
+    expect(estado.pedidosPendientes, <String>[s.codigo]);
+  });
+
+  testWidgets('«Demo: me aceptaron» y la fecha límite con sorteo', (WidgetTester tester) async {
+    final SanNuevo s = sanAlmacen;
+    await abrir(tester, s);
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    await tester.tap(find.text('Demo: me aceptaron'));
+    await tester.pump();
+    expect(find.text('Ya estás dentro de San del almacén.'), findsOneWidget);
+    expect(find.text('Ir al inicio'), findsOneWidget);
+    expect(estado.pedidosPendientes, isEmpty);
+    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await tester.pump();
+    expect(find.text('La elección cerró el ${fechaCorta(DateTime(2026, 12, 11))}.'),
+        findsOneWidget);
+    expect(find.text('Tu fecha salió por sorteo: ${larga(s, 0)}.'), findsOneWidget);
+  });
+
+  testWidgets('la fecha límite con fecha elegida no dice que salió por sorteo',
+      (WidgetTester tester) async {
+    final SanNuevo s = sanAlmacen;
+    await abrir(tester, s);
+    await tester.tap(find.text('${larga(s, 1)} · caben 3'));
+    await tester.pump();
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    await tester.tap(find.text('Demo: me aceptaron'));
+    await tester.pump();
+    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await tester.pump();
+    expect(find.textContaining('La elección cerró el'), findsOneWidget);
+    expect(find.textContaining('salió por sorteo'), findsNothing);
+    expect(find.text('2 números · ${larga(s, 1)}'), findsOneWidget);
+  });
+
+  testWidgets('con medio número: pasos de ½, fechas que no caben y textos', (WidgetTester tester) async {
+    final SanNuevo s = conMedios();
+    await abrir(tester, s);
+    expect(find.text('Quedan 25 de 100 números'), findsOneWidget);
+    // Arranca en 2 números (4 medios): pagas 2,000 y cobras 20,000.
+    expect(find.text('Pagas RD\$2,000 en cada fecha y cobras RD\$20,000.'), findsOneWidget);
+    final String media = '${larga(s, 0)} · caben ½';
+    expect(habilitada(tester, media), isFalse);
+    expect(find.text('solo cabe ½'), findsOneWidget);
+    expect(habilitada(tester, '${larga(s, 2)} · caben 3'), isTrue);
+    // Baja a medio número: la fecha de ½ ya cabe.
+    for (int i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Quitar medio número'));
+      await tester.pump();
+    }
+    expect(find.text('Pagas RD\$500 en cada fecha y cobras RD\$5,000.'), findsOneWidget);
+    expect(habilitada(tester, media), isTrue);
+    await tester.tap(find.text(media));
+    await tester.pump();
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    expect(find.text('medio número · ${larga(s, 0)}'), findsOneWidget);
+  });
+}
