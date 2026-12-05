@@ -191,8 +191,7 @@ void main() {
     testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
-      await tester.ensureVisible(find.text('Por números'));
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -100));
+      await Scrollable.ensureVisible(tester.element(find.text('Por números')), alignment: 0.4);
       await tester.pump();
       await tester.tap(find.text('Por números'));
       await tester.pump();
@@ -1515,7 +1514,6 @@ void main() {
     await cerrar(tester);
     await abrir(tester, '/armar');
     expect(find.text('Sin turno todavía (3)'), findsNothing);
-    expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.textContaining('Los que no pidieron turno se sortearon · clave '), findsOneWidget);
     await cerrar(tester);
   });

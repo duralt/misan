@@ -262,8 +262,9 @@ void main() {
       final Armado a = montar(10, 10, <(String, int, int?)>[
         ('Primero', 3, 0),
         ('Ultimo', 3, 9),
-        for (int i = 0; i < 19; i++) ('Persona ${i + 1}', 5, null),
-        ('Resto', 4, null),
+        for (int i = 0; i < 18; i++) ('Persona ${i + 1}', 5, null),
+        ('Resto A', 2, null),
+        ('Resto B', 2, null),
       ]);
       for (final String semilla in <String>['PRIM-ERO2', 'ULTI-MO22', 'OTRA-CLAV']) {
         final Armado r = a.acomodar(semilla: semilla).armado;
