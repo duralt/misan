@@ -419,7 +419,7 @@ void main() {
     testWidgets('con una división en espera el botón dice «División en espera» y abre su estado',
         (WidgetTester tester) async {
       soloParticipa();
-      crear(contextoDeSan(contabilidad)!);
+      crear(contextoDeSan(contabilidad)!, pasa: 2);
       await abrir(tester, '/san/contabilidad');
       await tester.tap(find.byTooltip('Más opciones'));
       await tester.pumpAndSettle();

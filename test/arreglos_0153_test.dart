@@ -308,12 +308,12 @@ void main() {
       expect(find.text('Próxima'), findsOneWidget);
       // Lo que pasa por ti (no lo que se paga directo): «Por ti pasan … · confirmados …».
       expect(find.textContaining('Por ti pasan RD\$'), findsOneWidget);
-      expect(find.textContaining(' · confirmados RD\$0'), findsOneWidget);
+      expect(find.textContaining('Confirmados RD\$0'), findsOneWidget);
       final List<PagoRevisable> pagos = ajenos(estado, contabilidad);
       estado.confirmarRevision(contabilidad,
           llegaron: <Miembro>[pagos.first.de], noLlegaron: <Miembro>[]);
       await tester.pump();
-      expect(find.textContaining(' · confirmados RD\$0'), findsNothing);
+      expect(find.textContaining('Confirmados RD\$0'), findsNothing);
       expect(find.textContaining('Por ti pasan RD\$'), findsOneWidget);
       await cerrar(tester);
     });
