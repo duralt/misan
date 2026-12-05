@@ -26,6 +26,20 @@ class ServidorFalso implements Servidor {
   SesionReal? _sesion;
   ErrorDeServidor? _error;
 
+  /// Si no es null, cada llamada espera este tiempo (para probar el doble toque).
+  Duration? demora;
+
+  Future<void> _esperar() async {
+    final Duration? d = demora;
+    if (d != null) await Future<void>.delayed(d);
+  }
+
+  /// La sesión vence sin que la persona haga nada (el servidor avisa que ya no hay sesión).
+  void vencerSesion() {
+    _sesion = null;
+    _cambios.add(null);
+  }
+
   /// La próxima llamada que llegue al servidor falla con [error] (una sola vez).
   void fallarCon(ErrorDeServidor error) => _error = error;
 
@@ -46,15 +60,17 @@ class ServidorFalso implements Servidor {
   @override
   Future<void> pedirCodigo(String correo) async {
     llamadas.add('pedirCodigo:$correo');
+    await _esperar();
     _revisar();
   }
 
   @override
   Future<SesionReal> entrarConCodigo(String correo, String codigo) async {
     llamadas.add('entrarConCodigo:$correo:$codigo');
+    await _esperar();
     _revisar();
     if (codigo != codigoBueno) throw ErrorDeServidor('Código incorrecto o vencido.');
-    final SesionReal s = SesionReal(personaId: 'persona-${correo.hashCode.abs()}', correo: correo);
+    final SesionReal s = SesionReal(personaId: sesionInicial?.personaId ?? 'persona-${correo.hashCode.abs()}', correo: correo);
     _sesion = s;
     _cambios.add(s);
     return s;
@@ -63,6 +79,7 @@ class ServidorFalso implements Servidor {
   @override
   Future<void> salir() async {
     llamadas.add('salir');
+    await _esperar();
     _revisar();
     _sesion = null;
     _cambios.add(null);
@@ -71,6 +88,7 @@ class ServidorFalso implements Servidor {
   @override
   Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]) async {
     llamadas.add('rpc:$funcion');
+    await _esperar();
     _revisar();
     return respuestasRpc[funcion];
   }
@@ -83,6 +101,7 @@ class ServidorFalso implements Servidor {
     String? orden,
   }) async {
     llamadas.add('leer:$tabla');
+    await _esperar();
     _revisar();
     final List<Map<String, Object?>> filas = (tablas[tabla] ?? <Map<String, Object?>>[])
         .where((Map<String, Object?> f) => iguales.entries.every((MapEntry<String, Object?> e) => f[e.key] == e.value))
@@ -98,6 +117,7 @@ class ServidorFalso implements Servidor {
     required Map<String, Object?> iguales,
   }) async {
     llamadas.add('cambiar:$tabla');
+    await _esperar();
     _revisar();
     for (final Map<String, Object?> f in tablas[tabla] ?? <Map<String, Object?>>[]) {
       if (iguales.entries.every((MapEntry<String, Object?> e) => f[e.key] == e.value)) f.addAll(valores);

@@ -42,6 +42,8 @@ import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
+import 'pantallas/real/rutas_real.dart';
+import 'real/sesion_real.dart';
 import 'servidor/modo.dart';
 import 'servidor/servidor.dart';
 import 'servidor/servidor_supabase.dart';
@@ -69,6 +71,7 @@ Future<void> main() async {
   if (modoReal) {
     await ServidorSupabase.iniciar(misanUrl, misanAnon);
     servidor = ServidorSupabase();
+    sesionReal.iniciar();
   }
   runApp(const MisanApp());
 }
@@ -171,6 +174,17 @@ class MisanApp extends StatelessWidget {
 
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);
+    // Modo real: pantallas propias (la maqueta no pasa por aquí).
+    if (modoReal) {
+      final ({Widget pantalla, String nombre})? real = pantallaDelModoReal(ruta);
+      if (real != null) {
+        final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
+        return MaterialPageRoute<void>(
+          settings: RouteSettings(name: real.nombre),
+          builder: (BuildContext context) => vista,
+        );
+      }
+    }
     Widget pantalla;
     String nombre = ruta;
     switch (ruta) {

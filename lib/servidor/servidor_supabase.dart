@@ -32,9 +32,17 @@ class ServidorSupabase implements Servidor {
       throw ErrorDeServidor(e.message);
     } on PostgrestException catch (e) {
       throw ErrorDeServidor(e.message);
-    } catch (_) {
-      // Lo demás (socket, cliente HTTP, tiempo agotado) es falta de conexión.
+    } on TimeoutException {
       throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
+    } catch (e) {
+      // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.
+      // Se mira el nombre del tipo porque `SocketException` (dart:io) y `ClientException` (http)
+      // no se pueden importar aquí sin añadir dependencias.
+      final String tipo = e.runtimeType.toString();
+      if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
+        throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
+      }
+      throw ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
     }
   }
 

@@ -107,7 +107,11 @@ class PasoRegistro extends StatelessWidget {
     this.detalle,
     this.progreso = true,
     this.total = pasosRegistro,
+    this.conVolver = true,
   });
+
+  /// Falso quita la flecha de volver (la primera pantalla del modo real no tiene a dónde volver).
+  final bool conVolver;
 
   /// Tramos de la barra (5 si entró con Google o Apple).
   final int total;
@@ -127,7 +131,8 @@ class PasoRegistro extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: BotonVolver('/bienvenida'),
+        leading: conVolver ? BotonVolver('/bienvenida') : null,
+        automaticallyImplyLeading: false,
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
