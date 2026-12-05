@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../archivos/archivos.dart';
 import '../datos.dart';
@@ -15,6 +16,10 @@ import 'importar.dart' show HojaCorregirFila;
 
 /// La lista de ejemplo de «Desde una foto»: seis personas inventadas, 20 números en dos fechas de 10.
 /// Tres traen fecha; una pide el último turno; dos no piden; un teléfono viene con un dígito dudoso.
+/// Solo para pruebas: las filas que lee la demostración en vez de la lista de ejemplo.
+@visibleForTesting
+List<FilaImportada>? filasDeFotoDePrueba;
+
 const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
   FilaImportada(nombre: 'Daniela Rosario', telefono: '809-555-0111', numeros: 4, fechaTexto: '17/12/2026'),
   FilaImportada(nombre: 'Rafael Núñez', telefono: '829-555-0112', numeros: 3, fechaTexto: '17/12/2026'),
@@ -59,7 +64,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
 
   void _demo() => setState(() {
         _deVerdad = false;
-        _filas = filasDeFotoEjemplo;
+        _filas = filasDeFotoDePrueba ?? filasDeFotoEjemplo;
       });
 
   Future<void> _corregir(int i) async {
@@ -157,10 +162,13 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     final ColoresMiSan col = context.col;
     final List<FilaImportada>? filas = _filas;
     final Set<int> dosFechas = filas == null ? <int>{} : filasEnDosFechas(filas);
-    // «Seguir» espera a que se corrija todo lo marcado (teléfono, 1½, dos fechas).
+    // «Seguir» espera a que se corrija lo que no se puede armar: una cantidad que no es de medio
+    // ni entera (1½) o dos fechas. El teléfono dudoso no frena: en Armar sale «Falta el teléfono».
     final bool hayMarcas = filas != null &&
-        <int>[for (int i = 0; i < filas.length; i++) i]
-            .any((int i) => _marca(filas[i], dosFechas.contains(i)) != null);
+        <int>[for (int i = 0; i < filas.length; i++) i].any((int i) =>
+            dosFechas.contains(i) ||
+            filas[i].fraccion ||
+            (filas[i].unidades != null && !cantidadValida(filas[i].unidades!, 2)));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Leer una lista en foto'),

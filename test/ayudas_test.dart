@@ -17,6 +17,7 @@ void main() {
   });
 
   tearDown(() {
+    rolesDePrueba = null;
     estado.limpiarArmados();
     estado.reiniciarCanalesRecordatorio();
   });
@@ -199,6 +200,8 @@ void main() {
     });
 
     prueba('San por números: «Dividir mi número»', (WidgetTester tester) async {
+      // En un san que organizas no divides tu número: el botón sale donde solo participas.
+      rolesDePrueba = <String, Rol>{'contabilidad': Rol.participas};
       await abrir(tester, '/san/contabilidad/miembros');
       await comprobar(tester, Ayudas.dividirNumero);
       await cerrar(tester);

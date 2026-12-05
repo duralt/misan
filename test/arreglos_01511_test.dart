@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/demostracion.dart';
+import 'package:misan/excel.dart';
 import 'package:misan/pantallas/dividir.dart';
+import 'package:misan/pantallas/foto.dart';
 import 'package:misan/sin_terminar.dart';
 import 'package:misan/tema.dart';
 
@@ -36,6 +38,7 @@ void main() {
 
   tearDown(() {
     rolesDePrueba = null;
+    filasDeFotoDePrueba = null;
     estado.limpiarDivisiones();
     estado.reiniciarCanalesRecordatorio();
   });
@@ -278,7 +281,73 @@ void main() {
     });
   });
 
+  group('4 · la foto no sigue con una cantidad de 1½', () {
+    Future<void> hastaLaLista(WidgetTester tester) async {
+      estado.activarPlus('nuevo');
+      await abrir(tester, '/foto');
+      final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.scrollUntilVisible(find.text('Usar una lista de ejemplo'), 80,
+          scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text('Usar una lista de ejemplo'));
+      await tester.pump();
+      nav.pop();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('«Seguir» está apagado mientras haya un renglón marcado; con todo bien, abre Armar',
+        (WidgetTester tester) async {
+      filasDeFotoDePrueba = <FilaImportada>[
+        const FilaImportada(nombre: 'Luis Rosario', numeros: 1, fraccion: true),
+        const FilaImportada(nombre: 'Marta Cruz', numeros: 2, fechaTexto: '17/12/2026'),
+      ];
+      await hastaLaLista(tester);
+      expect(find.text(textoMediosOEnteros), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed,
+          isNull);
+      await cerrar(tester);
+
+      filasDeFotoDePrueba = <FilaImportada>[
+        const FilaImportada(nombre: 'Luis Rosario', numeros: 1, fechaTexto: '17/12/2026'),
+        const FilaImportada(nombre: 'Marta Cruz', numeros: 2, fechaTexto: '17/12/2026'),
+      ];
+      await hastaLaLista(tester);
+      expect(find.text(textoMediosOEnteros), findsNothing);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed,
+          isNotNull);
+      await cerrar(tester);
+    });
+  });
+
   group('5 · detalles', () {
+    testWidgets('Cuenta de cobro: la cédula no se juzga mientras se escribe, solo al guardar',
+        (WidgetTester tester) async {
+      await abrir(tester, '/cuenta');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Número de cuenta'), '123456789');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Titular'), 'Ana Lucía Fermín');
+      // 11 dígitos que no pasan la validación.
+      await tester.enterText(find.widgetWithText(TextFormField, 'Cédula'), '00100000000');
+      await tester.pump();
+      expect(find.text('No pudimos validar esa cédula. Verifícala.'), findsNothing);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Titular'), 'Ana Lucía F.');
+      await tester.pump();
+      expect(find.text('No pudimos validar esa cédula. Verifícala.'), findsNothing);
+      await tester.ensureVisible(find.text('Guardar cuenta'));
+      await tester.tap(find.text('Guardar cuenta'));
+      await tester.pump();
+      expect(find.text('No pudimos validar esa cédula. Verifícala.'), findsOneWidget);
+      // Al volver a escribir, el aviso se quita; y escribir en otro campo no lo trae de vuelta.
+      await tester.enterText(find.widgetWithText(TextFormField, 'Cédula'), '0010000000');
+      await tester.pump();
+      expect(find.text('No pudimos validar esa cédula. Verifícala.'), findsNothing);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Titular'), 'Ana Lucía Fe.');
+      await tester.pump();
+      expect(find.text('No pudimos validar esa cédula. Verifícala.'), findsNothing);
+      await cerrar(tester);
+    });
+
     test('lo que le llega a cada quien en una división descuenta la ganancia como el desglose', () {
       const ContextoDivision c = ContextoDivision(
         clave: 'x',
