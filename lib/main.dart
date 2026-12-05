@@ -55,6 +55,7 @@ void main() {
   final AlmacenLocal almacen = almacenDelNavegador();
   apariencia.usarAlmacen(almacen);
   sinTerminar.usarAlmacen(almacen);
+  estado.usarAlmacen(almacen);
   sinTerminar.revisar();
   runApp(const MisanApp());
 }

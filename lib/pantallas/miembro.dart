@@ -17,6 +17,18 @@ class ArgumentosMiembro {
   final Miembro miembro;
 }
 
+/// Quién recibe en la fecha [fecha] («30 nov»): del turno, o del primer cobro si es por números.
+Miembro _quienRecibe(San san, String fecha) {
+  for (final Turno u in san.turnos) {
+    if (u.fecha == fecha) return u.miembro;
+  }
+  final List<DateTime> fechas = san.fechasCobro;
+  for (int i = 0; i < fechas.length && i < san.cobros.length; i++) {
+    if (fechaCorta(fechas[i]).substring(4) == fecha) return san.cobros[i].first.miembro;
+  }
+  return san.organizadora;
+}
+
 /// Historial de cuotas de una persona en un san.
 class PantallaMiembro extends StatelessWidget {
   const PantallaMiembro({super.key, this.sanId = 'oficina', this.miembro = Gente.junior});
@@ -55,7 +67,7 @@ class PantallaMiembro extends StatelessWidget {
     String? subtitulo;
     switch (q.estado) {
       case EstadoCuota.confirmado:
-        final Turno recibe = san.turnos.firstWhere((Turno u) => u.fecha == q.fecha);
+        final Miembro recibe = _quienRecibe(san, q.fecha);
         pie = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -82,7 +94,7 @@ class PantallaMiembro extends StatelessWidget {
                 onPressed: () => mostrarCaptura(
                   context,
                   monto: san.cuota,
-                  cuentaDestino: recibe.miembro.cuenta.enmascarada,
+                  cuentaDestino: recibe.cuenta.enmascarada,
                   referencia: _referencia(i),
                   cuando: q.confirmadoEn ?? '',
                 ),
@@ -114,9 +126,9 @@ class PantallaMiembro extends StatelessWidget {
       fin: q.estado == EstadoCuota.propia
           ? EstadoTexto.cuota(q.estado, texto: soyYo ? 'Tu turno' : 'Su turno')
           : EstadoTexto.cuota(q.estado,
-              texto: q.estado == EstadoCuota.confirmado && q.conAtraso
-                  ? 'Con atraso'
-                  : null),
+              texto: q.estado == EstadoCuota.confirmado && q.deRevision
+                  ? 'Pago confirmado'
+                  : (q.estado == EstadoCuota.confirmado && q.conAtraso ? 'Con atraso' : null)),
     );
   }
 

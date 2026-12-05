@@ -258,9 +258,13 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final ColorScheme c = t.colorScheme;
     final Boleto b = r.salieron.first;
     final int monto = r.salieron.length * san.cobroPorNumero;
-    final String nota = r.conPapelito
+    final String como = r.conPapelito
         ? 'Rifa con papelito, anotada por ${r.anotadaPor!.corto}'
         : 'Rifa con la app · clave ${r.clave}';
+    // Si te tocó a ti, lo que te llega es el pote menos tu propia cuota.
+    final bool tuya = r.salieron.any((Boleto x) => x.miembro == Gente.yokasta);
+    final String nota =
+        tuya ? '$como · Tu turno · te llegan ${rd(monto - san.cuotaDe(Gente.yokasta))}' : como;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
@@ -446,7 +450,10 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Le toca ${rd(monto)}. Les avisamos a todos.',
+                  gano.miembro == Gente.yokasta
+                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(monto - san.cuotaDe(Gente.yokasta))}, '
+                          'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.'
+                      : 'Le toca ${rd(monto)}. Les avisamos a todos.',
                   style: _cifras(t.textTheme.bodyLarge!),
                 ),
                 const SizedBox(height: 12),

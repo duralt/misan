@@ -1,8 +1,9 @@
-import 'dart:convert' show utf8;
+import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 
+import 'almacen/almacen_base.dart';
 import 'sin_terminar.dart' show sinTerminar;
 
 enum Rol { administras, participas }
@@ -1025,6 +1026,7 @@ class PagoRevisable {
     this.cuando = '',
     this.referencia = '',
     this.repetido = false,
+    this.usadaEn = '',
     this.pidioOtro = false,
   });
 
@@ -1044,6 +1046,10 @@ class PagoRevisable {
   /// El comprobante ya se había usado en otro pago.
   final bool repetido;
 
+  /// La fecha de la cuota («30 nov») en la que ya se había usado ese comprobante; vacío si no
+  /// se sabe.
+  final String usadaEn;
+
   /// Quien recibe ya pidió otro comprobante: el pago sigue por revisar.
   final bool pidioOtro;
 
@@ -1054,6 +1060,27 @@ class PagoRevisable {
 
   /// Falta revisarlo: no se ha marcado nunca.
   bool get porRevisar => estado == EstadoRevision.porRevisar;
+}
+
+/// Cuántas personas distintas le pagan a quien cobra en un san (sin la persona de la sesión,
+/// que no se paga a sí misma): no es «números menos uno» cuando alguien lleva varios números.
+int pagadoresDe(San san) =>
+    <Miembro>{for (final Participacion p in san.participaciones) p.miembro}
+        .where((Miembro m) => m != Gente.yokasta)
+        .length;
+
+/// Cuánto de lo que te llega en una fecha ya está confirmado.
+class AvanceDeCobro {
+  const AvanceDeCobro({required this.total, required this.confirmado});
+  final int total;
+  final int confirmado;
+
+  /// Lo que falta, con lo marcado «No me llegó» incluido.
+  int get faltan => total - confirmado;
+  bool get completo => faltan <= 0;
+
+  /// «Confirmados RD$8,000 · Faltan RD$10,000».
+  String get texto => 'Confirmados ${rd(confirmado)} · Faltan ${rd(faltan < 0 ? 0 : faltan)}';
 }
 
 /// Las cuentas de arriba de «Confirmar pagos»: cuántos y cuánto en cada grupo.
@@ -3331,7 +3358,11 @@ class CuotaHistorial {
     this.confirmo,
     this.confirmadoEn,
     this.conCaptura = false,
+    this.deRevision = false,
   });
+
+  /// Se confirmó en «Confirmar pagos»: el historial dice «Pago confirmado».
+  final bool deRevision;
 
   /// «30 sep».
   final String fecha;
@@ -3350,6 +3381,10 @@ class CuotaHistorial {
   bool get confirmada =>
       estado == EstadoCuota.confirmado || estado == EstadoCuota.propia;
 }
+
+/// Dónde se guarda lo confirmado en «Confirmar pagos», y su versión.
+const String claveRevisiones = 'misan.revisiones';
+const int versionRevisiones = 1;
 
 const String _horaConfirmacion = 'hoy, 10:05 a. m.';
 
@@ -3600,6 +3635,125 @@ class EstadoApp extends ChangeNotifier {
   final Map<String, Set<String>> _revConfirmados = <String, Set<String>>{};
   final Map<String, Set<String>> _revNoLlego = <String, Set<String>>{};
   final Map<String, Set<String>> _revOtro = <String, Set<String>>{};
+
+  /// Cuándo se confirmó cada pago de esa revisión (por san y nombre): «2026-12-03».
+  final Map<String, Map<String, String>> _revCuando = <String, Map<String, String>>{};
+
+  AlmacenLocal _almacen = const AlmacenNulo();
+
+  /// Usa [almacen] para que lo confirmado sobreviva a recargar la página, y lee lo ya guardado.
+  void usarAlmacen(AlmacenLocal almacen) {
+    _almacen = almacen;
+    _leerRevisiones();
+    notifyListeners();
+  }
+
+  /// Borra lo confirmado solo en memoria (sin tocar lo guardado).
+  void limpiarEnMemoria() {
+    _confirmados.clear();
+    _noLlego.clear();
+    _otraCaptura.clear();
+    _revConfirmados.clear();
+    _revNoLlego.clear();
+    _revOtro.clear();
+    _revCuando.clear();
+  }
+
+  static Map<String, Set<String>> _mapaDeNombres(Object? crudo) {
+    final Map<String, Set<String>> r = <String, Set<String>>{};
+    if (crudo is! Map) return r;
+    crudo.forEach((Object? k, Object? v) {
+      if (k is String && v is List) r[k] = <String>{for (final Object? n in v) if (n is String) n};
+    });
+    return r;
+  }
+
+  void _leerRevisiones() {
+    final String? texto = _almacen.leer(claveRevisiones);
+    if (texto == null) return;
+    try {
+      final Object? crudo = jsonDecode(texto);
+      if (crudo is! Map || crudo['v'] != versionRevisiones) return;
+      _confirmados
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['oficina'])['conf'] ?? <String>{});
+      _noLlego
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['oficina'])['no'] ?? <String>{});
+      _otraCaptura
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['oficina'])['otro'] ?? <String>{});
+      _revConfirmados
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['conf']));
+      _revNoLlego
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['no']));
+      _revOtro
+        ..clear()
+        ..addAll(_mapaDeNombres(crudo['otro']));
+      _revCuando.clear();
+      final Object? cuando = crudo['cuando'];
+      if (cuando is Map) {
+        cuando.forEach((Object? k, Object? v) {
+          if (k is String && v is Map) {
+            _revCuando[k] = <String, String>{
+              for (final MapEntry<Object?, Object?> e in v.entries)
+                if (e.key is String && e.value is String) e.key! as String: e.value! as String,
+            };
+          }
+        });
+      }
+      // En un san que se rifa, lo confirmado de la entrega en curso son los que ya pagaron.
+      for (final San san in <San>{...sanesTodos, barrio}) {
+        if (!san.seRifa) continue;
+        final Set<String> conf = _revConfirmados[san.id] ?? <String>{};
+        final Set<String> no = _revNoLlego[san.id] ?? <String>{};
+        if (conf.isEmpty && no.isEmpty) continue;
+        _pagaronRifa[san.id] = <Miembro>{
+          san.organizadora,
+          for (final Participacion p in san.participaciones)
+            if (conf.contains(p.miembro.nombre)) p.miembro,
+        };
+      }
+    } catch (_) {
+      // Guardado dañado: se ignora y se empieza limpio.
+      limpiarEnMemoria();
+    }
+  }
+
+  void _guardarRevisiones() {
+    _almacen.guardar(
+      claveRevisiones,
+      jsonEncode(<String, Object?>{
+        'v': versionRevisiones,
+        'oficina': <String, Object?>{
+          'conf': _confirmados.toList(),
+          'no': _noLlego.toList(),
+          'otro': _otraCaptura.toList(),
+        },
+        'conf': <String, Object?>{for (final e in _revConfirmados.entries) e.key: e.value.toList()},
+        'no': <String, Object?>{for (final e in _revNoLlego.entries) e.key: e.value.toList()},
+        'otro': <String, Object?>{for (final e in _revOtro.entries) e.key: e.value.toList()},
+        'cuando': _revCuando,
+      }),
+    );
+  }
+
+  /// Anota que [m] quedó confirmado en [san] hoy (el «hoy» de la app).
+  void _anotarCuando(San san, Miembro m) {
+    final DateTime h = sinTerminar.hoy;
+    (_revCuando[san.id] ??= <String, String>{})[m.nombre] =
+        '${h.year}-${h.month.toString().padLeft(2, '0')}-${h.day.toString().padLeft(2, '0')}';
+  }
+
+  /// «3 dic» del día en que se confirmó el pago de [m] en [san]; el de hoy si no se sabe.
+  String _diaConfirmado(San san, Miembro m) {
+    final String? iso = _revCuando[san.id]?[m.nombre];
+    final DateTime d = iso == null ? sinTerminar.hoy : (DateTime.tryParse(iso) ?? sinTerminar.hoy);
+    return fechaCorta(d).substring(4);
+  }
+
   final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
   String _telefono = '8095550142';
   final DatosRegistro registro = DatosRegistro();
@@ -3681,7 +3835,12 @@ class EstadoApp extends ChangeNotifier {
 
   /// La organizadora confirma el pago de [m] («Me llegó»).
   void confirmarPagoRifa(San san, Miembro m) {
-    if (pagaronDe(san).add(m)) notifyListeners();
+    if (pagaronDe(san).add(m)) {
+      (_revConfirmados[san.id] ??= <String>{}).add(m.nombre);
+      _anotarCuando(san, m);
+      _guardarRevisiones();
+      notifyListeners();
+    }
   }
 
   /// Lo que se entregó en total en las rifas hechas.
@@ -3734,8 +3893,11 @@ class EstadoApp extends ChangeNotifier {
     // Los pagos de la próxima entrega llegan simulados como «por confirmar» (los mandaron todos).
     // La propia cuota de quien organiza ya está contada.
     _pagaronRifa[san.id] = <Miembro>{san.organizadora};
+    _revConfirmados.remove(san.id);
     _revNoLlego.remove(san.id);
     _revOtro.remove(san.id);
+    _revCuando.remove(san.id);
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -3806,6 +3968,7 @@ class EstadoApp extends ChangeNotifier {
     _noLlego.remove(m.nombre);
     _otraCaptura.remove(m.nombre);
     _confirmados.add(m.nombre);
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -3903,6 +4066,7 @@ class EstadoApp extends ChangeNotifier {
       cuando: sin ? '3 dic, 9:40 a. m.' : '2 dic, 6:15 p. m.',
       referencia: m == Gente.wanda ? 'Ref. 8841' : 'Ref. 8837',
       repetido: repetido,
+      usadaEn: repetido ? _fechaAnterior(oficina) : '',
       pidioOtro: actual.estado == EstadoCuota.pendiente,
     );
   }
@@ -3919,19 +4083,23 @@ class EstadoApp extends ChangeNotifier {
       }
       return;
     }
+    // En estos dos tipos de san el pago se sigue por san (no por nombre): «marcarNoLlego» y
+    // «pedirOtraCaptura» son de la oficina y tocarían la cuota de quien se llame igual allá.
     for (final Miembro m in llegaron) {
-      if (san.seRifa) {
-        pagaronDe(san).add(m);
-      } else {
-        (_revConfirmados[san.id] ??= <String>{}).add(m.nombre);
-      }
+      if (san.seRifa) pagaronDe(san).add(m);
+      (_revConfirmados[san.id] ??= <String>{}).add(m.nombre);
       _revNoLlego[san.id]?.remove(m.nombre);
       _revOtro[san.id]?.remove(m.nombre);
+      _anotarCuando(san, m);
     }
     for (final Miembro m in noLlegaron) {
+      if (san.seRifa) pagaronDe(san).remove(m);
       (_revNoLlego[san.id] ??= <String>{}).add(m.nombre);
+      _revConfirmados[san.id]?.remove(m.nombre);
       _revOtro[san.id]?.remove(m.nombre);
+      _revCuando[san.id]?.remove(m.nombre);
     }
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -3943,21 +4111,153 @@ class EstadoApp extends ChangeNotifier {
     }
     _revNoLlego[san.id]?.remove(m.nombre);
     (_revOtro[san.id] ??= <String>{}).add(m.nombre);
+    _guardarRevisiones();
     notifyListeners();
+  }
+
+  /// La fecha de la cuota anterior a la próxima de [san] («30 nov»), de sus turnos.
+  static String _fechaAnterior(San san) {
+    final int i = san.turnos.indexWhere((Turno t) => t.numero == san.proximo - 1);
+    return i < 0 ? '' : san.turnos[i].fecha;
+  }
+
+  Miembro? _miembroDe(San san, String nombre) {
+    for (final Participacion p in san.participaciones) {
+      if (p.miembro.nombre == nombre) return p.miembro;
+    }
+    for (final Turno t in san.turnos) {
+      if (t.miembro.nombre == nombre) return t.miembro;
+    }
+    return null;
+  }
+
+  /// Cómo quedó el pago de [m] en [san] después de «Confirmar pagos»; nulo si no se ha tocado.
+  EstadoRevision? revisionDe(San san, Miembro m) {
+    if (san.id == oficina.id) {
+      final CuotaMiembro c = cuotasOficina.firstWhere((CuotaMiembro q) => q.miembro == m);
+      final CuotaMiembro base = oficina.cuotas.firstWhere((CuotaMiembro q) => q.miembro == m);
+      if (base.estado != EstadoCuota.porConfirmar) return null;
+      return switch (c.estado) {
+        EstadoCuota.confirmado => EstadoRevision.confirmado,
+        EstadoCuota.noLlego => EstadoRevision.noLlego,
+        _ => null,
+      };
+    }
+    if (_revConfirmados[san.id]?.contains(m.nombre) ?? false) return EstadoRevision.confirmado;
+    if (_revNoLlego[san.id]?.contains(m.nombre) ?? false) return EstadoRevision.noLlego;
+    return null;
+  }
+
+  /// Lo que paga [m] en la próxima fecha de [san], para los avisos.
+  int _montoDe(San san, Miembro m) {
+    if (san.porNumeros) {
+      return planDePagos(san: san, cobranEsaFecha: san.cobros[san.proximaFecha])
+          .where((Transferencia t) => t.de == m && t.para == Gente.yokasta)
+          .fold(0, (int a, Transferencia t) => a + t.monto);
+    }
+    return san.cuotaDe(m);
+  }
+
+  /// Cuánto de lo que te llega en la próxima fecha de [san] ya está confirmado. Nulo si no te
+  /// llega nada ahí (o si la demostración no tiene los pagos de ese san).
+  AvanceDeCobro? avanceDe(San san) {
+    if (!puedeConfirmar(san)) return null;
+    if (san.seRifa || san.porNumeros) {
+      final List<PagoRevisable> pagos =
+          pagosParaRevisar(san).where((PagoRevisable p) => !p.propia).toList();
+      if (pagos.isEmpty) return null;
+      return AvanceDeCobro(
+        total: pagos.fold(0, (int a, PagoRevisable p) => a + p.monto),
+        confirmado: pagos
+            .where((PagoRevisable p) => p.estado == EstadoRevision.confirmado)
+            .fold(0, (int a, PagoRevisable p) => a + p.monto),
+      );
+    }
+    if (san.id != oficina.id) return null;
+    final DesgloseCobro? d = desgloseTuyo(san);
+    if (d == null) return null;
+    return AvanceDeCobro(total: d.neto, confirmado: llegadoOficina);
+  }
+
+  /// Los avisos que recibiría cada persona cuando confirmas o marcas sus pagos (demostración).
+  List<Aviso> get _avisosDeRevision {
+    final DateTime h = sinTerminar.hoy;
+    final List<Aviso> r = <Aviso>[];
+    for (final San san in <San>{oficina, ...sanesTodos, barrio}) {
+      final Set<String> nombres = <String>{
+        if (san.id == oficina.id) ...<String>[..._confirmados, ..._noLlego, ..._otraCaptura]
+        else ...<String>[
+          ...?_revConfirmados[san.id],
+          ...?_revNoLlego[san.id],
+          ...?_revOtro[san.id],
+        ],
+      };
+      for (final String n in nombres) {
+        final Miembro? m = _miembroDe(san, n);
+        if (m == null) continue;
+        final EstadoRevision? e = revisionDe(san, m);
+        final bool otro = san.id == oficina.id
+            ? _otraCaptura.contains(n)
+            : (_revOtro[san.id]?.contains(n) ?? false);
+        final String quien = m.corto;
+        final String pago = 'su pago de ${rd(san.id == oficina.id ? oficina.cuota : _montoDe(san, m))} '
+            'en «${san.nombre}»';
+        final String texto;
+        final TipoAviso tipo;
+        if (e == EstadoRevision.confirmado) {
+          texto = 'Le avisamos a $quien: $pago fue confirmado.';
+          tipo = TipoAviso.confirmado;
+        } else if (e == EstadoRevision.noLlego) {
+          texto = 'Le avisamos a $quien: $pago no llegó. Puede volver a mandar el comprobante.';
+          tipo = TipoAviso.captura;
+        } else if (otro) {
+          texto = 'Le avisamos a $quien: falta otro comprobante de $pago.';
+          tipo = TipoAviso.captura;
+        } else {
+          continue;
+        }
+        r.add(Aviso(
+          id: 'revision-${san.id}-${n.replaceAll(' ', '_')}',
+          tipo: tipo,
+          grupo: GrupoAviso.hoy,
+          texto: texto,
+          hora: 'ahora',
+          cuando: DateTime(h.year, h.month, h.day, 23, 58),
+          ruta: rutaDeSan(san),
+        ));
+      }
+    }
+    return r;
+  }
+
+  /// La fila del historial de [m] en [san] para la fecha [fecha] si «Confirmar pagos» la tocó.
+  CuotaHistorial? _filaDeRevision(San san, Miembro m, String fecha) {
+    switch (revisionDe(san, m)) {
+      case EstadoRevision.confirmado:
+        return CuotaHistorial(
+          fecha: fecha,
+          estado: EstadoCuota.confirmado,
+          confirmo: 'tú',
+          confirmadoEn: _diaConfirmado(san, m),
+          conCaptura: true,
+          deRevision: true,
+        );
+      case EstadoRevision.noLlego:
+        return CuotaHistorial(fecha: fecha, estado: EstadoCuota.noLlego, conCaptura: true);
+      default:
+        return null;
+    }
   }
 
   /// Borra lo confirmado en «Confirmar pagos» (para las pruebas).
   void limpiarRevisiones() {
-    _confirmados.clear();
-    _noLlego.clear();
-    _otraCaptura.clear();
-    _revConfirmados.clear();
-    _revNoLlego.clear();
-    _revOtro.clear();
+    limpiarEnMemoria();
+    _guardarRevisiones();
   }
 
   void deshacerConfirmacion(Miembro m) {
     _confirmados.remove(m.nombre);
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -3965,6 +4265,7 @@ class EstadoApp extends ChangeNotifier {
     _confirmados.remove(m.nombre);
     _otraCaptura.remove(m.nombre);
     _noLlego.add(m.nombre);
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -3973,6 +4274,7 @@ class EstadoApp extends ChangeNotifier {
     _confirmados.remove(m.nombre);
     _noLlego.remove(m.nombre);
     _otraCaptura.add(m.nombre);
+    _guardarRevisiones();
     notifyListeners();
   }
 
@@ -4578,12 +4880,13 @@ class EstadoApp extends ChangeNotifier {
         c.miembro == Gente.wanda && c.estado == EstadoCuota.porConfirmar);
     final List<Aviso> lista = <Aviso>[
       ..._avisosDeRifa,
+      ..._avisosDeRevision,
       if (wandaPorConfirmar)
         Aviso(
           id: 'wanda-captura',
           tipo: TipoAviso.captura,
           grupo: GrupoAviso.hoy,
-          texto: 'Wanda E. te envió la cuota del 15 dic. Falta que la confirmes.',
+          texto: 'Wanda E. te envió la cuota del ${oficina.fechaCuota}. Falta que la confirmes.',
           hora: '9:40 a. m.',
           cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/validar',
@@ -4593,7 +4896,7 @@ class EstadoApp extends ChangeNotifier {
           id: 'wanda-captura',
           tipo: TipoAviso.confirmado,
           grupo: GrupoAviso.hoy,
-          texto: 'Confirmaste la cuota del 15 dic de Wanda E.',
+          texto: 'Confirmaste la cuota del ${oficina.fechaCuota} de Wanda E.',
           hora: '9:40 a. m.',
           cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/cuotas',
@@ -4783,7 +5086,8 @@ class EstadoApp extends ChangeNotifier {
           conCaptura: true,
         ));
       } else {
-        filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.pendiente));
+        filas.add(_filaDeRevision(san, m, fecha) ??
+            CuotaHistorial(fecha: fecha, estado: EstadoCuota.pendiente));
       }
     }
     return filas.reversed.toList();
@@ -4807,6 +5111,7 @@ class EstadoApp extends ChangeNotifier {
             confirmo: quien,
             confirmadoEn: cuando,
             conCaptura: true,
+            deRevision: !d.startsWith('Confirmado el '),
           );
         case EstadoCuota.propia:
           return CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.propia);

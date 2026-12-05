@@ -173,6 +173,26 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       ),
     ));
     }
+    // Sanes por números y que se rifan: lo que ya confirmaste y lo que falta.
+    for (final San s in <San>[contabilidad, barrio]) {
+      if (!sanesTodos.contains(s)) continue;
+      final AvanceDeCobro? a = estado.avanceDe(s);
+      if (a == null || a.completo) continue;
+      final DateTime? f = s.seRifa ? estado.proximaEntrega(s) : s.fechasCobro[s.proximaFecha];
+      if (f == null) continue;
+      filas.add((
+        f,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.comprobante),
+          titulo: s.seRifa
+              ? 'Recoges ${rd(a.total)} el ${fechaCorta(f)}'
+              : 'Te llegan ${rd(a.total)} el ${fechaCorta(f)}',
+          subtitulo: '${s.nombre} · ${a.texto}',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/validar', arguments: s),
+        ),
+      ));
+    }
     filas.sort(((DateTime, Widget) a, (DateTime, Widget) b) => a.$1.compareTo(b.$1));
     if (sinTerminarFilas.isNotEmpty) {
       return <Widget>[...sinTerminarFilas, for (final (DateTime, Widget) f in filas) f.$2];

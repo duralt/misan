@@ -130,9 +130,11 @@ class PantallaPagos extends StatelessWidget {
         contabilidad,
         planDePagos(san: contabilidad, cobranEsaFecha: contabilidad.cobros[contabilidad.proximaFecha]),
       );
-      final String detalle = pasa.isEmpty
-          ? 'Te pagan ${rd(suma)} de ${personas.length} personas'
-          : 'Te pasan ${rd(suma)} de ${personas.length} personas; se los pasas a ${pasa.map((Miembro m) => m.corto).join(' y ')}';
+      final AvanceDeCobro? avance = estado.avanceDe(contabilidad);
+      final String detalle = (pasa.isEmpty
+              ? 'Te pagan ${rd(suma)} de ${personas.length} personas'
+              : 'Te pasan ${rd(suma)} de ${personas.length} personas; se los pasas a ${pasa.map((Miembro m) => m.corto).join(' y ')}') +
+          (avance == null ? '' : ' · ${avance.texto}');
       filas.add((
         f,
         Fila(

@@ -299,25 +299,71 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('con medio número un pago de RD\$500 sale bien en la lista y en el visor',
+  testWidgets('la lista y el visor pintan cada pago con su monto (san por números)',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 8000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        theme: construirTema(paletaMarca, Brightness.light),
+        home: PantallaValidar(san: contabilidad)));
+    await tester.pump();
+    final List<PagoRevisable> pagos =
+        estado.pagosParaRevisar(contabilidad).where((PagoRevisable p) => !p.propia).toList();
+    expect(pagos, isNotEmpty);
+    for (final PagoRevisable p in pagos) {
+      expect(find.text(p.de.nombre), findsWidgets, reason: p.de.nombre);
+      expect(find.text(rd(p.monto)), findsWidgets, reason: rd(p.monto));
+    }
+    await tester.tap(find.text('Revisar uno por uno'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 de ${pagos.length}'), findsOneWidget);
+    expect(find.text('Me llegó'), findsOneWidget);
+    expect(find.text('No me llegó'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  test('un pago de RD\$500 (medio número) suma exacto en el resumen', () {
     final PagoRevisable medio = PagoRevisable(
-        de: Gente.wanda, monto: 500, estado: EstadoRevision.porRevisar, cuando: '4 dic, 9:41 a. m.', referencia: 'Ref. 4417');
+        de: Gente.wanda,
+        monto: 500,
+        estado: EstadoRevision.porRevisar,
+        cuando: '4 dic, 9:41 a. m.',
+        referencia: 'Ref. 4417');
     expect(rd(medio.monto), 'RD\$500');
     expect(resumenDeRevision(<PagoRevisable>[medio], <String, MarcaPago>{}).monto, 500);
+  });
+
+  /// Las líneas de [fuente] donde «captura» sale en un texto (comillas simples o dobles), sin
+  /// contar nombres de código, archivos ni comentarios.
+  List<String> lineasConCaptura(String fuente) {
+    final List<String> malos = <String>[];
+    for (final String linea in fuente.split('\n')) {
+      if (linea.trimLeft().startsWith('//')) continue;
+      if (!linea.contains("'") && !linea.contains('"')) continue;
+      final String sinIdent = linea
+          .replaceAll(RegExp(r'\w*[cC]aptura\w*'), '')
+          .replaceAll(RegExp(r'captura\.dart'), '');
+      if (sinIdent.contains('aptura')) malos.add(linea);
+    }
+    return malos;
+  }
+
+  test('la búsqueda de «captura» sí ve comillas dobles y simples, y no ve identificadores', () {
+    expect(lineasConCaptura("Text('Sube la captura')"), isNotEmpty);
+    expect(lineasConCaptura('Text("Sube la captura")'), isNotEmpty);
+    expect(lineasConCaptura("  'Tu captura ya llegó'"), isNotEmpty);
+    expect(lineasConCaptura("final bool x = capturaRepetida;"), isEmpty);
+    expect(lineasConCaptura("import 'captura.dart';"), isEmpty);
+    expect(lineasConCaptura("// la captura de pantalla 'x'"), isEmpty);
   });
 
   test('no queda «captura» en textos visibles', () {
     final List<String> malos = <String>[];
     for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
-      for (final String linea in f.readAsLinesSync()) {
-        if (!linea.contains("'") || !linea.contains('aptura')) continue;
-        // Solo identificadores y rutas de archivos de código.
-        final String sinIdent = linea
-            .replaceAll(RegExp(r'\w*[cC]aptura\w*'), '')
-            .replaceAll(RegExp(r'captura\.dart'), '');
-        if (sinIdent.contains('aptura')) malos.add('${f.path}: $linea');
+      for (final String l in lineasConCaptura(f.readAsStringSync())) {
+        malos.add('${f.path}: $l');
       }
     }
     expect(malos, isEmpty);

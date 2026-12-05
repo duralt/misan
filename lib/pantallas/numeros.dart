@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/boton_volver.dart';
@@ -108,12 +109,15 @@ class _PestanaCobros extends StatelessWidget {
     final List<DateTime> fechas = san.fechasCobro;
     final List<List<Cobro>> cobros = san.cobros;
     final int prox = san.proximaFecha;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: <Widget>[
-        for (int i = 0; i < fechas.length; i++)
-          _FilaFecha(san: san, indice: i, fecha: fechas[i], cobran: cobros[i], proxima: i == prox),
-      ],
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[estado, sinTerminar]),
+      builder: (BuildContext context, Widget? _) => ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          for (int i = 0; i < fechas.length; i++)
+            _FilaFecha(san: san, indice: i, fecha: fechas[i], cobran: cobros[i], proxima: i == prox),
+        ],
+      ),
     );
   }
 }
@@ -139,7 +143,20 @@ class _FilaFecha extends StatelessWidget {
     final ColorScheme c = t.colorScheme;
     final bool cobrada = indice < san.proximaFecha;
     final int total = cobran.fold(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
-    final String etiqueta = cobrada ? 'Cobrada y confirmada' : (proxima ? 'Próxima' : '');
+    // «Cobrada y confirmada» sale de lo confirmado, no solo de la fecha: si ya pasó y faltan
+    // pagos por confirmar, dice que falta.
+    final AvanceDeCobro? avance = proxima ? estado.avanceDe(san) : null;
+    final DateTime hoy = sinTerminar.hoy;
+    final bool paso = proxima && !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
+    final String etiqueta = cobrada
+        ? 'Cobrada y confirmada'
+        : (proxima
+            ? (paso
+                ? (avance == null
+                    ? 'Cobrada'
+                    : (avance.completo ? 'Cobrada y confirmada' : 'Cobrada · falta confirmar'))
+                : 'Próxima')
+            : '');
     return Semantics(
       container: true,
       child: Container(
@@ -179,6 +196,12 @@ class _FilaFecha extends StatelessWidget {
               ),
             ),
             for (final Cobro x in cobran) _lineaCobro(context, x),
+            if (avance != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(avance.texto,
+                    style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
               child: Row(
@@ -199,7 +222,9 @@ class _FilaFecha extends StatelessWidget {
     final ColorScheme c = t.colorScheme;
     final bool yo = x.miembro == Gente.yokasta;
     final int partes = _fechasQueCobra(san, x.miembro);
+    final DesgloseCobro? mio = yo ? desgloseDeCobro(san, x.miembro, indice) : null;
     final List<String> notas = <String>[
+      if (mio != null) 'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota)',
       if (partes > 1) 'cobra en $partes fechas',
       if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
           x.miembro != san.organizadora)

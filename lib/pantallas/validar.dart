@@ -313,6 +313,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                 !_san.porNumeros && !_san.seRifa && _san.proximo == _san.tuNumero
                     ? desgloseTuyo(_san)
                     : null;
+            final AvanceDeCobro? avance = estado.avanceDe(_san);
             int i = 0;
             return ListView(
               padding: const EdgeInsets.only(bottom: 24),
@@ -324,11 +325,20 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                     liveRegion: true,
                     child: Text(
                         desglose != null
-                            ? 'Te deben llegar ${rd(desglose.neto)} en ${_pagosTexto(_san.numeros - 1)}.'
+                            ? 'Te deben llegar ${rd(desglose.neto)} en ${_pagosTexto(pagadoresDe(_san))}.'
                             : 'Te deben llegar ${rd(r.monto)} en ${_pagosTexto(r.pagos)}.',
                         style: t.textTheme.titleMedium),
                   ),
                 ),
+                if (avance != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(avance.texto,
+                          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+                    ),
+                  ),
                 if (desglose != null)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -627,7 +637,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Este comprobante ya se usó en otro pago (cuota del 30 nov). Revisa bien en tu banco antes de confirmar.',
+                    'Este comprobante ya se usó en otro pago${p.usadaEn.isEmpty ? '' : ' (cuota del ${p.usadaEn})'}. Revisa bien en tu banco antes de confirmar.',
                     style: t.textTheme.bodyMedium!.copyWith(color: context.col.pendiente),
                   ),
                 ),

@@ -78,7 +78,8 @@ class _HojaReglas extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'En un san por números, cada quien lleva los números que quiera y cada número tiene un valor fijo. '
-              'Con 4 números de RD\$1,000 durante 10 meses, pagas RD\$4,000 cada fecha y cobras RD\$40,000.',
+              'Con 4 números de RD\$1,000 durante 10 meses, pagas RD\$4,000 cada fecha. Si cobras los 4 el mismo día, '
+              'tu turno es de RD\$40,000 y te llegan RD\$36,000: tu propia cuota de esa fecha no se paga a ti misma.',
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 8),
