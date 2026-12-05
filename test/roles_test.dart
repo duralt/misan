@@ -9,6 +9,7 @@ import 'package:misan/pantallas/barrio.dart' show ArgumentosEntrega;
 import 'package:misan/pantallas/estado_cuenta.dart' show ArgumentosEstado;
 import 'package:misan/pantallas/miembro.dart' show ArgumentosMiembro;
 import 'package:misan/pantallas/orden.dart' show ArgumentosOrden;
+import 'package:misan/sin_terminar.dart';
 
 /// 0.15.1: cada quien ve lo suyo. El rol va por san: en el San familiar solo participas y en el
 /// de la oficina organizas.
@@ -444,6 +445,15 @@ void main() {
         (WidgetTester tester) async {
       soloParticipa();
       expect(sanesQueAdministras, isEmpty);
+      // También con un san sin terminar guardado: sus filas no ofrecen nada de organizar.
+      sinTerminar.guardar(SinTerminar(
+        id: 'cooperativa',
+        origen: OrigenSinTerminar.demo,
+        nombre: 'San de la cooperativa',
+        tocado: sinTerminar.hoy,
+        armado: armadoCooperativa(),
+      ));
+      addTearDown(() => sinTerminar.borrar('cooperativa'));
       final List<String> rutas = <String>[
         ...MisanApp.rutasConNombre,
         '/recordatorios/oficina',

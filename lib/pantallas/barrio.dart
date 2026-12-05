@@ -282,7 +282,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     // Si te tocó a ti, lo que te llega es el pote menos tu propia cuota.
     final bool tuya = r.salieron.any((Boleto x) => x.miembro == Gente.yokasta);
     final String nota =
-        tuya ? '$como · Tu turno · te llegan ${rd(monto - san.cuotaDe(Gente.yokasta))}' : como;
+        tuya ? '$como · Tu turno · te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}' : como;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
@@ -473,7 +473,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                 const SizedBox(height: 8),
                 Text(
                   gano.miembro == Gente.yokasta
-                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(monto - san.cuotaDe(Gente.yokasta))}, '
+                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}, '
                           'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.'
                       : 'Le toca ${rd(monto)}. Les avisamos a todos.',
                   style: _cifras(t.textTheme.bodyLarge!),

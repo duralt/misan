@@ -157,6 +157,19 @@ void main() {
     expect(habilitada(tester, '${larga(s, 1)} · caben 3'), isFalse);
   });
 
+  testWidgets('con ganancia sale la fila de quien organiza y «te llegan» ya la resta; sin ganancia, no',
+      (WidgetTester tester) async {
+    expect(sanAlmacen.gananciaPct, 5);
+    await abrir(tester, sanAlmacen);
+    // 2 números por defecto: cobran RD$20,000, la ganancia es RD$1,000.
+    expect(find.text('Quien organiza gana 5 % de cada entrega: RD\$1,000 de la tuya.'), findsOneWidget);
+    expect(find.text('Ese día no pagas tu cuota y se descuenta la ganancia: te llegan RD\$17,000.'),
+        findsOneWidget);
+    await abrir(tester, conMedios());
+    expect(find.textContaining('Quien organiza gana'), findsNothing);
+    expect(find.textContaining('Ese día no pagas tu cuota: te llegan'), findsOneWidget);
+  });
+
   testWidgets('sin fechas abiertas: solo el sorteo y su línea', (WidgetTester tester) async {
     await abrir(tester, conMedios(caben: const <int, int>{}));
     expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);

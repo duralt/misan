@@ -257,6 +257,7 @@ class SanNuevo {
     this.codigo = 'K7M2-QX9P',
     this.modalidad = ModalidadSan.igual,
     this.pagoVia = PagoVia.directo,
+    this.gananciaPct = 0,
     this.topeNumeros = 1,
     this.numerosPorFecha = 1,
     this.numerosOcupados = 0,
@@ -271,6 +272,9 @@ class SanNuevo {
     if (medios && cuota.isOdd) {
       throw ArgumentError('Con medio número, lo que paga cada número tiene que ser par.');
     }
+    if (gananciaPct < 0 || gananciaPct > 10) {
+      throw ArgumentError('La ganancia va de 1 % a 10 % de cada entrega.');
+    }
     // Cada persona lleva medio número o números enteros, nunca 1½ (los topes van en mitades).
     if (!cantidadValida(topeNumeros, escala) || !cantidadValida(apartados, escala)) {
       throw ArgumentError(textoMediosOEnteros);
@@ -279,6 +283,28 @@ class SanNuevo {
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
+
+  /// Porcentaje de cada entrega que gana quien organiza (0 = sin ganancia; de 1 a 10).
+  final int gananciaPct;
+
+  /// Solo se puede poner o cambiar mientras no haya nadie dentro (más que quien organiza).
+  bool get puedeCambiarGanancia => dentro <= 1;
+
+  /// La ganancia de quien organiza sobre un cobro de [cobro] pesos (hacia abajo, en pesos enteros).
+  int gananciaDe(int cobro) => cobro * gananciaPct ~/ 100;
+
+  /// Lo que cobra cada fecha el san completo: números de la fecha × lo que cobra cada número.
+  int get entregaDeFecha => numerosPorFecha * cobroPorNumero ~/ escala;
+
+  /// «De cada entrega de RD$20,000 se descuentan RD$1,000. En todo el san ganas RD$9,000.»
+  String get lineaCuentaGanancia =>
+      'De cada entrega de ${rd(entregaDeFecha)} se descuentan ${rd(gananciaDe(entregaDeFecha))}. '
+      'En todo el san ganas ${rd(gananciaDe(entregaDeFecha) * (participantes - 1))}.';
+
+  /// «Quien organiza gana 5 % de cada entrega: RD$1,000 de la tuya.» Nulo sin ganancia.
+  String? lineaGananciaDe(int n) => gananciaPct == 0
+      ? null
+      : 'Quien organiza gana $gananciaPct % de cada entrega: ${rd(gananciaDe(cobroDeU(n)))} de la tuya.';
 
   /// Si quien organiza abrió el san para que cada quien elija su fecha por el enlace.
   final EleccionAbierta? eleccion;
@@ -342,10 +368,12 @@ class SanNuevo {
   int get cobroPorNumero => cuota * participantes;
 
   /// Lo que le llega a quien lleva [n] unidades el día que cobra: lo que cobra menos su cuota.
-  int netoDeU(int n) => cobroDeU(n) - cuotaDeU(n);
+  int netoDeU(int n) => cobroDeU(n) - cuotaDeU(n) - gananciaDe(cobroDeU(n));
 
   /// «Ese día no pagas tu cuota: te llegan RD$18,000.»
-  String lineaNeto(int n) => 'Ese día no pagas tu cuota: te llegan ${rd(netoDeU(n))}.';
+  String lineaNeto(int n) => gananciaPct == 0
+      ? 'Ese día no pagas tu cuota: te llegan ${rd(netoDeU(n))}.'
+      : 'Ese día no pagas tu cuota y se descuenta la ganancia: te llegan ${rd(netoDeU(n))}.';
 
   /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
   String lineaNumeros(int n) =>
@@ -502,6 +530,7 @@ final SanNuevo sanAlmacen = SanNuevo(
   dentro: 14,
   codigo: 'R9T4-ALMC',
   modalidad: ModalidadSan.porNumeros,
+  gananciaPct: 5,
   topeNumeros: 6,
   numerosPorFecha: 10,
   numerosOcupados: 63,
@@ -693,6 +722,7 @@ class San {
     required this.frecuencia,
     required this.numeros,
     required this.ganancia,
+    this.gananciaPct = 0,
     required this.entrega,
     required this.fechaCuota,
     required this.proximo,
@@ -734,6 +764,13 @@ class San {
 
   /// 0 = sin ganancia.
   final int ganancia;
+
+  /// Porcentaje de cada entrega que gana quien organiza (0 a 10). Es lo que vale; [ganancia] ya no
+  /// se usa.
+  final int gananciaPct;
+
+  /// La ganancia de quien organiza sobre una entrega de [cobro] pesos (hacia abajo).
+  int gananciaDe(int cobro) => cobro * gananciaPct ~/ 100;
   final int entrega;
   final String fechaCuota;
   final int proximo;
@@ -788,6 +825,10 @@ class San {
 
   /// Lo que cobran [unidades] en total (exacto: con medios, el valor es par).
   int cobroDeUnidades(int unidades) => unidades * cobroPorNumero ~/ escala;
+
+  /// Lo que le llega a [quien] por un cobro de [cobro]: menos su cuota y, si no organiza, la ganancia.
+  int netoDeCobro(int cobro, Miembro quien) =>
+      cobro - cuotaDe(quien) - (quien == organizadora ? 0 : gananciaDe(cobro));
 
   /// Lo que pagan [unidades] por fecha.
   int cuotaDeUnidades(int unidades) => unidades * valorNumero ~/ escala;
@@ -908,7 +949,7 @@ class San {
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
 
   String get resumen {
-    final String g = ganancia == 0 ? 'sin ganancia' : 'ganancia ${rd(ganancia)}';
+    final String g = gananciaPct == 0 ? 'sin ganancia' : 'ganancia $gananciaPct %';
     return '${rd(cuota)} $frecuencia · $numeros números · $g';
   }
 
@@ -978,8 +1019,11 @@ class DesgloseCobro {
     final String g =
         ganancia > 0 ? '; menos la ganancia de quien organiza, ${_sinRD(ganancia)}' : '';
     return 'Tu turno es de ${_sinRD(turno)} pesos; menos tu cuota de ${_sinRD(cuotaPropia)}$g, '
-        'te llegan ${_sinRD(neto)}';
+        'te llegan ${_sinRD(neto)}${ganancia > 0 ? '. $notaGanancia' : ''}';
   }
+
+  /// Cómo llega la ganancia a quien organiza (MiSan no mueve dinero).
+  static const String notaGanancia = 'Quien cobra le pasa la ganancia a quien organiza.';
 
   static String _sinRD(int v) => miles(v);
 }
@@ -1010,12 +1054,77 @@ DesgloseCobro? desgloseDeCobro(San san, Miembro persona, int fecha) {
   return DesgloseCobro(
     turno: turno,
     cuotaPropia: san.porNumeros ? cuota : san.cuota,
-    ganancia: organiza ? 0 : san.ganancia,
+    ganancia: organiza ? 0 : san.gananciaDe(turno),
     cobraUnidades: cobra,
     totalUnidades: san.porNumeros ? san.numerosDe(persona) : 1,
     escala: san.escala,
     viaOrganizadora: !organiza && san.recibeViaDe(persona) == PagoVia.organizadora,
     organiza: san.organizadora.corto,
+  );
+}
+
+/// Las cuentas de la próxima fecha de un san de turnos: una sola fuente para Cuotas, Confirmar
+/// pagos, Inicio y Pagos. Quien cobra no se paga a sí misma: su fila no cuenta, sea quien sea.
+class CuentaDeFecha {
+  const CuentaDeFecha({
+    required this.bruto,
+    required this.cuotaPropia,
+    required this.ganancia,
+    required this.pagos,
+    required this.total,
+    required this.confirmado,
+    required this.porConfirmar,
+    required this.faltan,
+  });
+
+  /// Lo que cobra esa fecha quien cobra.
+  final int bruto;
+
+  /// La cuota que no se paga a sí misma.
+  final int cuotaPropia;
+
+  /// La ganancia de quien organiza (0 si cobra quien organiza).
+  final int ganancia;
+
+  /// Cuántos pagos le llegan.
+  final int pagos;
+
+  /// Lo que le pagan los demás en total, y de eso lo confirmado, lo por confirmar y lo que falta.
+  final int total;
+  final int confirmado;
+  final int porConfirmar;
+  final int faltan;
+
+  /// Lo que le llega a quien cobra, ya sin la ganancia.
+  int get neto => bruto - cuotaPropia - ganancia;
+
+  /// Lo confirmado que ya cuenta para [neto]: la ganancia se descuenta de lo primero que llega.
+  int get confirmadoNeto => confirmado > ganancia ? confirmado - ganancia : 0;
+}
+
+/// Las cuentas de la próxima fecha de [san] a partir de las [cuotas] de cada persona.
+CuentaDeFecha cuentaDeFecha(San san, List<CuotaMiembro> cuotas) {
+  final Miembro cobra = san.turnoProximo.miembro;
+  final List<CuotaMiembro> otros = <CuotaMiembro>[
+    for (final CuotaMiembro c in cuotas)
+      if (c.miembro != cobra) c,
+  ];
+  int n(bool Function(EstadoCuota e) f) => otros.where((CuotaMiembro c) => f(c.estado)).length;
+  // La cuota propia de quien mira (si no cobra) cuenta como pagada.
+  final int conf = n((EstadoCuota e) => e == EstadoCuota.confirmado || e == EstadoCuota.propia);
+  final int porConf = n((EstadoCuota e) => e == EstadoCuota.porConfirmar);
+  final int total = otros.length * san.cuota;
+  final int confirmado = conf * san.cuota;
+  final int enCamino = porConf * san.cuota;
+  return CuentaDeFecha(
+    bruto: san.entrega,
+    cuotaPropia: san.cuota,
+    ganancia: cobra == san.organizadora ? 0 : san.gananciaDe(san.entrega),
+    pagos: otros.length,
+    total: total,
+    confirmado: confirmado,
+    porConfirmar: enCamino,
+    faltan: total - confirmado - enCamino,
   );
 }
 
@@ -1711,7 +1820,7 @@ const San oficina = San(
   orden: OrdenSan.sorteo,
   ordenFecha: '2 sep',
   ordenPor: 'Yokasta R.',
-  clave: '7K3Q-92XD',
+  clave: 'KLK6-PSJY',
   turnos: <Turno>[
     Turno(1, Gente.ana, '30 sep'),
     Turno(2, Gente.ramon, '15 oct'),
@@ -2096,7 +2205,11 @@ class ContextoDivision {
     required this.organiza,
     required this.enlace,
     this.de = Gente.yokasta,
+    this.gananciaPct = 0,
   });
+
+  /// Porcentaje de cada entrega que gana quien organiza (a quien organiza no se le descuenta).
+  final int gananciaPct;
 
   /// El código del san o su id: con esto se reconoce la división.
   final String clave;
@@ -2193,7 +2306,10 @@ class DivisionDeNumero {
 
   /// Lo que le llega a quien lleva [mitades] el día que cobra: lo que cobra menos su cuota
   /// (igual que [DesgloseCobro.neto] cuando no hay ganancia).
-  int netoDe(int mitades) => cobroDe(mitades) - cuotaDe(mitades);
+  int netoDe(int mitades) =>
+      cobroDe(mitades) -
+      cuotaDe(mitades) -
+      (contexto.de == contexto.organiza ? 0 : cobroDe(mitades) * contexto.gananciaPct ~/ 100);
 
   /// «Tú: medio número · pagas RD$1,000 por fecha · te llegan RD$9,000».
   String get lineaTuya =>
@@ -2268,6 +2384,7 @@ ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
     organiza: san.organizadora,
     enlace: 'misan.do/u/${(san.clave ?? san.id).replaceAll('-', '')}',
     de: de,
+    gananciaPct: san.gananciaPct,
   );
 }
 
@@ -2287,6 +2404,7 @@ ContextoDivision contextoDeInvitacion(SanNuevo san, PedidoPropio pedido) {
     empezo: false,
     organiza: san.organiza,
     enlace: san.enlace,
+    gananciaPct: san.gananciaPct,
   );
 }
 
@@ -2388,7 +2506,13 @@ class Armado {
     this.eligenHasta,
     this.porAceptar = const <PedidoEleccion>[],
     this.marcas = const <String, String>{},
+    this.gananciaPct = 0,
+    this.organizaId,
   });
+
+  /// Porcentaje de cada entrega que gana quien organiza, y quién es (a esa persona no se le descuenta).
+  final int gananciaPct;
+  final String? organizaId;
 
   /// Marcas sobre personas (por id): [marcaCambiado] si quien organiza le movió el turno y falta
   /// avisarle; [marcaPartida] si un san sin terminar viejo la traía en dos fechas.
@@ -2808,17 +2932,23 @@ class Armado {
   /// persona en cada fecha donde cobra; nulo si todavía no tiene fecha.
   String? lineaLleganDe(String personaId) {
     final int cuotaPropia = cuotaDeUnidades(numerosDe(personaId));
+    int neto(int numeros) {
+      final int bruto = montoDe(numeros);
+      final int ganancia = personaId == organizaId ? 0 : bruto * gananciaPct ~/ 100;
+      return bruto - cuotaPropia - ganancia;
+    }
+
     final List<Puesto> suyos = <Puesto>[
       for (final Puesto p in puestos)
         if (p.personaId == personaId && p.fecha != null) p,
     ]..sort((Puesto x, Puesto y) => x.fecha!.compareTo(y.fecha!));
     if (suyos.isEmpty) return null;
     if (suyos.length == 1) {
-      return 'Le llegan ${rd(montoDe(suyos.first.numeros) - cuotaPropia)} (menos su cuota de esa fecha).';
+      return 'Le llegan ${rd(neto(suyos.first.numeros))} (menos su cuota${gananciaPct > 0 && personaId != organizaId ? ' y la ganancia' : ''} de esa fecha).';
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)
-        'el ${diaMes(fechas[p.fecha!])} ${rd(montoDe(p.numeros) - cuotaPropia)}',
+        'el ${diaMes(fechas[p.fecha!])} ${rd(neto(p.numeros))}',
     ];
     return 'Le llegan ${partes.join(', ')} (menos su cuota de cada fecha).';
   }
@@ -2841,6 +2971,8 @@ class Armado {
   }) =>
       Armado(
         marcas: marcas ?? this.marcas,
+        gananciaPct: gananciaPct,
+        organizaId: organizaId,
         fechas: fechas ?? this.fechas,
         personas: personas ?? this.personas,
         puestos: puestos ?? this.puestos,
@@ -3394,6 +3526,11 @@ Armado armadoInicial(San san) {
     tope: san.topeNumeros,
     cuota: san.valorNumero,
     escala: san.escala,
+    gananciaPct: san.gananciaPct,
+    organizaId: <String>[
+      for (final PersonaArmada p in personas)
+        if (p.miembro == san.organizadora) p.id,
+    ].firstOrNull,
   ).sinPartidos();
 }
 
@@ -3438,6 +3575,7 @@ San sanArmado(San base, Armado a) {
     frecuencia: base.frecuencia,
     numeros: base.numeros,
     ganancia: base.ganancia,
+    gananciaPct: base.gananciaPct,
     entrega: base.entrega,
     fechaCuota: diaMes(a.fechas.first),
     proximo: base.proximo,
@@ -3528,6 +3666,7 @@ San sanEnFormacion(SanNuevo n) => San(
       frecuencia: n.calendario.frecuencia.name,
       numeros: n.cupo,
       ganancia: 0,
+      gananciaPct: n.gananciaPct,
       entrega: n.cuota * n.participantes * n.numerosPorFecha,
       fechaCuota: fechaCorta(n.primerPago).substring(4),
       proximo: 0,
@@ -3571,6 +3710,7 @@ SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
       numerosOcupados: ocupados,
       asignaNumeros: AsignaNumeros.organizadora,
       medios: s.medios,
+      gananciaPct: s.gananciaPct,
     );
 
 /// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir
@@ -3986,7 +4126,11 @@ class PlantillaSan {
     required this.integrantes,
     required this.ultimaFecha,
     this.escala = 1,
+    this.gananciaPct = 0,
   });
+
+  /// Porcentaje de ganancia de quien organiza: se copia al preparar el próximo san.
+  final int gananciaPct;
 
   /// 2 si el san del que sale admite medio número (porFecha, tope y números van en mitades).
   final int escala;
@@ -4046,6 +4190,7 @@ PlantillaSan plantillaDe(San san) => PlantillaSan(
       asigna: san.asignaNumeros,
       orden: san.orden,
       pagoVia: san.pagoVia,
+      gananciaPct: san.gananciaPct,
       integrantes: <IntegrantePlantilla>[
         for (final Participacion p in san.participaciones)
           IntegrantePlantilla(p.miembro, p.miembro.telefono, p.numeros, p.recibeVia),
@@ -4421,7 +4566,8 @@ class EstadoApp extends ChangeNotifier {
       _contar((EstadoCuota e) => e == EstadoCuota.confirmado || e == EstadoCuota.propia);
 
   /// Lo que ya te llegó de los demás en la oficina (sin tu propia cuota, que no se paga a ti misma).
-  int get llegadoOficina => (confirmadosOficina - 1) * oficina.cuota;
+  /// Con ganancia, ya sin ella: es lo que cuenta para lo que te llega.
+  int get llegadoOficina => cuentaDeFecha(oficina, cuotasOficina).confirmadoNeto;
 
   int get porConfirmarOficina => _contar((EstadoCuota e) => e == EstadoCuota.porConfirmar);
 
@@ -4636,11 +4782,16 @@ class EstadoApp extends ChangeNotifier {
       final List<PagoRevisable> pagos =
           pagosParaRevisar(san).where((PagoRevisable p) => !p.propia).toList();
       if (pagos.isEmpty) return null;
+      // Con ganancia, lo que te llega es lo que pagan los demás menos lo que le pasas a quien organiza.
+      final int ganancia = san.porNumeros
+          ? (desgloseDeCobro(san, Gente.yokasta, san.proximaFecha)?.ganancia ?? 0)
+          : 0;
+      int sinGanancia(int v) => v > ganancia ? v - ganancia : 0;
       return AvanceDeCobro(
-        total: pagos.fold(0, (int a, PagoRevisable p) => a + p.monto),
-        confirmado: pagos
+        total: sinGanancia(pagos.fold(0, (int a, PagoRevisable p) => a + p.monto)),
+        confirmado: sinGanancia(pagos
             .where((PagoRevisable p) => p.estado == EstadoRevision.confirmado)
-            .fold(0, (int a, PagoRevisable p) => a + p.monto),
+            .fold(0, (int a, PagoRevisable p) => a + p.monto)),
       );
     }
     if (san.id != oficina.id) return null;
@@ -5082,6 +5233,7 @@ class EstadoApp extends ChangeNotifier {
         numerosPorFecha: p.porFecha,
         asignaNumeros: p.asigna,
         medios: p.escala == 2,
+        gananciaPct: p.gananciaPct,
       );
 
   // ---------- 0.9: «¿Vas en el próximo?» ----------

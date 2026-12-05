@@ -112,6 +112,11 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
           style: t.textTheme.bodyLarge,
         ),
       ),
+      if (san.lineaGananciaDe(n) != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+          child: Text(san.lineaGananciaDe(n)!, style: t.textTheme.bodyMedium),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
         child: Text(san.lineaNeto(n), style: t.textTheme.bodyMedium),
@@ -157,6 +162,10 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               children: <Widget>[
                 Text(san.lineaNumeros(_numerosOk), style: t.textTheme.bodyLarge),
                 const SizedBox(height: 2),
+                if (san.lineaGananciaDe(_numerosOk) != null) ...<Widget>[
+                  Text(san.lineaGananciaDe(_numerosOk)!, style: t.textTheme.bodyMedium),
+                  const SizedBox(height: 2),
+                ],
                 Text(san.lineaNeto(_numerosOk), style: t.textTheme.bodyMedium),
               ],
             ),
@@ -243,7 +252,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               Fila(titulo: san.frecuenciaLinea),
               Fila(titulo: '${san.participantes} participantes, ${san.dentro} ya dentro'),
               Fila(titulo: 'Cada turno recibe ${rd(san.entrega)}'),
-              Fila(titulo: 'Ese día no pagas tu cuota: te llegan ${rd(san.entrega - san.cuota)}.'),
+              Fila(titulo: 'Ese día no pagas tu cuota: te llegan ${rd(san.netoDeU(1))}.'),
             ],
             Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
             for (final String linea in san.lineasExtras) Fila(titulo: linea),
@@ -503,6 +512,11 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
           ),
         ),
       ),
+      if (san.lineaGananciaDe(n) != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+          child: Text(san.lineaGananciaDe(n)!, style: t.textTheme.bodyMedium),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
         child: Text(san.lineaNeto(n), style: t.textTheme.bodyMedium),

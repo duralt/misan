@@ -5,13 +5,58 @@ import 'package:flutter/widgets.dart';
 
 /// Una acción de demostración que una pantalla ofrece mientras está abierta.
 class AccionDemo {
-  const AccionDemo({required this.id, required this.titulo, required this.detalle, required this.alTocar});
+  const AccionDemo({
+    required this.id,
+    required this.titulo,
+    required this.detalle,
+    required this.alTocar,
+    this.ruta,
+  });
+
+  /// La ruta de la pantalla que la ofrece: solo se lista si esa pantalla está de verdad al frente.
+  final Route<dynamic>? ruta;
 
   final String id;
   final String titulo;
   final String detalle;
   final VoidCallback alTocar;
 }
+
+/// Las rutas abiertas, de abajo hacia arriba (lo llena el observador de la app).
+class RastroDeRutas extends NavigatorObserver {
+  final List<Route<dynamic>> pila = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => pila.add(route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => pila.remove(route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => pila.remove(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final int i = oldRoute == null ? -1 : pila.indexOf(oldRoute);
+    if (i >= 0 && newRoute != null) {
+      pila[i] = newRoute;
+    } else if (newRoute != null) {
+      pila.add(newRoute);
+    }
+  }
+
+  /// Si [ruta] es la pantalla que está justo debajo de [demostracion] (o la de arriba si Demostración
+  /// no está abierta). Sin rastro (pruebas sueltas) se muestra todo.
+  bool alFrente(Route<dynamic>? ruta, Route<dynamic>? demostracion) {
+    if (ruta == null || pila.isEmpty || !pila.contains(ruta)) return true;
+    final int d = demostracion == null ? -1 : pila.indexOf(demostracion);
+    final int debajo = d > 0 ? d - 1 : (d == 0 ? -1 : pila.length - 1);
+    return debajo >= 0 && pila[debajo] == ruta;
+  }
+}
+
+/// El rastro de la app.
+final RastroDeRutas rastroDeRutas = RastroDeRutas();
 
 /// Las acciones de demostración de las pantallas abiertas. Solo existen en la maqueta y se ven
 /// únicamente en Perfil › Demostración; ninguna pantalla real las dibuja.
@@ -39,10 +84,26 @@ class DemoDePantalla extends StatefulWidget {
 class _EstadoDemoDePantalla extends State<DemoDePantalla> {
   AccionDemo? _puesta;
 
+  Route<dynamic>? _ruta;
+
   @override
-  void initState() {
-    super.initState();
-    _poner();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ruta = ModalRoute.of(context);
+    // Una pestaña escondida (IndexedStack apaga sus reloj) no ofrece su acción.
+    if (TickerMode.of(context)) {
+      _poner();
+    } else {
+      _quitar();
+    }
+  }
+
+  void _quitar() {
+    final AccionDemo? puesta = _puesta;
+    _puesta = null;
+    scheduleMicrotask(() {
+      accionesDemo.value = accionesDemo.value.where((AccionDemo a) => a != puesta).toList();
+    });
   }
 
   /// Se ofrece al terminar el cuadro: avisar a Demostración durante la construcción no se puede.
@@ -52,6 +113,7 @@ class _EstadoDemoDePantalla extends State<DemoDePantalla> {
       titulo: widget.titulo,
       detalle: widget.detalle,
       alTocar: widget.alTocar,
+      ruta: _ruta,
     );
     final AccionDemo? vieja = _puesta;
     _puesta = nueva;
@@ -66,15 +128,12 @@ class _EstadoDemoDePantalla extends State<DemoDePantalla> {
   @override
   void didUpdateWidget(covariant DemoDePantalla viejo) {
     super.didUpdateWidget(viejo);
-    _poner();
+    if (TickerMode.of(context)) _poner();
   }
 
   @override
   void dispose() {
-    final AccionDemo? puesta = _puesta;
-    scheduleMicrotask(() {
-      accionesDemo.value = accionesDemo.value.where((AccionDemo a) => a != puesta).toList();
-    });
+    _quitar();
     super.dispose();
   }
 

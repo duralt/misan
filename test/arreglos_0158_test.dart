@@ -8,6 +8,7 @@ import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/demostracion.dart';
+import 'package:misan/pantallas/comprobar.dart';
 import 'package:misan/pantallas/dividir.dart';
 import 'package:misan/sin_terminar.dart' show armadoAJson, armadoDeJson;
 
@@ -461,13 +462,23 @@ void main() {
       await abrir(tester, '/san/oficina', alto: 4000);
       await tocar(tester, find.text('Orden por sorteo en la app'));
       expect(find.text('Cómo se comprueba'), findsOneWidget);
-      expect(find.text('7K3Q-92XD'), findsOneWidget);
+      expect(find.text('KLK6-PSJY'), findsOneWidget);
       expect(find.text('Repetir el sorteo'), findsOneWidget);
       await tocar(tester, find.text('Repetir el sorteo'));
-      expect(find.textContaining(RegExp('^(Sale igual|Ya no sale igual)')), findsOneWidget);
+      expect(find.text('Sale igual: 10 de 10 personas en la misma fecha.'), findsOneWidget);
       expect(find.text('Cambiar turnos'), findsNothing);
       await cerrar(tester);
     });
+  });
+
+  test('en cada san de la demostración con clave, repetir el sorteo sale igual', () {
+    for (final San san in <San>[oficina, contabilidad]) {
+      final String clave = san.clave!;
+      expect(san.orden, OrdenSan.sorteo);
+      final RepeticionSorteo r =
+          san.porNumeros ? repetirReparto(san, clave) : repetirOrdenDeTurnos(san, clave);
+      expect(r.saleIgual, isTrue, reason: san.id);
+    }
   });
 
   group('demostración de dividir', () {

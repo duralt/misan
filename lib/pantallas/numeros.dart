@@ -214,7 +214,7 @@ class _FilaFecha extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
                     pasan > 0
-                        ? 'Por ti pasan ${rd(pasan)} · confirmados ${rd(avance.confirmado)}'
+                        ? 'Por ti pasan ${rd(pasan)} · confirmados ${rd(avance.confirmado)} · faltan ${rd(pasan > avance.confirmado ? pasan - avance.confirmado : 0)}'
                         : avance.texto,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
               ),

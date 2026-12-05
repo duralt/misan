@@ -60,6 +60,12 @@ class DesgloseCobroTarjeta extends StatelessWidget {
               ),
               child: fila('Te llegan', rd(d.neto), fuerte: true),
             ),
+            if (d.ganancia > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(DesgloseCobro.notaGanancia,
+                    style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
             if (d.notaVia != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

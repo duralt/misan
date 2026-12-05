@@ -41,6 +41,7 @@ import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
 import 'tema.dart';
+import 'widgets/boton_demo.dart' show rastroDeRutas;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -451,7 +452,7 @@ class MisanApp extends StatelessWidget {
             );
           },
           scaffoldMessengerKey: claveAvisos,
-          navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta()],
+          navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta(), rastroDeRutas],
           onGenerateRoute: _generar,
           onGenerateInitialRoutes: (String inicial) =>
               <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],

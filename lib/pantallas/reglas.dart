@@ -49,7 +49,12 @@ class _HojaReglas extends StatelessWidget {
           ? 'El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.'
           : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.',
       'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
-      'Sin ganancia: nadie cobra comisión.',
+      if (san.gananciaPct == 0)
+        'Sin ganancia: nadie cobra comisión.'
+      else ...<String>[
+        'Ganancia de quien organiza: ${san.gananciaPct} % de cada entrega.',
+        DesgloseCobro.notaGanancia,
+      ],
       _gracia(san),
     ];
     return SafeArea(

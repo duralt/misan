@@ -73,6 +73,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int _diaMes = 30;
   int _primero = 0;
   int _gracia = 2;
+  bool _gananciaOn = false;
+  int _gananciaPct = 5;
   OrdenSan _orden = OrdenSan.sorteo;
   CuandoRifa _cuando = CuandoRifa.alReunir;
   int _diasAntes = 2;
@@ -112,6 +114,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'diaMes': _diaMes,
         'primero': _primero,
         'gracia': _gracia,
+        'gananciaOn': _gananciaOn,
+        'gananciaPct': _gananciaPct,
         'orden': _orden.name,
         'cuando': _cuando.name,
         'diasAntes': _diasAntes,
@@ -162,6 +166,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _diaMes = (c['diaMes'] as int?) ?? _diaMes;
     _primero = (c['primero'] as int?) ?? _primero;
     _gracia = (c['gracia'] as int?) ?? _gracia;
+    _gananciaOn = (c['gananciaOn'] as bool?) ?? _gananciaOn;
+    _gananciaPct = ((c['gananciaPct'] as int?) ?? _gananciaPct).clamp(1, 10).toInt();
     _orden = _enum(OrdenSan.values, c['orden'], _orden);
     _cuando = _enum(CuandoRifa.values, c['cuando'], _cuando);
     _diasAntes = (c['diasAntes'] as int?) ?? _diasAntes;
@@ -240,6 +246,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Con la rifa al reunir el dinero, todos le pagan a la organizadora.
   PagoVia get _via =>
       _seRifa && _cuando == CuandoRifa.alReunir ? PagoVia.organizadora : _pagoVia;
+
+  /// «De cada entrega de RD$20,000 se descuentan RD$1,000. En todo el san ganas RD$9,000.»
+  String get _lineaGanancia {
+    final int entrega =
+        _porNumeros ? _valorNumero * _cantidad * _porFecha : _cuotaValor * _participantes;
+    final int cada = entrega * _gananciaPct ~/ 100;
+    final int fechas = _cantidad < 1 ? 1 : _cantidad;
+    return 'De cada entrega de ${rd(entrega)} se descuentan ${rd(cada)}. '
+        'En todo el san ganas ${rd(cada * (fechas - 1))}.';
+  }
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
 
@@ -350,6 +366,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       codigo: _codigo,
       modalidad: _modalidad,
       pagoVia: _via,
+      gananciaPct: _gananciaOn ? _gananciaPct : 0,
       topeNumeros: _porNumeros ? _topeUsado * (_medios ? 2 : 1) : 1,
       numerosPorFecha: _porNumeros ? _porFecha * (_medios ? 2 : 1) : 1,
       asignaNumeros: _asigna,
@@ -886,6 +903,36 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'Días después de la fecha antes de marcar a alguien como atrasado. 0 es sin gracia.',
         style: suave,
       ),
+      const SizedBox(height: 24),
+      Grupo(
+        margen: EdgeInsets.zero,
+        hijos: <Widget>[
+          MergeSemantics(
+            child: Fila(
+              titulo: 'Quien organiza gana por organizar',
+              subtitulo: _gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.',
+              fin: Switch(
+                  value: _gananciaOn, onChanged: (bool v) => setState(() => _gananciaOn = v)),
+            ),
+          ),
+          if (_gananciaOn)
+            Fila(
+              titulo: 'Porcentaje de cada entrega',
+              fin: PasoContador(
+                valor: _gananciaPct,
+                minimo: 1,
+                maximo: 10,
+                alCambiar: (int v) => setState(() => _gananciaPct = v),
+              ),
+            ),
+        ],
+      ),
+      if (_gananciaOn) ...<Widget>[
+        const SizedBox(height: 8),
+        Text(_lineaGanancia, style: t.textTheme.bodyLarge),
+        const SizedBox(height: 4),
+        Text('Todo el mundo lo ve antes de entrar.', style: suave),
+      ],
     ];
   }
 

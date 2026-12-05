@@ -22,7 +22,13 @@ class PantallaDemostracion extends StatelessWidget {
       ),
       body: ValueListenableBuilder<List<AccionDemo>>(
         valueListenable: accionesDemo,
-        builder: (BuildContext context, List<AccionDemo> deLaPantalla, Widget? _) {
+        builder: (BuildContext context, List<AccionDemo> todas, Widget? _) {
+          // Solo las de la pantalla que de verdad quedó abierta, no las de otras vivas debajo.
+          final Route<dynamic>? yo = ModalRoute.of(context);
+          final List<AccionDemo> deLaPantalla = <AccionDemo>[
+            for (final AccionDemo a in todas)
+              if (rastroDeRutas.alFrente(a.ruta, yo)) a,
+          ];
           return ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: <Widget>[

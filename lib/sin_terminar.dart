@@ -78,6 +78,8 @@ Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
           <String, Object?>{'id': e.id, 'n': e.cantidad, 'f': e.fecha, ...miembroAJson(e.miembro)},
       ],
       'marcas': a.marcas,
+      'gananciaPct': a.gananciaPct,
+      if (a.organizaId != null) 'organizaId': a.organizaId,
     };
 
 /// Un san sin terminar viejo puede traer a alguien partido en dos fechas: se abre sin romperse y
@@ -115,6 +117,8 @@ Armado _armadoCrudo(Map<String, Object?> j) => Armado(
           PedidoEleccion(_m(e)['id']! as String, miembroDeJson(_m(e)), _m(e)['n']! as int,
               _m(e)['f'] as int?),
       ],
+      gananciaPct: (j['gananciaPct'] as int?) ?? 0,
+      organizaId: j['organizaId'] as String?,
       marcas: <String, String>{
         for (final MapEntry<Object?, Object?> e
             in ((j['marcas'] as Map<Object?, Object?>?) ?? const <Object?, Object?>{}).entries)
@@ -148,6 +152,7 @@ Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
       'cuandoRifa': n.cuandoRifa.name,
       'diasAntesRifa': n.diasAntesRifa,
       'medios': n.medios,
+      'gananciaPct': n.gananciaPct,
     };
 
 SanNuevo sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
@@ -183,6 +188,7 @@ SanNuevo sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
       cuandoRifa: CuandoRifa.values.byName(j['cuandoRifa']! as String),
       diasAntesRifa: j['diasAntesRifa']! as int,
       medios: (j['medios'] as bool?) ?? false,
+      gananciaPct: (j['gananciaPct'] as int?) ?? 0,
     );
 
 Map<String, Object?> filaAJson(FilaImportada f) => <String, Object?>{

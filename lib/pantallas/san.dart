@@ -471,7 +471,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
   Widget _vistaCuotasAdmin(San san) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final List<CuotaMiembro> todas = estado.cuotasOficina;
+    // Quien cobra no se paga a sí misma: su fila (sea quien sea, no solo la tuya) no cuenta ni sale.
+    final List<CuotaMiembro> todas = <CuotaMiembro>[
+      for (final CuotaMiembro q in estado.cuotasOficina)
+        if (q.miembro != san.turnoProximo.miembro) q,
+    ];
     List<CuotaMiembro> de(bool Function(EstadoCuota e) f) =>
         todas.where((CuotaMiembro q) => f(q.estado)).toList();
     final List<CuotaMiembro> atrasadas =
@@ -479,15 +483,14 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final List<CuotaMiembro> pendientes = de((EstadoCuota e) => e == EstadoCuota.pendiente);
     final List<CuotaMiembro> porConfirmar = de((EstadoCuota e) => e == EstadoCuota.porConfirmar);
     final List<CuotaMiembro> confirmadas = de((EstadoCuota e) => e == EstadoCuota.confirmado);
-    final List<CuotaMiembro> propias = de((EstadoCuota e) => e == EstadoCuota.propia);
     final int deben = atrasadas.length + pendientes.length;
     // Una sola base, la misma de Confirmar pagos e Inicio: lo que le llega a quien cobra, sin su
     // propia cuota (que no se paga a sí misma): el renglón de quien cobra no cuenta ni sale.
+    final CuentaDeFecha cuenta = cuentaDeFecha(san, todas);
     final int nConfirmados = confirmadas.length;
     final int nPorConfirmar = porConfirmar.length;
-    final int nOtros = todas.length - propias.length;
-    final int cobrado = nConfirmados * san.cuota;
-    final int total = nOtros * san.cuota;
+    final int cobrado = cuenta.confirmado;
+    final int total = cuenta.total;
     final int falta = deben;
     final bool yoRecibo = san.turnoProximo.miembro == Gente.yokasta;
 

@@ -86,12 +86,18 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
 
   bool get _valido => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_correo.text.trim());
 
+  /// Enter y el botón son lo mismo: una sola vez hasta volver a esta pantalla.
+  bool _enviado = false;
+
   void _enviar() {
+    if (_enviado) return;
+    _enviado = true;
     final DatosRegistro r = estado.registro;
     r.via = 'Correo';
     r.correoEntrada = _correo.text.trim();
     Navigator.of(context)
-        .pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/correo-codigo');
+        .pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/correo-codigo')
+        .then((_) => _enviado = false);
   }
 
   @override
@@ -162,12 +168,18 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
 
   bool get _valido => _digitos.length == 10 && !_prefijoMalo;
 
+  /// Enter y el botón son lo mismo: una sola vez hasta volver a esta pantalla.
+  bool _enviado = false;
+
   void _enviar() {
+    if (_enviado) return;
+    _enviado = true;
     // El número se guarda solo cuando el código es correcto.
     estado.registro.telefonoEnEspera = _digitos;
     estado.registro.canalCodigo = 'WhatsApp';
     Navigator.of(context)
-        .pushNamed(widget.cambiar ? '/perfil/celular/codigo' : '/registro/codigo');
+        .pushNamed(widget.cambiar ? '/perfil/celular/codigo' : '/registro/codigo')
+        .then((_) => _enviado = false);
   }
 
   @override
@@ -325,7 +337,11 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     avisar(context, 'Te mandamos otro código');
   }
 
+  /// Enter y el botón son lo mismo: una sola vez hasta volver a esta pantalla.
+  bool _enviado = false;
+
   void _verificar() {
+    if (_enviado) return;
     if (_vencido) {
       setState(() {
         _codigo.clear();
@@ -343,6 +359,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
       });
       return;
     }
+    _enviado = true;
     final NavigatorState nav = Navigator.of(context);
     if (_delCelular) {
       // Recién ahora el número pasa a ser el de la persona.
@@ -353,13 +370,13 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     }
     switch (widget.modo) {
       case ModoCodigo.celular:
-        nav.pushNamed('/registro/datos');
+        nav.pushNamed('/registro/datos').then((_) => _enviado = false);
       case ModoCodigo.correo:
-        nav.pushNamed('/registro/telefono');
+        nav.pushNamed('/registro/telefono').then((_) => _enviado = false);
       case ModoCodigo.entrarCorreo:
-        nav.pushNamed('/entrar/pin');
+        nav.pushNamed('/entrar/pin').then((_) => _enviado = false);
       case ModoCodigo.olvidePin:
-        nav.pushNamed('/entrar/pin-nuevo');
+        nav.pushNamed('/entrar/pin-nuevo').then((_) => _enviado = false);
       case ModoCodigo.cambiarCelular:
         nav.popUntil((Route<dynamic> r) => r.settings.name == '/perfil' || r.isFirst);
         avisar(context, 'Tu número nuevo quedó confirmado.');
