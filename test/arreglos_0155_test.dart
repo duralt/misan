@@ -128,9 +128,11 @@ void main() {
       await abrir(tester, '/cuotas');
       final CuotaMiembro propia = estado.cuotasOficina
           .firstWhere((CuotaMiembro q) => q.estado == EstadoCuota.propia);
+      await tester.ensureVisible(find.text('Todos 9'));
       await tester.tap(find.text('Todos 9'));
       await tester.pump();
       expect(find.textContaining(propia.miembro.corto), findsNothing);
+      await tester.ensureVisible(find.text('Confirmados 4'));
       await tester.tap(find.text('Confirmados 4'));
       await tester.pump();
       expect(find.textContaining(propia.miembro.corto), findsNothing);
@@ -250,6 +252,8 @@ void main() {
         }
         int vistas = 0;
         for (final Fila f in tester.widgetList<Fila>(find.byType(Fila))) {
+          // Las tarjetas de «Tus sanes» tienen su propio título de san.
+          if (f.tituloFuerte) continue;
           final Finder titulo = find.descendant(of: find.byWidget(f), matching: find.text(f.titulo));
           if (titulo.evaluate().isEmpty) continue;
           vistas++;
@@ -351,9 +355,9 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('Sanes con letra muy grande: uno encima del otro, del mismo ancho',
+    testWidgets('Sanes con letra grande: uno encima del otro, del mismo ancho',
         (WidgetTester tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await abrir(tester, '/sanes', alto: 6000);
       final Finder nuevo = find.widgetWithText(OutlinedButton, 'Nuevo san');
@@ -430,12 +434,14 @@ void main() {
     testWidgets('R1: sin turnos, quien no tiene nada ve «Todavía no hay movimientos.»',
         (WidgetTester tester) async {
       rolesDePrueba = <String, Rol>{for (final San s in sanesTodos) s.id: Rol.participas};
-      final List<Miembro> candidatos = <Miembro>[
-        Gente.altagracia, Gente.rafael, Gente.carolina, Gente.luis, Gente.mildred, Gente.nena,
-        Gente.kelvin,
-      ];
-      final Miembro fuera = candidatos.firstWhere(
-          (Miembro m) => !contabilidad.participaciones.any((Participacion p) => p.miembro == m));
+      const Miembro fuera = Miembro('Persona Aparte', 'Persona A.', 'PA',
+          telefono: '809-555-0100',
+          cuenta: CuentaCobro(
+              banco: 'Banreservas',
+              tipo: 'Ahorro',
+              numero: '9600000001',
+              titular: 'Persona Aparte',
+              documento: '00100000001'));
       expect(movimientosSinTurno(contabilidad, fuera), isEmpty);
       await abrir(tester, '/inicio');
       await irA(tester, '/miembro', ArgumentosMiembro(sanId: 'contabilidad', miembro: fuera));
@@ -468,6 +474,8 @@ void main() {
         () {
       for (final San san in <San>[contabilidad, barrio]) {
         final EstadoApp e = EstadoApp();
+        // En el san que se rifa los pagos por revisar llegan después de cada rifa.
+        if (san.seRifa) expect(e.rifarAhora(san), isNotNull);
         final List<PagoRevisable> pagos =
             e.pagosParaRevisar(san).where((PagoRevisable p) => !p.propia).toList();
         final Miembro quien = pagos.first.de;

@@ -88,13 +88,16 @@ void main() {
   Future<void> demo(WidgetTester tester, String titulo) async {
     final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
-    await tester.pumpAndSettle();
+    // Sin «pumpAndSettle»: los avisos de la pantalla de abajo no deben vencer mientras se pasa.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(find.text(titulo), 80,
         scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text(titulo));
     await tester.pump();
     nav.pop();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
   testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
