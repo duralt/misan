@@ -1878,7 +1878,7 @@ class Armado {
   }
 
   /// Los números que todavía no tienen dueño.
-  int get sinDueno => cupo - puestos.fold(0, (int a, Puesto p) => a + p.numeros) - apartadoTotal;
+  int get sinDueno => cupo - puestos.fold<int>(0, (int a, Puesto p) => a + p.numeros) - apartadoTotal;
 
   int get fechasCompletas => <int>[
         for (int i = 0; i < fechas.length; i++)
