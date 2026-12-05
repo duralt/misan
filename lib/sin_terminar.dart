@@ -53,24 +53,38 @@ Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
       'fechas': <String>[for (final DateTime f in a.fechas) _dia(f)],
       'personas': <Map<String, Object?>>[
         for (final PersonaArmada p in a.personas)
-          <String, Object?>{'id': p.id, ...miembroAJson(p.miembro)},
+          <String, Object?>{'id': p.id, 'ex': p.excepcion, ...miembroAJson(p.miembro)},
       ],
       'puestos': <Map<String, Object?>>[
         for (final Puesto p in a.puestos)
-          <String, Object?>{'p': p.personaId, 'n': p.numeros, 'f': p.fecha, 'pe': p.pedido},
+          <String, Object?>{
+            'p': p.personaId,
+            'n': p.numeros,
+            'f': p.fecha,
+            'pe': p.pedido,
+            'el': p.eligio,
+          },
       ],
       'cupo': a.cupo,
       'porFecha': a.porFecha,
       'tope': a.tope,
       'cuota': a.cuota,
       'escala': a.escala,
+      // La elección por el enlace (0.13): sin estos campos se lee como «no abierto».
+      'abiertas': a.abiertas.toList()..sort(),
+      'hasta': a.eligenHasta == null ? null : _dia(a.eligenHasta!),
+      'porAceptar': <Map<String, Object?>>[
+        for (final PedidoEleccion e in a.porAceptar)
+          <String, Object?>{'id': e.id, 'n': e.cantidad, 'f': e.fecha, ...miembroAJson(e.miembro)},
+      ],
     };
 
 Armado armadoDeJson(Map<String, Object?> j) => Armado(
       fechas: <DateTime>[for (final Object? f in j['fechas']! as List<Object?>) _leerDia(f! as String)],
       personas: <PersonaArmada>[
         for (final Object? p in j['personas']! as List<Object?>)
-          PersonaArmada(_m(p)['id']! as String, miembroDeJson(_m(p))),
+          PersonaArmada(_m(p)['id']! as String, miembroDeJson(_m(p)),
+              excepcion: (_m(p)['ex'] as bool?) ?? false),
       ],
       puestos: <Puesto>[
         for (final Object? p in j['puestos']! as List<Object?>)
@@ -79,6 +93,7 @@ Armado armadoDeJson(Map<String, Object?> j) => Armado(
             _m(p)['n']! as int,
             _m(p)['f'] as int?,
             (_m(p)['pe'] as bool?) ?? false,
+            (_m(p)['el'] as bool?) ?? false,
           ),
       ],
       cupo: j['cupo']! as int,
@@ -86,6 +101,15 @@ Armado armadoDeJson(Map<String, Object?> j) => Armado(
       tope: j['tope']! as int,
       cuota: j['cuota']! as int,
       escala: (j['escala'] as int?) ?? 1,
+      abiertas: <int>{
+        for (final Object? f in (j['abiertas'] as List<Object?>?) ?? const <Object?>[]) f! as int,
+      },
+      eligenHasta: j['hasta'] == null ? null : _leerDia(j['hasta']! as String),
+      porAceptar: <PedidoEleccion>[
+        for (final Object? e in (j['porAceptar'] as List<Object?>?) ?? const <Object?>[])
+          PedidoEleccion(_m(e)['id']! as String, miembroDeJson(_m(e)), _m(e)['n']! as int,
+              _m(e)['f'] as int?),
+      ],
     );
 
 Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{

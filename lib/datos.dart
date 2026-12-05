@@ -1600,23 +1600,27 @@ String cantidadParaLector(int unidades, [int escala = 1]) {
 
 /// Una persona del san que se arma: su contacto. Puede tener más de un puesto.
 class PersonaArmada {
-  const PersonaArmada(this.id, this.miembro);
+  const PersonaArmada(this.id, this.miembro, {this.excepcion = false});
 
   final String id;
   final Miembro miembro;
+
+  /// Verdadero si quien organiza le dejó llevar más del máximo por persona («Con excepción»).
+  final bool excepcion;
 
   String get nombre => miembro.nombre;
 
   /// Puede ir vacío.
   String get telefono => miembro.telefono;
 
-  PersonaArmada copiar({Miembro? miembro}) => PersonaArmada(id, miembro ?? this.miembro);
+  PersonaArmada copiar({Miembro? miembro, bool? excepcion}) =>
+      PersonaArmada(id, miembro ?? this.miembro, excepcion: excepcion ?? this.excepcion);
 }
 
 /// Un puesto: una persona cobrando [numeros] en la fecha número [fecha] (posición en
 /// [Armado.fechas], desde 0), o sin fecha todavía si [fecha] es nulo.
 class Puesto {
-  const Puesto(this.personaId, this.numeros, [this.fecha, this.pedido = false]);
+  const Puesto(this.personaId, this.numeros, [this.fecha, this.pedido = false, this.eligio = false]);
 
   final String personaId;
   final int numeros;
@@ -1626,11 +1630,46 @@ class Puesto {
   /// «Acomodar» no lo lleva.
   final bool pedido;
 
+  /// Verdadero si la persona eligió esta fecha por el enlace y quien organiza la aceptó
+  /// («Eligió este turno»). No es lo mismo que [pedido].
+  final bool eligio;
+
   Puesto copiar({int? numeros, int? fecha, bool sinFecha = false, bool? pedido}) => Puesto(
       personaId,
       numeros ?? this.numeros,
       sinFecha ? null : (fecha ?? this.fecha),
-      sinFecha ? false : (pedido ?? this.pedido));
+      sinFecha ? false : (pedido ?? this.pedido),
+      sinFecha ? false : eligio);
+}
+
+/// Lo que alguien pidió por el enlace y quien organiza todavía no aceptó. Mientras tanto aparta
+/// [cantidad] (en las unidades del [Armado]) en [fecha], o en el total si [fecha] es nulo
+/// («que se lo rifen»).
+class PedidoEleccion {
+  const PedidoEleccion(this.id, this.miembro, this.cantidad, [this.fecha]);
+
+  final String id;
+  final Miembro miembro;
+  final int cantidad;
+  final int? fecha;
+
+  String get nombre => miembro.nombre;
+  String get telefono => miembro.telefono;
+}
+
+/// Lo que dejó «Cerrar la elección»: si cerró, a cuántas personas sorteó y el acomodo.
+class CierreEleccion {
+  const CierreEleccion(this.armado, this.cerro, this.pendientes, this.sorteadas, this.acomodo);
+
+  final Armado armado;
+  final bool cerro;
+
+  /// Pedidos por aceptar que impidieron cerrar.
+  final int pendientes;
+
+  /// Personas que no tenían turno y salieron en el sorteo.
+  final int sorteadas;
+  final ResultadoAcomodo? acomodo;
 }
 
 /// Lo que dejó el acomodo: el armado nuevo, a cuántos colocó y a quiénes no les cupo completo.
@@ -1699,7 +1738,105 @@ class Armado {
     required this.tope,
     required this.cuota,
     this.escala = 1,
+    this.abiertas = const <int>{},
+    this.eligenHasta,
+    this.porAceptar = const <PedidoEleccion>[],
   });
+
+  /// Las fechas (posiciones) que la gente puede elegir por el enlace.
+  final Set<int> abiertas;
+
+  /// El último día para elegir; nulo si la elección no está abierta.
+  final DateTime? eligenHasta;
+
+  /// Los pedidos que llegaron por el enlace y quien organiza todavía no aceptó. Apartan su lugar.
+  final List<PedidoEleccion> porAceptar;
+
+  bool get eleccionAbierta => eligenHasta != null;
+
+  /// Lo apartado por pedidos en la fecha [f] (en unidades).
+  int apartadoEn(int f) => porAceptar
+      .where((PedidoEleccion p) => p.fecha == f)
+      .fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+
+  /// Lo apartado por pedidos que no eligieron fecha.
+  int get apartadoSinFecha => porAceptar
+      .where((PedidoEleccion p) => p.fecha == null)
+      .fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+
+  int get apartadoTotal => porAceptar.fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+
+  /// Cuántas fechas abiertas hay con espacio para [cantidad]: las que se pueden elegir.
+  List<int> fechasElegibles(int cantidad) => !eleccionAbierta
+      ? <int>[]
+      : <int>[
+          for (final int f in (abiertas.toList()..sort()))
+            if (f >= 0 && f < fechas.length && faltanEn(f) >= cantidad) f,
+        ];
+
+  /// Si la fecha [fecha] está abierta y le caben [cantidad].
+  bool cabeParaElegir(int fecha, int cantidad) =>
+      eleccionAbierta && abiertas.contains(fecha) && cabeEn(fecha, cantidad);
+
+  /// Abre la elección (o cambia las fechas abiertas y el último día).
+  Armado abrirEleccion(Set<int> fechasAbiertas, DateTime hasta) =>
+      _con(abiertas: <int>{...fechasAbiertas}, eligenHasta: hasta);
+
+  /// Agrega un pedido que aparta su lugar; igual si no cabe (cantidad de más o fecha cerrada o llena).
+  Armado conPedido(PedidoEleccion pedido) {
+    if (!eleccionAbierta || pedido.cantidad <= 0 || pedido.cantidad > sinDueno) return this;
+    final int? f = pedido.fecha;
+    if (f != null && !cabeParaElegir(f, pedido.cantidad)) return this;
+    return _con(porAceptar: <PedidoEleccion>[...porAceptar, pedido]);
+  }
+
+  String _idPedido() {
+    int mayor = 0;
+    for (final PedidoEleccion p in porAceptar) {
+      final int? n = int.tryParse(p.id.substring(1));
+      if (n != null && n > mayor) mayor = n;
+    }
+    return 'e${mayor + 1}';
+  }
+
+  /// El id que le toca al próximo pedido.
+  String get idPedidoNuevo => _idPedido();
+
+  /// Acepta el pedido [id]: pasa a ser una persona más. Con fecha elegida queda en esa fecha con
+  /// «Eligió este turno»; sin fecha entra en «Sin turno todavía».
+  Armado aceptarPedido(String id) {
+    final int i = porAceptar.indexWhere((PedidoEleccion p) => p.id == id);
+    if (i < 0) return this;
+    final PedidoEleccion p = porAceptar[i];
+    final String nuevo = _idNuevo();
+    return _con(
+      personas: <PersonaArmada>[...personas, PersonaArmada(nuevo, p.miembro)],
+      puestos: <Puesto>[
+        ...puestos,
+        Puesto(nuevo, p.cantidad, p.fecha, false, p.fecha != null),
+      ],
+      porAceptar: <PedidoEleccion>[
+        for (final PedidoEleccion q in porAceptar)
+          if (q.id != id) q,
+      ],
+    );
+  }
+
+  /// Rechaza el pedido [id]: se libera lo apartado.
+  Armado rechazarPedido(String id) => _con(porAceptar: <PedidoEleccion>[
+        for (final PedidoEleccion q in porAceptar)
+          if (q.id != id) q,
+      ]);
+
+  /// Cierra la elección: con pedidos por aceptar no cierra. Si cierra, la elección queda sin abrir
+  /// y corre [acomodar] para quienes no tienen turno.
+  CierreEleccion cerrarEleccion({String semilla = 'AAAA-AAAA'}) {
+    if (porAceptar.isNotEmpty) return CierreEleccion(this, false, porAceptar.length, 0, null);
+    final Armado base = _con(sinEleccion: true);
+    final int antes = base.personasSinFecha;
+    final ResultadoAcomodo r = base.acomodar(semilla: semilla);
+    return CierreEleccion(r.armado, true, 0, antes - r.armado.personasSinFecha, r);
+  }
 
   /// Cuántas unidades tiene un número: 1 normalmente; 2 si el san admite medio número (todas las
   /// cantidades de aquí, `cupo`, `porFecha`, `tope` y `numeros` de cada puesto, van en esas
@@ -1728,7 +1865,7 @@ class Armado {
 
   /// Lo que falta en la fecha; nunca negativo (una fecha pasada de números da 0).
   int faltanEn(int fecha) {
-    final int f = porFecha - ocupadosEn(fecha);
+    final int f = porFecha - ocupadosEn(fecha) - apartadoEn(fecha);
     return f < 0 ? 0 : f;
   }
 
@@ -1741,7 +1878,7 @@ class Armado {
   }
 
   /// Los números que todavía no tienen dueño.
-  int get sinDueno => cupo - puestos.fold(0, (int a, Puesto p) => a + p.numeros);
+  int get sinDueno => cupo - puestos.fold(0, (int a, Puesto p) => a + p.numeros) - apartadoTotal;
 
   int get fechasCompletas => <int>[
         for (int i = 0; i < fechas.length; i++)
@@ -1763,7 +1900,11 @@ class Armado {
 
   /// Nada sin dueño, nadie sin fecha y todas las fechas completas.
   bool get cuadra =>
-      sinDueno == 0 && sinFecha.isEmpty && fechasCompletas == fechas.length && fechaPasada == null;
+      sinDueno == 0 &&
+      porAceptar.isEmpty &&
+      sinFecha.isEmpty &&
+      fechasCompletas == fechas.length &&
+      fechaPasada == null;
 
   /// Lo que falta para poder seguir, en el orden: números, personas sin fecha, la primera fecha incompleta.
   String? get razonPendiente {
@@ -1797,6 +1938,10 @@ class Armado {
         }
       }
     }
+    if (porAceptar.isNotEmpty) {
+      final int n = porAceptar.length;
+      r.add(n == 1 ? 'Hay 1 persona por aceptar' : 'Hay $n personas por aceptar');
+    }
     final int tel = sinTelefono;
     if (tel > 0) r.add(tel == 1 ? 'Falta 1 teléfono' : 'Faltan $tel teléfonos');
     return r;
@@ -1817,7 +1962,15 @@ class Armado {
           if (p.fecha == fecha) p,
       ];
 
-  Armado _con({List<DateTime>? fechas, List<PersonaArmada>? personas, List<Puesto>? puestos}) =>
+  Armado _con({
+    List<DateTime>? fechas,
+    List<PersonaArmada>? personas,
+    List<Puesto>? puestos,
+    Set<int>? abiertas,
+    DateTime? eligenHasta,
+    bool sinEleccion = false,
+    List<PedidoEleccion>? porAceptar,
+  }) =>
       Armado(
         fechas: fechas ?? this.fechas,
         personas: personas ?? this.personas,
@@ -1827,6 +1980,9 @@ class Armado {
         tope: tope,
         cuota: cuota,
         escala: escala,
+        abiertas: sinEleccion ? const <int>{} : (abiertas ?? this.abiertas),
+        eligenHasta: sinEleccion ? null : (eligenHasta ?? this.eligenHasta),
+        porAceptar: porAceptar ?? this.porAceptar,
       );
 
   String _idNuevo() {
@@ -1874,7 +2030,11 @@ class Armado {
     }
     return _con(puestos: <Puesto>[
       for (int k = 0; k < puestos.length; k++)
-        k == i ? Puesto(viejo.personaId, numeros, fecha, fecha != null) : puestos[k],
+        k == i
+            ? (viejo.eligio && fecha == viejo.fecha
+                ? Puesto(viejo.personaId, numeros, fecha, false, true)
+                : Puesto(viejo.personaId, numeros, fecha, fecha != null))
+            : puestos[k],
     ]);
   }
 
@@ -1884,7 +2044,7 @@ class Armado {
     if (paso <= 0 || paso >= p.numeros) return this;
     final Armado sin = _con(puestos: <Puesto>[
       for (int k = 0; k < puestos.length; k++)
-        k == i ? Puesto(p.personaId, p.numeros - paso, p.fecha, p.pedido) : puestos[k],
+        k == i ? Puesto(p.personaId, p.numeros - paso, p.fecha, p.pedido, p.eligio) : puestos[k],
     ]);
     final int pos = sin.puestos
         .indexWhere((Puesto q) => q.personaId == p.personaId && q.fecha == aFecha);
@@ -1994,7 +2154,7 @@ class Armado {
         restante[i] = restante[i + 1] + actual[items[i]].numeros;
         minimo[i] = actual[items[i]].numeros < minimo[i + 1] ? actual[items[i]].numeros : minimo[i + 1];
       }
-      int espacio = libres.fold(0, (int a, int x) => a + x);
+      int espacio = libres.fold(0, (int a, int x) => a + x) - apartadoSinFecha;
       final List<int> elegida = List<int>.filled(items.length, -1);
       bool ir(int i) {
         if (i == items.length) return true;
@@ -2358,7 +2518,7 @@ Armado armadoInicial(San san) {
     final String id = 'p${++n}';
     final int? pide = san.pedidos[pi];
     if (pide != null) pidenPorId[id] = pide;
-    personas.add(PersonaArmada(id, p.miembro));
+    personas.add(PersonaArmada(id, p.miembro, excepcion: p.numeros > san.topeNumeros));
     int puestoEn = 0;
     if (cobros != null) {
       for (int f = 0; f < cobros.length && f < fechas.length; f++) {

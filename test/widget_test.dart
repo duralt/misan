@@ -1540,6 +1540,189 @@ void main() {
     await cerrar(tester);
   });
 
+  /// Abre «Que la gente elija» en el demo, abre la elección con [todas] las fechas o ninguna y
+  /// cierra la hoja.
+  Future<void> abrirEleccionDemo(WidgetTester tester, {bool todas = false}) async {
+    await tester.tap(find.text('Que la gente elija'));
+    await tester.pumpAndSettle();
+    if (todas) {
+      await tester.tap(find.text('Todas'));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Abrir y compartir'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(195, 10));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('/armar: «Que la gente elija» abre sin fechas marcadas y «Abrir y compartir» da el enlace y el mensaje',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    expect(find.text('Elección abierta'), findsNothing);
+    await tester.tap(find.text('Que la gente elija'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mandas el enlace y cada quien pide sus números. Tú aceptas a cada persona.'),
+        findsOneWidget);
+    expect(find.text('Fechas que se pueden elegir'), findsOneWidget);
+    expect(find.text('Las que no abras se reparten por sorteo.'), findsOneWidget);
+    expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
+    expect(
+        tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((CheckboxListTile c) => c.value == true),
+        isEmpty);
+    expect(find.text('Se puede elegir hasta'), findsOneWidget);
+    await tester.tap(find.text('Todas'));
+    await tester.pump();
+    expect(
+        tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((CheckboxListTile c) => c.value == true),
+        isNotEmpty);
+    await tester.tap(find.text('Ninguna'));
+    await tester.pump();
+    expect(
+        tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((CheckboxListTile c) => c.value == true),
+        isEmpty);
+    await tester.tap(find.text('Abrir y compartir'));
+    await tester.pumpAndSettle();
+    expect(find.text('misan.do/u/COOP2026'), findsOneWidget);
+    expect(
+        find.text(
+            'Entra a San de la cooperativa en MiSan y pide tus números: misan.do/u/COOP2026. Se puede hasta el jue 10 dic.'),
+        findsOneWidget);
+    expect(find.text('Compartir por WhatsApp'), findsOneWidget);
+    expect(find.text('Copiar enlace'), findsOneWidget);
+    expect(find.text('Cerrar ahora y sortear'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Elección abierta'), findsOneWidget);
+    expect(find.text('La gente puede elegir hasta el jue 10 dic.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: la fecha límite tiene que ser antes del primer pago',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Que la gente elija'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tiene que ser antes del primer pago'), findsNothing);
+    await tester.tap(find.text('jue 10 dic 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('20'));
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiene que ser antes del primer pago (jue 17 dic).'), findsOneWidget);
+    expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Abrir y compartir')).onPressed, isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: «Demo: llega un pedido» → «Por aceptar», «Aceptar», «No» con «Deshacer» y las marcas',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await abrirEleccionDemo(tester, todas: true);
+    expect(find.text('Se puede elegir'), findsNWidgets(3));
+    expect(find.text('Por aceptar (1)'), findsNothing);
+    await tester.tap(find.text('Demo: llega un pedido'));
+    await tester.pump();
+    expect(find.text('Por aceptar (1)'), findsOneWidget);
+    expect(find.text('Nicolás Ferreira'), findsOneWidget);
+    expect(find.textContaining('2 números · pidió el'), findsOneWidget);
+    expect(find.text('Aceptar'), findsOneWidget);
+    await tester.tap(find.text('Aceptar'));
+    await tester.pump();
+    expect(find.text('Por aceptar (1)'), findsNothing);
+    // Eligió una fecha: al abrir la fecha se ve «Eligió este turno».
+    await tester.tap(find.textContaining('Nicolás F. 2'));
+    await tester.pump();
+    expect(find.text('Eligió este turno'), findsOneWidget);
+    // El segundo pedido: que se lo rifen; «No» lo quita y «Deshacer» lo devuelve.
+    await tester.tap(find.text('Demo: llega un pedido'));
+    await tester.pump();
+    expect(find.text('Por aceptar (1)'), findsOneWidget);
+    expect(find.text('Yahaira Montás'), findsOneWidget);
+    expect(find.textContaining('que se lo rifen'), findsOneWidget);
+    await tester.tap(find.text('No'));
+    await tester.pump();
+    expect(find.text('Por aceptar (1)'), findsNothing);
+    expect(find.text('Le dije que no a Yahaira Montás'), findsOneWidget);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    expect(find.text('Por aceptar (1)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: con un pedido por aceptar no se cierra y «Cerrar ahora y sortear» cierra y sortea',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await abrirEleccionDemo(tester, todas: true);
+    await tester.tap(find.text('Demo: llega un pedido'));
+    await tester.pump();
+    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await tester.pump();
+    expect(find.text('Primero acepta o di que no a la persona que falta.'), findsOneWidget);
+    expect(find.text('Elección abierta'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.tap(find.text('Aceptar'));
+    await tester.pump();
+    await tester.tap(find.text('Elección abierta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar ahora y sortear'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Elección cerrada.'), findsOneWidget);
+    expect(find.text('Elección abierta'), findsNothing);
+    expect(find.text('Que la gente elija'), findsOneWidget);
+    expect(find.text('Se puede elegir'), findsNothing);
+    expect(find.textContaining('Los que no pidieron turno se sortearon · clave '), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: la excepción deja pasar del máximo, lleva marca y avisa al quitarla',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Domingo Báez'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dejar que lleve más del máximo'), findsOneWidget);
+    expect(find.text('Para cuando sobran números y alguien quiere otro.'), findsOneWidget);
+    expect(paso(tester, 'Agregar medio número').onPressed, isNull);
+    await tester.tap(find.text('Dejar que lleve más del máximo'));
+    await tester.pump();
+    expect(paso(tester, 'Agregar medio número').onPressed, isNotNull);
+    await tocarPaso(tester, 'Agregar medio número');
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('5½')), findsOneWidget);
+    await tester.tap(find.text('Dejar que lleve más del máximo'));
+    await tester.pump();
+    expect(find.text('Bájale a 5 números antes de quitar la excepción.'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Con excepción'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/importar: una fila por encima del máximo entra con excepción y la pantalla lo avisa',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 5000));
+    estado.activarPlus('nuevo');
+    await abrir(tester, '/importar');
+    await tester.enterText(
+        find.byType(TextField).first,
+        'Nombre\tTeléfono\tNúmeros\n'
+        'Ana Prueba\t809-555-0141\t12\n'
+        'Beto Prueba\t829-555-0142\t8');
+    await tester.pumpAndSettle();
+    expect(find.text('A Ana Prueba le puse excepción: lleva más del máximo.'), findsOneWidget);
+    expect(find.textContaining('A Beto Prueba le puse'), findsNothing);
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Armar el san'), findsOneWidget);
+    expect(find.text('Con excepción'), findsOneWidget);
+    await cerrar(tester);
+  });
+
   testWidgets('/foto: el ejemplo muestra 6 filas, una con «Revisa este número», y «Seguir» abre /armar con 6 personas',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4000));
@@ -2358,7 +2541,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.12.1'), findsOneWidget);
+    expect(find.text('MiSan 0.13.0'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

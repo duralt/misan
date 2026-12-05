@@ -619,7 +619,10 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
     for (int i = 0; i < filas.length; i++) Participacion(gente[i], unidadesDe(filas[i])),
   ];
   final int total = part.fold(0, (int a, Participacion p) => a + p.numeros);
-  final int tope = part.fold(1, (int a, Participacion p) => p.numeros > a ? p.numeros : a);
+  // El máximo por persona es lo que lleva quien más lleva, hasta 10 números; quien pasa de ahí
+  // entra con excepción.
+  final int masQueNadie = part.fold(1, (int a, Participacion p) => p.numeros > a ? p.numeros : a);
+  final int tope = masQueNadie > 10 * escala ? 10 * escala : masQueNadie;
   final bool hayFechas = filas.any((FilaImportada f) => f.fecha != null);
   List<DateTime>? fechasFijas;
   List<List<Cobro>>? cobrosFijos;

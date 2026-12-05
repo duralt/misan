@@ -188,7 +188,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
-                        const Fila(titulo: 'MiSan 0.12.1', subtitulo: 'Maqueta con datos de prueba'),
+                        const Fila(titulo: 'MiSan 0.13.0', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

@@ -322,6 +322,18 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           child: Text(resumen, style: t.textTheme.titleMedium),
         ),
       ),
+      for (final FilaImportada f in _filas)
+        if ((esc == 2 ? (f.unidades ?? 0) : (f.numeros ?? 0)) > 10 * esc)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                'A ${f.nombre} le puse excepción: lleva más del máximo.',
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
+          ),
       if (_hayMedios)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

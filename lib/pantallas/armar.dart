@@ -1,6 +1,7 @@
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, PathMetric;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../datos.dart';
 import '../sin_terminar.dart';
@@ -9,10 +10,11 @@ import '../excel.dart' show miembroImportado, normalizarTelefono;
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
+import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
-import 'invitar.dart' show contactosMuestra;
+import 'invitar.dart' show HojaWhatsApp, contactosMuestra;
 import 'numeros.dart';
 
 String _numerosTexto(int n, [int escala = 1]) => cantidadTexto(n, escala);
@@ -46,6 +48,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// Para llevar la lista hasta una fecha, hasta «Sin fecha» o hasta una persona.
   final ScrollController _lista = ScrollController();
   final GlobalKey _claveSin = GlobalKey();
+  final GlobalKey _clavePorAceptar = GlobalKey();
+
+  /// Cuántos pedidos de demostración han llegado (para elegir al siguiente de la lista).
+  int _demoPedidos = 0;
   final Map<int, GlobalKey> _clavesFecha = <int, GlobalKey>{};
   final Map<String, GlobalKey> _clavesPuesto = <String, GlobalKey>{};
 
@@ -93,7 +99,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       return -1;
     }
 
-    if (a.sinDueno > 0) {
+    if (a.sinDueno <= 0 && a.personasSinFecha == 0 && a.porAceptar.isNotEmpty) {
+      destino = _clavePorAceptar;
+    } else if (a.sinDueno > 0) {
       final int i = primeraIncompleta();
       destino = i >= 0 ? _claveDeFecha(i) : _claveSin;
     } else if (a.personasSinFecha > 0) {
@@ -157,7 +165,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final String? claveAntes = _clave;
     final int personasAntes = antes.personasSinFecha;
     final String semilla = generarClave();
-    final ResultadoAcomodo r = antes.acomodar(semilla: semilla);
+    _aplicarAcomodo(antes, claveAntes, antes.acomodar(semilla: semilla), semilla, personasAntes);
+  }
+
+  /// Pone el resultado de [Armado.acomodar] (o del cierre de la elección) y lo cuenta. Con [cierre]
+  /// el aviso empieza con «Elección cerrada.».
+  void _aplicarAcomodo(Armado antes, String? claveAntes, ResultadoAcomodo r, String semilla,
+      int personasAntes,
+      {bool cierre = false}) {
     final int colocadas = personasAntes - r.armado.personasSinFecha;
     _poner(r.armado);
     // La clave se muestra solo si el sorteo decidió algo: se colocó a alguien.
@@ -169,6 +184,29 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
     const String noEncontre =
         'No encontré la forma de acomodar a todos. Vuelve a tocar “Acomodar” o pon a alguien a mano.';
+    if (cierre) {
+      final String cerrada = colocadas > 0
+          ? 'Elección cerrada. Sorteé a $colocadas ${colocadas == 1 ? 'persona' : 'personas'}.'
+          : 'Elección cerrada.';
+      if (r.sinLugar.isEmpty) {
+        avisar(context, r.agotado ? noEncontre : cerrada, accion: 'Deshacer', alTocar: deshacer);
+        return;
+      }
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (BuildContext hoja) => _HojaParaQueCuadre(
+          resultado: r,
+          armado: () => _a,
+          alPartir: (PropuestaPartir p) => _poner(_a.partirEn(p.personaId, p.partes)),
+        ),
+      ).then((_) {
+        if (mounted) avisar(context, cerrada, accion: 'Deshacer', alTocar: deshacer);
+      });
+      return;
+    }
     if (r.sinLugar.isEmpty) {
       final String texto = r.agotado
           ? noEncontre
@@ -197,6 +235,95 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       if (colocadas == 0) return;
       avisar(context, 'Acomodé a $colocadas.', accion: 'Deshacer', alTocar: deshacer);
     });
+  }
+
+  // ---------- Que la gente elija ----------
+
+  void _cerrarEleccion() {
+    final Armado antes = _a;
+    final String? claveAntes = _clave;
+    final String semilla = generarClave();
+    final CierreEleccion c = antes.cerrarEleccion(semilla: semilla);
+    if (!c.cerro) {
+      avisar(
+          context,
+          c.pendientes == 1
+              ? 'Primero acepta o di que no a la persona que falta.'
+              : 'Primero acepta o di que no a las ${c.pendientes} personas que faltan.');
+      return;
+    }
+    final ResultadoAcomodo r = c.acomodo!;
+    final int antesSin = antes.personasSinFecha;
+    // El sorteo se aplica sobre el armado ya sin elección abierta.
+    _aplicarAcomodo(antes, claveAntes, r, semilla, antesSin, cierre: true);
+  }
+
+  void _abrirEleccion() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => _HojaEleccion(
+        armado: () => _a,
+        san: widget.san,
+        alAbrir: (Set<int> fechas, DateTime hasta) => _poner(_a.abrirEleccion(fechas, hasta)),
+        alCerrar: () {
+          Navigator.of(hoja).pop();
+          _cerrarEleccion();
+        },
+      ),
+    );
+  }
+
+  static const List<(String, String)> _gentePedida = <(String, String)>[
+    ('Nicolás Ferreira', '809-555-0231'),
+    ('Yahaira Montás', '829-555-0232'),
+    ('Brayan Taveras', '849-555-0233'),
+    ('Leidy Santana', '809-555-0234'),
+    ('Hugo Mercedes', '829-555-0235'),
+    ('Ámbar Valdez', '849-555-0236'),
+  ];
+
+  /// Demostración: llega el siguiente pedido de una lista fija de personas inventadas.
+  void _llegaUnPedido() {
+    final Armado a = _a;
+    final int k = _demoPedidos;
+    final (String, String) quien = _gentePedida[k % _gentePedida.length];
+    final int esc = a.escala;
+    // Alterna: elige la primera fecha abierta donde quepa · que se lo rifen · medio número.
+    int cantidad = switch (k % 3) {
+      0 => 2 * esc,
+      1 => esc,
+      _ => esc == 2 ? 1 : 3,
+    };
+    if (cantidad > a.sinDueno) cantidad = a.sinDueno;
+    if (cantidad <= 0) {
+      avisar(context, 'Ya no queda espacio para más pedidos.');
+      return;
+    }
+    int? fecha;
+    if (k % 3 != 1) {
+      final List<int> libres = a.fechasElegibles(cantidad);
+      fecha = libres.isEmpty ? null : libres.first;
+    }
+    final PedidoEleccion pedido = PedidoEleccion(
+        a.idPedidoNuevo, miembroImportado(quien.$1, quien.$2), cantidad, fecha);
+    final Armado nuevo = a.conPedido(pedido);
+    if (identical(nuevo, a)) {
+      avisar(context, 'Ya no queda espacio para más pedidos.');
+      return;
+    }
+    _demoPedidos++;
+    _poner(nuevo);
+  }
+
+  void _aceptar(PedidoEleccion p) => _poner(_a.aceptarPedido(p.id));
+
+  void _rechazar(PedidoEleccion p) {
+    final Armado antes = _a;
+    _poner(antes.rechazarPedido(p.id));
+    avisar(context, 'Le dije que no a ${p.nombre}', accion: 'Deshacer', alTocar: () => _poner(antes));
   }
 
   void _ponerClave(String? clave) {
@@ -289,6 +416,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _listo() {
+    if (_a.eleccionAbierta) _a = _a.cerrarEleccion().armado;
     _terminado = true;
     sinTerminar.borrar(widget.san.id);
     final San armado = sanArmado(widget.san, _a);
@@ -377,8 +505,73 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                   onPressed: _acomodar,
                   child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
                 ),
+              if (a.eleccionAbierta || a.sinDueno > 0)
+                OutlinedButton(
+                  onPressed: _abrirEleccion,
+                  child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
+                ),
             ],
           ),
+          if (a.eleccionAbierta)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'La gente puede elegir hasta el ${fechaCorta(a.eligenHasta!)}.',
+                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _porAceptar(ThemeData t) {
+    final Armado a = _a;
+    if (a.porAceptar.isEmpty && !a.eleccionAbierta) return const SizedBox.shrink();
+    final List<Widget> hijos = <Widget>[
+      for (final PedidoEleccion p in a.porAceptar)
+        Fila(
+          inicio: AvatarPersona(p.miembro),
+          titulo: p.nombre,
+          subtitulo: '${_numerosTexto(p.cantidad, a.escala)} · '
+              '${p.fecha == null ? 'que se lo rifen' : 'pidió el ${fechaCorta(a.fechas[p.fecha!])}'}',
+          pie: Row(
+            children: <Widget>[
+              if (p.telefono.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    p.telefono,
+                    style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                )
+              else
+                const Spacer(),
+              FilledButton.tonal(onPressed: () => _aceptar(p), child: const Text('Aceptar')),
+              const SizedBox(width: 8),
+              TextButton(onPressed: () => _rechazar(p), child: const Text('No')),
+            ],
+          ),
+        ),
+    ];
+    return KeyedSubtree(
+      key: _clavePorAceptar,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (a.porAceptar.isNotEmpty)
+            Grupo(titulo: 'Por aceptar (${a.porAceptar.length})', sangria: 60, hijos: hijos),
+          if (a.eleccionAbierta)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  BotonDemo(texto: 'Demo: llega un pedido', alTocar: _llegaUnPedido),
+                  BotonDemo(texto: 'Demo: llega la fecha límite', alTocar: _cerrarEleccion),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -441,10 +634,22 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       marca: persona.miembro == Gente.yokasta ? 'Tú' : null,
       subtitulo: subtitulo,
       fin: fin,
-      pie: (p.pedido || persona.telefono.trim().isEmpty)
+      pie: (p.pedido || p.eligio || persona.excepcion || persona.telefono.trim().isEmpty)
           ? Wrap(
               spacing: 12,
               children: <Widget>[
+                if (p.eligio)
+                  Text(
+                    'Eligió este turno',
+                    style: t.textTheme.labelMedium!
+                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+                  ),
+                if (persona.excepcion)
+                  Text(
+                    'Con excepción',
+                    style: t.textTheme.labelMedium!
+                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+                  ),
                 if (p.pedido)
                   Text(
                     'Turno pedido',
@@ -469,6 +674,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final ColoresMiSan col = context.col;
     final int esc = _a.escala;
     final int tomadas = _a.ocupadosEn(i);
+    final int apartadas = _a.apartadoEn(i);
     final int total = _a.porFecha;
     // Cada casilla es un número; con medio número, la mitad izquierda se pinta si solo hay medio.
     final int casillas = (total + esc - 1) ~/ esc;
@@ -477,7 +683,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Semantics(
           container: true,
-          label: '${cantidadSola(tomadas, esc)} de ${cantidadSola(total, esc)} números tomados',
+          label: apartadas > 0
+              ? '${cantidadSola(tomadas, esc)} tomados y ${cantidadSola(apartadas, esc)} apartados de ${cantidadSola(total, esc)}'
+              : '${cantidadSola(tomadas, esc)} de ${cantidadSola(total, esc)} números tomados',
           excludeSemantics: true,
           child: Wrap(
             spacing: 4,
@@ -487,6 +695,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                 _Casilla(
                   llena: tomadas >= (c + 1) * esc,
                   media: esc == 2 && tomadas == c * esc + 1,
+                  apartada: tomadas < (c + 1) * esc && tomadas + apartadas > c * esc,
                   relleno: col.secundarioClaro,
                   borde: col.primario,
                 ),
@@ -512,7 +721,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
+                  if (_a.eleccionAbierta && _a.abiertas.contains(i))
+                    Text(
+                      'Se puede elegir',
+                      style: t.textTheme.labelMedium!
+                          .copyWith(color: col.primario, fontWeight: FontWeight.w600),
+                    ),
+                ],
+              ),
             ),
             if (editar)
               IconButton(
@@ -673,6 +893,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             ),
           ),
           _resumen(t),
+          _porAceptar(t),
           _lineaClave(t),
           _sinFecha(t),
           Padding(
@@ -736,7 +957,16 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 /// Un − y un + con nombre propio para el lector de pantalla.
 /// Una casilla de la tira: llena, con su mitad izquierda pintada (medio número) o vacía.
 class _Casilla extends StatelessWidget {
-  const _Casilla({required this.llena, required this.media, required this.relleno, required this.borde});
+  const _Casilla({
+    required this.llena,
+    required this.media,
+    required this.relleno,
+    required this.borde,
+    this.apartada = false,
+  });
+
+  /// Apartada por un pedido sin aceptar: borde punteado y un tono intermedio.
+  final bool apartada;
 
   final bool llena;
   final bool media;
@@ -745,6 +975,33 @@ class _Casilla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (apartada && !llena) {
+      return CustomPaint(
+        painter: _BordePunteado(borde),
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: relleno.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: media
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 9.5,
+                      decoration: BoxDecoration(
+                        color: relleno,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(3.5)),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      );
+    }
     return Container(
       width: 22,
       height: 22,
@@ -767,6 +1024,36 @@ class _Casilla extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// El borde punteado de una casilla apartada.
+class _BordePunteado extends CustomPainter {
+  const _BordePunteado(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint trazo = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final Path path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(0.75, 0.75, size.width - 1.5, size.height - 1.5),
+        const Radius.circular(5),
+      ));
+    for (final PathMetric m in path.computeMetrics()) {
+      double d = 0;
+      while (d < m.length) {
+        canvas.drawPath(m.extractPath(d, d + 3), trazo);
+        d += 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BordePunteado viejo) => viejo.color != color;
 }
 
 class _Pasos extends StatelessWidget {
@@ -1274,6 +1561,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
       TextEditingController(text: widget.armado().persona(widget.personaId).telefono);
   late int? _fecha = widget.fecha;
   bool _partiendo = false;
+  String? _errorExcepcion;
   int _paso = 1;
   int? _aFecha;
 
@@ -1324,7 +1612,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     final Puesto p = a.puestos[i];
     final PersonaArmada persona = a.persona(widget.personaId);
     final int otros = a.numerosDe(widget.personaId) - p.numeros;
-    int maximo = a.tope - otros;
+    int maximo = persona.excepcion ? a.cupo : a.tope - otros;
     if (p.numeros + a.sinDueno < maximo) maximo = p.numeros + a.sinDueno;
     if (p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) {
       maximo = p.numeros + a.faltanEn(p.fecha!);
@@ -1401,6 +1689,24 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 }
               },
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Dejar que lleve más del máximo'),
+              subtitle: const Text('Para cuando sobran números y alguien quiere otro.'),
+              value: persona.excepcion,
+              onChanged: (bool v) {
+                if (!v && a.numerosDe(widget.personaId) > a.tope) {
+                  setState(() => _errorExcepcion =
+                      'Bájale a ${cantidadTexto(a.tope, a.escala)} antes de quitar la excepción.');
+                  return;
+                }
+                _errorExcepcion = null;
+                _cambiar(a.conPersona(persona.copiar(excepcion: v)));
+              },
+            ),
+            if (_errorExcepcion != null)
+              Text(_errorExcepcion!,
+                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
             if (p.numeros >= 2 && unSoloPuesto) ...<Widget>[
               const SizedBox(height: 8),
               Align(
@@ -1564,6 +1870,209 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
               }),
             ],
             TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Ahora no')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- Hoja «Que la gente elija» ----------
+
+class _HojaEleccion extends StatefulWidget {
+  const _HojaEleccion({
+    required this.armado,
+    required this.san,
+    required this.alAbrir,
+    required this.alCerrar,
+  });
+
+  final ValueGetter<Armado> armado;
+  final San san;
+  final void Function(Set<int> fechas, DateTime hasta) alAbrir;
+  final VoidCallback alCerrar;
+
+  @override
+  State<_HojaEleccion> createState() => _EstadoHojaEleccion();
+}
+
+class _EstadoHojaEleccion extends State<_HojaEleccion> {
+  late final Set<int> _marcadas = <int>{...widget.armado().abiertas};
+  late DateTime _hasta = widget.armado().eligenHasta ?? _porDefecto;
+
+  /// Ya está abierta y se muestra el enlace.
+  late bool _abierta = widget.armado().eleccionAbierta;
+
+  Armado get _a => widget.armado();
+
+  DateTime get _primera => _a.fechas.first;
+
+  DateTime get _hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+
+  /// Siete días desde hoy, sin pasarse del día antes del primer pago.
+  DateTime get _porDefecto {
+    final DateTime siete = _hoy.add(const Duration(days: 7));
+    final DateTime tope = _primera.subtract(const Duration(days: 1));
+    return siete.isAfter(tope) ? tope : siete;
+  }
+
+  String? get _error {
+    final DateTime h = DateTime(_hasta.year, _hasta.month, _hasta.day);
+    final DateTime p = DateTime(_primera.year, _primera.month, _primera.day);
+    if (h.isBefore(_hoy) || !h.isBefore(p)) {
+      return 'Tiene que ser antes del primer pago (${fechaCorta(_primera)}).';
+    }
+    return null;
+  }
+
+  String get _enlace => 'misan.do/u/${(widget.san.clave ?? 'K7M2-QX9P').replaceAll('-', '')}';
+
+  String get _mensaje =>
+      'Entra a ${widget.san.nombre} en MiSan y pide tus números: $_enlace. '
+      'Se puede hasta el ${fechaCorta(_hasta)}.';
+
+  List<int> get _conLugar => <int>[
+        for (int i = 0; i < _a.fechas.length; i++)
+          if (_a.faltanEn(i) > 0) i,
+      ];
+
+  Future<void> _elegirDia() async {
+    final DateTime? d = await showDatePicker(
+      context: context,
+      initialDate: _hasta.isBefore(_hoy) ? _hoy : _hasta,
+      firstDate: _hoy.subtract(const Duration(days: 365)),
+      lastDate: DateTime(2040),
+      helpText: 'Se puede elegir hasta',
+    );
+    if (d != null && mounted) setState(() => _hasta = d);
+  }
+
+  void _guardar() {
+    if (_error != null) return;
+    widget.alAbrir(<int>{
+      for (final int f in _marcadas)
+        if (_conLugar.contains(f)) f,
+    }, DateTime(_hasta.year, _hasta.month, _hasta.day));
+    setState(() => _abierta = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final Armado a = _a;
+    final String? error = _error;
+    final bool yaAbierta = a.eleccionAbierta;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Semantics(header: true, child: Text('Que la gente elija', style: t.textTheme.titleLarge)),
+            const SizedBox(height: 4),
+            Text(
+              'Mandas el enlace y cada quien pide sus números. Tú aceptas a cada persona.',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text('Fechas que se pueden elegir', style: t.textTheme.titleMedium),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _marcadas
+                      ..clear()
+                      ..addAll(_conLugar);
+                  }),
+                  child: const Text('Todas'),
+                ),
+                TextButton(
+                  onPressed: () => setState(_marcadas.clear),
+                  child: const Text('Ninguna'),
+                ),
+              ],
+            ),
+            for (final int i in _conLugar)
+              CheckboxListTile(
+                key: ValueKey<String>('abrir-$i'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(_opcionFecha(a, i, a.faltanEn(i))),
+                value: _marcadas.contains(i),
+                onChanged: (bool? v) => setState(() {
+                  if (v == true) {
+                    _marcadas.add(i);
+                  } else {
+                    _marcadas.remove(i);
+                  }
+                }),
+              ),
+            Text(
+              'Las que no abras se reparten por sorteo.',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Semantics(header: true, child: Text('Se puede elegir hasta', style: t.textTheme.titleMedium)),
+            const SizedBox(height: 4),
+            OutlinedButton(
+              onPressed: _elegirDia,
+              child: Text('${fechaCorta(_hasta)} ${_hasta.year}'),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(error, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: error == null ? _guardar : null,
+              child: Text(yaAbierta ? 'Guardar cambios' : 'Abrir y compartir'),
+            ),
+            if (_abierta && yaAbierta) ...<Widget>[
+              const SizedBox(height: 16),
+              Semantics(header: true, child: Text('El enlace', style: t.textTheme.titleMedium)),
+              const SizedBox(height: 4),
+              SelectableText(_enlace, style: t.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Text(_mensaje, style: t.textTheme.bodyMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: <Widget>[
+                  FilledButton.tonal(
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      useSafeArea: true,
+                      builder: (BuildContext hoja) => HojaWhatsApp(mensaje: _mensaje),
+                    ),
+                    child: const Text('Compartir por WhatsApp'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: _enlace));
+                      avisar(context, 'Enlace copiado');
+                    },
+                    child: const Text('Copiar enlace'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: widget.alCerrar,
+                  child: const Text('Cerrar ahora y sortear'),
+                ),
+              ),
+            ],
           ],
         ),
       ),

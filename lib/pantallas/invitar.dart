@@ -162,7 +162,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (BuildContext hoja) => _HojaWhatsApp(mensaje: _mensaje(), para: para),
+      builder: (BuildContext hoja) => HojaWhatsApp(mensaje: _mensaje(), para: para),
     );
   }
 
@@ -585,8 +585,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 
 // ---------- hojas ----------
 
-class _HojaWhatsApp extends StatelessWidget {
-  const _HojaWhatsApp({required this.mensaje, this.para});
+class HojaWhatsApp extends StatelessWidget {
+  const HojaWhatsApp({required this.mensaje, this.para});
 
   final String mensaje;
   final String? para;
