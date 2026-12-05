@@ -10,6 +10,7 @@ import 'datos.dart';
 import 'navegador/fondo.dart';
 import 'pantallas/apariencia.dart';
 import 'pantallas/demostracion.dart';
+import 'pantallas/dividir.dart';
 import 'pantallas/armar.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
@@ -121,6 +122,8 @@ class MisanApp extends StatelessWidget {
     '/registro/telefono',
     '/registro/codigo',
     '/registro/datos',
+    '/division',
+    '/division/invitada',
     '/registro/cuenta',
     '/registro/terminos',
     '/registro/seguridad',
@@ -307,6 +310,18 @@ class MisanApp extends StatelessWidget {
         break;
       case '/avisos':
         pantalla = const PantallaNotificaciones();
+        break;
+      case '/division':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaDivision(id: args is String ? args : '');
+        }
+        break;
+      case '/division/invitada':
+        {
+          final Object? args = settings.arguments;
+          pantalla = PantallaDivisionInvitada(id: args is String ? args : '');
+        }
         break;
       case '/estado':
         {

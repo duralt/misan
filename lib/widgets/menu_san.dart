@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
 import '../tema.dart';
 import 'cargando.dart';
@@ -95,6 +96,10 @@ class MenuSan extends StatelessWidget {
           case 'excel':
             requierePlus(context, () => exportarSan(context, san), sanId: san.id);
             break;
+          case 'dividir':
+            final ContextoDivision? c = contextoDeSan(san);
+            if (c != null) dividirMiNumero(context, c);
+            break;
           case 'proximo':
             Navigator.of(context).pushNamed('/proximo', arguments: san);
             break;
@@ -105,6 +110,11 @@ class MenuSan extends StatelessWidget {
           const PopupMenuItem<String>(
             value: 'estado',
             child: Text('Estado de cuenta (PDF)'),
+          ),
+        if (ofreceDividir(contextoDeSan(san)))
+          PopupMenuItem<String>(
+            value: 'dividir',
+            child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
           ),
         if (admin) ...<PopupMenuEntry<String>>[
           const PopupMenuItem<String>(

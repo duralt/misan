@@ -1,0 +1,459 @@
+import 'package:flutter/material.dart';
+
+import '../archivos/archivos.dart';
+import '../datos.dart';
+import '../tema.dart';
+import '../widgets/boton_demo.dart';
+import '../widgets/boton_volver.dart';
+
+/// «Dividir mi número»: abre la hoja de tres pasos, o el estado si ya hay una división en espera.
+Future<void> dividirMiNumero(BuildContext context, ContextoDivision c) async {
+  final DivisionDeNumero? activa = estado.divisionActiva(c.clave);
+  final NavigatorState nav = Navigator.of(context);
+  if (activa != null) {
+    nav.pushNamed('/division', arguments: activa.id);
+    return;
+  }
+  if (!c.puedeDividir) return;
+  final DivisionDeNumero? d = await showModalBottomSheet<DivisionDeNumero>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaDividir(contexto: c),
+  );
+  if (d != null) nav.pushNamed('/division', arguments: d.id);
+}
+
+/// El botón de la fila o la tarjeta propia. No sale si no se puede dividir.
+class BotonDividir extends StatelessWidget {
+  const BotonDividir({super.key, required this.contexto});
+
+  final ContextoDivision? contexto;
+
+  @override
+  Widget build(BuildContext context) {
+    final ContextoDivision? c = contexto;
+    if (c == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final bool enEspera = estado.divisionActiva(c.clave) != null;
+        if (!enEspera && !c.puedeDividir) return const SizedBox.shrink();
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => dividirMiNumero(context, c),
+            child: Text(enEspera ? 'División en espera' : c.etiqueta),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// El texto de la entrada del menú ⋮.
+String etiquetaDeDividir(ContextoDivision c) =>
+    estado.divisionActiva(c.clave) != null ? 'División en espera' : c.etiqueta;
+
+/// Si el menú ⋮ ofrece la entrada: se puede dividir, o ya hay una en espera.
+bool ofreceDividir(ContextoDivision? c) =>
+    c != null && (c.puedeDividir || estado.divisionActiva(c.clave) != null);
+
+class _HojaDividir extends StatefulWidget {
+  const _HojaDividir({required this.contexto});
+
+  final ContextoDivision contexto;
+
+  @override
+  State<_HojaDividir> createState() => _EstadoHojaDividir();
+}
+
+class _EstadoHojaDividir extends State<_HojaDividir> {
+  final TextEditingController _nombre = TextEditingController();
+  final TextEditingController _celular = TextEditingController();
+  int _paso = 0;
+  late int _pasa = _inicial;
+
+  /// De ½ no se divide; de 1 número: ½ y ½; de más, lo que pasa va en números enteros (de 2
+  /// en 2 mitades) y empieza por la mitad, redondeada hacia abajo.
+  int get _inicial => _c.mitades <= 2 ? 1 : ((_c.mitades ~/ 2) ~/ 2 * 2).clamp(2, _c.mitades - 2).toInt();
+
+  ContextoDivision get _c => widget.contexto;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _celular.dispose();
+    super.dispose();
+  }
+
+  String get _digitos => _celular.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  bool get _paso1Listo => _nombre.text.trim().length >= 2 && _digitos.length >= 10;
+
+  /// Con un solo número no hay nada que elegir: se divide por la mitad.
+  bool get _saltaCuanto => _c.mitades <= 2;
+
+  void _seguir() {
+    setState(() {
+      if (_paso == 0) {
+        _paso = _saltaCuanto ? 2 : 1;
+      } else {
+        _paso = 2;
+      }
+    });
+  }
+
+  void _atras() {
+    setState(() {
+      if (_paso == 2) {
+        _paso = _saltaCuanto ? 0 : 1;
+      } else {
+        _paso = 0;
+      }
+    });
+  }
+
+  DivisionDeNumero get _vista => DivisionDeNumero(
+        id: '',
+        contexto: _c,
+        nombre: _nombre.text.trim(),
+        celular: _celular.text.trim(),
+        mitadesPasa: _pasa,
+      );
+
+  void _enviar() {
+    final DivisionDeNumero d = estado.crearDivision(
+      _c,
+      nombre: _nombre.text.trim(),
+      celular: _celular.text.trim(),
+      mitadesPasa: _pasa,
+    );
+    if (!_c.empezo) abrirEnlace(enlaceDeWhatsApp(d));
+    Navigator.of(context).pop(d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final String titulo = _paso == 0
+        ? '¿Con quién lo divides?'
+        : (_paso == 1 ? '¿Cuánto le pasas?' : 'Así queda la división');
+    final List<Widget> cuerpo;
+    final Widget boton;
+    if (_paso == 0) {
+      cuerpo = <Widget>[
+        TextField(
+          controller: _nombre,
+          textCapitalization: TextCapitalization.words,
+          decoration: campo('Nombre'),
+          onChanged: (String _) => setState(() {}),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _celular,
+          keyboardType: TextInputType.phone,
+          decoration: campo('Celular'),
+          onChanged: (String _) => setState(() {}),
+        ),
+      ];
+      boton = FilledButton(onPressed: _paso1Listo ? _seguir : null, child: const Text('Seguir'));
+    } else if (_paso == 1) {
+      final int max = _c.mitades - 2;
+      cuerpo = <Widget>[
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            IconButton.outlined(
+              tooltip: 'Menos',
+              onPressed: _pasa > 2 ? () => setState(() => _pasa -= 2) : null,
+              icon: const Icon(Icons.remove_rounded),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(cantidadTexto(_pasa, 2), style: t.textTheme.titleLarge),
+            ),
+            IconButton.outlined(
+              tooltip: 'Más',
+              onPressed: _pasa < max ? () => setState(() => _pasa += 2) : null,
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Te quedas con ${cantidadTexto(_c.mitades - _pasa, 2)}.',
+          textAlign: TextAlign.center,
+          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ];
+      boton = FilledButton(onPressed: _seguir, child: const Text('Seguir'));
+    } else {
+      final DivisionDeNumero v = _vista;
+      cuerpo = <Widget>[
+        Text(v.lineaTuya, style: t.textTheme.bodyLarge),
+        const SizedBox(height: 8),
+        Text(v.lineaDeLaOtra, style: t.textTheme.bodyLarge),
+        const SizedBox(height: 8),
+        Text('Cobran en la misma fecha.', style: t.textTheme.bodyLarge),
+        const SizedBox(height: 12),
+        Text(
+          _c.empezo
+              ? 'El san ya empezó. Se lo pedimos a quien organiza, que revisa las cuentas antes de aceptar.'
+              : 'Quien organiza tiene que aceptar a ${v.nombre}.',
+          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ];
+      boton = FilledButton(
+        onPressed: _enviar,
+        child: Text(_c.empezo ? 'Pedir la división' : 'Enviar invitación'),
+      );
+    }
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text(titulo, style: t.textTheme.titleLarge)),
+            const SizedBox(height: 12),
+            ...cuerpo,
+            const SizedBox(height: 16),
+            boton,
+            if (_paso > 0)
+              TextButton(onPressed: _atras, child: const Text('Atrás')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// El enlace que abre WhatsApp con el mensaje de la invitación, para que lo mande la persona.
+String enlaceDeWhatsApp(DivisionDeNumero d) {
+  final String texto = '${d.lineaInvitacion} Entra aquí: ${d.contexto.enlace}';
+  final String num = d.celular.replaceAll(RegExp(r'[^0-9]'), '');
+  final String para = num.length == 10 ? '1$num' : num;
+  return 'https://wa.me/$para?text=${Uri.encodeComponent(texto)}';
+}
+
+/// Estado de la división para quien la pidió, o la solicitud para quien organiza.
+class PantallaDivision extends StatelessWidget {
+  const PantallaDivision({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final DivisionDeNumero? d = estado.divisionPorId(id);
+        if (d == null) return const _SinDivision();
+        if (d.contexto.de == Gente.yokasta) return _EstadoPropio(division: d);
+        if (!sanesQueAdministras.any((San s) => s.id == d.contexto.sanId)) {
+          return const _SinDivision();
+        }
+        return _ParaOrganizar(division: d);
+      },
+    );
+  }
+}
+
+class _SinDivision extends StatelessWidget {
+  const _SinDivision();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text('Esto lo hace quien organiza este san.',
+            style: Theme.of(context).textTheme.titleMedium),
+      ),
+    );
+  }
+}
+
+List<Widget> _cuentas(BuildContext context, DivisionDeNumero d) {
+  final ThemeData t = Theme.of(context);
+  return <Widget>[
+    Text(d.lineaTuya, style: t.textTheme.bodyLarge),
+    const SizedBox(height: 8),
+    Text(d.lineaDeLaOtra, style: t.textTheme.bodyLarge),
+    const SizedBox(height: 8),
+    Text('Cobran en la misma fecha.', style: t.textTheme.bodyLarge),
+  ];
+}
+
+class _EstadoPropio extends StatelessWidget {
+  const _EstadoPropio({required this.division});
+
+  final DivisionDeNumero division;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final DivisionDeNumero d = division;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: <Widget>[
+          Semantics(header: true, child: Text(d.textoEstado, style: t.textTheme.titleMedium)),
+          const SizedBox(height: 4),
+          Text(d.contexto.sanNombre,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          ..._cuentas(context, d),
+          if (d.abierta) ...<Widget>[
+            const SizedBox(height: 12),
+            if (d.fase == EstadoDivision.espera && !d.contexto.empezo)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => abrirEnlace(enlaceDeWhatsApp(d)),
+                  child: const Text('Enviar invitación'),
+                ),
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => estado.cancelarDivision(d.id),
+                child: const Text('Cancelar'),
+              ),
+            ),
+            DemoDePantalla(
+              id: 'division-acepta-otra',
+              titulo: 'Hacer que la otra persona acepte la división',
+              detalle: 'Marca que ${d.nombre} aceptó la invitación.',
+              alTocar: () => estado.respondeLaOtra(d.id, acepta: true),
+            ),
+            DemoDePantalla(
+              id: 'division-acepta-organiza',
+              titulo: 'Hacer que quien organiza acepte la división',
+              detalle: 'Marca que quien organiza aceptó. Con el san ya empezado, queda pendiente.',
+              alTocar: () => estado.respondeQuienOrganiza(d.id, acepta: true),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ParaOrganizar extends StatelessWidget {
+  const _ParaOrganizar({required this.division});
+
+  final DivisionDeNumero division;
+
+  void _aceptar(BuildContext context) {
+    final DivisionDeNumero d = division;
+    final bool listo = estado.respondeQuienOrganiza(d.id, acepta: true);
+    if (listo) {
+      Navigator.of(context).pop();
+      avisar(context, 'Aceptaste la división.');
+    } else if (d.contexto.empezo) {
+      avisar(context, 'Esto llega con el cuadre del san.');
+    }
+  }
+
+  void _noAceptar(BuildContext context) {
+    estado.respondeQuienOrganiza(division.id, acepta: false);
+    Navigator.of(context).pop();
+    avisar(context, 'No aceptaste la división.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final DivisionDeNumero d = division;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Aceptar una división'), leading: BotonVolver('/inicio')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: <Widget>[
+          Semantics(header: true, child: Text(d.quienes, style: t.textTheme.titleMedium)),
+          const SizedBox(height: 4),
+          Text(d.contexto.sanNombre,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          ..._cuentas(context, d),
+          const SizedBox(height: 8),
+          Text('Celular de ${d.nombre}: ${d.celular}', style: t.textTheme.bodyLarge),
+          if (d.contexto.empezo) ...<Widget>[
+            const SizedBox(height: 8),
+            Text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.',
+                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => _aceptar(context), child: const Text('Aceptar')),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => _noAceptar(context), child: const Text('No aceptar')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lo que ve quien recibe la invitación a llevar parte de un número: la línea de arriba, sus
+/// cuentas y si acepta o no.
+class PantallaDivisionInvitada extends StatelessWidget {
+  const PantallaDivisionInvitada({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return ListenableBuilder(
+      listenable: estado,
+      builder: (BuildContext context, Widget? _) {
+        final DivisionDeNumero? d = estado.divisionPorId(id);
+        if (d == null) return const _SinDivision();
+        final int m = d.mitadesPasa;
+        return Scaffold(
+          appBar: AppBar(title: Text(d.contexto.sanNombre), leading: BotonVolver('/inicio')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: <Widget>[
+              Semantics(
+                  header: true, child: Text(d.lineaInvitacion, style: t.textTheme.titleMedium)),
+              const SizedBox(height: 12),
+              Text('Tu parte: ${cantidadTexto(m, 2)}', style: t.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Text('Pagas ${rd(d.cuotaDe(m))} por fecha', style: t.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Text('Te llegan ${rd(d.netoDe(m))}', style: t.textTheme.bodyLarge),
+              if (d.contexto.fecha != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('Cobras el ${d.contexto.fecha}', style: t.textTheme.bodyLarge),
+              ],
+              const SizedBox(height: 16),
+              if (d.abierta && !d.otraAcepto) ...<Widget>[
+                FilledButton(
+                  onPressed: () => estado.respondeLaOtra(d.id, acepta: true),
+                  child: const Text('Aceptar'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => estado.respondeLaOtra(d.id, acepta: false),
+                  child: const Text('No aceptar'),
+                ),
+              ] else
+                Text(
+                  d.otraAcepto && !d.otraRechazo ? 'Aceptaste.' : 'No aceptaste.',
+                  style: t.textTheme.bodyLarge,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

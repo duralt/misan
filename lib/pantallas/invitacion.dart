@@ -6,6 +6,7 @@ import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
 import '../widgets/boton_demo.dart';
+import 'dividir.dart';
 import '../widgets/iconos.dart';
 import '../widgets/seleccion.dart';
 
@@ -625,6 +626,16 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(_lineaPedido(p), style: t.textTheme.bodyLarge),
       ),
+      if (ofreceDividir(contextoDeInvitacion(_san, p))) ...<Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text('¿Lo vas a llevar con alguien?', style: t.textTheme.bodyMedium),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+          child: BotonDividir(contexto: contextoDeInvitacion(_san, p)),
+        ),
+      ],
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: FilledButton(onPressed: _irAlInicio, child: const Text('Ir al inicio')),

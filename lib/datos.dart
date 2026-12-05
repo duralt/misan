@@ -2018,6 +2018,221 @@ class PedidoPropio {
   final PuestoPropio? puesto;
 }
 
+// ---------- 0.15.7: «Dividir mi número» ----------
+
+/// Dónde está una división: lo que se ve en el estado de la solicitud.
+enum EstadoDivision { espera, aceptoOtra, aceptada, orgNoAcepto, otraNoAcepto, cancelada }
+
+/// Lo que hace falta saber de un san «por números» o «que se rifa» para dividir un número:
+/// todo en mitades de número (la división siempre es en mitades, aunque el san no admita
+/// medio número para entrar).
+class ContextoDivision {
+  const ContextoDivision({
+    required this.clave,
+    this.sanId,
+    required this.sanNombre,
+    required this.mitades,
+    required this.cuotaNumero,
+    required this.cobroNumero,
+    this.fecha,
+    required this.empezo,
+    required this.organiza,
+    required this.enlace,
+    this.de = Gente.yokasta,
+  });
+
+  /// El código del san o su id: con esto se reconoce la división.
+  final String clave;
+
+  /// El id del san si ya es un san de la persona (nulo si es una invitación).
+  final String? sanId;
+  final String sanNombre;
+
+  /// Lo que lleva quien divide, en mitades de número (un número son 2).
+  final int mitades;
+
+  /// Lo que paga cada número por fecha y lo que cobra cada número.
+  final int cuotaNumero;
+  final int cobroNumero;
+
+  /// «dom 27 dic 2026», o nulo si se rifa o no tiene fecha.
+  final String? fecha;
+  final bool empezo;
+  final Miembro organiza;
+  final String enlace;
+  final Miembro de;
+
+  /// Un número se divide en ½ y ½; dos o más, en números enteros (nadie queda con 1½); de ½ no
+  /// se divide. Y la mitad de la cuota tiene que ser en pesos enteros.
+  bool get puedeDividir => mitades >= 2 && mitades.isEven && cuotaNumero.isEven;
+
+  /// «Dividir mi número», o «Dividir mis números» si lleva más de uno.
+  String get etiqueta => mitades > 2 ? 'Dividir mis números' : 'Dividir mi número';
+}
+
+/// Una solicitud de división: quién la hace, con quién, cuánto y en qué paso va.
+class DivisionDeNumero {
+  const DivisionDeNumero({
+    required this.id,
+    required this.contexto,
+    required this.nombre,
+    required this.celular,
+    required this.mitadesPasa,
+    this.otraAcepto = false,
+    this.orgAcepto = false,
+    this.orgRechazo = false,
+    this.otraRechazo = false,
+    this.cancelada = false,
+  });
+
+  final String id;
+  final ContextoDivision contexto;
+
+  /// A quien se le pasa parte del número, y su celular.
+  final String nombre;
+  final String celular;
+  final int mitadesPasa;
+  final bool otraAcepto;
+  final bool orgAcepto;
+  final bool orgRechazo;
+  final bool otraRechazo;
+  final bool cancelada;
+
+  DivisionDeNumero copia({
+    bool? otraAcepto,
+    bool? orgAcepto,
+    bool? orgRechazo,
+    bool? otraRechazo,
+    bool? cancelada,
+  }) =>
+      DivisionDeNumero(
+        id: id,
+        contexto: contexto,
+        nombre: nombre,
+        celular: celular,
+        mitadesPasa: mitadesPasa,
+        otraAcepto: otraAcepto ?? this.otraAcepto,
+        orgAcepto: orgAcepto ?? this.orgAcepto,
+        orgRechazo: orgRechazo ?? this.orgRechazo,
+        otraRechazo: otraRechazo ?? this.otraRechazo,
+        cancelada: cancelada ?? this.cancelada,
+      );
+
+  EstadoDivision get fase {
+    if (cancelada) return EstadoDivision.cancelada;
+    if (orgRechazo) return EstadoDivision.orgNoAcepto;
+    if (otraRechazo) return EstadoDivision.otraNoAcepto;
+    if (otraAcepto && orgAcepto) return EstadoDivision.aceptada;
+    return otraAcepto ? EstadoDivision.aceptoOtra : EstadoDivision.espera;
+  }
+
+  /// Todavía se puede aceptar, cancelar o rechazar.
+  bool get abierta => fase == EstadoDivision.espera || fase == EstadoDivision.aceptoOtra;
+
+  int get mitadesTuyas => contexto.mitades - mitadesPasa;
+
+  int cuotaDe(int mitades) => mitades * contexto.cuotaNumero ~/ 2;
+  int cobroDe(int mitades) => mitades * contexto.cobroNumero ~/ 2;
+
+  /// Lo que le llega a quien lleva [mitades] el día que cobra: lo que cobra menos su cuota
+  /// (igual que [DesgloseCobro.neto] cuando no hay ganancia).
+  int netoDe(int mitades) => cobroDe(mitades) - cuotaDe(mitades);
+
+  /// «Tú: medio número · pagas RD$1,000 por fecha · te llegan RD$9,000».
+  String get lineaTuya =>
+      'Tú: ${cantidadTexto(mitadesTuyas, 2)} · pagas ${rd(cuotaDe(mitadesTuyas))} por fecha · '
+      'te llegan ${rd(netoDe(mitadesTuyas))}';
+
+  /// «Nena R.: medio número · paga RD$1,000 por fecha · le llegan RD$9,000».
+  String get lineaDeLaOtra =>
+      '$nombre: ${cantidadTexto(mitadesPasa, 2)} · paga ${rd(cuotaDe(mitadesPasa))} por fecha · '
+      'le llegan ${rd(netoDe(mitadesPasa))}';
+
+  /// «la mitad de su número», «medio número», «2 números».
+  String get queLleva {
+    if (mitadesPasa == 1 && contexto.mitades == 2) return 'la mitad de su número';
+    return cantidadTexto(mitadesPasa, 2);
+  }
+
+  /// Lo que ve en lo alto quien recibe la invitación: «Yokasta R. te invita a llevar la mitad de
+  /// su número en «San familiar».».
+  String get lineaInvitacion =>
+      '${contexto.de.corto} te invita a llevar $queLleva en «${contexto.sanNombre}».';
+
+  /// Para quien lee desde fuera: «Franklin T. con Nena R.».
+  String get quienes => '${contexto.de.corto} con $nombre';
+
+  /// Lo que dice el estado a quien pidió la división.
+  String get textoEstado {
+    switch (fase) {
+      case EstadoDivision.espera:
+        return 'Esperando a $nombre';
+      case EstadoDivision.aceptoOtra:
+        return '$nombre aceptó. Falta quien organiza.';
+      case EstadoDivision.aceptada:
+        return 'Listo: $nombre y tú llevan su parte en la misma fecha.';
+      case EstadoDivision.orgNoAcepto:
+        return 'Quien organiza no aceptó la división. Tu número sigue completo.';
+      case EstadoDivision.otraNoAcepto:
+        return '$nombre no aceptó. Tu número sigue completo.';
+      case EstadoDivision.cancelada:
+        return 'Cancelaste la división. Tu número sigue completo.';
+    }
+  }
+}
+
+/// El contexto de dividir lo de [san] (por números o que se rifa) para [de], o nulo si no es
+/// de esos sanes o [de] no lleva números. En un san «igual» no hay división.
+ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
+  if (!san.porNumeros && !san.seRifa) return null;
+  final int base = san.numerosDe(de) * 2 ~/ san.escala;
+  final int mitades = base - (de == Gente.yokasta ? estado.mitadesCedidas(san.id) : 0);
+  if (base <= 0) return null;
+  String? fecha;
+  if (san.porNumeros) {
+    final List<DateTime> fechas = san.fechasCobro;
+    final List<List<Cobro>> cobros = san.cobros;
+    for (int i = 0; i < cobros.length && i < fechas.length; i++) {
+      if (cobros[i].any((Cobro c) => c.miembro == de)) {
+        fecha = '${fechaCorta(fechas[i])} ${fechas[i].year}';
+        break;
+      }
+    }
+  }
+  return ContextoDivision(
+    clave: san.id,
+    sanId: san.id,
+    sanNombre: san.nombre,
+    mitades: mitades,
+    cuotaNumero: san.valorNumero,
+    cobroNumero: san.cobroPorNumero,
+    fecha: fecha,
+    empezo: san.proximo > 0,
+    organiza: san.organizadora,
+    enlace: 'misan.do/u/${(san.clave ?? san.id).replaceAll('-', '')}',
+    de: de,
+  );
+}
+
+/// El contexto de dividir lo que pidió quien recibió la invitación a [san] (todavía en formación).
+ContextoDivision contextoDeInvitacion(SanNuevo san, PedidoPropio pedido) {
+  final int? f = pedido.puesto?.fecha ?? pedido.fecha;
+  final List<DateTime> fechas = san.fechas;
+  return ContextoDivision(
+    clave: san.codigo,
+    sanNombre: san.nombre,
+    mitades: pedido.unidades * 2 ~/ san.escala - estado.mitadesCedidas(san.codigo),
+    cuotaNumero: san.cuota,
+    cobroNumero: san.cobroPorNumero,
+    fecha: f == null || f < 0 || f >= fechas.length
+        ? null
+        : '${fechaCorta(fechas[f])} ${fechas[f].year}',
+    empezo: false,
+    organiza: san.organiza,
+    enlace: san.enlace,
+  );
+}
+
 /// La fecha en que quedó quien pidió, y si fue por sorteo o por lo que pidió.
 class PuestoPropio {
   const PuestoPropio(this.fecha, {required this.porSorteo});
@@ -4422,6 +4637,106 @@ class EstadoApp extends ChangeNotifier {
   void limpiarPedidosPropios() {
     _pedidosPropios.clear();
     _eleccionesCerradas.clear();
+  }
+
+  // ---------- 0.15.7: dividir mi número ----------
+
+  final List<DivisionDeNumero> _divisiones = <DivisionDeNumero>[];
+  int _seqDivision = 0;
+
+  List<DivisionDeNumero> get divisiones => List<DivisionDeNumero>.unmodifiable(_divisiones);
+
+  DivisionDeNumero? divisionPorId(String id) {
+    for (final DivisionDeNumero d in _divisiones) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  /// La división abierta de Yokasta en ese san (una a la vez), o nula.
+  DivisionDeNumero? divisionActiva(String clave) {
+    for (final DivisionDeNumero d in _divisiones) {
+      if (d.contexto.clave == clave && d.contexto.de == Gente.yokasta && d.abierta) return d;
+    }
+    return null;
+  }
+
+  /// Lo que Yokasta ya pasó (en mitades) por divisiones aceptadas en ese san.
+  int mitadesCedidas(String clave) {
+    int n = 0;
+    for (final DivisionDeNumero d in _divisiones) {
+      if (d.contexto.clave == clave &&
+          d.contexto.de == Gente.yokasta &&
+          d.fase == EstadoDivision.aceptada) {
+        n += d.mitadesPasa;
+      }
+    }
+    return n;
+  }
+
+  /// Las divisiones que esperan a quien organiza uno de los sanes de Yokasta: solo si
+  /// puede organizarlo, y nunca las suyas.
+  List<DivisionDeNumero> get divisionesPorOrganizar => <DivisionDeNumero>[
+        for (final DivisionDeNumero d in _divisiones)
+          if (d.abierta &&
+              !d.orgAcepto &&
+              d.contexto.de != Gente.yokasta &&
+              sanesQueAdministras.any((San s) => s.id == d.contexto.sanId))
+            d,
+      ];
+
+  DivisionDeNumero crearDivision(
+    ContextoDivision contexto, {
+    required String nombre,
+    required String celular,
+    required int mitadesPasa,
+  }) {
+    _seqDivision++;
+    final DivisionDeNumero d = DivisionDeNumero(
+      id: 'division-$_seqDivision',
+      contexto: contexto,
+      nombre: nombre,
+      celular: celular,
+      mitadesPasa: mitadesPasa,
+    );
+    _divisiones.add(d);
+    notifyListeners();
+    return d;
+  }
+
+  void _cambiarDivision(String id, DivisionDeNumero Function(DivisionDeNumero) cambio) {
+    final int i = _divisiones.indexWhere((DivisionDeNumero d) => d.id == id);
+    if (i < 0) return;
+    _divisiones[i] = cambio(_divisiones[i]);
+    notifyListeners();
+  }
+
+  void cancelarDivision(String id) => _cambiarDivision(id, (DivisionDeNumero d) => d.copia(cancelada: true));
+
+  /// La otra persona responde a la invitación.
+  void respondeLaOtra(String id, {required bool acepta}) => _cambiarDivision(
+      id,
+      (DivisionDeNumero d) =>
+          !d.abierta ? d : (acepta ? d.copia(otraAcepto: true) : d.copia(otraRechazo: true)));
+
+  /// Quien organiza responde. Con el san ya andando, aceptar no cambia nada: las cuentas de lo
+  /// ya pagado se cuadran aparte y la solicitud sigue pendiente. Devuelve verdadero si aceptó
+  /// de verdad.
+  bool respondeQuienOrganiza(String id, {required bool acepta}) {
+    final DivisionDeNumero? d = divisionPorId(id);
+    if (d == null || !d.abierta) return false;
+    if (!acepta) {
+      _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgRechazo: true));
+      return false;
+    }
+    if (d.contexto.empezo) return false;
+    _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgAcepto: true));
+    return true;
+  }
+
+  void limpiarDivisiones() {
+    _divisiones.clear();
+    _seqDivision = 0;
   }
 
   /// La clave con la que se sorteó a quienes no pidieron fecha en el último «Acomodar» de [id].

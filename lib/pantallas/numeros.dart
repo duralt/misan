@@ -6,6 +6,7 @@ import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import 'dividir.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
@@ -543,15 +544,17 @@ class _PestanaMiembros extends StatelessWidget {
                 marca: gente[i].miembro == Gente.yokasta ? 'Tú' : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
-                pie: organiza &&
-                        san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
-                        gente[i].miembro != san.organizadora
-                    ? Text(
-                        'cobra a través de quien organiza',
-                        style: t.textTheme.labelMedium!
-                            .copyWith(color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
-                      )
-                    : null,
+                pie: gente[i].miembro == Gente.yokasta && contextoDeSan(san) != null
+                    ? BotonDividir(contexto: contextoDeSan(san))
+                    : (organiza &&
+                            san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
+                            gente[i].miembro != san.organizadora
+                        ? Text(
+                            'cobra a través de quien organiza',
+                            style: t.textTheme.labelMedium!.copyWith(
+                                color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
+                          )
+                        : null),
               ),
           ],
         ),

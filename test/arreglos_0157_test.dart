@@ -1,0 +1,558 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart';
+import 'package:misan/main.dart';
+import 'package:misan/pantallas/demostracion.dart';
+import 'package:misan/pantallas/dividir.dart';
+import 'package:misan/pantallas/invitacion.dart';
+import 'package:misan/tema.dart';
+
+/// 0.15.7: quien solo participa crea su san, y «Dividir mi número».
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Future<void> cargar(String familia, List<String> archivos) async {
+      final FontLoader l = FontLoader(familia);
+      for (final String a in archivos) {
+        l.addFont(Future<ByteData>.value(
+            ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+      }
+      await l.load();
+    }
+
+    await cargar('IBMPlexSans', <String>[
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans-Medium.ttf',
+      'IBMPlexSans-SemiBold.ttf',
+      'IBMPlexSans-Bold.ttf',
+    ]);
+    await cargar('Fraunces', <String>['Fraunces-Medium.ttf', 'Fraunces-SemiBold.ttf']);
+  });
+
+  tearDown(() {
+    rolesDePrueba = null;
+    estado.limpiarDivisiones();
+    estado.limpiarPedidosPropios();
+  });
+
+  const String sinPermiso = 'Esto lo hace quien organiza este san.';
+
+  void soloParticipa() {
+    rolesDePrueba = <String, Rol>{for (final San s in sanesTodos) s.id: Rol.participas};
+  }
+
+  void pantalla(WidgetTester tester, [double alto = 2400]) {
+    tester.view.physicalSize = Size(390, alto);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> abrir(WidgetTester tester, String ruta, {double alto = 2400}) async {
+    pantalla(tester, alto);
+    await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> irA(WidgetTester tester, String ruta, Object? args) async {
+    tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed(ruta, arguments: args);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> cerrar(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
+  }
+
+  Future<void> demo(WidgetTester tester, String titulo) async {
+    final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (BuildContext _) => const PantallaDemostracion()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.scrollUntilVisible(find.text(titulo), 80, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text(titulo));
+    await tester.pump();
+    nav.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+  }
+
+  /// Un san por números de muestra: cada número paga RD$2,000 por fecha y cobra RD$20,000.
+  ContextoDivision contexto({
+    int mitades = 2,
+    int cuota = 2000,
+    bool empezo = false,
+    Miembro de = Gente.yokasta,
+    String clave = 'contabilidad',
+    String? sanId = 'contabilidad',
+  }) =>
+      ContextoDivision(
+        clave: clave,
+        sanId: sanId,
+        sanNombre: 'San de Contabilidad',
+        mitades: mitades,
+        cuotaNumero: cuota,
+        cobroNumero: cuota * 10,
+        fecha: 'dom 27 dic 2026',
+        empezo: empezo,
+        organiza: Gente.yokasta,
+        enlace: 'misan.do/u/CONTA2026',
+        de: de,
+      );
+
+  DivisionDeNumero crear(ContextoDivision c, {int pasa = 1, String nombre = 'Nena R.'}) =>
+      estado.crearDivision(c, nombre: nombre, celular: '809-555-0188', mitadesPasa: pasa);
+
+  group('quien solo participa crea su propio san', () {
+    testWidgets('«Nuevo san» sale en Sanes y en Inicio; en el san creado organiza, en los otros no',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/sanes');
+      expect(find.text('Nuevo san'), findsOneWidget);
+      await cerrar(tester);
+      await abrir(tester, '/inicio');
+      expect(find.byTooltip('Nuevo san'), findsOneWidget);
+      await cerrar(tester);
+
+      // Crea uno por números, «Cada quien al entrar»: lleva a Invitar, que es de quien organiza.
+      await abrir(tester, '/nuevo');
+      await tester.tap(find.text('Por números'));
+      await tester.pump();
+      await tester.tap(find.text('Cada quien al entrar'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+      await tester.pump();
+      await tester.tap(find.text('Seguir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seguir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Crear san'));
+      await tester.pumpAndSettle();
+      expect(find.text(sinPermiso), findsNothing);
+      expect(find.textContaining('Invitar'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+
+      // El san nuevo se organiza; los demás siguen sin poder.
+      expect(puedeOrganizar(sanEnFormacion(sanEquipo)), isTrue);
+      expect(sanesQueAdministras, isEmpty);
+      await abrir(tester, '/inicio');
+      await irA(tester, '/invitar', sanEquipo);
+      expect(find.text(sinPermiso), findsNothing);
+      await cerrar(tester);
+      await abrir(tester, '/invitar');
+      expect(find.text(sinPermiso), findsOneWidget);
+      await cerrar(tester);
+      await abrir(tester, '/san/contabilidad');
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guardar como plantilla'), findsNothing);
+      expect(find.textContaining('Invitar'), findsNothing);
+      await cerrar(tester);
+    });
+  });
+
+  group('las cuentas de dividir', () {
+    test('un número en dos: medio y medio, y las cuentas suman lo de antes', () {
+      final DivisionDeNumero d = crear(contexto());
+      expect(d.lineaTuya, 'Tú: medio número · pagas RD\$1,000 por fecha · te llegan RD\$9,000');
+      expect(d.lineaDeLaOtra,
+          'Nena R.: medio número · paga RD\$1,000 por fecha · le llegan RD\$9,000');
+      expect(d.cuotaDe(d.mitadesTuyas) + d.cuotaDe(d.mitadesPasa), d.cuotaDe(2));
+      expect(d.netoDe(d.mitadesTuyas) + d.netoDe(d.mitadesPasa), d.netoDe(2));
+      expect(d.cobroDe(d.mitadesTuyas) + d.cobroDe(d.mitadesPasa), d.cobroDe(2));
+    });
+
+    test('2 de 4 números: dos y dos, y suman lo de antes', () {
+      final DivisionDeNumero d = crear(contexto(mitades: 8), pasa: 4);
+      expect(d.lineaTuya, 'Tú: 2 números · pagas RD\$4,000 por fecha · te llegan RD\$36,000');
+      expect(d.lineaDeLaOtra,
+          'Nena R.: 2 números · paga RD\$4,000 por fecha · le llegan RD\$36,000');
+      expect(d.cuotaDe(4) + d.cuotaDe(4), d.cuotaDe(8));
+      expect(d.netoDe(4) + d.netoDe(4), d.netoDe(8));
+    });
+
+    test('cuadra con el desglose de cobro del san: lo que le llega a quien lleva todo', () {
+      final ContextoDivision c = contextoDeSan(contabilidad)!;
+      final int n = contabilidad.numerosDe(Gente.yokasta);
+      final DivisionDeNumero d = crear(c, pasa: 2);
+      expect(c.mitades, n * 2);
+      expect(d.netoDe(c.mitades), contabilidad.cobroDeUnidades(n) - contabilidad.cuotaDe(Gente.yokasta));
+    });
+
+    test('divisiones posibles: de 1 número ½ y ½; de 2, 1 y 1; de ½ no hay', () {
+      expect(contexto(mitades: 1).puedeDividir, isFalse);
+      expect(contexto(mitades: 2).puedeDividir, isTrue);
+      expect(contexto(mitades: 4).puedeDividir, isTrue);
+      // Nadie queda con 1½: un total de 1½ no se divide.
+      expect(contexto(mitades: 3).puedeDividir, isFalse);
+      // La mitad de la cuota tiene que ser en pesos enteros.
+      expect(contexto(cuota: 1001).puedeDividir, isFalse);
+      expect(contexto(cuota: 1000).puedeDividir, isTrue);
+    });
+
+    test('solo hay botón en el san por números y en el que se rifa, no en el igual', () {
+      expect(contextoDeSan(oficina), isNull);
+      expect(contextoDeSan(familiar), isNull);
+      expect(contextoDeSan(contabilidad), isNotNull);
+      expect(contextoDeSan(barrio), isNotNull);
+      expect(contextoDeSan(contabilidad)!.etiqueta, 'Dividir mis números');
+      expect(contextoDeSan(barrio)!.etiqueta, 'Dividir mi número');
+    });
+  });
+
+  group('los estados', () {
+    test('espera, aceptó la otra, aceptada', () {
+      final DivisionDeNumero d = crear(contexto());
+      expect(d.textoEstado, 'Esperando a Nena R.');
+      expect(estado.divisionActiva('contabilidad')?.id, d.id);
+      estado.respondeLaOtra(d.id, acepta: true);
+      expect(estado.divisionPorId(d.id)!.textoEstado, 'Nena R. aceptó. Falta quien organiza.');
+      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isTrue);
+      expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.aceptada);
+      expect(estado.divisionActiva('contabilidad'), isNull);
+      expect(estado.mitadesCedidas('contabilidad'), 1);
+    });
+
+    test('quien organiza no aceptó', () {
+      final DivisionDeNumero d = crear(contexto());
+      estado.respondeQuienOrganiza(d.id, acepta: false);
+      expect(estado.divisionPorId(d.id)!.textoEstado,
+          'Quien organiza no aceptó la división. Tu número sigue completo.');
+      expect(estado.mitadesCedidas('contabilidad'), 0);
+    });
+
+    test('la otra persona no aceptó', () {
+      final DivisionDeNumero d = crear(contexto());
+      estado.respondeLaOtra(d.id, acepta: false);
+      expect(estado.divisionPorId(d.id)!.textoEstado,
+          'Nena R. no aceptó. Tu número sigue completo.');
+    });
+
+    test('cancelar deja el número completo y una sola división a la vez', () {
+      final DivisionDeNumero d = crear(contexto());
+      expect(estado.divisionActiva('contabilidad'), isNotNull);
+      estado.cancelarDivision(d.id);
+      expect(estado.divisionActiva('contabilidad'), isNull);
+      expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.cancelada);
+      expect(estado.mitadesCedidas('contabilidad'), 0);
+    });
+
+    test('con el san ya andando, aceptar solo deja la solicitud pendiente', () {
+      final DivisionDeNumero d = crear(contexto(empezo: true));
+      estado.respondeLaOtra(d.id, acepta: true);
+      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isFalse);
+      final DivisionDeNumero despues = estado.divisionPorId(d.id)!;
+      expect(despues.abierta, isTrue);
+      expect(despues.orgAcepto, isFalse);
+      expect(estado.mitadesCedidas('contabilidad'), 0);
+    });
+  });
+
+  group('la hoja de tres pasos', () {
+    Future<void> abrirHoja(WidgetTester tester, ContextoDivision c) async {
+      pantalla(tester);
+      await tester.pumpWidget(MaterialApp(
+        theme: construirTema(paletaMarca, Brightness.light),
+        onGenerateRoute: (RouteSettings s) => MaterialPageRoute<void>(
+          settings: s,
+          builder: (BuildContext _) => s.name == '/division'
+              ? PantallaDivision(id: s.arguments! as String)
+              : Scaffold(
+                  body: Builder(
+                    builder: (BuildContext ctx) => TextButton(
+                      onPressed: () => dividirMiNumero(ctx, c),
+                      child: const Text('abrir'),
+                    ),
+                  ),
+                ),
+        ),
+      ));
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> paso1(WidgetTester tester) async {
+      expect(find.text('¿Con quién lo divides?'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed,
+          isNull);
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Nena R.');
+      await tester.pump();
+      // El celular también es obligatorio.
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed,
+          isNull);
+      await tester.enterText(find.widgetWithText(TextField, 'Celular'), '809-555-0188');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('un número: salta «¿Cuánto le pasas?», resume y manda la invitación',
+        (WidgetTester tester) async {
+      await abrirHoja(tester, contexto());
+      await paso1(tester);
+      expect(find.text('¿Cuánto le pasas?'), findsNothing);
+      expect(find.text('Tú: medio número · pagas RD\$1,000 por fecha · te llegan RD\$9,000'),
+          findsOneWidget);
+      expect(find.text('Nena R.: medio número · paga RD\$1,000 por fecha · le llegan RD\$9,000'),
+          findsOneWidget);
+      expect(find.text('Cobran en la misma fecha.'), findsOneWidget);
+      expect(find.text('Quien organiza tiene que aceptar a Nena R.'), findsOneWidget);
+      expect(find.text('Pedir la división'), findsNothing);
+      await tester.tap(find.text('Enviar invitación'));
+      await tester.pumpAndSettle();
+      expect(find.text('Esperando a Nena R.'), findsOneWidget);
+      expect(estado.divisiones.length, 1);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelaste la división. Tu número sigue completo.'), findsOneWidget);
+    });
+
+    testWidgets('cuatro números: se elige de 1 en 1 número y nunca sale 1½',
+        (WidgetTester tester) async {
+      await abrirHoja(tester, contexto(mitades: 8));
+      await paso1(tester);
+      expect(find.text('¿Cuánto le pasas?'), findsOneWidget);
+      // Por defecto, la mitad: 2 números.
+      expect(find.text('2 números'), findsOneWidget);
+      expect(find.text('Te quedas con 2 números.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Más'));
+      await tester.pump();
+      expect(find.text('3 números'), findsOneWidget);
+      expect(find.text('Te quedas con 1 número.'), findsOneWidget);
+      expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_rounded)).onPressed,
+          isNull);
+      await tester.tap(find.byTooltip('Menos'));
+      await tester.tap(find.byTooltip('Menos'));
+      await tester.pump();
+      expect(find.text('1 número'), findsOneWidget);
+      expect(find.textContaining('½'), findsNothing);
+      expect(
+          tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove_rounded)).onPressed,
+          isNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tú: 3 números · pagas RD\$6,000 por fecha · te llegan RD\$54,000'),
+          findsOneWidget);
+      expect(find.text('Nena R.: 1 número · paga RD\$2,000 por fecha · le llegan RD\$18,000'),
+          findsOneWidget);
+    });
+
+    testWidgets('tres números: 2 y 1 (o 1 y 2), nunca 1½', (WidgetTester tester) async {
+      await abrirHoja(tester, contexto(mitades: 6));
+      await paso1(tester);
+      expect(find.text('1 número'), findsOneWidget);
+      await tester.tap(find.byTooltip('Más'));
+      await tester.pump();
+      expect(find.text('2 números'), findsOneWidget);
+      expect(find.textContaining('½'), findsNothing);
+      expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_rounded)).onPressed,
+          isNull);
+    });
+
+    testWidgets('dos números: 1 y 1', (WidgetTester tester) async {
+      await abrirHoja(tester, contexto(mitades: 4));
+      await paso1(tester);
+      expect(find.text('1 número'), findsOneWidget);
+      expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_rounded)).onPressed,
+          isNull);
+      expect(
+          tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove_rounded)).onPressed,
+          isNull);
+    });
+
+    testWidgets('con el san ya empezado: se le pide a quien organiza', (WidgetTester tester) async {
+      await abrirHoja(tester, contexto(empezo: true));
+      await paso1(tester);
+      expect(
+          find.text(
+              'El san ya empezó. Se lo pedimos a quien organiza, que revisa las cuentas antes de aceptar.'),
+          findsOneWidget);
+      expect(find.text('Enviar invitación'), findsNothing);
+      await tester.tap(find.text('Pedir la división'));
+      await tester.pumpAndSettle();
+      expect(find.text('Esperando a Nena R.'), findsOneWidget);
+    });
+  });
+
+  group('en la app', () {
+    testWidgets('quien solo participa ve «Dividir mis números» en el menú y en su fila; en el san igual no',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/san/contabilidad');
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dividir mis números'), findsOneWidget);
+      expect(find.text('Guardar como plantilla'), findsNothing);
+      await cerrar(tester);
+      await abrir(tester, '/san/contabilidad/miembros');
+      expect(find.text('Dividir mis números'), findsOneWidget);
+      await cerrar(tester);
+      await abrir(tester, '/san/barrio');
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dividir mi número'), findsOneWidget);
+      await cerrar(tester);
+      for (final String ruta in <String>['/san/familiar', '/san/oficina']) {
+        await abrir(tester, ruta);
+        await tester.tap(find.byTooltip('Más opciones'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Dividir'), findsNothing, reason: ruta);
+        expect(find.textContaining('próximamente'), findsNothing, reason: ruta);
+        await cerrar(tester);
+      }
+    });
+
+    testWidgets('con una división en espera el botón dice «División en espera» y abre su estado',
+        (WidgetTester tester) async {
+      soloParticipa();
+      crear(contextoDeSan(contabilidad)!);
+      await abrir(tester, '/san/contabilidad');
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dividir mis números'), findsNothing);
+      await tester.tap(find.text('División en espera'));
+      await tester.pumpAndSettle();
+      expect(find.text('Esperando a Nena R.'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('quien organiza ve la solicitud en Inicio; quien solo participa, ni la solicitud ni el celular',
+        (WidgetTester tester) async {
+      final DivisionDeNumero d =
+          crear(contexto(mitades: 10, de: Gente.franklin, empezo: true), pasa: 4);
+      expect(estado.divisionesPorOrganizar.map((DivisionDeNumero x) => x.id), <String>[d.id]);
+      await abrir(tester, '/inicio', alto: 3000);
+      expect(find.text('Aceptar una división'), findsOneWidget);
+      expect(find.text('San de Contabilidad · Franklin T. con Nena R.'), findsOneWidget);
+      await tester.tap(find.text('Aceptar una división'));
+      await tester.pumpAndSettle();
+      expect(find.text('Franklin T. con Nena R.'), findsOneWidget);
+      expect(find.text('Celular de Nena R.: 809-555-0188'), findsOneWidget);
+      expect(find.text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.'),
+          findsOneWidget);
+      expect(find.text('No aceptar'), findsOneWidget);
+      // El san ya anda: «Aceptar» avisa y la solicitud sigue pendiente.
+      await tester.tap(find.text('Aceptar'));
+      await tester.pump();
+      expect(find.text('Esto llega con el cuadre del san.'), findsOneWidget);
+      expect(estado.divisionPorId(d.id)!.abierta, isTrue);
+      expect(estado.divisionPorId(d.id)!.orgAcepto, isFalse);
+      await cerrar(tester);
+
+      soloParticipa();
+      expect(estado.divisionesPorOrganizar, isEmpty);
+      await abrir(tester, '/inicio', alto: 3000);
+      expect(find.text('Aceptar una división'), findsNothing);
+      await irA(tester, '/division', d.id);
+      expect(find.text(sinPermiso), findsOneWidget);
+      expect(find.textContaining('809-555-0188'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('quien organiza acepta un san sin empezar: queda hecha; «No aceptar» la rechaza',
+        (WidgetTester tester) async {
+      final DivisionDeNumero a = crear(contexto(mitades: 10, de: Gente.franklin), pasa: 4);
+      estado.respondeLaOtra(a.id, acepta: true);
+      await abrir(tester, '/inicio', alto: 3000);
+      await irA(tester, '/division', a.id);
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+      expect(estado.divisionPorId(a.id)!.fase, EstadoDivision.aceptada);
+      expect(estado.divisionesPorOrganizar, isEmpty);
+      await cerrar(tester);
+
+      final DivisionDeNumero b = crear(contexto(mitades: 10, de: Gente.franklin), pasa: 4);
+      await abrir(tester, '/inicio', alto: 3000);
+      await irA(tester, '/division', b.id);
+      await tester.tap(find.text('No aceptar'));
+      await tester.pumpAndSettle();
+      expect(estado.divisionPorId(b.id)!.fase, EstadoDivision.orgNoAcepto);
+      await cerrar(tester);
+    });
+
+    testWidgets('quien recibe la invitación ve la línea de arriba y sus cuentas, y acepta',
+        (WidgetTester tester) async {
+      final DivisionDeNumero d = crear(contexto(clave: 'familiar', sanId: null));
+      await abrir(tester, '/inicio');
+      await irA(tester, '/division/invitada', d.id);
+      expect(find.text('Yokasta R. te invita a llevar la mitad de su número en «San de Contabilidad».'),
+          findsOneWidget);
+      expect(find.text('Pagas RD\$1,000 por fecha'), findsOneWidget);
+      expect(find.text('Te llegan RD\$9,000'), findsOneWidget);
+      expect(find.text('Cobras el dom 27 dic 2026'), findsOneWidget);
+      await tester.tap(find.text('Aceptar'));
+      await tester.pump();
+      expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.aceptoOtra);
+      await cerrar(tester);
+    });
+  });
+
+  group('la invitación del San del almacén y la demostración', () {
+    Widget envolver() => MaterialApp(
+          theme: construirTema(paletaMarca, Brightness.light),
+          onGenerateRoute: (RouteSettings s) => MaterialPageRoute<void>(
+            settings: s,
+            builder: (BuildContext _) => s.name == '/division'
+                ? PantallaDivision(id: s.arguments! as String)
+                : Scaffold(body: ListView(children: <Widget>[TarjetaInvitacion(san: sanAlmacen)])),
+          ),
+        );
+
+    Future<void> hastaAceptada(WidgetTester tester) async {
+      pantalla(tester, 4000);
+      await tester.pumpWidget(envolver());
+      await tester.pump();
+      expect(find.text('Dividir mi número'), findsNothing);
+      await tester.tap(find.text('Pedir mi puesto'));
+      await tester.pump();
+      expect(find.text('Dividir mi número'), findsNothing);
+      await demo(tester, 'Me aceptaron');
+      expect(find.textContaining('Ya estás dentro de'), findsOneWidget);
+    }
+
+    testWidgets('después de aceptar la invitación sale «Dividir mi número» y se puede dividir',
+        (WidgetTester tester) async {
+      await hastaAceptada(tester);
+      expect(find.text('¿Lo vas a llevar con alguien?'), findsOneWidget);
+      await tester.tap(find.text('Dividir mi número'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Nena R.');
+      await tester.enterText(find.widgetWithText(TextField, 'Celular'), '809-555-0188');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+      // Un número de RD$1,000 por fecha, cobra RD$10,000.
+      expect(find.text('Tú: medio número · pagas RD\$500 por fecha · te llegan RD\$4,500'),
+          findsOneWidget);
+      await tester.tap(find.text('Enviar invitación'));
+      await tester.pumpAndSettle();
+      expect(find.text('Esperando a Nena R.'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('las dos acciones de Perfil › Demostración llevan la división hasta aceptada',
+        (WidgetTester tester) async {
+      await hastaAceptada(tester);
+      await tester.tap(find.text('Dividir mi número'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Nena R.');
+      await tester.enterText(find.widgetWithText(TextField, 'Celular'), '809-555-0188');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enviar invitación'));
+      await tester.pumpAndSettle();
+      await demo(tester, 'Hacer que la otra persona acepte la división');
+      expect(find.text('Nena R. aceptó. Falta quien organiza.'), findsOneWidget);
+      await demo(tester, 'Hacer que quien organiza acepte la división');
+      expect(find.text('Listo: Nena R. y tú llevan su parte en la misma fecha.'), findsOneWidget);
+      expect(estado.mitadesCedidas(sanAlmacen.codigo), 1);
+      await cerrar(tester);
+    });
+  });
+}

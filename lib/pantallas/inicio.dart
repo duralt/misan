@@ -281,6 +281,19 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         ),
       ));
     }
+    // Las divisiones de número que esperan a quien organiza (solo las de sanes que organizas).
+    for (final DivisionDeNumero d in estado.divisionesPorOrganizar) {
+      tareas.add((
+        null,
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.persona),
+          titulo: 'Aceptar una división',
+          subtitulo: '${d.contexto.sanNombre} · ${d.quienes}',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/division', arguments: d.id),
+        ),
+      ));
+    }
     // Con fecha, de la más próxima a la más lejana; sin fecha, al final (el orden se mantiene).
     final List<(DateTime?, Widget)> ordenadas = <(DateTime?, Widget)>[
       ...tareas.where(((DateTime?, Widget) t) => t.$1 != null).toList()
