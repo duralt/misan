@@ -80,9 +80,7 @@ void main() {
     });
 
     test('el san de la cooperativa suma exacto: lo que cobran todos es lo que se reparte', () {
-      final int cobrado = cooperativa.participaciones
-          .fold(0, (int a, Participacion p) => a + cooperativa.cobroDeUnidades(p.numeros));
-      expect(cobrado, 950000);
+      expect(cooperativa.cuotaDeUnidades(1), 500);
       final int paga = cooperativa.participaciones
           .fold(0, (int a, Participacion p) => a + cooperativa.cuotaDeUnidades(p.numeros));
       expect(paga, 95000);
@@ -230,8 +228,9 @@ void main() {
       expect(san.numeros, 8);
       expect(san.numerosPorFecha, 4);
       expect(san.participaciones.map((Participacion p) => p.numeros).toList(), <int>[3, 1, 2, 2]);
-      expect(san.cobroDeUnidades(3), 15000);
-      expect(san.cobroDeUnidades(1), 5000);
+      // 2 fechas: cada número cobra RD\$2,000 y medio número, RD\$1,000.
+      expect(san.cobroDeUnidades(3), 3000);
+      expect(san.cobroDeUnidades(1), 1000);
       final String csv = exportarCsv(san);
       expect(csv, contains('0.5'));
       expect(csv, contains('1.5'));

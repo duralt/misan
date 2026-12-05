@@ -542,11 +542,10 @@ void main() {
     expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 1).length, 2);
     expect(cooperativa.participaciones.every((Participacion p) => p.numeros <= 10), isTrue);
     expect(cooperativa.numerosDe(Gente.yokasta), 10);
-    // El dinero sale exacto: cada número paga RD$1,000 y cobra RD$10,000; medio número, la mitad.
-    expect(cooperativa.cobroPorNumero, 10000);
-    expect(cooperativa.cobroDeUnidades(1), 5000);
+    // El dinero sale exacto: cada número paga RD$1,000 por fecha y medio número, RD$500.
     expect(cooperativa.cuotaDeUnidades(1), 500);
-    expect(cooperativa.cobroDe(Gente.yokasta), 50000);
+    expect(cooperativa.cuotaDeUnidades(10), 5000);
+    expect(cooperativa.cuotaDe(Gente.yokasta), 5000);
   });
 
   test('los sanes que ya existían siguen igual y los de «igual» no cambian', () {

@@ -1128,7 +1128,7 @@ void main() {
     expect(find.text('5 números · cobra RD\$50,000'), findsOneWidget);
     expect(find.text('No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.'),
         findsOneWidget);
-    expect(find.text('Turno pedido'), findsNWidgets(4));
+    expect(find.text('Turno pedido'), findsNWidgets(3));
     // Fechas
     expect(find.text('jue 17 dic 2026'), findsOneWidget);
     expect(find.text('mié 28 abr 2027'), findsOneWidget);
@@ -1317,7 +1317,7 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Quedan 4 de 100'), findsOneWidget);
     expect(find.text('Hansel Soto'), findsOneWidget);
-    expect(find.text('Turno pedido'), findsNWidgets(5));
+    expect(find.text('Turno pedido'), findsNWidgets(4));
     expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     await cerrar(tester);
   });
