@@ -203,3 +203,9 @@ Otra forma de ordenar el san: no hay orden fijo. En cada entrega se rifa entre l
 - **Rifa con la app:** hoja a pantalla completa; los nombres se resaltan en coral hasta parar en el ganador (2.2 s, frenando). La animación solo muestra el resultado de `rifarEntrega`. Con `disableAnimations` el resultado sale directo. Muestra la clave `CODIGO-AAAA-MM-DD-quedaban` y la nota «La rifa no se repite: queda en la libreta.»
 - **Papelito:** hoja con la lista de los que faltan, confirmación «Esto queda en la libreta y no se puede cambiar.»
 - Nada de esto se puede deshacer ni repetir. La semilla es la misma de siempre (FNV-1a + xorshift32) y el resultado es idéntico en Chrome y en la VM.
+
+## Las cuentas al cobrar (0.15.0)
+
+- Tres filas con los montos a la derecha: «Tu turno» · «Menos tu cuota de esa fecha» (− RD$) · «Te llegan» (resaltada). Con ganancia, una fila más antes del total («Menos la ganancia de quien organiza»). Con cobro parcial, «Tu turno (3 de tus 5 números)»; la cuota que se resta es la de todos sus números. Con pago por quien organiza, debajo: «Te lo pasa {quien organiza}.»
+- El lector de pantalla oye una sola frase: «Tu turno es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000».
+- «Cada turno recibe RD$20,000» sigue como dato general; la cifra que cuenta para quien cobra es la de «Te llegan».

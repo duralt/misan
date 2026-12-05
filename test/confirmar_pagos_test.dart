@@ -123,7 +123,7 @@ void main() {
   testWidgets('el resumen de arriba, en el san igual, por números y que se rifa',
       (WidgetTester tester) async {
     await abrirSan(tester, oficina);
-    expect(find.text('Te deben llegar ${rd(2 * oficina.cuota)} en 2 pagos.'), findsOneWidget);
+    expect(find.text('Te deben llegar RD\$18,000 en 9 pagos.'), findsOneWidget);
     await cerrar(tester);
 
     estado.rifarAhora(barrio, sufijo: 'Q7KM');

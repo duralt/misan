@@ -668,7 +668,7 @@ void main() {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/inicio');
     expect(find.text('Te toca'), findsOneWidget);
-    expect(find.textContaining('Recibes RD\$20,000 el mar 15 dic'), findsOneWidget);
+    expect(find.textContaining('Te llegan RD\$18,000 el mar 15 dic'), findsOneWidget);
     expect(find.text('Rifar la entrega del sáb 5 dic'), findsOneWidget);
     if (estado.cambio == EstadoCambio.pendiente) {
       expect(find.text('Aprobar un cambio de turno'), findsOneWidget);
@@ -3062,7 +3062,7 @@ void main() {
     await abrir(tester, '/validar');
     expect(find.text('San de la oficina · cuota del ${fechaConDia(oficina.fechaCuota)}'),
         findsOneWidget);
-    expect(find.text('Te deben llegar ${rd(2 * oficina.cuota)} en 2 pagos.'), findsOneWidget);
+    expect(find.text('Te deben llegar RD\$18,000 en 9 pagos.'), findsOneWidget);
     expect(find.text('Sin comprobante'), findsOneWidget);
     expect(find.text('Por revisar'), findsNWidgets(2));
     await cerrar(tester);

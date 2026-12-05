@@ -7,6 +7,7 @@ import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/estado.dart';
+import '../widgets/desglose.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/menu_san.dart';
@@ -159,7 +160,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       ),
       titulo: t.miembro.nombre,
       marca: soyYo ? 'Tú' : null,
-      subtitulo: proximo ? 'recibe ${rd(san.entrega)}' : null,
+      subtitulo: proximo
+          ? (soyYo && desgloseTuyo(san) != null
+              ? 'te llegan ${rd(desgloseTuyo(san)!.neto)}'
+              : 'recibe ${rd(san.entrega)}')
+          : null,
       fin: fin,
     );
   }
@@ -276,6 +281,24 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             _filaAlDia(san, atrasados),
           ],
         ),
+        if (desgloseTuyo(san) != null && san.tuNumero >= san.proximo)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'De ahí, quien cobra no paga su propia cuota: le llegan ${rd(desgloseTuyo(san)!.neto)}.',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall!
+                      .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                DesgloseCobroTarjeta(desgloseTuyo(san)!),
+              ],
+            ),
+          ),
         Grupo(
           titulo: 'Orden de cobro',
           accion: TextButton(
@@ -500,7 +523,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     if (visibles.isEmpty && _filtro == 0) {
       lista = _vacio(
         'Nadie debe la cuota del ${san.fechaCuota}.',
-        '${san.turnoProximo.miembro.corto} recibe ${rd(san.entrega)} el ${san.turnoProximo.fecha}.',
+        yoRecibo && desgloseTuyo(san) != null
+            ? 'Te llegan ${rd(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${rd(san.entrega)} menos tu cuota).'
+            : '${san.turnoProximo.miembro.corto} recibe ${rd(san.entrega)} el ${san.turnoProximo.fecha}.',
       );
     } else if (visibles.isEmpty && _filtro == 1) {
       lista = _vacio('No hay pagos por confirmar.', 'Cuando alguien envíe su cuota, aparece aquí.');
@@ -564,6 +589,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ExcludeSemantics(child: Row(children: tramos)),
               const SizedBox(height: 8),
               Text(linea.toString(), style: t.textTheme.bodyMedium),
+              if (yoRecibo && desgloseTuyo(san) != null) ...<Widget>[
+                const SizedBox(height: 12),
+                DesgloseCobroTarjeta(desgloseTuyo(san)!),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

@@ -103,8 +103,8 @@ class PantallaPagos extends StatelessWidget {
     }
     // San de la oficina: la cuota que Yokasta recibe en su turno.
     final int pc = estado.porConfirmarOficina;
-    final int confirmado = estado.confirmadosOficina * oficina.cuota;
-    final int total = oficina.numeros * oficina.cuota;
+    final int confirmado = estado.llegadoOficina;
+    final int total = desgloseTuyo(oficina)!.neto;
     filas.add((
       fechaDe(oficina.fechaCuota),
       Fila(

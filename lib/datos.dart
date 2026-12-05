@@ -325,6 +325,12 @@ class SanNuevo {
   /// Lo que cobra cada número: valor × fechas (en «igual», es la entrega).
   int get cobroPorNumero => cuota * participantes;
 
+  /// Lo que le llega a quien lleva [n] unidades el día que cobra: lo que cobra menos su cuota.
+  int netoDeU(int n) => cobroDeU(n) - cuotaDeU(n);
+
+  /// «Ese día no pagas tu cuota: te llegan RD$18,000.»
+  String lineaNeto(int n) => 'Ese día no pagas tu cuota: te llegan ${rd(netoDeU(n))}.';
+
   /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
   String lineaNumeros(int n) =>
       'Pagas ${rd(cuotaDeU(n))} $_cadaCorto · cobras ${rd(cobroDeU(n))} en tu fecha';
@@ -869,6 +875,104 @@ class San {
     if (t.numero == proximo) return EstadoTurno.proximo;
     return EstadoTurno.futuro;
   }
+}
+
+/// Las cuentas de lo que una persona cobra en su turno: lo que cobra, menos su propia cuota
+/// de esa fecha (y la ganancia de quien organiza, si el san la tiene), igual a lo que le llega.
+class DesgloseCobro {
+  const DesgloseCobro({
+    required this.turno,
+    required this.cuotaPropia,
+    required this.ganancia,
+    required this.cobraUnidades,
+    required this.totalUnidades,
+    required this.escala,
+    required this.viaOrganizadora,
+    required this.organiza,
+  });
+
+  /// Lo que cobra en esa fecha (solo los números que cobra ese día).
+  final int turno;
+
+  /// Su cuota de esa fecha, por TODOS sus números.
+  final int cuotaPropia;
+
+  /// La ganancia de quien organiza (0 si no hay, o si quien cobra es quien organiza).
+  final int ganancia;
+
+  /// Cuántos números cobra ese día y cuántos lleva en total (en unidades de [escala]).
+  final int cobraUnidades;
+  final int totalUnidades;
+  final int escala;
+
+  /// Si el dinero le llega por quien organiza.
+  final bool viaOrganizadora;
+
+  /// Cómo se llama quien organiza (para «Te lo pasa …»).
+  final String organiza;
+
+  int get neto => turno - cuotaPropia - ganancia;
+
+  bool get cobraParte => cobraUnidades < totalUnidades;
+
+  String get etiquetaTurno => cobraParte
+      ? 'Tu turno (${cantidadSola(cobraUnidades, escala)} de tus ${cantidadSola(totalUnidades, escala)} números)'
+      : 'Tu turno';
+
+  String? get notaVia =>
+      viaOrganizadora ? 'Te lo pasa $organiza${organiza.endsWith('.') ? '' : '.'}' : null;
+
+  /// Una sola frase para el lector de pantalla.
+  String get paraLector {
+    final String g =
+        ganancia > 0 ? '; menos la ganancia de quien organiza, ${_sinRD(ganancia)}' : '';
+    return 'Tu turno es de ${_sinRD(turno)} pesos; menos tu cuota de ${_sinRD(cuotaPropia)}$g, '
+        'te llegan ${_sinRD(neto)}';
+  }
+
+  static String _sinRD(int v) => miles(v);
+}
+
+/// El desglose de lo que [persona] cobra en la fecha número [fecha] (posición, desde 0), o
+/// nulo si ese día no cobra.
+DesgloseCobro? desgloseDeCobro(San san, Miembro persona, int fecha) {
+  final int cuota = san.cuotaDe(persona);
+  final int turno;
+  final int cobra;
+  if (san.porNumeros) {
+    final List<List<Cobro>> todos = san.cobros;
+    if (fecha < 0 || fecha >= todos.length) return null;
+    Cobro? suyo;
+    for (final Cobro c in todos[fecha]) {
+      if (c.miembro == persona) suyo = c;
+    }
+    if (suyo == null) return null;
+    cobra = suyo.numeros;
+    turno = san.cobroDeUnidades(cobra);
+  } else {
+    if (fecha < 0 || fecha >= san.turnos.length) return null;
+    if (san.turnos[fecha].miembro != persona) return null;
+    cobra = 1;
+    turno = san.entrega;
+  }
+  final bool organiza = persona == san.organizadora;
+  return DesgloseCobro(
+    turno: turno,
+    cuotaPropia: san.porNumeros ? cuota : san.cuota,
+    ganancia: organiza ? 0 : san.ganancia,
+    cobraUnidades: cobra,
+    totalUnidades: san.porNumeros ? san.numerosDe(persona) : 1,
+    escala: san.escala,
+    viaOrganizadora: !organiza && san.recibeViaDe(persona) == PagoVia.organizadora,
+    organiza: san.organizadora.corto,
+  );
+}
+
+/// El desglose de TU turno en un san «igual» (el de [San.tuNumero]); nulo si no es de turnos.
+DesgloseCobro? desgloseTuyo(San san) {
+  if (san.porNumeros) return null;
+  final int i = san.turnos.indexWhere((Turno t) => t.numero == san.tuNumero);
+  return i < 0 ? null : desgloseDeCobro(san, san.turnos[i].miembro, i);
 }
 
 /// Una persona y los números que lleva. [recibeVia] es nulo si usa la forma del san.
@@ -2140,6 +2244,9 @@ class Armado {
 
   /// Lo que cobran [unidades] en total (exacto: con medios, la cuota es par).
   int montoDe(int unidades) => unidades * cobroPorNumero ~/ escala;
+
+  /// Lo que paga por fecha quien lleva [unidades] (exacto: con medios, la cuota es par).
+  int cuotaDeUnidades(int unidades) => unidades * cuota ~/ escala;
 
   /// Quién cobra en una fecha, cada persona una sola vez.
   List<Puesto> puestosEn(int fecha) => <Puesto>[
@@ -3556,6 +3663,9 @@ class EstadoApp extends ChangeNotifier {
   int get confirmadosOficina =>
       _contar((EstadoCuota e) => e == EstadoCuota.confirmado || e == EstadoCuota.propia);
 
+  /// Lo que ya te llegó de los demás en la oficina (sin tu propia cuota, que no se paga a ti misma).
+  int get llegadoOficina => (confirmadosOficina - 1) * oficina.cuota;
+
   int get porConfirmarOficina => _contar((EstadoCuota e) => e == EstadoCuota.porConfirmar);
 
   /// Pendientes, atrasadas y las que no llegaron.
@@ -4423,7 +4533,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'turno-15dic',
         tipo: TipoAviso.turno,
         grupo: GrupoAviso.antes,
-        texto: 'Te toca recibir el 15 dic: RD\$20,000 del San de la oficina',
+        texto: 'Te toca cobrar el 15 dic: te llegan RD\$18,000 (tu turno de RD\$20,000 menos tu cuota).',
         hora: 'sáb 28 nov',
           cuando: DateTime(2026, 11, 28, 9, 0),
         ruta: '/san/oficina',

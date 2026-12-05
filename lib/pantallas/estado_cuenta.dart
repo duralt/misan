@@ -185,9 +185,17 @@ class _HojaA4 extends StatelessWidget {
         ? '27 nov – 3 dic 2026'
         : '${san.turnos.first.fecha} – 3 dic 2026';
     final int cuotaM = san.porNumeros ? san.cuotaDe(miembro) : san.cuota;
+    // Lo que de verdad recibe al cobrar: cada turno menos su cuota de esa fecha.
+    int recibido = 0;
+    if (san.porNumeros) {
+      for (int f = 0; f < san.cobros.length; f++) {
+        recibido += desgloseDeCobro(san, miembro, f)?.neto ?? 0;
+      }
+    }
     final String? lineaNumeros = san.porNumeros
         ? '${cantidadTexto(san.numerosDe(miembro), san.escala)} · '
             'pagas ${rd(cuotaM)} por fecha · cobras ${rd(san.cobroDe(miembro))}'
+            ' · recibe ${rd(recibido)} (menos su cuota de esa fecha)'
         : null;
     int pagado = 0;
     int pendiente = 0;

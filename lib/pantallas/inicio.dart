@@ -155,15 +155,16 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     }
     // San de la oficina: lo que Yokasta recibe en su turno.
     final int porConfirmar = estado.porConfirmarOficina;
+    final DesgloseCobro? tuyo = desgloseTuyo(oficina);
     final String sub = porConfirmar > 0
         ? 'San de la oficina · confirma ${porConfirmar == 1 ? '1 pago que te enviaron' : '$porConfirmar pagos que te enviaron'}'
-        : 'San de la oficina · ${rd(estado.confirmadosOficina * oficina.cuota)} confirmados';
+        : 'San de la oficina · ${rd(estado.llegadoOficina)} confirmados';
     filas.add((
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuenta),
-        titulo: 'Recibes ${rd(oficina.entrega)} el ${fechaConDia(oficina.fechaCuota)}',
-        subtitulo: sub,
+        titulo: 'Te llegan ${rd(tuyo!.neto)} el ${fechaConDia(oficina.fechaCuota)}',
+        subtitulo: 'Tu turno de ${rd(tuyo.turno)} menos tu cuota · $sub',
         flecha: true,
         alTocar: () => porConfirmar > 0
             ? Navigator.of(context).pushNamed('/validar')
@@ -344,8 +345,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                     ? ''
                     : (pc == 1 ? ' · 1 pago por confirmar' : ' · $pc pagos por confirmar');
                 final List<String> lineasOficina = <String>[
-                  'Tu turno: ${oficina.tuNumero} · recibes ${rd(oficina.entrega)} el ${oficina.tuTurno.fecha}',
-                  'Confirmados ${rd(estado.confirmadosOficina * oficina.cuota)}$sufijoPc',
+                  'Tu turno: ${oficina.tuNumero} · te llegan ${rd(desgloseTuyo(oficina)!.neto)} el ${oficina.tuTurno.fecha}',
+                  'Confirmados ${rd(estado.llegadoOficina)}$sufijoPc',
                 ];
                 final String quien = familiar.turnoProximo.miembro.corto;
                 final String cuotaFamiliar;
@@ -361,7 +362,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                     break;
                 }
                 final List<String> lineasFamiliar = <String>[
-                  'Tu turno: ${familiar.tuNumero} · recibes ${rd(familiar.entrega)} el ${familiar.tuTurno.fecha}',
+                  'Tu turno: ${familiar.tuNumero} · te llegan ${rd(desgloseTuyo(familiar)!.neto)} el ${familiar.tuTurno.fecha}',
                   cuotaFamiliar,
                 ];
                 final PagoFamiliar pago = estado.pagoFamiliar;

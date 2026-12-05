@@ -6,6 +6,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
 import '../widgets/captura.dart';
+import '../widgets/desglose.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/monto.dart';
@@ -306,6 +307,12 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               );
             }
             final ResumenRevision r = resumenDeRevision(pagos, _marcas);
+            // En un san «igual» el total de arriba es lo que de verdad te llega: tu turno menos
+            // tu propia cuota. En los otros, la suma de los pagos de la lista.
+            final DesgloseCobro? desglose =
+                !_san.porNumeros && !_san.seRifa && _san.proximo == _san.tuNumero
+                    ? desgloseTuyo(_san)
+                    : null;
             int i = 0;
             return ListView(
               padding: const EdgeInsets.only(bottom: 24),
@@ -315,10 +322,25 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text('Te deben llegar ${rd(r.monto)} en ${_pagosTexto(r.pagos)}.',
+                    child: Text(
+                        desglose != null
+                            ? 'Te deben llegar ${rd(desglose.neto)} en ${_pagosTexto(_san.numeros - 1)}.'
+                            : 'Te deben llegar ${rd(r.monto)} en ${_pagosTexto(r.pagos)}.',
                         style: t.textTheme.titleMedium),
                   ),
                 ),
+                if (desglose != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: TextButton(
+                        onPressed: () => mostrarDesglose(context, desglose,
+                            titulo: 'Las cuentas de tu turno'),
+                        child: Text('Ver las cuentas: ${rd(desglose.turno)} menos tu cuota'),
+                      ),
+                    ),
+                  ),
                 if (r.confirmados + r.marcados > 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
