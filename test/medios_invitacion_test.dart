@@ -83,7 +83,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(envolver(const TarjetaInvitacion(san: sanCooperativa)));
+    await tester.pumpWidget(envolver(TarjetaInvitacion(san: sanCooperativa)));
     expect(find.text('Yokasta R. te apartó 5 números'), findsOneWidget);
     expect(find.text('Pagas RD\$5,000 cada fecha · cobras RD\$50,000 una vez'), findsOneWidget);
   });
