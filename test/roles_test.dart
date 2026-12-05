@@ -148,7 +148,7 @@ void main() {
       await abrir(tester, '/san/familiar');
       await tester.tap(find.text('Miembros'));
       await tester.pump();
-      await tester.tap(find.text(Gente.yokasta.nombre));
+      await tester.tap(find.text('Turno 8 · cobra el 9 ene'));
       await tester.pumpAndSettle();
       expect(find.text('Cuotas'), findsWidgets);
       await cerrar(tester);
