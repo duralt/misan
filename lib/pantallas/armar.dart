@@ -672,18 +672,15 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          Text(
-            'Los que no pidieron turno se sortearon · clave ',
-            style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
-          InkWell(
-            onTap: () => copiarClaveDeSorteo(context, k),
-            child: Semantics(
-              label: 'Copiar clave $k',
+          // Tocar la clave la copia.
+          Semantics(
+            button: true,
+            hint: 'Copia la clave',
+            child: InkWell(
+              onTap: () => copiarClaveDeSorteo(context, k),
               child: Text(
-                k,
-                style: t.textTheme.bodyMedium!.copyWith(
-                    fontFamily: familiaLetra, fontWeight: FontWeight.w700, color: t.colorScheme.primary),
+                'Los que no pidieron turno se sortearon · clave $k',
+                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ),
           ),
@@ -903,8 +900,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final Armado a = _a;
     final List<Puesto> gente = a.puestosEn(i);
     final bool completa = a.faltanEn(i) == 0;
+    // Una fecha con alguien a quien falta avisarle del cambio de turno se muestra abierta.
     final bool abierta = _abiertas.contains(i) ||
-        (completa && gente.any((Puesto p) => a.persona(p.personaId).telefono.trim().isEmpty));
+        (completa &&
+            gente.any((Puesto p) =>
+                a.persona(p.personaId).telefono.trim().isEmpty ||
+                a.marcas[p.personaId] == Armado.marcaCambiado));
     // Una fecha completa y plegada es un bloque corto: el número, la fecha y «Completa», y debajo
     // los nombres. La tira y el lápiz aparecen al abrirla.
     final bool plegada = completa && !abierta;

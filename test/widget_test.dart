@@ -1466,7 +1466,8 @@ void main() {
     await tester.tap(find.text('Cómo se comprueba'));
     await tester.pumpAndSettle();
     expect(
-        find.text('Con esta clave y la lista, cualquiera puede repetir el sorteo y ver que sale igual.'),
+        find.text(
+            'Con esta clave y la misma lista, el sorteo siempre sale igual. Nadie puede cambiarlo sin que se note.'),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
     await cerrar(tester);

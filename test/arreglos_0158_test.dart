@@ -405,10 +405,10 @@ void main() {
       await abrir(tester, '/armar');
       await tocar(tester, find.text('Acomodar a los que faltan (3)'));
       final String clave = estado.claveDeArmado('cooperativa')!;
-      expect(find.text(clave), findsOneWidget);
+      expect(find.textContaining(clave), findsOneWidget);
       await tocar(tester, find.text('Cómo se comprueba'));
       expect(find.text('Clave del sorteo'), findsOneWidget);
-      expect(find.text(clave), findsNWidgets(2));
+      expect(find.textContaining(clave), findsNWidgets(2));
       expect(
           find.text(
               'Con esta clave y la misma lista, el sorteo siempre sale igual. Nadie puede cambiarlo sin que se note.'),
@@ -430,7 +430,7 @@ void main() {
       await abrir(tester, '/armar');
       await tocar(tester, find.text('Acomodar a los que faltan (3)'));
       final String clave = estado.claveDeArmado('cooperativa')!;
-      await tocar(tester, find.text(clave));
+      await tocar(tester, find.textContaining('Los que no pidieron turno se sortearon · clave $clave'));
       expect(find.text('Clave copiada'), findsOneWidget);
       await tester.pump(const Duration(seconds: 9));
       await cerrar(tester);
