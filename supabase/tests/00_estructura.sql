@@ -23,7 +23,7 @@ select is((select count(*)::int from pg_tables where schemaname = 'public' and n
   'Todas las tablas tienen RLS');
 
 select is((select count(*)::int from pg_type t join pg_namespace n on n.oid = t.typnamespace
-           where n.nspname = 'public' and t.typtype = 'e'), 12, 'Hay 12 enums');
+           where n.nspname = 'public' and t.typtype = 'e'), 13, 'Hay 13 enums');
 
 select has_view('public', 'estado_cuotas', 'Existe la vista estado_cuotas');
 
