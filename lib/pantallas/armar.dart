@@ -3,12 +3,14 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../widgets/titulo_se_guarda.dart';
 import '../excel.dart' show miembroImportado, normalizarTelefono;
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
@@ -551,14 +553,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           const SizedBox(height: 16),
           // El botón lleno es el paso que sigue: acomodar a quienes no tienen número, o agregar
           // a alguien. Los otros dos van debajo, iguales y lado a lado.
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: sin > 0 ? _acomodar : () => _abrirAgregar(),
-              child: Text(sin == 0
-                  ? 'Agregar persona'
-                  : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: FilledButton(
+                  onPressed: sin > 0 ? _acomodar : () => _abrirAgregar(),
+                  child: Text(sin == 0
+                      ? 'Agregar persona'
+                      : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
+                ),
+              ),
+              if (sin > 0) const BotonAyuda(Ayudas.acomodar),
+            ],
           ),
           if (sin > 0 || a.eleccionAbierta || a.sinDueno > 0) ...<Widget>[
             const SizedBox(height: 8),
@@ -581,6 +587,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                         child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
                       ),
                     ),
+                  if (a.eleccionAbierta || a.sinDueno > 0) const BotonAyuda(Ayudas.queLaGenteElija),
                 ],
               ),
             ),
@@ -719,8 +726,30 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     );
   }
 
+  // El «?» de «Con excepción» y de «Turno pedido» sale una sola vez por pantalla, en la primera
+  // fila que lleva la marca, no en cada fila de la lista. Se reinicia en cada `build`.
+  bool _vioExcepcion = false;
+  bool _vioPedido = false;
+
+  Widget _marcaConAyuda(ThemeData t, String marca, TextoAyuda ayuda, {required bool primera}) {
+    final Widget texto = Text(
+      marca,
+      style: t.textTheme.labelMedium!
+          .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+    );
+    if (!primera) return texto;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[texto, BotonAyuda(ayuda)],
+    );
+  }
+
   Widget _filaPuesto(ThemeData t, Puesto p, {required String subtitulo, Widget? fin}) {
     final PersonaArmada persona = _a.persona(p.personaId);
+    final bool ayudaExcepcion = persona.excepcion && !_vioExcepcion;
+    final bool ayudaPedido = p.pedido && !_vioPedido;
+    if (persona.excepcion) _vioExcepcion = true;
+    if (p.pedido) _vioPedido = true;
     return KeyedSubtree(
       key: _claveDePuesto(p),
       child: Fila(
@@ -763,17 +792,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                         .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
                   ),
                 if (persona.excepcion)
-                  Text(
-                    'Con excepción',
-                    style: t.textTheme.labelMedium!
-                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
-                  ),
+                  _marcaConAyuda(t, 'Con excepción', Ayudas.conExcepcion, primera: ayudaExcepcion),
                 if (p.pedido)
-                  Text(
-                    'Turno pedido',
-                    style: t.textTheme.labelMedium!
-                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
-                  ),
+                  _marcaConAyuda(t, 'Turno pedido', Ayudas.turnoPedido, primera: ayudaPedido),
                 if (persona.telefono.trim().isEmpty)
                   Text(
                     'Falta el teléfono',
@@ -982,6 +1003,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   @override
   Widget build(BuildContext context) {
+    _vioExcepcion = false;
+    _vioPedido = false;
     final ThemeData t = Theme.of(context);
     final San s = widget.san;
     final String? razon = _a.razonPendiente;
@@ -1923,7 +1946,15 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('Para que cuadre', style: t.textTheme.titleLarge)),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                      header: true, child: Text('Para que cuadre', style: t.textTheme.titleLarge)),
+                ),
+                const BotonAyuda(Ayudas.paraQueCuadre),
+              ],
+            ),
             const SizedBox(height: 12),
             for (final PersonaArmada p in pendientes) ...<Widget>[
               Builder(builder: (BuildContext _) {

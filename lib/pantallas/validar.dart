@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/captura.dart';
 import '../widgets/desglose.dart';
@@ -760,6 +762,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                                 child: const Text('No me llegó'),
                               ),
                             ),
+                            const BotonAyuda(Ayudas.noMeLlego),
                             const SizedBox(width: 12),
                             Expanded(
                               child: FilledButton(
@@ -782,6 +785,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                             TextButton(
                                 onPressed: _pedirOtro,
                                 child: const Text('Pedir otro comprobante')),
+                            const BotonAyuda(Ayudas.pedirOtroComprobante),
                           ],
                           TextButton(
                             onPressed: _i < n - 1 ? () => _ir(_i + 1) : null,

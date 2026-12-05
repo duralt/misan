@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/cargando.dart';
 import '../acciones.dart';
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
@@ -12,6 +13,7 @@ import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/menu_san.dart';
 import '../widgets/avatar.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/fila_miembro.dart';
 import '../widgets/monto.dart';
 import '../widgets/selector_secciones.dart';
@@ -337,6 +339,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   // ---------- Cuotas ----------
 
+  // El «?» de «Recordar» sale una sola vez, en la primera fila que tiene el botón.
+  bool _ayudaRecordarPuesta = false;
+
   List<Widget> _filaCuota(CuotaMiembro q) {
     final Miembro m = q.miembro;
     final EstadoCuota e = q.estado;
@@ -391,6 +396,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         ),
       ];
     }
+    final bool conAyuda = !_ayudaRecordarPuesta;
+    _ayudaRecordarPuesta = true;
     return <Widget>[
       Fila(
         inicio: AvatarPersona(m),
@@ -408,6 +415,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ),
               child: const Text('Recordar'),
             ),
+            if (conAyuda) const BotonAyuda(Ayudas.recordar),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
               tooltip: 'Más acciones',
@@ -522,6 +530,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     ];
 
     final List<Widget> filas = <Widget>[];
+    _ayudaRecordarPuesta = false;
     for (final CuotaMiembro q in visibles) {
       filas.addAll(_filaCuota(q));
     }

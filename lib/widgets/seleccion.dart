@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart' show anteriorCantidad, cantidadCorta, siguienteCantidad;
 
+import '../ayudas.dart';
+import 'ayuda.dart';
 import 'grupo.dart';
 import 'iconos.dart';
 import 'plus.dart';
@@ -67,6 +69,7 @@ class OpcionSeleccion extends StatelessWidget {
     required this.alTocar,
     this.plus = false,
     this.habilitada = true,
+    this.ayuda,
   });
 
   final IconoMiSan icono;
@@ -78,13 +81,17 @@ class OpcionSeleccion extends StatelessWidget {
   /// Apagada: no se puede elegir (sale atenuada y sin tocar).
   final bool habilitada;
 
+  /// El «?» que explica esta opción, pegado a su fila y fuera de la selección.
+  final TextoAyuda? ayuda;
+
   /// Con la etiqueta «Plus» junto al círculo (funciones de MiSan Plus).
   final bool plus;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme c = Theme.of(context).colorScheme;
-    return MergeSemantics(
+    final TextoAyuda? explica = ayuda;
+    final Widget opcion = MergeSemantics(
       child: Semantics(
         inMutuallyExclusiveGroup: true,
         checked: elegida,
@@ -124,6 +131,14 @@ class OpcionSeleccion extends StatelessWidget {
         ),
         ),
       ),
+    );
+    if (explica == null) return opcion;
+    return Row(
+      children: <Widget>[
+        Expanded(child: opcion),
+        BotonAyuda(explica),
+        const SizedBox(width: 4),
+      ],
     );
   }
 }

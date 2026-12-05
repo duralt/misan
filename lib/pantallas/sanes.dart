@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/banda.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
@@ -107,6 +109,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
       children: <Widget>[
         Grupo(
           titulo: 'Sin terminar',
+          accion: const BotonAyuda(Ayudas.sanSinTerminar),
           hijos: <Widget>[
             for (final SinTerminar s in lista) ...<Widget>[
               Fila(

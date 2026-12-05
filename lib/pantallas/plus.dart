@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/plus.dart';
@@ -58,6 +60,7 @@ class PantallaPlus extends StatelessWidget {
               ),
               Grupo(
                 titulo: 'Con Plus · RD\$199 al mes por san',
+                accion: const BotonAyuda(Ayudas.plusPorSan),
                 hijos: <Widget>[for (final String f in _conPlus) Fila(titulo: f)],
               ),
               Grupo(

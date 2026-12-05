@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
+import 'ayuda.dart';
 
 /// Las cuentas de lo que alguien cobra en su turno: «Tu turno», lo que se resta y «Te llegan».
 /// Los montos van alineados a la derecha; el lector de pantalla oye una sola frase.
@@ -35,7 +37,6 @@ class DesgloseCobroTarjeta extends StatelessWidget {
     return Semantics(
       container: true,
       label: '${d.paraLector}${d.notaVia == null ? '' : '. ${d.notaVia}'}',
-      excludeSemantics: true,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -47,30 +48,43 @@ class DesgloseCobroTarjeta extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            fila(d.etiquetaTurno, rd(d.turno)),
-            fila('Menos tu cuota de esa fecha', '− ${rd(d.cuotaPropia)}'),
+            // La tarjeta se lee de una vez con su etiqueta; solo el «?» queda como botón aparte.
+            ExcludeSemantics(child: fila(d.etiquetaTurno, rd(d.turno))),
+            ExcludeSemantics(child: fila('Menos tu cuota de esa fecha', '− ${rd(d.cuotaPropia)}')),
             if (d.ganancia > 0)
-              fila('Menos la ganancia de quien organiza', '− ${rd(d.ganancia)}'),
+              ExcludeSemantics(
+                  child: fila('Menos la ganancia de quien organiza', '− ${rd(d.ganancia)}')),
             Container(
               margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.only(left: 8),
               decoration: BoxDecoration(
                 color: col.primarioClaro,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: fila('Te llegan', rd(d.neto), fuerte: true),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: ExcludeSemantics(child: fila('Te llegan', rd(d.neto), fuerte: true)),
+                  ),
+                  const BotonAyuda(Ayudas.teLlegan),
+                ],
+              ),
             ),
             if (d.ganancia > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(DesgloseCobro.notaGanancia,
-                    style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(DesgloseCobro.notaGanancia,
+                      style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ),
               ),
             if (d.notaVia != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(d.notaVia!,
-                    style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(d.notaVia!,
+                      style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ),
               ),
           ],
         ),

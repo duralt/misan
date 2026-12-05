@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
@@ -596,6 +598,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             icono: IconoMiSan.persona,
             titulo: 'Igual para todos',
             detalle: 'Todos pagan la misma cuota y cada quien cobra en su fecha.',
+            ayuda: Ayudas.igualParaTodos,
             elegida: !_porNumeros,
             alTocar: () => setState(() => _modalidad = ModalidadSan.igual),
           ),
@@ -604,6 +607,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             titulo: 'Por números',
             detalle:
                 'Cada quien lleva los números que quiera; en una misma fecha pueden cobrar varios.',
+            ayuda: Ayudas.porNumeros,
             elegida: _porNumeros,
             alTocar: () => setState(() => _modalidad = ModalidadSan.porNumeros),
           ),
@@ -907,13 +911,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       Grupo(
         margen: EdgeInsets.zero,
         hijos: <Widget>[
-          MergeSemantics(
-            child: Fila(
-              titulo: 'Quien organiza gana por organizar',
-              subtitulo: _gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.',
-              fin: Switch(
-                  value: _gananciaOn, onChanged: (bool v) => setState(() => _gananciaOn = v)),
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: MergeSemantics(
+                  child: Fila(
+                    titulo: 'Quien organiza gana por organizar',
+                    subtitulo: _gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.',
+                    fin: Switch(
+                        value: _gananciaOn,
+                        onChanged: (bool v) => setState(() => _gananciaOn = v)),
+                  ),
+                ),
+              ),
+              const BotonAyuda(Ayudas.ganancia),
+              const SizedBox(width: 4),
+            ],
           ),
           if (_gananciaOn)
             Fila(
@@ -976,6 +989,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               icono: IconoMiSan.ronda,
               titulo: 'Se rifa en cada entrega',
               detalle: 'No hay orden fijo: en cada fecha se rifa entre los que faltan por cobrar.',
+              ayuda: Ayudas.seRifa,
               elegida: _seRifa,
               alTocar: () => setState(() => _orden = OrdenSan.rifaCadaEntrega),
             ),

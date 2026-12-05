@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../archivos/archivos.dart';
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 
@@ -42,9 +44,15 @@ class BotonDividir extends StatelessWidget {
         if (!enEspera && !c.puedeDividir) return const SizedBox.shrink();
         return Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: () => dividirMiNumero(context, c),
-            child: Text(enEspera ? 'División en espera' : c.etiqueta),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => dividirMiNumero(context, c),
+                child: Text(enEspera ? 'División en espera' : c.etiqueta),
+              ),
+              const BotonAyuda(Ayudas.dividirNumero),
+            ],
           ),
         );
       },

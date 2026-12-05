@@ -2,10 +2,12 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'dividir.dart';
 import '../widgets/boton_volver.dart';
@@ -492,6 +494,24 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
 
 // ---------- 3. Miembros ----------
 
+/// «cobra a través de quien organiza» en la lista de miembros. El «?» sale solo en la primera
+/// fila que lo lleva, no en cada una.
+Widget _notaViaConAyuda(ThemeData t, BuildContext context, {required bool primera}) {
+  final Widget texto = Text(
+    'cobra a través de quien organiza',
+    style: t.textTheme.labelMedium!
+        .copyWith(color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
+  );
+  if (!primera) return texto;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      Flexible(child: texto),
+      const BotonAyuda(Ayudas.cobraPorQuienOrganiza),
+    ],
+  );
+}
+
 class _PestanaMiembros extends StatelessWidget {
   const _PestanaMiembros({required this.san});
 
@@ -550,10 +570,13 @@ class _PestanaMiembros extends StatelessWidget {
                     : (organiza &&
                             san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
                             gente[i].miembro != san.organizadora
-                        ? Text(
-                            'cobra a través de quien organiza',
-                            style: t.textTheme.labelMedium!.copyWith(
-                                color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
+                        ? _notaViaConAyuda(
+                            t,
+                            context,
+                            primera: i ==
+                                gente.indexWhere((Participacion g) =>
+                                    san.recibeViaDe(g.miembro) == PagoVia.organizadora &&
+                                    g.miembro != san.organizadora),
                           )
                         : null),
               ),
