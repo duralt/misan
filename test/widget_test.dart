@@ -1608,7 +1608,7 @@ void main() {
     await tester.tap(find.text('jue 10 dic 2026'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('20'));
-    await tester.tap(find.text('Aceptar'));
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Tiene que ser antes del primer pago (jue 17 dic).'), findsOneWidget);
     expect(
@@ -1646,6 +1646,7 @@ void main() {
     await tester.pump();
     expect(find.text('Por aceptar (1)'), findsNothing);
     expect(find.text('Le dije que no a Yahaira Montás'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Por aceptar (1)'), findsOneWidget);
