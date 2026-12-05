@@ -278,7 +278,6 @@ void main() {
       expect(sanNuevoDeJson(sanNuevoAJson(nuevo(tope: 4, apartados: 2))).topeNumeros, 4);
     });
   });
-  });
 
   group('4 · la foto no sigue con una cantidad de 1½', () {
     Future<void> hastaLaLista(WidgetTester tester) async {
