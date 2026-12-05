@@ -39,18 +39,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   final TextEditingController _nombre = TextEditingController();
   final TextEditingController _cuota = TextEditingController();
   final TextEditingController _valor = TextEditingController(text: '1000');
+  final TextEditingController _reparte = TextEditingController(text: '100000');
   int _paso = 0;
   int _participantes = 10;
 
   /// «Igual para todos» o «Por números».
   ModalidadSan _modalidad = ModalidadSan.igual;
-  int _tope = 5;
+  int _tope = 10;
+
+  /// Mientras nadie toque el tope, vale lo que cobra una fecha (con máximo 10).
+  bool _topeTocado = false;
   AsignaNumeros _asigna = AsignaNumeros.organizadora;
 
   /// 0 = en blanco, 1 = desde una plantilla (Plus).
   int _empezar = 0;
   int _nFechas = 10;
-  int _porFecha = 10;
   PagoVia _pagoVia = PagoVia.directo;
   Frecuencia _frecuencia = Frecuencia.quincenal;
 
@@ -78,6 +81,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _nombre.dispose();
     _cuota.dispose();
     _valor.dispose();
+    _reparte.dispose();
     super.dispose();
   }
 
@@ -92,6 +96,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _seRifa && _cuando == CuandoRifa.alReunir ? PagoVia.organizadora : _pagoVia;
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
+
+  int get _reparteValor => int.tryParse(_reparte.text.trim()) ?? 0;
+
+  /// Las cuentas de «por números»: cuánto paga cada número, cuánto se reparte y cuántas fechas.
+  CuentasPorNumeros get _cuentas => cuentasPorNumeros(_valorNumero, _reparteValor, _nFechas);
+
+  /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
+  int get _porFecha => _cuentas.porFecha;
+
+  /// El tope que se usa: el que eligió la persona, o lo que cobra una fecha (con máximo 10).
+  int get _topeUsado {
+    if (_topeTocado) return _tope;
+    final int f = _porFecha;
+    return f < 1 ? _tope : (f > 10 ? 10 : f);
+  }
 
   /// Cuántas fechas y cuántas cuotas: en «por números» son las fechas de cobro.
   int get _cantidad => _porNumeros ? _nFechas : _participantes;
@@ -141,12 +160,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   /// El cupo (fechas × números por fecha) debe repartirse exacto; misma guarda que el modelo.
-  String? get _errorCupo => _porNumeros ? errorDeCupo(_nFechas * _porFecha, _porFecha) : null;
-
   bool get _paso1Ok =>
       _nombre.text.trim().isNotEmpty &&
-      (_porNumeros ? _valorNumero > 0 : _cuotaValor > 0) &&
-      _errorCupo == null;
+      (_porNumeros ? _cuentas.cuadra : _cuotaValor > 0);
 
   /// Las próximas fechas del calendario contando desde hoy.
   List<DateTime> get _proximas => fechasDePago(_calendario, hoyMaqueta, 8);
@@ -186,12 +202,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       codigo: generarClave(),
       modalidad: _modalidad,
       pagoVia: _via,
-      topeNumeros: _porNumeros ? _tope : 1,
+      topeNumeros: _porNumeros ? _topeUsado : 1,
       numerosPorFecha: _porNumeros ? _porFecha : 1,
       asignaNumeros: _asigna,
     );
     if (_porNumeros && _asigna == AsignaNumeros.organizadora) {
-      Navigator.of(context).pushReplacementNamed('/asignar', arguments: sanEnFormacion(san));
+      Navigator.of(context).pushReplacementNamed('/armar', arguments: sanEnFormacion(san));
       return;
     }
     Navigator.of(context).pushReplacementNamed('/invitar', arguments: san);
@@ -201,7 +217,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   void _usarPlantilla(PlantillaSan p) {
     if (p.porNumeros && p.asigna == AsignaNumeros.organizadora) {
       Navigator.of(context)
-          .pushReplacementNamed('/asignar', arguments: estado.sanDesdePlantilla(p));
+          .pushReplacementNamed('/armar', arguments: estado.sanDesdePlantilla(p));
     } else {
       Navigator.of(context)
           .pushReplacementNamed('/invitar', arguments: estado.invitacionDesdePlantilla(p));
@@ -281,6 +297,25 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     );
   }
 
+  /// Una fila de «Las cuentas» con un monto en RD\$ que se escribe a la derecha.
+  Widget _filaMonto(String titulo, TextEditingController c, Key llave) {
+    return Fila(
+      titulo: titulo,
+      fin: SizedBox(
+        width: 128,
+        child: TextField(
+          key: llave,
+          controller: c,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.end,
+          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(prefixText: 'RD\$ ', isDense: true),
+          onChanged: (String _) => setState(() {}),
+        ),
+      ),
+    );
+  }
+
   // ---------- Paso 1: el san ----------
 
   List<Widget> _pasoSan(ThemeData t) {
@@ -289,13 +324,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final String termina = 'termina el ${fechaCorta(ultimo)} ${ultimo.year}';
     final String linea;
     if (_porNumeros) {
-      final int cupo = _nFechas * _porFecha;
-      final int cobro = _valorNumero * _nFechas;
-      final int ejemplo = _tope < 4 ? _tope : 4;
-      linea = 'Cupo: $cupo números · cada número cobra ${rd(cobro)}. '
-          'Quien lleve $ejemplo paga ${rd(_valorNumero * ejemplo)} cada fecha y cobra '
-          '${rd(cobro * ejemplo)}.'
-          '${_seRifa ? ' En cada entrega salen $_porFecha números de la bolsa.' : ''}';
+      final CuentasPorNumeros cu = _cuentas;
+      linea = cu.cuadra ? fraseDeCuentas(cu) : '';
     } else {
       final int entrega = _cuotaValor * _participantes;
       linea = entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
@@ -397,13 +427,31 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ),
       const SizedBox(height: 16),
       if (_porNumeros) ...<Widget>[
-        TextField(
-          controller: _valor,
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-          decoration: campo('Valor del número (RD\$)'),
-          onChanged: (String _) => setState(() {}),
+        Grupo(
+          titulo: 'Las cuentas',
+          margen: EdgeInsets.zero,
+          hijos: <Widget>[
+            _filaMonto('Cada número paga (por fecha)', _valor, const Key('cuota-numero')),
+            _filaMonto('En cada fecha se reparten', _reparte, const Key('reparte-fecha')),
+            Fila(
+              titulo: 'Fechas de pago',
+              fin: PasoContador(
+                valor: _nFechas,
+                minimo: 2,
+                maximo: 60,
+                alCambiar: (int v) => setState(() => _nFechas = v),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 12),
+        if (_cuentas.error != null)
+          ErrorConIcono(_cuentas.error!)
+        else if (_cuentas.cuadra)
+          Semantics(
+            liveRegion: true,
+            child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
+          ),
         const SizedBox(height: 16),
         Grupo(
           margen: EdgeInsets.zero,
@@ -411,33 +459,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             Fila(
               titulo: 'Tope de números por persona',
               fin: PasoContador(
-                valor: _tope,
+                valor: _topeUsado,
                 minimo: 1,
                 maximo: 10,
-                alCambiar: (int v) => setState(() => _tope = v),
-              ),
-            ),
-            Fila(
-              titulo: 'Fechas de cobro',
-              fin: PasoContador(
-                valor: _nFechas,
-                minimo: 2,
-                maximo: 30,
-                alCambiar: (int v) => setState(() => _nFechas = v),
-              ),
-            ),
-            Fila(
-              titulo: 'Números que cobran en cada fecha',
-              fin: PasoContador(
-                valor: _porFecha,
-                minimo: 1,
-                maximo: 30,
-                alCambiar: (int v) => setState(() => _porFecha = v),
+                alCambiar: (int v) => setState(() {
+                  _tope = v;
+                  _topeTocado = true;
+                }),
               ),
             ),
           ],
         ),
-        if (_errorCupo != null) ErrorConIcono(_errorCupo!),
         const SizedBox(height: 24),
         Semantics(
           header: true,
@@ -451,7 +483,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           hijos: <Widget>[
             OpcionSeleccion(
               icono: IconoMiSan.persona,
-              titulo: 'La organizadora',
+              titulo: 'Quien organiza',
               detalle: 'Tú asignas los números de cada persona y MiSan te ayuda a cuadrar.',
               elegida: _asigna == AsignaNumeros.organizadora,
               alTocar: () => setState(() => _asigna = AsignaNumeros.organizadora),
@@ -489,11 +521,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         ),
       ],
-      const SizedBox(height: 12),
-      Semantics(
-        liveRegion: true,
-        child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
-      ),
+      if (!_porNumeros) ...<Widget>[
+        const SizedBox(height: 12),
+        Semantics(
+          liveRegion: true,
+          child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
+        ),
+      ],
     ];
   }
 
@@ -708,7 +742,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             OpcionSeleccion(
               icono: IconoMiSan.cuenta,
               titulo: 'Cuando se reúna el dinero',
-              detalle: 'Todos le pagan a la organizadora; después de la rifa ella le entrega al que salió.',
+              detalle: 'Todos le pagan a quien organiza, que después de la rifa le entrega al que salió.',
               elegida: _cuando == CuandoRifa.alReunir,
               alTocar: () => setState(() => _cuando = CuandoRifa.alReunir),
             ),
@@ -754,7 +788,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           hijos: <Widget>[
             OpcionSeleccion(
               icono: IconoMiSan.persona,
-              titulo: 'A la organizadora',
+              titulo: 'A quien organiza',
               detalle: 'Todos te pagan a ti y tú le pagas a quien cobra.',
               elegida: true,
               alTocar: () {},
@@ -763,7 +797,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Con la rifa al reunir el dinero, todos le pagan a la organizadora',
+          'Con la rifa al reunir el dinero, todos le pagan a quien organiza',
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ] else
@@ -780,7 +814,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
           OpcionSeleccion(
             icono: IconoMiSan.persona,
-            titulo: 'A la organizadora',
+            titulo: 'A quien organiza',
             detalle: 'Todos te pagan a ti y tú le pagas a quien cobra.',
             elegida: _pagoVia == PagoVia.organizadora,
             alTocar: () => setState(() => _pagoVia = PagoVia.organizadora),

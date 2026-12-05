@@ -23,7 +23,7 @@ const List<_Apartado> _terminos = <_Apartado>[
         'transfiere de su banco al banco de quien recibe.',
   ),
   _Apartado(
-    'Responsabilidades del organizador y de los participantes',
+    'Responsabilidades de quien organiza y de los participantes',
     'Quien organiza el san define las reglas (cuota, fechas, orden y días de gracia) y confirma '
         'los pagos que le llegan. Quienes participan pagan a tiempo y avisan si algo cambia. '
         'Lo que se acuerda en el san lo cumplen ellos.',

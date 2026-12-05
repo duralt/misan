@@ -466,7 +466,7 @@ class PantallaRegistroTerminos extends StatefulWidget {
 class _EstadoRegistroTerminos extends State<PantallaRegistroTerminos> {
   static const List<String> _puntos = <String>[
     'MiSan no recibe, guarda ni mueve dinero. Los pagos son transferencias entre ustedes.',
-    'Lo que se acuerda en el san lo cumplen el organizador y los participantes.',
+    'Lo que se acuerda en el san lo cumplen quien organiza y los participantes.',
     'MiSan no garantiza que alguien pague: muestra quién pagó y quién no.',
     'Un pago confirmado queda en la libreta y no se borra.',
     'Tus datos se usan solo para el san. Puedes pedir verlos, corregirlos o borrarlos.',

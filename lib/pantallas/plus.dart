@@ -15,7 +15,7 @@ class PantallaPlus extends StatelessWidget {
     'Avisos por notificación y correo',
     'Mandar tú mismo por WhatsApp',
     'Plantillas y preparar el próximo san',
-    'Asignar números y repartir fechas',
+    'Armar los números y las fechas',
   ];
   static const List<String> _conPlus = <String>[
     'MiSan manda solo por WhatsApp y SMS',

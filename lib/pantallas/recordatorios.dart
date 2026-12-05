@@ -64,7 +64,7 @@ class PantallaRecordatorios extends StatelessWidget {
     'Avisar el día del pago',
     'Avisar al grupo cuando alguien paga',
     'Avisar a quien le toca recibir',
-    'Mensaje al atrasado al día siguiente',
+    'Mensaje a quien se atrasó, al día siguiente',
   ];
 
   @override

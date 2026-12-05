@@ -41,7 +41,7 @@ class _HojaReglas extends StatelessWidget {
       'En cada fecha, el turno que toca recibe ${rd(san.entrega)}.',
       san.seRifa
           ? 'El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.'
-          : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si la administradora lo aprueba.',
+          : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.',
       'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
       'Sin ganancia: nadie cobra comisión.',
       _gracia(san),
@@ -101,7 +101,7 @@ class _HojaReglas extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Se rifa cuando se reúne el dinero (todos le pagan a la organizadora y ella le entrega al que salió) '
+                'Se rifa cuando se reúne el dinero (todos le pagan a quien organiza, que le entrega al que salió) '
                 'o unos días antes de cada fecha (cada quien le paga directo al que salió).',
                 style: t.textTheme.bodyLarge,
               ),

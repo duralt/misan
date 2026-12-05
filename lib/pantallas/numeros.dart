@@ -203,7 +203,7 @@ class _FilaFecha extends StatelessWidget {
       if (partes > 1) 'cobra en $partes fechas',
       if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
           x.miembro != san.organizadora)
-        'cobra por la organizadora',
+        'cobra a través de quien organiza',
     ];
     final String nota = notas.join(' · ');
     return Container(
@@ -325,7 +325,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           hijos: <Widget>[
             MergeSemantics(
               child: Fila(
-                titulo: 'Ver como si pagaran a la organizadora',
+                titulo: 'Ver como si pagaran a quien organiza',
                 subtitulo: 'Vista previa: todos pagan a ${conPunto(san.organizadora.corto)}',
                 fin: Switch(
                   value: _comoOrganizadora,
@@ -359,16 +359,16 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     );
   }
 
-  /// «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
+  /// «RD$54,000 pasan por ti para Junior M., que cobra a través de quien organiza.»
   String _lineaPasan(San san, int pasan, List<Miembro> quienes) {
     final String por = san.organizadora == Gente.yokasta ? 'ti' : san.organizadora.corto;
     final String para = quienes.isEmpty
-        ? 'quien cobra por ella'
+        ? 'quien cobra por esa persona'
         : (quienes.length == 1
             ? quienes.first.corto
             : '${quienes.first.corto} y ${quienes.length - 1} más');
     final String cobra = quienes.length > 1 ? 'que cobran' : 'que cobra';
-    return '${rd(pasan)} pasan por $por para $para, $cobra a través de la organizadora.';
+    return '${rd(pasan)} pasan por $por para $para, $cobra a través de quien organiza.';
   }
 
   /// «Lo tuyo»: lo que recibe, lo que pasa y lo que paga quien usa la app en esta fecha.
@@ -426,7 +426,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Text(
-              '${para.corto} cobra por la organizadora: sus pagos pasan por ${conPunto(san.organizadora.corto)}',
+              '${para.corto} cobra a través de quien organiza: sus pagos pasan por ${conPunto(san.organizadora.corto)}',
               style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -473,7 +473,7 @@ class _PestanaMiembros extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              'Los números los asignó la organizadora.',
+              'Los números los asignó quien organiza.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -497,7 +497,7 @@ class _PestanaMiembros extends StatelessWidget {
                 pie: san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
                         gente[i].miembro != san.organizadora
                     ? Text(
-                        'cobra por la organizadora',
+                        'cobra a través de quien organiza',
                         style: t.textTheme.labelMedium!
                             .copyWith(color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
                       )
@@ -510,7 +510,7 @@ class _PestanaMiembros extends StatelessWidget {
           hijos: <Widget>[
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuenta),
-              titulo: 'Eres la organizadora: cobras directo',
+              titulo: 'Organizas tú: cobras directo',
               subtitulo: 'Cada persona te transfiere su parte a tu cuenta.',
             ),
           ],

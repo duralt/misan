@@ -137,7 +137,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
       nombre: '${san.nombre} · 2.ª ronda',
       gente: gente,
     );
-    Navigator.of(context).pushNamed('/asignar', arguments: nuevo);
+    Navigator.of(context).pushNamed('/armar', arguments: nuevo);
   }
 
   String _estadoDe(Participacion p) {

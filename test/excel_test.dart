@@ -83,6 +83,8 @@ void main() {
     expect(leerFecha('27/13/2027'), isNull);
     expect(leerFecha('pronto'), isNull);
     expect(leerFecha(''), isNull);
+    expect(leerFecha('17 dic 2026'), DateTime(2026, 12, 17));
+    expect(leerFecha('1/2/27'), DateTime(2027, 2, 1));
   });
 
   group('el ejemplo', () {
@@ -92,33 +94,61 @@ void main() {
           for (final FilaImportada x in f) problemaDeFila(x, valor, hayFechas: true),
         ];
 
-    test('marca exactamente 2 problemas: el teléfono de Anderson y el total de Luis', () {
-      expect(filas.length, 7);
-      expect(valorDeFilas(filas), isNull);
-      final List<String?> p = problemas(filas, 1000);
-      expect(p.where((String? x) => x != null).length, 2);
-      expect(p[4], 'Revisa este teléfono');
-      expect(p[6], 'El total no cuadra: 4 números son RD\$4,000');
+    test('lee 26 personas sin la fila de Totales y «Montos» es lo que cobra cada quien', () {
+      final TablaLeida tabla = leerTabla(ejemploExcel);
+      expect(tabla.conTitulos, isTrue);
+      expect(tabla.totalEsCobro, isTrue);
+      expect(filas.length, 26);
+      expect(filas.any((FilaImportada f) => f.nombre == 'Totales'), isFalse);
+      expect(filas.first.nombre, 'Yadira Moreno');
+      expect(filas.first.numeros, 5);
+      expect(filas.first.total, 50000);
+      expect(filas.every((FilaImportada f) => f.telefono.isEmpty), isTrue);
     });
 
-    test('corregido son 30 números, 3 fechas de 10 y RD\$1,000 el número', () {
-      final List<FilaImportada> bien = <FilaImportada>[...filas]
-        ..[4] = filas[4].copiar(telefono: '809-555-0145')
-        ..[6] = filas[6].copiar(sinTotal: true);
-      expect(problemas(bien, 1000).every((String? x) => x == null), isTrue);
-      expect(valorDeFilas(bien), 1000);
-      expect(problemasDeFechas(bien), isEmpty);
-      final San san = sanDeImportacion(bien, 1000);
-      expect(san.totalNumeros, 30);
+    test('repara las 2 fechas al revés y el valor sale RD\$1,000 por fecha', () {
+      final ({List<FilaImportada> filas, int corregidas}) r = repararFilas(filas);
+      expect(r.corregidas, 2);
+      final List<DateTime> fechas = <DateTime>{
+        for (final FilaImportada f in r.filas) f.fecha!,
+      }.toList();
+      expect(fechas.length, 10);
+      expect(fechas, containsAll(<DateTime>[DateTime(2027, 1, 12), DateTime(2027, 2, 12)]));
+      expect(valorDeFilas(r.filas, totalEsCobro: true, fechas: 10), 1000);
+      expect(problemasDeFechas(r.filas), isEmpty);
+      expect(
+        <String?>[
+          for (final FilaImportada f in r.filas)
+            problemaDeFila(f, 1000, hayFechas: true, multiploTotal: 10),
+        ].every((String? x) => x == null),
+        isTrue,
+      );
+      final San san = sanDeImportacion(r.filas, 1000);
+      expect(san.totalNumeros, 100);
       expect(san.numerosPorFecha, 10);
-      expect(san.errorDeNumeros, isNull);
-      expect(san.nFechas, 3);
-      expect(san.fechasCobro.length, 3);
-      expect(san.cobros.length, 3);
+      expect(san.nFechas, 10);
+      expect(san.participaciones.length, 26);
       for (final List<Cobro> f in san.cobros) {
         expect(f.fold(0, (int a, Cobro c) => a + c.numeros), 10);
       }
-      expect(san.fechasCobro.first, DateTime(2027, 1, 27));
+    });
+
+    test('con el ejemplo, /armar abre con 100 de 100 y 10 fechas completas', () {
+      final ({List<FilaImportada> filas, int corregidas}) r = repararFilas(filas);
+      final Armado a = armadoInicial(sanDeImportacion(r.filas, 1000));
+      expect(a.cupo, 100);
+      expect(a.cuadra, isTrue);
+      expect(a.fechasCompletas, 10);
+      expect(a.personasSinFecha, 0);
+      expect(a.sinTelefono, 26);
+      expect(a.razonPendiente, 'Faltan 26 teléfonos.');
+    });
+
+    test('un teléfono mal escrito es un problema; uno vacío no', () {
+      const FilaImportada mal = FilaImportada(nombre: 'A', telefono: '12', numeros: 2);
+      expect(problemaDeFila(mal, 1000, hayFechas: false), 'Revisa este teléfono');
+      const FilaImportada vacio = FilaImportada(nombre: 'A', numeros: 2);
+      expect(problemaDeFila(vacio, 1000, hayFechas: false), isNull);
     });
 
     test('una fecha que no suma lo mismo se avisa', () {
@@ -132,7 +162,7 @@ void main() {
       expect(problemasDeFechas(f), <String>['27 feb 2027 suma 9 números; las demás 10']);
     });
 
-    test('problemas de fecha, de cantidad y sin fechas', () {
+    test('problemas de fecha, de cantidad y sin fechas (sin fecha entra y queda «Sin fecha»)', () {
       const FilaImportada sinNumeros = FilaImportada(nombre: 'A', telefono: '809-555-0141');
       expect(problemaDeFila(sinNumeros, 1000, hayFechas: false), 'Falta la cantidad de números');
       const FilaImportada fechaMala =
@@ -141,7 +171,7 @@ void main() {
       expect(problemaDeFila(fechaMala, 1000, hayFechas: false), 'No entendí esta fecha');
       const FilaImportada sinFecha = FilaImportada(nombre: 'A', numeros: 2);
       expect(problemaDeFila(sinFecha, 1000, hayFechas: false), isNull);
-      expect(problemaDeFila(sinFecha, 1000, hayFechas: true), 'No entendí esta fecha');
+      expect(problemaDeFila(sinFecha, 1000, hayFechas: true), isNull);
     });
 
     test('sin fechas, el san sale en formación con la gente puesta', () {
@@ -272,6 +302,43 @@ void main() {
       for (final San s in <San>[oficina, contabilidad, barrio]) {
         expect(e.enVentanaDeRenovacion(s), isFalse, reason: s.nombre);
       }
+    });
+  });
+
+  group('modelo descargable', () {
+    test('lleva BOM, los títulos y tres filas con teléfonos 809-555-01xx y «17 dic 2026»', () {
+      final String csv = modeloCsv();
+      expect(csv.startsWith('﻿'), isTrue);
+      final List<String> lineas =
+          csv.substring(1).split('\r\n').where((String l) => l.isNotEmpty).toList();
+      expect(lineas.first, 'Nombre,Teléfono,Números,Fecha de cobro');
+      expect(lineas.length, 4);
+      expect(lineas[1].contains('17 dic 2026'), isTrue);
+      for (final String l in lineas.skip(1)) {
+        expect(RegExp(r',\d{3}-555-01\d\d,').hasMatch(l), isTrue, reason: l);
+      }
+    });
+
+    test('se vuelve a leer sin problemas', () {
+      final TablaLeida t = leerTabla(modeloCsv());
+      expect(t.filas.length, 3);
+      expect(t.filas.every((FilaImportada f) => f.telefonoOk != null), isTrue);
+      expect(t.filas.first.fecha, DateTime(2026, 12, 17));
+    });
+  });
+
+  group('repararFechas', () {
+    test('si ya vienen en orden no toca nada', () {
+      final FechasReparadas r = repararFechas(<String>['17/12/2026', '24/12/2026', '12/01/2027']);
+      expect(r.corregidas, 0);
+      expect(r.fechas.last, DateTime(2027, 1, 12));
+    });
+
+    test('corrige las que Excel guardó con el día y el mes al revés', () {
+      final FechasReparadas r =
+          repararFechas(<String>['17/12/2026', '24/12/2026', '1/12/2027', '28/1/2027']);
+      expect(r.corregidas, 1);
+      expect(r.porTexto['1/12/2027'], DateTime(2027, 1, 12));
     });
   });
 }

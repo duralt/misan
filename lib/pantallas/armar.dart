@@ -1,0 +1,1049 @@
+import 'dart:ui' show FontFeature;
+
+import 'package:flutter/material.dart';
+
+import '../datos.dart';
+import '../excel.dart' show miembroImportado, normalizarTelefono;
+import '../tema.dart';
+import '../widgets/avatar.dart';
+import '../widgets/barra.dart';
+import '../widgets/boton_volver.dart';
+import '../widgets/grupo.dart';
+import '../widgets/iconos.dart';
+import 'invitar.dart' show contactosMuestra;
+import 'numeros.dart';
+
+String _numerosTexto(int n) => n == 1 ? '1 número' : '$n números';
+
+/// «Armar el san»: en una sola pantalla la organizadora decide quién lleva cuántos números y en qué
+/// fecha cobra. Cada fecha tiene que sumar sus números; MiSan dice qué falta y puede acomodar a
+/// quienes todavía no tienen fecha.
+class PantallaArmar extends StatefulWidget {
+  const PantallaArmar({super.key, required this.san});
+
+  /// El san en formación: de él salen las fechas y la gente que ya trae.
+  final San san;
+
+  @override
+  State<PantallaArmar> createState() => _EstadoPantallaArmar();
+}
+
+class _EstadoPantallaArmar extends State<PantallaArmar> {
+  /// Lo armado vive en el estado de la app: si sales y vuelves, sigue igual.
+  late Armado _a = estado.armadoDe(widget.san.id) ?? armadoInicial(widget.san);
+
+  /// Las fechas completas que se abrieron para ver sus filas.
+  final Set<int> _abiertas = <int>{};
+
+  void _poner(Armado nuevo) {
+    setState(() => _a = nuevo);
+    estado.guardarArmado(widget.san.id, nuevo);
+  }
+
+  String _fechaLarga(DateTime d) => '${fechaCorta(d)} ${d.year}';
+
+  // ---------- Acciones ----------
+
+  void _acomodar() {
+    final Armado antes = _a;
+    final int personasAntes = antes.personasSinFecha;
+    final ResultadoAcomodo r = antes.acomodar();
+    final int colocadas = personasAntes - r.armado.personasSinFecha;
+    _poner(r.armado);
+    final List<String> frases = <String>[
+      if (colocadas > 0) 'Acomodé a $colocadas.',
+      if (r.sinLugar.length == 1)
+        'A ${r.sinLugar.first.miembro.corto} no le caben sus '
+            '${_numerosTexto(r.armado.numerosDe(r.sinLugar.first.id))} juntos: '
+            'pártela en dos fechas.'
+      else if (r.sinLugar.length > 1)
+        'A ${r.sinLugar.map((PersonaArmada p) => p.miembro.corto).join(', ')} no les caben '
+            'sus números juntos: pártelas en dos fechas.',
+    ];
+    final String texto = frases.isEmpty ? 'No había a quién acomodar.' : frases.join(' ');
+    final String? sinCambios = colocadas == 0 ? null : 'Deshacer';
+    avisar(context, texto, accion: sinCambios, alTocar: () => _poner(antes));
+  }
+
+  Future<void> _cambiarFecha(int i) async {
+    final DateTime? nueva = await showDatePicker(
+      context: context,
+      initialDate: _a.fechas[i],
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2040),
+      helpText: 'Cambiar la fecha ${i + 1}',
+    );
+    if (nueva == null || !mounted) return;
+    final String? problema = _a.problemaDeFecha(i, nueva);
+    if (problema != null) {
+      avisar(context, problema);
+      return;
+    }
+    _poner(_a.cambiarFecha(i, nueva));
+  }
+
+  void _abrirAgregar({int? fecha}) {
+    if (_a.sinDueno <= 0) {
+      avisar(context, 'Ya están los ${_a.cupo} números repartidos.');
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => _HojaAgregar(
+        armado: () => _a,
+        fechaInicial: fecha,
+        alAgregar: (Miembro m, int numeros, int? f, PedidoTurno pedido) {
+          _poner(_a.agregar(m, numeros, fecha: f, pedido: pedido).$1);
+        },
+      ),
+    );
+  }
+
+  void _abrirPersona(Puesto puesto) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => _HojaPersona(
+        armado: () => _a,
+        personaId: puesto.personaId,
+        fecha: puesto.fecha,
+        alCambiar: _poner,
+        alQuitar: (Armado antes, String nombre) {
+          Navigator.of(hoja).pop();
+          _poner(antes.quitar(puesto.personaId));
+          avisar(context, '$nombre ya no está', accion: 'Deshacer', alTocar: () => _poner(antes));
+        },
+      ),
+    );
+  }
+
+  void _listo() {
+    final San armado = sanArmado(widget.san, _a);
+    final NavigatorState nav = Navigator.of(context);
+    final int dentro = armado.participaciones.length;
+    nav.pushReplacement(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/san/${armado.id}'),
+        builder: (BuildContext _) => PantallaSanNumeros(san: armado),
+      ),
+    );
+    avisar(
+      context,
+      'Listo: armaste las ${_a.fechas.length} fechas.',
+      accion: 'Invitar',
+      alTocar: () => nav.pushNamed(
+        '/invitar',
+        arguments: sanNuevoDeSan(armado, armado.totalNumeros, dentro),
+      ),
+    );
+  }
+
+  // ---------- Piezas ----------
+
+  Widget _resumen(ThemeData t) {
+    final Armado a = _a;
+    final bool cuadra = a.cuadra;
+    final TextStyle grande = t.textTheme.headlineSmall!.copyWith(fontWeight: FontWeight.w600);
+    final TextStyle cifra = grande.copyWith(
+      fontFamily: familiaLetra,
+      fontSize: 40,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    );
+    final int sin = a.personasSinFecha;
+    final int tel = a.sinTelefono;
+    final String segunda = (cuadra
+            ? 'Las ${a.fechas.length} fechas reparten ${rd(a.repartePorFecha)} cada una'
+            : '${a.fechasCompletas} de ${a.fechas.length} fechas completas'
+                '${sin > 0 ? ' · $sin ${sin == 1 ? 'persona sin fecha' : 'personas sin fecha'}' : ''}') +
+        (tel > 0 ? ' · ${tel == 1 ? 'falta 1 teléfono' : 'faltan $tel teléfonos'}' : '');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: <Widget>[
+                Text.rich(
+                  TextSpan(
+                    style: grande,
+                    children: <InlineSpan>[
+                      TextSpan(text: cuadra ? 'Cuadra: ' : 'Quedan '),
+                      TextSpan(text: cuadra ? '${a.cupo}' : '${a.sinDueno}', style: cifra),
+                      TextSpan(text: ' de ${a.cupo}'),
+                    ],
+                  ),
+                ),
+                if (!cuadra)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('números sin dueño', style: t.textTheme.bodyLarge),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              segunda,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              FilledButton.tonal(
+                onPressed: () => _abrirAgregar(),
+                child: const Text('Agregar persona'),
+              ),
+              if (sin > 0)
+                OutlinedButton(
+                  onPressed: _acomodar,
+                  child: Text(sin == 1 ? 'Acomodar a 1' : 'Acomodar a los $sin'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sinFecha(ThemeData t) {
+    final List<Puesto> sin = _a.sinFecha;
+    if (sin.isEmpty) return const SizedBox.shrink();
+    return Grupo(
+      titulo: 'Sin fecha (${sin.length})',
+      sangria: 60,
+      hijos: <Widget>[
+        for (final Puesto p in sin)
+          _filaPuesto(
+            t,
+            p,
+            subtitulo: '${_numerosTexto(p.numeros)} · cobra ${rd(p.numeros * _a.cobroPorNumero)}',
+            fin: _marcaPedido(t, _a.persona(p.personaId).pedido),
+          ),
+      ],
+    );
+  }
+
+  Widget? _marcaPedido(ThemeData t, PedidoTurno pedido) {
+    if (pedido == PedidoTurno.cualquiera) return null;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 96),
+      child: Text(
+        pedido == PedidoTurno.primeros ? 'Pidió de los primeros' : 'Pidió de los últimos',
+        textAlign: TextAlign.end,
+        style: t.textTheme.labelMedium!
+            .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _filaPuesto(ThemeData t, Puesto p, {required String subtitulo, Widget? fin}) {
+    final PersonaArmada persona = _a.persona(p.personaId);
+    return Fila(
+      inicio: AvatarPersona(persona.miembro),
+      titulo: persona.nombre,
+      marca: persona.miembro == Gente.yokasta ? 'Tú' : null,
+      subtitulo: subtitulo,
+      fin: fin,
+      pie: persona.telefono.trim().isEmpty
+          ? Text(
+              'Falta el teléfono',
+              style: t.textTheme.labelMedium!
+                  .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
+            )
+          : null,
+      alTocar: () => _abrirPersona(p),
+    );
+  }
+
+  Widget _tira(int i) {
+    final ColoresMiSan col = context.col;
+    final int tomadas = _a.ocupadosEn(i);
+    final int total = _a.porFecha;
+    return SeparadorGrupo(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Semantics(
+          container: true,
+          label: '$tomadas de $total números tomados',
+          excludeSemantics: true,
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: <Widget>[
+              for (int c = 0; c < total; c++)
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: c < tomadas ? col.secundarioClaro : null,
+                    border: Border.all(
+                      color: c < tomadas ? col.secundarioClaro : col.primario,
+                      width: 1.5,
+                    ),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cabeza(ThemeData t, int i) {
+    final ColoresMiSan col = context.col;
+    final int faltan = _a.faltanEn(i);
+    final bool completa = faltan == 0;
+    return SeparadorGrupo(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 24,
+              child: Text('${i + 1}', style: t.textTheme.titleMedium),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              tooltip: 'Cambiar la fecha ${i + 1}',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _cambiarFecha(i),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: completa
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        IconoMS(IconoMiSan.verificado, tam: 18, color: col.secundario),
+                        const SizedBox(width: 4),
+                        Text('Completa', style: t.textTheme.labelLarge),
+                      ],
+                    )
+                  : Text(
+                      'Faltan $faltan',
+                      style: t.textTheme.labelLarge!.copyWith(color: col.primario),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ayuda(ThemeData t, int i) {
+    final int faltan = _a.faltanEn(i);
+    final int tope = _a.tope < faltan ? _a.tope : faltan;
+    final List<List<(int, int)>> formas = sugerenciasCupo(faltan, tope);
+    return SeparadorGrupo(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Text(
+          'Caben $faltan: ${formas.map(textoSugerencia).join(' · ')}',
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+
+  Widget _bloqueFecha(ThemeData t, int i) {
+    final Armado a = _a;
+    final List<Puesto> gente = a.puestosEn(i);
+    final bool completa = a.faltanEn(i) == 0;
+    final bool abierta = _abiertas.contains(i) ||
+        (completa && gente.any((Puesto p) => a.persona(p.personaId).telefono.trim().isEmpty));
+    Widget fila(Puesto p) => _filaPuesto(
+          t,
+          p,
+          subtitulo: _numerosTexto(p.numeros),
+          fin: Text(
+            rd(p.numeros * a.cobroPorNumero),
+            style: t.textTheme.bodyMedium!.copyWith(
+              fontFamily: familiaLetra,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        );
+    final List<Widget> hijos = <Widget>[_cabeza(t, i), _tira(i)];
+    if (completa) {
+      final String linea = gente
+          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} ${p.numeros}')
+          .join(' · ');
+      hijos.add(SeparadorGrupo(
+        child: Semantics(
+          button: true,
+          expanded: abierta,
+          label: '${abierta ? 'Cerrar' : 'Abrir'} la lista de la fecha ${i + 1}: $linea',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => setState(() {
+              if (!_abiertas.add(i)) _abiertas.remove(i);
+            }),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: Text(linea, style: t.textTheme.bodyMedium)),
+                  Icon(
+                    abierta ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ));
+      if (abierta) hijos.addAll(<Widget>[for (final Puesto p in gente) fila(p)]);
+    } else {
+      if (gente.isEmpty) {
+        hijos.add(SeparadorGrupo(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text('Nadie cobra todavía en esta fecha.', style: t.textTheme.bodyMedium),
+          ),
+        ));
+      } else {
+        hijos.addAll(<Widget>[for (final Puesto p in gente) fila(p)]);
+      }
+      hijos.add(Fila(
+        inicio: Icon(Icons.add_rounded, color: t.colorScheme.primary),
+        titulo: 'Agregar aquí',
+        alTocar: () => _abrirAgregar(fecha: i),
+      ));
+      hijos.add(_ayuda(t, i));
+    }
+    return Grupo(
+      margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      sangria: 60,
+      hijos: hijos,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final San s = widget.san;
+    final String? razon = _a.razonPendiente;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Armar el san'),
+        leading: BotonVolver('/inicio'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              '${s.nombre} · ${rd(_a.cuota)} por número · ${_a.fechas.length} fechas de ${rd(_a.repartePorFecha)}',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          _resumen(t),
+          _sinFecha(t),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: Semantics(
+              header: true,
+              child: Text('Fechas', style: t.textTheme.titleMedium),
+            ),
+          ),
+          for (int i = 0; i < _a.fechas.length; i++) _bloqueFecha(t, i),
+        ],
+      ),
+      bottomNavigationBar: BarraInferior(
+        hijos: <Widget>[
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (razon != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      razon,
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: razon == null ? _listo : null,
+                  child: const Text('Listo'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Un − y un + con nombre propio para el lector de pantalla.
+class _Pasos extends StatelessWidget {
+  const _Pasos({
+    required this.valor,
+    required this.minimo,
+    required this.maximo,
+    required this.alCambiar,
+    this.quitar = 'Quitar un número',
+    this.agregar = 'Agregar un número',
+  });
+
+  final int valor;
+  final int minimo;
+  final int maximo;
+  final ValueChanged<int> alCambiar;
+  final String quitar;
+  final String agregar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        IconButton(
+          icon: const Icon(Icons.remove_rounded),
+          tooltip: quitar,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: valor > minimo ? () => alCambiar(valor - 1) : null,
+        ),
+        SizedBox(
+          width: 28,
+          child: Text(
+            '$valor',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.add_rounded),
+          tooltip: agregar,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: valor < maximo ? () => alCambiar(valor + 1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// «1 · jue 17 dic · caben 5».
+String _opcionFecha(Armado a, int f, int caben) =>
+    '${f + 1} · ${fechaCorta(a.fechas[f])} · caben $caben';
+
+/// «Todavía no sé» y las fechas con espacio. Con [soloQueQuepan], solo donde caben [numeros] más;
+/// [incluir] (la fecha ya elegida) siempre está.
+List<DropdownMenuItem<int?>> _opcionesFecha(Armado a, int numeros,
+    {int? incluir, bool soloQueQuepan = true}) {
+  return <DropdownMenuItem<int?>>[
+    const DropdownMenuItem<int?>(value: null, child: Text('Todavía no sé')),
+    for (int f = 0; f < a.fechas.length; f++)
+      if (f == incluir ||
+          (a.faltanEn(f) > 0 && (!soloQueQuepan || a.faltanEn(f) >= numeros)))
+        DropdownMenuItem<int?>(
+          value: f,
+          child: Text(_opcionFecha(a, f, a.faltanEn(f)), overflow: TextOverflow.ellipsis),
+        ),
+  ];
+}
+
+// ---------- Hoja «Agregar persona» ----------
+
+class _HojaAgregar extends StatefulWidget {
+  const _HojaAgregar({required this.armado, required this.alAgregar, this.fechaInicial});
+
+  final ValueGetter<Armado> armado;
+  final int? fechaInicial;
+  final void Function(Miembro miembro, int numeros, int? fecha, PedidoTurno pedido) alAgregar;
+
+  @override
+  State<_HojaAgregar> createState() => _EstadoHojaAgregar();
+}
+
+class _EstadoHojaAgregar extends State<_HojaAgregar> {
+  final TextEditingController _nombre = TextEditingController();
+  final TextEditingController _telefono = TextEditingController();
+  final FocusNode _foco = FocusNode();
+  Miembro? _contacto;
+  int _numeros = 1;
+  late int? _fecha = widget.fechaInicial;
+  PedidoTurno _pedido = PedidoTurno.cualquiera;
+
+  Armado get _a => widget.armado();
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _telefono.dispose();
+    _foco.dispose();
+    super.dispose();
+  }
+
+  int get _maximo {
+    final int m = _a.sinDueno < _a.tope ? _a.sinDueno : _a.tope;
+    if (_fecha == null) return m;
+    final int f = _a.faltanEn(_fecha!);
+    return f < m ? f : m;
+  }
+
+  bool get _telefonoMal => _telefono.text.trim().isNotEmpty && normalizarTelefono(_telefono.text) == null;
+
+  bool get _puede => _nombre.text.trim().isNotEmpty && !_telefonoMal && _maximo >= 1 && _numeros >= 1;
+
+  Miembro _miembro() {
+    final String nombre = _nombre.text.trim();
+    final String? tel = normalizarTelefono(_telefono.text);
+    final Miembro? c = _contacto;
+    if (c != null && c.nombre == nombre && (tel ?? '') == c.telefono) return c;
+    return miembroImportado(nombre, tel);
+  }
+
+  void _agregar({required bool otra}) {
+    if (!_puede) return;
+    widget.alAgregar(_miembro(), _numeros, _fecha, _fecha == null ? _pedido : PedidoTurno.cualquiera);
+    if (!otra) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _nombre.clear();
+      _telefono.clear();
+      _contacto = null;
+      _pedido = PedidoTurno.cualquiera;
+      if (_a.sinDueno <= 0) {
+        Navigator.of(context).pop();
+        return;
+      }
+      if (_fecha != null && _a.faltanEn(_fecha!) <= 0) _fecha = null;
+      _numeros = _numeros.clamp(1, _maximo < 1 ? 1 : _maximo);
+    });
+    _foco.requestFocus();
+  }
+
+  void _contactos() {
+    final List<Miembro> ya = <Miembro>[for (final PersonaArmada p in _a.personas) p.miembro];
+    final List<Miembro> faltan = <Miembro>[
+      for (final Miembro m in contactosMuestra)
+        if (!ya.contains(m)) m,
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) {
+        final ThemeData t = Theme.of(hoja);
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: Semantics(
+                  header: true,
+                  child: Text('Mis contactos', style: t.textTheme.titleLarge),
+                ),
+              ),
+              Grupo(
+                borde: true,
+                sangria: 60,
+                hijos: <Widget>[
+                  for (final Miembro m in faltan)
+                    Fila(
+                      inicio: AvatarPersona(m),
+                      titulo: m.nombre,
+                      alTocar: () {
+                        Navigator.of(hoja).pop();
+                        setState(() {
+                          _contacto = m;
+                          _nombre.text = m.nombre;
+                          _telefono.text = m.telefono;
+                        });
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final int maximo = _maximo;
+    if (_numeros > maximo && maximo >= 1) _numeros = maximo;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Semantics(
+              header: true,
+              child: Text('Agregar persona', style: t.textTheme.titleLarge),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _contactos,
+                child: const Text('Mis contactos'),
+              ),
+            ),
+            TextField(
+              controller: _nombre,
+              focusNode: _foco,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: campo('Nombre'),
+              onChanged: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _telefono,
+              keyboardType: TextInputType.phone,
+              decoration: campo('Teléfono', errorText: _telefonoMal ? 'Revisa este teléfono' : null)
+                  .copyWith(
+                helperText:
+                    'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                helperMaxLines: 3,
+              ),
+              onChanged: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
+                _Pasos(
+                  valor: _numeros,
+                  minimo: 1,
+                  maximo: maximo < 1 ? 1 : maximo,
+                  alCambiar: (int v) => setState(() => _numeros = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<int?>(
+              key: ValueKey<String>('cuando-$_fecha-$_numeros'),
+              initialValue: _fecha,
+              isExpanded: true,
+              decoration: campo('¿Cuándo cobra?'),
+              items: _opcionesFecha(_a, _numeros, incluir: _fecha, soloQueQuepan: false),
+              onChanged: (int? f) => setState(() {
+                _fecha = f;
+                if (f != null && _numeros > _a.faltanEn(f)) _numeros = _a.faltanEn(f);
+              }),
+            ),
+            if (_fecha == null) ...<Widget>[
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text('¿Pidió turno?', style: t.textTheme.titleSmall),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final (PedidoTurno, String) o in const <(PedidoTurno, String)>[
+                    (PedidoTurno.cualquiera, 'No'),
+                    (PedidoTurno.primeros, 'De los primeros'),
+                    (PedidoTurno.ultimos, 'De los últimos'),
+                  ])
+                    FilterChip(
+                      label: Text(o.$2),
+                      selected: _pedido == o.$1,
+                      showCheckmark: false,
+                      onSelected: (bool _) => setState(() => _pedido = o.$1),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _puede ? () => _agregar(otra: false) : null,
+              child: const Text('Agregar'),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _puede ? () => _agregar(otra: true) : null,
+              child: const Text('Agregar y poner otra'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- Hoja de la persona ----------
+
+class _HojaPersona extends StatefulWidget {
+  const _HojaPersona({
+    required this.armado,
+    required this.personaId,
+    required this.fecha,
+    required this.alCambiar,
+    required this.alQuitar,
+  });
+
+  final ValueGetter<Armado> armado;
+  final String personaId;
+
+  /// La fecha del puesto que se tocó (nula: sin fecha).
+  final int? fecha;
+  final ValueChanged<Armado> alCambiar;
+  final void Function(Armado antes, String nombre) alQuitar;
+
+  @override
+  State<_HojaPersona> createState() => _EstadoHojaPersona();
+}
+
+class _EstadoHojaPersona extends State<_HojaPersona> {
+  late final TextEditingController _telefono =
+      TextEditingController(text: widget.armado().persona(widget.personaId).telefono);
+  late int? _fecha = widget.fecha;
+  bool _partiendo = false;
+  int _paso = 1;
+  int? _aFecha;
+
+  Armado get _a => widget.armado();
+
+  @override
+  void dispose() {
+    _telefono.dispose();
+    super.dispose();
+  }
+
+  int get _indice => _a.puestos
+      .indexWhere((Puesto p) => p.personaId == widget.personaId && p.fecha == _fecha);
+
+  void _cambiar(Armado nuevo) {
+    widget.alCambiar(nuevo);
+    setState(() {});
+  }
+
+  String _resumen(Armado a) {
+    final List<Puesto> suyos = <Puesto>[
+      for (final Puesto p in a.puestos)
+        if (p.personaId == widget.personaId) p,
+    ]..sort((Puesto x, Puesto y) => (x.fecha ?? 999).compareTo(y.fecha ?? 999));
+    final int total = a.numerosDe(widget.personaId);
+    if (suyos.length == 1) {
+      final Puesto p = suyos.first;
+      return p.fecha == null
+          ? '${_numerosTexto(total)} · sin fecha todavía'
+          : '${_numerosTexto(total)} · cobra ${rd(total * a.cobroPorNumero)} el ${fechaCorta(a.fechas[p.fecha!])}';
+    }
+    final List<String> partes = <String>[
+      for (final Puesto p in suyos)
+        p.fecha == null ? '${p.numeros} sin fecha' : '${p.numeros} el ${diaMes(a.fechas[p.fecha!])}',
+    ];
+    return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan col = context.col;
+    final Armado a = _a;
+    final int i = _indice;
+    if (i < 0) return const SizedBox.shrink();
+    final Puesto p = a.puestos[i];
+    final PersonaArmada persona = a.persona(widget.personaId);
+    final int otros = a.numerosDe(widget.personaId) - p.numeros;
+    int maximo = a.tope - otros;
+    if (p.numeros + a.sinDueno < maximo) maximo = p.numeros + a.sinDueno;
+    if (p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) {
+      maximo = p.numeros + a.faltanEn(p.fecha!);
+    }
+    if (maximo < p.numeros) maximo = p.numeros;
+    final bool unSoloPuesto = a.puestos.where((Puesto q) => q.personaId == widget.personaId).length == 1;
+    final bool telMal = _telefono.text.trim().isNotEmpty && normalizarTelefono(_telefono.text) == null;
+    final List<int> destinos = <int>[
+      for (int f = 0; f < a.fechas.length; f++)
+        if (f != p.fecha && a.faltanEn(f) >= _paso) f,
+    ];
+    if (_partiendo && _aFecha != null && !destinos.contains(_aFecha)) _aFecha = null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Semantics(header: true, child: Text(persona.nombre, style: t.textTheme.titleLarge)),
+            const SizedBox(height: 4),
+            Text(
+              _resumen(a),
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
+                _Pasos(
+                  valor: p.numeros,
+                  minimo: 1,
+                  maximo: maximo,
+                  alCambiar: (int v) {
+                    _cambiar(a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<int?>(
+              key: ValueKey<String>('cuando-${p.fecha}-${p.numeros}'),
+              initialValue: p.fecha,
+              isExpanded: true,
+              decoration: campo('¿Cuándo cobra?'),
+              items: _opcionesFecha(a, p.numeros, incluir: p.fecha),
+              onChanged: (int? f) {
+                if (f == p.fecha) return;
+                final Armado nuevo = a.cambiarPuesto(i, numeros: p.numeros, fecha: f);
+                setState(() => _fecha = f);
+                widget.alCambiar(nuevo);
+              },
+            ),
+            if (p.fecha == null) ...<Widget>[
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text('¿Pidió turno?', style: t.textTheme.titleSmall),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final (PedidoTurno, String) o in const <(PedidoTurno, String)>[
+                    (PedidoTurno.cualquiera, 'No'),
+                    (PedidoTurno.primeros, 'De los primeros'),
+                    (PedidoTurno.ultimos, 'De los últimos'),
+                  ])
+                    FilterChip(
+                      label: Text(o.$2),
+                      selected: persona.pedido == o.$1,
+                      showCheckmark: false,
+                      onSelected: (bool _) => _cambiar(a.conPersona(persona.copiar(pedido: o.$1))),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _telefono,
+              keyboardType: TextInputType.phone,
+              decoration: campo('Teléfono', errorText: telMal ? 'Revisa este teléfono' : null).copyWith(
+                helperText:
+                    'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                helperMaxLines: 3,
+              ),
+              onChanged: (String v) {
+                final String? ok = normalizarTelefono(v);
+                if (v.trim().isEmpty) {
+                  _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ''))));
+                } else if (ok != null) {
+                  _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ok))));
+                } else {
+                  setState(() {});
+                }
+              },
+            ),
+            if (p.numeros >= 2 && unSoloPuesto) ...<Widget>[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() {
+                    _partiendo = !_partiendo;
+                    _paso = 1;
+                    _aFecha = null;
+                  }),
+                  child: const Text('Partir en dos fechas'),
+                ),
+              ),
+            ],
+            if (_partiendo && p.numeros >= 2) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text('¿Cuántos pasan a la otra fecha?', style: t.textTheme.bodyLarge),
+                  ),
+                  _Pasos(
+                    valor: _paso,
+                    minimo: 1,
+                    maximo: p.numeros - 1,
+                    quitar: 'Pasar uno menos',
+                    agregar: 'Pasar uno más',
+                    alCambiar: (int v) => setState(() => _paso = v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              DropdownButtonFormField<int?>(
+                key: ValueKey<String>('a-$_paso-$_aFecha'),
+                initialValue: _aFecha,
+                isExpanded: true,
+                decoration: campo('¿A cuál?'),
+                items: <DropdownMenuItem<int?>>[
+                  for (final int f in destinos)
+                    DropdownMenuItem<int?>(
+                      value: f,
+                      child: Text(_opcionFecha(a, f, a.faltanEn(f)), overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (int? f) => setState(() => _aFecha = f),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _aFecha == null
+                    ? null
+                    : () {
+                        _cambiar(a.partir(i, _paso, _aFecha!));
+                        setState(() => _partiendo = false);
+                      },
+                child: const Text('Partir'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: col.error),
+                onPressed: () => widget.alQuitar(a, persona.miembro.corto),
+                child: const Text('Quitar del san'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

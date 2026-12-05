@@ -8,7 +8,7 @@ import 'almacen/almacen.dart';
 import 'datos.dart';
 import 'navegador/fondo.dart';
 import 'pantallas/apariencia.dart';
-import 'pantallas/asignar.dart';
+import 'pantallas/armar.dart';
 import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
@@ -228,10 +228,11 @@ class MisanApp extends StatelessWidget {
           pantalla = PantallaInvitar(san: args is SanNuevo ? args : null);
         }
         break;
+      case '/armar':
       case '/asignar':
         {
           final Object? args = settings.arguments;
-          pantalla = PantallaAsignar(san: args is San ? args : cooperativa);
+          pantalla = PantallaArmar(san: args is San ? args : cooperativa);
         }
         break;
       case '/proximo':

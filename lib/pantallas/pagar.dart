@@ -129,7 +129,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Ves la cuenta de ${recibe.nombre.split(' ').first} porque te toca pagarle a ella este turno.',
+                  'Ves la cuenta de ${recibe.nombre.split(' ').first} porque te toca pagarle a esa persona este turno.',
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

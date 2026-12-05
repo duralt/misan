@@ -1472,7 +1472,7 @@ final San contabilidad = San(
   primerPago: DateTime(2026, 11, 27),
 );
 
-// ---------- Asignar números (la organizadora cuadra el cupo) ----------
+// ---------- Cuadrar el cupo (sugerencias) ----------
 
 /// Formas de completar lo que queda del cupo: cada una es una lista de grupos
 /// (personas, números cada una), de mayor a menor. Hasta 3, sin repetir.
@@ -1532,32 +1532,585 @@ String resumenFilas(int asignados, int porFecha, int fechas) {
   ].join(' · ');
 }
 
-/// Las 18 personas del «San de la cooperativa» y los números que la organizadora les asignó:
-/// 87 de 100 (quedan 13). Tres llevan 4 y el resto 5.
-const List<Participacion> _gentCooperativa = <Participacion>[
-  Participacion(Gente.yokasta, 5),
-  Participacion(Gente.ana, 5),
-  Participacion(Gente.ramon, 5),
-  Participacion(Gente.massiel, 5),
-  Participacion(Gente.pedro, 5),
-  Participacion(Gente.wanda, 4),
-  Participacion(Gente.junior, 5),
-  Participacion(Gente.yudelka, 5),
-  Participacion(Gente.franklin, 5),
-  Participacion(Gente.rafael, 5),
-  Participacion(Gente.carolina, 5),
-  Participacion(Gente.mildred, 4),
-  Participacion(Gente.nena, 5),
-  Participacion(Gente.kelvin, 5),
-  Participacion(GenteConta.marisol, 5),
-  Participacion(GenteConta.eddy, 4),
-  Participacion(GenteConta.yaneris, 5),
-  Participacion(GenteConta.wilkin, 5),
+// ---------- Armar el san (0.10): números y fechas a mano ----------
+
+/// Qué le pidió una persona a la organizadora: cobrar de las primeras fechas, de las últimas, o nada.
+enum PedidoTurno { cualquiera, primeros, ultimos }
+
+/// Una persona del san que se arma: su contacto y lo que pidió. Puede tener más de un puesto.
+class PersonaArmada {
+  const PersonaArmada(this.id, this.miembro, {this.pedido = PedidoTurno.cualquiera});
+
+  final String id;
+  final Miembro miembro;
+  final PedidoTurno pedido;
+
+  String get nombre => miembro.nombre;
+
+  /// Puede ir vacío.
+  String get telefono => miembro.telefono;
+
+  PersonaArmada copiar({Miembro? miembro, PedidoTurno? pedido}) =>
+      PersonaArmada(id, miembro ?? this.miembro, pedido: pedido ?? this.pedido);
+}
+
+/// Un puesto: una persona cobrando [numeros] en la fecha número [fecha] (posición en
+/// [Armado.fechas], desde 0), o sin fecha todavía si [fecha] es nulo.
+class Puesto {
+  const Puesto(this.personaId, this.numeros, [this.fecha]);
+
+  final String personaId;
+  final int numeros;
+  final int? fecha;
+
+  Puesto copiar({int? numeros, int? fecha, bool sinFecha = false}) =>
+      Puesto(personaId, numeros ?? this.numeros, sinFecha ? null : (fecha ?? this.fecha));
+}
+
+/// Lo que dejó el acomodo: el armado nuevo, a cuántos colocó y a quiénes no les cupo completo.
+class ResultadoAcomodo {
+  const ResultadoAcomodo(this.armado, this.colocados, this.sinLugar);
+
+  final Armado armado;
+  final int colocados;
+
+  /// Quienes se quedaron sin fecha porque sus números no caben juntos en ninguna.
+  final List<PersonaArmada> sinLugar;
+}
+
+DateTime _soloDia(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// «24 dic» de una fecha.
+String diaMes(DateTime d) => fechaCorta(d).substring(4);
+
+/// El san «por números» que la organizadora arma a mano. Inmutable: cada cambio es un [Armado] nuevo,
+/// así «Deshacer» es volver al anterior.
+class Armado {
+  const Armado({
+    required this.fechas,
+    required this.personas,
+    required this.puestos,
+    required this.cupo,
+    required this.porFecha,
+    required this.tope,
+    required this.cuota,
+  });
+
+  final List<DateTime> fechas;
+  final List<PersonaArmada> personas;
+  final List<Puesto> puestos;
+  final int cupo;
+  final int porFecha;
+  final int tope;
+
+  /// El valor del número por fecha.
+  final int cuota;
+
+  PersonaArmada persona(String id) => personas.firstWhere((PersonaArmada p) => p.id == id);
+
+  int numerosDe(String personaId) => puestos
+      .where((Puesto p) => p.personaId == personaId)
+      .fold(0, (int a, Puesto p) => a + p.numeros);
+
+  int ocupadosEn(int fecha) => puestos
+      .where((Puesto p) => p.fecha == fecha)
+      .fold(0, (int a, Puesto p) => a + p.numeros);
+
+  int faltanEn(int fecha) => porFecha - ocupadosEn(fecha);
+
+  /// Los números que todavía no tienen dueño.
+  int get sinDueno => cupo - puestos.fold(0, (int a, Puesto p) => a + p.numeros);
+
+  int get fechasCompletas => <int>[
+        for (int i = 0; i < fechas.length; i++)
+          if (faltanEn(i) == 0) i,
+      ].length;
+
+  bool cabeEn(int fecha, int numeros) => numeros >= 0 && numeros <= faltanEn(fecha);
+
+  List<Puesto> get sinFecha => <Puesto>[
+        for (final Puesto p in puestos)
+          if (p.fecha == null) p,
+      ];
+
+  /// Cuántas personas están sin fecha (una persona cuenta una vez).
+  int get personasSinFecha => sinFecha.map((Puesto p) => p.personaId).toSet().length;
+
+  /// El valor de cobrar un número: cuota × fechas.
+  int get cobroPorNumero => cuota * fechas.length;
+
+  /// Nada sin dueño, nadie sin fecha y todas las fechas completas.
+  bool get cuadra => sinDueno == 0 && sinFecha.isEmpty && fechasCompletas == fechas.length;
+
+  /// Lo que falta para poder seguir, en el orden: números, personas sin fecha, la primera fecha incompleta.
+  String? get razonPendiente {
+    if (sinDueno > 0) {
+      return sinDueno == 1
+          ? 'Falta 1 número por repartir.'
+          : 'Faltan $sinDueno números por repartir.';
+    }
+    final int sin = personasSinFecha;
+    if (sin > 0) return sin == 1 ? 'Hay 1 persona sin fecha.' : 'Hay $sin personas sin fecha.';
+    for (int i = 0; i < fechas.length; i++) {
+      if (faltanEn(i) > 0) return 'La fecha ${i + 1} tiene ${ocupadosEn(i)} de $porFecha.';
+    }
+    final int tel = sinTelefono;
+    if (tel > 0) return tel == 1 ? 'Falta 1 teléfono.' : 'Faltan $tel teléfonos.';
+    return null;
+  }
+
+  /// Cuántas personas no tienen teléfono: se puede armar sin él, pero no terminar.
+  int get sinTelefono => personas.where((PersonaArmada p) => p.telefono.trim().isEmpty).length;
+
+  /// Lo que se cobra en una fecha (todos los números de la fecha × lo que cobra cada uno).
+  int get repartePorFecha => cuota * cupo;
+
+  /// Quién cobra en una fecha, cada persona una sola vez.
+  List<Puesto> puestosEn(int fecha) => <Puesto>[
+        for (final Puesto p in puestos)
+          if (p.fecha == fecha) p,
+      ];
+
+  Armado _con({List<DateTime>? fechas, List<PersonaArmada>? personas, List<Puesto>? puestos}) =>
+      Armado(
+        fechas: fechas ?? this.fechas,
+        personas: personas ?? this.personas,
+        puestos: puestos ?? this.puestos,
+        cupo: cupo,
+        porFecha: porFecha,
+        tope: tope,
+        cuota: cuota,
+      );
+
+  String _idNuevo() {
+    int mayor = 0;
+    for (final PersonaArmada p in personas) {
+      final int? n = int.tryParse(p.id.substring(1));
+      if (n != null && n > mayor) mayor = n;
+    }
+    return 'p${mayor + 1}';
+  }
+
+  /// Agrega a [miembro] con [numeros] en la fecha [fecha] (o sin fecha) y devuelve el armado nuevo.
+  /// [id] queda en la persona nueva.
+  (Armado, String) agregar(Miembro miembro, int numeros,
+      {int? fecha, PedidoTurno pedido = PedidoTurno.cualquiera}) {
+    final String id = _idNuevo();
+    return (
+      _con(
+        personas: <PersonaArmada>[...personas, PersonaArmada(id, miembro, pedido: pedido)],
+        puestos: <Puesto>[...puestos, Puesto(id, numeros, fecha)],
+      ),
+      id,
+    );
+  }
+
+  /// Cambia lo que llevó la persona [id] (miembro editado, pedido).
+  Armado conPersona(PersonaArmada nueva) => _con(
+        personas: <PersonaArmada>[
+          for (final PersonaArmada p in personas) p.id == nueva.id ? nueva : p,
+        ],
+      );
+
+  /// Cambia el puesto [i]: sus números y su fecha. Si la persona ya cobraba en esa fecha, se juntan.
+  Armado cambiarPuesto(int i, {required int numeros, required int? fecha}) {
+    final Puesto viejo = puestos[i];
+    final List<Puesto> otros = <Puesto>[
+      for (int k = 0; k < puestos.length; k++)
+        if (k != i) puestos[k],
+    ];
+    final int pos =
+        otros.indexWhere((Puesto p) => p.personaId == viejo.personaId && p.fecha == fecha);
+    if (pos >= 0) {
+      otros[pos] = otros[pos].copiar(numeros: otros[pos].numeros + numeros);
+      return _con(puestos: otros);
+    }
+    return _con(puestos: <Puesto>[
+      for (int k = 0; k < puestos.length; k++)
+        k == i ? Puesto(viejo.personaId, numeros, fecha) : puestos[k],
+    ]);
+  }
+
+  /// Parte el puesto [i]: [paso] números se van a la fecha [aFecha]; el resto se queda.
+  Armado partir(int i, int paso, int aFecha) {
+    final Puesto p = puestos[i];
+    if (paso <= 0 || paso >= p.numeros) return this;
+    final Armado sin = _con(puestos: <Puesto>[
+      for (int k = 0; k < puestos.length; k++)
+        k == i ? Puesto(p.personaId, p.numeros - paso, p.fecha) : puestos[k],
+    ]);
+    final int pos = sin.puestos
+        .indexWhere((Puesto q) => q.personaId == p.personaId && q.fecha == aFecha);
+    if (pos >= 0) {
+      return sin._con(puestos: <Puesto>[
+        for (int k = 0; k < sin.puestos.length; k++)
+          k == pos ? sin.puestos[k].copiar(numeros: sin.puestos[k].numeros + paso) : sin.puestos[k],
+      ]);
+    }
+    return sin._con(puestos: <Puesto>[...sin.puestos, Puesto(p.personaId, paso, aFecha)]);
+  }
+
+  /// Quita a la persona [id] del san (todos sus puestos).
+  Armado quitar(String id) => _con(
+        personas: <PersonaArmada>[
+          for (final PersonaArmada p in personas)
+            if (p.id != id) p,
+        ],
+        puestos: <Puesto>[
+          for (final Puesto p in puestos)
+            if (p.personaId != id) p,
+        ],
+      );
+
+  /// La fecha [i] pasa a ser [nueva] (ya validada con [problemaDeFecha]).
+  Armado cambiarFecha(int i, DateTime nueva) => _con(fechas: <DateTime>[
+        for (int k = 0; k < fechas.length; k++) k == i ? _soloDia(nueva) : fechas[k],
+      ]);
+
+  /// Una fecha tiene que quedar después de la anterior y antes de la siguiente. Nulo si está bien;
+  /// si no, el aviso.
+  String? problemaDeFecha(int i, DateTime nueva) {
+    final DateTime n = _soloDia(nueva);
+    final DateTime? antes = i > 0 ? _soloDia(fechas[i - 1]) : null;
+    final DateTime? despues = i < fechas.length - 1 ? _soloDia(fechas[i + 1]) : null;
+    final bool mal = (antes != null && !n.isAfter(antes)) || (despues != null && !n.isBefore(despues));
+    if (!mal) return null;
+    if (antes != null && despues != null) {
+      return 'Esa fecha tiene que quedar entre el ${diaMes(antes)} y el ${diaMes(despues)}.';
+    }
+    if (antes != null) return 'Esa fecha tiene que quedar después del ${diaMes(antes)}.';
+    return 'Esa fecha tiene que quedar antes del ${diaMes(despues!)}.';
+  }
+
+  /// Coloca a quienes no tienen fecha, sin mover a nadie ya colocado y sin azar:
+  /// 1. los de «primeros», de más a menos números, en la fecha más temprana donde quepan completos;
+  /// 2. los de «últimos», de más a menos números, en la fecha más tardía donde quepan;
+  /// 3. los demás, de más a menos números (empate: por nombre), donde quepan y quede menos espacio
+  ///    (empate: la más temprana).
+  /// Quien no quepa completo en ninguna se queda sin fecha.
+  ResultadoAcomodo acomodar() {
+    final List<Puesto> actual = List<Puesto>.of(puestos);
+    final List<int> libres = <int>[for (int i = 0; i < fechas.length; i++) faltanEn(i)];
+    final List<int> pendientes = <int>[
+      for (int k = 0; k < actual.length; k++)
+        if (actual[k].fecha == null) k,
+    ];
+    int comparar(int a, int b) {
+      final int c = actual[b].numeros.compareTo(actual[a].numeros);
+      if (c != 0) return c;
+      final int n = persona(actual[a].personaId).nombre.compareTo(persona(actual[b].personaId).nombre);
+      return n != 0 ? n : a.compareTo(b);
+    }
+
+    PedidoTurno pedidoDe(int k) => persona(actual[k].personaId).pedido;
+    final List<int> primeros = pendientes.where((int k) => pedidoDe(k) == PedidoTurno.primeros).toList()
+      ..sort(comparar);
+    final List<int> ultimos = pendientes.where((int k) => pedidoDe(k) == PedidoTurno.ultimos).toList()
+      ..sort(comparar);
+    final List<int> demas = pendientes.where((int k) => pedidoDe(k) == PedidoTurno.cualquiera).toList()
+      ..sort(comparar);
+    final Set<int> colocados = <int>{};
+
+    void poner(int k, int fecha) {
+      actual[k] = actual[k].copiar(fecha: fecha);
+      libres[fecha] -= actual[k].numeros;
+      colocados.add(k);
+    }
+
+    for (final int k in primeros) {
+      for (int f = 0; f < fechas.length; f++) {
+        if (libres[f] >= actual[k].numeros) {
+          poner(k, f);
+          break;
+        }
+      }
+    }
+    for (final int k in ultimos) {
+      for (int f = fechas.length - 1; f >= 0; f--) {
+        if (libres[f] >= actual[k].numeros) {
+          poner(k, f);
+          break;
+        }
+      }
+    }
+    for (final int k in demas) {
+      int mejor = -1;
+      for (int f = 0; f < fechas.length; f++) {
+        if (libres[f] < actual[k].numeros) continue;
+        if (mejor < 0 || libres[f] - actual[k].numeros < libres[mejor] - actual[k].numeros) mejor = f;
+      }
+      if (mejor >= 0) poner(k, mejor);
+    }
+    final List<PersonaArmada> sinLugar = <PersonaArmada>[];
+    for (final int k in pendientes) {
+      if (!colocados.contains(k)) {
+        final PersonaArmada p = persona(actual[k].personaId);
+        if (!sinLugar.contains(p)) sinLugar.add(p);
+      }
+    }
+    return ResultadoAcomodo(_con(puestos: actual), colocados.length, sinLugar);
+  }
+}
+
+/// Las cuentas de un san «por números» a partir de lo que paga cada número, lo que se reparte en
+/// cada fecha y cuántas fechas hay.
+class CuentasPorNumeros {
+  const CuentasPorNumeros._(this.numeros, this.porFecha, this.cadaNumeroCobra, this.error);
+
+  /// El cupo: lo que se reparte ÷ lo que paga cada número.
+  final int numeros;
+
+  /// Números que cobran en cada fecha.
+  final int porFecha;
+
+  /// Lo que cobra cada número: cuota × fechas.
+  final int cadaNumeroCobra;
+
+  /// Por qué no cuadra, o nulo (también nulo si faltan datos: [completa] dice cuál es el caso).
+  final String? error;
+
+  bool get completa => numeros > 0;
+
+  bool get cuadra => error == null && completa;
+}
+
+/// Función pura de la pantalla Nuevo san: [cuota] = lo que paga cada número por fecha;
+/// [reparte] = lo que se reparte en cada fecha; [fechas] = cuántas fechas hay.
+CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas) {
+  if (cuota <= 0 || reparte <= 0 || fechas <= 0) {
+    return const CuentasPorNumeros._(0, 0, 0, null);
+  }
+  if (reparte % cuota != 0) {
+    return CuentasPorNumeros._(
+        0, 0, 0, '${rd(reparte)} no da números enteros de ${rd(cuota)}.');
+  }
+  final int numeros = reparte ~/ cuota;
+  if (numeros % fechas != 0) {
+    int? abajo;
+    int? arriba;
+    for (int d = fechas - 1; d >= 2; d--) {
+      if (numeros % d == 0) {
+        abajo = d;
+        break;
+      }
+    }
+    for (int d = fechas + 1; d <= 60; d++) {
+      if (numeros % d == 0) {
+        arriba = d;
+        break;
+      }
+    }
+    final List<int> prueba = <int>[if (abajo != null) abajo, if (arriba != null) arriba];
+    final String sugerencia = prueba.isEmpty
+        ? ''
+        : ' Prueba con ${prueba.map((int d) => '$d').join(' o con ')}.';
+    return CuentasPorNumeros._(numeros, 0, 0,
+        '$numeros ${numeros == 1 ? 'número no se reparte' : 'números no se reparten'} parejo en $fechas fechas.$sugerencia');
+  }
+  return CuentasPorNumeros._(numeros, numeros ~/ fechas, cuota * fechas, null);
+}
+
+/// «Son 100 números. Cada número cobra RD$10,000. En cada fecha cobran 10 números.»
+String fraseDeCuentas(CuentasPorNumeros c) {
+  final String son = '${c.numeros} ${c.numeros == 1 ? 'número' : 'números'}';
+  final String cobran = c.porFecha == 1 ? 'cobra 1 número' : 'cobran ${c.porFecha} números';
+  return 'Son $son. Cada número cobra ${rd(c.cadaNumeroCobra)}. En cada fecha $cobran.';
+}
+
+/// Una fila de la tabla del demo: quién, cuántos números, en qué fecha (posición, o nulo) y qué pidió.
+typedef _FilaDemo = (Miembro, int, int?, PedidoTurno);
+
+const List<_FilaDemo> _demoCooperativa = <_FilaDemo>[
+  (Gente.yokasta, 5, 0, PedidoTurno.cualquiera),
+  (Gente.ana, 3, 0, PedidoTurno.cualquiera),
+  (Gente.ramon, 2, 0, PedidoTurno.cualquiera),
+  (Gente.massiel, 5, 1, PedidoTurno.cualquiera),
+  (Gente.pedro, 5, 1, PedidoTurno.cualquiera),
+  (Gente.wanda, 4, 2, PedidoTurno.cualquiera),
+  (Gente.junior, 3, 2, PedidoTurno.cualquiera),
+  (Gente.yudelka, 3, 2, PedidoTurno.cualquiera),
+  (Gente.franklin, 5, 3, PedidoTurno.cualquiera),
+  (Gente.dario, 3, 3, PedidoTurno.cualquiera),
+  (Gente.altagracia, 2, 3, PedidoTurno.cualquiera),
+  (Gente.rafael, 5, 4, PedidoTurno.cualquiera),
+  (Gente.carolina, 5, 4, PedidoTurno.cualquiera),
+  (Gente.luis, 2, 5, PedidoTurno.cualquiera),
+  (Gente.mildred, 4, 5, PedidoTurno.cualquiera),
+  (Gente.nena, 4, 5, PedidoTurno.cualquiera),
+  (Gente.kelvin, 1, 6, PedidoTurno.cualquiera),
+  (GenteConta.marisol, 4, 6, PedidoTurno.cualquiera),
+  (GenteConta.eddy, 5, 6, PedidoTurno.cualquiera),
+  (GenteConta.yaneris, 2, 7, PedidoTurno.cualquiera),
+  (GenteConta.wilkin, 3, 7, PedidoTurno.cualquiera),
+  (GenteConta.rosaura, 5, 7, PedidoTurno.cualquiera),
+  (GenteConta.esmeralda, 2, 8, PedidoTurno.cualquiera),
+  (GenteConta.anderson, 5, 8, PedidoTurno.cualquiera),
+  (GenteConta.katherine, 3, null, PedidoTurno.ultimos),
+  (GenteConta.domingo, 5, null, PedidoTurno.cualquiera),
 ];
 
+/// Las 10 fechas del «San de la cooperativa».
+final List<DateTime> _fechasCooperativa = <DateTime>[
+  DateTime(2026, 12, 17),
+  DateTime(2026, 12, 24),
+  DateTime(2027, 1, 12),
+  DateTime(2027, 1, 28),
+  DateTime(2027, 2, 12),
+  DateTime(2027, 2, 28),
+  DateTime(2027, 3, 12),
+  DateTime(2027, 3, 28),
+  DateTime(2027, 4, 12),
+  DateTime(2027, 4, 28),
+];
+
+/// El demo de /armar: 8 de 10 fechas completas, la 9 con 7 de 10, la 10 vacía y dos personas sin
+/// fecha. Quedan 5 de 100.
+Armado armadoCooperativa() => Armado(
+      fechas: _fechasCooperativa,
+      personas: <PersonaArmada>[
+        for (int i = 0; i < _demoCooperativa.length; i++)
+          PersonaArmada(
+            'p${i + 1}',
+            // Una de las dos personas sin fecha no trae teléfono, para que se vea la marca.
+            _demoCooperativa[i].$1 == GenteConta.domingo
+                ? miembroConTelefono(_demoCooperativa[i].$1, '')
+                : _demoCooperativa[i].$1,
+            pedido: _demoCooperativa[i].$4,
+          ),
+      ],
+      puestos: <Puesto>[
+        for (int i = 0; i < _demoCooperativa.length; i++)
+          Puesto('p${i + 1}', _demoCooperativa[i].$2, _demoCooperativa[i].$3),
+      ],
+      cupo: 100,
+      porFecha: 10,
+      tope: 5,
+      cuota: 1000,
+    );
+
+/// Las personas del demo como participaciones, para el [San] `cooperativa`.
+final List<Participacion> _gentCooperativa = <Participacion>[
+  for (final _FilaDemo f in _demoCooperativa) Participacion(f.$1, f.$2),
+];
+
+/// El armado con el que abre /armar para [san]: el demo con la cooperativa; con un san traído de
+/// Excel o armado antes, lo que ya tiene puesto; con uno nuevo, vacío.
+Armado armadoInicial(San san) {
+  if (san.id == 'cooperativa') return armadoCooperativa();
+  final int cupo = san.numeros;
+  final int porFecha = san.numerosPorFecha <= 0 ? 1 : san.numerosPorFecha;
+  final int nFechas = cupo ~/ porFecha;
+  List<DateTime> fechas = san.fechasFijas != null
+      ? <DateTime>[...san.fechasFijas!]
+      : fechasDePago(san.calendario!, san.primerPago!, nFechas);
+  if (fechas.length < nFechas && san.calendario != null && fechas.isNotEmpty) {
+    final List<DateTime> mas = fechasDePago(
+        san.calendario!, fechas.last.add(const Duration(days: 1)), nFechas - fechas.length);
+    fechas = <DateTime>[...fechas, ...mas];
+  }
+  final List<PersonaArmada> personas = <PersonaArmada>[];
+  final List<Puesto> puestos = <Puesto>[];
+  final List<List<Cobro>>? cobros = san.cobrosFijos;
+  int n = 0;
+  for (final Participacion p in san.participaciones) {
+    if (p.numeros <= 0) continue;
+    final String id = 'p${++n}';
+    personas.add(PersonaArmada(id, p.miembro));
+    int puestoEn = 0;
+    if (cobros != null) {
+      for (int f = 0; f < cobros.length && f < fechas.length; f++) {
+        final int suyos = cobros[f]
+            .where((Cobro c) => c.miembro == p.miembro)
+            .fold(0, (int a, Cobro c) => a + c.numeros);
+        if (suyos > 0) {
+          puestos.add(Puesto(id, suyos, f));
+          puestoEn += suyos;
+        }
+      }
+    }
+    if (p.numeros > puestoEn) puestos.add(Puesto(id, p.numeros - puestoEn));
+  }
+  return Armado(
+    fechas: fechas,
+    personas: personas,
+    puestos: puestos,
+    cupo: cupo,
+    porFecha: porFecha,
+    tope: san.topeNumeros,
+    cuota: san.valorNumero,
+  );
+}
+
+/// El san ya armado: la gente con sus números y las fechas y los cobros que armó la organizadora
+/// (sin azar). Quien no tiene números no entra.
+San sanArmado(San base, Armado a) {
+  final List<Participacion> gente = <Participacion>[
+    for (final PersonaArmada p in a.personas)
+      if (a.numerosDe(p.id) > 0)
+        Participacion(p.miembro, a.numerosDe(p.id), recibeVia: _viaDe(base, p.miembro)),
+  ];
+  final List<List<Cobro>> cobros = <List<Cobro>>[
+    for (int f = 0; f < a.fechas.length; f++)
+      <Cobro>[
+        for (final Puesto p in a.puestosEn(f)) Cobro(a.persona(p.personaId).miembro, p.numeros),
+      ],
+  ];
+  return San(
+    id: base.id,
+    nombre: base.nombre,
+    rol: base.rol,
+    cuota: base.cuota,
+    frecuencia: base.frecuencia,
+    numeros: base.numeros,
+    ganancia: base.ganancia,
+    entrega: base.entrega,
+    fechaCuota: diaMes(a.fechas.first),
+    proximo: base.proximo,
+    tuNumero: base.tuNumero,
+    administradora: base.administradora,
+    turnos: base.turnos,
+    cuotas: base.cuotas,
+    gracia: base.gracia,
+    orden: base.orden,
+    ordenFecha: base.ordenFecha,
+    ordenPor: base.ordenPor,
+    clave: base.clave,
+    modalidad: base.modalidad,
+    pagoVia: base.pagoVia,
+    asignaNumeros: base.asignaNumeros,
+    valorNumero: base.valorNumero,
+    topeNumeros: base.topeNumeros,
+    numerosPorFecha: base.numerosPorFecha,
+    participaciones: gente,
+    calendario: base.calendario,
+    primerPago: a.fechas.first,
+    cuandoRifa: base.cuandoRifa,
+    diasAntesRifa: base.diasAntesRifa,
+    fechasFijas: List<DateTime>.of(a.fechas),
+    cobrosFijos: cobros,
+  );
+}
+
+/// La misma persona con otro teléfono (o sin él).
+Miembro miembroConTelefono(Miembro m, String telefono) => Miembro(
+      m.nombre,
+      m.corto,
+      m.iniciales,
+      aceptoWhatsApp: m.aceptoWhatsApp,
+      avatar: m.avatar,
+      telefono: telefono,
+      cuenta: m.cuenta,
+    );
+
+PagoVia? _viaDe(San base, Miembro m) {
+  for (final Participacion p in base.participaciones) {
+    if (p.miembro == m) return p.recibeVia;
+  }
+  return null;
+}
+
 /// San en formación de muestra: la organizadora (Yokasta) lo está armando. No sale en Inicio,
-/// ni en Sanes, ni en Pagos: solo en /asignar. Con 87 números el cupo no cuadra todavía, por
-/// eso no se usan sus fechas ni sus cobros hasta que [asignarYRepartir] lo arme completo.
+/// ni en Sanes, ni en Pagos: solo en /armar, donde [armadoCooperativa] trae sus fechas y su gente.
 final San cooperativa = San(
   id: 'cooperativa',
   nombre: 'San de la cooperativa',
@@ -1621,45 +2174,7 @@ San sanEnFormacion(SanNuevo n) => San(
       primerPago: n.primerPago,
     );
 
-/// El mismo san ya con la gente asignada y las fechas repartidas por [repartirCobros]
-/// (la misma clave da siempre el mismo reparto). Quien tiene 0 números no entra.
-San repartirFechasDe(San base, List<Participacion> gente) => San(
-      id: base.id,
-      nombre: base.nombre,
-      rol: base.rol,
-      cuota: base.cuota,
-      frecuencia: base.frecuencia,
-      numeros: base.numeros,
-      ganancia: base.ganancia,
-      entrega: base.entrega,
-      fechaCuota: base.fechaCuota,
-      proximo: base.proximo,
-      tuNumero: base.tuNumero,
-      administradora: base.administradora,
-      turnos: base.turnos,
-      cuotas: base.cuotas,
-      gracia: base.gracia,
-      orden: base.orden,
-      ordenFecha: base.ordenFecha,
-      ordenPor: base.ordenPor,
-      clave: base.clave,
-      modalidad: base.modalidad,
-      pagoVia: base.pagoVia,
-      asignaNumeros: base.asignaNumeros,
-      valorNumero: base.valorNumero,
-      topeNumeros: base.topeNumeros,
-      numerosPorFecha: base.numerosPorFecha,
-      participaciones: <Participacion>[
-        for (final Participacion p in gente)
-          if (p.numeros > 0) p,
-      ],
-      calendario: base.calendario,
-      primerPago: base.primerPago,
-      cuandoRifa: base.cuandoRifa,
-      diasAntesRifa: base.diasAntesRifa,
-    );
-
-/// La invitación de un san en formación (para «Invitar» desde /asignar).
+/// La invitación de un san en formación (para «Invitar» desde /armar).
 SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
       nombre: s.nombre,
       cuota: s.valorNumero,
@@ -2343,18 +2858,18 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------- 0.8: lo que se asigna en /asignar ----------
+  // ---------- 0.10: lo que se arma en /armar ----------
 
-  final Map<String, List<Participacion>> _asignaciones = <String, List<Participacion>>{};
+  final Map<String, Armado> _armados = <String, Armado>{};
 
-  /// Lo que la organizadora ya asignó en /asignar para el san [id], o nulo si no ha tocado nada.
-  List<Participacion>? asignacionDe(String id) => _asignaciones[id];
+  /// Lo que la organizadora ya armó para el san [id], o nulo si no ha tocado nada.
+  Armado? armadoDe(String id) => _armados[id];
 
-  void guardarAsignacion(String id, List<Participacion> gente) {
-    _asignaciones[id] = List<Participacion>.unmodifiable(gente);
+  void guardarArmado(String id, Armado armado) {
+    _armados[id] = armado;
   }
 
-  void limpiarAsignaciones() => _asignaciones.clear();
+  void limpiarArmados() => _armados.clear();
 
   // ---------- 0.9: plantillas ----------
 

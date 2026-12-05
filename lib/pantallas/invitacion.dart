@@ -176,7 +176,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
         child: Text(
-          'Lo normal es directo. Si eliges a la organizadora, ella recibe tu dinero y te lo pasa.',
+          'Lo normal es directo. Si eliges a quien organiza, esa persona recibe tu dinero y te lo pasa.',
           style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ),

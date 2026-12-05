@@ -12,18 +12,40 @@ import '../widgets/grupo.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/selector_secciones.dart';
-import 'numeros.dart';
 
-/// El ejemplo de «Demo: usar un ejemplo», separado por tabuladores. Tiene dos problemas: el
-/// teléfono de Anderson y el total de Luis.
-const String ejemploExcel = 'Nombre\tTeléfono\tNúmeros\tTotal\tFecha\n'
-    'Marisol Cabrera\t809-555-0141\t5\t5000\t27/01/2027\n'
-    'Johan Tejeda\t829-555-0142\t5\t5000\t27/01/2027\n'
-    'Domingo Báez\t849-555-0143\t4\t4000\t27/02/2027\n'
-    'Katherine Ventura\t809-555-0144\t3\t3000\t27/02/2027\n'
-    'Anderson Vólquez\t809-555-014\t3\t3000\t27/02/2027\n'
-    'Esmeralda Cruz\t829-555-0146\t6\t6000\t27/03/2027\n'
-    'Luis Rodríguez\t809-555-0147\t4\t5000\t27/03/2027';
+/// El ejemplo de «Demo: usar un ejemplo», separado por tabuladores y con el formato de un Excel
+/// real: «Participantes», «Numeros», «Montos» (lo que cobra) y «Fechas de entrega». Son 26 personas
+/// inventadas, 100 números y 10 fechas de 10 números; dos fechas (1/12/2027 y 2/12/2027) están al
+/// revés, como las guarda Excel, y la última fila trae los totales.
+const String ejemploExcel =
+    'Participantes\tNumeros\tMontos\tFechas de entrega\n'
+    'Yadira Moreno\t5\tRD\$50,000\t17/12/2026\n'
+    'Cristian Lora\t3\tRD\$30,000\t17/12/2026\n'
+    'Belkis Ortega\t2\tRD\$20,000\t17/12/2026\n'
+    'Omar Peralta\t5\tRD\$50,000\t24/12/2026\n'
+    'Sonia Valdez\t5\tRD\$50,000\t24/12/2026\n'
+    'Nelson Reyes\t4\tRD\$40,000\t1/12/2027\n'
+    'Dilcia Marte\t3\tRD\$30,000\t1/12/2027\n'
+    'Héctor Luna\t3\tRD\$30,000\t1/12/2027\n'
+    'Ivelisse Cano\t5\tRD\$50,000\t28/1/2027\n'
+    'Teófilo Ramos\t3\tRD\$30,000\t28/1/2027\n'
+    'Rosanna Díaz\t2\tRD\$20,000\t28/1/2027\n'
+    'Gerson Vidal\t5\tRD\$50,000\t2/12/2027\n'
+    'Alexandra Pina\t5\tRD\$50,000\t2/12/2027\n'
+    'Daliza Mata\t2\tRD\$20,000\t28/2/2027\n'
+    'Leonel Cruz\t4\tRD\$40,000\t28/2/2027\n'
+    'Magaly Soto\t4\tRD\$40,000\t28/2/2027\n'
+    'Ángel Tavares\t5\tRD\$50,000\t12/3/2027\n'
+    'Griselda Nova\t5\tRD\$50,000\t12/3/2027\n'
+    'Pablo Mena\t3\tRD\$30,000\t28/3/2027\n'
+    'Dayana Frías\t4\tRD\$40,000\t28/3/2027\n'
+    'Jean Carlos Paulino\t3\tRD\$30,000\t28/3/2027\n'
+    'Wendy Ureña\t5\tRD\$50,000\t12/4/2027\n'
+    'Rubén Castillo\t5\tRD\$50,000\t12/4/2027\n'
+    'Mirna Batista\t4\tRD\$40,000\t28/4/2027\n'
+    'Eliezer Rojas\t3\tRD\$30,000\t28/4/2027\n'
+    'Cándida Pérez\t3\tRD\$30,000\t28/4/2027\n'
+    'Totales\t100\tRD\$1,000,000\t';
 
 /// «Traer desde Excel»: pegar las columnas o subir un CSV, revisar y crear el san.
 class PantallaImportar extends StatefulWidget {
@@ -39,6 +61,16 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   int _vista = 0;
   List<FilaImportada> _filas = <FilaImportada>[];
   String? _archivo;
+
+  /// Cuántas fechas se corrigieron por venir con el día y el mes al revés.
+  int _corregidas = 0;
+
+  /// Cuántas personas vienen sin teléfono: entran, pero hacen falta para terminar.
+  int get _sinTelefono =>
+      _filas.where((FilaImportada f) => f.nombre.trim().isNotEmpty && f.telefono.trim().isEmpty).length;
+
+  /// La columna de montos es lo que cobra cada quien, no lo que paga.
+  bool _totalEsCobro = false;
 
   @override
   void initState() {
@@ -60,30 +92,52 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     super.dispose();
   }
 
-  void _leerPegado() => setState(() => _filas = leerTabla(_texto.text).filas);
+  void _cargar(TablaLeida tabla) {
+    final ({List<FilaImportada> filas, int corregidas}) r = repararFilas(tabla.filas);
+    _filas = r.filas;
+    _corregidas = r.corregidas;
+    _totalEsCobro = tabla.totalEsCobro;
+  }
+
+  void _leerPegado() => setState(() => _cargar(leerTabla(_texto.text)));
 
   Future<void> _elegir() async {
     final ArchivoElegido? a = await elegirArchivoCsv();
     if (a == null || !mounted) return;
-    final List<FilaImportada> filas = leerTabla(a.contenido).filas;
+    final TablaLeida tabla = leerTabla(a.contenido);
     setState(() {
-      _filas = filas;
-      _archivo = '${a.nombre} · ${filas.length} ${filas.length == 1 ? 'fila' : 'filas'}';
+      _cargar(tabla);
+      _archivo =
+          '${a.nombre} · ${tabla.filas.length} ${tabla.filas.length == 1 ? 'fila' : 'filas'}';
     });
+  }
+
+  void _descargarModelo() {
+    descargarTexto('Modelo MiSan.csv', modeloCsv());
+    avisar(context, 'Descargamos Modelo MiSan.csv');
   }
 
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fechaTexto.trim().isNotEmpty);
 
-  int? get _inferido => valorDeFilas(_filas);
+  /// Cuántas fechas distintas trae la tabla.
+  int get _fechas => <DateTime>{
+        for (final FilaImportada f in _filas)
+          if (f.fecha != null) f.fecha!
+      }.length;
+
+  int? get _inferido => valorDeFilas(_filas, totalEsCobro: _totalEsCobro, fechas: _fechas);
 
   int get _valor {
     final int v = _inferido ?? (int.tryParse(_valorCtl.text.trim()) ?? 0);
     return v <= 0 ? 1000 : v;
   }
 
+  /// Cuántas veces está el valor en el total de una fila; nulo si no se puede revisar.
+  int? get _multiploTotal => _totalEsCobro ? (_fechas > 0 ? _fechas : null) : 1;
+
   List<String?> get _problemas => <String?>[
         for (final FilaImportada f in _filas)
-          problemaDeFila(f, _valor, hayFechas: _hayFechas),
+          problemaDeFila(f, _valor, hayFechas: _hayFechas, multiploTotal: _multiploTotal),
       ];
 
   Future<void> _corregir(int i) async {
@@ -98,19 +152,26 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     setState(() => _filas = <FilaImportada>[..._filas]..[i] = nueva);
   }
 
-  void _crear() {
+  void _seguir() {
     final San san = sanDeImportacion(_filas, _valor);
-    final NavigatorState nav = Navigator.of(context);
-    if (san.fechasFijas != null) {
-      nav.pushReplacement(
-        MaterialPageRoute<void>(
-          settings: RouteSettings(name: '/san/${san.id}'),
-          builder: (BuildContext _) => PantallaSanNumeros(san: san),
-        ),
-      );
-    } else {
-      nav.pushReplacementNamed('/asignar', arguments: san);
-    }
+    Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
+  }
+
+  Widget _modelo(ThemeData t) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          OutlinedButton(onPressed: _descargarModelo, child: const Text('Descargar modelo')),
+          const SizedBox(height: 8),
+          Text(
+            'Un archivo listo para llenar en Excel y subirlo aquí.',
+            style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _pegar(ThemeData t) {
@@ -173,11 +234,13 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final List<String?> problemas = _problemas;
     final int total = _filas.fold(0, (int a, FilaImportada f) => a + (f.numeros ?? 0));
     final int k = _hayFechas
-        ? <DateTime>{
-            for (final FilaImportada f in _filas)
-              if (f.fecha != null) f.fecha!
-          }.length
+        ? _fechas
         : (total <= 0 ? 0 : total ~/ tamanoDeFecha(total));
+    final String personas = '${_filas.length} ${_filas.length == 1 ? 'persona' : 'personas'}';
+    final String resumen = _inferido != null && _hayFechas
+        ? '$personas · $total números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
+            'Cada número paga ${rd(valor)} por fecha y cobra ${rd(valor * k)}.'
+        : '$personas · $total números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número';
     return <Widget>[
       if (_inferido == null) ...<Widget>[
         Padding(
@@ -202,13 +265,53 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           liveRegion: true,
-          child: Text(
-            '${_filas.length} ${_filas.length == 1 ? 'persona' : 'personas'} · $total números · '
-            '$k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número',
-            style: t.textTheme.titleMedium,
-          ),
+          child: Text(resumen, style: t.textTheme.titleMedium),
         ),
       ),
+      if (_corregidas > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(Icons.info_outline_rounded, size: 18, color: c.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _corregidas == 1
+                        ? 'Corregí 1 fecha que Excel guardó con el día y el mes al revés. Revísala.'
+                        : 'Corregí $_corregidas fechas que Excel guardó con el día y el mes al revés. Revísalas.',
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (_sinTelefono > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(Icons.info_outline_rounded, size: 18, color: c.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _sinTelefono == 1
+                        ? 'A 1 persona le falta el teléfono. Puedes seguir y ponerlo después: hace falta para terminar.'
+                        : 'A $_sinTelefono personas les falta el teléfono. Puedes seguir y ponerlos después: hacen falta para terminar.',
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       Grupo(
         sangria: 52,
         hijos: <Widget>[
@@ -261,6 +364,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             actual: _vista,
             alElegir: (int v) => setState(() => _vista = v),
           ),
+          _modelo(t),
           if (_vista == 0) _pegar(t) else _subir(t),
           if (_filas.isNotEmpty) ..._vistaPrevia(t),
           for (final String d in deFechas)
@@ -290,8 +394,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                           ),
                         ),
                       FilledButton(
-                        onPressed: puede ? _crear : null,
-                        child: const Text('Crear el san'),
+                        onPressed: puede ? _seguir : null,
+                        child: const Text('Seguir'),
                       ),
                     ],
                   ),

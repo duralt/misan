@@ -49,7 +49,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final String nombreDia = nombreDiaSemana(dia);
     final String plural = dia >= 6 ? '${nombreDia}s' : nombreDia;
     final String cuando = san.cuandoRifa == CuandoRifa.alReunir
-        ? 'le pagan a la organizadora'
+        ? 'le pagan a quien organiza'
         : 'pagan directo al que sale';
     return '${rd(san.valorNumero)} ${san.frecuencia} ($plural) · ${san.participaciones.length} personas · '
         'se rifa en cada entrega · $cuando';
@@ -640,7 +640,7 @@ class PantallaValidarRifa extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Todos le pagan a la organizadora. Revisa en tu banco que cada transferencia llegó.',
+                  'Todos le pagan a quien organiza. Revisa en tu banco que cada transferencia llegó.',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

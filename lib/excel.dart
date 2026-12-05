@@ -32,17 +32,23 @@ String? normalizarTelefono(String texto) {
   return '$area-${d.substring(3, 6)}-${d.substring(6)}';
 }
 
-/// Acepta «27/01/2027», «2027-01-27» y «27 ene 2027». Nulo si no se entiende.
+int _anio(String s) {
+  final int n = int.parse(s);
+  return s.length <= 2 ? 2000 + n : n;
+}
+
+/// Acepta «27/01/2027», «27/01/27», «2027-01-27», «27 ene 2027», «27-ene-27» y «27-ene-2027».
+/// Nulo si no se entiende.
 DateTime? leerFecha(String texto) {
   final String t = _plano(texto);
   int? dia, mes, anio;
-  final RegExpMatch? a = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(t);
+  final RegExpMatch? a = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(t);
   final RegExpMatch? b = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(t);
-  final RegExpMatch? c = RegExp(r'^(\d{1,2}) ([a-z]{3,10})\.? (\d{4})$').firstMatch(t);
+  final RegExpMatch? c = RegExp(r'^(\d{1,2})[ -]([a-z]{3,10})\.?[ -](\d{2}|\d{4})$').firstMatch(t);
   if (a != null) {
     dia = int.parse(a.group(1)!);
     mes = int.parse(a.group(2)!);
-    anio = int.parse(a.group(3)!);
+    anio = _anio(a.group(3)!);
   } else if (b != null) {
     anio = int.parse(b.group(1)!);
     mes = int.parse(b.group(2)!);
@@ -52,7 +58,7 @@ DateTime? leerFecha(String texto) {
     final int i = _meses.indexOf(c.group(2)!.substring(0, 3));
     if (i < 0) return null;
     mes = i + 1;
-    anio = int.parse(c.group(3)!);
+    anio = _anio(c.group(3)!);
   } else {
     return null;
   }
@@ -60,6 +66,83 @@ DateTime? leerFecha(String texto) {
   final DateTime f = DateTime(anio, mes, dia);
   if (f.month != mes || f.day != dia) return null;
   return f;
+}
+
+/// Las fechas ya leídas, sin los días y meses al revés.
+class FechasReparadas {
+  const FechasReparadas(this.fechas, this.porTexto, this.corregidas);
+
+  /// Una por cada texto distinto, en el orden del archivo (solo las que se entendieron).
+  final List<DateTime> fechas;
+
+  /// Cada texto distinto con la fecha que le tocó.
+  final Map<String, DateTime> porTexto;
+
+  /// Cuántas se leyeron con el mes y el día cambiados.
+  final int corregidas;
+}
+
+/// Excel a veces guarda «12/1/2027» como el 1 de diciembre. Recorre las fechas distintas en el orden
+/// del archivo: un texto tipo `a/b/aaaa` tiene hasta dos lecturas (día/mes y mes/día) y se elige la
+/// válida más cercana que no quede antes de la fecha anterior ya elegida; si ninguna sirve, la de
+/// día/mes. Si leídas como día/mes ya vienen en orden, no se toca nada.
+FechasReparadas repararFechas(List<String> textos) {
+  final List<String> distintos = <String>[];
+  for (final String x in textos) {
+    final String s = x.trim();
+    if (s.isNotEmpty && !distintos.contains(s)) distintos.add(s);
+  }
+  final List<(String, DateTime?, DateTime?)> lecturas = <(String, DateTime?, DateTime?)>[];
+  for (final String s in distintos) {
+    final DateTime? dm = leerFecha(s);
+    DateTime? md;
+    final RegExpMatch? m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(s.trim());
+    if (m != null) {
+      final int a = int.parse(m.group(1)!);
+      final int b = int.parse(m.group(2)!);
+      if (a != b && a >= 1 && a <= 12 && b >= 1 && b <= 31) {
+        final DateTime f = DateTime(_anio(m.group(3)!), a, b);
+        if (f.month == a && f.day == b) md = f;
+      }
+    }
+    lecturas.add((s, dm, md));
+  }
+  bool enOrden = true;
+  DateTime? previa;
+  for (final (String, DateTime?, DateTime?) l in lecturas) {
+    final DateTime? d = l.$2 ?? l.$3;
+    if (d == null) continue;
+    if (previa != null && d.isBefore(previa)) enOrden = false;
+    previa = d;
+  }
+  final List<DateTime> fechas = <DateTime>[];
+  final Map<String, DateTime> porTexto = <String, DateTime>{};
+  int corregidas = 0;
+  DateTime? anterior;
+  for (final (String, DateTime?, DateTime?) l in lecturas) {
+    final DateTime? dm = l.$2;
+    final DateTime? md = l.$3;
+    DateTime? elegida = dm ?? md;
+    if (!enOrden && dm != null && md != null && anterior != null) {
+      final List<DateTime> buenas = <DateTime>[
+        if (!dm.isBefore(anterior)) dm,
+        if (!md.isBefore(anterior)) md,
+      ];
+      if (buenas.isNotEmpty) {
+        buenas.sort((DateTime x, DateTime y) =>
+            x.difference(anterior!).compareTo(y.difference(anterior!)));
+        elegida = buenas.first;
+      } else {
+        elegida = dm;
+      }
+    }
+    if (elegida == null) continue;
+    if (dm != null && md != null && elegida == md) corregidas++;
+    fechas.add(elegida);
+    porTexto[l.$1] = elegida;
+    anterior = elegida;
+  }
+  return FechasReparadas(fechas, porTexto, corregidas);
 }
 
 /// «27/01/2027».
@@ -107,10 +190,13 @@ class FilaImportada {
 
 /// La tabla leída: sus filas y si la primera fila eran títulos.
 class TablaLeida {
-  const TablaLeida(this.filas, this.conTitulos);
+  const TablaLeida(this.filas, this.conTitulos, {this.totalEsCobro = false});
 
   final List<FilaImportada> filas;
   final bool conTitulos;
+
+  /// La columna de montos es lo que cobra cada quien («Montos», «Cobra»), no lo que paga.
+  final bool totalEsCobro;
 }
 
 List<String> _celdas(String linea, String sep) {
@@ -163,10 +249,15 @@ TablaLeida leerTabla(String texto) {
   final Map<String, int> col = <String, int>{};
   void poner(String campo, int i) => col.putIfAbsent(campo, () => i);
   final List<String> primera = <String>[for (final String c in filas.first) _plano(c)];
+  bool totalEsCobro = false;
   for (int i = 0; i < primera.length; i++) {
     final String c = primera[i];
     if (c.isEmpty || c == 'cobra en total') continue;
-    if (c.contains('nombre')) {
+    if (c.contains('nombre') ||
+        c.contains('participante') ||
+        c.contains('integrante') ||
+        c.contains('persona') ||
+        c.contains('miembro')) {
       poner('nombre', i);
     } else if (c.contains('tel') ||
         c.contains('cel') ||
@@ -175,9 +266,17 @@ TablaLeida leerTabla(String texto) {
       poner('telefono', i);
     } else if (c.contains('num') || c.contains('cant')) {
       poner('numeros', i);
-    } else if (c.contains('total') || c.contains('monto') || c.contains('paga')) {
+    } else if (c.contains('total') ||
+        c.contains('monto') ||
+        c.contains('paga') ||
+        c.contains('cobra') ||
+        c.contains('recibe')) {
+      if (!col.containsKey('total')) {
+        totalEsCobro = !c.contains('paga') &&
+            (c.contains('monto') || c.contains('cobra') || c.contains('recibe'));
+      }
       poner('total', i);
-    } else if (c.contains('fecha') || c.contains('cobra')) {
+    } else if (c.contains('fecha') || c.contains('entrega')) {
       poner('fecha', i);
     }
   }
@@ -198,26 +297,47 @@ TablaLeida leerTabla(String texto) {
   }
 
   int? entero(String s) {
-    final String d = s.replaceAll(RegExp(r'[^0-9]'), '');
+    // «10,000.00» y «10.000,50»: se quitan los centavos, no los miles.
+    final String sinCentavos = s.replaceFirst(RegExp(r'[.,]\d{1,2}\s*$'), '');
+    final String d = sinCentavos.replaceAll(RegExp(r'[^0-9]'), '');
     return d.isEmpty ? null : int.parse(d);
   }
 
   final List<FilaImportada> r = <FilaImportada>[];
   for (final List<String> f in conTitulos ? filas.skip(1) : filas) {
     if (f.every((String c) => c.trim().isEmpty)) continue;
+    final String nombre = celda(f, 'nombre');
+    final String plano = _plano(nombre);
+    // La fila de abajo con las sumas.
+    if (plano == 'total' || plano == 'totales') continue;
     r.add(FilaImportada(
-      nombre: celda(f, 'nombre'),
+      nombre: nombre,
       telefono: celda(f, 'telefono'),
       numeros: entero(celda(f, 'numeros')),
       total: entero(celda(f, 'total')),
       fechaTexto: celda(f, 'fecha'),
     ));
   }
-  return TablaLeida(r, conTitulos);
+  return TablaLeida(r, conTitulos, totalEsCobro: conTitulos && totalEsCobro);
 }
 
-/// El valor del número si Total ÷ Números da igual en todas las filas; si no, nulo.
-int? valorDeFilas(List<FilaImportada> filas) {
+/// Las filas con las fechas que Excel guardó al revés ya corregidas, y cuántas eran.
+({List<FilaImportada> filas, int corregidas}) repararFilas(List<FilaImportada> filas) {
+  final FechasReparadas r =
+      repararFechas(<String>[for (final FilaImportada f in filas) f.fechaTexto]);
+  FilaImportada reparada(FilaImportada f) {
+    final DateTime? d = r.porTexto[f.fechaTexto.trim()];
+    if (d == null || leerFecha(f.fechaTexto) == d) return f;
+    return f.copiar(fechaTexto: fechaDMA(d));
+  }
+
+  return (filas: <FilaImportada>[for (final FilaImportada f in filas) reparada(f)], corregidas: r.corregidas);
+}
+
+/// El valor del número (lo que paga por fecha) si Total ÷ Números da igual en todas las filas;
+/// si no, nulo. Con [totalEsCobro], el total es lo que cobra y hay que dividirlo entre las [fechas].
+int? valorDeFilas(List<FilaImportada> filas, {bool totalEsCobro = false, int fechas = 0}) {
+  if (totalEsCobro && fechas <= 0) return null;
   int? valor;
   bool alguno = false;
   for (final FilaImportada f in filas) {
@@ -225,7 +345,11 @@ int? valorDeFilas(List<FilaImportada> filas) {
     final int? t = f.total;
     if (n == null || n <= 0 || t == null) continue;
     if (t % n != 0) return null;
-    final int v = t ~/ n;
+    int v = t ~/ n;
+    if (totalEsCobro) {
+      if (v % fechas != 0) return null;
+      v = v ~/ fechas;
+    }
     if (valor != null && valor != v) return null;
     valor = v;
     alguno = true;
@@ -233,18 +357,20 @@ int? valorDeFilas(List<FilaImportada> filas) {
   return alguno ? valor : null;
 }
 
-/// Lo que está mal en una fila (la primera cosa), o nulo si está bien.
-String? problemaDeFila(FilaImportada f, int valor, {required bool hayFechas}) {
+/// Lo que está mal en una fila (la primera cosa), o nulo si está bien. [multiploTotal] es cuántas
+/// veces el valor está en el total de una fila (1 si es lo que paga por fecha; las fechas si es lo
+/// que cobra); nulo para no revisar el total.
+String? problemaDeFila(FilaImportada f, int valor,
+    {required bool hayFechas, int? multiploTotal = 1}) {
   if (f.nombre.trim().isEmpty) return 'Falta el nombre';
   if (f.telefono.trim().isNotEmpty && f.telefonoOk == null) return 'Revisa este teléfono';
   final int? n = f.numeros;
   if (n == null || n <= 0) return 'Falta la cantidad de números';
-  if (f.total != null && f.total != n * valor) {
-    return 'El total no cuadra: $n ${n == 1 ? 'número es' : 'números son'} ${rd(n * valor)}';
+  if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal) {
+    return 'El total no cuadra: $n ${n == 1 ? 'número es' : 'números son'} ${rd(n * valor * multiploTotal)}';
   }
-  if (hayFechas ? f.fecha == null : f.fechaTexto.trim().isNotEmpty && f.fecha == null) {
-    return 'No entendí esta fecha';
-  }
+  // Quien no trae fecha queda «Sin fecha» al armar; solo se avisa si la fecha no se entiende.
+  if (f.fechaTexto.trim().isNotEmpty && f.fecha == null) return 'No entendí esta fecha';
   return null;
 }
 
@@ -302,6 +428,17 @@ String exportarCsv(San san) {
   return b.toString();
 }
 
+/// El archivo «Modelo MiSan.csv»: títulos y tres filas de ejemplo para llenar en Excel y subir.
+/// BOM UTF-8 y comas, igual que la exportación.
+String modeloCsv() {
+  final StringBuffer b = StringBuffer(_bom);
+  b.write('Nombre,Teléfono,Números,Fecha de cobro\r\n');
+  b.write('Ana Pérez,809-555-0141,5,17 dic 2026\r\n');
+  b.write('Luis Gómez,829-555-0142,3,24 dic 2026\r\n');
+  b.write('Marta Díaz,849-555-0143,2,12 ene 2027\r\n');
+  return b.toString();
+}
+
 /// Una persona traída de Excel, sin cuenta de cobro todavía.
 Miembro miembroImportado(String nombre, String? telefono) {
   final List<String> partes =
@@ -329,7 +466,7 @@ int tamanoDeFecha(int total) {
 int _seqImportacion = 0;
 
 /// El san que sale de las filas ya revisadas. Con fechas, esas fechas y quién cobra en cada una
-/// (sin sorteo); sin fechas, un san en formación con la gente puesta, para /asignar.
+/// (sin sorteo); quien no trae fecha queda sin fecha. Todo se revisa en /armar.
 San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San de Excel'}) {
   final List<Miembro> gente = <Miembro>[
     for (final FilaImportada f in filas) miembroImportado(f.nombre, f.telefonoOk),
@@ -339,15 +476,17 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
   ];
   final int total = part.fold(0, (int a, Participacion p) => a + p.numeros);
   final int tope = part.fold(1, (int a, Participacion p) => p.numeros > a ? p.numeros : a);
-  final bool hayFechas = filas.isNotEmpty && filas.every((FilaImportada f) => f.fecha != null);
+  final bool hayFechas = filas.any((FilaImportada f) => f.fecha != null);
   List<DateTime>? fechasFijas;
   List<List<Cobro>>? cobrosFijos;
   int porFecha = tamanoDeFecha(total);
   Calendario calendario = calendarioDeFrecuencia('mensual');
   DateTime primera = hoyMaqueta;
   if (hayFechas) {
-    final List<DateTime> distintas = <DateTime>{for (final FilaImportada f in filas) f.fecha!}
-        .toList()
+    final List<DateTime> distintas = <DateTime>{
+      for (final FilaImportada f in filas)
+        if (f.fecha != null) f.fecha!
+    }.toList()
       ..sort();
     fechasFijas = distintas;
     cobrosFijos = <List<Cobro>>[
@@ -357,7 +496,17 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
             if (filas[i].fecha == d) Cobro(gente[i], filas[i].numeros!),
         ],
     ];
-    porFecha = cobrosFijos.first.fold(0, (int a, Cobro c) => a + c.numeros);
+    // Lo que suma cada fecha: la suma que más se repite (con empate, la mayor).
+    final Map<int, int> veces = <int, int>{};
+    for (final List<Cobro> f in cobrosFijos) {
+      final int s = f.fold(0, (int a, Cobro c) => a + c.numeros);
+      veces[s] = (veces[s] ?? 0) + 1;
+    }
+    int comun = veces.keys.first;
+    for (final MapEntry<int, int> e in veces.entries) {
+      if (e.value > veces[comun]! || (e.value == veces[comun] && e.key > comun)) comun = e.key;
+    }
+    porFecha = comun;
     primera = distintas.first;
     final bool mismoDia = distintas.every((DateTime d) => d.day == primera.day);
     final bool semanas = distintas.length > 1 &&

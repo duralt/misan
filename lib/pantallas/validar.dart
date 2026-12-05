@@ -48,7 +48,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     estado.confirmarPago(m);
     final String aviso = oficina.rol == Rol.administras
         ? 'Confirmaste el pago de ${conPunto(m.corto)} Le avisamos a ${conPunto(m.corto)}'
-        : 'Confirmaste el pago de ${conPunto(m.corto)} Le avisamos a ella y a la administradora.';
+        : 'Confirmaste el pago de ${conPunto(m.corto)} Le avisamos a esa persona y a quien administra.';
     avisar(
       context,
       aviso,

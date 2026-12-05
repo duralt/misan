@@ -171,6 +171,14 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 - **Perfil:** Tu cuenta de cobro · Tu plan · Avisos · Seguridad y privacidad · La app · Cerrar sesión.
 - **Fondo de la página web:** `lib/navegador/` pinta el fondo de `html` en dos mitades (arriba: banda o AppBar; abajo: barra de pestañas o fondo) con importación condicional; la VM no hace nada.
 
+## Armar el san (0.10)
+
+- **Tira de casillas:** cada fecha lleva una fila de tantas casillas como números caben (`porFecha`). Las tomadas van rellenas con `secundarioClaro`; las libres solo con borde `primario`: **lo libre resalta**, porque es lo que hay que llenar. La tira es un solo nodo de accesibilidad («7 de 10 números tomados»).
+- **Una sola razón:** el botón «Listo» se apaga y la barra de abajo dice una sola cosa, en este orden: números sin dueño, personas sin fecha, fechas incompletas, teléfonos que faltan.
+- **Fecha completa:** se pliega a una línea («Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2»); se abre sola si a alguien de esa fecha le falta el teléfono.
+- **Deshacer:** `Armado` es inmutable; cada cambio es un `Armado` nuevo y «Deshacer» devuelve el anterior.
+- **Sin género:** los textos dicen «quien organiza»; los nombres del código no cambian.
+
 ## Plataformas
 
 Android (APK) y web instalable en iPhone. Material 3 en ambas. En la web, la semántica de accesibilidad se activa al iniciar para que VoiceOver lea la app; por eso los avisos con acción se cierran solos explícitamente (`persist: false`).
