@@ -252,7 +252,7 @@ void main() {
     });
 
     test('con el san ya andando, aceptar deja la solicitud esperando el pago', () {
-      final DivisionDeNumero d = crear(contexto(empezo: true));
+      final DivisionDeNumero d = crear(contexto(mitades: 10, de: Gente.franklin, empezo: true), pasa: 4);
       estado.respondeLaOtra(d.id, acepta: true);
       expect(estado.simulaQuienOrganiza(d.id, acepta: true), isTrue);
       final DivisionDeNumero despues = estado.divisionPorId(d.id)!;
@@ -449,8 +449,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Franklin T. con Nena R.'), findsOneWidget);
       expect(find.text('Celular de Nena R.: +1 (809) 555-0188'), findsOneWidget);
-      expect(find.text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.'),
-          findsOneWidget);
+      expect(find.textContaining('Nena R. le paga a Franklin T. RD\$'), findsOneWidget);
       expect(find.text('No aceptar'), findsOneWidget);
       // El san ya anda: «Aceptar» deja la solicitud esperando que Nena R. pague.
       await tester.tap(find.text('Aceptar'));

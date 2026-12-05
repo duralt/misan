@@ -108,7 +108,7 @@ void main() {
       expect(sanDeDivision('cooperativa')!.participaciones.length, total);
     });
 
-    test('con el san ya andando, aceptar no cambia nada: queda pendiente', () {
+    test('con el san ya andando, aceptar espera el pago y no cambia el san todavía', () {
       final DivisionDeNumero d = estado.crearDivision(
         contextoDeSan(contabilidad, de: Gente.ana)!,
         nombre: 'Nena Rosario',
@@ -116,8 +116,9 @@ void main() {
         mitadesPasa: 2,
       );
       estado.respondeLaOtra(d.id, acepta: true);
-      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isFalse);
+      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isTrue);
       expect(estado.divisionPorId(d.id)!.abierta, isTrue);
+      expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.esperaPago);
       expect(sanDeDivision('contabilidad')!.numerosDe(Gente.ana), contabilidad.numerosDe(Gente.ana));
     });
   });
