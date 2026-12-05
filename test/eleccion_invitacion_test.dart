@@ -99,6 +99,7 @@ void main() {
     await tester.pump();
     // Subir a 4 números: la fecha donde caben 3 ya no sirve y se vuelve al sorteo.
     await tester.tap(find.byTooltip('Más'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Más'));
     await tester.pump();
     expect(habilitada(tester, tres), isFalse);
@@ -135,7 +136,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Pedir mi puesto'));
     await tester.pump();
-    expect(find.text('3 números · que te lo rifen'), findsOneWidget);
+    expect(find.text('3 números · ${larga(s, 1)}'), findsOneWidget);
     // Retirar y deshacer.
     await tester.tap(find.text('Retirar mi pedido'));
     await tester.pump();
