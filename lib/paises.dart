@@ -205,6 +205,8 @@ MV|Maldivas|960|7|7|
 ML|Malí|223|8|8|
 MT|Malta|356|8|8|
 MA|Marruecos|212|9|9|
+EH|Sahara Occidental|212|9|9|5288 5289
+BQ|Bonaire|599|7|7|7
 MQ|Martinica|596|9|9|
 MU|Mauricio|230|7|8|
 MR|Mauritania|222|8|8|

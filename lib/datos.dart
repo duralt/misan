@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
 import 'excel.dart' show miembroImportado;
-import 'libro.dart' show EstadoMovimiento, fechaActualDe;
+import 'libro.dart' show EstadoMovimiento, deudasDe, fechaActualDe;
 import 'paises.dart';
 import 'salidas.dart';
 import 'sin_terminar.dart' show armadoAJson, armadoDeJson, sinTerminar;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../paises.dart';
 import '../tema.dart';
 import '../widgets/foto_perfil.dart';
 import '../widgets/campo_celular.dart';
@@ -476,15 +477,6 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
 
 // ---------- Paso 3: datos ----------
 
-const List<String> _paises = <String>[
-  'Haití',
-  'Venezuela',
-  'Colombia',
-  'Estados Unidos',
-  'España',
-  'Otro',
-];
-
 class PantallaRegistroDatos extends StatefulWidget {
   const PantallaRegistroDatos({super.key});
 
@@ -508,6 +500,12 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
     _cedula = TextEditingController();
     _pasaporte = TextEditingController();
     _correo = TextEditingController(text: estado.registro.correoEntrada);
+  }
+
+  /// El país del pasaporte sale de la misma lista y del mismo buscador que los celulares.
+  Future<void> _elegirPaisPasaporte() async {
+    final Pais? p = await elegirPais(context, paisPorDefecto);
+    if (p != null) setState(() => _pais = p.nombre);
   }
 
   @override
@@ -612,14 +610,25 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
           Text('De 6 a 9 letras o números.',
               style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _pais,
-            isExpanded: true,
-            decoration: campo('País del pasaporte'),
-            items: <DropdownMenuItem<String>>[
-              for (final String p in _paises) DropdownMenuItem<String>(value: p, child: Text(p)),
-            ],
-            onChanged: (String? v) => setState(() => _pais = v),
+          Semantics(
+            button: true,
+            label: 'País del pasaporte: ${_pais ?? 'sin elegir'}. Cambiar.',
+            excludeSemantics: true,
+            onTap: _elegirPaisPasaporte,
+            child: InkWell(
+              onTap: _elegirPaisPasaporte,
+              child: InputDecorator(
+                decoration: campo('País del pasaporte'),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(_pais ?? 'Elige el país', style: t.textTheme.bodyLarge),
+                    ),
+                    const Icon(Icons.arrow_drop_down),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 16),

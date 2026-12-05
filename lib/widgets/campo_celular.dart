@@ -25,7 +25,10 @@ class ControladorCelular extends TextEditingController {
     if (p == _pais) return;
     _pais = p;
     estado.paisCelular = p;
-    if (!_internacional(text)) {
+    if (_internacional(text)) {
+      // Un «+…» a medio escribir contradice el país elegido a mano: el campo se limpia.
+      value = TextEditingValue.empty;
+    } else {
       final String d = _soloDigitos(text);
       final String corto = d.length > p.maximo ? d.substring(0, p.maximo) : d;
       value = TextEditingValue(
@@ -103,7 +106,8 @@ class FormatoCelular extends TextInputFormatter {
   }
 }
 
-/// La bandera del país como emoji. Si no se pueden pintar banderas ([comoEmoji] en falso), en vez
+/// La bandera del país como emoji. En la web el motor baja la fuente de emojis cuando hace falta;
+/// sin conexión (o sin esa fuente) puede salir la sigla en la pastilla. No se añaden fuentes. Si no se pueden pintar banderas ([comoEmoji] en falso), en vez
 /// de un cuadro vacío sale el código ISO en una pastilla («DO»): nunca un «tofu».
 class BanderaPais extends StatelessWidget {
   const BanderaPais(this.pais, {super.key, this.tam = 22});
@@ -296,6 +300,8 @@ class CampoCelular extends StatelessWidget {
             Semantics(
               button: true,
               label: 'País: ${pais.nombre}, más ${pais.codigo}. Cambiar.',
+              onTap: () => _elegir(context),
+              excludeSemantics: true,
               child: ExcludeSemantics(
                 child: Material(
                   color: c.surfaceContainerLow,
@@ -335,6 +341,8 @@ class CampoCelular extends StatelessWidget {
                 inputFormatters: <TextInputFormatter>[FormatoCelular(controlador)],
                 decoration: decoracion.copyWith(
                   hintText: decoracion.hintText ?? nacionalBonito(pais, pais.ejemplo),
+                  // La etiqueta queda arriba y el ejemplo del país se ve siempre como ayuda.
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
                 textInputAction: accion,
                 onSubmitted: alEnviar,
