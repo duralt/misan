@@ -1264,7 +1264,7 @@ void main() {
     expect(find.text('Agregar y poner otra'), findsOneWidget);
     expect(tester.widget<TextField>(campoDe('Nombre')).controller!.text, '');
     expect(find.text('Quedan 2 de 100'), findsOneWidget);
-    expect(find.text('9 de 10 fechas completas · 2 personas sin fecha'), findsOneWidget);
+    expect(find.text('9 de 10 fechas completas · 2 personas sin fecha · faltan 2 teléfonos'), findsOneWidget);
     // La siguiente ya no puede pasar de lo que queda sin dueño.
     await tocarPaso(tester, 'Agregar un número', 4);
     expect(paso(tester, 'Agregar un número').onPressed, isNull);
