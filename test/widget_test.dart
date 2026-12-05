@@ -1553,6 +1553,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Seguir'));
     await tester.pumpAndSettle();
+    // Por números no se pregunta el orden: una línea dice cómo se arma.
+    expect(find.text('El orden'), findsOneWidget);
+    expect(
+        find.text(
+            'El orden lo armas en el paso siguiente: pones a quien pidió turno y MiSan sortea a los demás.'),
+        findsOneWidget);
+    expect(find.text('Sorteo en la app'), findsNothing);
+    expect(find.text('Ya tienen el orden'), findsNothing);
+    expect(find.text('Se rifa en cada entrega'), findsNothing);
+    expect(find.text('¿Cómo se decide el orden?'), findsNothing);
     await tester.tap(find.text('Crear san'));
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
@@ -1561,6 +1571,36 @@ void main() {
     expect(find.text('Faltan 100 números por repartir.'), findsOneWidget);
     expect(listoEncendido(tester), isFalse);
     expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('/nuevo: san igual para todos tiene tres opciones de orden, sin papelitos ni acuerdo',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    await abrir(tester, '/nuevo');
+    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+    await tester.pump();
+    final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
+    await tester.scrollUntilVisible(cuota, 150, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(cuota, '1000');
+    await tester.pump();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cómo se decide el orden?'), findsOneWidget);
+    expect(find.text('Sorteo en la app'), findsOneWidget);
+    expect(find.text('Ya tienen el orden'), findsOneWidget);
+    expect(find.text('Se rifa en cada entrega'), findsOneWidget);
+    expect(find.text('Papelitos en persona'), findsNothing);
+    expect(find.text('Lo acuerdan entre todos'), findsNothing);
+    expect(find.text('¿Cómo eligen el orden?'), findsNothing);
+    expect(find.text('Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.'),
+        findsOneWidget);
+    await tester.tap(find.text('Ya tienen el orden'));
+    await tester.pump();
+    expect(find.text('Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.'),
+        findsNothing);
     await cerrar(tester);
   });
 
@@ -1577,6 +1617,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Seguir'));
     await tester.pumpAndSettle();
+    expect(find.text('El orden'), findsOneWidget);
+    expect(find.text('Cuando se llene el cupo, MiSan sortea las fechas y guarda una clave para comprobarlo.'),
+        findsOneWidget);
+    expect(find.textContaining('El orden lo armas'), findsNothing);
     await tester.tap(find.text('Crear san'));
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsNothing);

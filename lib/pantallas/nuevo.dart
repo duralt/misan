@@ -89,7 +89,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   bool get _porNumeros => _modalidad == ModalidadSan.porNumeros;
 
-  bool get _seRifa => _orden == OrdenSan.rifaCadaEntrega;
+  /// En un san por números el orden se arma después: por dentro es siempre el sorteo.
+  OrdenSan get _ordenUsado => _porNumeros ? OrdenSan.sorteo : _orden;
+
+  bool get _seRifa => _ordenUsado == OrdenSan.rifaCadaEntrega;
 
   /// Con la rifa al reunir el dinero, todos le pagan a la organizadora.
   PagoVia get _via =>
@@ -194,7 +197,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       calendario: _calendario,
       primerPago: _primerPago,
       organiza: Gente.yokasta,
-      orden: _orden,
+      orden: _ordenUsado,
       cuandoRifa: _cuando,
       diasAntesRifa: _diasAntes,
       entranSolos: _entranSolos,
@@ -701,42 +704,47 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   List<Widget> _pasoOrden(ThemeData t) {
     final ColorScheme c = t.colorScheme;
     return <Widget>[
-      Text('¿Cómo eligen el orden?', style: t.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      Grupo(
-        margen: EdgeInsets.zero,
-        sangria: 72,
-        hijos: <Widget>[
-          OpcionSeleccion(
-            icono: IconoMiSan.sorteo,
-            titulo: 'Sorteo en la app',
-            detalle: 'MiSan sortea y guarda una clave para comprobarlo',
-            elegida: _orden == OrdenSan.sorteo,
-            alTocar: () => setState(() => _orden = OrdenSan.sorteo),
-          ),
-          OpcionSeleccion(
-            icono: IconoMiSan.libreta,
-            titulo: 'Papelitos en persona',
-            detalle: 'Tú sacas los papelitos y anotas el orden',
-            elegida: _orden == OrdenSan.papelitos,
-            alTocar: () => setState(() => _orden = OrdenSan.papelitos),
-          ),
-          OpcionSeleccion(
-            icono: IconoMiSan.persona,
-            titulo: 'Lo acuerdan entre todos',
-            detalle: 'Tú pones el orden a mano',
-            elegida: _orden == OrdenSan.acuerdo,
-            alTocar: () => setState(() => _orden = OrdenSan.acuerdo),
-          ),
-          OpcionSeleccion(
-            icono: IconoMiSan.sorteo,
-            titulo: 'Se rifa en cada entrega',
-            detalle: 'Cada vez que se reúne el dinero se rifa entre los que faltan; quien sale queda tachado',
-            elegida: _seRifa,
-            alTocar: () => setState(() => _orden = OrdenSan.rifaCadaEntrega),
-          ),
-        ],
-      ),
+      if (_porNumeros) ...<Widget>[
+        Semantics(header: true, child: Text('El orden', style: t.textTheme.titleMedium)),
+        const SizedBox(height: 8),
+        Text(
+          _asigna == AsignaNumeros.organizadora
+              ? 'El orden lo armas en el paso siguiente: pones a quien pidió turno y MiSan sortea a los demás.'
+              : 'Cuando se llene el cupo, MiSan sortea las fechas y guarda una clave para comprobarlo.',
+          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
+      ] else ...<Widget>[
+        Text('¿Cómo se decide el orden?', style: t.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Grupo(
+          margen: EdgeInsets.zero,
+          sangria: 72,
+          hijos: <Widget>[
+            OpcionSeleccion(
+              icono: IconoMiSan.sorteo,
+              titulo: 'Sorteo en la app',
+              detalle:
+                  'Un solo sorteo al inicio: cada quien sabe su fecha desde el primer día. MiSan guarda una clave para comprobarlo.',
+              elegida: _orden == OrdenSan.sorteo,
+              alTocar: () => setState(() => _orden = OrdenSan.sorteo),
+            ),
+            OpcionSeleccion(
+              icono: IconoMiSan.libreta,
+              titulo: 'Ya tienen el orden',
+              detalle: 'Con papelitos, de acuerdo o como lo decidan: tú lo anotas.',
+              elegida: _orden == OrdenSan.acuerdo || _orden == OrdenSan.papelitos,
+              alTocar: () => setState(() => _orden = OrdenSan.acuerdo),
+            ),
+            OpcionSeleccion(
+              icono: IconoMiSan.ronda,
+              titulo: 'Se rifa en cada entrega',
+              detalle: 'No hay orden fijo: en cada fecha se rifa entre los que faltan por cobrar.',
+              elegida: _seRifa,
+              alTocar: () => setState(() => _orden = OrdenSan.rifaCadaEntrega),
+            ),
+          ],
+        ),
+      ],
       if (_seRifa) ...<Widget>[
         const SizedBox(height: 24),
         Semantics(
@@ -775,12 +783,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         ),
       ],
-      if (_orden == OrdenSan.sorteo) ...<Widget>[
+      if (!_porNumeros && _orden == OrdenSan.sorteo) ...<Widget>[
         const SizedBox(height: 12),
         Text(
-          _porNumeros
-              ? 'Cuando se llene el cupo, MiSan reparte las fechas y arma quién le paga a quién.'
-              : 'Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.',
+          'Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.',
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ],
