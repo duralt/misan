@@ -1,4 +1,4 @@
--- Corre esto en la base REAL antes de subir las migraciones 20261205180000, 20261205200000, 20261205220000 20261205233000 y 20261206001000.
+-- Corre esto en la base REAL antes de subir las migraciones 20261205180000, 20261205200000, 20261205220000 20261205233000 20261206001000 y 20261206100000.
 -- Cada fila debe dar 0; si no, esas filas harían fallar la restricción nueva.
 select 'miembros con cantidad que no es ½ ni entera' as revisar, count(*) as filas
   from public.miembros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
@@ -32,4 +32,14 @@ union all
 select 'sanes por sorteo en la app ya activos sin ningún sorteo guardado (arrancaron sin sortear)', count(*)
   from public.sanes s
  where s.orden = 'sorteo_app' and s.estado <> 'formando'
-   and not exists (select 1 from public.sorteos o where o.san_id = s.id and o.fecha_id is null);
+   and not exists (select 1 from public.sorteos o where o.san_id = s.id and o.fecha_id is null)
+union all
+select 'teléfonos que no cumplen +dígitos (E.164) en ' || x.tabla, count(*)
+  from (
+    select 'personas_privado' as tabla, telefono from public.personas_privado
+    union all select 'miembros_contacto', telefono from public.miembros_contacto
+    union all select 'divisiones', telefono from public.divisiones
+    union all select 'plantilla_miembros', telefono from public.plantilla_miembros
+  ) x
+ where x.telefono is not null and x.telefono !~ '^\+[1-9][0-9]{7,14}$'
+ group by x.tabla;

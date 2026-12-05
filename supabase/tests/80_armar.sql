@@ -34,7 +34,7 @@ select is((select numeros::int from public.miembros where id = current_setting('
 select is((select telefono from public.miembros_contacto where miembro_id = current_setting('t.m2')::uuid), '+18095550201',
   'Con teléfono, el contacto queda normalizado');
 select throws_ok($$ select public.invitar(current_setting('t.chico')::uuid, 'Mala Prueba', '12') $$,
-  'P0001', 'Ese teléfono no es válido', 'Un teléfono mal escrito sigue fallando');
+  'P0001', 'Ese número necesita el código del país.', 'Un teléfono mal escrito sigue fallando');
 
 select set_config('t.m3', public.invitar(current_setting('t.chico')::uuid, 'Junior mal anotado', '809-555-0297')::text, true);
 select lives_ok($$ select public.poner_telefono(current_setting('t.m3')::uuid, '809-555-0003') $$,
