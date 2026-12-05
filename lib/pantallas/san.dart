@@ -491,6 +491,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final int nPorConfirmar = porConfirmar.length;
     final int cobrado = cuenta.confirmado;
     final int total = cuenta.total;
+    final int nOtros = cuenta.pagos;
     final int falta = deben;
     final bool yoRecibo = san.turnoProximo.miembro == Gente.yokasta;
 
