@@ -28,8 +28,8 @@ select is((select telefono_validado_en is not null from public.personas_privado 
   'Las cuentas con teléfono confirmado nacen validadas');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.v', public.crear_san('{"nombre":"Invitar","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":4,"primer_pago":"2027-05-03","mis_numeros":1}'::jsonb)::text, true);
-select set_config('t.s', public.crear_san('{"nombre":"Validar","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"orden":"a_mano","primer_pago":"2027-05-03","mis_numeros":2}'::jsonb)::text, true);
-select set_config('t.g', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[{"n":2,"numeros":2}]}]', true);
+select set_config('t.s', public.crear_san('{"nombre":"Validar","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"primer_pago":"2027-05-03","mis_numeros":2}'::jsonb)::text, true);
+select set_config('t.g', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[]}]', true);
 select lives_ok($$ select public.invitar(current_setting('t.v')::uuid, 'Sin validar', '809-555-0081', 1) $$, 'Se invita al teléfono de una cuenta sin validar');
 select is((select persona_id from public.miembros where nombre = 'Sin validar'), null::uuid, 'La invitación no se enlaza a un teléfono sin validar');
 select pg_temp.como('a0000000-0000-4000-8000-000000000081');
@@ -60,38 +60,17 @@ select is((select telefono from public.personas_privado where persona_id = 'a000
 
 -- Divisiones: sin validar no ve ni acepta
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
--- =====================================================================
--- 2 · Semilla del sorteo dada por el servidor
--- =====================================================================
-select pg_temp.como('a0000000-0000-4000-8000-000000000002');
-select throws_ok($$ select public.pedir_semilla(current_setting('t.s')::uuid, current_setting('t.g')::jsonb) $$,
-  'P0001', 'Solo quien organiza pide el sorteo', 'Solo quien organiza pide la semilla');
+-- (el sorteo lo hace el servidor entero: ver 120_sorteo_servidor)
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select throws_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n":1,"fecha":"2027-05-03"},{"n":2,"fecha":"2027-05-10"}]'::jsonb, current_setting('t.g')::jsonb, 'inventada') $$,
-  'P0001', 'La lista cambió: pide el sorteo otra vez.', 'Una semilla inventada se rechaza');
-select set_config('t.sem1', public.pedir_semilla(current_setting('t.s')::uuid, current_setting('t.g')::jsonb), true);
-select is(public.pedir_semilla(current_setting('t.s')::uuid, current_setting('t.g')::jsonb), current_setting('t.sem1'), 'La misma lista da la misma semilla');
-select is((select count(*)::int from public.semillas_sorteo where san_id = current_setting('t.s')::uuid), 1, 'Y no cuenta otro intento');
-select set_config('t.g2', jsonb_set(current_setting('t.g')::jsonb, '{1,pedido}', 'true')::text, true);
-select set_config('t.sem2', public.pedir_semilla(current_setting('t.s')::uuid, current_setting('t.g2')::jsonb), true);
-select isnt(current_setting('t.sem2'), current_setting('t.sem1'), 'Una lista distinta da otra semilla');
-select is((select count(*)::int from public.semillas_sorteo where san_id = current_setting('t.s')::uuid), 2, 'Y cuenta un intento más');
-select throws_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n":1,"fecha":"2027-05-03"},{"n":2,"fecha":"2027-05-10"}]'::jsonb, current_setting('t.g')::jsonb, current_setting('t.sem1')) $$,
-  'P0001', 'La lista cambió: pide el sorteo otra vez.', 'Solo vale la última semilla que dio el servidor');
-select throws_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n":1,"fecha":"2027-05-03"},{"n":2,"fecha":"2027-05-10"}]'::jsonb,
-    jsonb_set(current_setting('t.g2')::jsonb, '{1,numeros}', '1'), current_setting('t.sem2')) $$,
-  'P0001', null, 'Con otra lista no vale (cambió la huella o los números)');
-select is(public.pedir_semilla(current_setting('t.s')::uuid, current_setting('t.g')::jsonb), current_setting('t.sem1'), 'Volver a pedir la primera lista da la primera semilla');
-select lives_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n":1,"fecha":"2027-05-03"},{"n":2,"fecha":"2027-05-10"}]'::jsonb, current_setting('t.g')::jsonb, current_setting('t.sem1')) $$,
-  'Con la última semilla y la misma lista, se arma');
-select is((public.ver_sorteo(current_setting('t.s')::uuid) -> 'preparaciones' ->> 'intentos')::int, 2, 'ver_sorteo dice cuántas veces se preparó');
-select is(jsonb_array_length(public.ver_sorteo(current_setting('t.s')::uuid) -> 'preparaciones' -> 'detalle'), 2, 'Y cuándo');
+select lives_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n":1,"fecha":"2027-05-03"},{"n":2,"fecha":"2027-05-10"}]'::jsonb, current_setting('t.g')::jsonb) $$,
+  'Se arma a mano el san de validar');
 reset role;
-select throws_ok($$ update public.semillas_sorteo set semilla = 'x' where san_id = current_setting('t.s')::uuid $$,
-  'P0001', 'Una semilla dada no se puede cambiar', 'La semilla dada es inmutable');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.responder_invitacion((select id from public.miembros where nombre = 'Darío Prueba' and san_id = current_setting('t.s')::uuid), true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.s')::uuid) $$, 'Se sortea el san de validar');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select lives_ok($$ select set_config('t.dv', public.pedir_division(current_setting('t.s')::uuid, 'Cuenta Cuatro', '809-555-0084', 1)::text, true) $$, 'Darío pide dividir con una cuenta sin validar');
 select pg_temp.como('a0000000-0000-4000-8000-000000000084');
 select is((select count(*)::int from public.divisiones), 0, 'Sin validar no ve la división');
@@ -134,7 +113,7 @@ select throws_ok($$ select public.pedir_division(current_setting('t.r')::uuid, '
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.gg', public.crear_san('{"nombre":"Gan2","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1001,"cupo":3,"ganancia_pct":3,"primer_pago":"2027-07-05","mis_numeros":1}'::jsonb)::text, true);
 select public.armar_san(current_setting('t.gg')::uuid, '[{"n":1,"fecha":"2027-07-05"},{"n":2,"fecha":"2027-07-12"},{"n":3,"fecha":"2027-07-19"}]'::jsonb,
-  '[{"nombre":"Yo","numeros":1,"yo":true,"cobros":[{"n":1,"numeros":1}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":1,"cobros":[{"n":2,"numeros":1}]},{"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":1,"cobros":[{"n":3,"numeros":1}]}]'::jsonb);
+  '[{"nombre":"Yo","numeros":1,"yo":true,"cobros":[{"n":1,"numeros":1,"pedido":true}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":1,"cobros":[{"n":2,"numeros":1,"pedido":true}]},{"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":1,"cobros":[{"n":3,"numeros":1,"pedido":true}]}]'::jsonb);
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.responder_invitacion((select id from public.miembros where san_id = current_setting('t.gg')::uuid and persona_id = auth.uid()), true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');

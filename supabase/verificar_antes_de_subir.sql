@@ -1,4 +1,4 @@
--- Corre esto en la base REAL antes de subir las migraciones 20261205180000 y 20261205200000.
+-- Corre esto en la base REAL antes de subir las migraciones 20261205180000, 20261205200000 y 20261205220000.
 -- Cada fila debe dar 0; si no, esas filas harían fallar la restricción nueva.
 select 'miembros con cantidad que no es ½ ni entera' as revisar, count(*) as filas
   from public.miembros where not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
@@ -14,4 +14,9 @@ select 'respuestas_renovacion con cantidad que no es ½ ni entera', count(*)
  where numeros is not null and not (numeros = 0.5 or (numeros >= 1 and numeros = trunc(numeros)))
 union all
 select 'miembros con cobros en más de una fecha', count(*)
-  from (select miembro_id from public.cobros group by miembro_id having count(*) > 1) x;
+  from (select miembro_id from public.cobros group by miembro_id having count(*) > 1) x
+union all
+select 'miembros de sanes que se rifan con números distintos a una entrega (no podrían activarse)', count(*)
+  from public.miembros m join public.sanes s on s.id = m.san_id
+ where s.orden = 'rifa_cada_entrega' and s.estado = 'formando' and m.estado in ('invitado', 'activo')
+   and m.numeros <> s.numeros_por_fecha;

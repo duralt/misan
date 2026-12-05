@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -21,7 +21,7 @@ select is(public.calcular_fechas('2027-01-31', 'mensual', '{31}', 3),
   'Mensual cae el último día si el mes no tiene ese día');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
-select throws_ok($$ select public.sortear('b0000000-0000-4000-8000-000000000002') $$, 'P0001', 'Este san no se sortea en la app',
+select throws_ok($$ select public.sortear_reparto('b0000000-0000-4000-8000-000000000002') $$, 'P0001', 'Este san no se sortea en la app',
   'Un san por números no se sortea en la app');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
@@ -30,34 +30,33 @@ select set_config('t.clave', (select clave from public.sanes where id = current_
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.unirse_con_clave(current_setting('t.clave'), 1);
-select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Solo quien organiza puede sortear',
+select throws_ok($$ select public.sortear_reparto(current_setting('t.san')::uuid) $$, 'P0001', 'Solo quien organiza puede sortear',
   'Solo quien organiza sortea');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Faltan miembros: hay 2 y el cupo es 3',
+select throws_ok($$ select public.sortear_reparto(current_setting('t.san')::uuid) $$, 'P0001', 'Faltan miembros: hay 2 y el cupo es 3',
   'No se sortea con el cupo incompleto');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select public.unirse_con_clave(current_setting('t.clave'), 1);
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'La organizadora sortea');
+select set_config('t.r1', public.sortear_reparto(current_setting('t.san')::uuid)::text, true);
+select ok((current_setting('t.r1')::jsonb ->> 'ok')::boolean, 'La organizadora sortea');
 
 reset role;
 select is((select count(*)::int from public.fechas where san_id = current_setting('t.san')::uuid), 3, 'Hay 3 fechas');
 select is((select array_agg(fecha order by n) from public.fechas where san_id = current_setting('t.san')::uuid),
   array['2027-01-04', '2027-01-11', '2027-01-18']::date[], 'Semanal: una fecha cada 7 días');
-select is(
-  (select array_agg(c.miembro_id order by f.n) from public.cobros c join public.fechas f on f.id = c.fecha_id
-    where f.san_id = current_setting('t.san')::uuid),
-  (select array_agg(m.id order by encode(extensions.digest((select o.semilla from public.sorteos o where o.san_id = s.id) || ':' || m.id::text, 'sha256'), 'hex'))
-     from public.miembros m join public.sanes s on s.id = m.san_id where m.san_id = current_setting('t.san')::uuid),
-  'El orden sale del sha256 de semilla:miembro, así se puede comprobar después');
+select is((select count(distinct c.fecha_id)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
+            where f.san_id = current_setting('t.san')::uuid), 3, 'Cada persona queda en una fecha distinta');
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.san')::uuid), 1, 'Queda el registro del sorteo');
+select is((select semilla from public.sorteos where san_id = current_setting('t.san')::uuid), current_setting('t.r1')::jsonb ->> 'clave',
+  'La clave que se devuelve es la guardada');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Este san ya se sorteó',
-  'Un san se sortea una sola vez');
+select set_config('t.r2', public.sortear_reparto(current_setting('t.san')::uuid)::text, true);
+select is((current_setting('t.r2')::jsonb ->> 'veces')::int, 2, 'Se puede sortear de nuevo antes de empezar: ya van 2');
 
 -- rifa en cada entrega
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');

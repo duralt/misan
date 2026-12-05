@@ -49,21 +49,18 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select public.unirse_con_clave(current_setting('t.ca'), 1);
 select public.unirse_con_clave(current_setting('t.cb'), 1);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.sortear(current_setting('t.a')::uuid) $$, 'Se sortea el san A');
-select lives_ok($$ select public.sortear(current_setting('t.b')::uuid) $$, 'Se sortea el san B');
-select throws_ok($$ select public.sortear(current_setting('t.a')::uuid) $$, 'P0001', 'Este san ya se sorteó',
-  'El segundo sorteo falla');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.a')::uuid) $$, 'Se sortea el san A');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.b')::uuid) $$, 'Se sortea el san B');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select throws_ok($$ select public.sortear_reparto(current_setting('t.a')::uuid) $$, 'P0001', 'Solo quien organiza puede sortear',
+  'Un miembro que no organiza no puede sortear');
 reset role;
 select ok((select semilla from public.sorteos where san_id = current_setting('t.a')::uuid)
           <> (select semilla from public.sorteos where san_id = current_setting('t.b')::uuid),
   'Cada sorteo tiene su propia semilla');
-select is(
-  (select array_agg(c.miembro_id order by f.n) from public.cobros c join public.fechas f on f.id = c.fecha_id
-    where f.san_id = current_setting('t.a')::uuid),
-  (select array_agg(m.id order by encode(extensions.digest(o.semilla || ':' || m.id::text, 'sha256'), 'hex'))
-     from public.miembros m join public.sorteos o on o.san_id = m.san_id
-    where m.san_id = current_setting('t.a')::uuid),
-  'El orden guardado coincide con recalcularlo desde la semilla');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select ok((public.repetir_sorteo(current_setting('t.a')::uuid) ->> 'reproduce')::boolean,
+  'Rehacer el sorteo desde la clave guardada da el mismo reparto');
 
 -- 4. Tope diario de búsquedas.
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');

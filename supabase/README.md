@@ -53,12 +53,12 @@ Las llama la app con `supabase.rpc(...)`. Todas son `security definer` con `sear
 - Renovación: `preparar_renovacion`, `responder_renovacion`.
 - Armar un san (formando): `invitar(san, nombre, teléfono, números)` (teléfono obligatorio), `poner_telefono` (pone o cambia el teléfono de un miembro y lo enlaza si ya tiene cuenta),
   `cambiar_fecha` (mueve una fecha sin salirse de sus vecinas y avisa si el san está activo),
-  `armar_san(san, fechas, gente, semilla)` (guarda de una vez fechas, gente, números y cobros con su `pedido`; si llega la semilla, guarda el sorteo de los que no pidieron turno; solo si nadie más ha entrado; no activa el san).
+  `armar_san(san, fechas, gente)` (guarda de una vez fechas, gente, números y cobros con su `pedido`; no sortea ni toca `sorteos`; en un san por sorteo solo coloca a mano los turnos pedidos; rechaza los sanes que se rifan; solo si nadie más ha entrado; no activa el san).
 - Medio número (cambiaron a `numeric`): `invitar`, `unirse_con_clave`, `asignar_numeros`, `responder_renovacion`, `armar_san`; `crear_san` acepta `medios` y `mis_numeros` en medios. `ver_invitacion` devuelve también `medios`.
 - Sanes sin terminar: `guardar_borrador`, `mis_borradores`, `leer_borrador`, `borrar_borrador` (hasta 20 por persona, 200 KB cada uno). `limpiar_borradores` es del servidor: avisa a los 23 y 29 días sin tocar y borra a los 30; se programa con `pg_cron` a las 13:00 UTC si la extensión está disponible.
 - Vista `estado_cuotas`: cuánto debe, envió y tiene confirmado cada miembro en cada fecha.
 
-El sorteo es verificable: se genera una semilla al azar (que se guarda en `sorteos.semilla`) y el orden sale de ordenar `sha256(semilla || ':' || miembro_id)`. Un san se sortea una sola vez y cada entrega de una rifa también.
+El sorteo lo hace el servidor entero (`sortear_reparto(san)`): genera la semilla con `gen_random_bytes` y reparte a quienes no tienen turno fijo (personas por `sha256(semilla:miembro)`, fechas candidatas por `sha256(semilla:miembro:fecha)`, vuelta atrás con tope de 200,000 pasos). Si no hay reparto no guarda nada y dice a quién no le caben los números. Se puede repetir antes de empezar; `sorteos` es de solo añadir.
 
 ## Probar sin Docker
 
@@ -88,7 +88,7 @@ Los secretos nunca van en el repositorio. El seed no se sube.
 ## Arreglos de la revisión (migración `20261205200000_reglas_dic5_arreglos.sql`)
 
 - **Teléfono validado:** `personas_privado.telefono_validado_en` (nulo = sin validar). Solo un teléfono validado enlaza invitaciones y divisiones, sale en `buscar_por_telefono` y cuenta en `ver_invitacion`/RLS. Queda validado si la cuenta lo confirmó (`auth.users.phone_confirmed_at`) o si el servidor llama `validar_telefono(persona, teléfono)` (solo `service_role`). Un teléfono validado no puede estar en dos personas; uno sin validar no estorba.
-- **Sorteo sin semilla escogida:** `pedir_semilla(san, lista)` da la semilla (la misma para la misma lista, otra y un intento más para una lista distinta). `armar_san` solo acepta la última semilla dada y la misma lista; si no: «La lista cambió: pide el sorteo otra vez.» `ver_sorteo` devuelve los intentos, las rifas y los movimientos (también por `cambiar_fecha` y por dividir).
+- **Sorteo del servidor (DB6):** `sortear_reparto(san)` (solo quien organiza), `repetir_sorteo(san)` (cualquier miembro: vuelve a calcular con la clave y la entrada guardadas, dice si salen los mismos cobros de ahora y a quién se movió a mano) y `ver_sorteo(san)` (clave del último sorteo, entrada, resultado, veces, rifas y movimientos). Ya no existen `pedir_semilla` ni `semillas_sorteo`. Rifa: cada miembro lleva exactamente los números de una entrega. Si cambia `auth.users.phone` se suelta `telefono_validado_en`; solo vuelve al confirmar ese número.
 - **Rifas:** un san que se rifa no admite medios ni dividir un número (la app debe ocultarlo).
 - **Ganancia:** un solo pago de ganancia por fecha y persona; `lo_que_te_llega(fecha, miembro)` da bruto, cuota propia, ganancia y neto.
 - **Dividir:** la parte de la persona nueva respeta el tope; una división `pendiente_cuadre` la puede cancelar quien la pidió o rechazar quien organiza.

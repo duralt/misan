@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(120);
+select plan(118);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -99,9 +99,9 @@ select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid,
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.armar_san(current_setting('t.g')::uuid,
     '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"},{"n":3,"fecha":"2027-02-15"}]'::jsonb,
-    '[{"nombre":"Yo","numeros":1,"yo":true,"cobros":[{"n":1,"numeros":1}]},
-      {"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":1,"cobros":[{"n":2,"numeros":1}]},
-      {"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":1,"cobros":[{"n":3,"numeros":1}]}]'::jsonb) $$,
+    '[{"nombre":"Yo","numeros":1,"yo":true,"cobros":[{"n":1,"numeros":1,"pedido":true}]},
+      {"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":1,"cobros":[{"n":2,"numeros":1,"pedido":true}]},
+      {"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":1,"cobros":[{"n":3,"numeros":1,"pedido":true}]}]'::jsonb) $$,
   'Se arma el san con ganancia');
 select pg_temp.como(null);
 select results_eq($$ select ganancia_pct::int, ganancia_por_numero from public.ver_invitacion(current_setting('t.gclave')) $$,
@@ -317,12 +317,12 @@ select public.responder_invitacion((select id from public.miembros where san_id 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select public.responder_invitacion((select id from public.miembros where san_id = current_setting('t.so')::uuid and persona_id = auth.uid()), true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.sortear(current_setting('t.so')::uuid) $$, 'Quien organiza sortea');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.so')::uuid) $$, 'Quien organiza sortea');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
-select is(jsonb_array_length(public.ver_sorteo(current_setting('t.so')::uuid) -> 'entrada'), 3, 'Un miembro lee la lista que entró (3)');
+select is(jsonb_array_length(public.ver_sorteo(current_setting('t.so')::uuid) -> 'entrada' -> 'entran'), 3, 'Un miembro lee la lista que entró (3)');
 select is(jsonb_array_length(public.ver_sorteo(current_setting('t.so')::uuid) -> 'fuera'), 0, 'Y nadie quedó fuera');
-select isnt(public.ver_sorteo(current_setting('t.so')::uuid) ->> 'semilla', '', 'Y ve la semilla');
-select is(public.ver_sorteo(current_setting('t.so')::uuid) ->> 'clave', (select clave from public.sanes where id = current_setting('t.so')::uuid), 'Y la clave');
+select isnt(public.ver_sorteo(current_setting('t.so')::uuid) ->> 'clave', '', 'Y ve la clave del sorteo');
+select is(public.ver_sorteo(current_setting('t.so')::uuid) ->> 'clave', (select semilla from public.sorteos where san_id = current_setting('t.so')::uuid), 'Y es la que quedó guardada');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select throws_ok($$ select public.ver_sorteo(current_setting('t.so')::uuid) $$, 'P0001', 'No eres miembro de este san', 'Alguien de fuera no lo lee');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
@@ -342,16 +342,10 @@ select throws_ok($$ update public.sorteos set clave = 'X' where san_id = current
 update public.sanes set estado = 'activo' where id = current_setting('t.so')::uuid;
 select throws_ok($$ delete from public.sorteos where san_id = current_setting('t.so')::uuid $$, 'P0001', 'Un sorteo guardado no se puede borrar', 'Ni se borra con el san andando');
 
--- armar_san con semilla guarda entrada y fuera
+-- armar_san ya no toca los sorteos
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.g2', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},
-      {"nombre":"B Prueba","telefono":"809-555-0403","numeros":2,"cobros":[{"n":2,"numeros":2}]}]', true);
-select set_config('t.sem', public.pedir_semilla(current_setting('t.d2')::uuid, current_setting('t.g2')::jsonb), true);
-select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
-    current_setting('t.g2')::jsonb, current_setting('t.sem'));
-select is(jsonb_array_length(public.ver_sorteo(current_setting('t.d2')::uuid) -> 'entrada'), 1, 'armar_san guarda quién entró al sorteo (1)');
-select is(jsonb_array_length(public.ver_sorteo(current_setting('t.d2')::uuid) -> 'fuera'), 1, 'Y quién quedó fuera por turno pedido (1)');
-select is(public.ver_sorteo(current_setting('t.d2')::uuid) ->> 'semilla', current_setting('t.sem'), 'Con su semilla');
+select set_config('t.nsor', (select count(*)::text from public.sorteos where san_id = current_setting('t.so')::uuid), true);
+select is(current_setting('t.nsor')::int, 1, 'El sorteo del san sigue guardado una vez');
 
 select * from finish();
 rollback;

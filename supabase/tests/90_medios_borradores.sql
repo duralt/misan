@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(89);
+select plan(83);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -101,8 +101,7 @@ select set_config('t.nm', public.crear_san('{"nombre":"Cien sin medios","modalid
 select throws_ok($$ select public.armar_san(current_setting('t.nm')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
   'P0001', 'Este san no admite medio número', 'armar_san sin medios rechaza medios');
 
-select set_config('t.sem1', public.pedir_semilla(current_setting('t.big')::uuid, current_setting('t.gente')::jsonb), true);
-select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb, current_setting('t.sem1')) $$,
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
   'armar_san con medios guarda el armado');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 29, 'Quedan 29 miembros');
 select is((select sum(numeros) from public.miembros where san_id = current_setting('t.big')::uuid), 100.0,
@@ -117,36 +116,17 @@ select is((select count(distinct f.n)::int from public.cobros c join public.miem
             join public.fechas f on f.id = c.fecha_id
             where m.san_id = current_setting('t.big')::uuid and c.numeros = 0.5), 1, 'Todos en la fecha 10');
 
--- Turno pedido por cobro y semilla del sorteo
+-- Turno pedido por cobro
 select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
             where f.san_id = current_setting('t.big')::uuid and c.pedido), 4,
   'El pedido se guarda en los cobros de quienes lo pidieron');
-select is((select count(*)::int from public.sorteos where san_id = current_setting('t.big')::uuid and semilla = current_setting('t.sem1')), 1,
-  'Con semilla se guarda el sorteo');
-select is((select jsonb_array_length(resultado) from public.sorteos where san_id = current_setting('t.big')::uuid),
-  (select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
-    where f.san_id = current_setting('t.big')::uuid and not c.pedido),
-  'El resultado trae solo los cobros que no pidieron turno');
-select is((select sum((r ->> 'numeros')::numeric) from public.sorteos s, jsonb_array_elements(s.resultado) r
-            where s.san_id = current_setting('t.big')::uuid),
-  100 - (select sum(c.numeros) from public.cobros c join public.fechas f on f.id = c.fecha_id
-          where f.san_id = current_setting('t.big')::uuid and c.pedido),
-  'Y los números del resultado son los que no se pidieron');
-select is((select (resultado -> 0 -> 'n')::int from public.sorteos where san_id = current_setting('t.big')::uuid), 1,
-  'El resultado va por fecha');
-select set_config('t.gente2', jsonb_set(current_setting('t.gente')::jsonb, '{6,pedido}', 'true')::text, true);
-select set_config('t.sem2', public.pedir_semilla(current_setting('t.big')::uuid, current_setting('t.gente2')::jsonb), true);
-select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente2')::jsonb, current_setting('t.sem2')) $$,
-  'Volver a armar con otra semilla funciona');
-select is((select count(*)::int || '/' || max(semilla) from public.sorteos where san_id = current_setting('t.big')::uuid), '1/' || current_setting('t.sem2'),
-  'La semilla nueva reemplaza a la anterior');
-select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
-  'Armar sin semilla funciona');
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.big')::uuid), 0,
-  'Sin semilla no queda un sorteo viejo que ya no corresponde');
-select set_config('t.sem3', public.pedir_semilla(current_setting('t.big')::uuid, current_setting('t.gente')::jsonb), true);
-select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb, current_setting('t.sem1')) $$,
-  'Y se puede volver a armar con semilla');
+  'Un san armado a mano no guarda sorteo');
+select set_config('t.gente2', jsonb_set(current_setting('t.gente')::jsonb, '{6,pedido}', 'true')::text, true);
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente2')::jsonb) $$,
+  'Volver a armar funciona');
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
+  'Y se puede volver a armar otra vez');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid), 29,
   'Sin duplicar miembros');
 
