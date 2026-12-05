@@ -45,8 +45,10 @@ jobs:
           echo "::add-mask::$ENC"
           REGION=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID" | python3 -c 'import sys,json;print(json.load(sys.stdin)["region"])')
           echo "Región del proyecto: $REGION"
-          for h in "aws-0-$REGION" "aws-1-$REGION"; do
-            URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENC}@${h}.pooler.supabase.com:5432/postgres"
+          # Si el token puede leer la configuración del pooler, se usa ese servidor; si no, se prueban los conocidos.
+          POOLER=$(curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/config/database/pooler" | python3 .github/scripts/servidor_pooler.py || true)
+          for h in $POOLER "aws-0-$REGION.pooler.supabase.com" "aws-1-$REGION.pooler.supabase.com" "aws-2-$REGION.pooler.supabase.com" "aws-3-$REGION.pooler.supabase.com"; do
+            URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENC}@${h}:5432/postgres"
             echo "::add-mask::$URL"
             echo "Probando $h…"
             if supabase db push --db-url "$URL" --dry-run; then
