@@ -202,7 +202,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
         Text(
           _c.empezo
               ? 'El san ya empezó. Se lo pedimos a quien organiza, que revisa las cuentas antes de aceptar.'
-              : 'Quien organiza tiene que aceptar a ${v.nombre}.',
+              : 'Quien organiza tiene que aceptar a ${conPunto(v.nombre)}',
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ];

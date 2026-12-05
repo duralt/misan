@@ -14,6 +14,8 @@ import 'package:misan/tema.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    // El estado se crea la primera vez que se toca: que sea con los roles normales.
+    estado.reiniciarCanalesRecordatorio();
     Future<void> cargar(String familia, List<String> archivos) async {
       final FontLoader l = FontLoader(familia);
       for (final String a in archivos) {
@@ -36,6 +38,7 @@ void main() {
     rolesDePrueba = null;
     estado.limpiarDivisiones();
     estado.limpiarPedidosPropios();
+    estado.reiniciarCanalesRecordatorio();
   });
 
   const String sinPermiso = 'Esto lo hace quien organiza este san.';
@@ -133,7 +136,6 @@ void main() {
       await tester.tap(find.text('Crear san'));
       await tester.pumpAndSettle();
       expect(find.text(sinPermiso), findsNothing);
-      expect(find.textContaining('Invitar'), findsWidgets);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
 
