@@ -58,8 +58,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   void initState() {
     super.initState();
     if (sinTerminar.de(widget.san.id) != null) {
-      sinTerminar.abrir(widget.san.id);
-      _guardarSinTerminar();
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (!mounted) return;
+        sinTerminar.abrir(widget.san.id);
+        _guardarSinTerminar();
+      });
     }
     // Al abrir por primera vez un san traído de Excel: quienes pidieron una fecha que no les cabe.
     if (estado.armadoDe(widget.san.id) == null) {

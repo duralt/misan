@@ -186,7 +186,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       try {
         _aplicar(st.campos);
         _ultimoGuardado = jsonEncode(_campos());
-        sinTerminar.abrir(st.id);
+        WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+          if (mounted) sinTerminar.abrir(st.id);
+        });
       } catch (_) {
         // Lo guardado no se pudo leer: se empieza en blanco.
       }
