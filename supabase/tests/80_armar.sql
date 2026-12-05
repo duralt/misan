@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(61);
+select plan(72);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -227,6 +227,59 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
   'P0001', 'Ya hay gente que entró a este san: cambia los números y las fechas uno por uno',
   'Si alguien ya entró con su cuenta, no se rearma');
+
+-- ---- más casos de armar_san ----
+reset role;
+update public.miembros set estado = 'invitado', persona_id = null where san_id = current_setting('t.big')::uuid and nombre = 'Persona de prueba 12';
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
+    jsonb_set(current_setting('t.gente')::jsonb, '{1,cobros,0,numeros}', '0')) $$,
+  'P0001', null, 'Un cobro con números en cero no vale');
+select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
+    jsonb_set(current_setting('t.gente')::jsonb, '{1,cobros,0,numeros}', '-4')) $$,
+  'P0001', null, 'Un cobro con números negativos no vale');
+select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
+    jsonb_set(current_setting('t.gente')::jsonb, '{1,cobros,0,n}', '11')) $$,
+  'P0001', null, 'Un cobro a una fecha que no existe no vale');
+select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid,
+    jsonb_set(current_setting('t.fechas')::jsonb, '{1,n}', '1'), current_setting('t.gente')::jsonb) $$,
+  'P0001', 'Las fechas tienen que numerarse del 1 al 10, sin huecos', 'Dos fechas con el mismo n no valen');
+select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
+    jsonb_set(current_setting('t.gente')::jsonb, '{1,yo}', 'true')) $$,
+  'P0001', 'Solo una persona puede ser la organizadora', 'Dos filas «yo» no valen');
+
+-- Quien rechazó o salió no bloquea y se reemplaza.
+reset role;
+update public.miembros set estado = 'activo', persona_id = null where san_id = current_setting('t.big')::uuid and nombre = 'Persona de prueba 12';
+update public.miembros set estado = 'rechazo' where san_id = current_setting('t.big')::uuid and nombre = 'Persona de prueba 12';
+update public.miembros set estado = 'salio' where san_id = current_setting('t.big')::uuid and nombre = 'Persona de prueba 13';
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
+  'Con miembros en rechazo o salió, armar_san pasa');
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid)
+          || '/' || (select count(*)::int from public.miembros where san_id = current_setting('t.big')::uuid and estado = 'invitado'),
+  '27/26', 'Los que rechazaron o salieron se reemplazan por la lista nueva');
+select is((select persona_id from public.miembros where san_id = current_setting('t.big')::uuid
+            and nombre = 'Persona de prueba 10'), 'a0000000-0000-4000-8000-000000000004'::uuid,
+  'Un invitado enlazado a una cuenta sigue enlazado y sin duplicar');
+
+-- ---- invitar enlaza solo a quien se deja encontrar ----
+reset role;
+update public.personas set encontrable = false where id = 'a0000000-0000-4000-8000-000000000005';
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select set_config('t.e1', public.invitar(current_setting('t.chico')::uuid, 'Encontrable', '809-555-0002')::text, true);
+select set_config('t.e2', public.invitar(current_setting('t.chico')::uuid, 'Escondido', '809-555-0005')::text, true);
+select is((select persona_id from public.miembros where id = current_setting('t.e1')::uuid),
+  'a0000000-0000-4000-8000-000000000002'::uuid, 'invitar enlaza a una persona encontrable');
+select is((select persona_id from public.miembros where id = current_setting('t.e2')::uuid), null::uuid,
+  'invitar no enlaza a quien no se deja encontrar');
+
+-- ---- cambiar_fecha en un san terminado ----
+reset role;
+update public.sanes set estado = 'terminado' where id = 'b0000000-0000-4000-8000-000000000001';
+select pg_temp.como('a0000000-0000-4000-8000-000000000001');
+select throws_ok($$ select public.cambiar_fecha('d1000000-0000-4000-8000-000000000002', '2026-12-11') $$,
+  'P0001', 'Ese san ya terminó', 'En un san terminado no se cambian fechas');
 
 select * from finish();
 rollback;

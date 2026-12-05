@@ -173,7 +173,7 @@ begin
   if not public.es_organizadora(s.id) then
     raise exception 'Solo la organizadora cambia fechas';
   end if;
-  if s.estado not in ('formando', 'activo') then raise exception 'El san ya terminó'; end if;
+  if s.estado not in ('formando', 'activo') then raise exception 'Ese san ya terminó'; end if;
   if f.entregada then raise exception 'Esa fecha ya se entregó'; end if;
   if p_nueva is null then raise exception 'Falta la nueva fecha'; end if;
   select x.fecha into v_antes from public.fechas x where x.san_id = s.id and x.n = f.n - 1;
@@ -234,7 +234,8 @@ begin
     raise exception 'Solo la organizadora arma el san';
   end if;
   if s.estado <> 'formando' then raise exception 'El san ya empezó: no se puede armar'; end if;
-  if exists (select 1 from public.miembros m where m.san_id = p_san and m.rol = 'miembro' and m.estado <> 'invitado') then
+  perform 1 from public.miembros m where m.san_id = p_san for update;
+  if exists (select 1 from public.miembros m where m.san_id = p_san and m.rol = 'miembro' and m.estado = 'activo') then
     raise exception 'Ya hay gente que entró a este san: cambia los números y las fechas uno por uno';
   end if;
   select * into v_org from public.miembros where san_id = p_san and rol = 'organizadora';
@@ -343,7 +344,7 @@ begin
 
   -- Todo cuadra: se guarda en esta misma transacción.
   delete from public.fechas where san_id = p_san;
-  delete from public.miembros where san_id = p_san and rol = 'miembro';
+  delete from public.miembros where san_id = p_san and rol = 'miembro' and estado <> 'activo';
   for e in select x from jsonb_array_elements(p_fechas) x order by (x ->> 'n')::int loop
     insert into public.fechas (san_id, n, fecha)
     values (p_san, (e ->> 'n')::smallint, (e ->> 'fecha')::date);
