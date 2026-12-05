@@ -11,9 +11,10 @@ pruebas (`tests/`) y la configuración local (`config.toml`). La app Flutter tod
 | `personas_privado` | Teléfono y correo. Solo los ve su dueña. |
 | `cuentas_cobro` | Banco, tipo, número, titular y documento de quien cobra. Solo la ve su dueña; los demás la piden por función y llega tapada. |
 | `sanes` | Los datos del san: modalidad, frecuencia, días, cuota, cupo, tope, clave de invitación y estado. |
-| `miembros` | Quién está en cada san, con cuántos números, qué turno pidió (cualquiera, primeros, últimos) y en qué estado (invitado, activo, rechazó, salió). |
+| `miembros` | Quién está en cada san, con cuántos números (en múltiplos de 0.5) y en qué estado (invitado, activo, rechazó, salió). |
 | `miembros_contacto` | Teléfono de cada miembro (opcional), para que la organizadora lo vea y para enganchar invitaciones. |
-| `fechas`, `cobros` | Las fechas de entrega y quién cobra en cada una, con cuántos números y si cobra directo o por la organizadora. |
+| `fechas`, `cobros` | Las fechas de entrega y quién cobra en cada una, con cuántos números, si cobra directo o por quien organiza, y si pidió ese turno (`pedido`). |
+| `borradores` | Sanes sin terminar de cada persona (el armado a medias en JSON). Solo por función; se avisan y se borran a los 30 días sin tocar. |
 | `pagos` | Pagos de cuota y traspasos: quién, a quién, cuánto, estado y captura. |
 | `sorteos` | Registro de cada sorteo o rifa, con la clave y el resultado, para poder comprobarlo. |
 | `cambios_turno` | Pedidos de cambio de fecha entre dos miembros y su resolución. |
@@ -24,7 +25,7 @@ pruebas (`tests/`) y la configuración local (`config.toml`). La app Flutter tod
 | `plantillas`, `plantilla_miembros` | Plantillas de san de cada organizadora. |
 | `renovaciones`, `respuestas_renovacion` | La pregunta «¿seguimos?» al terminar un san y lo que contesta cada quien. |
 
-Los montos son pesos enteros, las fechas son `date` y los momentos son `timestamptz`.
+Los números de cada persona pueden ser medios (`numeric(6,1)`, múltiplos de 0.5) solo en sanes con `sanes.medios`; los montos siguen siendo pesos enteros (si una cuenta no da entero, es un error, no se redondea), las fechas son `date` y los momentos son `timestamptz`.
 
 ## Quién ve qué
 
@@ -48,9 +49,11 @@ Las llama la app con `supabase.rpc(...)`. Todas son `security definer` con `sear
 - Ajustes: `guardar_avisos`, `guardar_recordatorios` (WhatsApp y SMS piden Plus), `marcar_leidas`.
 - Gente: `buscar_por_telefono` (máximo 500 números por vez).
 - Renovación: `preparar_renovacion`, `responder_renovacion`.
-- Armar un san (formando): `invitar` (teléfono obligatorio, turno pedido opcional), `poner_telefono` (pone o cambia el teléfono de un miembro y lo enlaza si ya tiene cuenta),
-  `pedir_turno` (anota si pide los primeros o los últimos turnos), `cambiar_fecha` (mueve una fecha sin salirse de sus vecinas y avisa si el san está activo),
-  `armar_san` (guarda de una vez fechas, gente, números, turnos y cobros; solo si nadie más ha entrado; no activa el san).
+- Armar un san (formando): `invitar(san, nombre, teléfono, números)` (teléfono obligatorio), `poner_telefono` (pone o cambia el teléfono de un miembro y lo enlaza si ya tiene cuenta),
+  `cambiar_fecha` (mueve una fecha sin salirse de sus vecinas y avisa si el san está activo),
+  `armar_san(san, fechas, gente, semilla)` (guarda de una vez fechas, gente, números y cobros con su `pedido`; si llega la semilla, guarda el sorteo de los que no pidieron turno; solo si nadie más ha entrado; no activa el san).
+- Medio número (cambiaron a `numeric`): `invitar`, `unirse_con_clave`, `asignar_numeros`, `responder_renovacion`, `armar_san`; `crear_san` acepta `medios` y `mis_numeros` en medios. `ver_invitacion` devuelve también `medios`.
+- Sanes sin terminar: `guardar_borrador`, `mis_borradores`, `leer_borrador`, `borrar_borrador` (hasta 20 por persona, 200 KB cada uno). `limpiar_borradores` es del servidor: avisa a los 23 y 29 días sin tocar y borra a los 30; se programa con `pg_cron` a las 13:00 UTC si la extensión está disponible.
 - Vista `estado_cuotas`: cuánto debe, envió y tiene confirmado cada miembro en cada fecha.
 
 El sorteo es verificable: se genera una semilla al azar (que se guarda en `sorteos.semilla`) y el orden sale de ordenar `sha256(semilla || ':' || miembro_id)`. Un san se sortea una sola vez y cada entrega de una rifa también.

@@ -48,7 +48,7 @@ select is((select persona_id from public.miembros where id = current_setting('t.
   'Quien no es encontrable queda sin persona hasta que acepte');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select lives_ok($$ select public.unirse_con_clave(current_setting('t.clave')) $$, 'Ana entra con la clave');
-select results_eq($$ select count(*)::int, max(numeros), max(estado::text) from public.miembros
+select results_eq($$ select count(*)::int, max(numeros)::int, max(estado::text) from public.miembros
                       where san_id = current_setting('t.san')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000004' $$,
   $$ values (1, 2, 'activo') $$, 'Entra con los números que le invitaron, sin duplicarse');
 
@@ -56,7 +56,7 @@ select results_eq($$ select count(*)::int, max(numeros), max(estado::text) from 
 select pg_temp.como(null);
 select is((select nombre from public.ver_invitacion(lower(current_setting('t.clave')))), 'Invitadas',
   'La página de invitación encuentra el san aunque escriban la clave en minúsculas');
-select is((select lugares_libres from public.ver_invitacion(current_setting('t.clave'))), 0,
+select is((select lugares_libres::int from public.ver_invitacion(current_setting('t.clave'))), 0,
   'Cuenta los números ocupados: 1 de ella, 1 de Nueva y 2 de Ana');
 select is((select count(*)::int from public.ver_invitacion('OFIC-0001')), 0,
   'Un san que ya empezó no se muestra');

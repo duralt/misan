@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(75);
+select plan(73);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -25,12 +25,12 @@ select throws_ok($$ select public.invitar(current_setting('t.chico')::uuid, 'Sin
 select set_config('t.m1', public.invitar(current_setting('t.chico')::uuid, 'Rosa Prueba', '809-555-0298')::text, true);
 select is((select nombre from public.miembros where id = current_setting('t.m1')::uuid), 'Rosa Prueba',
   'invitar con teléfono crea el miembro');
-select is((select pedido::text from public.miembros where id = current_setting('t.m1')::uuid), 'cualquiera',
-  'El turno pedido por defecto es cualquiera');
+select is((select numeros::int from public.miembros where id = current_setting('t.m1')::uuid), 1,
+  'Por defecto lleva un número');
 
-select set_config('t.m2', public.invitar(current_setting('t.chico')::uuid, 'Luis Prueba', '809-555-0201', 2, 'primeros')::text, true);
-select is((select pedido::text from public.miembros where id = current_setting('t.m2')::uuid), 'primeros',
-  'invitar guarda el turno pedido');
+select set_config('t.m2', public.invitar(current_setting('t.chico')::uuid, 'Luis Prueba', '809-555-0201', 2)::text, true);
+select is((select numeros::int from public.miembros where id = current_setting('t.m2')::uuid), 2,
+  'invitar guarda los números');
 select is((select telefono from public.miembros_contacto where miembro_id = current_setting('t.m2')::uuid), '+18095550201',
   'Con teléfono, el contacto queda normalizado');
 select throws_ok($$ select public.invitar(current_setting('t.chico')::uuid, 'Mala Prueba', '12') $$,
@@ -55,13 +55,9 @@ select lives_ok($$ select public.poner_telefono(current_setting('t.m1')::uuid, '
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.poner_telefono(current_setting('t.m1')::uuid, '809-555-0298') $$,
   'P0001', 'Solo quien organiza cambia teléfonos', 'Otra persona no cambia teléfonos');
-select throws_ok($$ select public.pedir_turno(current_setting('t.m1')::uuid, 'ultimos') $$,
-  'P0001', 'Solo quien organiza anota los turnos pedidos', 'pedir_turno: otra persona no');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.pedir_turno(current_setting('t.m1')::uuid, 'ultimos') $$,
-  'pedir_turno: la organizadora sí');
-select is((select pedido::text from public.miembros where id = current_setting('t.m1')::uuid), 'ultimos',
-  'El turno pedido queda guardado');
+select is((select count(*)::int from pg_proc where proname = 'pedir_turno'), 0,
+  'pedir_turno ya no existe (el turno pedido va en cada cobro)');
 
 -- =====================================================================
 -- cambiar_fecha (san de la oficina del seed: activo, fechas 07, 14 y 21 de diciembre)
@@ -105,8 +101,8 @@ reset role;
 select is((select count(*)::int from public.notificaciones where tipo = 'fecha_cambiada'), 2,
   'Mientras el san se forma no se avisa a nadie');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
-select throws_ok($$ select public.pedir_turno('c1000000-0000-4000-8000-000000000009', 'primeros') $$,
-  'P0001', 'El san ya empezó: no se cambian los turnos', 'No se piden turnos en un san que ya empezó');
+select throws_ok($$ select public.armar_san('b0000000-0000-4000-8000-000000000001', '[]'::jsonb, '[]'::jsonb) $$,
+  'P0001', 'El san ya empezó: no se puede armar', 'Un san que ya empezó no se arma (con o sin datos)');
 
 -- =====================================================================
 -- armar_san: 100 números, 10 por fecha, cuota 1,000, tope 5, 27 personas
@@ -133,9 +129,9 @@ select set_config('t.gente', (
     'telefono', case when i = 1 then null when i = 10 then '809-555-0004'
                      else '809-555-' || lpad((1100 + i)::text, 4, '0') end,
     'numeros', k,
-    'pedido', case when i % 7 = 0 then 'ultimos' when i % 5 = 0 then 'primeros' else 'cualquiera' end,
+    'pedido', case when i % 7 = 0 then 'ultimos' else null end,
     'yo', i = 1,
-    'cobros', (select jsonb_agg(jsonb_build_object('n', d, 'numeros', c) order by d)
+    'cobros', (select jsonb_agg(jsonb_build_object('n', d, 'numeros', c, 'pedido', pos.i % 5 = 0) order by d)
                from (select (p / 10) + 1 as d, count(*) as c from generate_series(pos.ini, pos.ini + pos.k - 1) p group by 1) q)
   ) order by i) from pos)::text, true);
 
@@ -191,10 +187,11 @@ select is((select debe from public.estado_cuotas where miembro_id = current_sett
 select is((select count(*)::int from public.estado_cuotas
             where miembro_id = current_setting('t.org')::uuid and n > 1 and debe = 5000), 9,
   'Y debe 5,000 en las otras nueve fechas');
-select is((select numeros from public.miembros where id = current_setting('t.org')::uuid), 5,
+select is((select numeros::int from public.miembros where id = current_setting('t.org')::uuid), 5,
   'La organizadora quedó con sus 5 números');
-select is((select pedido::text from public.miembros where san_id = current_setting('t.big')::uuid
-            and nombre = 'Persona de prueba 05'), 'primeros', 'El turno pedido se guarda');
+select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id
+            where f.san_id = current_setting('t.big')::uuid and c.pedido), 8,
+  'El turno pedido se guarda en los cobros (5 personas, 8 cobros)');
 select is((select count(*)::int from public.miembros_contacto c join public.miembros m on m.id = c.miembro_id
             where m.san_id = current_setting('t.big')::uuid and m.rol = 'miembro'), 26,
   'Cada persona (menos quien organiza) tiene su contacto');

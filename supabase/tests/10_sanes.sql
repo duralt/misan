@@ -49,7 +49,7 @@ select is((select count(*)::int from public.sanes where id = current_setting('t.
   'Quien no es del san no lo ve');
 
 select pg_temp.como(null);
-select is((select lugares_libres from public.ver_invitacion(current_setting('t.clave'))), 1,
+select is((select lugares_libres::int from public.ver_invitacion(current_setting('t.clave'))), 1,
   'ver_invitacion sin sesión cuenta los lugares libres');
 select is((select count(*)::int from public.ver_invitacion('no-existe')), 0, 'Una clave inventada no devuelve nada');
 select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Pedro', '809-555-0099', 1) $$,

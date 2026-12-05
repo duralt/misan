@@ -16,14 +16,14 @@ end $f$;
 select tables_are('public', array[
   'personas','personas_privado','cuentas_cobro','sanes','miembros','miembros_contacto','fechas','cobros',
   'pagos','sorteos','cambios_turno','planes_plus','ajustes_avisos','ajustes_recordatorios','notificaciones',
-  'mensajes','plantillas','plantilla_miembros','renovaciones','respuestas_renovacion','consultas_telefono'
-], 'Están las 21 tablas');
+  'mensajes','plantillas','plantilla_miembros','renovaciones','respuestas_renovacion','consultas_telefono','borradores'
+], 'Están las 22 tablas');
 
 select is((select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity), 0,
   'Todas las tablas tienen RLS');
 
 select is((select count(*)::int from pg_type t join pg_namespace n on n.oid = t.typnamespace
-           where n.nspname = 'public' and t.typtype = 'e'), 13, 'Hay 13 enums');
+           where n.nspname = 'public' and t.typtype = 'e'), 12, 'Hay 12 enums');
 
 select has_view('public', 'estado_cuotas', 'Existe la vista estado_cuotas');
 
