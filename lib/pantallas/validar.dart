@@ -233,26 +233,34 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
   Widget _renglonPasado(BuildContext context, PagoRevisable v) {
     final ThemeData t = Theme.of(context);
     final bool noLlego = v.estado == EstadoRevision.noLlego;
-    return Fila(
-      inicio: AvatarPersona(v.de),
-      titulo: v.de.nombre,
-      subtitulo: '${v.etiqueta} · ${rd(v.monto)}${noLlego ? ' · no llegó' : ''}',
-      fin: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: <Widget>[
-          TextButton(
-            onPressed: () => estado.confirmarRevision(_san,
-                llegaron: <Miembro>[v.de], noLlegaron: const <Miembro>[], entrega: v.entrega),
-            child: const Text('Confirmar'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Fila(
+          inicio: AvatarPersona(v.de),
+          titulo: v.de.nombre,
+          subtitulo: '${v.etiqueta} · ${rd(v.monto)}${noLlego ? ' · no llegó' : ''}',
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 56),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => estado.confirmarRevision(_san,
+                    llegaron: <Miembro>[v.de], noLlegaron: const <Miembro>[], entrega: v.entrega),
+                child: const Text('Confirmar'),
+              ),
+              if (!noLlego)
+                TextButton(
+                  onPressed: () => estado.confirmarRevision(_san,
+                      llegaron: const <Miembro>[], noLlegaron: <Miembro>[v.de], entrega: v.entrega),
+                  child: Text('No llegó', style: t.textTheme.labelLarge),
+                ),
+            ],
           ),
-          if (!noLlego)
-            TextButton(
-              onPressed: () => estado.confirmarRevision(_san,
-                  llegaron: const <Miembro>[], noLlegaron: <Miembro>[v.de], entrega: v.entrega),
-              child: Text('No llegó', style: t.textTheme.labelLarge),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
