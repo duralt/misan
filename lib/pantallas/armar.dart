@@ -758,7 +758,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     _a.notaSinFecha(p.personaId)!,
                     style: t.textTheme.labelMedium!
                         .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
-                  )
+                  ),
                 if (p.eligio)
                   Text(
                     'Eligió este turno',
@@ -1637,10 +1637,10 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 child: Text(_errorMedias!,
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
               ),
-            if (p.numeros >= a.porFecha)
+            if (_numeros >= _a.porFecha)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(textoTopePorFecha(a.porFecha, a.escala),
+                child: Text(textoTopePorFecha(_a.porFecha, _a.escala),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
             const SizedBox(height: 8),
@@ -1792,8 +1792,13 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            const SizedBox(height: 8),
+            if (p.numeros >= a.porFecha)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(textoTopePorFecha(a.porFecha, a.escala),
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
+            const SizedBox(height: 12),
             _PreguntaTurno(
               armado: a,
               fecha: p.fecha,
