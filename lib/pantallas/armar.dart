@@ -32,7 +32,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// Lo armado vive en el estado de la app: si sales y vuelves, sigue igual.
   late Armado _a = estado.armadoDe(widget.san.id) ?? armadoInicial(widget.san);
 
-  /// La clave con la que se sorteó a quienes no pidieron fecha; nula si no se ha acomodado.
+  /// La clave con la que se sorteó a quienes no pidieron turno; nula si no se ha acomodado.
   late String? _clave = estado.claveDeArmado(widget.san.id);
 
   /// Las fechas completas que se abrieron para ver sus filas.
@@ -48,6 +48,20 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   GlobalKey _claveDePuesto(Puesto p) =>
       _clavesPuesto.putIfAbsent('${p.personaId}|${p.fecha}', GlobalKey.new);
+
+  @override
+  void initState() {
+    super.initState();
+    // Al abrir por primera vez un san traído de Excel: quienes pidieron una fecha que no les cabe.
+    if (estado.armadoDe(widget.san.id) == null) {
+      final List<String> avisos = avisosDePedidos(widget.san);
+      if (avisos.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+          if (mounted) avisar(context, avisos.join(' '));
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -113,10 +127,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final ResultadoAcomodo r = antes.acomodar(semilla: semilla);
     final int colocadas = personasAntes - r.armado.personasSinFecha;
     _poner(r.armado);
-    // La clave se muestra solo si el sorteo decidió algo: hubo quien no pidió fecha.
-    final bool sorteo = colocadas > 0 &&
-        antes.sinFecha.any((Puesto p) => antes.persona(p.personaId).pedido == PedidoTurno.cualquiera);
-    _ponerClave(sorteo ? semilla : claveAntes);
+    // La clave se muestra solo si el sorteo decidió algo: se colocó a alguien.
+    _ponerClave(colocadas > 0 ? semilla : claveAntes);
     void deshacer() {
       _poner(antes);
       _ponerClave(claveAntes);
@@ -206,8 +218,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       builder: (BuildContext hoja) => _HojaAgregar(
         armado: () => _a,
         fechaInicial: fecha,
-        alAgregar: (Miembro m, int numeros, int? f, PedidoTurno pedido) {
-          _poner(_a.agregar(m, numeros, fecha: f, pedido: pedido).$1);
+        alAgregar: (Miembro m, int numeros, int? f) {
+          _poner(_a.agregar(m, numeros, fecha: f).$1);
         },
       ),
     );
@@ -335,7 +347,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
           Text(
-            'Los que no pidieron fecha se sortearon · clave $k',
+            'Los que no pidieron turno se sortearon · clave $k',
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           TextButton(onPressed: _comoSeComprueba, child: const Text('Cómo se comprueba')),
@@ -350,34 +362,25 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     return KeyedSubtree(
       key: _claveSin,
       child: Grupo(
-      titulo: 'Sin fecha (${sin.length})',
-      sangria: 60,
-      hijos: <Widget>[
-        for (final Puesto p in sin)
-          _filaPuesto(
-            t,
-            p,
-            subtitulo: '${_numerosTexto(p.numeros)} · cobra ${rd(p.numeros * _a.cobroPorNumero)}',
-            fin: _marcaPedido(t, _a.persona(p.personaId).pedido),
+        titulo: 'Sin turno todavía (${sin.length})',
+        sangria: 60,
+        hijos: <Widget>[
+          SeparadorGrupo(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Text(
+                'No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.',
+                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+              ),
+            ),
           ),
-      ],
-    ),
-    );
-  }
-
-  Widget? _marcaPedido(ThemeData t, PedidoTurno pedido) {
-    if (pedido == PedidoTurno.cualquiera) return null;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 96),
-      child: Text(
-        switch (pedido) {
-          PedidoTurno.primeros => 'Pidió de los primeros',
-          PedidoTurno.mitad => 'Pidió en la mitad',
-          _ => 'Pidió de los últimos',
-        },
-        textAlign: TextAlign.end,
-        style: t.textTheme.labelMedium!
-            .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+          for (final Puesto p in sin)
+            _filaPuesto(
+              t,
+              p,
+              subtitulo: '${_numerosTexto(p.numeros)} · cobra ${rd(p.numeros * _a.cobroPorNumero)}',
+            ),
+        ],
       ),
     );
   }
@@ -392,11 +395,23 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       marca: persona.miembro == Gente.yokasta ? 'Tú' : null,
       subtitulo: subtitulo,
       fin: fin,
-      pie: persona.telefono.trim().isEmpty
-          ? Text(
-              'Falta el teléfono',
-              style: t.textTheme.labelMedium!
-                  .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
+      pie: (p.pedido || persona.telefono.trim().isEmpty)
+          ? Wrap(
+              spacing: 12,
+              children: <Widget>[
+                if (p.pedido)
+                  Text(
+                    'Turno pedido',
+                    style: t.textTheme.labelMedium!
+                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+                  ),
+                if (persona.telefono.trim().isEmpty)
+                  Text(
+                    'Falta el teléfono',
+                    style: t.textTheme.labelMedium!
+                        .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
+                  ),
+              ],
             )
           : null,
       alTocar: () => _abrirPersona(p),
@@ -715,20 +730,130 @@ class _Pasos extends StatelessWidget {
 String _opcionFecha(Armado a, int f, int caben) =>
     '${f + 1} · ${fechaCorta(a.fechas[f])} · caben $caben';
 
-/// «Todavía no sé» y las fechas con espacio. Con [soloQueQuepan], solo donde caben [numeros] más;
-/// [incluir] (la fecha ya elegida) siempre está.
-List<DropdownMenuItem<int?>> _opcionesFecha(Armado a, int numeros,
-    {int? incluir, bool soloQueQuepan = true}) {
-  return <DropdownMenuItem<int?>>[
-    const DropdownMenuItem<int?>(value: null, child: Text('Todavía no sé')),
-    for (int f = 0; f < a.fechas.length; f++)
-      if (f == incluir ||
-          (a.faltanEn(f) > 0 && (!soloQueQuepan || a.faltanEn(f) >= numeros)))
-        DropdownMenuItem<int?>(
-          value: f,
-          child: Text(_opcionFecha(a, f, a.faltanEn(f)), overflow: TextOverflow.ellipsis),
+/// «¿Qué turno pidió?»: «Ninguno» · «El primero» · «El último» · «Otro» (una lista de fechas).
+/// [cabe] dice cuántos números caben hoy en cada fecha (contando los de quien se edita);
+/// una fecha donde no caben [minimo] sale apagada. [alElegir] recibe la fecha (nulo: ninguno).
+class _PreguntaTurno extends StatefulWidget {
+  const _PreguntaTurno({
+    required this.armado,
+    required this.fecha,
+    required this.minimo,
+    required this.cabe,
+    required this.alElegir,
+  });
+
+  final Armado armado;
+  final int? fecha;
+  final int minimo;
+  final int Function(int fecha) cabe;
+  final ValueChanged<int?> alElegir;
+
+  @override
+  State<_PreguntaTurno> createState() => _EstadoPreguntaTurno();
+}
+
+enum _Turno { ninguno, primero, ultimo, otro }
+
+class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
+  late bool _otro = _esOtra(widget.fecha);
+
+  int get _ultima => widget.armado.fechas.length - 1;
+
+  bool _esOtra(int? f) => f != null && f != 0 && f != _ultima;
+
+  _Turno get _actual {
+    final int? f = widget.fecha;
+    if (_otro) return _Turno.otro;
+    if (f == null) return _Turno.ninguno;
+    if (f == 0) return _Turno.primero;
+    if (f == _ultima) return _Turno.ultimo;
+    return _Turno.otro;
+  }
+
+  String _motivo(int f) {
+    final int c = widget.cabe(f);
+    return c <= 0 ? 'La fecha ${f + 1} está completa.' : 'En la fecha ${f + 1} solo caben $c.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final Armado a = widget.armado;
+    final _Turno sel = _actual;
+    final bool primeroLibre = widget.cabe(0) >= widget.minimo;
+    final bool ultimoLibre = widget.cabe(_ultima) >= widget.minimo;
+    final TextStyle ayuda =
+        t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
+    Widget chip(_Turno o, String texto, {bool activo = true, required VoidCallback alTocar}) =>
+        FilterChip(
+          label: Text(texto),
+          selected: sel == o,
+          showCheckmark: false,
+          onSelected: activo ? (bool _) => alTocar() : null,
+        );
+    final List<String> notas = <String>[
+      if (!primeroLibre) _motivo(0),
+      if (!ultimoLibre && _ultima != 0) _motivo(_ultima),
+    ];
+    final int? f = widget.fecha;
+    final String ayudaActual = switch (sel) {
+      _Turno.ninguno => 'MiSan le da turno por sorteo, con los demás que no pidieron.',
+      _Turno.otro => '',
+      _ => f == null
+          ? ''
+          : 'Cobra el ${fechaCorta(a.fechas[f])} ${a.fechas[f].year} · caben ${widget.cabe(f)}',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Semantics(header: true, child: Text('¿Qué turno pidió?', style: t.textTheme.titleSmall)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            chip(_Turno.ninguno, 'Ninguno', alTocar: () {
+              setState(() => _otro = false);
+              widget.alElegir(null);
+            }),
+            chip(_Turno.primero, 'El primero', activo: primeroLibre || sel == _Turno.primero, alTocar: () {
+              setState(() => _otro = false);
+              widget.alElegir(0);
+            }),
+            chip(_Turno.ultimo, 'El último', activo: ultimoLibre || sel == _Turno.ultimo, alTocar: () {
+              setState(() => _otro = false);
+              widget.alElegir(_ultima);
+            }),
+            chip(_Turno.otro, 'Otro', alTocar: () => setState(() => _otro = true)),
+          ],
         ),
-  ];
+        for (final String n in notas)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(n, style: ayuda)),
+        if (ayudaActual.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(ayudaActual, style: ayuda)),
+        if (sel == _Turno.otro) ...<Widget>[
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int?>(
+            key: ValueKey<String>('otro-$f'),
+            initialValue: f,
+            isExpanded: true,
+            decoration: campo('Fecha'),
+            items: <DropdownMenuItem<int?>>[
+              for (int i = 0; i < a.fechas.length; i++)
+                if (i == f || widget.cabe(i) >= widget.minimo)
+                  DropdownMenuItem<int?>(
+                    value: i,
+                    child: Text(_opcionFecha(a, i, widget.cabe(i)), overflow: TextOverflow.ellipsis),
+                  ),
+            ],
+            onChanged: (int? v) {
+              if (v != null) widget.alElegir(v);
+            },
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 // ---------- Hoja «Agregar persona» ----------
@@ -738,7 +863,7 @@ class _HojaAgregar extends StatefulWidget {
 
   final ValueGetter<Armado> armado;
   final int? fechaInicial;
-  final void Function(Miembro miembro, int numeros, int? fecha, PedidoTurno pedido) alAgregar;
+  final void Function(Miembro miembro, int numeros, int? fecha) alAgregar;
 
   @override
   State<_HojaAgregar> createState() => _EstadoHojaAgregar();
@@ -751,7 +876,6 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   Miembro? _contacto;
   int _numeros = 1;
   late int? _fecha = widget.fechaInicial;
-  PedidoTurno _pedido = PedidoTurno.cualquiera;
 
   Armado get _a => widget.armado();
 
@@ -784,7 +908,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   void _agregar({required bool otra}) {
     if (!_puede) return;
-    widget.alAgregar(_miembro(), _numeros, _fecha, _fecha == null ? _pedido : PedidoTurno.cualquiera);
+    widget.alAgregar(_miembro(), _numeros, _fecha);
     if (!otra) {
       Navigator.of(context).pop();
       return;
@@ -793,7 +917,6 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
       _nombre.clear();
       _telefono.clear();
       _contacto = null;
-      _pedido = PedidoTurno.cualquiera;
       if (_a.sinDueno <= 0) {
         Navigator.of(context).pop();
         return;
@@ -923,47 +1046,17 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ],
             ),
             const SizedBox(height: 4),
-            DropdownButtonFormField<int?>(
-              key: ValueKey<String>('cuando-$_fecha-$_numeros'),
-              initialValue: _fecha,
-              isExpanded: true,
-              decoration: campo('¿Cuándo cobra?').copyWith(
-                helperText:
-                    'Si pidió una fecha, ponla aquí. Si le da igual, déjalo en “Todavía no sé” y MiSan la acomoda.',
-                helperMaxLines: 3,
-              ),
-              items: _opcionesFecha(_a, _numeros, incluir: _fecha, soloQueQuepan: false),
-              onChanged: (int? f) => setState(() {
+            const SizedBox(height: 8),
+            _PreguntaTurno(
+              armado: _a,
+              fecha: _fecha,
+              minimo: 1,
+              cabe: _a.faltanEn,
+              alElegir: (int? f) => setState(() {
                 _fecha = f;
                 if (f != null && _numeros > _a.faltanEn(f)) _numeros = _a.faltanEn(f);
               }),
             ),
-            if (_fecha == null) ...<Widget>[
-              const SizedBox(height: 16),
-              Semantics(
-                header: true,
-                child: Text('¿Pidió turno?', style: t.textTheme.titleSmall),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final (PedidoTurno, String) o in const <(PedidoTurno, String)>[
-                    (PedidoTurno.cualquiera, 'No'),
-                    (PedidoTurno.primeros, 'De los primeros'),
-                    (PedidoTurno.mitad, 'En la mitad'),
-                    (PedidoTurno.ultimos, 'De los últimos'),
-                  ])
-                    FilterChip(
-                      label: Text(o.$2),
-                      selected: _pedido == o.$1,
-                      showCheckmark: false,
-                      onSelected: (bool _) => setState(() => _pedido = o.$1),
-                    ),
-                ],
-              ),
-            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _puede ? () => _agregar(otra: false) : null,
@@ -1098,49 +1191,19 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               ],
             ),
             const SizedBox(height: 4),
-            DropdownButtonFormField<int?>(
-              key: ValueKey<String>('cuando-${p.fecha}-${p.numeros}'),
-              initialValue: p.fecha,
-              isExpanded: true,
-              decoration: campo('¿Cuándo cobra?').copyWith(
-                helperText:
-                    'Si pidió una fecha, ponla aquí. Si le da igual, déjalo en “Todavía no sé” y MiSan la acomoda.',
-                helperMaxLines: 3,
-              ),
-              items: _opcionesFecha(a, p.numeros, incluir: p.fecha),
-              onChanged: (int? f) {
+            const SizedBox(height: 8),
+            _PreguntaTurno(
+              armado: a,
+              fecha: p.fecha,
+              minimo: p.numeros,
+              cabe: (int f) => a.faltanEn(f) + (f == p.fecha ? p.numeros : 0),
+              alElegir: (int? f) {
                 if (f == p.fecha) return;
                 final Armado nuevo = a.cambiarPuesto(i, numeros: p.numeros, fecha: f);
                 setState(() => _fecha = f);
                 widget.alCambiar(nuevo);
               },
             ),
-            if (p.fecha == null) ...<Widget>[
-              const SizedBox(height: 16),
-              Semantics(
-                header: true,
-                child: Text('¿Pidió turno?', style: t.textTheme.titleSmall),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final (PedidoTurno, String) o in const <(PedidoTurno, String)>[
-                    (PedidoTurno.cualquiera, 'No'),
-                    (PedidoTurno.primeros, 'De los primeros'),
-                    (PedidoTurno.mitad, 'En la mitad'),
-                    (PedidoTurno.ultimos, 'De los últimos'),
-                  ])
-                    FilterChip(
-                      label: Text(o.$2),
-                      selected: persona.pedido == o.$1,
-                      showCheckmark: false,
-                      onSelected: (bool _) => _cambiar(a.conPersona(persona.copiar(pedido: o.$1))),
-                    ),
-                ],
-              ),
-            ],
             const SizedBox(height: 16),
             TextField(
               controller: _telefono,

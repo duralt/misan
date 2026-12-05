@@ -12,14 +12,14 @@ import '../widgets/plus.dart';
 import 'importar.dart' show HojaCorregirFila;
 
 /// La lista de ejemplo de «Desde una foto»: seis personas inventadas, 20 números en dos fechas de 10.
-/// Tres traen fecha; tres traen un pedido; un teléfono viene con un dígito dudoso.
+/// Dos traen fecha; dos piden el primero y el último turno; dos no piden; un teléfono viene con un dígito dudoso.
 const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
   FilaImportada(nombre: 'Daniela Rosario', telefono: '809-555-0111', numeros: 5, fechaTexto: '17/12/2026'),
   FilaImportada(nombre: 'Rafael Núñez', telefono: '829-555-0112', numeros: 3, fechaTexto: '17/12/2026'),
-  FilaImportada(nombre: 'Mercedes Lara', telefono: '849-555-0113', numeros: 2, fechaTexto: '17/12/2026'),
-  FilaImportada(nombre: 'Pablo Guerrero', telefono: '809-555-0114', numeros: 4, fechaTexto: 'de los primeros'),
-  FilaImportada(nombre: 'Karina Batista', telefono: '829-555-0115', numeros: 3, fechaTexto: 'a lo último'),
-  FilaImportada(nombre: 'Esteban Cruz', telefono: '849-555-01l6', numeros: 3, fechaTexto: 'en la mitad'),
+  FilaImportada(nombre: 'Mercedes Lara', telefono: '849-555-0113', numeros: 2, fechaTexto: 'cuando pueda'),
+  FilaImportada(nombre: 'Pablo Guerrero', telefono: '809-555-0114', numeros: 2, fechaTexto: 'de los primeros'),
+  FilaImportada(nombre: 'Karina Batista', telefono: '829-555-0115', numeros: 4, fechaTexto: 'a lo último'),
+  FilaImportada(nombre: 'Esteban Cruz', telefono: '849-555-01l6', numeros: 4),
 ];
 
 /// «Leer una lista en foto»: solo demostración. La lectura de fotos de verdad se hará en el

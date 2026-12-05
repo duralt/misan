@@ -189,38 +189,51 @@ void main() {
       // Un texto que no es fecha no es error: la persona queda sin fecha y sin pedido.
       expect(problemaDeFila(fechaMala, 1000, hayFechas: true), isNull);
       expect(problemaDeFila(fechaMala, 1000, hayFechas: false), isNull);
-      expect(fechaMala.pedido, PedidoTurno.cualquiera);
+      expect(fechaMala.pedido, isNull);
       const FilaImportada sinFecha = FilaImportada(nombre: 'A', numeros: 2);
       expect(problemaDeFila(sinFecha, 1000, hayFechas: false), isNull);
       expect(problemaDeFila(sinFecha, 1000, hayFechas: true), isNull);
     });
 
-    test('un texto en la columna de fecha se lee como pedido', () {
-      PedidoTurno de(String s) => FilaImportada(nombre: 'A', numeros: 2, fechaTexto: s).pedido;
-      expect(de('De los primeros'), PedidoTurno.primeros);
-      expect(de('primer mes'), PedidoTurno.primeros);
-      expect(de('en la mitad'), PedidoTurno.mitad);
-      expect(de('a medios de agosto'), PedidoTurno.mitad);
-      expect(de('último'), PedidoTurno.ultimos);
-      expect(de('ultimo'), PedidoTurno.ultimos);
-      expect(de('al final'), PedidoTurno.ultimos);
-      expect(de('cuando pueda'), PedidoTurno.cualquiera);
-      expect(de('17/12/2026'), PedidoTurno.cualquiera);
-      expect(de(''), PedidoTurno.cualquiera);
+    test('«primero» y «último» en la columna de fecha se leen como pedido; otro texto, no', () {
+      int? de(String s) => FilaImportada(nombre: 'A', numeros: 2, fechaTexto: s).pedido;
+      expect(de('primero'), 0);
+      expect(de('Primer'), 0);
+      expect(de('1ro'), 0);
+      expect(de('último'), -1);
+      expect(de('ultimo'), -1);
+      expect(de('final'), -1);
+      expect(de('en la mitad'), isNull);
+      expect(de('cuando pueda'), isNull);
+      expect(de('17/12/2026'), isNull);
+      expect(de(''), isNull);
     });
 
-    test('la fila con «último» queda sin fecha y con el pedido puesto en el armado', () {
+    test('la fila con «último» llega a la última fecha con «Turno pedido»', () {
+      final TablaLeida tabla = leerTabla(
+          'Nombre\tNúmeros\tFecha\nAna Prueba\t5\t17/12/2026\nBeto Prueba\t5\túltimo\nCarla Prueba\t5\t17/12/2026\nDani Prueba\t5\t24/12/2026');
+      final List<FilaImportada> filas = repararFilas(tabla.filas).filas;
+      expect(filas[1].fecha, isNull);
+      expect(filas[1].pedido, -1);
+      final San san = sanDeImportacion(filas, 1000);
+      expect(avisosDePedidos(san), isEmpty);
+      final Armado a = armadoInicial(san);
+      final PersonaArmada beto = a.personas.firstWhere((PersonaArmada p) => p.nombre == 'Beto Prueba');
+      final Puesto p = a.puestos.firstWhere((Puesto x) => x.personaId == beto.id);
+      expect(p.fecha, a.fechas.length - 1);
+      expect(p.pedido, isTrue);
+      expect(a.puestos.every((Puesto x) => x.pedido), isTrue);
+    });
+
+    test('si «último» no cabe en la última fecha, queda sin fecha y sale el aviso', () {
       final TablaLeida tabla = leerTabla(
           'Nombre\tNúmeros\tFecha\nAna Prueba\t5\t17/12/2026\nBeto Prueba\t5\túltimo\nCarla Prueba\t5\t24/12/2026\nDani Prueba\t5\t24/12/2026');
       final List<FilaImportada> filas = repararFilas(tabla.filas).filas;
-      expect(filas[1].fecha, isNull);
-      expect(filas[1].pedido, PedidoTurno.ultimos);
-      final Armado a = armadoInicial(sanDeImportacion(filas, 1000));
+      final San san = sanDeImportacion(filas, 1000);
+      final Armado a = armadoInicial(san);
       final PersonaArmada beto = a.personas.firstWhere((PersonaArmada p) => p.nombre == 'Beto Prueba');
-      expect(beto.pedido, PedidoTurno.ultimos);
-      expect(a.puestos.firstWhere((Puesto p) => p.personaId == beto.id).fecha, isNull);
-      expect(a.personas.firstWhere((PersonaArmada p) => p.nombre == 'Ana Prueba').pedido,
-          PedidoTurno.cualquiera);
+      expect(a.puestos.firstWhere((Puesto x) => x.personaId == beto.id).fecha, isNull);
+      expect(avisosDePedidos(san), <String>['A Beto Prueba no le cabe en la fecha que pidió.']);
     });
 
     test('sin fechas, el san sale en formación con la gente puesta', () {

@@ -191,16 +191,15 @@ class FilaImportada {
   String? get telefonoOk => normalizarTelefono(telefono);
   DateTime? get fecha => fechaTexto.trim().isEmpty ? null : leerFecha(fechaTexto);
 
-  /// Si la columna de fecha trae un texto en vez de una fecha, se lee como pedido: «primer…» →
-  /// de los primeros; «mitad» o «medio» → en la mitad; «último» o «final» → de los últimos.
-  /// Cualquier otro texto no es pedido (ni error).
-  PedidoTurno get pedido {
-    if (fechaTexto.trim().isEmpty || fecha != null) return PedidoTurno.cualquiera;
+  /// Si la columna de fecha trae un texto en vez de una fecha: «primero», «primer» o «1ro» pide
+  /// la primera fecha (0); «último», «ultimo» o «final» pide la última (-1). Cualquier otro texto
+  /// no es pedido (ni error): la persona queda sin fecha.
+  int? get pedido {
+    if (fechaTexto.trim().isEmpty || fecha != null) return null;
     final String s = _plano(fechaTexto);
-    if (s.contains('primer')) return PedidoTurno.primeros;
-    if (s.contains('mitad') || s.contains('medio')) return PedidoTurno.mitad;
-    if (s.contains('ultimo') || s.contains('final')) return PedidoTurno.ultimos;
-    return PedidoTurno.cualquiera;
+    if (s.contains('primer') || s.contains('1ro') || s.contains('1er')) return 0;
+    if (s.contains('ultimo') || s.contains('final')) return -1;
+    return null;
   }
 }
 
@@ -399,7 +398,7 @@ String? problemaDeFila(FilaImportada f, int valor,
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal) {
     return 'El total no cuadra: $n ${n == 1 ? 'número es' : 'números son'} ${rd(n * valor * multiploTotal)}';
   }
-  // Quien no trae fecha queda «Sin fecha» al armar; un texto en vez de fecha es un pedido o se ignora.
+  // Quien no trae fecha queda «Sin fecha» al armar; un texto en vez de fecha es «primero», «último» o se ignora.
   return null;
 }
 
@@ -623,9 +622,9 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
     primerPago: primera,
     fechasFijas: fechasFijas,
     cobrosFijos: cobrosFijos,
-    pedidos: <String, PedidoTurno>{
+    pedidos: <String, int>{
       for (int i = 0; i < filas.length; i++)
-        if (filas[i].pedido != PedidoTurno.cualquiera) gente[i].nombre: filas[i].pedido,
+        if (filas[i].pedido != null) gente[i].nombre: filas[i].pedido!,
     },
   );
 }

@@ -1121,12 +1121,13 @@ void main() {
     expect(find.text('Agregar persona'), findsOneWidget);
     expect(find.text('Acomodar a los que faltan (3)'), findsOneWidget);
     // Sin fecha
-    expect(find.text('Sin fecha (3)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     expect(find.text('2 números · cobra RD\$20,000'), findsOneWidget);
     expect(find.text('3 números · cobra RD\$30,000'), findsOneWidget);
     expect(find.text('5 números · cobra RD\$50,000'), findsOneWidget);
-    expect(find.text('Pidió en la mitad'), findsOneWidget);
-    expect(find.text('Pidió de los últimos'), findsOneWidget);
+    expect(find.text('No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.'),
+        findsOneWidget);
+    expect(find.text('Turno pedido'), findsNWidgets(3));
     // Fechas
     expect(find.text('jue 17 dic 2026'), findsOneWidget);
     expect(find.text('mié 28 abr 2027'), findsOneWidget);
@@ -1175,17 +1176,15 @@ void main() {
     await tester.tap(find.text('Acomodar a los que faltan (3)'));
     await tester.pump();
     expect(find.text('Acomodé a 3.'), findsOneWidget);
-    expect(find.text('Sin fecha (3)'), findsNothing);
+    expect(find.text('Sin turno todavía (3)'), findsNothing);
     expect(find.text('Acomodar a los que faltan (3)'), findsNothing);
-    expect(find.textContaining('8 de 10 fechas completas'), findsOneWidget);
-    expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 5 números por repartir.'), findsOneWidget);
-    expect(find.textContaining('Los que no pidieron fecha se sortearon · clave '), findsOneWidget);
+    expect(find.textContaining('Los que no pidieron turno se sortearon · clave '), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Acomodar a los que faltan (3)'), findsOneWidget);
-    expect(find.text('Sin fecha (3)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     expect(find.textContaining('se sortearon'), findsNothing);
     // Otra vez, y ahora se ve cómo se comprueba.
     await tester.tap(find.text('Acomodar a los que faltan (3)'));
@@ -1211,11 +1210,11 @@ void main() {
     await tester.enterText(campoDe('Teléfono'), '809-555-0190');
     await tester.pump();
     await tocarPaso(tester, 'Agregar un número', 4);
-    expect(find.text('En la mitad'), findsOneWidget);
-    expect(
-        find.text(
-            'Si pidió una fecha, ponla aquí. Si le da igual, déjalo en “Todavía no sé” y MiSan la acomoda.'),
-        findsOneWidget);
+    expect(find.text('¿Qué turno pidió?'), findsOneWidget);
+    for (final String o in <String>['Ninguno', 'El primero', 'El último', 'Otro']) {
+      expect(find.text(o), findsOneWidget);
+    }
+    expect(find.text('MiSan le da turno por sorteo, con los demás que no pidieron.'), findsOneWidget);
     await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
@@ -1283,8 +1282,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Para que cuadre'), findsNothing);
     expect(find.text('Cuadra: 10 de 10'), findsOneWidget);
-    expect(find.textContaining('Sin fecha'), findsNothing);
+    expect(find.textContaining('Sin turno todavía'), findsNothing);
     await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: «¿Qué turno pidió?» tiene cuatro opciones y «El último» deja a la persona en la última fecha con «Turno pedido»',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
+    await tester.pump();
+    for (final String o in <String>['Ninguno', 'El primero', 'El último', 'Otro']) {
+      expect(find.widgetWithText(FilterChip, o), findsOneWidget, reason: o);
+    }
+    // La fecha 1 está completa: «El primero» sale apagado y dice por qué.
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'El primero')).onSelected, isNull);
+    expect(find.text('La fecha 1 está completa.'), findsOneWidget);
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'El último')).onSelected, isNotNull);
+    await tester.tap(find.widgetWithText(FilterChip, 'El último'));
+    await tester.pump();
+    expect(find.text('Cobra el mié 28 abr 2027 · caben 10'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilterChip, 'Otro'));
+    await tester.pump();
+    expect(find.text('Fecha'), findsWidgets);
+    await tester.tap(find.widgetWithText(FilterChip, 'El último'));
+    await tester.pump();
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Quedan 4 de 100'), findsOneWidget);
+    expect(find.text('Hansel Soto'), findsOneWidget);
+    expect(find.text('Turno pedido'), findsNWidgets(4));
+    expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1295,7 +1327,7 @@ void main() {
     // La primera «Agregar aquí» es la de la fecha 9, a la que le faltan 3.
     await tester.tap(find.text('Agregar aquí').at(1));
     await tester.pumpAndSettle();
-    expect(find.text('¿Cuándo cobra?'), findsOneWidget);
+    expect(find.text('¿Qué turno pidió?'), findsOneWidget);
     expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
     await tocarPaso(tester, 'Agregar un número', 5);
     expect(paso(tester, 'Agregar un número').onPressed, isNull);
@@ -1365,7 +1397,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hay 4 personas sin fecha.'));
     await tester.pumpAndSettle();
-    expect(find.text('Sin fecha (4)').hitTestable(), findsOneWidget);
+    expect(find.text('Sin turno todavía (4)').hitTestable(), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1407,10 +1439,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Quedan 0 de 20'), findsOneWidget);
-    expect(find.text('Pidió de los primeros'), findsOneWidget);
-    expect(find.text('Pidió en la mitad'), findsOneWidget);
-    expect(find.text('Pidió de los últimos'), findsOneWidget);
-    expect(find.text('Sin fecha (3)'), findsOneWidget);
+    expect(find.text('Turno pedido'), findsWidgets);
+    expect(find.text('Sin turno todavía (2)'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
@@ -1430,7 +1460,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/importar: una fila con «último» llega a /armar con «Pidió de los últimos»',
+  testWidgets('/importar: una fila con «último» llega a /armar en la última fecha con «Turno pedido»',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 5000));
     estado.activarPlus('nuevo');
@@ -1441,8 +1471,7 @@ void main() {
         'Ana Prueba\t809-555-0141\t5\t27/01/2027\n'
         'Beto Prueba\t829-555-0142\t5\túltimo\n'
         'Carla Prueba\t849-555-0143\t5\t27/01/2027\n'
-        'Dani Prueba\t809-555-0144\t5\t27/02/2027\n'
-        'Elsa Prueba\t809-555-0145\t5\t27/02/2027');
+        'Dani Prueba\t809-555-0144\t5');
     await tester.pumpAndSettle();
     expect(find.text('No entendí esta fecha'), findsNothing);
     expect(
@@ -1450,8 +1479,8 @@ void main() {
     await tester.tap(find.text('Seguir'));
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
-    expect(find.text('Pidió de los últimos'), findsOneWidget);
-    expect(find.text('Sin fecha (1)'), findsOneWidget);
+    expect(find.text('Turno pedido'), findsWidgets);
+    expect(find.text('Sin turno todavía (1)'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1467,11 +1496,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Domingo B. ya no está'), findsOneWidget);
     expect(find.text('Quedan 10 de 100'), findsOneWidget);
-    expect(find.text('Sin fecha (2)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (2)'), findsOneWidget);
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Quedan 5 de 100'), findsOneWidget);
-    expect(find.text('Sin fecha (3)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (3)'), findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
     await cerrar(tester);
   });
@@ -1485,9 +1514,9 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
     await cerrar(tester);
     await abrir(tester, '/armar');
-    expect(find.text('Sin fecha (3)'), findsNothing);
+    expect(find.text('Sin turno todavía (3)'), findsNothing);
     expect(find.text('Faltan 2'), findsOneWidget);
-    expect(find.textContaining('Los que no pidieron fecha se sortearon · clave '), findsOneWidget);
+    expect(find.textContaining('Los que no pidieron turno se sortearon · clave '), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1709,7 +1738,7 @@ void main() {
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Quedan 0 de 100'), findsOneWidget);
     expect(find.textContaining('28 personas sin fecha'), findsWidgets);
-    expect(find.text('Sin fecha (28)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (28)'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
@@ -1899,7 +1928,7 @@ void main() {
         findsOneWidget);
     // Los 5 que no (o no contestaron) son 8 números, más 2 de Junior M. que bajó a 4.
     expect(find.text('Quedan 10 de 100'), findsOneWidget);
-    expect(find.text('Sin fecha (23)'), findsOneWidget);
+    expect(find.text('Sin turno todavía (23)'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
