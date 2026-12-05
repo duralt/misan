@@ -72,19 +72,16 @@ void main() {
     expect(find.textContaining('cobras RD\$5,000 en tu fecha'), findsOneWidget);
   });
 
-  testWidgets('invitación con medios: con 1½ libres se elige de ½ en ½, de ½ a 1½',
+  testWidgets('invitación con medios: con 1½ libres se elige ½ o 1, nunca 1½',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(envolver(TarjetaInvitacion(san: invitacion(ocupados: 197))));
     expect(find.text('Cupo de 100 números · quedan 1½'), findsOneWidget);
-    // Arranca en lo más que se puede (4 > 1½): 1½.
-    expect(find.text('1½'), findsOneWidget);
-    expect(boton(tester, 'Agregar medio número').onPressed, isNull);
-    await tester.tap(find.byWidgetPredicate((Widget w) => w is IconButton && w.tooltip == 'Quitar medio número'));
-    await tester.pump();
+    // Arranca en lo más que se puede sin pasar de 1½: 1 número.
     expect(find.text('1'), findsWidgets);
+    expect(boton(tester, 'Agregar medio número').onPressed, isNull);
     await tester.tap(find.byWidgetPredicate((Widget w) => w is IconButton && w.tooltip == 'Quitar medio número'));
     await tester.pump();
     expect(find.text('½'), findsOneWidget);

@@ -1410,7 +1410,7 @@ void main() {
     expect(find.text('Faltan 10'), findsOneWidget);
     expect(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'), findsOneWidget);
     expect(find.text('Nadie cobra todavía en esta fecha.'), findsOneWidget);
-    expect(find.text('Caben 3: 1 persona de 3 · 2 personas de 1½ · 3 personas de 1'), findsOneWidget);
+    expect(find.text('Caben 3: 1 persona de 3 · 3 personas de 1'), findsOneWidget);
     // Las completas van plegadas, sin lápiz y sin tira; las que faltan, con las dos.
     expect(find.byTooltip('Cambiar la fecha 1'), findsNothing);
     expect(find.byTooltip('Cambiar la fecha 9'), findsOneWidget);
@@ -1689,7 +1689,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/armar con medio número: el contador sube de ½ en ½ desde 1 y se apaga en el tope',
+  testWidgets('/armar con medio número: el contador va ½ → 1 → 2 (nunca 1½) y se apaga en el tope',
       (WidgetTester tester) async {
     pantalla(tester, grande);
     await abrir(tester, '/armar');
@@ -1698,7 +1698,8 @@ void main() {
     expect(find.text('Va a medias con otra persona'), findsOneWidget);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('1')), findsOneWidget);
     await tocarPaso(tester, 'Agregar medio número');
-    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('1½')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('2')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('1½')), findsNothing);
     await tocarPaso(tester, 'Quitar medio número', 2);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('½')), findsOneWidget);
     expect(paso(tester, 'Quitar medio número').onPressed, isNull);
@@ -1984,7 +1985,7 @@ void main() {
     await tester.pump();
     expect(paso(tester, 'Agregar medio número').onPressed, isNotNull);
     await tocarPaso(tester, 'Agregar medio número');
-    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('5½')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('6')), findsOneWidget);
     await tester.tap(find.text('Dejar que lleve más del máximo'));
     await tester.pump();
     expect(find.text('Bájale a 5 números antes de quitar la excepción.'), findsOneWidget);
@@ -2085,7 +2086,7 @@ void main() {
         'Ana Prueba\t809-555-0141\t5\n'
         'Beto Prueba\t829-555-0142\t0.25');
     await tester.pumpAndSettle();
-    expect(find.text('Lo mínimo es medio número.'), findsOneWidget);
+    expect(find.text('Los números van de medio o enteros: ½, 1, 2, 3…'), findsOneWidget);
     expect(find.text('Este san lleva medio número.'), findsNothing);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);

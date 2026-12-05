@@ -134,26 +134,24 @@ void main() {
 
     test('«Acomodar» con varias parejas de medio número: cada fecha suma lo mismo y nadie queda por debajo de ½', () {
       final List<(String, int, int?)> filas = <(String, int, int?)>[
-        ('Tres A', 3, null),
-        ('Tres B', 3, null),
-        ('Tres C', 3, null),
-        ('Tres D', 3, null),
-        ('Dos A', 2, null),
-        ('Dos B', 2, null),
-        ('Dos C', 2, null),
+        ('Dos A', 4, null),
+        ('Dos B', 4, null),
+        ('Dos C', 4, null),
+        ('Dos D', 4, null),
+        ('Uno A', 2, null),
         for (int i = 1; i <= 6; i++) ('Medio $i', 1, null),
       ];
       final Armado a = montar(4, 6, filas, tope: 6);
       expect(a.sinDueno, 0);
       for (final String semilla in <String>['ABCD-EFGH', 'WXYZ-2345', 'K7QF-2M9X']) {
         final ResultadoAcomodo r = a.acomodar(semilla: semilla);
-        expect(r.colocados, 13, reason: semilla);
+        expect(r.colocados, 11, reason: semilla);
         expect(r.sinLugar, isEmpty, reason: semilla);
         expect(r.armado.cuadra, isTrue, reason: semilla);
         for (int i = 0; i < 4; i++) {
           expect(r.armado.ocupadosEn(i), 6, reason: '$semilla fecha ${i + 1}');
         }
-        expect(r.armado.puestos.length, 13, reason: 'nadie se parte: $semilla');
+        expect(r.armado.puestos.length, 11, reason: 'nadie se parte: $semilla');
         expect(r.armado.puestos.every((Puesto p) => p.numeros >= 1), isTrue);
       }
     });
@@ -198,12 +196,12 @@ void main() {
       expect(f[4].medio, isFalse);
     });
 
-    test('otra fracción («0.25», «1/3») da «Lo mínimo es medio número.»', () {
+    test('otra fracción («0.25», «1/3») da «Los números van de medio o enteros»', () {
       final List<FilaImportada> f = leer(<String>['0.25', '1/3', '0,5']);
       expect(f[0].fraccion, isTrue);
       expect(f[1].fraccion, isTrue);
-      expect(problemaDeFila(f[0], 1000, hayFechas: false), 'Lo mínimo es medio número.');
-      expect(problemaDeFila(f[1], 1000, hayFechas: false), 'Lo mínimo es medio número.');
+      expect(problemaDeFila(f[0], 1000, hayFechas: false), textoMediosOEnteros);
+      expect(problemaDeFila(f[1], 1000, hayFechas: false), textoMediosOEnteros);
       expect(problemaDeFila(f[2], 1000, hayFechas: false), isNull);
     });
 

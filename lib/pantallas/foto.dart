@@ -79,6 +79,14 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
   }
 
+  /// Lo que hay que corregir en un renglón: el teléfono, o una cantidad que no es de medio ni entera.
+  String? _marca(FilaImportada f) {
+    if (f.telefono.isNotEmpty && f.telefonoOk == null) return 'Revisa este número';
+    final int? n = f.unidades;
+    if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
+    return null;
+  }
+
   String _lo(FilaImportada f) {
     final DateTime? d = f.fecha;
     final String cuando = d != null ? fechaConAnio(d) : f.fechaTexto;
@@ -210,18 +218,16 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
                 for (int i = 0; i < filas.length; i++)
                   Fila(
                     inicio: Icon(
-                      filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
+                      _marca(filas[i]) != null
                           ? Icons.error_outline_rounded
                           : Icons.person_outline_rounded,
-                      color: filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
-                          ? col.error
-                          : t.colorScheme.onSurfaceVariant,
+                      color: _marca(filas[i]) != null ? col.error : t.colorScheme.onSurfaceVariant,
                     ),
                     titulo: filas[i].nombre,
                     subtitulo: _lo(filas[i]),
-                    pie: filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
+                    pie: _marca(filas[i]) != null
                         ? Text(
-                            'Revisa este número',
+                            _marca(filas[i])!,
                             style: t.textTheme.labelMedium!
                                 .copyWith(color: col.error, fontWeight: FontWeight.w600),
                           )

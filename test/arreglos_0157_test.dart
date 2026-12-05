@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
+import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/demostracion.dart';
 import 'package:misan/pantallas/dividir.dart';
@@ -567,6 +568,99 @@ void main() {
       expect(find.text('Listo: Nena R. y tú llevan su parte en la misma fecha.'), findsOneWidget);
       expect(estado.mitadesCedidas(sanAlmacen.codigo), 2);
       await cerrar(tester);
+    });
+  });
+
+  group('los números van de medio o enteros', () {
+    test('el control sube ½ → 1 → 2 → 3… y baja 3 → 2 → 1 → ½, nunca pasa por 1½', () {
+      final List<int> sube = <int>[1];
+      while (sube.last < 8) {
+        sube.add(siguienteCantidad(sube.last, 2));
+      }
+      // En mitades: ½, 1, 2, 3, 4.
+      expect(sube, <int>[1, 2, 4, 6, 8]);
+      final List<int> baja = <int>[8];
+      while (baja.last > 1) {
+        baja.add(anteriorCantidad(baja.last, 2));
+      }
+      expect(baja, <int>[8, 6, 4, 2, 1]);
+      expect(sube.every((int u) => cantidadValida(u, 2)), isTrue);
+      expect(baja.every((int u) => cantidadValida(u, 2)), isTrue);
+      // Un 1½ que llegue de fuera sube a 2 y baja a 1.
+      expect(siguienteCantidad(3, 2), 4);
+      expect(anteriorCantidad(3, 2), 2);
+      // Sin medios, de 1 en 1.
+      expect(siguienteCantidad(4), 5);
+      expect(anteriorCantidad(4), 3);
+    });
+
+    test('el modelo rechaza 1½ y 2½, y acepta ½, 1, 2, 3…', () {
+      for (final int u in <int>[1, 2, 4, 6, 8, 20]) {
+        expect(cantidadValida(u, 2), isTrue, reason: '$u');
+      }
+      for (final int u in <int>[3, 5, 7, 19]) {
+        expect(cantidadValida(u, 2), isFalse, reason: '$u');
+      }
+      expect(cantidadValida(3), isTrue);
+    });
+
+    Armado armado(List<int> numeros) => Armado(
+          fechas: <DateTime>[DateTime(2027, 1, 12), DateTime(2027, 2, 12)],
+          personas: <PersonaArmada>[
+            PersonaArmada('p0', Gente.ana),
+            PersonaArmada('p1', Gente.ramon),
+          ],
+          puestos: <Puesto>[
+            for (int i = 0; i < numeros.length; i++) Puesto('p$i', numeros[i], i),
+          ],
+          cupo: 8,
+          porFecha: 4,
+          tope: 6,
+          cuota: 1000,
+          escala: 2,
+        );
+
+    test('un san sin terminar con 1½ marca a esa persona y no se borra', () {
+      final Armado a = armado(<int>[3, 1]);
+      expect(a.personasConCantidadMala.map((PersonaArmada p) => p.id), <String>['p0']);
+      expect(a.cuadra, isFalse);
+      expect(a.razones.first,
+          'Ana Lucía F. lleva 1½ números. Los números van de medio o enteros: ½, 1, 2, 3…');
+      expect(a.puestos.length, 2);
+      expect(armado(<int>[4, 1]).personasConCantidadMala, isEmpty);
+    });
+
+    test('Excel y foto: 1.5 y 2.5 quedan marcados; ½, 1 y 2 pasan', () {
+      FilaImportada fila(String celda) {
+        final CantidadLeida c = leerCantidad(celda);
+        return FilaImportada(
+            nombre: 'Luis R.', numeros: c.enteros, medio: c.medio, fraccion: c.fraccion);
+      }
+
+      for (final String mala in <String>['1.5', '2,5', '1½', '0.25']) {
+        expect(problemaDeFila(fila(mala), 1000, hayFechas: false), textoMediosOEnteros,
+            reason: mala);
+      }
+      for (final String buena in <String>['½', '0.5', '1', '2', '5.00']) {
+        expect(problemaDeFila(fila(buena), 1000, hayFechas: false), isNull, reason: buena);
+      }
+    });
+
+    test('las sugerencias de cupo con medios no traen 1½', () {
+      // Caben 3 números (6 mitades), hasta 3 por persona.
+      final List<List<(int, int)>> formas = sugerenciasCupo(6, 6, 2);
+      expect(formas, isNotEmpty);
+      for (final List<(int, int)> f in formas) {
+        for (final (int, int) g in f) {
+          expect(cantidadValida(g.$2, 2), isTrue, reason: '$f');
+        }
+      }
+    });
+
+    test('«Dividir mi número» de 3 números: nadie queda con 1½', () {
+      final DivisionDeNumero d = crear(contexto(mitades: 6), pasa: 2);
+      expect(d.mitadesTuyas, 4);
+      expect(cantidadValida(d.mitadesTuyas, 2) && cantidadValida(d.mitadesPasa, 2), isTrue);
     });
   });
 }
