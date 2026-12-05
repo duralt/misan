@@ -92,8 +92,8 @@ class _Inflador {
   }
 
   void _poner(int byte) {
+    if (_n >= maximo) throw const FormatException('Archivo demasiado grande');
     if (_n >= _salida.length) {
-      if (_n >= maximo) throw const FormatException('Archivo demasiado grande');
       final Uint8List nuevo = Uint8List(_salida.length * 2);
       nuevo.setRange(0, _n, _salida);
       _salida = nuevo;

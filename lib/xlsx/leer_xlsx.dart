@@ -121,6 +121,10 @@ int _columna(String ref) {
   return c - 1;
 }
 
+/// Topes para que una hoja enorme no llene la memoria.
+const int _maxColumnas = 200;
+const int _maxFilas = 5000;
+
 String _numero(String v) {
   final String t = v.trim();
   final double? d = double.tryParse(t);
@@ -223,7 +227,9 @@ List<List<String>> _filas(String xml, List<String> cadenas) {
       default:
         s = valor == null ? '' : _numero(valor!);
     }
-    if (s.isNotEmpty) (celdas[fila] ??= <int, String>{})[col!] = s;
+    if (s.isEmpty || col! >= _maxColumnas) return;
+    if (fila >= _maxFilas) throw const FormatException('Archivo demasiado grande');
+    (celdas[fila] ??= <int, String>{})[col!] = s;
   }
 
   for (final _Pieza p in _piezas(xml)) {

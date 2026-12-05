@@ -8,6 +8,7 @@ import 'package:misan/archivos/archivo_elegido.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/pantallas/importar.dart' show leerArchivoElegido;
+import 'package:misan/xlsx/crc32.dart';
 import 'package:misan/xlsx/escribir_xlsx.dart';
 import 'package:misan/xlsx/inflar.dart';
 import 'package:misan/xlsx/leer_xlsx.dart';
@@ -206,6 +207,145 @@ void main() {
       expect(
           leerArchivoElegido(ArchivoElegido('vacio.csv', Uint8List.fromList(utf8.encode('Nombre,Números\n')))).error,
           'Ese archivo no tiene filas con nombres.');
+    });
+  });
+
+  /// Un zip sin comprimir hecho a mano.
+  Uint8List zipDe(Map<String, Uint8List> archivos) {
+    final BytesBuilder s = BytesBuilder();
+    final BytesBuilder c = BytesBuilder();
+    void w16(BytesBuilder b, int v) => b.add(<int>[v & 255, (v >> 8) & 255]);
+    void w32(BytesBuilder b, int v) =>
+        b.add(<int>[v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]);
+    for (final MapEntry<String, Uint8List> e in archivos.entries) {
+      final List<int> n = utf8.encode(e.key);
+      final int pos = s.length;
+      final int crc = crc32(e.value);
+      w32(s, 0x04034B50);
+      for (final int v in <int>[20, 0, 0, 0, 0]) {
+        w16(s, v);
+      }
+      w32(s, crc);
+      w32(s, e.value.length);
+      w32(s, e.value.length);
+      w16(s, n.length);
+      w16(s, 0);
+      s.add(n);
+      s.add(e.value);
+      w32(c, 0x02014B50);
+      for (final int v in <int>[20, 20, 0, 0, 0, 0]) {
+        w16(c, v);
+      }
+      w32(c, crc);
+      w32(c, e.value.length);
+      w32(c, e.value.length);
+      w16(c, n.length);
+      for (final int v in <int>[0, 0, 0, 0]) {
+        w16(c, v);
+      }
+      w32(c, 0);
+      w32(c, pos);
+      c.add(n);
+    }
+    final int inicio = s.length;
+    s.add(c.toBytes());
+    w32(s, 0x06054B50);
+    w16(s, 0);
+    w16(s, 0);
+    w16(s, archivos.length);
+    w16(s, archivos.length);
+    w32(s, c.length);
+    w32(s, inicio);
+    w16(s, 0);
+    return s.toBytes();
+  }
+
+  /// La posición de la primera entrada del directorio central.
+  int centralDe(Uint8List z) {
+    for (int i = 0; i + 3 < z.length; i++) {
+      if (z[i] == 0x50 && z[i + 1] == 0x4B && z[i + 2] == 1 && z[i + 3] == 2) return i;
+    }
+    throw StateError('sin directorio central');
+  }
+
+  Uint8List parchado(Uint8List z, int desplazamiento, int valor, {int bytes = 2}) {
+    final Uint8List r = Uint8List.fromList(z);
+    final int o = centralDe(r) + desplazamiento;
+    for (int i = 0; i < bytes; i++) {
+      r[o + i] = (valor >> (8 * i)) & 255;
+    }
+    return r;
+  }
+
+  group('topes de memoria', () {
+    test('una celda en XFD1 no crea filas anchas', () {
+      final Map<String, Uint8List> z = leerZip(escribirXlsx(<List<String>>[
+        <String>['a'],
+      ]));
+      final String hoja = utf8
+          .decode(z['xl/worksheets/sheet1.xml']!)
+          .replaceFirst('<row r="1">', '<row r="1"><c r="XFD1" t="inlineStr"><is><t>lejos</t></is></c>');
+      z['xl/worksheets/sheet1.xml'] = Uint8List.fromList(utf8.encode(hoja));
+      final List<List<String>> filas = leerXlsx(zipDe(z));
+      expect(filas.length, 1);
+      expect(filas.first.length, lessThanOrEqualTo(200));
+      expect(filas.first.first, 'a');
+    });
+
+    test('una fila de 250 columnas sale con 200', () {
+      final List<List<String>> filas = leerXlsx(escribirXlsx(<List<String>>[
+        <String>[for (int i = 0; i < 250; i++) 'c$i'],
+      ]));
+      expect(filas.first.length, 200);
+      expect(filas.first.last, 'c199');
+    });
+
+    test('más de 5,000 filas con datos lanzan FormatException «demasiado grande»', () {
+      final Uint8List x = escribirXlsx(<List<String>>[
+        for (int i = 0; i < 5001; i++) <String>['p$i'],
+      ]);
+      expect(() => leerXlsx(x), throwsA(isA<FormatException>()));
+      expect(leerArchivoElegido(ArchivoElegido('grande.xlsx', x)).error,
+          'Ese archivo es demasiado grande. Deja solo la hoja con la gente del san.');
+      expect(
+          leerXlsx(escribirXlsx(<List<String>>[
+            for (int i = 0; i < 5000; i++) <String>['p$i'],
+          ])).length,
+          5000);
+    });
+
+    test('inflar corta en cuanto la salida pasa de maximo', () {
+      final Uint8List original = Uint8List.fromList(utf8.encode(textoGrande()));
+      final Uint8List c = comprimir(original, 9);
+      expect(() => inflar(c, maximo: 1000), throwsFormatException);
+      expect(() => inflar(c, maximo: original.length - 1), throwsFormatException);
+      expect(inflar(c, maximo: original.length), original);
+    });
+
+    test('un tamaño declarado falso (menor que el real) lanza FormatException', () {
+      final Uint8List guardado = escribirXlsx(<List<String>>[
+        <String>['hola'],
+      ]);
+      expect(() => leerZip(parchado(guardado, 24, 3, bytes: 4)), throwsFormatException);
+      final Uint8List comprimido = archivo('san_como_excel.xlsx');
+      expect(() => leerZip(parchado(comprimido, 24, 5, bytes: 4)), throwsFormatException);
+      // Mayor que el real también es falso.
+      expect(() => leerZip(parchado(comprimido, 24, 60000, bytes: 4)), throwsFormatException);
+    });
+
+    test('lo declarado que suma más de 20 MB se rechaza antes de descomprimir', () {
+      final Uint8List z = escribirXlsx(<List<String>>[
+        <String>['hola'],
+      ]);
+      expect(() => leerZip(parchado(z, 24, 25 * 1024 * 1024, bytes: 4)), throwsFormatException);
+    });
+
+    test('un método distinto de 0 y 8 y una entrada cifrada se rechazan', () {
+      final Uint8List z = escribirXlsx(<List<String>>[
+        <String>['hola'],
+      ]);
+      expect(() => leerZip(parchado(z, 10, 14)), throwsFormatException);
+      expect(() => leerZip(parchado(z, 8, 1)), throwsFormatException);
     });
   });
 }

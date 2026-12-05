@@ -29,6 +29,13 @@ const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsh
       return (tabla: null, error: 'Ese archivo no tiene filas con nombres.');
     }
     return (tabla: tabla, error: null);
+  } on FormatException catch (e) {
+    return (
+      tabla: null,
+      error: e.message.contains('demasiado grande')
+          ? 'Ese archivo es demasiado grande. Deja solo la hoja con la gente del san.'
+          : noPude,
+    );
   } catch (_) {
     return (tabla: null, error: noPude);
   }

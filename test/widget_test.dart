@@ -1636,6 +1636,10 @@ void main() {
     expect(find.text('Totales'), findsNothing);
     expect(find.textContaining('Corrige'), findsNothing);
     expect(find.text('Crear el san'), findsNothing);
+    // La lista dice lo que cobra cada persona, no lo que paga por fecha.
+    expect(find.text('5 números · cobra RD\$50,000 · 17 dic 2026'), findsOneWidget);
+    expect(find.text('3 números · cobra RD\$30,000 · 17 dic 2026'), findsOneWidget);
+    expect(find.textContaining('RD\$5,000 ·'), findsNothing);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
     await tester.tap(find.text('Seguir'));
@@ -1703,7 +1707,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/importar: Subir CSV tiene el botón y el texto', (WidgetTester tester) async {
+  testWidgets('/importar: «Subir archivo» tiene el botón y el texto', (WidgetTester tester) async {
     telefono(tester);
     estado.activarPlus('nuevo');
     await abrir(tester, '/importar');
@@ -1985,7 +1989,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.10.1'), findsOneWidget);
+    expect(find.text('MiSan 0.10.2'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

@@ -32,7 +32,8 @@ Map<String, Uint8List> leerZip(Uint8List bytes) {
   if (fin < 0) throw const FormatException('No es un archivo zip');
   final int cuantos = u16(fin + 10);
   int pos = u32(fin + 16);
-  final Map<String, Uint8List> r = <String, Uint8List>{};
+  final List<({String nombre, int metodo, int comprimido, int tamano, int local})> entradas =
+      <({String nombre, int metodo, int comprimido, int tamano, int local})>[];
   int total = 0;
   for (int k = 0; k < cuantos; k++) {
     if (u32(pos) != 0x02014B50) throw const FormatException('Directorio central dañado');
@@ -52,13 +53,19 @@ Map<String, Uint8List> leerZip(Uint8List bytes) {
     if (metodo != 0 && metodo != 8) throw const FormatException('Método de compresión no admitido');
     total += tamano;
     if (total > _tope) throw const FormatException('Archivo demasiado grande');
-    if (u32(local) != 0x04034B50) throw const FormatException('Cabecera local dañada');
-    final int inicio = local + 30 + u16(local + 26) + u16(local + 28);
-    if (inicio + comprimido > bytes.length) throw const FormatException('Zip cortado');
-    final Uint8List crudo = Uint8List.sublistView(bytes, inicio, inicio + comprimido);
-    final Uint8List datos = metodo == 0 ? Uint8List.fromList(crudo) : inflar(crudo, maximo: _tope);
-    if (datos.length != tamano) throw const FormatException('Tamaño no coincide');
-    r[nombre] = datos;
+    entradas.add((nombre: nombre, metodo: metodo, comprimido: comprimido, tamano: tamano, local: local));
+  }
+  // Solo después de revisar lo declarado se descomprime algo.
+  final Map<String, Uint8List> r = <String, Uint8List>{};
+  for (final e in entradas) {
+    if (u32(e.local) != 0x04034B50) throw const FormatException('Cabecera local dañada');
+    final int inicio = e.local + 30 + u16(e.local + 26) + u16(e.local + 28);
+    if (inicio + e.comprimido > bytes.length) throw const FormatException('Zip cortado');
+    final Uint8List crudo = Uint8List.sublistView(bytes, inicio, inicio + e.comprimido);
+    final Uint8List datos =
+        e.metodo == 0 ? Uint8List.fromList(crudo) : inflar(crudo, maximo: e.tamano);
+    if (datos.length != e.tamano) throw const FormatException('Tamaño no coincide');
+    r[e.nombre] = datos;
   }
   return r;
 }
