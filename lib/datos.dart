@@ -828,8 +828,17 @@ class San {
     return pagoVia;
   }
 
-  /// Quién organiza (quien administra): en «por números», quien tiene el rol de la sesión.
-  Miembro get organizadora => Gente.yokasta;
+  /// Quién organiza este san: tú si lo administras; si no, la persona que dice [administradora].
+  Miembro get organizadora {
+    if (rol == Rol.administras) return Gente.yokasta;
+    for (final Participacion p in participaciones) {
+      if (p.miembro.corto == administradora) return p.miembro;
+    }
+    for (final Turno t in turnos) {
+      if (t.miembro.corto == administradora) return t.miembro;
+    }
+    return Gente.yokasta;
+  }
 
   /// Las fechas de cobro (solo «por números»).
   List<DateTime> get fechasCobro => fechasFijas != null
@@ -2248,6 +2257,25 @@ class Armado {
   /// Lo que paga por fecha quien lleva [unidades] (exacto: con medios, la cuota es par).
   int cuotaDeUnidades(int unidades) => unidades * cuota ~/ escala;
 
+  /// «Le llegan RD$45,000 (menos su cuota de esa fecha).»: lo que de verdad le llega a la
+  /// persona en cada fecha donde cobra; nulo si todavía no tiene fecha.
+  String? lineaLleganDe(String personaId) {
+    final int cuotaPropia = cuotaDeUnidades(numerosDe(personaId));
+    final List<Puesto> suyos = <Puesto>[
+      for (final Puesto p in puestos)
+        if (p.personaId == personaId && p.fecha != null) p,
+    ]..sort((Puesto x, Puesto y) => x.fecha!.compareTo(y.fecha!));
+    if (suyos.isEmpty) return null;
+    if (suyos.length == 1) {
+      return 'Le llegan ${rd(montoDe(suyos.first.numeros) - cuotaPropia)} (menos su cuota de esa fecha).';
+    }
+    final List<String> partes = <String>[
+      for (final Puesto p in suyos)
+        'el ${diaMes(fechas[p.fecha!])} ${rd(montoDe(p.numeros) - cuotaPropia)}',
+    ];
+    return 'Le llegan ${partes.join(', ')} (menos su cuota de cada fecha).';
+  }
+
   /// Quién cobra en una fecha, cada persona una sola vez.
   List<Puesto> puestosEn(int fecha) => <Puesto>[
         for (final Puesto p in puestos)
@@ -3098,12 +3126,31 @@ final San barrio = San(
   primerPago: DateTime(2026, 11, 14),
 );
 
+/// Solo para pruebas: reemplaza la lista de sanes de la persona (p. ej. quien no organiza ninguno).
+List<San>? sanesDePrueba;
+
 /// Los sanes de la persona, en el orden de Sanes.
-List<San> get sanesTodos => <San>[oficina, familiar, contabilidad, barrio];
+List<San> get sanesTodos => sanesDePrueba ?? <San>[oficina, familiar, contabilidad, barrio];
+
+/// Una sola regla para todo lo que es de quien organiza: el rol va por san.
+bool puedeOrganizar(San san) => san.rol == Rol.administras;
 
 /// Los que administra: de aquí salen «administras N», Recordatorios y Plus.
-List<San> get sanesQueAdministras =>
-    sanesTodos.where((San s) => s.rol == Rol.administras).toList();
+List<San> get sanesQueAdministras => sanesTodos.where(puedeOrganizar).toList();
+
+/// La ruta de la pantalla propia de cada san.
+String rutaDeSan(San san) {
+  switch (san.id) {
+    case 'familiar':
+      return '/san/familiar';
+    case 'contabilidad':
+      return '/san/contabilidad';
+    case 'barrio':
+      return '/san/barrio';
+    default:
+      return '/san/oficina';
+  }
+}
 
 List<String> get idsSanesAdministrados =>
     sanesQueAdministras.map((San s) => s.id).toList();
@@ -3687,6 +3734,8 @@ class EstadoApp extends ChangeNotifier {
   /// Los pagos de [san] que quien recibe revisa en «Confirmar pagos» (los tres tipos de san), con
   /// lo ya confirmado, lo que no llegó y lo que falta por revisar.
   List<PagoRevisable> pagosParaRevisar(San san) {
+    // Solo los pagos que le llegan a la persona de la sesión; nunca la lista de todos.
+    if (!puedeConfirmar(san)) return <PagoRevisable>[];
     if (san.seRifa) {
       final Set<Miembro> listos = pagaronDe(san);
       final Set<String> no = _revNoLlego[san.id] ?? <String>{};
@@ -3732,7 +3781,8 @@ class EstadoApp extends ChangeNotifier {
           ),
       ];
     }
-    // San igual para todos: los pagos que mandaron al abrir (la demostración usa el de la oficina).
+    // San igual para todos: los pagos que mandaron al abrir (la demostración solo tiene los de la oficina).
+    if (san.id != oficina.id) return <PagoRevisable>[];
     final List<CuotaMiembro> actuales = cuotasOficina;
     final List<CuotaMiembro> base =
         oficina.cuotas.where((CuotaMiembro c) => c.estado == EstadoCuota.porConfirmar).toList();
@@ -4281,7 +4331,7 @@ class EstadoApp extends ChangeNotifier {
   /// Solo quien recibe el turno de la quincena puede confirmar los pagos de ese san.
   /// La persona de la sesión es Yokasta.
   bool puedeConfirmar(San san) {
-    if (san.seRifa) return true;
+    if (san.seRifa) return puedeOrganizar(san);
     if (san.porNumeros) return transferenciasQueRecibe(san).isNotEmpty;
     return san.turnoProximo.miembro == Gente.yokasta;
   }

@@ -77,7 +77,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
   // ---------- piezas ----------
 
   Widget? _barraInferior(San san) {
-    final bool admin = san.rol == Rol.administras;
+    final bool admin = puedeOrganizar(san);
     if (_vista == 2) return null;
     if (admin) {
       final int n = estado.debenOficina;
@@ -302,10 +302,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         Grupo(
           titulo: 'Orden de cobro',
           accion: TextButton(
-            onPressed: san.rol == Rol.administras
+            onPressed: puedeOrganizar(san)
                 ? () => mostrarCambio(context)
                 : () => pedirCambioDeTurno(context),
-            child: Text(san.rol == Rol.administras ? 'Cambiar turnos' : 'Pedir cambio'),
+            child: Text(puedeOrganizar(san) ? 'Cambiar turnos' : 'Pedir cambio'),
           ),
           hijos: <Widget>[
             ...orden,
@@ -649,10 +649,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         .map((Turno t) => t.miembro)
         .where((Miembro m) => !m.aceptoWhatsApp)
         .toList();
+    final bool admin = puedeOrganizar(san);
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
-        if (sinWhatsApp.isNotEmpty)
+        if (admin && sinWhatsApp.isNotEmpty)
           Grupo(
             sangria: 72,
             hijos: <Widget>[
@@ -673,7 +674,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             for (final Turno t in turnos)
               FilaMiembro(
                 miembro: t.miembro,
-                subtitulo: 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}',
+                subtitulo: admin
+                    ? 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}'
+                    : 'Turno ${t.numero} · cobra el ${t.fecha}',
                 alTocar: () => _verHistorial(t.miembro),
               ),
           ],
@@ -689,7 +692,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final San san = _san;
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final bool admin = san.rol == Rol.administras;
+    final bool admin = puedeOrganizar(san);
 
     return ListenableBuilder(
       listenable: estado,

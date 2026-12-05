@@ -33,6 +33,7 @@ import 'pantallas/proximo.dart';
 import 'pantallas/recordatorios.dart';
 import 'pantallas/registro.dart';
 import 'pantallas/san.dart';
+import 'pantallas/solo_organiza.dart';
 import 'pantallas/splash.dart';
 import 'pantallas/terminos.dart';
 import 'pantallas/unirme.dart';
@@ -257,13 +258,18 @@ class MisanApp extends StatelessWidget {
       case '/asignar':
         {
           final Object? args = settings.arguments;
-          pantalla = PantallaArmar(san: args is San ? args : cooperativa);
+          final San sanArmar = args is San ? args : cooperativa;
+          pantalla = puedeOrganizar(sanArmar)
+              ? PantallaArmar(san: sanArmar)
+              : const PantallaSoloOrganiza();
         }
         break;
       case '/proximo':
         {
           final Object? args = settings.arguments;
-          pantalla = PantallaProximo(san: args is San ? args : null);
+          pantalla = args is San && !puedeOrganizar(args)
+              ? const PantallaSoloOrganiza()
+              : PantallaProximo(san: args is San ? args : null);
         }
         break;
       case '/importar':
@@ -288,9 +294,14 @@ class MisanApp extends StatelessWidget {
         }
         break;
       default:
-        if (ruta.startsWith('/recordatorios/') &&
-            idsSanesAdministrados.contains(ruta.substring('/recordatorios/'.length))) {
-          pantalla = PantallaRecordatorios(san: sanPorId(ruta.substring('/recordatorios/'.length)));
+        final String idRecordatorios =
+            ruta.startsWith('/recordatorios/') ? ruta.substring('/recordatorios/'.length) : '';
+        if (idRecordatorios.isNotEmpty &&
+            sanesTodos.any((San s) => s.id == idRecordatorios)) {
+          final San sanRec = sanPorId(idRecordatorios);
+          pantalla = puedeOrganizar(sanRec)
+              ? PantallaRecordatorios(san: sanRec)
+              : const PantallaSoloOrganiza();
         } else if (ruta.startsWith('/u/')) {
           // El enlace de invitación: /u/K7M2QX9P.
           pantalla = PantallaInvitacion(codigo: ruta.substring(3));

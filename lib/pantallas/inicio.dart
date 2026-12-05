@@ -159,6 +159,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     final String sub = porConfirmar > 0
         ? 'San de la oficina · confirma ${porConfirmar == 1 ? '1 pago que te enviaron' : '$porConfirmar pagos que te enviaron'}'
         : 'San de la oficina · ${rd(estado.llegadoOficina)} confirmados';
+    if (sanesTodos.contains(oficina)) {
     filas.add((
       fechaDe(oficina.fechaCuota),
       Fila(
@@ -171,6 +172,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
             : Navigator.of(context).pushNamed('/san'),
       ),
     ));
+    }
     filas.sort(((DateTime, Widget) a, (DateTime, Widget) b) => a.$1.compareTo(b.$1));
     if (sinTerminarFilas.isNotEmpty) {
       return <Widget>[...sinTerminarFilas, for (final (DateTime, Widget) f in filas) f.$2];
@@ -190,8 +192,10 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
   /// tiene fecha va al final.
   List<Widget> _tareasDeOrganizar(BuildContext context) {
     final List<(DateTime?, Widget)> tareas = <(DateTime?, Widget)>[];
+    // Solo los sanes que organizas: el rol va por san.
+    final List<San> mios = sanesQueAdministras;
     final DateTime? entrega = estado.proximaEntrega(barrio);
-    if (entrega != null && estado.listoParaRifar(barrio)) {
+    if (mios.contains(barrio) && entrega != null && estado.listoParaRifar(barrio)) {
       final int n = barrio.participaciones.length;
       tareas.add((
         entrega,
@@ -205,7 +209,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       ));
     }
     // «Preparar el próximo san»: cuando un san que organizas entra en su ventana de aviso.
-    for (final San s in <San>[oficina, contabilidad, barrio]) {
+    for (final San s in mios) {
       if (!estado.enVentanaDeRenovacion(s)) continue;
       tareas.add((
         ultimaFechaDe(s),
@@ -220,7 +224,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     }
     final List<CuotaMiembro> cuotas = estado.cuotasOficina;
     final int deben = estado.debenOficina;
-    if (deben > 0) {
+    if (mios.contains(oficina) && deben > 0) {
       final List<CuotaMiembro> atrasados =
           cuotas
               .where((CuotaMiembro q) =>
@@ -242,7 +246,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         ),
       ));
     }
-    if (estado.cambio == EstadoCambio.pendiente) {
+    if (mios.contains(oficina) && estado.cambio == EstadoCambio.pendiente) {
       tareas.add((
         null,
         Fila(
@@ -280,8 +284,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
   Widget _tarjetaSan(BuildContext context, San san, List<String> lineas) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final String rol = san.rol == Rol.administras ? 'Administras' : 'Participas';
-    final String ruta = san.id == 'familiar' ? '/san/familiar' : '/san/oficina';
+    final String rol = puedeOrganizar(san) ? 'Administras' : 'Participas';
+    final String ruta = rutaDeSan(san);
     return InkWell(
       onTap: () => Navigator.of(context).pushNamed(ruta),
       child: Column(

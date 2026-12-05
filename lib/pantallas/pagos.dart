@@ -84,7 +84,7 @@ class PantallaPagos extends StatelessWidget {
     final List<(DateTime, Widget)> filas = <(DateTime, Widget)>[];
     // San del barrio: la entrega que sigue y cuánto se ha recogido.
     final DateTime? entrega = estado.proximaEntrega(barrio);
-    if (entrega != null) {
+    if (sanesTodos.contains(barrio) && puedeOrganizar(barrio) && entrega != null) {
       final int faltan = estado.faltanPorPagar(barrio);
       final int n = barrio.participaciones.length;
       final String detalle = faltan == 0
@@ -102,6 +102,7 @@ class PantallaPagos extends StatelessWidget {
       ));
     }
     // San de la oficina: la cuota que Yokasta recibe en su turno.
+    if (sanesTodos.contains(oficina) && estado.puedeConfirmar(oficina)) {
     final int pc = estado.porConfirmarOficina;
     final int confirmado = estado.llegadoOficina;
     final int total = desgloseTuyo(oficina)!.neto;
@@ -116,8 +117,11 @@ class PantallaPagos extends StatelessWidget {
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ),
     ));
+    }
     // San de Contabilidad: lo que pasa por Yokasta en la próxima fecha, sacado del plan.
-    final List<Transferencia> recibe = estado.transferenciasQueRecibe(contabilidad);
+    final List<Transferencia> recibe = sanesTodos.contains(contabilidad)
+        ? estado.transferenciasQueRecibe(contabilidad)
+        : <Transferencia>[];
     if (recibe.isNotEmpty) {
       final DateTime f = contabilidad.fechasCobro[contabilidad.proximaFecha];
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);

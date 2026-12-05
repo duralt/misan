@@ -1,0 +1,42 @@
+import 'package:flutter/material.dart';
+
+/// Lo que sale cuando alguien abre, por un enlace directo, algo que solo hace quien organiza
+/// el san. No guarda ni cambia nada.
+class PantallaSoloOrganiza extends StatelessWidget {
+  const PantallaSoloOrganiza({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('MiSan')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'Esto lo hace quien organiza este san.',
+                textAlign: TextAlign.center,
+                style: t.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final NavigatorState nav = Navigator.of(context);
+                  if (nav.canPop()) {
+                    nav.pop();
+                  } else {
+                    nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
+                  }
+                },
+                child: const Text('Volver'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -138,6 +138,44 @@ class PantallaMiembro extends StatelessWidget {
             (Turno u) => u.miembro == miembro,
             orElse: () => turnos.first,
           );
+          // Quien solo participa ve de otra persona su nombre, su turno y su fecha, nada más.
+          if (!puedeOrganizar(san) && miembro != Gente.yokasta) {
+            return ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    children: <Widget>[
+                      AvatarPersona(miembro, tam: 56),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Semantics(
+                              header: true,
+                              child: Text(miembro.nombre, style: t.textTheme.titleLarge),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Turno ${turno.numero} · cobra el ${turno.fecha}',
+                              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: Text(san.nombre,
+                      style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+                ),
+              ],
+            );
+          }
           final List<CuotaHistorial> filas = estado.historialDe(san, miembro);
           final int total = filas.length;
           final int confirmadas = filas.where((CuotaHistorial q) => q.confirmada).length;

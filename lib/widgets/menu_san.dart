@@ -14,6 +14,10 @@ bool _tieneEstado(San san) =>
 
 /// Hoja «Guardar como plantilla»: el resumen y el botón «Guardar plantilla».
 void hojaGuardarPlantilla(BuildContext context, San san) {
+  if (!puedeOrganizar(san)) {
+    avisar(context, 'Esto lo hace quien organiza este san.');
+    return;
+  }
   final PlantillaSan p = plantillaDe(san);
   showModalBottomSheet<void>(
     context: context,
@@ -51,6 +55,10 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
 
 /// Descarga el san como .xlsx y avisa.
 void exportarSan(BuildContext context, San san) {
+  if (!puedeOrganizar(san)) {
+    avisar(context, 'Esto lo hace quien organiza este san.');
+    return;
+  }
   final String nombre = '${san.nombre}.xlsx';
   descargarBytes(nombre, exportarXlsx(san),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -66,7 +74,7 @@ class MenuSan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool admin = san.rol == Rol.administras;
+    final bool admin = puedeOrganizar(san);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert_rounded),
       tooltip: 'Más opciones',

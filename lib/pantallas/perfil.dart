@@ -138,6 +138,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                         ),
+                        if (sanesQueAdministras.isNotEmpty)
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.gente),
                           titulo: 'A tu gente',
@@ -210,7 +211,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),
-                        const Fila(titulo: 'MiSan 0.15.0', subtitulo: 'Maqueta con datos de prueba'),
+                        const Fila(titulo: 'MiSan 0.15.1', subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

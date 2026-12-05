@@ -132,14 +132,14 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
   Widget _grupoSan(BuildContext context, San san) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final String ruta = san.id == 'familiar' ? '/san/familiar' : '/san/oficina';
+    final String ruta = rutaDeSan(san);
     return Grupo(
       hijos: <Widget>[
         Fila(
           titulo: san.nombre,
           tituloFuerte: true,
           fin: Text(
-            san.rol == Rol.administras ? 'Administras' : 'Participas',
+            puedeOrganizar(san) ? 'Administras' : 'Participas',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
           flecha: true,

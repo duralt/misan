@@ -54,7 +54,8 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
   @override
   Widget build(BuildContext context) {
     final San san = widget.san ?? sanPorId(widget.sanId);
-    final Miembro quien = widget.miembro ?? Gente.yokasta;
+    // Quien solo participa ve su propio estado de cuenta, no el de otras personas.
+    final Miembro quien = puedeOrganizar(san) ? (widget.miembro ?? Gente.yokasta) : Gente.yokasta;
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(

@@ -18,7 +18,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
   static const List<String> _tipos = <String>[
     'Cuando confirman tu pago',
     'Cuando alguien te envía una cuota',
-    'Cuando alguien se atrasa (si administras)',
+    'Cuando alguien se atrasa',
     'Un día antes de que venza tu cuota',
   ];
 
@@ -111,6 +111,8 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                 titulo: 'Qué te avisamos',
                 hijos: <Widget>[
                   for (int i = 0; i < _tipos.length; i++)
+                    // «Cuando alguien se atrasa» solo tiene sentido si organizas algún san.
+                    if (i != 2 || sanesQueAdministras.isNotEmpty)
                     _interruptor(_tipos[i], tipos[i], (bool v) => estado.ponerTipo(i, v)),
                 ],
               ),

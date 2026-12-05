@@ -1610,23 +1610,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     setState(() {});
   }
 
-  /// Lo que de verdad le llega en cada fecha: lo que cobra menos su cuota de esa fecha.
-  String? _llegan(Armado a) {
-    final int cuota = a.cuotaDeUnidades(a.numerosDe(widget.personaId));
-    final List<Puesto> suyos = <Puesto>[
-      for (final Puesto p in a.puestos)
-        if (p.personaId == widget.personaId && p.fecha != null) p,
-    ]..sort((Puesto x, Puesto y) => x.fecha!.compareTo(y.fecha!));
-    if (suyos.isEmpty) return null;
-    if (suyos.length == 1) {
-      return 'Le llegan ${rd(a.montoDe(suyos.first.numeros) - cuota)} (menos su cuota de esa fecha).';
-    }
-    final List<String> partes = <String>[
-      for (final Puesto p in suyos)
-        'el ${diaMes(a.fechas[p.fecha!])} ${rd(a.montoDe(p.numeros) - cuota)}',
-    ];
-    return 'Le llegan ${partes.join(', ')} (menos su cuota de cada fecha).';
-  }
+  String? _llegan(Armado a) => a.lineaLleganDe(widget.personaId);
 
   String _resumen(Armado a) {
     final List<Puesto> suyos = <Puesto>[
