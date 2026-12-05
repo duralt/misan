@@ -146,7 +146,8 @@ void main() {
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Pediste tu puesto'), findsOneWidget);
-    expect(estado.pedidosPendientes, <String>[s.codigo]);
+    expect(estado.pedidosPendientes, <String>[s.codigo]);    // Que venza el aviso para que no quede un reloj pendiente.
+    await tester.pump(const Duration(seconds: 9));
   });
 
   testWidgets('«Demo: me aceptaron» y la fecha límite con sorteo', (WidgetTester tester) async {
