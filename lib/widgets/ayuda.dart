@@ -12,11 +12,18 @@ class BotonAyuda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: const IconoMS(IconoMiSan.ayuda, tam: 20),
-      tooltip: 'Qué es ${ayuda.titulo}',
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: () => mostrarAyuda(context, ayuda),
+    final String nombre = 'Qué es ${ayuda.titulo}';
+    return Semantics(
+      button: true,
+      label: nombre,
+      onTap: () => mostrarAyuda(context, ayuda),
+      excludeSemantics: true,
+      child: IconButton(
+        icon: const IconoMS(IconoMiSan.ayuda, tam: 20),
+        tooltip: nombre,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        onPressed: () => mostrarAyuda(context, ayuda),
+      ),
     );
   }
 }
