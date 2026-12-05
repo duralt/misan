@@ -503,12 +503,9 @@ Widget _notaViaConAyuda(ThemeData t, BuildContext context, {required bool primer
         .copyWith(color: context.col.sobrePrimarioClaro, fontWeight: FontWeight.w600),
   );
   if (!primera) return texto;
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    children: <Widget>[
-      Flexible(child: texto),
-      const BotonAyuda(Ayudas.cobraPorQuienOrganiza),
-    ],
+  return Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: <Widget>[texto, const BotonAyuda(Ayudas.cobraPorQuienOrganiza)],
   );
 }
 

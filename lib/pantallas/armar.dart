@@ -587,7 +587,6 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                         child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
                       ),
                     ),
-                  if (a.eleccionAbierta || a.sinDueno > 0) const BotonAyuda(Ayudas.queLaGenteElija),
                 ],
               ),
             ),
@@ -738,8 +737,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
     );
     if (!primera) return texto;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[texto, BotonAyuda(ayuda)],
     );
   }
@@ -2130,7 +2129,16 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Semantics(header: true, child: Text('Que la gente elija', style: t.textTheme.titleLarge)),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                      header: true,
+                      child: Text('Que la gente elija', style: t.textTheme.titleLarge)),
+                ),
+                const BotonAyuda(Ayudas.queLaGenteElija),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               'Mandas el enlace y cada quien pide sus números. Tú aceptas a cada persona.',

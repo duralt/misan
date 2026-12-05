@@ -39,6 +39,7 @@ void main() {
   /// y el texto, y la hoja se cierra con «Entendido».
   Future<void> comprobar(WidgetTester tester, TextoAyuda ayuda) async {
     final SemanticsHandle semantica = tester.ensureSemantics();
+    await tester.pump();
     final Finder boton = find.byTooltip('Qué es ${ayuda.titulo}');
     expect(boton, findsOneWidget, reason: ayuda.titulo);
     expect(find.bySemanticsLabel('Qué es ${ayuda.titulo}'), findsWidgets, reason: ayuda.titulo);

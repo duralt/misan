@@ -44,8 +44,8 @@ class BotonDividir extends StatelessWidget {
         if (!enEspera && !c.puedeDividir) return const SizedBox.shrink();
         return Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               TextButton(
                 onPressed: () => dividirMiNumero(context, c),
