@@ -148,6 +148,21 @@ void main() {
     });
   });
 
+  group('Sahara Occidental y Bonaire (0.16.3)', () {
+    test('+212 con 5288 es Sahara Occidental; los demás +212, Marruecos', () {
+      expect(paisDeE164('+212528812345')!.iso, 'EH');
+      expect(paisDeE164('+212612345678')!.iso, 'MA');
+      expect(leerCelular('+212528812345'), '+212528812345');
+    });
+
+    test('+599 con 7 de siete dígitos es Bonaire; con 9 es Curazao', () {
+      expect(paisDeE164('+5997012345')!.iso, 'BQ');
+      expect(paisDeE164('+59995551234')!.iso, 'CW');
+      expect(paisPorIso('BQ')!.nombre, 'Bonaire');
+      expect(paisPorIso('EH')!.nombre, 'Sahara Occidental');
+    });
+  });
+
   group('la lista de países', () {
     test('hay más de doscientos, sin ISO repetido, y cada ejemplo es válido y de su país', () {
       expect(paises.length, greaterThan(200));
@@ -250,6 +265,41 @@ void main() {
       await abrir(tester);
       expect(conEtiqueta('País: República Dominicana, más 1. Cambiar.'), findsOneWidget);
       expect(find.text('+1'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('el botón del país es un botón con acción para el lector de pantalla (0.16.3)',
+        (WidgetTester tester) async {
+      await abrir(tester);
+      final Semantics sem =
+          tester.widget<Semantics>(conEtiqueta('País: República Dominicana, más 1. Cambiar.'));
+      expect(sem.properties.button, isTrue);
+      expect(sem.properties.onTap, isNotNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('un «+» a medio escribir deja el país elegido; elegir otro país lo limpia (0.16.3)',
+        (WidgetTester tester) async {
+      await abrir(tester);
+      await tester.enterText(find.byType(TextField), '+3');
+      await tester.pump();
+      expect(find.text('+1'), findsOneWidget);
+      expect(textoDelCampo(tester), '+3');
+      await tester.tap(find.text('+1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('España'));
+      await tester.pumpAndSettle();
+      expect(find.text('+34'), findsOneWidget);
+      expect(textoDelCampo(tester), '');
+      await cerrar(tester);
+    });
+
+    testWidgets('el campo muestra el ejemplo del país como ayuda y «Celular» como etiqueta (0.16.3)',
+        (WidgetTester tester) async {
+      await abrir(tester);
+      final InputDecoration d = tester.widget<TextField>(find.byType(TextField)).decoration!;
+      expect(d.hintText, '809 555 0142');
+      expect(d.floatingLabelBehavior, FloatingLabelBehavior.always);
       await cerrar(tester);
     });
 

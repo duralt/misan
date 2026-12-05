@@ -97,13 +97,13 @@ void main() {
       };
       final SalidaDeSan s = estado.pedirSalir(san, sale)!;
       expect(estado.salidasPorOrganizar.map((SalidaDeSan x) => x.id), contains(s.id));
-      expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isTrue);
+      expect(estado.aceptarSalida(s.id, tomador: Gente.rafael), isTrue);
       expect(estado.salidaPorId(s.id)!.monto, cuenta.pagado);
       // Hasta que quien sale confirme, sigue en el san.
       // Sin comprobante no se puede marcar pagado.
-      expect(estado.salidaPagada(s.id), isFalse);
-      expect(estado.adjuntarComprobanteSalida(s.id), isTrue);
-      expect(estado.salidaPagada(s.id), isTrue);
+      expect(estado.salidaPagada(s.id, comoQuienPaga: true), isFalse);
+      expect(estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true), isTrue);
+      expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
       expect(sanPorId('oficina')!.numerosDe(sale), greaterThan(0));
       expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
       final Cuadre c = cuadreDe(sanPorId('oficina')!);
@@ -111,7 +111,7 @@ void main() {
       expect(de(c, sale).textoSaldo, 'Al día');
       expect(de(c, sale).nota, startsWith('Salió el '));
       for (final FilaCuadre f in c.filas) {
-        if (f.miembro == sale || f.miembro == Gente.yokasta) continue;
+        if (f.miembro == sale || f.miembro == Gente.yokasta || f.miembro == Gente.rafael) continue;
         expect(f.saldo, antes[f.miembro], reason: f.miembro.corto);
       }
     });
@@ -128,12 +128,12 @@ void main() {
     test('vale desde la primera fecha posterior a la confirmación; lo que vence en medio sigue siendo de quien sale', () {
       final Miembro sale = quienPuedeSalir()!;
       final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
-      estado.aceptarSalida(s.id, tomador: Gente.yokasta);
-      estado.adjuntarComprobanteSalida(s.id);
+      estado.aceptarSalida(s.id, tomador: Gente.rafael);
+      estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true);
       // Pasan 23 días: la fecha del 15 dic (entrega 5) vence antes de que quien sale confirme.
       sinTerminar.pasarDias(23);
       addTearDown(sinTerminar.reiniciar);
-      expect(estado.salidaPagada(s.id), isTrue);
+      expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
       expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
       // Hoy es 26 dic: la primera fecha posterior es la entrega 6 (30 dic).
       expect(estado.salidaPorId(s.id)!.desdeEntrega, 6);
@@ -147,7 +147,7 @@ void main() {
     test('quien paga marca enviado y solo ella; quien no es dueña no cancela', () {
       final Miembro sale = quienPuedeSalir()!;
       final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
-      estado.aceptarSalida(s.id, tomador: sale == Gente.dario ? Gente.ana : Gente.dario);
+      estado.aceptarSalida(s.id, tomador: Gente.rafael);
       expect(estado.adjuntarComprobanteSalida(s.id), isFalse);
       expect(estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true), isTrue);
       expect(estado.salidaPagada(s.id), isFalse);

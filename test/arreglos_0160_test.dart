@@ -271,7 +271,7 @@ void main() {
       expect(f.first, <String>['Fecha', 'Entrega', 'Quién', 'Qué', 'Monto', 'Estado', 'Comprobante']);
       expect(f.length, greaterThan(1));
       expect(f.skip(1).every((List<String> x) => x.length == 7), isTrue);
-      expect(f.any((List<String> x) => x[6] == 'sí' && x[4] == '1000'), isTrue);
+      expect(f.any((List<String> x) => x[6] == 'sí' && x[4].substring(1) == '1000'), isTrue);
     });
   });
 
