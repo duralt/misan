@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
@@ -9,6 +12,27 @@ import 'package:misan/tema.dart';
 
 /// Medio número (0.12.1): la invitación, el estado de cuenta y los textos de las pantallas del san.
 void main() {
+  // La fuente de pruebas (Ahem) falsea los desbordes: se cargan las reales.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Future<void> cargar(String familia, List<String> archivos) async {
+      final FontLoader l = FontLoader(familia);
+      for (final String a in archivos) {
+        l.addFont(Future<ByteData>.value(
+            ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+      }
+      await l.load();
+    }
+
+    await cargar('IBMPlexSans', <String>[
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans-Medium.ttf',
+      'IBMPlexSans-SemiBold.ttf',
+      'IBMPlexSans-Bold.ttf',
+    ]);
+    await cargar('Fraunces', <String>['Fraunces-Medium.ttf', 'Fraunces-SemiBold.ttf']);
+  });
+
   Widget envolver(Widget hijo) => MaterialApp(
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: ListView(children: <Widget>[hijo])),
