@@ -77,12 +77,12 @@ select is((select count(*)::int from public.notificaciones where tipo = 'pago_re
 
 -- Traspasos (San de Contabilidad: Ana Lucía cobra por la organizadora en la fecha 3).
 select throws_ok($$ select public.registrar_traspaso('d2000000-0000-4000-8000-000000000003', 'c2000000-0000-4000-8000-000000000005', 100) $$,
-  'P0001', 'Esa persona no cobra por la organizadora en esa fecha', 'El traspaso es solo para quien cobra por ella');
+  'P0001', 'Esa persona no cobra por quien organiza en esa fecha', 'El traspaso es solo para quien cobra por ella');
 select lives_ok($$ select public.registrar_traspaso('d2000000-0000-4000-8000-000000000003', 'c2000000-0000-4000-8000-000000000004', 1500) $$, 'La organizadora registra un traspaso');
 select is((select count(*)::int from public.pagos where tipo = 'traspaso'), 1, 'Quedó el traspaso');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select throws_ok($$ select public.registrar_traspaso('d2000000-0000-4000-8000-000000000003', 'c2000000-0000-4000-8000-000000000004', 100) $$,
-  'P0001', 'Solo la organizadora registra traspasos', 'Una miembro no registra traspasos');
+  'P0001', 'Solo quien organiza registra traspasos', 'Una miembro no registra traspasos');
 
 -- Cuenta enmascarada
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
@@ -101,7 +101,7 @@ select lives_ok($$ select set_config('t.cambio', public.pedir_cambio('d1000000-0
   'Yokasta pide cambiar su fecha con Junior');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.resolver_cambio(current_setting('t.cambio')::uuid, true) $$,
-  'P0001', 'Solo la organizadora resuelve cambios', 'Solo la organizadora resuelve');
+  'P0001', 'Solo quien organiza resuelve cambios', 'Solo quien organiza resuelve');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select lives_ok($$ select public.resolver_cambio(current_setting('t.cambio')::uuid, true) $$, 'Yokasta acepta el cambio');
 select is((select miembro_id from public.cobros where fecha_id = 'd1000000-0000-4000-8000-000000000002'), 'c1000000-0000-4000-8000-000000000007'::uuid,

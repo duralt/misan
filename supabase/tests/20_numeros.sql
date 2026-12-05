@@ -24,7 +24,7 @@ select lives_ok($$ select public.asignar_numeros('c2000000-0000-4000-8000-000000
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.asignar_numeros('c2000000-0000-4000-8000-000000000002', 3) $$,
-  'P0001', 'Solo la organizadora asigna números', 'Una miembro no asigna números');
+  'P0001', 'Solo quien organiza asigna números', 'Una miembro no asigna números');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.guardar_reparto('b0000000-0000-4000-8000-000000000002', '[]'::jsonb) $$,
@@ -44,7 +44,7 @@ select is((select count(*)::int from public.cobros c join public.fechas f on f.i
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.activar_san('b0000000-0000-4000-8000-000000000002') $$,
-  'P0001', 'Solo la organizadora puede empezar el san', 'Una miembro no activa el san');
+  'P0001', 'Solo quien organiza puede empezar el san', 'Una miembro no activa el san');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select lives_ok($$ select public.activar_san('b0000000-0000-4000-8000-000000000002') $$, 'La organizadora activa el san');

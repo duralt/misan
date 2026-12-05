@@ -48,7 +48,7 @@ Las llama la app con `supabase.rpc(...)`. Todas son `security definer` con `sear
 - Ajustes: `guardar_avisos`, `guardar_recordatorios` (WhatsApp y SMS piden Plus), `marcar_leidas`.
 - Gente: `buscar_por_telefono` (máximo 500 números por vez).
 - Renovación: `preparar_renovacion`, `responder_renovacion`.
-- Armar un san (formando): `invitar` (teléfono y turno pedido opcionales), `poner_telefono` (pone o cambia el teléfono de un miembro y lo enlaza si ya tiene cuenta),
+- Armar un san (formando): `invitar` (teléfono obligatorio, turno pedido opcional), `poner_telefono` (pone o cambia el teléfono de un miembro y lo enlaza si ya tiene cuenta),
   `pedir_turno` (anota si pide los primeros o los últimos turnos), `cambiar_fecha` (mueve una fecha sin salirse de sus vecinas y avisa si el san está activo),
   `armar_san` (guarda de una vez fechas, gente, números, turnos y cobros; solo si nadie más ha entrado; no activa el san).
 - Vista `estado_cuotas`: cuánto debe, envió y tiene confirmado cada miembro en cada fecha.

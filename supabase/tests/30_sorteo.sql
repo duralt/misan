@@ -30,8 +30,8 @@ select set_config('t.clave', (select clave from public.sanes where id = current_
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.unirse_con_clave(current_setting('t.clave'), 1);
-select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Solo la organizadora puede sortear',
-  'Solo la organizadora sortea');
+select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Solo quien organiza puede sortear',
+  'Solo quien organiza sortea');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.sortear(current_setting('t.san')::uuid) $$, 'P0001', 'Faltan miembros: hay 2 y el cupo es 3',

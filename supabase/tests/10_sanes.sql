@@ -40,7 +40,7 @@ select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Ana',
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Pedro', '809-555-0099', 1) $$,
-  'P0001', 'Solo la organizadora puede invitar', 'Solo la organizadora invita');
+  'P0001', 'Solo quien organiza puede invitar', 'Solo quien organiza invita');
 select is((select count(*)::int from public.notificaciones where tipo = 'invitacion'), 1,
   'Ana Lucía recibe el aviso de invitación');
 

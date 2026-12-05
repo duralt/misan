@@ -23,7 +23,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.guardar_avisos(array['sms']::public.canal[]) $$,
   'P0001', 'WhatsApp y SMS son de MiSan Plus', 'SMS pide Plus');
 select throws_ok($$ select public.guardar_recordatorios('b0000000-0000-4000-8000-000000000001', array['notificacion']::public.canal[]) $$,
-  'P0001', 'Solo la organizadora cambia los recordatorios', 'Solo la organizadora cambia los recordatorios');
+  'P0001', 'Solo quien organiza cambia los recordatorios', 'Solo quien organiza cambia los recordatorios');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.guardar_recordatorios('b0000000-0000-4000-8000-000000000002', array['sms']::public.canal[]) $$,
@@ -53,7 +53,7 @@ select lives_ok($$ select public.preparar_renovacion('b0000000-0000-4000-8000-00
   'La organizadora prepara el próximo san');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.preparar_renovacion('b0000000-0000-4000-8000-000000000001', '2027-03-01', array['notificacion']::public.canal[]) $$,
-  'P0001', 'Solo la organizadora prepara el próximo san', 'Solo la organizadora prepara el próximo san');
+  'P0001', 'Solo quien organiza prepara el próximo san', 'Solo quien organiza prepara el próximo san');
 select throws_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si_otra') $$,
   'P0001', 'Di cuántos números quieres', 'Quien quiere otra vez dice cuántos números');
 select throws_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si_otra', 2) $$,
