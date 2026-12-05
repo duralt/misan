@@ -36,10 +36,10 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v en Settings → Secrets and variables → Actions"; exit 1; fi
           done
       - name: Enlazar con el proyecto
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
       - name: Ver lo pendiente
         if: ${{ inputs.solo_ver }}
-        run: supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --remote --dry-run
       - name: Aplicar migraciones
         if: ${{ !inputs.solo_ver }}
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --remote --yes
