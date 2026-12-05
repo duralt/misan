@@ -3793,6 +3793,7 @@ San? sanDeDivision(String? id) {
 /// divisiones aceptadas devuelve [base] tal cual.
 San sanConDivisiones(San base) {
   if (!base.porNumeros && !base.seRifa) return base;
+  if (!_estadoCreado) return base;
   final List<DivisionDeNumero> hechas = estado.divisionesAceptadas(base.id);
   if (hechas.isEmpty) return base;
   final List<Participacion> gente = List<Participacion>.of(base.participaciones);
@@ -6135,4 +6136,14 @@ class EstadoApp extends ChangeNotifier {
   }
 }
 
-final EstadoApp estado = EstadoApp();
+final EstadoApp estado = _crearEstado();
+
+/// Verdadero cuando [estado] ya existe: mientras se crea, [sanesTodos] no puede mirar las
+/// divisiones (se llamaría a sí mismo).
+bool _estadoCreado = false;
+
+EstadoApp _crearEstado() {
+  final EstadoApp e = EstadoApp();
+  _estadoCreado = true;
+  return e;
+}
