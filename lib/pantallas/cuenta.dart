@@ -94,10 +94,13 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     return null;
   }
 
+  /// Si ya se tocó el botón: la validez de la cédula solo se dice entonces, no mientras se escribe.
+  bool _intentado = false;
+
   String? _validarCedula(String? v) {
     final String d = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
     if (d.length != 11) return 'La cédula tiene 11 dígitos';
-    if (!cedulaValida(d)) return 'Revisa la cédula: el número no cuadra';
+    if (_intentado && !cedulaValida(d)) return 'No pudimos validar esa cédula. Verifícala.';
     return null;
   }
 
@@ -117,12 +120,15 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     if (_validarNumero(_numero.text) != null || _validarTitular(_titular.text) != null) {
       return false;
     }
-    if (_documento == TipoDocumento.cedula) return _validarCedula(_cedula.text) == null;
+    if (_documento == TipoDocumento.cedula) {
+      return _cedula.text.replaceAll(RegExp(r'[^0-9]'), '').length == 11;
+    }
     return _validarPais(_pais.text) == null && _validarPasaporte(_pasaporte.text) == null;
   }
 
   void _guardar() {
     final FormState? f = _clave.currentState;
+    _intentado = true;
     if (f == null || !f.validate()) return;
     final bool esCedula = _documento == TipoDocumento.cedula;
     estado.guardarCuenta(CuentaCobro(
@@ -236,6 +242,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
                 inputFormatters: <TextInputFormatter>[FormatoCedula()],
                 decoration: campo('Cédula'),
                 validator: _validarCedula,
+                onChanged: (String _) => _intentado = false,
               )
             else ...<Widget>[
               TextFormField(

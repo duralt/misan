@@ -530,8 +530,9 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
 
   String get _digitosCedula => _cedula.text.replaceAll(RegExp(r'[^0-9]'), '');
 
-  /// El error de la cédula aparece cuando ya escribieron los 11 dígitos.
-  bool get _cedulaMala => _digitosCedula.length == 11 && !cedulaValida(_digitosCedula);
+  /// El error de validez de la cédula sale solo al tocar «Seguir», nunca mientras se escribe:
+  /// así no sirve para ir probando dígitos.
+  bool _cedulaFalla = false;
 
   bool get _pasaporteBueno => RegExp(r'^[A-Z0-9]{6,9}$').hasMatch(_pasaporte.text.trim());
 
@@ -543,11 +544,15 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
   bool get _listo {
     if (_nombre.text.trim().length < 3) return false;
     if (_correoMalo) return false;
-    if (_tipo == TipoDocumento.cedula) return cedulaValida(_digitosCedula);
+    if (_tipo == TipoDocumento.cedula) return _digitosCedula.length == 11;
     return _pasaporteBueno && _pais != null;
   }
 
   void _seguir() {
+    if (_tipo == TipoDocumento.cedula && !cedulaValida(_digitosCedula)) {
+      setState(() => _cedulaFalla = true);
+      return;
+    }
     final DatosRegistro r = estado.registro;
     r.nombre = _nombre.text.trim();
     r.tipoDocumento = _tipo;
@@ -596,10 +601,10 @@ class _EstadoRegistroDatos extends State<PantallaRegistroDatos> {
             controller: _cedula,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FormatoCedula()],
-            decoration: campoRegistro(context, 'Cédula', error: _cedulaMala, ayuda: '000-0000000-0'),
-            onChanged: (String _) => setState(() {}),
+            decoration: campoRegistro(context, 'Cédula', error: _cedulaFalla, ayuda: '000-0000000-0'),
+            onChanged: (String _) => setState(() => _cedulaFalla = false),
           ),
-          if (_cedulaMala) const ErrorConIcono('Revisa la cédula: el último dígito no cuadra.'),
+          if (_cedulaFalla) const ErrorConIcono('No pudimos validar esa cédula. Verifícala.'),
         ] else ...<Widget>[
           TextField(
             controller: _pasaporte,
