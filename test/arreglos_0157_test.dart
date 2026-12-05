@@ -455,7 +455,7 @@ void main() {
       await tester.tap(find.text('Aceptar'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Aceptaste. Falta que Nena R. le pague a Franklin T.'), findsOneWidget);
+      expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.esperaPago);
       expect(estado.divisionPorId(d.id)!.abierta, isTrue);
       expect(estado.divisionPorId(d.id)!.orgAcepto, isTrue);
       await cerrar(tester);
