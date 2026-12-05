@@ -13,7 +13,7 @@ class PantallaPlus extends StatelessWidget {
 
   static const List<String> _gratis = <String>[
     'Avisos por notificación y correo',
-    'Mandar tú mismo por WhatsApp',
+    'Mandar tú por WhatsApp',
     'Plantillas y preparar el próximo san',
     'Armar los números y las fechas',
   ];

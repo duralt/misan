@@ -84,6 +84,27 @@ void main() {
       }
     });
 
+    test('«Acomodar» no mueve a nadie que ya tenía fecha y da lo mismo dos veces', () {
+      final Armado a = armadoCooperativa();
+      final ResultadoAcomodo r = a.acomodar();
+      for (int i = 0; i < a.puestos.length; i++) {
+        if (a.puestos[i].fecha != null) {
+          expect(r.armado.puestos[i].fecha, a.puestos[i].fecha, reason: 'puesto $i');
+          expect(r.armado.puestos[i].numeros, a.puestos[i].numeros, reason: 'puesto $i');
+          expect(r.armado.puestos[i].personaId, a.puestos[i].personaId);
+        }
+      }
+      final ResultadoAcomodo otra = a.acomodar();
+      expect(<(String, int, int?)>[
+        for (final Puesto p in otra.armado.puestos) (p.personaId, p.numeros, p.fecha),
+      ], <(String, int, int?)>[
+        for (final Puesto p in r.armado.puestos) (p.personaId, p.numeros, p.fecha),
+      ]);
+      // Y acomodar lo ya acomodado no cambia nada.
+      final ResultadoAcomodo tercera = r.armado.acomodar();
+      expect(tercera.colocados, 0);
+    });
+
     test('quien lleva más de lo que cabe queda sin lugar y se puede partir en dos fechas', () {
       final Armado base = armadoCooperativa();
       final (Armado, String) hecho = base.agregar(Gente.kelvin, 5);

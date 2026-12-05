@@ -1129,9 +1129,11 @@ void main() {
     expect(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'), findsOneWidget);
     expect(find.text('Nadie cobra todavía en esta fecha.'), findsOneWidget);
     expect(find.text('Caben 3: 1 persona de 3 · 1 de 2 y 1 de 1'), findsOneWidget);
-    expect(find.byTooltip('Cambiar la fecha 1'), findsOneWidget);
+    // Las completas van plegadas, sin lápiz y sin tira; las que faltan, con las dos.
+    expect(find.byTooltip('Cambiar la fecha 1'), findsNothing);
+    expect(find.byTooltip('Cambiar la fecha 9'), findsOneWidget);
     expect(find.bySemanticsLabel('7 de 10 números tomados'), findsOneWidget);
-    expect(find.bySemanticsLabel('10 de 10 números tomados'), findsNWidgets(8));
+    expect(find.bySemanticsLabel('10 de 10 números tomados'), findsNothing);
     // Barra de abajo
     expect(find.text('Faltan 5 números por repartir.'), findsOneWidget);
     expect(listoEncendido(tester), isFalse);
@@ -1148,6 +1150,7 @@ void main() {
     await tester.tap(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'));
     await tester.pump();
     expect(find.text('Ramón Peña'), findsOneWidget);
+    expect(find.byTooltip('Cambiar la fecha 1'), findsOneWidget);
     expect(find.text('RD\$50,000'), findsWidgets);
     await tester.tap(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'));
     await tester.pump();
@@ -1287,6 +1290,55 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Ya están los 100 números repartidos.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: la razón de abajo es un botón que lleva a la primera fecha incompleta',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 700));
+    final SemanticsHandle h = tester.ensureSemantics();
+    await abrir(tester, '/armar');
+    expect(find.bySemanticsLabel('Faltan 5 números por repartir., ir'), findsOneWidget);
+    final Finder razon = find.text('Faltan 5 números por repartir.');
+    expect(find.ancestor(of: razon, matching: find.byType(TextButton)), findsOneWidget);
+    // La fecha 9 está abajo de la pantalla de 700 de alto: la fecha 1 sí se ve, la 9 no.
+    expect(find.byTooltip('Cambiar la fecha 9').hitTestable(), findsNothing);
+    await tester.tap(razon);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cambiar la fecha 9').hitTestable(), findsOneWidget);
+    h.dispose();
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: la razón «Hay 2 personas sin fecha.» lleva a «Sin fecha»',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 700));
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
+    await tester.pump();
+    await tocarPaso(tester, 'Agregar un número', 4);
+    await tester.ensureVisible(find.text('Agregar'));
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hay 3 personas sin fecha.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin fecha (3)').hitTestable(), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('/armar: el «+» de Números se apaga al llegar al tope por persona',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    // El demo tiene tope 5 y quedan 5 sin dueño: con tope 5 el «+» se apaga en 5, no en 6.
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tocarPaso(tester, 'Agregar un número', 4);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('5')), findsOneWidget);
+    expect(paso(tester, 'Agregar un número').onPressed, isNull);
+    expect(paso(tester, 'Quitar un número').onPressed, isNotNull);
     await cerrar(tester);
   });
 
@@ -1477,12 +1529,12 @@ void main() {
     await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(estado.plus, isTrue);
-    expect(find.text('Descargamos San de Contabilidad.csv'), findsOneWidget);
+    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     // Con Plus, la función se abre directo.
     await abrirMenu(tester, 'Exportar a Excel');
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.csv'), findsOneWidget);
+    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
@@ -1495,7 +1547,7 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.csv'), findsNothing);
+    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsNothing);
     expect(estado.plus, isFalse);
     await cerrar(tester);
   });
@@ -1513,7 +1565,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Traer desde Excel'), findsOneWidget);
     expect(find.text('Pegar'), findsOneWidget);
-    expect(find.text('Subir CSV'), findsOneWidget);
+    expect(find.text('Subir archivo'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1603,7 +1655,7 @@ void main() {
     await abrir(tester, '/importar');
     await tester.tap(find.text('Descargar modelo'));
     await tester.pump();
-    expect(find.text('Descargamos Modelo MiSan.csv'), findsOneWidget);
+    expect(find.text('Descargamos Modelo MiSan.xlsx'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.enterText(
         find.byType(TextField).first,
@@ -1655,9 +1707,9 @@ void main() {
     telefono(tester);
     estado.activarPlus('nuevo');
     await abrir(tester, '/importar');
-    await tester.tap(find.text('Subir CSV'));
+    await tester.tap(find.text('Subir archivo'));
     await tester.pumpAndSettle();
-    expect(find.text('Guarda tu Excel como CSV y súbelo.'), findsOneWidget);
+    expect(find.text('Sube tu Excel (.xlsx) o un CSV.'), findsOneWidget);
     expect(find.text('Elegir archivo'), findsOneWidget);
     await cerrar(tester);
   });
@@ -1933,7 +1985,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.10.0'), findsOneWidget);
+    expect(find.text('MiSan 0.10.1'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

@@ -175,7 +175,9 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 
 - **Tira de casillas:** cada fecha lleva una fila de tantas casillas como números caben (`porFecha`). Las tomadas van rellenas con `secundarioClaro`; las libres solo con borde `primario`: **lo libre resalta**, porque es lo que hay que llenar. La tira es un solo nodo de accesibilidad («7 de 10 números tomados»).
 - **Una sola razón:** el botón «Listo» se apaga y la barra de abajo dice una sola cosa, en este orden: números sin dueño, personas sin fecha, fechas incompletas, teléfonos que faltan.
-- **Fecha completa:** se pliega a una línea («Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2»); se abre sola si a alguien de esa fecha le falta el teléfono.
+- **Fecha completa:** se pliega a un bloque de dos líneas (número, fecha y «Completa»; debajo los nombres cortos, sin tira ni lápiz); al abrirla aparecen la tira, el lápiz y las filas. Se abre sola si a alguien de esa fecha le falta el teléfono.
+- **La razón de abajo es un botón** («…, ir»): desplaza la lista hasta la fecha, «Sin fecha» o la primera persona sin teléfono que falta.
+- **La cifra** de «Quedan 5 de 100» usa la tipografía de títulos, más grande.
 - **Deshacer:** `Armado` es inmutable; cada cambio es un `Armado` nuevo y «Deshacer» devuelve el anterior.
 - **Sin género:** los textos dicen «quien organiza»; los nombres del código no cambian.
 

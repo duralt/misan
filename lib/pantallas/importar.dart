@@ -13,6 +13,27 @@ import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/selector_secciones.dart';
 
+const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/// Lee el archivo elegido (.xlsx o texto) como tabla, o dice por qué no se pudo.
+({TablaLeida? tabla, String? error}) leerArchivoElegido(ArchivoElegido a) {
+  const String noPude =
+      'No pude leer ese archivo. Prueba a guardarlo como .xlsx o a copiar y pegar las columnas.';
+  try {
+    final bool zip = a.bytes.length > 1 && a.bytes[0] == 0x50 && a.bytes[1] == 0x4B;
+    if (a.esXlsAntiguo && !zip) {
+      return (tabla: null, error: 'Ese es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx.');
+    }
+    final TablaLeida tabla = leerTabla(a.esXlsx ? tablaDeXlsx(a.bytes) : a.contenido);
+    if (!tabla.filas.any((FilaImportada f) => f.nombre.trim().isNotEmpty)) {
+      return (tabla: null, error: 'Ese archivo no tiene filas con nombres.');
+    }
+    return (tabla: tabla, error: null);
+  } catch (_) {
+    return (tabla: null, error: noPude);
+  }
+}
+
 /// El ejemplo de «Demo: usar un ejemplo», separado por tabuladores y con el formato de un Excel
 /// real: «Participantes», «Numeros», «Montos» (lo que cobra) y «Fechas de entrega». Son 26 personas
 /// inventadas, 100 números y 10 fechas de 10 números; dos fechas (1/12/2027 y 2/12/2027) están al
@@ -62,6 +83,9 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   List<FilaImportada> _filas = <FilaImportada>[];
   String? _archivo;
 
+  /// Por qué no se pudo leer el archivo elegido.
+  String? _errorArchivo;
+
   /// Cuántas fechas se corrigieron por venir con el día y el mes al revés.
   int _corregidas = 0;
 
@@ -102,19 +126,24 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   void _leerPegado() => setState(() => _cargar(leerTabla(_texto.text)));
 
   Future<void> _elegir() async {
-    final ArchivoElegido? a = await elegirArchivoCsv();
+    final ArchivoElegido? a = await elegirArchivo();
     if (a == null || !mounted) return;
-    final TablaLeida tabla = leerTabla(a.contenido);
+    final ({TablaLeida? tabla, String? error}) leido = leerArchivoElegido(a);
     setState(() {
-      _cargar(tabla);
-      _archivo =
-          '${a.nombre} · ${tabla.filas.length} ${tabla.filas.length == 1 ? 'fila' : 'filas'}';
+      _archivo = a.nombre;
+      _errorArchivo = leido.error;
+      if (leido.tabla != null) {
+        _cargar(leido.tabla!);
+      } else {
+        _filas = <FilaImportada>[];
+        _corregidas = 0;
+      }
     });
   }
 
   void _descargarModelo() {
-    descargarTexto('Modelo MiSan.csv', modeloCsv());
-    avisar(context, 'Descargamos Modelo MiSan.csv');
+    descargarBytes('Modelo MiSan.xlsx', modeloXlsx(), _tipoXlsx);
+    avisar(context, 'Descargamos Modelo MiSan.xlsx');
   }
 
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fechaTexto.trim().isNotEmpty);
@@ -215,12 +244,16 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text('Guarda tu Excel como CSV y súbelo.', style: t.textTheme.bodyLarge),
+          Text('Sube tu Excel (.xlsx) o un CSV.', style: t.textTheme.bodyLarge),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: _elegir, child: const Text('Elegir archivo')),
           if (_archivo != null) ...<Widget>[
             const SizedBox(height: 12),
             Text(_archivo!, style: t.textTheme.bodyMedium),
+          ],
+          if (_errorArchivo != null) ...<Widget>[
+            const SizedBox(height: 12),
+            ErrorConIcono(_errorArchivo!),
           ],
         ],
       ),
@@ -326,7 +359,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 if (_filas[i].telefono.isNotEmpty) _filas[i].telefonoOk ?? _filas[i].telefono,
                 if (_filas[i].numeros != null)
                   '${_filas[i].numeros} ${_filas[i].numeros == 1 ? 'número' : 'números'} · '
-                      '${rd(_filas[i].numeros! * valor)}',
+                      'cobra ${rd(_filas[i].numeros! * valor * (k < 1 ? 1 : k))}',
                 if (_filas[i].fechaTexto.isNotEmpty)
                   _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
               ].join(' · '),
@@ -360,7 +393,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           SelectorSecciones(
-            etiquetas: const <String>['Pegar', 'Subir CSV'],
+            etiquetas: const <String>['Pegar', 'Subir archivo'],
             actual: _vista,
             alElegir: (int v) => setState(() => _vista = v),
           ),

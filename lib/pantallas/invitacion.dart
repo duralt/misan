@@ -167,7 +167,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
           OpcionSeleccion(
             icono: IconoMiSan.persona,
             titulo: 'A través de ${san.organiza.corto}',
-            detalle: 'Ella recibe el dinero y te lo pasa.',
+            detalle: 'Recibe el dinero y te lo pasa.',
             elegida: _cobraVia == PagoVia.organizadora,
             alTocar: () => setState(() => _cobraVia = PagoVia.organizadora),
           ),

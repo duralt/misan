@@ -15,7 +15,7 @@ import 'numeros.dart';
 
 String _numerosTexto(int n) => n == 1 ? '1 número' : '$n números';
 
-/// «Armar el san»: en una sola pantalla la organizadora decide quién lleva cuántos números y en qué
+/// «Armar el san»: en una sola pantalla quien organiza decide quién lleva cuántos números y en qué
 /// fecha cobra. Cada fecha tiene que sumar sus números; MiSan dice qué falta y puede acomodar a
 /// quienes todavía no tienen fecha.
 class PantallaArmar extends StatefulWidget {
@@ -34,6 +34,64 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   /// Las fechas completas que se abrieron para ver sus filas.
   final Set<int> _abiertas = <int>{};
+
+  /// Para llevar la lista hasta una fecha, hasta «Sin fecha» o hasta una persona.
+  final ScrollController _lista = ScrollController();
+  final GlobalKey _claveSin = GlobalKey();
+  final Map<int, GlobalKey> _clavesFecha = <int, GlobalKey>{};
+  final Map<String, GlobalKey> _clavesPuesto = <String, GlobalKey>{};
+
+  GlobalKey _claveDeFecha(int i) => _clavesFecha.putIfAbsent(i, GlobalKey.new);
+
+  GlobalKey _claveDePuesto(Puesto p) =>
+      _clavesPuesto.putIfAbsent('${p.personaId}|${p.fecha}', GlobalKey.new);
+
+  @override
+  void dispose() {
+    _lista.dispose();
+    super.dispose();
+  }
+
+  /// Lo que pasa al tocar la razón de abajo: la lista se desplaza hasta donde falta algo.
+  void _irALaRazon() {
+    final Armado a = _a;
+    GlobalKey? destino;
+    int primeraIncompleta() {
+      for (int i = 0; i < a.fechas.length; i++) {
+        if (a.faltanEn(i) > 0) return i;
+      }
+      return -1;
+    }
+
+    if (a.sinDueno > 0) {
+      final int i = primeraIncompleta();
+      destino = i >= 0 ? _claveDeFecha(i) : _claveSin;
+    } else if (a.personasSinFecha > 0) {
+      destino = _claveSin;
+    } else if (primeraIncompleta() >= 0) {
+      destino = _claveDeFecha(primeraIncompleta());
+    } else if (a.sinTelefono > 0) {
+      final List<Puesto> orden = <Puesto>[
+        ...a.sinFecha,
+        for (int i = 0; i < a.fechas.length; i++) ...a.puestosEn(i),
+      ];
+      for (final Puesto p in orden) {
+        if (a.persona(p.personaId).telefono.trim().isEmpty) {
+          if (p.fecha != null) setState(() => _abiertas.add(p.fecha!));
+          destino = _claveDePuesto(p);
+          break;
+        }
+      }
+    }
+    final GlobalKey? k = destino;
+    if (k == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      final BuildContext? c = k.currentContext;
+      if (c == null || !mounted) return;
+      Scrollable.ensureVisible(c,
+          alignment: 0.1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    });
+  }
 
   void _poner(Armado nuevo) {
     setState(() => _a = nuevo);
@@ -149,11 +207,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final Armado a = _a;
     final bool cuadra = a.cuadra;
     final TextStyle grande = t.textTheme.headlineSmall!.copyWith(fontWeight: FontWeight.w600);
-    final TextStyle cifra = grande.copyWith(
-      fontFamily: familiaLetra,
-      fontSize: 40,
-      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-    );
+    final TextStyle cifra = grande.copyWith(fontSize: 40);
     final int sin = a.personasSinFecha;
     final int tel = a.sinTelefono;
     final String segunda = (cuadra
@@ -222,7 +276,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   Widget _sinFecha(ThemeData t) {
     final List<Puesto> sin = _a.sinFecha;
     if (sin.isEmpty) return const SizedBox.shrink();
-    return Grupo(
+    return KeyedSubtree(
+      key: _claveSin,
+      child: Grupo(
       titulo: 'Sin fecha (${sin.length})',
       sangria: 60,
       hijos: <Widget>[
@@ -234,6 +290,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             fin: _marcaPedido(t, _a.persona(p.personaId).pedido),
           ),
       ],
+    ),
     );
   }
 
@@ -252,7 +309,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   Widget _filaPuesto(ThemeData t, Puesto p, {required String subtitulo, Widget? fin}) {
     final PersonaArmada persona = _a.persona(p.personaId);
-    return Fila(
+    return KeyedSubtree(
+      key: _claveDePuesto(p),
+      child: Fila(
       inicio: AvatarPersona(persona.miembro),
       titulo: persona.nombre,
       marca: persona.miembro == Gente.yokasta ? 'Tú' : null,
@@ -266,6 +325,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             )
           : null,
       alTocar: () => _abrirPersona(p),
+    ),
     );
   }
 
@@ -304,7 +364,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     );
   }
 
-  Widget _cabeza(ThemeData t, int i) {
+  Widget _cabeza(ThemeData t, int i, {bool editar = true}) {
     final ColoresMiSan col = context.col;
     final int faltan = _a.faltanEn(i);
     final bool completa = faltan == 0;
@@ -321,12 +381,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             Expanded(
               child: Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
             ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              tooltip: 'Cambiar la fecha ${i + 1}',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: () => _cambiarFecha(i),
-            ),
+            if (editar)
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                tooltip: 'Cambiar la fecha ${i + 1}',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () => _cambiarFecha(i),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: completa
@@ -370,6 +431,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final bool completa = a.faltanEn(i) == 0;
     final bool abierta = _abiertas.contains(i) ||
         (completa && gente.any((Puesto p) => a.persona(p.personaId).telefono.trim().isEmpty));
+    // Una fecha completa y plegada es un bloque corto: el número, la fecha y «Completa», y debajo
+    // los nombres. La tira y el lápiz aparecen al abrirla.
+    final bool plegada = completa && !abierta;
     Widget fila(Puesto p) => _filaPuesto(
           t,
           p,
@@ -382,7 +446,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             ),
           ),
         );
-    final List<Widget> hijos = <Widget>[_cabeza(t, i), _tira(i)];
+    final List<Widget> hijos = <Widget>[_cabeza(t, i, editar: !plegada), if (!plegada) _tira(i)];
     if (completa) {
       final String linea = gente
           .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} ${p.numeros}')
@@ -431,10 +495,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       ));
       hijos.add(_ayuda(t, i));
     }
-    return Grupo(
-      margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      sangria: 60,
-      hijos: hijos,
+    return KeyedSubtree(
+      key: _claveDeFecha(i),
+      child: Grupo(
+        margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        sangria: 60,
+        hijos: hijos,
+      ),
     );
   }
 
@@ -448,8 +515,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         title: const Text('Armar el san'),
         leading: BotonVolver('/inicio'),
       ),
-      body: ListView(
+      body: SingleChildScrollView(
+        controller: _lista,
         padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -469,6 +539,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           ),
           for (int i = 0; i < _a.fechas.length; i++) _bloqueFecha(t, i),
         ],
+        ),
       ),
       bottomNavigationBar: BarraInferior(
         hijos: <Widget>[
@@ -480,10 +551,27 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                 if (razon != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      razon,
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
+                    child: Semantics(
+                      button: true,
+                      label: '$razon, ir',
+                      excludeSemantics: true,
+                      child: TextButton(
+                        onPressed: _irALaRazon,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                razon,
+                                textAlign: TextAlign.center,
+                                style: t.textTheme.labelLarge,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.arrow_forward_rounded, size: 16),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 FilledButton(
@@ -710,17 +798,22 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text('Agregar persona', style: t.textTheme.titleLarge),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text('Agregar persona', style: t.textTheme.titleLarge),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _contactos,
+                  icon: const Icon(Icons.contacts_outlined, size: 18),
+                  label: const Text('Mis contactos'),
+                ),
+              ],
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _contactos,
-                child: const Text('Mis contactos'),
-              ),
-            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _nombre,
               focusNode: _foco,

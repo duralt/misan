@@ -49,10 +49,11 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
   );
 }
 
-/// Descarga el CSV del san y avisa.
+/// Descarga el san como .xlsx y avisa.
 void exportarSan(BuildContext context, San san) {
-  final String nombre = '${san.nombre}.csv';
-  descargarTexto(nombre, exportarCsv(san));
+  final String nombre = '${san.nombre}.xlsx';
+  descargarBytes(nombre, exportarXlsx(san),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   avisar(context, 'Descargamos $nombre');
 }
 

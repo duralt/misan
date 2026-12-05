@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'datos.dart';
+import 'xlsx/escribir_xlsx.dart';
+import 'xlsx/leer_xlsx.dart';
 
 /// Importar y exportar a Excel (CSV): funciones puras, sin pantalla.
 
@@ -420,36 +424,80 @@ String _celdaCsv(String s) =>
 /// El CSV del san, con BOM UTF-8 y separador coma. Los montos van sin «RD\$» ni comas de miles
 /// para que Excel los sume; las fechas, dd/mm/aaaa (dos fechas, separadas por « y »).
 String exportarCsv(San san) {
-  final List<DateTime> fechas = san.fechasCobro;
-  final List<List<Cobro>> cobros = san.cobros;
   final StringBuffer b = StringBuffer(_bom);
-  b.write('Nombre,Teléfono,Números,Paga por fecha,Cobra en total,Fecha de cobro\r\n');
-  for (final Participacion p in san.participaciones) {
-    final List<String> suyas = <String>[
-      for (int i = 0; i < cobros.length && i < fechas.length; i++)
-        if (cobros[i].any((Cobro c) => c.miembro == p.miembro)) fechaDMA(fechas[i]),
-    ];
-    b.write(<String>[
-      _celdaCsv(p.miembro.nombre),
-      _celdaCsv(p.miembro.telefono),
-      '${p.numeros}',
-      '${p.numeros * san.valorNumero}',
-      '${p.numeros * san.cobroPorNumero}',
-      _celdaCsv(suyas.join(' y ')),
-    ].join(','));
+  for (final List<String> f in filasDeSan(san)) {
+    b.write(f.map(_celdaCsv).join(','));
     b.write('\r\n');
   }
   return b.toString();
 }
 
-/// El archivo «Modelo MiSan.csv»: títulos y tres filas de ejemplo para llenar en Excel y subir.
-/// BOM UTF-8 y comas, igual que la exportación.
-String modeloCsv() {
-  final StringBuffer b = StringBuffer(_bom);
-  b.write('Nombre,Teléfono,Números,Fecha de cobro\r\n');
-  b.write('Ana Pérez,809-555-0141,5,17 dic 2026\r\n');
-  b.write('Luis Gómez,829-555-0142,3,24 dic 2026\r\n');
-  b.write('Marta Díaz,849-555-0143,2,12 ene 2027\r\n');
+/// Las filas del san para exportar: títulos y una fila por persona, con los montos sin «RD\$».
+List<List<String>> filasDeSan(San san) {
+  final List<DateTime> fechas = san.fechasCobro;
+  final List<List<Cobro>> cobros = san.cobros;
+  return <List<String>>[
+    <String>['Nombre', 'Teléfono', 'Números', 'Paga por fecha', 'Cobra en total', 'Fecha de cobro'],
+    for (final Participacion p in san.participaciones)
+      <String>[
+        p.miembro.nombre,
+        p.miembro.telefono,
+        '${p.numeros}',
+        '${p.numeros * san.valorNumero}',
+        '${p.numeros * san.cobroPorNumero}',
+        <String>[
+          for (int i = 0; i < cobros.length && i < fechas.length; i++)
+            if (cobros[i].any((Cobro c) => c.miembro == p.miembro)) fechaDMA(fechas[i]),
+        ].join(' y '),
+      ],
+  ];
+}
+
+/// El .xlsx del san: lo mismo que el CSV.
+Uint8List exportarXlsx(San san) => escribirXlsx(filasDeSan(san), hoja: 'San');
+
+/// Las filas del modelo descargable: títulos y tres ejemplos con nombres inventados.
+List<List<String>> filasDelModelo() => <List<String>>[
+      <String>['Nombre', 'Teléfono', 'Números', 'Fecha de cobro'],
+      <String>['Ana Pérez', '809-555-0101', '5', '17 dic 2026'],
+      <String>['Luis Gómez', '809-555-0102', '3', '17 dic 2026'],
+      <String>['Marta Díaz', '809-555-0103', '2', '24 dic 2026'],
+    ];
+
+/// El archivo «Modelo MiSan.xlsx».
+Uint8List modeloXlsx() => escribirXlsx(filasDelModelo(), hoja: 'San');
+
+/// Convierte un .xlsx en el texto con tabuladores que entiende [leerTabla]. En la columna cuyo
+/// título es de fecha, un número entre 20000 y 80000 es una fecha de Excel y sale como `d/m/aaaa`
+/// (así las fechas al revés pasan después por [repararFechas]). Lanza [FormatException] si el
+/// archivo no se puede leer.
+String tablaDeXlsx(Uint8List bytes) {
+  final List<List<String>> filas = leerXlsx(bytes);
+  final Set<int> columnasDeFecha = <int>{};
+  if (filas.isNotEmpty) {
+    for (int c = 0; c < filas.first.length; c++) {
+      final String h = _plano(filas.first[c]);
+      if (h.contains('fecha') || h.contains('entrega')) columnasDeFecha.add(c);
+    }
+  }
+  String limpia(String s) => s.replaceAll(RegExp(r'[\t\r\n]+'), ' ');
+  final StringBuffer b = StringBuffer();
+  for (int i = 0; i < filas.length; i++) {
+    final List<String> celdas = <String>[];
+    for (int c = 0; c < filas[i].length; c++) {
+      String v = filas[i][c];
+      if (i > 0 && columnasDeFecha.contains(c) && RegExp(r'^\d{5}$').hasMatch(v.trim())) {
+        final int n = int.parse(v.trim());
+        if (n >= 20000 && n <= 80000) {
+          final DateTime d = DateTime.utc(1899, 12, 30).add(Duration(days: n));
+          v = '${d.day}/${d.month}/${d.year}';
+        }
+      }
+      celdas.add(limpia(v));
+    }
+    b.write(celdas.join('\t'));
+    b.write('\n');
+  }
   return b.toString();
 }
 

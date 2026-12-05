@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
+import 'package:misan/xlsx/leer_xlsx.dart';
 import 'package:misan/pantallas/importar.dart' show ejemploExcel;
 
 /// Importar y exportar a Excel, plantillas y «¿Vas en el próximo?»: lo que no lleva pantalla.
@@ -84,6 +85,9 @@ void main() {
     expect(leerFecha('pronto'), isNull);
     expect(leerFecha(''), isNull);
     expect(leerFecha('17 dic 2026'), DateTime(2026, 12, 17));
+    expect(leerFecha('17-dic-26'), DateTime(2026, 12, 17));
+    expect(leerFecha('17-dic-2026'), DateTime(2026, 12, 17));
+    expect(leerFecha('17/12/26'), DateTime(2026, 12, 17));
     expect(leerFecha('1/2/27'), DateTime(2027, 2, 1));
   });
 
@@ -142,6 +146,21 @@ void main() {
       expect(a.personasSinFecha, 0);
       expect(a.sinTelefono, 26);
       expect(a.razonPendiente, 'Faltan 26 teléfonos.');
+    });
+
+    test('un teléfono malo y un total que no cuadra dan exactamente 2 problemas', () {
+      final TablaLeida tabla = leerTabla(
+          'Nombre\tTeléfono\tNúmeros\tTotal\tFecha\n'
+          'Ana\t809-555-0141\t5\t5000\t27/01/2027\n'
+          'Beto\t12\t5\t5000\t27/01/2027\n'
+          'Carla\t849-555-0143\t4\t4500\t27/02/2027\n'
+          'Dani\t809-555-0144\t5\t5000\t27/02/2027');
+      final List<String?> p = <String?>[
+        for (final FilaImportada f in tabla.filas) problemaDeFila(f, 1000, hayFechas: true),
+      ];
+      expect(p.where((String? x) => x != null).length, 2);
+      expect(p[1], 'Revisa este teléfono');
+      expect(p[2], 'El total no cuadra: 4 números son RD\$4,000');
     });
 
     test('un teléfono mal escrito es un problema; uno vacío no', () {
@@ -306,28 +325,49 @@ void main() {
   });
 
   group('modelo descargable', () {
-    test('lleva BOM, los títulos y tres filas con teléfonos 809-555-01xx y «17 dic 2026»', () {
-      final String csv = modeloCsv();
-      expect(csv.startsWith('﻿'), isTrue);
-      final List<String> lineas =
-          csv.substring(1).split('\r\n').where((String l) => l.isNotEmpty).toList();
-      expect(lineas.first, 'Nombre,Teléfono,Números,Fecha de cobro');
-      expect(lineas.length, 4);
-      expect(lineas[1].contains('17 dic 2026'), isTrue);
-      for (final String l in lineas.skip(1)) {
-        expect(RegExp(r',\d{3}-555-01\d\d,').hasMatch(l), isTrue, reason: l);
+    test('lleva los títulos y tres filas con teléfonos 809-555-010x y las fechas exactas', () {
+      final List<List<String>> f = filasDelModelo();
+      expect(f.first, <String>['Nombre', 'Teléfono', 'Números', 'Fecha de cobro']);
+      expect(f.length, 4);
+      expect(f.skip(1).map((List<String> x) => x[1]).toList(),
+          <String>['809-555-0101', '809-555-0102', '809-555-0103']);
+      for (final List<String> x in f.skip(1)) {
+        expect(RegExp(r'^809-555-010\d$').hasMatch(x[1]), isTrue, reason: x[1]);
       }
+      expect(f.skip(1).map((List<String> x) => x[3]).toList(),
+          <String>['17 dic 2026', '17 dic 2026', '24 dic 2026']);
     });
 
-    test('se vuelve a leer sin problemas', () {
-      final TablaLeida t = leerTabla(modeloCsv());
+    test('el .xlsx del modelo se vuelve a leer: 3 personas con teléfono y fecha', () {
+      final String tabla = tablaDeXlsx(modeloXlsx());
+      final TablaLeida t = leerTabla(tabla);
+      expect(t.conTitulos, isTrue);
       expect(t.filas.length, 3);
       expect(t.filas.every((FilaImportada f) => f.telefonoOk != null), isTrue);
-      expect(t.filas.first.fecha, DateTime(2026, 12, 17));
+      expect(t.filas.map((FilaImportada f) => f.fecha).toList(),
+          <DateTime?>[DateTime(2026, 12, 17), DateTime(2026, 12, 17), DateTime(2026, 12, 24)]);
+      expect(t.filas.map((FilaImportada f) => f.numeros).toList(), <int?>[5, 3, 2]);
+    });
+  });
+
+  group('exportar a .xlsx', () {
+    test('trae el mismo contenido que el CSV', () {
+      final List<List<String>> filas = leerXlsx(exportarXlsx(contabilidad));
+      expect(filas, filasDeSan(contabilidad));
     });
   });
 
   group('repararFechas', () {
+    test('las 6 fechas del ejemplo: 2 corregidas y la quinta es el 12 feb 2027', () {
+      final FechasReparadas r = repararFechas(<String>[
+        '17/12/2026', '24/12/2026', '1/12/2027', '28/1/2027', '2/12/2027', '28/2/2027',
+      ]);
+      expect(r.corregidas, 2);
+      expect(r.porTexto['1/12/2027'], DateTime(2027, 1, 12));
+      expect(r.porTexto['2/12/2027'], DateTime(2027, 2, 12));
+      expect(r.fechas[4], DateTime(2027, 2, 12));
+    });
+
     test('si ya vienen en orden no toca nada', () {
       final FechasReparadas r = repararFechas(<String>['17/12/2026', '24/12/2026', '12/01/2027']);
       expect(r.corregidas, 0);
