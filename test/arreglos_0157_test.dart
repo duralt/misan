@@ -199,7 +199,7 @@ void main() {
       expect(contexto(cuota: 1000).puedeDividir, isTrue);
     });
 
-    test('solo hay botón en el san por números y en el que se rifa, no en el igual ni en el que organizas',
+    test('solo hay botón en el san por números, no en el igual, ni en el que se rifa, ni en el que organizas',
         () {
       expect(contextoDeSan(oficina), isNull);
       expect(contextoDeSan(familiar), isNull);
@@ -208,9 +208,9 @@ void main() {
       expect(contextoDeSan(barrio), isNull);
       soloParticipa();
       expect(contextoDeSan(contabilidad), isNotNull);
-      expect(contextoDeSan(barrio), isNotNull);
+      // En el que se rifa no se divide ni se lleva medio número.
+      expect(contextoDeSan(barrio), isNull);
       expect(contextoDeSan(contabilidad)!.etiqueta, 'Dividir mis números');
-      expect(contextoDeSan(barrio)!.etiqueta, 'Dividir mi número');
     });
   });
 
@@ -404,7 +404,7 @@ void main() {
       await abrir(tester, '/san/barrio');
       await tester.tap(find.byTooltip('Más opciones'));
       await tester.pumpAndSettle();
-      expect(find.text('Dividir mi número'), findsOneWidget);
+      expect(find.textContaining('Dividir'), findsNothing);
       await cerrar(tester);
       for (final String ruta in <String>['/san/familiar', '/san/oficina']) {
         await abrir(tester, ruta);

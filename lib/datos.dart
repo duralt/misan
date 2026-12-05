@@ -1970,7 +1970,7 @@ const List<Participacion> _gentContabilidad = <Participacion>[
 ];
 
 /// San de muestra «por números»: Yokasta lo organiza y lleva 4 números. Quién cobra en cada
-/// fecha sale de [repartirCobros] con la clave CONTA-2026; no se escribe a mano.
+/// fecha sale de [Armado.acomodar] con la clave de la demostración; no se escribe a mano.
 /// El San de Contabilidad se sortea con el MISMO algoritmo con que se comprueba: su reparto es lo
 /// que da [Armado.acomodar] sobre la lista que entró y su clave. Si con la clave de la demostración
 /// alguien se queda sin fecha, se toma la primera clave que deja a todos con fecha.
@@ -2008,7 +2008,7 @@ final San _contabilidadSinSortear = San(
   orden: OrdenSan.sorteo,
   ordenFecha: '2 nov',
   ordenPor: 'Yokasta R.',
-  clave: 'CONTA-2026',
+  clave: 'CONTA-2026-1369',
   turnos: <Turno>[],
   cuotas: <CuotaMiembro>[],
   modalidad: ModalidadSan.porNumeros,

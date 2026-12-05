@@ -62,19 +62,19 @@ void main() {
   test('El reparto de cobros CONTA-2026 es el mismo en la VM y en Chrome', () {
     final List<List<String>> r = <List<String>>[
       for (final List<Cobro> f in contabilidad.cobros)
-        <String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}'],
+        (<String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}']..sort()),
     ];
     expect(r, <List<String>>[
-    <String>['Lisbeth Ortiz:5', 'Franklin Tavárez:5'],
-    <String>['Junior Matos:6', 'Ana Lucía Féliz:4'],
-    <String>['Eddy Núñez:4', 'Wilkin Sosa:4', 'Anderson Vólquez:2'],
-    <String>['Marisol Cabrera:3', 'Johan Tejeda:3', 'Domingo Báez:3', 'Wanda Encarnación:1'],
-    <String>['Massiel Ureña:5', 'Yudelka Batista:5'],
-    <String>['Rafael Rodríguez:5', 'Mildred Peña:5'],
-    <String>['Yaneris Polanco:2', 'Ramón Peña:2', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Kelvin Mejía:1', 'Altagracia Rodríguez:1'],
-    <String>['Nena Rodríguez:6', 'Yokasta Rodríguez:4'],
-    <String>['Carolina Mejía:4', 'Katherine Ventura:3', 'Darío Santana:3'],
-    <String>['Rosaura Guzmán:6', 'Pedro Almonte:4'],
+      <String>['Anderson Vólquez:2', 'Darío Santana:3', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Wanda Encarnación:1'],
+      <String>['Ana Lucía Féliz:4', 'Junior Matos:6'],
+      <String>['Altagracia Rodríguez:1', 'Katherine Ventura:3', 'Kelvin Mejía:1', 'Marisol Cabrera:3', 'Ramón Peña:2'],
+      <String>['Domingo Báez:3', 'Johan Tejeda:3', 'Wilkin Sosa:4'],
+      <String>['Eddy Núñez:4', 'Pedro Almonte:4', 'Yaneris Polanco:2'],
+      <String>['Franklin Tavárez:5', 'Massiel Ureña:5'],
+      <String>['Carolina Mejía:4', 'Nena Rodríguez:6'],
+      <String>['Rosaura Guzmán:6', 'Yokasta Rodríguez:4'],
+      <String>['Lisbeth Ortiz:5', 'Rafael Rodríguez:5'],
+      <String>['Mildred Peña:5', 'Yudelka Batista:5'],
     ]);
   });
 

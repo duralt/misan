@@ -328,7 +328,7 @@ void main() {
       await abrir(tester, '/san/barrio');
       await tester.scrollUntilVisible(find.text('Ya cobraron'), 150,
           scrollable: find.byType(Scrollable).first);
-      await tester.scrollUntilVisible(find.textContaining('rifa con la app'), 150,
+      await tester.scrollUntilVisible(find.textContaining('rifa con la app').first, 150,
           scrollable: find.byType(Scrollable).first);
       // La clave larga no rompe la fila: se ve al tocarla.
       expect(find.textContaining('BARRIO-2026-11-28-6'), findsNothing);

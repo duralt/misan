@@ -262,7 +262,7 @@ void main() {
           medios: true,
           topeNumeros: tope,
           apartados: apartados,
-          numerosPorFecha: 2,
+          numerosPorFecha: 10,
         );
 
     test('el modelo rechaza 1½ en el tope y en lo apartado', () {

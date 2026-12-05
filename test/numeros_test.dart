@@ -7,23 +7,23 @@ void main() {
   /// Lo que cobra cada fecha, como «nombre:números».
   List<List<String>> comoTexto(List<List<Cobro>> r) => <List<String>>[
         for (final List<Cobro> f in r)
-          <String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}'],
+          (<String>[for (final Cobro c in f) '${c.miembro.nombre}:${c.numeros}']..sort()),
       ];
 
   const List<List<String>> esperadoConta = <List<String>>[
-    <String>['Lisbeth Ortiz:5', 'Franklin Tavárez:5'],
-    <String>['Junior Matos:6', 'Ana Lucía Féliz:4'],
-    <String>['Eddy Núñez:4', 'Wilkin Sosa:4', 'Anderson Vólquez:2'],
-    <String>['Marisol Cabrera:3', 'Johan Tejeda:3', 'Domingo Báez:3', 'Wanda Encarnación:1'],
-    <String>['Massiel Ureña:5', 'Yudelka Batista:5'],
-    <String>['Rafael Rodríguez:5', 'Mildred Peña:5'],
-    <String>['Yaneris Polanco:2', 'Ramón Peña:2', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Kelvin Mejía:1', 'Altagracia Rodríguez:1'],
-    <String>['Nena Rodríguez:6', 'Yokasta Rodríguez:4'],
-    <String>['Carolina Mejía:4', 'Katherine Ventura:3', 'Darío Santana:3'],
-    <String>['Rosaura Guzmán:6', 'Pedro Almonte:4'],
+    <String>['Anderson Vólquez:2', 'Darío Santana:3', 'Esmeralda Cruz:2', 'Luis Rodríguez:2', 'Wanda Encarnación:1'],
+    <String>['Ana Lucía Féliz:4', 'Junior Matos:6'],
+    <String>['Altagracia Rodríguez:1', 'Katherine Ventura:3', 'Kelvin Mejía:1', 'Marisol Cabrera:3', 'Ramón Peña:2'],
+    <String>['Domingo Báez:3', 'Johan Tejeda:3', 'Wilkin Sosa:4'],
+    <String>['Eddy Núñez:4', 'Pedro Almonte:4', 'Yaneris Polanco:2'],
+    <String>['Franklin Tavárez:5', 'Massiel Ureña:5'],
+    <String>['Carolina Mejía:4', 'Nena Rodríguez:6'],
+    <String>['Rosaura Guzmán:6', 'Yokasta Rodríguez:4'],
+    <String>['Lisbeth Ortiz:5', 'Rafael Rodríguez:5'],
+    <String>['Mildred Peña:5', 'Yudelka Batista:5'],
   ];
 
-  test('CONTA-2026: el reparto es el esperado, literal', () {
+  test('Contabilidad (CONTA-2026-1369): el reparto es el esperado, literal', () {
     expect(comoTexto(contabilidad.cobros), esperadoConta);
   });
 
@@ -55,7 +55,7 @@ void main() {
     expect(comoTexto(con('CONTA-2026')), isNot(comoTexto(con('OTRA-CLAVE'))));
   });
 
-  test('sin reparto perfecto (6, 6, 6, 6, 6 y 10): hay divisiones y las sumas cuadran', () {
+  test('sin reparto perfecto (6, 6, 6, 6, 6 y 10): nadie se parte, quien no cabe se queda fuera', () {
     final List<Participacion> gente = <Participacion>[
       Participacion(Gente.ana, 6),
       Participacion(Gente.ramon, 6),
@@ -67,21 +67,18 @@ void main() {
     final List<List<Cobro>> r =
         repartirCobros(gente: gente, fechas: 4, porFecha: 10, clave: 'PARTES-1');
     for (final List<Cobro> f in r) {
-      expect(f.fold(0, (int a, Cobro c) => a + c.numeros), 10);
+      expect(f.fold(0, (int a, Cobro c) => a + c.numeros) <= 10, isTrue);
     }
-    int conDivision = 0;
     for (final Participacion p in gente) {
-      int total = 0;
-      int fechas = 0;
-      for (final List<Cobro> f in r) {
-        final Iterable<Cobro> mias = f.where((Cobro c) => c.miembro == p.miembro);
-        total += mias.fold(0, (int a, Cobro c) => a + c.numeros);
-        if (mias.isNotEmpty) fechas++;
-      }
-      expect(total, p.numeros, reason: p.miembro.nombre);
-      if (fechas > 1) conDivision++;
+      final List<int> mios = <int>[
+        for (final List<Cobro> f in r)
+          for (final Cobro c in f)
+            if (c.miembro == p.miembro) c.numeros,
+      ];
+      expect(mios.length <= 1, isTrue, reason: p.miembro.nombre);
+      if (mios.isNotEmpty) expect(mios.single, p.numeros, reason: p.miembro.nombre);
     }
-    expect(conDivision, greaterThan(0));
+    expect(quienNoCabe(gente: gente, fechas: 4, porFecha: 10, clave: 'PARTES-1').length, 2);
   });
 
   test('las cuentas del San de Contabilidad cuadran', () {
@@ -311,7 +308,7 @@ void main() {
     }
   });
 
-  test('pocas fechas: alguien cobra menos que su cuota (en partes) y las cuentas cuadran', () {
+  test('pocas fechas: quien no cabe entero se queda fuera y nadie cobra en dos fechas', () {
     final List<Participacion> gente = <Participacion>[
       Participacion(Gente.ana, 6),
       Participacion(Gente.ramon, 6),
@@ -320,25 +317,14 @@ void main() {
       Participacion(Gente.wanda, 6),
       Participacion(Gente.junior, 10),
     ];
-    // Con 2 fechas cada número cobra 2 cuotas; quien cobra 1 o 2 números de 6 cobra menos que paga.
-    bool visto = false;
-    for (int k = 0; k < 40 && !visto; k++) {
-      final San san = sanDe(gente, porFecha: 20, clave: 'PARTES-$k');
-      expect(san.nFechas, 2);
-      for (int i = 0; i < san.nFechas; i++) {
-        final List<Cobro> cobran = san.cobros[i];
-        final bool parcial = cobran.any((Cobro c) =>
-            c.numeros * san.cobroPorNumero < san.cuotaDe(c.miembro));
-        if (!parcial) continue;
-        visto = true;
-        for (final PagoVia? via in <PagoVia?>[null, PagoVia.directo, PagoVia.organizadora]) {
-          final List<Transferencia> plan =
-              planDePagos(san: san, cobranEsaFecha: cobran, todosVia: via);
-          conserva(san, cobran, plan);
-        }
-      }
-    }
-    expect(visto, isTrue, reason: 'debe existir un reparto con cobro menor que la cuota');
+    final San san = sanDe(gente, porFecha: 20, clave: 'PARTES-1');
+    expect(san.nFechas, 2);
+    final List<Miembro> dentro = <Miembro>[
+      for (final List<Cobro> f in san.cobros)
+        for (final Cobro c in f) c.miembro,
+    ];
+    expect(dentro.toSet().length, dentro.length);
+    expect(quienNoCabe(gente: gente, fechas: 2, porFecha: 20, clave: 'PARTES-1').length, 1);
   });
 
   test('la organizadora paga a quien cobra por ella; su parte va dentro y no se paga a sí misma', () {

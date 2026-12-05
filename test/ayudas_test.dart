@@ -144,7 +144,7 @@ void main() {
       final RegExp uso = RegExp(r'BotonAyuda\(([^)]*)\)');
       int usos = 0;
       for (final RegExpMatch m in uso.allMatches(codigo)) {
-        final String arg = m.group(1)!;
+        final String arg = m.group(1)!.trim();
         if (arg == 'this.ayuda, {super.key, this.alTocar, this.etiqueta}') continue;
         usos++;
         expect(arg.startsWith('Ayudas.') || arg == 'explica' || arg == 'ayuda', isTrue,
