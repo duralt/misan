@@ -86,7 +86,7 @@ class PantallaMiembro extends StatelessWidget {
                   referencia: _referencia(i),
                   cuando: q.confirmadoEn ?? '',
                 ),
-                child: const Text('Ver captura'),
+                child: const Text('Ver comprobante'),
               ),
           ],
         );
@@ -101,7 +101,7 @@ class PantallaMiembro extends StatelessWidget {
         subtitulo = 'Marcaron que el pago no llegó';
         break;
       case EstadoCuota.porConfirmar:
-        subtitulo = 'Envió la captura; falta que la confirmen';
+        subtitulo = 'Envió el comprobante; falta que la confirmen';
         break;
       case EstadoCuota.pendiente:
         subtitulo = 'Vence el ${q.fecha}';

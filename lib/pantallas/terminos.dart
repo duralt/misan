@@ -30,7 +30,7 @@ const List<_Apartado> _terminos = <_Apartado>[
   ),
   _Apartado(
     'Pagos y comprobantes',
-    'Quien paga sube la captura de su transferencia y quien recibe confirma que le llegó. '
+    'Quien paga sube el comprobante de su transferencia y quien recibe confirma que le llegó. '
         'Un pago confirmado queda en la libreta con quién y cuándo lo confirmó, y no se borra. '
         'Si hay un error, se agrega un registro nuevo.',
   ),
@@ -51,7 +51,7 @@ const List<_Apartado> _privacidad = <_Apartado>[
   _Apartado(
     'Qué datos guardamos',
     'Tu nombre, tu cédula o pasaporte, tu teléfono, tu cuenta de cobro y el historial de tus '
-        'cuotas. Las capturas que subes también quedan guardadas.',
+        'cuotas. Los comprobantes que subes también quedan guardadas.',
   ),
   _Apartado(
     'Para qué los usamos',

@@ -160,8 +160,9 @@ void main() {
     expect(e.bolsaDe(barrio).length, 4);
     expect(fechaCorta(e.proximaEntrega(barrio)!), 'sáb 12 dic');
     // Los pagos de la próxima llegan por confirmar: no se puede rifar ni anotar hasta confirmarlos.
-    expect(e.pagaronDe(barrio), isEmpty);
-    expect(e.faltanPorPagar(barrio), 8);
+    // Solo cuenta ya la propia cuota de quien organiza.
+    expect(e.pagaronDe(barrio), <Miembro>{barrio.organizadora});
+    expect(e.faltanPorPagar(barrio), 7);
     expect(e.rifarAhora(barrio), isNull);
     expect(e.anotarPapelito(barrio, <Boleto>[e.bolsaDe(barrio).first]), isNull);
     expect(e.rifasDe(barrio).length, 4);
@@ -171,8 +172,11 @@ void main() {
   test('con 7 de 8 confirmados la rifa no se activa; con 8 sí', () {
     final EstadoApp e = EstadoApp();
     e.rifarAhora(barrio);
-    final List<Miembro> todos = <Miembro>[for (final Participacion p in barrio.participaciones) p.miembro];
-    for (final Miembro m in todos.take(7)) {
+    final List<Miembro> todos = <Miembro>[
+      for (final Participacion p in barrio.participaciones)
+        if (p.miembro != barrio.organizadora) p.miembro,
+    ];
+    for (final Miembro m in todos.take(6)) {
       e.confirmarPagoRifa(barrio, m);
     }
     expect(e.faltanPorPagar(barrio), 1);

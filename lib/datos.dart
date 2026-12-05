@@ -886,6 +886,137 @@ class Cobro {
   final int numeros;
 }
 
+/// Cómo está un pago en «Confirmar pagos».
+enum EstadoRevision { porRevisar, noLlego, confirmado, propia }
+
+/// La marca provisional de quien revisa: vale solo hasta que confirma al final.
+enum MarcaPago { llego, noLlego }
+
+/// Un pago que quien recibe revisa en «Confirmar pagos» (igual para los tres tipos de san).
+class PagoRevisable {
+  const PagoRevisable({
+    required this.de,
+    required this.monto,
+    required this.estado,
+    this.tieneComprobante = true,
+    this.cuando = '',
+    this.referencia = '',
+    this.repetido = false,
+    this.pidioOtro = false,
+  });
+
+  final Miembro de;
+  final int monto;
+  final EstadoRevision estado;
+
+  /// Si mandó el comprobante de la transferencia.
+  final bool tieneComprobante;
+
+  /// «14 dic, 9:41 a. m.».
+  final String cuando;
+
+  /// «Ref. 4417».
+  final String referencia;
+
+  /// El comprobante ya se había usado en otro pago.
+  final bool repetido;
+
+  /// Quien recibe ya pidió otro comprobante: el pago sigue por revisar.
+  final bool pidioOtro;
+
+  bool get propia => estado == EstadoRevision.propia;
+
+  /// Se puede marcar «llegó» o «no llegó» (todo menos lo ya confirmado y la propia cuota).
+  bool get revisable => estado == EstadoRevision.porRevisar || estado == EstadoRevision.noLlego;
+
+  /// Falta revisarlo: no se ha marcado nunca.
+  bool get porRevisar => estado == EstadoRevision.porRevisar;
+}
+
+/// Las cuentas de arriba de «Confirmar pagos»: cuántos y cuánto en cada grupo.
+class ResumenRevision {
+  const ResumenRevision({
+    required this.pagos,
+    required this.monto,
+    required this.confirmados,
+    required this.llegaron,
+    required this.llegaronMonto,
+    required this.noLlegaron,
+    required this.nombresNoLlegaron,
+    required this.sinRevisar,
+  });
+
+  /// Pagos que llegan a quien recibe (sin su propia cuota) y su suma.
+  final int pagos;
+  final int monto;
+
+  /// Ya confirmados antes (guardados).
+  final int confirmados;
+
+  /// Marcados «llegó» y «no llegó» sin confirmar todavía.
+  final int llegaron;
+  final int llegaronMonto;
+  final int noLlegaron;
+  final List<String> nombresNoLlegaron;
+
+  /// Los que nunca se han revisado ni marcado.
+  final int sinRevisar;
+
+  int get marcados => llegaron + noLlegaron;
+}
+
+/// Resumen puro de la lista de [pagos] con las [marcas] provisionales (por nombre).
+ResumenRevision resumenDeRevision(List<PagoRevisable> pagos, Map<String, MarcaPago> marcas) {
+  int n = 0, monto = 0, conf = 0, llego = 0, llegoMonto = 0, no = 0, sin = 0;
+  final List<String> nombres = <String>[];
+  for (final PagoRevisable p in pagos) {
+    if (p.propia) continue;
+    n++;
+    monto += p.monto;
+    if (p.estado == EstadoRevision.confirmado) {
+      conf++;
+      continue;
+    }
+    final MarcaPago? m = marcas[p.de.nombre];
+    if (m == MarcaPago.llego) {
+      llego++;
+      llegoMonto += p.monto;
+    } else if (m == MarcaPago.noLlego) {
+      no++;
+      nombres.add(p.de.corto);
+    } else if (p.porRevisar) {
+      sin++;
+    }
+  }
+  return ResumenRevision(
+    pagos: n,
+    monto: monto,
+    confirmados: conf,
+    llegaron: llego,
+    llegaronMonto: llegoMonto,
+    noLlegaron: no,
+    nombresNoLlegaron: nombres,
+    sinRevisar: sin,
+  );
+}
+
+/// Datos de demostración del comprobante de un pago: el [indice]-ésimo de [total] en el san [sanId].
+/// Siempre hay al menos uno sin comprobante (el cuarto de cada cuatro, o el último si son pocos).
+({bool tiene, String cuando, String referencia}) datosDePagoDemo(
+    String sanId, Miembro m, int indice, int total) {
+  final int h = m.nombre.codeUnits.fold(0, (int a, int c) => (a * 31 + c) % 100003) + sanId.length;
+  final bool sin = total < 4 ? indice == total - 1 : indice % 4 == 3;
+  final int dia = 2 + h % 3;
+  final int hora = 8 + h % 11;
+  final String minutos = (h % 60).toString().padLeft(2, '0');
+  final String h12 = '${hora > 12 ? hora - 12 : hora}';
+  return (
+    tiene: !sin,
+    cuando: '$dia dic, $h12:$minutos ${hora >= 12 ? 'p. m.' : 'a. m.'}',
+    referencia: 'Ref. ${4000 + h % 900}',
+  );
+}
+
 /// Una transferencia: [de] le manda [monto] a [para].
 class Transferencia {
   const Transferencia(this.de, this.para, this.monto);
@@ -3232,6 +3363,11 @@ class EstadoApp extends ChangeNotifier {
   final Set<String> _confirmados = <String>{};
   final Set<String> _noLlego = <String>{};
   final Set<String> _otraCaptura = <String>{};
+
+  // «Confirmar pagos» de los sanes por números y que se rifan: lo confirmado vive aquí.
+  final Map<String, Set<String>> _revConfirmados = <String, Set<String>>{};
+  final Map<String, Set<String>> _revNoLlego = <String, Set<String>>{};
+  final Map<String, Set<String>> _revOtro = <String, Set<String>>{};
   final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
   String _telefono = '8095550142';
   final DatosRegistro registro = DatosRegistro();
@@ -3364,7 +3500,10 @@ class EstadoApp extends ChangeNotifier {
   void _guardarRifa(San san, Rifa r) {
     _rifas[san.id] = <Rifa>[...rifasDe(san), r];
     // Los pagos de la próxima entrega llegan simulados como «por confirmar» (los mandaron todos).
-    _pagaronRifa[san.id] = <Miembro>{};
+    // La propia cuota de quien organiza ya está contada.
+    _pagaronRifa[san.id] = <Miembro>{san.organizadora};
+    _revNoLlego.remove(san.id);
+    _revOtro.remove(san.id);
     notifyListeners();
   }
 
@@ -3401,7 +3540,7 @@ class EstadoApp extends ChangeNotifier {
         return CuotaMiembro(c.miembro, EstadoCuota.confirmado, 'Confirmado $_horaConfirmacion');
       }
       if (c.estado == EstadoCuota.porConfirmar && _otraCaptura.contains(n)) {
-        return CuotaMiembro(c.miembro, EstadoCuota.pendiente, 'Le pediste otra captura');
+        return CuotaMiembro(c.miembro, EstadoCuota.pendiente, 'Le pediste otro comprobante');
       }
       if (c.estado == EstadoCuota.porConfirmar && _noLlego.contains(n)) {
         return CuotaMiembro(c.miembro, EstadoCuota.noLlego, 'Marcado $_horaConfirmacion');
@@ -3433,6 +3572,150 @@ class EstadoApp extends ChangeNotifier {
     _otraCaptura.remove(m.nombre);
     _confirmados.add(m.nombre);
     notifyListeners();
+  }
+
+  /// Los pagos de [san] que quien recibe revisa en «Confirmar pagos» (los tres tipos de san), con
+  /// lo ya confirmado, lo que no llegó y lo que falta por revisar.
+  List<PagoRevisable> pagosParaRevisar(San san) {
+    if (san.seRifa) {
+      final Set<Miembro> listos = pagaronDe(san);
+      final Set<String> no = _revNoLlego[san.id] ?? <String>{};
+      final Set<String> otro = _revOtro[san.id] ?? <String>{};
+      final List<Participacion> gente = san.participaciones;
+      final int n = gente.where((Participacion p) => p.miembro != san.organizadora).length;
+      int i = 0;
+      return <PagoRevisable>[
+        for (final Participacion p in gente)
+          if (p.miembro == san.organizadora)
+            PagoRevisable(de: p.miembro, monto: san.cuotaDe(p.miembro), estado: EstadoRevision.propia)
+          else
+            _pagoDemo(
+              san.id,
+              p.miembro,
+              san.cuotaDe(p.miembro),
+              i++,
+              n,
+              listos.contains(p.miembro)
+                  ? EstadoRevision.confirmado
+                  : (no.contains(p.miembro.nombre) ? EstadoRevision.noLlego : EstadoRevision.porRevisar),
+              otro.contains(p.miembro.nombre),
+            ),
+      ];
+    }
+    if (san.porNumeros) {
+      final List<Transferencia> mias = transferenciasQueRecibe(san);
+      final Set<String> conf = _revConfirmados[san.id] ?? <String>{};
+      final Set<String> no = _revNoLlego[san.id] ?? <String>{};
+      final Set<String> otro = _revOtro[san.id] ?? <String>{};
+      return <PagoRevisable>[
+        for (int i = 0; i < mias.length; i++)
+          _pagoDemo(
+            san.id,
+            mias[i].de,
+            mias[i].monto,
+            i,
+            mias.length,
+            conf.contains(mias[i].de.nombre)
+                ? EstadoRevision.confirmado
+                : (no.contains(mias[i].de.nombre) ? EstadoRevision.noLlego : EstadoRevision.porRevisar),
+            otro.contains(mias[i].de.nombre),
+          ),
+      ];
+    }
+    // San igual para todos: los pagos que mandaron al abrir (la demostración usa el de la oficina).
+    final List<CuotaMiembro> actuales = cuotasOficina;
+    final List<CuotaMiembro> base =
+        oficina.cuotas.where((CuotaMiembro c) => c.estado == EstadoCuota.porConfirmar).toList();
+    return <PagoRevisable>[
+      for (int i = 0; i < base.length; i++)
+        _pagoOficina(base[i], actuales.firstWhere((CuotaMiembro c) => c.miembro == base[i].miembro)),
+    ];
+  }
+
+  PagoRevisable _pagoDemo(
+      String sanId, Miembro m, int monto, int i, int n, EstadoRevision e, bool otro) {
+    final datos = datosDePagoDemo(sanId, m, i, n);
+    return PagoRevisable(
+      de: m,
+      monto: monto,
+      estado: e,
+      tieneComprobante: datos.tiene,
+      cuando: datos.cuando,
+      referencia: datos.referencia,
+      pidioOtro: otro,
+    );
+  }
+
+  /// En la oficina Wanda mandó la transferencia pero no subió comprobante; el de Junior ya se usó
+  /// en otro pago.
+  PagoRevisable _pagoOficina(CuotaMiembro base, CuotaMiembro actual) {
+    final Miembro m = base.miembro;
+    final bool repetido = base.capturaRepetida;
+    final bool sin = m == Gente.wanda;
+    final EstadoRevision e = switch (actual.estado) {
+      EstadoCuota.confirmado => EstadoRevision.confirmado,
+      EstadoCuota.noLlego => EstadoRevision.noLlego,
+      _ => EstadoRevision.porRevisar,
+    };
+    return PagoRevisable(
+      de: m,
+      monto: oficina.cuota,
+      estado: e,
+      tieneComprobante: !sin,
+      cuando: sin ? '3 dic, 9:40 a. m.' : '2 dic, 6:15 p. m.',
+      referencia: m == Gente.wanda ? 'Ref. 8841' : 'Ref. 8837',
+      repetido: repetido,
+      pidioOtro: actual.estado == EstadoCuota.pendiente,
+    );
+  }
+
+  /// Guarda lo que se confirmó al final de «Confirmar pagos»: los que [llegaron] quedan
+  /// confirmados y los que [noLlegaron] quedan como no llegados (y se les avisa).
+  void confirmarRevision(San san, {required Iterable<Miembro> llegaron, required Iterable<Miembro> noLlegaron}) {
+    if (!san.seRifa && !san.porNumeros) {
+      for (final Miembro m in llegaron) {
+        confirmarPago(m);
+      }
+      for (final Miembro m in noLlegaron) {
+        marcarNoLlego(m);
+      }
+      return;
+    }
+    for (final Miembro m in llegaron) {
+      if (san.seRifa) {
+        pagaronDe(san).add(m);
+      } else {
+        (_revConfirmados[san.id] ??= <String>{}).add(m.nombre);
+      }
+      _revNoLlego[san.id]?.remove(m.nombre);
+      _revOtro[san.id]?.remove(m.nombre);
+    }
+    for (final Miembro m in noLlegaron) {
+      (_revNoLlego[san.id] ??= <String>{}).add(m.nombre);
+      _revOtro[san.id]?.remove(m.nombre);
+    }
+    notifyListeners();
+  }
+
+  /// Quien recibe le pide otro comprobante a [m]: el pago sigue por revisar.
+  void pedirOtroComprobante(San san, Miembro m) {
+    if (!san.seRifa && !san.porNumeros) {
+      pedirOtraCaptura(m);
+      return;
+    }
+    _revNoLlego[san.id]?.remove(m.nombre);
+    (_revOtro[san.id] ??= <String>{}).add(m.nombre);
+    notifyListeners();
+  }
+
+  /// Borra lo confirmado en «Confirmar pagos» (para las pruebas).
+  void limpiarRevisiones() {
+    _confirmados.clear();
+    _noLlego.clear();
+    _otraCaptura.clear();
+    _revConfirmados.clear();
+    _revNoLlego.clear();
+    _revOtro.clear();
   }
 
   void deshacerConfirmacion(Miembro m) {

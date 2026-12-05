@@ -30,6 +30,7 @@ void main() {
   tearDown(() {
     estado.limpiarArmados();
     estado.limpiarPedidosPropios();
+    estado.limpiarRevisiones();
     estado.registro.reiniciar();
     estado.registro.entrandoA = null;
     estado.limpiarRenovacion();
@@ -249,7 +250,8 @@ void main() {
   testWidgets('/validar: quien recibe ve los botones', (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/validar');
-    expect(find.text('Me llegó'), findsWidgets);
+    expect(find.text('Revisar uno por uno'), findsOneWidget);
+    expect(find.text('Marcar todos como llegados'), findsOneWidget);
     expect(find.textContaining('puede confirmar estos pagos'), findsNothing);
     await cerrar(tester);
   });
@@ -416,7 +418,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: construirTema(paletaMarca, Brightness.light), home: PantallaValidar(san: contabilidad)));
     await tester.pump();
     expect(estado.puedeConfirmar(contabilidad), isTrue);
-    expect(find.text('Me llegó'), findsWidgets);
+    expect(find.text('Revisar uno por uno'), findsOneWidget);
     expect(estado.transferenciasQueRecibe(contabilidad).every((Transferencia t) => t.para == Gente.yokasta),
         isTrue);
     await cerrar(tester);
@@ -717,7 +719,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Pagar: Enviar está apagado sin captura y se enciende con ella',
+  testWidgets('Pagar: Enviar está apagado sin comprobante y se enciende con él',
       (WidgetTester tester) async {
     telefono(tester);
     await tester.pumpWidget(MaterialApp(
@@ -731,15 +733,15 @@ void main() {
     FilledButton enviar() =>
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enviar para que confirmen'));
     expect(enviar().onPressed, isNull);
-    expect(find.text('Sube la captura para enviar.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Subir captura'), 150,
+    expect(find.text('Sube el comprobante para enviar.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Subir comprobante'), 150,
         scrollable: find.byType(Scrollable).first);
-    await tester.ensureVisible(find.text('Subir captura'));
+    await tester.ensureVisible(find.text('Subir comprobante'));
     await tester.pump();
-    await tester.tap(find.text('Subir captura'));
+    await tester.tap(find.text('Subir comprobante'));
     await tester.pump();
     expect(enviar().onPressed, isNotNull);
-    expect(find.text('Sube la captura para enviar.'), findsNothing);
+    expect(find.text('Sube el comprobante para enviar.'), findsNothing);
     await tester.scrollUntilVisible(find.byTooltip('Copiar monto'), 150,
         scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.byTooltip('Copiar monto'));
@@ -1189,7 +1191,7 @@ void main() {
     final CuotaMiembro c =
         e.cuotasOficina.firstWhere((CuotaMiembro q) => q.miembro == Gente.wanda);
     expect(c.estado, EstadoCuota.pendiente);
-    expect(c.detalle, 'Le pediste otra captura');
+    expect(c.detalle, 'Le pediste otro comprobante');
     expect(e.debenOficina, 4);
   });
 
@@ -1216,19 +1218,24 @@ void main() {
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
     expect(find.text('Faltan por cobrar (4)'), findsOneWidget);
-    expect(find.text('0 de 8 confirmados · 8 por confirmar'), findsOneWidget);
-    expect(find.text('Faltan 8 por confirmar para rifar'), findsOneWidget);
+    // La propia cuota de quien organiza ya está contada.
+    expect(find.text('1 de 8 confirmados · 7 por confirmar'), findsOneWidget);
+    expect(find.text('Faltan 7 por confirmar para rifar'), findsOneWidget);
     expect(find.text('Lista para rifar'), findsNothing);
-    // Confirmar los pagos: la organizadora recibe y confirma uno por uno.
+    // Confirmar los pagos: la organizadora recibe y confirma en la pantalla única.
     await tester.tap(find.text('Confirmar pagos'));
     await tester.pumpAndSettle();
-    for (int i = 0; i < 8; i++) {
-      await tester.tap(find.text('Me llegó').first);
-      await tester.pump();
-    }
-    expect(find.text('Confirmado'), findsNWidgets(8));
-    await tester.scrollUntilVisible(find.text('Listo, a rifar'), 150,
-        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Te deben llegar RD\$7,000 en 7 pagos.'), findsOneWidget);
+    await tester.tap(find.text('Marcar todos como llegados'));
+    await tester.pump();
+    await tester.tap(find.text('Confirmar (7)'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Confirmar estos pagos?'), findsOneWidget);
+    expect(find.text('7 pagos que te llegaron · RD\$7,000'), findsOneWidget);
+    await tester.tap(find.text('Sí, confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmaste 7 pagos.'), findsOneWidget);
+    expect(find.text('Confirmado'), findsNWidgets(7));
     await tester.tap(find.text('Listo, a rifar'));
     await tester.pumpAndSettle();
     expect(find.text('8 de 8 confirmados'), findsOneWidget);
@@ -1297,10 +1304,16 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/validar');
-    await tester.tap(find.text('No me llegó').first);
+    await tester.tap(find.text('Revisar uno por uno'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Marcar que no llegó'));
+    await tester.tap(find.text('No me llegó'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Me llegó'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Confirmar estos pagos?'), findsOneWidget);
+    await tester.tap(find.text('Sí, confirmar'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
     final List<Miembro> quienes = <Miembro>[
       for (final CuotaMiembro q in estado.cuotasOficina)
@@ -2808,7 +2821,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.14.0'), findsOneWidget);
+    expect(find.text('MiSan 0.15.0'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
@@ -3043,13 +3056,15 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Confirmar pagos: el texto va en dos líneas', (WidgetTester tester) async {
+  testWidgets('Confirmar pagos: el resumen de arriba usa los pagos por revisar',
+      (WidgetTester tester) async {
     telefono(tester);
     await abrir(tester, '/validar');
-    expect(find.textContaining('Revisa en tu banco ('), findsOneWidget);
-    expect(find.textContaining('que llegó cada transferencia.'), findsOneWidget);
-    expect(find.text('Tienes unos segundos para deshacer; después queda en la libreta.'),
+    expect(find.text('San de la oficina · cuota del ${fechaConDia(oficina.fechaCuota)}'),
         findsOneWidget);
+    expect(find.text('Te deben llegar ${rd(2 * oficina.cuota)} en 2 pagos.'), findsOneWidget);
+    expect(find.text('Sin comprobante'), findsOneWidget);
+    expect(find.text('Por revisar'), findsNWidgets(2));
     await cerrar(tester);
   });
 

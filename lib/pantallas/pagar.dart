@@ -150,14 +150,14 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                         child: OutlinedButton.icon(
                         onPressed: _agregarCaptura,
                         icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
-                        label: const Text('Subir captura'),
+                        label: const Text('Subir comprobante'),
                       ),
                       ),
                     )
                   else
                     Fila(
                       inicio: const MiniaturaCaptura(),
-                      titulo: 'captura_5dic.jpg',
+                      titulo: 'comprobante_5dic.jpg',
                       fin: TextButton(
                         onPressed: _agregarCaptura,
                         child: const Text('Cambiar'),
@@ -274,14 +274,14 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                           child: OutlinedButton.icon(
                             onPressed: () => setState(() => _captura = true),
                             icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
-                            label: const Text('Subir captura'),
+                            label: const Text('Subir comprobante'),
                           ),
                         ),
                       )
                     else
                       Fila(
                         inicio: const MiniaturaCaptura(),
-                        titulo: 'captura_27dic.jpg',
+                        titulo: 'comprobante_27dic.jpg',
                         fin: TextButton(
                           onPressed: () => setState(() => _captura = true),
                           child: const Text('Cambiar'),
@@ -375,7 +375,7 @@ class _PasosDePago extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> pasos = <String>[
       'Transfiere ${rd(monto)} desde tu banco a esta cuenta.',
-      'Sube la captura de la transferencia.',
+      'Sube el comprobante de la transferencia.',
       quienes == 1 ? '$aQuien confirma que le llegó.' : '$aQuien confirman que les llegó.',
     ];
     return Grupo(
@@ -439,7 +439,7 @@ class _BotonEnviar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Sube la captura para enviar.',
+              'Sube el comprobante para enviar.',
               textAlign: TextAlign.center,
               style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
             ),
