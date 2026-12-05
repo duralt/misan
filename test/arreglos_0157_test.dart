@@ -429,6 +429,12 @@ void main() {
           crear(contexto(mitades: 10, de: Gente.franklin, empezo: true), pasa: 4);
       expect(estado.divisionesPorOrganizar.map((DivisionDeNumero x) => x.id), <String>[d.id]);
       await abrir(tester, '/inicio', alto: 3000);
+      // «Para organizar» muestra tres tareas: la división puede estar detrás de «Ver N más».
+      final Finder verMas = find.textContaining(RegExp(r'^Ver \d+ más$'));
+      if (verMas.evaluate().isNotEmpty) {
+        await tester.tap(verMas);
+        await tester.pump();
+      }
       expect(find.text('Aceptar una división'), findsOneWidget);
       expect(find.text('San de Contabilidad · Franklin T. con Nena R.'), findsOneWidget);
       await tester.tap(find.text('Aceptar una división'));
@@ -521,15 +527,19 @@ void main() {
         (WidgetTester tester) async {
       await hastaAceptada(tester);
       expect(find.text('¿Lo vas a llevar con alguien?'), findsOneWidget);
-      await tester.tap(find.text('Dividir mi número'));
+      // Pidió 2 números: «Dividir mis números».
+      await tester.tap(find.text('Dividir mis números'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Nena R.');
       await tester.enterText(find.widgetWithText(TextField, 'Celular'), '809-555-0188');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
-      // Un número de RD$1,000 por fecha, cobra RD$10,000.
-      expect(find.text('Tú: medio número · pagas RD\$500 por fecha · te llegan RD\$4,500'),
+      expect(find.text('¿Cuánto le pasas?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+      // 2 números de RD$1,000 por fecha, cada uno cobra RD$10,000: 1 y 1.
+      expect(find.text('Tú: 1 número · pagas RD\$1,000 por fecha · te llegan RD\$9,000'),
           findsOneWidget);
       await tester.tap(find.text('Enviar invitación'));
       await tester.pumpAndSettle();
@@ -540,11 +550,13 @@ void main() {
     testWidgets('las dos acciones de Perfil › Demostración llevan la división hasta aceptada',
         (WidgetTester tester) async {
       await hastaAceptada(tester);
-      await tester.tap(find.text('Dividir mi número'));
+      await tester.tap(find.text('Dividir mis números'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Nena R.');
       await tester.enterText(find.widgetWithText(TextField, 'Celular'), '809-555-0188');
       await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enviar invitación'));
@@ -553,7 +565,7 @@ void main() {
       expect(find.text('Nena R. aceptó. Falta quien organiza.'), findsOneWidget);
       await demo(tester, 'Hacer que quien organiza acepte la división');
       expect(find.text('Listo: Nena R. y tú llevan su parte en la misma fecha.'), findsOneWidget);
-      expect(estado.mitadesCedidas(sanAlmacen.codigo), 1);
+      expect(estado.mitadesCedidas(sanAlmacen.codigo), 2);
       await cerrar(tester);
     });
   });
