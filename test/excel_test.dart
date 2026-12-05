@@ -66,11 +66,12 @@ void main() {
   });
 
   test('normalizarTelefono', () {
-    expect(normalizarTelefono('809-555-0141'), '809-555-0141');
-    expect(normalizarTelefono('18095550141'), '809-555-0141');
+    expect(normalizarTelefono('809-555-0141'), '+18095550141');
+    expect(normalizarTelefono('18095550141'), '+18095550141');
     expect(normalizarTelefono('809-555-014'), isNull);
-    expect(normalizarTelefono('(829) 555 0142'), '829-555-0142');
-    expect(normalizarTelefono('849.555.0143'), '849-555-0143');
+    expect(normalizarTelefono('(829) 555 0142'), '+18295550142');
+    expect(normalizarTelefono('849.555.0143'), '+18495550143');
+    // Sin país no se entiende (787 es de Puerto Rico): hay que elegir el país.
     expect(normalizarTelefono('787-555-0143'), isNull);
     expect(normalizarTelefono(''), isNull);
   });
@@ -159,13 +160,13 @@ void main() {
         for (final FilaImportada f in tabla.filas) problemaDeFila(f, 1000, hayFechas: true),
       ];
       expect(p.where((String? x) => x != null).length, 2);
-      expect(p[1], 'Revisa este teléfono');
+      expect(p[1], 'Falta el país de este celular.');
       expect(p[2], 'El total no cuadra: 4 números son RD\$4,000');
     });
 
     test('un teléfono mal escrito es un problema; uno vacío no', () {
       const FilaImportada mal = FilaImportada(nombre: 'A', telefono: '12', numeros: 2);
-      expect(problemaDeFila(mal, 1000, hayFechas: false), 'Revisa este teléfono');
+      expect(problemaDeFila(mal, 1000, hayFechas: false), 'Falta el país de este celular.');
       const FilaImportada vacio = FilaImportada(nombre: 'A', numeros: 2);
       expect(problemaDeFila(vacio, 1000, hayFechas: false), isNull);
     });

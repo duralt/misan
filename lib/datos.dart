@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'almacen/almacen_base.dart';
 import 'excel.dart' show miembroImportado;
 import 'libro.dart' show EstadoMovimiento, fechaActualDe;
+import 'paises.dart';
 import 'sin_terminar.dart' show armadoAJson, armadoDeJson, sinTerminar;
 
 enum Rol { administras, participas }
@@ -703,7 +704,7 @@ class Miembro {
   final String iniciales;
   final bool aceptoWhatsApp;
 
-  /// «809-555-0141». Los de muestra llevan uno ficticio.
+  /// Internacional, «+18095550141». Los de muestra llevan uno ficticio.
   final String telefono;
 
   /// Índice (0 a 7) del avatar elegido; null si usa iniciales.
@@ -1738,47 +1739,47 @@ List<Transferencia> pagosDiasAntes(San san, List<Boleto> salieron) =>
 class GenteConta {
   GenteConta._();
 
-  static const Miembro marisol = Miembro('Marisol Cabrera', 'Marisol C.', 'MC', telefono: '809-555-0101',
+  static const Miembro marisol = Miembro('Marisol Cabrera', 'Marisol C.', 'MC', telefono: '+18095550101',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '4400000000',
           titular: 'Marisol Cabrera', documento: '02134000005'));
-  static const Miembro eddy = Miembro('Eddy Núñez', 'Eddy N.', 'EN', telefono: '829-555-0102',
+  static const Miembro eddy = Miembro('Eddy Núñez', 'Eddy N.', 'EN', telefono: '+18295550102',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '4401234567',
           titular: 'Eddy Núñez', documento: '02234811376'));
-  static const Miembro yaneris = Miembro('Yaneris Polanco', 'Yaneris P.', 'YP', telefono: '849-555-0103',
+  static const Miembro yaneris = Miembro('Yaneris Polanco', 'Yaneris P.', 'YP', telefono: '+18495550103',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '4402469134',
           titular: 'Yaneris Polanco', documento: '02335622748'));
-  static const Miembro wilkin = Miembro('Wilkin Sosa', 'Wilkin S.', 'WS', telefono: '809-555-0104',
+  static const Miembro wilkin = Miembro('Wilkin Sosa', 'Wilkin S.', 'WS', telefono: '+18095550104',
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '4403703701',
           titular: 'Wilkin Sosa', documento: '02436434118'));
-  static const Miembro rosaura = Miembro('Rosaura Guzmán', 'Rosaura G.', 'RG', telefono: '829-555-0105',
+  static const Miembro rosaura = Miembro('Rosaura Guzmán', 'Rosaura G.', 'RG', telefono: '+18295550105',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '4404938268',
           titular: 'Rosaura Guzmán', documento: '02537245488'));
-  static const Miembro esmeralda = Miembro('Esmeralda Cruz', 'Esmeralda C.', 'EC', telefono: '849-555-0106',
+  static const Miembro esmeralda = Miembro('Esmeralda Cruz', 'Esmeralda C.', 'EC', telefono: '+18495550106',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '4406172835',
           titular: 'Esmeralda Cruz', documento: '02638056859'));
-  static const Miembro anderson = Miembro('Anderson Vólquez', 'Anderson V.', 'AV', telefono: '809-555-0107',
+  static const Miembro anderson = Miembro('Anderson Vólquez', 'Anderson V.', 'AV', telefono: '+18095550107',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '4407407402',
           titular: 'Anderson Vólquez', documento: '02738868229'));
-  static const Miembro katherine = Miembro('Katherine Ventura', 'Katherine V.', 'KV', telefono: '829-555-0108',
+  static const Miembro katherine = Miembro('Katherine Ventura', 'Katherine V.', 'KV', telefono: '+18295550108',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '4408641969',
           titular: 'Katherine Ventura', documento: '02839679590'));
-  static const Miembro domingo = Miembro('Domingo Báez', 'Domingo B.', 'DB', telefono: '849-555-0109',
+  static const Miembro domingo = Miembro('Domingo Báez', 'Domingo B.', 'DB', telefono: '+18495550109',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '4409876536',
           titular: 'Domingo Báez', documento: '02940490960'));
-  static const Miembro lisbeth = Miembro('Lisbeth Ortiz', 'Lisbeth O.', 'LO', telefono: '809-555-0110',
+  static const Miembro lisbeth = Miembro('Lisbeth Ortiz', 'Lisbeth O.', 'LO', telefono: '+18095550110',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '4411111103',
           titular: 'Lisbeth Ortiz', documento: '02104130238'));
-  static const Miembro johan = Miembro('Johan Tejeda', 'Johan T.', 'JT', telefono: '829-555-0111',
+  static const Miembro johan = Miembro('Johan Tejeda', 'Johan T.', 'JT', telefono: '+18295550111',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '4412345670',
           titular: 'Johan Tejeda', documento: '02114211374'));
@@ -1795,73 +1796,73 @@ class Gente {
     altagracia, rafael, carolina, luis, mildred, nena, kelvin,
   ];
 
-  static const Miembro ana = Miembro('Ana Lucía Féliz', 'Ana Lucía F.', 'AF', telefono: '849-555-0112',
+  static const Miembro ana = Miembro('Ana Lucía Féliz', 'Ana Lucía F.', 'AF', telefono: '+18495550112',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '7701234561',
           titular: 'Ana Lucía Féliz', documento: '00100000017'));
-  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP', telefono: '809-555-0113', avatar: 0,
+  static const Miembro ramon = Miembro('Ramón Peña', 'Ramón P.', 'RP', telefono: '+18095550113', avatar: 0,
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9602345672',
           titular: 'Ramón Peña', documento: '00200112233'));
-  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU', telefono: '829-555-0114', avatar: 3,
+  static const Miembro massiel = Miembro('Massiel Ureña', 'Massiel U.', 'MU', telefono: '+18295550114', avatar: 3,
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Corriente', numero: '0345678904',
           titular: 'Massiel Ureña', documento: '00300987617'));
-  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA', telefono: '849-555-0115', avatar: 2,
+  static const Miembro pedro = Miembro('Pedro Almonte', 'Pedro A.', 'PA', telefono: '+18495550115', avatar: 2,
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1045678123',
           titular: 'Pedro Almonte', documento: '00400334421'));
-  static const Miembro wanda = Miembro('Wanda Encarnación', 'Wanda E.', 'WE', telefono: '809-555-0116',
+  static const Miembro wanda = Miembro('Wanda Encarnación', 'Wanda E.', 'WE', telefono: '+18095550116',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '3301298745',
           titular: 'Wanda Encarnación', documento: '00500110093'));
-  static const Miembro junior = Miembro('Junior Matos', 'Junior M.', 'JM', telefono: '829-555-0117',
+  static const Miembro junior = Miembro('Junior Matos', 'Junior M.', 'JM', telefono: '+18295550117',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '5501234098',
           titular: 'Junior Matos', documento: '00600221139'));
-  static const Miembro yokasta = Miembro('Yokasta Rodríguez', 'Yokasta R.', 'YR', telefono: '849-555-0118',
+  static const Miembro yokasta = Miembro('Yokasta Rodríguez', 'Yokasta R.', 'YR', telefono: '+18495550118',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '2001234417',
           titular: 'Yokasta Rodríguez', documento: '00112345673'));
-  static const Miembro yudelka = Miembro('Yudelka Batista', 'Yudelka B.', 'YB', telefono: '809-555-0119',
+  static const Miembro yudelka = Miembro('Yudelka Batista', 'Yudelka B.', 'YB', telefono: '+18095550119',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '7809876540',
           titular: 'Yudelka Batista', documento: '00700445513'));
-  static const Miembro franklin = Miembro('Franklin Tavárez', 'Franklin T.', 'FT', telefono: '829-555-0120',
+  static const Miembro franklin = Miembro('Franklin Tavárez', 'Franklin T.', 'FT', telefono: '+18295550120',
       aceptoWhatsApp: false,
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '0456789012',
           titular: 'Franklin Tavárez', documento: '00800556672'));
-  static const Miembro dario = Miembro('Darío Santana', 'Darío S.', 'DS', telefono: '849-555-0121',
+  static const Miembro dario = Miembro('Darío Santana', 'Darío S.', 'DS', telefono: '+18495550121',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9608765431',
           titular: 'Darío Santana', documento: '00900667783'));
 
-  static const Miembro altagracia = Miembro('Altagracia Rodríguez', 'Altagracia R.', 'AR', telefono: '809-555-0122',
+  static const Miembro altagracia = Miembro('Altagracia Rodríguez', 'Altagracia R.', 'AR', telefono: '+18095550122',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Ahorro', numero: '7703456789',
           titular: 'Altagracia Rodríguez', documento: '01000778892'));
-  static const Miembro rafael = Miembro('Rafael Rodríguez', 'Rafael R.', 'RR', telefono: '829-555-0123',
+  static const Miembro rafael = Miembro('Rafael Rodríguez', 'Rafael R.', 'RR', telefono: '+18295550123',
       cuenta: CuentaCobro(
           banco: 'Banreservas', tipo: 'Ahorro', numero: '9604567801',
           titular: 'Rafael Rodríguez', documento: '01100455219'));
-  static const Miembro carolina = Miembro('Carolina Mejía', 'Carolina M.', 'CM', telefono: '849-555-0124',
+  static const Miembro carolina = Miembro('Carolina Mejía', 'Carolina M.', 'CM', telefono: '+18495550124',
       cuenta: CuentaCobro(
           banco: 'BHD', tipo: 'Ahorro', numero: '0123456789',
           titular: 'Carolina Mejía', documento: '00198765430'));
-  static const Miembro luis = Miembro('Luis Rodríguez', 'Luis R.', 'LR', telefono: '809-555-0125',
+  static const Miembro luis = Miembro('Luis Rodríguez', 'Luis R.', 'LR', telefono: '+18095550125',
       cuenta: CuentaCobro(
           banco: 'Scotiabank', tipo: 'Ahorro', numero: '1046789012',
           titular: 'Luis Rodríguez', documento: '01200788345'));
-  static const Miembro mildred = Miembro('Mildred Peña', 'Mildred P.', 'MP', telefono: '829-555-0126',
+  static const Miembro mildred = Miembro('Mildred Peña', 'Mildred P.', 'MP', telefono: '+18295550126',
       cuenta: CuentaCobro(
           banco: 'APAP', tipo: 'Ahorro', numero: '5502345671',
           titular: 'Mildred Peña', documento: '01300566799'));
-  static const Miembro nena = Miembro('Nena Rodríguez', 'Nena R.', 'NR', telefono: '849-555-0127',
+  static const Miembro nena = Miembro('Nena Rodríguez', 'Nena R.', 'NR', telefono: '+18495550127',
       cuenta: CuentaCobro(
           banco: 'Santa Cruz', tipo: 'Ahorro', numero: '3302987651',
           titular: 'Nena Rodríguez', documento: '01400912455'));
-  static const Miembro kelvin = Miembro('Kelvin Mejía', 'Kelvin M.', 'KM', telefono: '809-555-0128',
+  static const Miembro kelvin = Miembro('Kelvin Mejía', 'Kelvin M.', 'KM', telefono: '+18095550128',
       cuenta: CuentaCobro(
           banco: 'Popular', tipo: 'Corriente', numero: '7805678123',
           titular: 'Kelvin Mejía', documento: '01500337686'));
@@ -4243,11 +4244,8 @@ const int versionRevisiones = 1;
 const String _horaConfirmacion = 'hoy, 10:05 a. m.';
 
 /// Lo que la persona va escribiendo en el registro (solo en memoria).
-/// «809-•••-0123» (los diez dígitos; si no son diez, tal cual).
-String enmascararTelefono(String t) {
-  if (t.length != 10) return t;
-  return '${t.substring(0, 3)}-•••-${t.substring(6)}';
-}
+/// «+1 (809) •••-0123», «+34 ••• •• 56 78»: el número nacional tapado y el país a la vista.
+String enmascararTelefono(String t) => celularEnmascarado(t);
 
 /// Los pasos del registro. Cada camino (correo, Google, Apple) toma los que le tocan.
 enum PasoDeRegistro { entrada, correo, celular, datos, cuenta, terminos, pin }
@@ -4635,6 +4633,7 @@ class EstadoApp extends ChangeNotifier {
     _revOtro.clear();
     _revCuando.clear();
     _sellos.clear();
+    _paisCelular = null;
     _sorteos.clear();
     // Los que ya pagaron la entrega del san que se rifa también son «lo confirmado».
     _pagaronRifa.clear();
@@ -4739,7 +4738,7 @@ class EstadoApp extends ChangeNotifier {
   }
 
   final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
-  String _telefono = '8095550142';
+  String _telefono = '+18095550142';
   final DatosRegistro registro = DatosRegistro();
   bool _sesion = true;
   bool _invitablePorNumero = true;
@@ -5542,7 +5541,7 @@ class EstadoApp extends ChangeNotifier {
           continue;
         }
         final DivisionDeNumero d = crearDivision(c,
-            nombre: 'Nena Rosario', celular: '809-555-0166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+            nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1);
         _cambiarDivision(d.id, (DivisionDeNumero x) => x.copia(otraAcepto: true));
         return divisionPorId(d.id);
       }
@@ -5596,7 +5595,7 @@ class EstadoApp extends ChangeNotifier {
       id: 'division-$_seqDivision',
       contexto: contexto,
       nombre: nombre,
-      celular: celular,
+      celular: leerCelular(celular) ?? celular,
       mitadesPasa: mitadesPasa,
     );
     _divisiones.add(d);
@@ -6112,15 +6111,28 @@ class EstadoApp extends ChangeNotifier {
 
   // ---------- Teléfono del registro ----------
 
-  /// Diez dígitos, sin guiones.
+  /// En formato internacional: «+18095550142».
   String get telefono => _telefono;
 
-  void ponerTelefono(String digitos) {
-    _telefono = digitos;
+  void ponerTelefono(String celular) {
+    _telefono = leerCelular(celular) ?? celular;
     notifyListeners();
   }
 
-  /// «809-•••-0123».
+  /// El último país que se eligió al escribir un celular (el de siempre es República Dominicana).
+  Pais get paisCelular =>
+      _paisCelular ?? paisPorIso(_almacen.leer(clavePaisCelular) ?? '') ?? paisPorDefecto;
+
+  set paisCelular(Pais p) {
+    _paisCelular = p;
+    _almacen.guardar(clavePaisCelular, p.iso);
+  }
+
+  Pais? _paisCelular;
+
+  static const String clavePaisCelular = 'misan.pais.celular';
+
+  /// «+1 (809) •••-0123».
   String get telefonoEnmascarado => enmascararTelefono(_telefono);
 
   /// Termina el registro: abre la sesión y, si venía de una invitación con un pedido hecho antes

@@ -982,7 +982,7 @@ void main() {
     expect(encendido(), isFalse);
     await tester.enterText(find.byType(TextField), '8005550123');
     await tester.pump();
-    expect(find.text('Usa un número dominicano (809, 829 u 849).'), findsOneWidget);
+    expect(find.text('Ese número no parece de República Dominicana. Revísalo.'), findsOneWidget);
     expect(encendido(), isFalse);
     await tester.enterText(find.byType(TextField), '80955');
     await tester.pump();
@@ -1021,7 +1021,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Confirmar mi número'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe el código que te llegó al 809-•••-0142'), findsOneWidget);
+    expect(find.text('Escribe el código que te llegó al +1 (809) •••-0142'), findsOneWidget);
     expect(find.text('Lo mandamos por WhatsApp.'), findsOneWidget);
     await escribirCodigo(tester);
   }
@@ -1138,7 +1138,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Entras con'), 150,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Google · yokasta.rodriguez@gmail.com'), findsOneWidget);
-    expect(find.text('809-•••-0142 · confirmado'), findsOneWidget);
+    expect(find.text('+1 (809) •••-0142 · confirmado'), findsOneWidget);
     await tester.ensureVisible(find.text('Cambiar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cambiar'));
@@ -2019,7 +2019,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('/foto: el ejemplo muestra 6 filas, una con «Revisa este número», y «Seguir» abre /armar con 6 personas',
+  testWidgets('/foto: el ejemplo muestra 6 filas, una con «Falta el país de este celular.», y «Seguir» abre /armar con 6 personas',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4000));
     estado.activarPlus('nuevo');
@@ -2036,7 +2036,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Esto fue lo que leí. Revísalo.'), findsOneWidget);
     expect(find.text('Demostración: esta lista es un ejemplo.'), findsOneWidget);
-    expect(find.text('Revisa este número'), findsOneWidget);
+    expect(find.text('Falta el país de este celular.'), findsOneWidget);
     expect(find.text('Daniela Rosario'), findsWidgets);
     expect(find.text('Esteban Cruz'), findsWidgets);
     expect(find.textContaining('En esta maqueta todavía no se leen fotos'), findsNothing);
@@ -2516,7 +2516,7 @@ void main() {
         'Ana\t809-555-0141\t5\t27/01/2027\n'
         'Beto\t12\t5\t27/01/2027');
     await tester.pumpAndSettle();
-    expect(find.text('Revisa este teléfono'), findsOneWidget);
+    expect(find.text('Falta el país de este celular.'), findsOneWidget);
     expect(find.text('Corrige 1 fila para seguir.'), findsOneWidget);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
@@ -2527,7 +2527,7 @@ void main() {
     await tester.enterText(campos.at(1), '829-555-0142');
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
-    expect(find.text('Revisa este teléfono'), findsNothing);
+    expect(find.text('Falta el país de este celular.'), findsNothing);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
     await cerrar(tester);
@@ -2839,7 +2839,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.16.0'), findsOneWidget);
+    expect(find.text('MiSan 0.16.1'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

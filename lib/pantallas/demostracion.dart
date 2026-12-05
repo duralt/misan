@@ -130,7 +130,7 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
       if (c == null || !c.puedeDividir || (conElSanAndando && !c.empezo)) continue;
       if (estado.divisionActiva(c.clave) != null) continue;
       d = estado.crearDivision(c,
-          nombre: 'Nena Rosario', celular: '809-555-0166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+          nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1);
       break;
     }
   }
@@ -148,7 +148,7 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
       enlace: 'misan.do/u/CUADRA2026',
     ),
     nombre: 'Nena Rosario',
-    celular: '809-555-0166',
+    celular: '+18095550166',
     mitadesPasa: 1,
   );
   nav.pushNamed(conElSanAndando ? '/division' : '/division/invitada', arguments: d.id);

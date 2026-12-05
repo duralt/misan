@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../paises.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
+import '../widgets/campo_celular.dart';
 import '../widgets/grupo.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
@@ -408,7 +410,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               ),
               titulo: _filas[i].nombre.isEmpty ? '—' : _filas[i].nombre,
               subtitulo: <String>[
-                if (_filas[i].telefono.isNotEmpty) _filas[i].telefonoOk ?? _filas[i].telefono,
+                if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
                 if (_filas[i].unidades != null)
                   '${cantidadTexto(_filas[i].unidades!, 2)} · '
                       'cobra ${rd(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
@@ -504,8 +506,7 @@ class HojaCorregirFila extends StatefulWidget {
 
 class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
   late final TextEditingController _nombre = TextEditingController(text: widget.fila.nombre);
-  late final TextEditingController _telefono =
-      TextEditingController(text: widget.fila.telefono);
+  late final ControladorCelular _telefono = ControladorCelular(celular: widget.fila.telefono);
   late final TextEditingController _numeros =
       TextEditingController(text: widget.fila.cantidadEditable);
 
@@ -538,10 +539,11 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
               decoration: campo('Nombre'),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _telefono,
-              keyboardType: TextInputType.phone,
-              decoration: campo('Teléfono'),
+            CampoCelular(
+              controlador: _telefono,
+              decoracion: campo('Teléfono',
+                  errorText: _telefono.malo && _telefono.error ? _telefono.textoDeError : null),
+              alCambiar: (String _) => setState(() {}),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -553,7 +555,7 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
             FilledButton(
               onPressed: () => Navigator.of(context).pop(widget.fila.copiar(
                     nombre: _nombre.text.trim(),
-                    telefono: _telefono.text.trim(),
+                    telefono: _telefono.e164 ?? _telefono.text.trim(),
                     cantidad: leerCantidad(_numeros.text),
                     sinTotal: true,
                   )),

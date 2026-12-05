@@ -7,7 +7,9 @@ import '../ayudas.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../widgets/titulo_se_guarda.dart';
-import '../excel.dart' show miembroImportado, normalizarTelefono;
+import '../excel.dart' show miembroImportado;
+import '../paises.dart';
+import '../widgets/campo_celular.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
@@ -295,12 +297,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   static const List<(String, String)> _gentePedida = <(String, String)>[
-    ('Nicolás Ferreira', '809-555-0231'),
-    ('Yahaira Montás', '829-555-0232'),
-    ('Brayan Taveras', '849-555-0233'),
-    ('Leidy Santana', '809-555-0234'),
-    ('Hugo Mercedes', '829-555-0235'),
-    ('Ámbar Valdez', '849-555-0236'),
+    ('Nicolás Ferreira', '+18095550231'),
+    ('Yahaira Montás', '+18295550232'),
+    ('Brayan Taveras', '+18495550233'),
+    ('Leidy Santana', '+18095550234'),
+    ('Hugo Mercedes', '+18295550235'),
+    ('Ámbar Valdez', '+18495550236'),
   ];
 
   /// Demostración: llega el siguiente pedido de una lista fija de personas inventadas.
@@ -381,7 +383,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         PersonaArmada('p2', Gente.ana),
         PersonaArmada('p3', Gente.pedro),
         PersonaArmada('p4', Gente.massiel),
-        PersonaArmada('p5', miembroImportado('Raul Jimenez', '809-555-0177')),
+        PersonaArmada('p5', miembroImportado('Raul Jimenez', '+18095550177')),
       ],
       puestos: <Puesto>[
         Puesto('p1', 3, 0, true),
@@ -630,7 +632,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
               if (p.telefono.isNotEmpty)
                 Expanded(
                   child: Text(
-                    p.telefono,
+                    celularBonito(p.telefono),
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                 )
@@ -1420,7 +1422,7 @@ class _HojaAgregar extends StatefulWidget {
 
 class _EstadoHojaAgregar extends State<_HojaAgregar> {
   final TextEditingController _nombre = TextEditingController();
-  final TextEditingController _telefono = TextEditingController();
+  final ControladorCelular _telefono = ControladorCelular();
   final FocusNode _foco = FocusNode();
   Miembro? _contacto;
   late int _numeros = _a.escala;
@@ -1429,7 +1431,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   /// «Va a medias con otra persona»: dos personas con medio número cada una (solo con medios).
   bool _medias = false;
   final TextEditingController _nombre2 = TextEditingController();
-  final TextEditingController _telefono2 = TextEditingController();
+  final ControladorCelular _telefono2 = ControladorCelular();
   String? _errorMedias;
 
   Armado get _a => widget.armado();
@@ -1452,10 +1454,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     return f < m ? f : m;
   }
 
-  bool get _telefonoMal => _telefono.text.trim().isNotEmpty && normalizarTelefono(_telefono.text) == null;
+  bool get _telefonoMal => _telefono.malo;
 
-  bool get _telefono2Mal =>
-      _telefono2.text.trim().isNotEmpty && normalizarTelefono(_telefono2.text) == null;
+  bool get _telefono2Mal => _telefono2.malo;
 
   bool get _puede =>
       _nombre.text.trim().isNotEmpty &&
@@ -1466,13 +1467,13 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
           (_nombre2.text.trim().isNotEmpty && !_telefono2Mal && _a.sinDueno >= 2));
 
   Miembro _miembro2() {
-    final String? tel = normalizarTelefono(_telefono2.text);
+    final String? tel = _telefono2.e164;
     return miembroImportado(_nombre2.text.trim(), tel);
   }
 
   Miembro _miembro() {
     final String nombre = _nombre.text.trim();
-    final String? tel = normalizarTelefono(_telefono.text);
+    final String? tel = _telefono.e164;
     final Miembro? c = _contacto;
     if (c != null && c.nombre == nombre && (tel ?? '') == c.telefono) return c;
     return miembroImportado(nombre, tel);
@@ -1556,7 +1557,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                         setState(() {
                           _contacto = m;
                           _nombre.text = m.nombre;
-                          _telefono.text = m.telefono;
+                          _telefono.ponerCelular(m.telefono);
                         });
                       },
                     ),
@@ -1607,16 +1608,15 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               onChanged: (String _) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _telefono,
-              keyboardType: TextInputType.phone,
-              decoration: campo('Teléfono', errorText: _telefonoMal ? 'Revisa este teléfono' : null)
+            CampoCelular(
+              controlador: _telefono,
+              decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : null)
                   .copyWith(
                 helperText:
                     'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
                 helperMaxLines: 3,
               ),
-              onChanged: (String _) => setState(() {}),
+              alCambiar: (String _) => setState(() {}),
             ),
             if (_a.escala == 2)
               SwitchListTile(
@@ -1638,16 +1638,15 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 onChanged: (String _) => setState(() => _errorMedias = null),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _telefono2,
-                keyboardType: TextInputType.phone,
-                decoration: campo('Teléfono', errorText: _telefono2Mal ? 'Revisa este teléfono' : null)
+              CampoCelular(
+                controlador: _telefono2,
+                decoracion: campo('Teléfono', errorText: _telefono2Mal ? _telefono2.textoDeError : null)
                     .copyWith(
                   helperText:
                       'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
                   helperMaxLines: 3,
                 ),
-                onChanged: (String _) => setState(() {}),
+                alCambiar: (String _) => setState(() {}),
               ),
               const SizedBox(height: 8),
             ],
@@ -1729,8 +1728,8 @@ class _HojaPersona extends StatefulWidget {
 }
 
 class _EstadoHojaPersona extends State<_HojaPersona> {
-  late final TextEditingController _telefono =
-      TextEditingController(text: widget.armado().persona(widget.personaId).telefono);
+  late final ControladorCelular _telefono =
+      ControladorCelular(celular: widget.armado().persona(widget.personaId).telefono);
   late int? _fecha = widget.fecha;
   String? _errorExcepcion;
 
@@ -1790,7 +1789,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     }
     if (maximo > a.porFecha) maximo = a.porFecha;
     if (maximo < p.numeros) maximo = p.numeros;
-    final bool telMal = _telefono.text.trim().isNotEmpty && normalizarTelefono(_telefono.text) == null;
+    final bool telMal = _telefono.malo;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -1846,16 +1845,15 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               },
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _telefono,
-              keyboardType: TextInputType.phone,
-              decoration: campo('Teléfono', errorText: telMal ? 'Revisa este teléfono' : null).copyWith(
+            CampoCelular(
+              controlador: _telefono,
+              decoracion: campo('Teléfono', errorText: telMal ? _telefono.textoDeError : null).copyWith(
                 helperText:
                     'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
                 helperMaxLines: 3,
               ),
-              onChanged: (String v) {
-                final String? ok = normalizarTelefono(v);
+              alCambiar: (String v) {
+                final String? ok = _telefono.e164;
                 if (v.trim().isEmpty) {
                   _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ''))));
                 } else if (ok != null) {

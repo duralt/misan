@@ -447,7 +447,7 @@ void main() {
       await tester.tap(find.text('Aceptar una división'));
       await tester.pumpAndSettle();
       expect(find.text('Franklin T. con Nena R.'), findsOneWidget);
-      expect(find.text('Celular de Nena R.: 809-555-0188'), findsOneWidget);
+      expect(find.text('Celular de Nena R.: +1 (809) 555-0188'), findsOneWidget);
       expect(find.text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.'),
           findsOneWidget);
       expect(find.text('No aceptar'), findsOneWidget);
@@ -465,7 +465,7 @@ void main() {
       expect(find.text('Aceptar una división'), findsNothing);
       await irA(tester, '/division', d.id);
       expect(find.text(sinPermiso), findsOneWidget);
-      expect(find.textContaining('809-555-0188'), findsNothing);
+      expect(find.textContaining('555-0188'), findsNothing);
       await cerrar(tester);
     });
 

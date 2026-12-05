@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/boton_demo.dart';
+import '../paises.dart';
 import '../widgets/boton_volver.dart';
+import '../widgets/campo_celular.dart';
 import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
@@ -221,11 +223,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       showDragHandle: true,
       useSafeArea: true,
       builder: (BuildContext hoja) => _HojaNumero(
-        alInvitar: (String digitos) {
+        alInvitar: (String celular) {
           // En la maqueta, un número que termina en cifra par ya tiene MiSan.
-          final bool tiene = int.parse(digitos.substring(9)).isEven;
+          final bool tiene = int.parse(celular.substring(celular.length - 1)).isEven;
           setState(() => _invitados.add(_Invitado(
-              nombre: FormatoTelefono.conGuiones(digitos),
+              nombre: celularBonito(celular),
               tieneMiSan: tiene,
               numeros: _numerosMuestra)));
         },
@@ -768,7 +770,7 @@ class _HojaNumero extends StatefulWidget {
 }
 
 class _EstadoHojaNumero extends State<_HojaNumero> {
-  final TextEditingController _telefono = TextEditingController();
+  final ControladorCelular _telefono = ControladorCelular();
 
   @override
   void dispose() {
@@ -776,13 +778,9 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
     super.dispose();
   }
 
-  String get _digitos => _telefono.text.replaceAll(RegExp(r'[^0-9]'), '');
+  bool get _malo => _telefono.error;
 
-  bool get _prefijoMalo =>
-      _digitos.length >= 3 &&
-      !const <String>['809', '829', '849'].contains(_digitos.substring(0, 3));
-
-  bool get _valido => _digitos.length == 10 && !_prefijoMalo;
+  bool get _valido => _telefono.e164 != null;
 
   @override
   Widget build(BuildContext context) {
@@ -798,14 +796,12 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
           children: <Widget>[
             Text('Invitar por número', style: t.textTheme.titleLarge),
             const SizedBox(height: 12),
-            TextField(
-              controller: _telefono,
-              keyboardType: TextInputType.phone,
-              inputFormatters: <TextInputFormatter>[FormatoTelefono()],
-              decoration: campoRegistro(context, 'Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
-              onChanged: (String _) => setState(() {}),
+            CampoCelular(
+              controlador: _telefono,
+              decoracion: campoRegistro(context, 'Celular', error: _malo),
+              alCambiar: (String _) => setState(() {}),
             ),
-            if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),
+            if (_malo) ErrorConIcono(_telefono.textoDeError),
             const SizedBox(height: 8),
             Text(
               'Cuando esa persona se registre con este número, entra sola al san, aunque no use el enlace.',
@@ -815,7 +811,7 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
             FilledButton(
               onPressed: _valido
                   ? () {
-                      widget.alInvitar(_digitos);
+                      widget.alInvitar(_telefono.e164!);
                       Navigator.of(context).pop();
                     }
                   : null,

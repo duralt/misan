@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/foto_perfil.dart';
+import '../widgets/campo_celular.dart';
 import '../widgets/entrada.dart';
 import '../widgets/formatos.dart';
 import '../widgets/iconos.dart';
@@ -143,12 +144,12 @@ class PantallaRegistroTelefono extends StatefulWidget {
 }
 
 class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
-  late final TextEditingController _telefono;
+  late final ControladorCelular _telefono;
 
   @override
   void initState() {
     super.initState();
-    _telefono = TextEditingController();
+    _telefono = ControladorCelular();
   }
 
   @override
@@ -159,14 +160,10 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     super.dispose();
   }
 
-  String get _digitos => _telefono.text.replaceAll(RegExp(r'[^0-9]'), '');
+  /// Un solo error para todos los países: el del país elegido.
+  bool get _malo => _telefono.error;
 
-  /// Con 3 dígitos o más ya se sabe si el prefijo no es dominicano.
-  bool get _prefijoMalo =>
-      _digitos.length >= 3 &&
-      !const <String>['809', '829', '849'].contains(_digitos.substring(0, 3));
-
-  bool get _valido => _digitos.length == 10 && !_prefijoMalo;
+  bool get _valido => _telefono.e164 != null;
 
   /// Enter y el botón son lo mismo: una sola vez hasta volver a esta pantalla.
   bool _enviado = false;
@@ -175,7 +172,7 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
     if (_enviado) return;
     _enviado = true;
     // El número se guarda solo cuando el código es correcto.
-    estado.registro.telefonoEnEspera = _digitos;
+    estado.registro.telefonoEnEspera = _telefono.e164;
     estado.registro.canalCodigo = 'WhatsApp';
     Navigator.of(context)
         .pushNamed(widget.cambiar ? '/perfil/celular/codigo' : '/registro/codigo')
@@ -195,39 +192,16 @@ class _EstadoRegistroTelefono extends State<PantallaRegistroTelefono> {
       boton: 'Confirmar mi número',
       alBoton: _valido ? _enviar : null,
       hijos: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              height: 56,
-              width: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.outline),
-              ),
-              child: Text('+1', style: t.textTheme.bodyLarge),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _telefono,
-                keyboardType: TextInputType.phone,
-                autofillHints: const <String>[AutofillHints.telephoneNumberNational],
-                inputFormatters: <TextInputFormatter>[FormatoTelefono()],
-                decoration: campoRegistro(context, 'Celular', error: _prefijoMalo, ayuda: '809-555-0123'),
-                textInputAction: TextInputAction.done,
-                // Enter hace lo mismo que «Confirmar mi número».
-                onSubmitted: (String _) {
-                  if (_valido) _enviar();
-                },
-                onChanged: (String _) => setState(() {}),
-              ),
-            ),
-          ],
+        CampoCelular(
+          controlador: _telefono,
+          decoracion: campoRegistro(context, 'Celular', error: _malo),
+          // Enter hace lo mismo que «Confirmar mi número».
+          alEnviar: (String _) {
+            if (_valido) _enviar();
+          },
+          alCambiar: (String _) => setState(() {}),
         ),
-        if (_prefijoMalo) const ErrorConIcono('Usa un número dominicano (809, 829 u 849).'),
+        if (_malo) ErrorConIcono(_telefono.textoDeError),
         const SizedBox(height: 16),
         const SizedBox(height: 8),
         Text('No te lo volvemos a pedir para entrar.',

@@ -13,23 +13,6 @@ class FormatoCedula extends TextInputFormatter {
   }
 }
 
-/// Muestra el celular como 809-555-0123 mientras se escribe.
-class FormatoTelefono extends TextInputFormatter {
-  static String conGuiones(String d) {
-    if (d.length <= 3) return d;
-    if (d.length <= 6) return '${d.substring(0, 3)}-${d.substring(3)}';
-    return '${d.substring(0, 3)}-${d.substring(3, 6)}-${d.substring(6)}';
-  }
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue viejo, TextEditingValue nuevo) {
-    String d = nuevo.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (d.length > 10) d = d.substring(0, 10);
-    final String t = conGuiones(d);
-    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-  }
-}
-
 /// Pasa todo a mayúsculas.
 class FormatoMayusculas extends TextInputFormatter {
   @override

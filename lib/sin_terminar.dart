@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'almacen/almacen_base.dart';
 import 'datos.dart';
 import 'excel.dart';
+import 'paises.dart' show leerCelular;
 import 'pantallas/invitar.dart' show contactosMuestra;
 
 /// La clave del almacén donde vive la lista de sanes sin terminar (un solo JSON con versión).
@@ -40,7 +41,9 @@ Map<String, Object?> miembroAJson(Miembro m) => <String, Object?>{
 /// El miembro de muestra con ese nombre (con el teléfono guardado) o uno importado.
 Miembro miembroDeJson(Map<String, Object?> j) {
   final String nombre = j['nombre']! as String;
-  final String telefono = (j['telefono'] as String?) ?? '';
+  // Un guardado de antes trae «809-555-0141»: se pasa al formato internacional.
+  final String crudo = (j['telefono'] as String?) ?? '';
+  final String telefono = leerCelular(crudo) ?? crudo;
   for (final Miembro k in _conocidos) {
     if (k.nombre == nombre) {
       return k.telefono == telefono ? k : miembroConTelefono(k, telefono);

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../paises.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/nota_demo.dart';
@@ -21,11 +22,11 @@ import 'importar.dart' show HojaCorregirFila;
 List<FilaImportada>? filasDeFotoDePrueba;
 
 const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
-  FilaImportada(nombre: 'Daniela Rosario', telefono: '809-555-0111', numeros: 4, fechaTexto: '17/12/2026'),
-  FilaImportada(nombre: 'Rafael Núñez', telefono: '829-555-0112', numeros: 3, fechaTexto: '17/12/2026'),
-  FilaImportada(nombre: 'Mercedes Lara', telefono: '849-555-0113', numeros: 3, fechaTexto: '17/12/2026'),
-  FilaImportada(nombre: 'Pablo Guerrero', telefono: '809-555-0114', numeros: 4, fechaTexto: 'a lo último'),
-  FilaImportada(nombre: 'Karina Batista', telefono: '829-555-0115', numeros: 3, fechaTexto: 'cuando pueda'),
+  FilaImportada(nombre: 'Daniela Rosario', telefono: '+18095550111', numeros: 4, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Rafael Núñez', telefono: '+18295550112', numeros: 3, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Mercedes Lara', telefono: '+18495550113', numeros: 3, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Pablo Guerrero', telefono: '+18095550114', numeros: 4, fechaTexto: 'a lo último'),
+  FilaImportada(nombre: 'Karina Batista', telefono: '+18295550115', numeros: 3, fechaTexto: 'cuando pueda'),
   FilaImportada(nombre: 'Esteban Cruz', telefono: '849-555-01l6', numeros: 3),
 ];
 
@@ -87,7 +88,8 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
   /// Lo que hay que corregir en un renglón: el teléfono, o una cantidad que no es de medio ni entera.
   String? _marca(FilaImportada f, [bool enDosFechas = false]) {
     if (enDosFechas) return textoUnaFecha;
-    if (f.telefono.isNotEmpty && f.telefonoOk == null) return 'Revisa este número';
+    final String? celularMalo = problemaDeCelular(f.telefono);
+    if (celularMalo != null) return celularMalo;
     final int? n = f.unidades;
     if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
     return null;
@@ -99,7 +101,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     return <String>[
       f.unidades == null ? '' : cantidadTexto(f.unidades!, 2),
       cuando,
-      if (f.telefono.isNotEmpty) f.telefono,
+      if (f.telefono.isNotEmpty) celularBonito(f.telefono),
     ].join(' · ');
   }
 

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'datos.dart';
+import 'paises.dart';
 import 'xlsx/escribir_xlsx.dart';
 import 'xlsx/leer_xlsx.dart';
 
@@ -25,16 +26,11 @@ String _plano(String s) {
   return b.toString().trim();
 }
 
-/// Deja solo los dígitos. Con 11 que empiezan en 1 quita el 1. Es válido si son 10 y empiezan en
-/// 809, 829 u 849. Devuelve «809-555-0141», o nulo si no es válido.
-String? normalizarTelefono(String texto) {
-  String d = texto.replaceAll(RegExp(r'[^0-9]'), '');
-  if (d.length == 11 && d.startsWith('1')) d = d.substring(1);
-  if (d.length != 10) return null;
-  final String area = d.substring(0, 3);
-  if (area != '809' && area != '829' && area != '849') return null;
-  return '$area-${d.substring(3, 6)}-${d.substring(6)}';
-}
+/// El celular en formato internacional («+18095550141»), o nulo si no se entiende. Con «+» o «00»
+/// el país se reconoce solo; sin ellos, [porDefecto] o, si no hay, los dominicanos de 10 dígitos
+/// de antes (809, 829, 849). Véase `leerCelular`.
+String? normalizarTelefono(String texto, {Pais? porDefecto}) =>
+    leerCelular(texto, porDefecto: porDefecto);
 
 int _anio(String s) {
   final int n = int.parse(s);
@@ -452,7 +448,8 @@ int? valorDeFilas(List<FilaImportada> filas, {bool totalEsCobro = false, int fec
 String? problemaDeFila(FilaImportada f, int valor,
     {required bool hayFechas, int? multiploTotal = 1}) {
   if (f.nombre.trim().isEmpty) return 'Falta el nombre';
-  if (f.telefono.trim().isNotEmpty && f.telefonoOk == null) return 'Revisa este teléfono';
+  final String? celularMalo = problemaDeCelular(f.telefono);
+  if (celularMalo != null) return celularMalo;
   final int? n = f.unidades;
   // Medio o enteros: ½, 1, 2, 3… (1.5 y 2.5 no se aceptan, ni 0.25).
   if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
@@ -468,7 +465,7 @@ String? problemaDeFila(FilaImportada f, int valor,
 /// nombre): cada persona cobra en una sola fecha. No se juntan: se marcan para que se corrijan.
 Set<int> filasEnDosFechas(List<FilaImportada> filas) {
   String clave(FilaImportada f) {
-    final String tel = f.telefono.replaceAll(RegExp(r'[^0-9]'), '');
+    final String tel = leerCelular(f.telefono) ?? f.telefono.replaceAll(RegExp(r'[^0-9]'), '');
     return tel.isNotEmpty ? 't$tel' : 'n${_plano(f.nombre)}';
   }
 
@@ -621,7 +618,7 @@ Miembro miembroImportado(String nombre, String? telefono) {
     nombre.trim(),
     corto,
     inicialesDe(nombre.trim()),
-    telefono: telefono ?? '',
+    telefono: leerCelular(telefono ?? '') ?? telefono ?? '',
     cuenta: CuentaCobro(
         banco: '', tipo: '', numero: '', titular: nombre.trim(), documento: ''),
   );

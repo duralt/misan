@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../ayudas.dart';
 import '../datos.dart';
+import '../paises.dart';
 import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
+import '../widgets/campo_celular.dart';
 
 /// «Dividir mi número»: abre la hoja de tres pasos, o el estado si ya hay una división en espera.
 Future<void> dividirMiNumero(BuildContext context, ContextoDivision c) async {
@@ -79,7 +81,7 @@ class _HojaDividir extends StatefulWidget {
 
 class _EstadoHojaDividir extends State<_HojaDividir> {
   final TextEditingController _nombre = TextEditingController();
-  final TextEditingController _celular = TextEditingController();
+  final ControladorCelular _celular = ControladorCelular();
   int _paso = 0;
   late int _pasa = _inicial;
 
@@ -96,18 +98,18 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
     super.dispose();
   }
 
-  String get _digitos => _celular.text.replaceAll(RegExp(r'[^0-9]'), '');
-
   bool get _paso1Listo =>
-      _nombre.text.trim().length >= 2 && _digitos.length >= 10 && _yaEsta == null;
+      _nombre.text.trim().length >= 2 && _celular.e164 != null && _yaEsta == null;
 
   /// Quien ya está en este san con ese celular, si la hay: no se invita dos veces.
   Miembro? get _yaEsta {
     final San? san = sanDeDivision(_c.sanId);
-    if (san == null || _digitos.length < 10) return null;
+    final String? mio = _celular.e164;
+    if (san == null || mio == null) return null;
     for (final Participacion p in san.participaciones) {
-      final String tel = p.miembro.telefono.replaceAll(RegExp(r'[^0-9]'), '');
-      if (tel.isNotEmpty && tel == _digitos) return p.miembro;
+      // Se compara el número internacional completo.
+      final String? tel = leerCelular(p.miembro.telefono);
+      if (tel != null && tel == mio) return p.miembro;
     }
     return null;
   }
@@ -139,7 +141,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
         id: '',
         contexto: _c,
         nombre: _nombre.text.trim(),
-        celular: _celular.text.trim(),
+        celular: _celular.e164 ?? _celular.text.trim(),
         mitadesPasa: _pasa,
       );
 
@@ -147,7 +149,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
     final DivisionDeNumero d = estado.crearDivision(
       _c,
       nombre: _nombre.text.trim(),
-      celular: _celular.text.trim(),
+      celular: _celular.e164 ?? _celular.text.trim(),
       mitadesPasa: _pasa,
     );
     if (!_c.empezo) abrirEnlace(enlaceDeWhatsApp(d));
@@ -172,11 +174,10 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
           onChanged: (String _) => setState(() {}),
         ),
         const SizedBox(height: 12),
-        TextField(
-          controller: _celular,
-          keyboardType: TextInputType.phone,
-          decoration: campo('Celular'),
-          onChanged: (String _) => setState(() {}),
+        CampoCelular(
+          controlador: _celular,
+          decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+          alCambiar: (String _) => setState(() {}),
         ),
         if (_yaEsta != null)
           Padding(
@@ -265,9 +266,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
 /// El enlace que abre WhatsApp con el mensaje de la invitación, para que lo mande la persona.
 String enlaceDeWhatsApp(DivisionDeNumero d) {
   final String texto = '${d.lineaInvitacion} Entra aquí: ${d.contexto.enlace}';
-  final String num = d.celular.replaceAll(RegExp(r'[^0-9]'), '');
-  final String para = num.length == 10 ? '1$num' : num;
-  return 'https://wa.me/$para?text=${Uri.encodeComponent(texto)}';
+  return urlWhatsApp(d.celular, texto: texto);
 }
 
 /// Estado de la división para quien la pidió, o la solicitud para quien organiza.
@@ -417,7 +416,7 @@ class _ParaOrganizar extends StatelessWidget {
           const SizedBox(height: 12),
           ..._cuentas(context, d),
           const SizedBox(height: 8),
-          Text('Celular de ${d.nombre}: ${d.celular}', style: t.textTheme.bodyLarge),
+          Text('Celular de ${d.nombre}: ${celularBonito(d.celular)}', style: t.textTheme.bodyLarge),
           if (d.contexto.empezo) ...<Widget>[
             const SizedBox(height: 8),
             Text('El san ya empezó. Las cuentas de lo ya pagado se cuadran aparte.',
