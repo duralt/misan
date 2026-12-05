@@ -446,7 +446,7 @@ void main() {
       expect(fuente.contains('@visibleForTesting\nList<San>? sanesDePrueba;'), isTrue);
       expect(fuente.contains('@visibleForTesting\nMap<String, Rol>? rolesDePrueba;'), isTrue);
       expect(fuente.contains('kDebugMode ? sanesDePrueba : null'), isTrue);
-      expect(fuente.contains('kDebugMode ? rolesDePrueba?[san.id] : null'), isTrue);
+      expect(fuente.contains('kDebugMode ? rolesDePrueba : null'), isTrue);
       // En depuración (donde corren las pruebas) sí tienen efecto.
       sanesDePrueba = <San>[familiar];
       expect(sanesTodos, <San>[familiar]);

@@ -3220,8 +3220,10 @@ List<San> get sanesTodos =>
     (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, contabilidad, barrio];
 
 /// Una sola regla para todo lo que es de quien organiza: el rol va por san.
-bool puedeOrganizar(San san) =>
-    ((kDebugMode ? rolesDePrueba?[san.id] : null) ?? san.rol) == Rol.administras;
+bool puedeOrganizar(San san) {
+  final Map<String, Rol>? deLaPrueba = kDebugMode ? rolesDePrueba : null;
+  return (deLaPrueba?[san.id] ?? san.rol) == Rol.administras;
+}
 
 /// Solo para pruebas: el rol de la persona en cada san (por id), en vez del que trae el san.
 /// Solo se lee en modo de depuración: en una app publicada no tiene ningún efecto.
