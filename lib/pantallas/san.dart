@@ -93,6 +93,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             ),
           ),
         ),
+        // El «?» de «Recordar» va junto al botón de abajo, no dentro de cada fila.
+        const BotonAyuda(Ayudas.recordar),
       ]);
     }
     final ThemeData t = Theme.of(context);
@@ -339,9 +341,6 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   // ---------- Cuotas ----------
 
-  // El «?» de «Recordar» sale una sola vez, en la primera fila que tiene el botón.
-  bool _ayudaRecordarPuesta = false;
-
   List<Widget> _filaCuota(CuotaMiembro q) {
     final Miembro m = q.miembro;
     final EstadoCuota e = q.estado;
@@ -396,8 +395,6 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         ),
       ];
     }
-    final bool conAyuda = !_ayudaRecordarPuesta;
-    _ayudaRecordarPuesta = true;
     return <Widget>[
       Fila(
         inicio: AvatarPersona(m),
@@ -415,7 +412,6 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ),
               child: const Text('Recordar'),
             ),
-            if (conAyuda) const BotonAyuda(Ayudas.recordar),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
               tooltip: 'Más acciones',
@@ -530,7 +526,6 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     ];
 
     final List<Widget> filas = <Widget>[];
-    _ayudaRecordarPuesta = false;
     for (final CuotaMiembro q in visibles) {
       filas.addAll(_filaCuota(q));
     }
@@ -540,7 +535,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       lista = _vacio(
         'Nadie debe la cuota del ${san.fechaCuota}.',
         yoRecibo && desgloseTuyo(san) != null
-            ? 'Te llegan ${rd(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${rd(san.entrega)} menos tu cuota).'
+            ? 'Te llegan ${rd(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${rd(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la ganancia de quien organiza' : ''}).'
             : '${san.turnoProximo.miembro.corto} recibe ${rd(san.entrega)} el ${san.turnoProximo.fecha}.',
       );
     } else if (visibles.isEmpty && _filtro == 1) {
@@ -605,6 +600,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ExcludeSemantics(child: Row(children: tramos)),
               const SizedBox(height: 8),
               Text(linea.toString(), style: t.textTheme.bodyMedium),
+              if (san.lineaTuGanancia != null) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(san.lineaTuGanancia!, style: t.textTheme.bodyMedium),
+              ],
               if (yoRecibo && desgloseTuyo(san) != null) ...<Widget>[
                 const SizedBox(height: 12),
                 DesgloseCobroTarjeta(desgloseTuyo(san)!),
@@ -730,10 +729,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             title: Text(san.nombre),
             leading: BotonVolver('/sanes'),
             actions: <Widget>[
-              IconButton(
-                icon: const Icon(Icons.help_outline_rounded),
-                tooltip: 'Cómo funciona este san',
-                onPressed: () => mostrarReglas(context, san),
+              BotonAyuda(
+                Ayudas.comoFunciona,
+                etiqueta: 'Cómo funciona este san',
+                alTocar: () => mostrarReglas(context, san),
               ),
               MenuSan(san: san),
             ],

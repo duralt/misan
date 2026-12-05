@@ -216,7 +216,7 @@ class _FilaFecha extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
                     pasan > 0
-                        ? 'Por ti pasan ${rd(pasan)} · confirmados ${rd(avance.confirmado)} · faltan ${rd(pasan > avance.confirmado ? pasan - avance.confirmado : 0)}'
+                        ? 'Por ti pasan ${rd(pasan)}\nConfirmados ${rd(avance.confirmado)} · faltan ${rd(pasan > avance.confirmado ? pasan - avance.confirmado : 0)}'
                         : avance.texto,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
               ),
@@ -242,7 +242,8 @@ class _FilaFecha extends StatelessWidget {
     final int partes = _fechasQueCobra(san, x.miembro);
     final DesgloseCobro? mio = yo ? desgloseDeCobro(san, x.miembro, indice) : null;
     final List<String> notas = <String>[
-      if (mio != null) 'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota)',
+      if (mio != null)
+        'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (partes > 1) 'cobra en $partes fechas',
       if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
           x.miembro != san.organizadora)
@@ -552,6 +553,12 @@ class _PestanaMiembros extends StatelessWidget {
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),
+        if (san.lineaTuGanancia != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(san.lineaTuGanancia!,
+                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+          ),
         Grupo(
           sangria: 60,
           hijos: <Widget>[

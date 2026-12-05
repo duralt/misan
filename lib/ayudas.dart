@@ -27,7 +27,7 @@ class Ayudas {
     texto:
         'Cada quien lleva los números que quiera y paga por cada uno. En una misma fecha pueden cobrar varias personas.',
     ejemplo:
-        'Por ejemplo: quien lleva 3 números de RD\$1,000 paga RD\$3,000 por fecha y cobra 3 veces lo de un número. Se puede llevar medio número, o números enteros.',
+        'Por ejemplo: quien lleva 3 números de RD\$1,000 paga RD\$3,000 por fecha y cobra 3 veces lo de un número. En los sanes que lo permiten se puede llevar medio número.',
   );
 
   static const TextoAyuda seRifa = TextoAyuda(
@@ -73,7 +73,8 @@ class Ayudas {
     titulo: 'Dividir mi número',
     texto:
         'Compartes tu número con otra persona: cada quien paga su parte y cobra su parte, en la misma fecha. Quien organiza tiene que aceptarla.',
-    ejemplo: 'Por ejemplo: de 1 número salen medio y medio.',
+    ejemplo:
+        'Por ejemplo: de 2 números, uno y uno. Si el san admite medio número, de 1 salen medio y medio.',
   );
 
   static const TextoAyuda teLlegan = TextoAyuda(
@@ -111,6 +112,11 @@ class Ayudas {
         'Lo que armaste se guarda solo. Si no lo tocas en 30 días, se borra; antes te avisamos.',
   );
 
+  static const TextoAyuda comoFunciona = TextoAyuda(
+    titulo: 'Cómo funciona este san',
+    texto: 'Las reglas de este san: quién cobra, cuándo y cómo se comprueba.',
+  );
+
   static const TextoAyuda plusPorSan = TextoAyuda(
     titulo: 'Plus por san',
     texto: 'Plus se activa en cada san por separado: RD\$199 al mes por san.',
@@ -135,5 +141,6 @@ class Ayudas {
     cobraPorQuienOrganiza,
     sanSinTerminar,
     plusPorSan,
+    comoFunciona,
   ];
 }

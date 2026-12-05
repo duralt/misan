@@ -193,6 +193,17 @@ class _HojaA4 extends StatelessWidget {
         recibido += desgloseDeCobro(san, miembro, f)?.neto ?? 0;
       }
     }
+    // Lo que de ese cobro se le descuenta para quien organiza (0 sin ganancia o si cobra ella).
+    int gananciaDeOrganiza = 0;
+    if (san.gananciaPct > 0 && miembro != san.organizadora) {
+      if (san.porNumeros) {
+        for (int f = 0; f < san.cobros.length; f++) {
+          gananciaDeOrganiza += desgloseDeCobro(san, miembro, f)?.ganancia ?? 0;
+        }
+      } else if (san.turnos.any((Turno t) => t.miembro == miembro)) {
+        gananciaDeOrganiza = san.gananciaDe(san.entrega);
+      }
+    }
     final String? lineaNumeros = san.porNumeros
         ? '${cantidadTexto(san.numerosDe(miembro), san.escala)} · '
             'pagas ${rd(cuotaM)} por fecha · cobras ${rd(san.cobroDe(miembro))}'
@@ -312,6 +323,17 @@ class _HojaA4 extends StatelessWidget {
                       Text(rd(pendiente), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
+                  if (gananciaDeOrganiza > 0) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                            child: Text('Ganancia de quien organiza',
+                                style: _e(14, color: _k.tintaSuave))),
+                        Text(rd(gananciaDeOrganiza), style: _e(15, peso: FontWeight.w600)),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

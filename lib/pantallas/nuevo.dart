@@ -32,9 +32,13 @@ const List<String> _meses = <String>[
 
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
-  const PantallaNuevoSan({super.key, this.sinTerminarId});
+  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1});
 
   final String? sinTerminarId;
+
+  /// Cuánta gente está dentro (con quien organiza). Con más de una persona, la ganancia ya no se
+  /// puede cambiar ([SanNuevo.puedeCambiarGanancia]).
+  final int dentro;
 
   @override
   State<PantallaNuevoSan> createState() => _EstadoPantallaNuevoSan();
@@ -268,13 +272,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _valorNumero, _reparteValor, _nFechas,
       medios: _medios);
 
+  /// Mismo criterio que [SanNuevo.puedeCambiarGanancia]: solo mientras no haya nadie dentro.
+  bool get _puedeCambiarGanancia => widget.dentro <= 1;
+
   /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
   int get _porFecha => _cuentas.porFecha;
 
   /// El tope que se usa: el que eligió la persona, o lo que cobra una fecha (con máximo 10).
   int get _topeUsado {
-    if (_topeTocado) return _tope;
     final int f = _porFecha;
+    // Nadie lleva más números de los que se cobran en una fecha.
+    if (_topeTocado) return f >= 1 && _tope > f ? f : _tope;
     return f < 1 ? _tope : (f > 10 ? 10 : f);
   }
 
@@ -369,6 +377,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       modalidad: _modalidad,
       pagoVia: _via,
       gananciaPct: _gananciaOn ? _gananciaPct : 0,
+      dentro: widget.dentro,
       topeNumeros: _porNumeros ? _topeUsado * (_medios ? 2 : 1) : 1,
       numerosPorFecha: _porNumeros ? _porFecha * (_medios ? 2 : 1) : 1,
       asignaNumeros: _asigna,
@@ -684,7 +693,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               fin: PasoContador(
                 valor: _topeUsado,
                 minimo: 1,
-                maximo: 10,
+                maximo: _porFecha >= 1 && _porFecha < 10 ? _porFecha : 10,
                 alCambiar: (int v) => setState(() {
                   _tope = v;
                   _topeTocado = true;
@@ -693,6 +702,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ),
           ],
         ),
+        if (_porFecha >= 1 && _topeUsado >= _porFecha)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
         const SizedBox(height: 24),
         Semantics(
           header: true,
@@ -917,10 +934,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 child: MergeSemantics(
                   child: Fila(
                     titulo: 'Quien organiza gana por organizar',
-                    subtitulo: _gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.',
-                    fin: Switch(
-                        value: _gananciaOn,
-                        onChanged: (bool v) => setState(() => _gananciaOn = v)),
+                    subtitulo: !_puedeCambiarGanancia
+                        ? 'Ya hay gente dentro: no se puede cambiar.'
+                        : (_gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.'),
+                    fin: _puedeCambiarGanancia
+                        ? Switch(
+                            value: _gananciaOn,
+                            onChanged: (bool v) => setState(() => _gananciaOn = v))
+                        : Text(_gananciaOn ? '$_gananciaPct %' : 'Sin ganancia',
+                            style: t.textTheme.bodyLarge),
                   ),
                 ),
               ),
@@ -928,7 +950,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               const SizedBox(width: 4),
             ],
           ),
-          if (_gananciaOn)
+          if (_gananciaOn && _puedeCambiarGanancia)
             Fila(
               titulo: 'Porcentaje de cada entrega',
               fin: PasoContador(

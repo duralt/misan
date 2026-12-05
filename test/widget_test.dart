@@ -328,10 +328,11 @@ void main() {
       await abrir(tester, '/san/barrio');
       await tester.scrollUntilVisible(find.text('Ya cobraron'), 150,
           scrollable: find.byType(Scrollable).first);
-      await tester.scrollUntilVisible(
-          find.textContaining('Rifa con la app · clave BARRIO-2026-11-28-6'), 150,
+      await tester.scrollUntilVisible(find.textContaining('rifa con la app'), 150,
           scrollable: find.byType(Scrollable).first);
-      expect(find.textContaining('Rifa con papelito, anotada por Yokasta R.'), findsOneWidget);
+      // La clave larga no rompe la fila: se ve al tocarla.
+      expect(find.textContaining('BARRIO-2026-11-28-6'), findsNothing);
+      expect(find.textContaining('rifa con papelito, anotada por Yokasta R.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });
@@ -2838,7 +2839,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.15.11'), findsOneWidget);
+    expect(find.text('MiSan 0.15.12'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

@@ -145,7 +145,7 @@ void main() {
       int usos = 0;
       for (final RegExpMatch m in uso.allMatches(codigo)) {
         final String arg = m.group(1)!;
-        if (arg == 'this.ayuda, {super.key}') continue;
+        if (arg == 'this.ayuda, {super.key, this.alTocar, this.etiqueta}') continue;
         usos++;
         expect(arg.startsWith('Ayudas.') || arg == 'explica' || arg == 'ayuda', isTrue,
             reason: 'BotonAyuda($arg)');

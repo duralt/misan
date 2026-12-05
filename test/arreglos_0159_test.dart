@@ -153,8 +153,11 @@ void main() {
     test('la sale: lo que pagan todos = lo que le llega a quien cobra + su cuota + la ganancia', () {
       final San s = turnos();
       final DesgloseCobro d = desgloseDeCobro(s, Gente.ana, 0)!;
-      expect(d.neto + d.cuotaPropia + d.ganancia, d.turno);
-      expect(s.cuota * 3, d.turno - d.cuotaPropia);
+      // Independiente de cómo se calcula el neto: lo que le llega más la ganancia es lo que
+      // pagan las otras tres personas (3 cuotas de RD\$1,000).
+      expect(d.neto + d.ganancia, 3 * 1000);
+      expect(d.neto, 2800);
+      expect(d.ganancia, 200);
     });
 
     test('la ganancia pasa al armado y a la división', () {

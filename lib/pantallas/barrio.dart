@@ -2,9 +2,11 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../ayudas.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
+import '../widgets/ayuda.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/fila_miembro.dart';
 import '../widgets/selector_secciones.dart';
@@ -62,10 +64,10 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
       appBar: AppBar(
         title: Text(san.nombre),
         actions: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.help_outline_rounded),
-            tooltip: 'Cómo funciona',
-            onPressed: () => mostrarReglas(context, san),
+          BotonAyuda(
+            Ayudas.comoFunciona,
+            etiqueta: 'Cómo funciona',
+            alTocar: () => mostrarReglas(context, san),
           ),
           MenuSan(san: san),
         ],
@@ -277,13 +279,14 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final Boleto b = r.salieron.first;
     final int monto = r.salieron.length * san.cobroPorNumero;
     final String como = r.conPapelito
-        ? 'Rifa con papelito, anotada por ${r.anotadaPor!.corto}'
-        : 'Rifa con la app · clave ${r.clave}';
+        ? 'rifa con papelito, anotada por ${r.anotadaPor!.corto}'
+        : 'rifa con la app';
     // Si te tocó a ti, lo que te llega es el pote menos tu propia cuota.
     final bool tuya = r.salieron.any((Boleto x) => x.miembro == Gente.yokasta);
-    final String nota =
-        tuya ? '$como · Tu turno · te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}' : como;
-    return Padding(
+    final String nota = '${fechaCorta(r.fecha)} · $como';
+    final String? tuTurno =
+        tuya ? 'Tu turno · te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}' : null;
+    final Widget fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: <Widget>[
@@ -294,7 +297,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${fechaCorta(r.fecha)} · ${r.salieron.map((Boleto x) => x.miembro.corto).join(' y ')} · ${rd(monto)}',
+                  '${r.salieron.map((Boleto x) => x.miembro.corto).join(' y ')} · ${rd(monto)}',
                   style: _cifras(
                     t.textTheme.bodyLarge!,
                     color: c.onSurfaceVariant,
@@ -305,12 +308,53 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   nota,
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
+                if (tuTurno != null)
+                  Text(
+                    tuTurno,
+                    style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+                  ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           IconoMS(IconoMiSan.verificado, tam: 20, color: c.onSurfaceVariant),
         ],
+      ),
+    );
+    // La clave larga no va en la fila: se ve al tocarla, en «Cómo se comprueba».
+    if (r.conPapelito) return fila;
+    return InkWell(onTap: () => _comoSeComprueba(context, r), child: fila);
+  }
+
+  void _comoSeComprueba(BuildContext context, Rifa r) {
+    final ThemeData t = Theme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text('Cómo se comprueba', style: t.textTheme.titleLarge)),
+            const SizedBox(height: 12),
+            Text('Clave de la rifa', style: t.textTheme.labelLarge),
+            SelectableText(r.clave, style: t.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Text(
+              'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla.',
+              style: t.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => Navigator.of(hoja).pop(),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
       ),
     );
   }

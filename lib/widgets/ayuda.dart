@@ -6,24 +6,31 @@ import 'iconos.dart';
 /// El «?» de una función: un circulito con blanco de toque de 48×48 que abre una hoja corta
 /// con qué hace, un ejemplo y un solo botón «Entendido». Todo el texto sale de `ayudas.dart`.
 class BotonAyuda extends StatelessWidget {
-  const BotonAyuda(this.ayuda, {super.key});
+  const BotonAyuda(this.ayuda, {super.key, this.alTocar, this.etiqueta});
 
   final TextoAyuda ayuda;
 
+  /// Si se da, abre esto en vez de la hoja corta (por ejemplo, las reglas completas del san).
+  final VoidCallback? alTocar;
+
+  /// El nombre para el lector de pantalla; por defecto «Qué es …».
+  final String? etiqueta;
+
   @override
   Widget build(BuildContext context) {
-    final String nombre = 'Qué es ${ayuda.titulo}';
+    final String nombre = etiqueta ?? 'Qué es ${ayuda.titulo}';
+    void abrir() => alTocar != null ? alTocar!() : mostrarAyuda(context, ayuda);
     return Semantics(
       container: true,
       button: true,
       label: nombre,
-      onTap: () => mostrarAyuda(context, ayuda),
+      onTap: abrir,
       excludeSemantics: true,
       child: IconButton(
         icon: const IconoMS(IconoMiSan.ayuda, tam: 20),
         tooltip: nombre,
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        onPressed: () => mostrarAyuda(context, ayuda),
+        onPressed: abrir,
       ),
     );
   }

@@ -142,23 +142,13 @@ RepeticionSorteo repetirOrdenDeTurnos(San san, String clave) {
 /// «Repetir el sorteo» de un san por números sin lista guardada: el reparto que da la clave con las
 /// mismas personas contra lo que cobra cada una hoy.
 RepeticionSorteo repetirReparto(San san, String clave) {
+  // El mismo algoritmo que sortea (Armado.acomodar), sobre la lista que entró (todos sin fecha),
+  // contra lo que el san tiene hoy.
+  final Armado lista = armadoInicial(san, sinFechas: true);
   final List<List<Cobro>> hoy = san.cobros;
-  final List<List<Cobro>> sale = repartirCobros(
-    gente: san.participaciones,
-    fechas: san.nFechas,
-    porFecha: san.numerosPorFecha,
-    clave: clave,
-  );
-  Map<String, int> fechas(List<List<Cobro>> r) => <String, int>{
-        for (int f = 0; f < r.length; f++)
-          for (final Cobro c in r[f]) c.miembro.nombre: f,
-      };
-  final Map<String, int> a = fechas(hoy);
-  final Map<String, int> b = fechas(sale);
-  final List<String> movidos = <String>[
-    for (final Participacion p in san.participaciones)
-      if (a[p.miembro.nombre] != b[p.miembro.nombre]) p.miembro.corto,
-  ];
-  final int total = san.participaciones.length;
-  return RepeticionSorteo(total, total - movidos.length, movidos);
+  final Map<String, int?> actual = <String, int?>{
+    for (int f = 0; f < hoy.length; f++)
+      for (final Cobro c in hoy[f]) c.miembro.nombre: f,
+  };
+  return repetirSorteo(lista, clave, actual);
 }

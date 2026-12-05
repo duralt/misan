@@ -534,8 +534,17 @@ String _decimalDeUnidades(int unidades, int escala) {
 List<List<String>> filasDeSan(San san) {
   final List<DateTime> fechas = san.fechasCobro;
   final List<List<Cobro>> cobros = san.cobros;
+  final bool conGanancia = san.gananciaPct > 0;
   return <List<String>>[
-    <String>['Nombre', 'Teléfono', 'Números', 'Paga por fecha', 'Cobra en total', 'Fecha de cobro'],
+    <String>[
+      'Nombre',
+      'Teléfono',
+      'Números',
+      'Paga por fecha',
+      'Cobra en total',
+      'Fecha de cobro',
+      if (conGanancia) 'Ganancia de quien organiza',
+    ],
     for (final Participacion p in san.participaciones)
       <String>[
         p.miembro.nombre,
@@ -547,6 +556,8 @@ List<List<String>> filasDeSan(San san) {
           for (int i = 0; i < cobros.length && i < fechas.length; i++)
             if (cobros[i].any((Cobro c) => c.miembro == p.miembro)) fechaDMA(fechas[i]),
         ].join(' y '),
+        if (conGanancia)
+          '${p.miembro == san.organizadora ? 0 : san.gananciaDe(san.cobroDeUnidades(p.numeros))}',
       ],
   ];
 }

@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
 import 'excel.dart' show miembroImportado;
-import 'sin_terminar.dart' show sinTerminar;
+import 'sin_terminar.dart' show armadoAJson, armadoDeJson, sinTerminar;
 
 enum Rol { administras, participas }
 
@@ -272,6 +272,13 @@ class SanNuevo {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
       throw ArgumentError('Con medio número, lo que paga cada número tiene que ser par.');
+    }
+    if (modalidad == ModalidadSan.porNumeros && topeNumeros > numerosPorFecha && numerosPorFecha >= 1) {
+      throw ArgumentError(
+          'Una persona no puede llevar más números de los que se cobran en una fecha (${cantidadSola(numerosPorFecha, escala)}).');
+    }
+    if (medios && orden == OrdenSan.rifaCadaEntrega) {
+      throw ArgumentError('En un san que se rifa no se admite medio número.');
     }
     if (gananciaPct < 0 || gananciaPct > 10) {
       throw ArgumentError('La ganancia va de 1 % a 10 % de cada entrega.');
@@ -545,10 +552,12 @@ final SanNuevo sanAlmacen = SanNuevo(
 );
 
 /// El san de un enlace de invitación con elección abierta, por su código (con o sin guion).
-SanNuevo? sanDeInvitacion(String codigo) =>
-    codigo.replaceAll('-', '').toUpperCase() == sanAlmacen.codigo.replaceAll('-', '')
-        ? sanAlmacen
-        : null;
+SanNuevo? sanDeInvitacion(String codigo) {
+  final String c = codigo.replaceAll('-', '').toUpperCase();
+  if (c == sanAlmacen.codigo.replaceAll('-', '')) return sanAlmacen;
+  if (c == sanCooperativa.codigo.replaceAll('-', '')) return sanCooperativa;
+  return null;
+}
 
 /// La invitación al «San de la cooperativa»: Yokasta R. le apartó 5 números a quien la recibe.
 final SanNuevo sanCooperativa = SanNuevo(
@@ -756,6 +765,14 @@ class San {
         _numerosPorFecha = numerosPorFecha,
         _participaciones = participaciones;
 
+  /// Dos sanes son el mismo si tienen el mismo id: tras una división aceptada el san cambia de
+  /// cifras pero sigue siendo ese san.
+  @override
+  bool operator ==(Object other) => other is San && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+
   final String id;
   final String nombre;
   final Rol rol;
@@ -928,6 +945,40 @@ class San {
   List<DateTime> get fechasCobro => fechasFijas != null
       ? (nFechas == 0 ? <DateTime>[] : fechasFijas!)
       : (nFechas == 0 ? <DateTime>[] : fechasDePago(calendario!, primerPago!, nFechas));
+
+  /// Lo que gana quien organiza en todo el san y lo que ya lleva (las entregas que ya pasaron).
+  /// Nulo si el san no tiene ganancia o no tiene entregas fijas (el que se rifa).
+  ({int total, int llevas})? get gananciaDeQuienOrganiza {
+    if (gananciaPct == 0 || seRifa) return null;
+    int total = 0;
+    int llevas = 0;
+    if (porNumeros) {
+      final List<List<Cobro>> f = cobros;
+      for (int i = 0; i < f.length; i++) {
+        for (final Cobro c in f[i]) {
+          if (c.miembro == organizadora) continue;
+          final int g = gananciaDe(cobroDeUnidades(c.numeros));
+          total += g;
+          if (i < proximaFecha) llevas += g;
+        }
+      }
+    } else {
+      for (final Turno t in turnos) {
+        if (t.miembro == organizadora) continue;
+        final int g = gananciaDe(entrega);
+        total += g;
+        if (t.numero < proximo) llevas += g;
+      }
+    }
+    return (total: total, llevas: llevas);
+  }
+
+  /// «Tu ganancia: RD$9,000 en todo el san · llevas RD$4,000»; nulo si no hay.
+  String? get lineaTuGanancia {
+    final ({int total, int llevas})? g = gananciaDeQuienOrganiza;
+    if (g == null || organizadora != Gente.yokasta || !puedeOrganizar(this)) return null;
+    return 'Tu ganancia: ${rd(g.total)} en todo el san · llevas ${rd(g.llevas)}';
+  }
 
   /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
   int get proximaFecha {
@@ -1349,8 +1400,26 @@ List<List<Cobro>> _cobrosDe(San san) {
 /// 1. Se ordenan por nombre y se barajan (Fisher–Yates con xorshift32 de la clave).
 /// 2. Se ordenan de forma estable por números, de mayor a menor.
 /// 3. Cada persona entra completa en la primera fecha con espacio.
-/// 4. Quien no cabe completo se divide entre las fechas con espacio, la de más espacio primero.
+/// 4. Quien no cabe completo no se parte: se queda fuera (véase [quienNoCabe]).
 /// 5. Se baraja el orden de las fechas con la misma semilla.
+/// Quienes [repartirCobros] deja fuera porque no caben completos en ninguna fecha.
+List<Miembro> quienNoCabe({
+  required List<Participacion> gente,
+  required int fechas,
+  required int porFecha,
+  required String clave,
+}) {
+  final Set<Miembro> dentro = <Miembro>{
+    for (final List<Cobro> f
+        in repartirCobros(gente: gente, fechas: fechas, porFecha: porFecha, clave: clave))
+      for (final Cobro c in f) c.miembro,
+  };
+  return <Miembro>[
+    for (final Participacion p in gente)
+      if (p.numeros > 0 && !dentro.contains(p.miembro)) p.miembro,
+  ];
+}
+
 List<List<Cobro>> repartirCobros({
   required List<Participacion> gente,
   required int fechas,
@@ -1389,19 +1458,8 @@ List<List<Cobro>> repartirCobros({
       libre[destino] -= p.numeros;
       continue;
     }
-    // No cabe completo en ninguna: cobra en partes.
-    int falta = p.numeros;
-    while (falta > 0) {
-      int mejor = -1;
-      for (int b = 0; b < fechas; b++) {
-        if (libre[b] > 0 && (mejor < 0 || libre[b] > libre[mejor])) mejor = b;
-      }
-      if (mejor < 0) break;
-      final int parte = falta < libre[mejor] ? falta : libre[mejor];
-      bins[mejor].add(Cobro(p.miembro, parte));
-      libre[mejor] -= parte;
-      falta -= parte;
-    }
+    // No cabe completo en ninguna fecha: no se reparte ni se parte (cada persona cobra en una
+    // sola fecha). Quien se queda fuera sale en [quienNoCabe].
   }
   for (int i = bins.length - 1; i > 0; i--) {
     final int j = r.siguiente() % (i + 1);
@@ -1913,7 +1971,27 @@ const List<Participacion> _gentContabilidad = <Participacion>[
 
 /// San de muestra «por números»: Yokasta lo organiza y lleva 4 números. Quién cobra en cada
 /// fecha sale de [repartirCobros] con la clave CONTA-2026; no se escribe a mano.
-final San contabilidad = San(
+/// El San de Contabilidad se sortea con el MISMO algoritmo con que se comprueba: su reparto es lo
+/// que da [Armado.acomodar] sobre la lista que entró y su clave. Si con la clave de la demostración
+/// alguien se queda sin fecha, se toma la primera clave que deja a todos con fecha.
+San _sortear(San base) {
+  final Armado lista = armadoInicial(base, sinFechas: true);
+  for (int i = 0; i < 200; i++) {
+    final String clave = i == 0 ? base.clave! : 'CONT-${2026 + i}';
+    final Armado re = lista.acomodar(semilla: clave).armado;
+    if (re.personasSinFecha == 0) {
+      return sanArmado(base, re, fechaCuota: base.fechaCuota, clave: clave);
+    }
+  }
+  return base;
+}
+
+final San _contabilidadBase = _sortear(_contabilidadSinSortear);
+
+/// La lista del sorteo del San de Contabilidad, tal como entró (la guarda su sorteo).
+final Armado _listaDeContabilidad = armadoInicial(_contabilidadSinSortear, sinFechas: true);
+
+final San _contabilidadSinSortear = San(
   id: 'contabilidad',
   nombre: 'San de Contabilidad',
   rol: Rol.administras,
@@ -2207,7 +2285,12 @@ class ContextoDivision {
     required this.enlace,
     this.de = Gente.yokasta,
     this.gananciaPct = 0,
+    this.medios = true,
   });
+
+  /// Si el san admite medio número. Si no, de un número no se divide y de dos o más solo
+  /// pasan números enteros.
+  final bool medios;
 
   /// Porcentaje de cada entrega que gana quien organiza (a quien organiza no se le descuenta).
   final int gananciaPct;
@@ -2235,7 +2318,16 @@ class ContextoDivision {
 
   /// Un número se divide en ½ y ½; dos o más, en números enteros (nadie queda con 1½); de ½ no
   /// se divide. Y la mitad de la cuota tiene que ser en pesos enteros.
-  bool get puedeDividir => mitades >= 2 && mitades.isEven && cuotaNumero.isEven;
+  bool get puedeDividir =>
+      mitades >= 2 && mitades.isEven && cuotaNumero.isEven && (medios || mitades >= 4);
+
+  /// Si [pasa] mitades es una parte posible: nadie queda con 0, con menos de ½ ni con 1½, y sin
+  /// medio número en el san solo pasan (y quedan) números enteros.
+  bool parteValida(int pasa) {
+    final int queda = mitades - pasa;
+    bool buena(int m) => m >= (medios ? 1 : 2) && cantidadValida(m, 2) && (medios || m.isEven);
+    return buena(pasa) && buena(queda);
+  }
 
   /// «Dividir mi número», o «Dividir mis números» si lleva más de uno.
   String get etiqueta => mitades > 2 ? 'Dividir mis números' : 'Dividir mi número';
@@ -2370,7 +2462,8 @@ class DivisionDeNumero {
 /// El contexto de dividir lo de [san] (por números o que se rifa) para [de], o nulo si no es
 /// de esos sanes o [de] no lleva números. En un san «igual» no hay división.
 ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
-  if (!san.porNumeros && !san.seRifa) return null;
+  // En el san que se rifa no se divide ni se lleva medio número.
+  if (!san.porNumeros) return null;
   // En un san que organizas no divides tu número: ahí repartes en Armar.
   if (de == Gente.yokasta && puedeOrganizar(san)) return null;
   // [san] ya trae las divisiones aceptadas (véase [sanConDivisiones]): no se restan otra vez.
@@ -2400,15 +2493,23 @@ ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
     enlace: 'misan.do/u/${(san.clave ?? san.id).replaceAll('-', '')}',
     de: de,
     gananciaPct: san.gananciaPct,
+    medios: san.escala == 2,
   );
 }
 
-/// El contexto de dividir lo que pidió quien recibió la invitación a [san] (todavía en formación).
-ContextoDivision contextoDeInvitacion(SanNuevo san, PedidoPropio pedido) {
+/// El contexto de dividir lo que pidió [de] (tú, si no se dice) al recibir la invitación a
+/// [san], todavía en formación. Nulo si el san no es por números. Lleva el `sanId` para que
+/// quien organiza lo vea y lo pueda aceptar.
+ContextoDivision? contextoDeInvitacion(SanNuevo san, PedidoPropio pedido,
+    {Miembro de = Gente.yokasta}) {
+  if (!san.porNumeros) return null;
   final int? f = pedido.puesto?.fecha ?? pedido.fecha;
   final List<DateTime> fechas = san.fechas;
   return ContextoDivision(
     clave: san.codigo,
+    sanId: san.codigo,
+    de: de,
+    medios: san.medios,
     sanNombre: san.nombre,
     mitades: pedido.unidades * 2 ~/ san.escala - estado.mitadesCedidas(san.codigo),
     cuotaNumero: san.cuota,
@@ -3475,7 +3576,9 @@ final List<Participacion> _gentCooperativa = <Participacion>[
 
 /// El armado con el que abre /armar para [san]: el demo con la cooperativa; con un san traído de
 /// Excel o armado antes, lo que ya tiene puesto; con uno nuevo, vacío.
-Armado armadoInicial(San san) {
+///
+/// Con [sinFechas] es la lista que entra al sorteo: todos con sus números y sin fecha.
+Armado armadoInicial(San san, {bool sinFechas = false}) {
   if (san.id == 'cooperativa') return armadoCooperativa();
   final int cupo = san.numeros;
   final int porFecha = san.numerosPorFecha <= 0 ? 1 : san.numerosPorFecha;
@@ -3490,14 +3593,14 @@ Armado armadoInicial(San san) {
   }
   final List<PersonaArmada> personas = <PersonaArmada>[];
   final List<Puesto> puestos = <Puesto>[];
-  final List<List<Cobro>>? cobros = san.cobrosFijos;
+  final List<List<Cobro>>? cobros = sinFechas ? null : san.cobrosFijos;
   int n = 0;
   final Map<String, int> pidenPorId = <String, int>{};
   for (int pi = 0; pi < san.participaciones.length; pi++) {
     final Participacion p = san.participaciones[pi];
     if (p.numeros <= 0) continue;
     final String id = 'p${++n}';
-    final int? pide = san.pedidos[pi];
+    final int? pide = sinFechas ? null : san.pedidos[pi];
     if (pide != null) pidenPorId[id] = pide;
     personas.add(PersonaArmada(id, p.miembro, excepcion: p.numeros > san.topeNumeros));
     int puestoEn = 0;
@@ -3515,7 +3618,7 @@ Armado armadoInicial(San san) {
     if (p.numeros > puestoEn) puestos.add(Puesto(id, p.numeros - puestoEn));
   }
   // Quien pidió «el primero» o «el último» va a esa fecha si le caben sus números.
-  if (san.pedidos.isNotEmpty && fechas.isNotEmpty) {
+  if (!sinFechas && san.pedidos.isNotEmpty && fechas.isNotEmpty) {
     final List<int> libres = <int>[for (int f = 0; f < fechas.length; f++) porFecha];
     for (final Puesto s in puestos) {
       if (s.fecha != null && s.fecha! < libres.length) libres[s.fecha!] -= s.numeros;
@@ -3570,7 +3673,7 @@ List<String> avisosDePedidos(San san) {
 
 /// El san ya armado: la gente con sus números y las fechas y los cobros que armó la organizadora
 /// (sin azar). Quien no tiene números no entra.
-San sanArmado(San base, Armado a) {
+San sanArmado(San base, Armado a, {String? fechaCuota, String? clave}) {
   final List<Participacion> gente = <Participacion>[
     for (final PersonaArmada p in a.personas)
       if (a.numerosDe(p.id) > 0)
@@ -3592,7 +3695,7 @@ San sanArmado(San base, Armado a) {
     ganancia: base.ganancia,
     gananciaPct: base.gananciaPct,
     entrega: base.entrega,
-    fechaCuota: diaMes(a.fechas.first),
+    fechaCuota: fechaCuota ?? diaMes(a.fechas.first),
     proximo: base.proximo,
     tuNumero: base.tuNumero,
     administradora: base.administradora,
@@ -3602,7 +3705,7 @@ San sanArmado(San base, Armado a) {
     orden: base.orden,
     ordenFecha: base.ordenFecha,
     ordenPor: base.ordenPor,
-    clave: base.clave,
+    clave: clave ?? base.clave,
     modalidad: base.modalidad,
     pagoVia: base.pagoVia,
     asignaNumeros: base.asignaNumeros,
@@ -3730,7 +3833,7 @@ SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
 
 /// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir
 /// el dinero. Las tres entregas que ya hubo salen de [rifarEntrega] (ver `EstadoApp.rifasDe`).
-final San barrio = San(
+final San _barrioBase = San(
   id: 'barrio',
   nombre: 'San del barrio',
   rol: Rol.administras,
@@ -3771,9 +3874,14 @@ final San barrio = San(
 @visibleForTesting
 List<San>? sanesDePrueba;
 
+/// El San de Contabilidad y el del barrio, ya con las divisiones aceptadas. Es la única puerta:
+/// ninguna pantalla lee la constante cruda de la demostración.
+San get contabilidad => sanPorId('contabilidad');
+San get barrio => sanPorId('barrio');
+
 /// Los sanes de la persona, en el orden de Sanes, con las divisiones de número ya aceptadas.
 List<San> get sanesTodos => <San>[
-      for (final San s in (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, contabilidad, barrio])
+      for (final San s in (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, _contabilidadBase, _barrioBase])
         sanConDivisiones(s),
     ];
 
@@ -3784,7 +3892,10 @@ San? sanDeDivision(String? id) {
   for (final San s in sanesTodos) {
     if (s.id == id) return s;
   }
-  return id == cooperativa.id ? sanConDivisiones(cooperativa) : null;
+  if (id == cooperativa.id) return sanConDivisiones(cooperativa);
+  // Una invitación todavía en formación: el san es de quien la hizo.
+  final SanNuevo? n = sanDeInvitacion(id);
+  return n == null ? null : sanEnFormacion(n);
 }
 
 /// [base] con las divisiones de número que ya aceptaron la otra persona y quien organiza:
@@ -3800,6 +3911,7 @@ San sanConDivisiones(San base) {
   List<List<Cobro>>? cobros = base.porNumeros ? base.cobros : null;
   for (final DivisionDeNumero d in hechas) {
     final int unidades = d.mitadesPasa * base.escala ~/ 2;
+    if (unidades <= 0) continue; // nunca un miembro con 0 números
     final Miembro nuevo = estado.miembroDeDivision(d);
     final int i = gente.indexWhere((Participacion p) => p.miembro == d.contexto.de);
     if (i < 0 || gente[i].numeros < unidades) continue;
@@ -3923,7 +4035,7 @@ String vistaPreviaRecordatorio(String id) {
 
 San sanPorId(String id) => sanConDivisiones(id == 'familiar'
     ? familiar
-    : (id == 'contabilidad' ? contabilidad : (id == 'barrio' ? barrio : oficina)));
+    : (id == 'contabilidad' ? _contabilidadBase : (id == 'barrio' ? _barrioBase : oficina)));
 
 const String _letrasClave = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -4361,6 +4473,7 @@ class EstadoApp extends ChangeNotifier {
   void usarAlmacen(AlmacenLocal almacen) {
     _almacen = almacen;
     _leerRevisiones();
+    _leerSorteos();
     notifyListeners();
   }
 
@@ -4373,6 +4486,7 @@ class EstadoApp extends ChangeNotifier {
     _revNoLlego.clear();
     _revOtro.clear();
     _revCuando.clear();
+    _sorteos.clear();
     // Los que ya pagaron la entrega del san que se rifa también son «lo confirmado».
     _pagaronRifa.clear();
   }
@@ -5088,10 +5202,53 @@ class EstadoApp extends ChangeNotifier {
   final Map<String, SorteoGuardado> _sorteos = <String, SorteoGuardado>{};
 
   /// El último sorteo que se hizo en /armar para el san [id] (para repetirlo y comprobarlo).
-  SorteoGuardado? sorteoDe(String id) => _sorteos[id];
+  SorteoGuardado? sorteoDe(String id) =>
+      _sorteos[id] ??
+      (id == 'contabilidad'
+          ? SorteoGuardado(_contabilidadBase.clave!, _listaDeContabilidad)
+          : null);
 
   void guardarSorteo(String id, Armado antes, String clave) {
     _sorteos[id] = SorteoGuardado(clave, antes);
+    _guardarSorteos();
+  }
+
+  static const String claveSorteos = 'misan.sorteos.v1';
+
+  /// Lo que se sorteó (clave y lista que entró) sobrevive a recargar la página.
+  void _guardarSorteos() {
+    _almacen.guardar(
+      claveSorteos,
+      jsonEncode(<String, Object?>{
+        'v': 1,
+        'sorteos': <String, Object?>{
+          for (final MapEntry<String, SorteoGuardado> e in _sorteos.entries)
+            e.key: <String, Object?>{'clave': e.value.clave, 'antes': armadoAJson(e.value.antes)},
+        },
+      }),
+    );
+  }
+
+  void _leerSorteos() {
+    final String? texto = _almacen.leer(claveSorteos);
+    if (texto == null) return;
+    try {
+      final Object? crudo = jsonDecode(texto);
+      if (crudo is! Map || crudo['v'] != 1 || crudo['sorteos'] is! Map) return;
+      final Map<String, SorteoGuardado> leidos = <String, SorteoGuardado>{};
+      (crudo['sorteos'] as Map<Object?, Object?>).forEach((Object? k, Object? v) {
+        if (k is String && v is Map) {
+          final Map<String, Object?> m = Map<String, Object?>.from(v);
+          leidos[k] = SorteoGuardado(m['clave']! as String,
+              armadoDeJson(Map<String, Object?>.from(m['antes']! as Map<Object?, Object?>)));
+        }
+      });
+      _sorteos
+        ..clear()
+        ..addAll(leidos);
+    } catch (_) {
+      // Guardado dañado: se ignora.
+    }
   }
 
   // ---------- 0.13: lo que pide quien recibe el enlace ----------
@@ -5276,6 +5433,10 @@ class EstadoApp extends ChangeNotifier {
     required String celular,
     required int mitadesPasa,
   }) {
+    // Validación de verdad: nadie queda con 0, con menos de ½ ni con 1½.
+    if (!contexto.parteValida(mitadesPasa)) {
+      throw ArgumentError('Esa división dejaría a alguien con una cantidad que no se puede.');
+    }
     _seqDivision++;
     final DivisionDeNumero d = DivisionDeNumero(
       id: 'division-$_seqDivision',
