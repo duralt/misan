@@ -21,6 +21,16 @@ void main() {
     estado.reiniciarCanalesRecordatorio();
   });
 
+  /// Como `testWidgets`, pero con la semántica encendida desde el principio (para los nombres
+  /// que oye el lector de pantalla).
+  void prueba(String nombre, Future<void> Function(WidgetTester) cuerpo) {
+    testWidgets(nombre, (WidgetTester tester) async {
+      final SemanticsHandle semantica = tester.ensureSemantics();
+      await cuerpo(tester);
+      semantica.dispose();
+    });
+  }
+
   Future<void> abrir(WidgetTester tester, String ruta) async {
     tester.view.physicalSize = const Size(390, 3000);
     tester.view.devicePixelRatio = 1;
@@ -38,8 +48,6 @@ void main() {
   /// El «?» de [ayuda] está en pantalla una vez, mide 48 como mínimo, abre su hoja con el título
   /// y el texto, y la hoja se cierra con «Entendido».
   Future<void> comprobar(WidgetTester tester, TextoAyuda ayuda) async {
-    final SemanticsHandle semantica = tester.ensureSemantics();
-    await tester.pump();
     final Finder boton = find.byTooltip('Qué es ${ayuda.titulo}');
     expect(boton, findsOneWidget, reason: ayuda.titulo);
     expect(find.bySemanticsLabel('Qué es ${ayuda.titulo}'), findsWidgets, reason: ayuda.titulo);
@@ -59,7 +67,6 @@ void main() {
     await tester.tap(enHoja('Entendido'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing, reason: ayuda.titulo);
-    semantica.dispose();
   }
 
   group('la pieza', () {
@@ -70,7 +77,7 @@ void main() {
           home: Scaffold(body: Center(child: BotonAyuda(a))),
         );
 
-    testWidgets('abre la hoja con título, texto y ejemplo, y se cierra con «Entendido»',
+    prueba('abre la hoja con título, texto y ejemplo, y se cierra con «Entendido»',
         (WidgetTester tester) async {
       await tester.pumpWidget(app(Ayudas.porNumeros));
       await comprobar(tester, Ayudas.porNumeros);
@@ -78,7 +85,7 @@ void main() {
       await comprobar(tester, Ayudas.seRifa);
     });
 
-    testWidgets('la hoja tiene un solo botón y ningún enlace', (WidgetTester tester) async {
+    prueba('la hoja tiene un solo botón y ningún enlace', (WidgetTester tester) async {
       await tester.pumpWidget(app(Ayudas.ganancia));
       await tester.tap(find.byType(BotonAyuda));
       await tester.pumpAndSettle();
@@ -89,7 +96,7 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('con letra al 200 % la hoja se lee entera (se desliza si no cabe)',
+    prueba('con letra al 200 % la hoja se lee entera (se desliza si no cabe)',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(320, 480);
       tester.view.devicePixelRatio = 1;
@@ -160,7 +167,7 @@ void main() {
   });
 
   group('en su pantalla', () {
-    testWidgets('Nuevo san: «Igual para todos», «Por números» y la ganancia',
+    prueba('Nuevo san: «Igual para todos», «Por números» y la ganancia',
         (WidgetTester tester) async {
       await abrir(tester, '/nuevo');
       await comprobar(tester, Ayudas.igualParaTodos);
@@ -178,26 +185,26 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('Plus: «Por san»', (WidgetTester tester) async {
+    prueba('Plus: «Por san»', (WidgetTester tester) async {
       await abrir(tester, '/plus');
       await comprobar(tester, Ayudas.plusPorSan);
       await cerrar(tester);
     });
 
-    testWidgets('Cuotas: «Recordar» sale una sola vez', (WidgetTester tester) async {
+    prueba('Cuotas: «Recordar» sale una sola vez', (WidgetTester tester) async {
       await abrir(tester, '/cuotas');
       expect(find.text('Recordar'), findsWidgets);
       await comprobar(tester, Ayudas.recordar);
       await cerrar(tester);
     });
 
-    testWidgets('San por números: «Dividir mi número»', (WidgetTester tester) async {
+    prueba('San por números: «Dividir mi número»', (WidgetTester tester) async {
       await abrir(tester, '/san/contabilidad/miembros');
       await comprobar(tester, Ayudas.dividirNumero);
       await cerrar(tester);
     });
 
-    testWidgets('Desglose: «Te llegan», y la tarjeta se sigue leyendo de una vez',
+    prueba('Desglose: «Te llegan», y la tarjeta se sigue leyendo de una vez',
         (WidgetTester tester) async {
       final DesgloseCobro d = desgloseDeCobro(oficina, Gente.yokasta, 5)!;
       await tester.pumpWidget(MaterialApp(

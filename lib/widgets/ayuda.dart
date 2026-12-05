@@ -14,6 +14,7 @@ class BotonAyuda extends StatelessWidget {
   Widget build(BuildContext context) {
     final String nombre = 'Qué es ${ayuda.titulo}';
     return Semantics(
+      container: true,
       button: true,
       label: nombre,
       onTap: () => mostrarAyuda(context, ayuda),
