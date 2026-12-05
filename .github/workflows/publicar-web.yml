@@ -27,16 +27,21 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      # El análisis y las pruebas informan, pero no bloquean la publicación.
+      # Si falla una prueba o el análisis da un error, no se publica.
       # Los errores salen como anotaciones (::error::) para leerlos desde la API pública.
       - name: Analizar
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
           cat analyze.txt
           grep -E "^ *(error|warning) " analyze.txt | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
+          if grep -qE "^ *error " analyze.txt; then echo "::error::El análisis encontró errores"; exit 1; fi
       - name: Probar
         run: |
-          flutter test --no-color --reporter expanded 2>&1 | tee test.log || true
+          set +e
+          flutter test --no-color --reporter expanded > test.log 2>&1
+          code=$?
+          set -e
+          cat test.log
           echo "::notice::RESULTADO PRUEBAS VM: $(tail -n 1 test.log)"
           # GitHub solo deja 10 anotaciones por paso: se juntan en pocas líneas.
           echo "::warning::FALLAN: $(grep -E '\[E\]' test.log | sed -E 's/^[0-9:]+ \+[0-9]+( -[0-9]+)?: //' | sort -u | head -30 | tr '\n' '|')"
@@ -44,7 +49,8 @@ jobs:
           echo "::warning::TESTFALLA: $(grep -E '^[0-9:]+ \+[0-9]+ -[0-9]+: .*\[E\]' test.log | head -5 | tr '\n' '|')"
           echo "::warning::MENSAJE: $(grep -E -A6 'EXCEPTION CAUGHT|Expected:|The following' test.log | grep -vE '^--$' | head -24 | cut -c1-200 | tr '\n' '|')"
           echo "::warning::OTROS: $(grep -E 'Expected:|Actual:|Bad state|No element|type .* is not|NoSuchMethod|Null check' test.log | sort -u | head -15 | tr '\n' '|')"
-        continue-on-error: true
+          if [ "$code" != "0" ]; then echo "::error::Fallaron pruebas: no se publica"; fi
+          exit $code
       - name: Probar el sorteo en Chrome
         run: |
           # Si Chrome y la VM dan distinto, este paso falla y no se publica.
