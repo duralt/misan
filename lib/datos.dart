@@ -257,7 +257,7 @@ class SanNuevo {
     this.diasAntesRifa = 2,
     this.medios = false,
     this.eleccion,
-  });
+  }) : assert(!medios || cuota % 2 == 0, 'Con medio número, lo que paga cada número tiene que ser par.');
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
@@ -312,8 +312,15 @@ class SanNuevo {
   int get escala => medios ? 2 : 1;
 
   /// Lo que pagan [u] unidades por fecha y lo que cobran (exacto: la cuota es par con medios).
-  int cuotaDeU(int u) => u * cuota ~/ escala;
-  int cobroDeU(int u) => u * cobroPorNumero ~/ escala;
+  int cuotaDeU(int u) {
+    assert((u * cuota) % escala == 0, 'Con medio número, la cuota tiene que ser par.');
+    return u * cuota ~/ escala;
+  }
+
+  int cobroDeU(int u) {
+    assert((u * cobroPorNumero) % escala == 0, 'Con medio número, el cobro tiene que ser par.');
+    return u * cobroPorNumero ~/ escala;
+  }
 
   /// Lo que cobra cada número: valor × fechas (en «igual», es la entrega).
   int get cobroPorNumero => cuota * participantes;
@@ -1646,12 +1653,13 @@ class Puesto {
   /// («Eligió este turno»). No es lo mismo que [pedido].
   final bool eligio;
 
-  Puesto copiar({int? numeros, int? fecha, bool sinFecha = false, bool? pedido}) => Puesto(
-      personaId,
-      numeros ?? this.numeros,
-      sinFecha ? null : (fecha ?? this.fecha),
-      sinFecha ? false : (pedido ?? this.pedido),
-      sinFecha ? false : eligio);
+  /// «Eligió este turno» y «Turno pedido» nunca van juntas: si quien organiza mueve a mano a
+  /// alguien que había elegido, queda «Turno pedido».
+  Puesto copiar({int? numeros, int? fecha, bool sinFecha = false, bool? pedido}) {
+    final bool nuevoPedido = sinFecha ? false : (pedido ?? this.pedido);
+    return Puesto(personaId, numeros ?? this.numeros, sinFecha ? null : (fecha ?? this.fecha),
+        nuevoPedido, sinFecha || nuevoPedido ? false : eligio);
+  }
 }
 
 /// Lo que alguien pidió por el enlace y quien organiza todavía no aceptó. Mientras tanto aparta
@@ -1672,8 +1680,10 @@ class PedidoEleccion {
 /// Lo que se puede elegir por el enlace de un san ajeno: hasta cuándo y, de las fechas abiertas
 /// (posición en [SanNuevo.fechas]), cuántas unidades caben todavía en cada una.
 class EleccionAbierta {
-  const EleccionAbierta({required this.hasta, required this.caben});
+  const EleccionAbierta({required this.hasta, required this.caben, this.apartados = 0});
 
+  /// Lo apartado por pedidos por aceptar (en las unidades del san): no cuenta como lo que queda.
+  final int apartados;
   final DateTime hasta;
   final Map<int, int> caben;
 }
@@ -1836,10 +1846,22 @@ class Armado {
 
   /// Acepta el pedido [id]: pasa a ser una persona más. Con fecha elegida queda en esa fecha con
   /// «Eligió este turno»; sin fecha entra en «Sin turno todavía».
-  Armado aceptarPedido(String id) {
+  /// Si el pedido sigue siendo posible: sin fecha siempre; con fecha, mientras esa fecha siga
+  /// abierta y tenga sitio. Si no, hay que aceptarlo sin fecha o decirle que no.
+  bool pedidoVigente(PedidoEleccion p) {
+    final int? f = p.fecha;
+    if (f == null) return true;
+    return abiertas.contains(f) && f >= 0 && f < fechas.length && porFecha - ocupadosEn(f) - apartadoEn(f) >= 0;
+  }
+
+  /// Con [sinFecha] se acepta sin la fecha que pidió (entra en «Sin turno todavía»).
+  Armado aceptarPedido(String id, {bool sinFecha = false}) {
     final int i = porAceptar.indexWhere((PedidoEleccion p) => p.id == id);
     if (i < 0) return this;
-    final PedidoEleccion p = porAceptar[i];
+    final PedidoEleccion pedido = porAceptar[i];
+    // Vuelve a comprobar: si su fecha ya no se puede, no acepta (salvo sin fecha).
+    if (!sinFecha && !pedidoVigente(pedido)) return this;
+    final PedidoEleccion p = sinFecha ? PedidoEleccion(pedido.id, pedido.miembro, pedido.cantidad) : pedido;
     final String nuevo = _idNuevo();
     return _con(
       personas: <PersonaArmada>[...personas, PersonaArmada(nuevo, p.miembro)],
@@ -2131,12 +2153,21 @@ class Armado {
   ResultadoAcomodo acomodar({String semilla = 'AAAA-AAAA', int topePasos = 200000}) {
     final int n = fechas.length;
     final List<Puesto> actual = List<Puesto>.of(puestos);
+    final int reales = actual.length;
     final List<int> sueltos = <int>[
       for (int k = 0; k < actual.length; k++)
         if (actual[k].fecha == null) k,
     ];
     if (sueltos.isEmpty || n == 0) {
       return ResultadoAcomodo(this, 0, const <PersonaArmada>[], semilla: semilla);
+    }
+    // Los pedidos «que se lo rifen» por aceptar entran a la búsqueda como fantasmas: hay que
+    // encontrarles sitio junto con los demás, pero no se colocan. Un puesto apartado nunca se le
+    // da a otra persona.
+    for (final PedidoEleccion p in porAceptar) {
+      if (p.fecha != null) continue;
+      sueltos.add(actual.length);
+      actual.add(Puesto('~${p.id}', p.cantidad));
     }
     sueltos.sort((int a, int b) {
       final int c = actual[a].personaId.compareTo(actual[b].personaId);
@@ -2186,7 +2217,7 @@ class Armado {
         restante[i] = restante[i + 1] + actual[items[i]].numeros;
         minimo[i] = actual[items[i]].numeros < minimo[i + 1] ? actual[items[i]].numeros : minimo[i + 1];
       }
-      int espacio = libres.fold(0, (int a, int x) => a + x) - apartadoSinFecha;
+      int espacio = libres.fold(0, (int a, int x) => a + x);
       final List<int> elegida = List<int>.filled(items.length, -1);
       bool ir(int i) {
         if (i == items.length) return true;
@@ -2220,12 +2251,15 @@ class Armado {
     Map<int, int>? solucion = buscar(orden);
     if (solucion == null && !pasos.agotado) {
       // Se deja fuera a los menos posibles: primero a quienes llevan más números.
-      final List<int> exclusion = List<int>.of(orden)
-        ..sort((int a, int b) {
+      // Los fantasmas (pedidos apartados) nunca se dejan fuera.
+      final List<int> exclusion = <int>[
+        for (final int k in orden)
+          if (k < reales) k,
+      ]..sort((int a, int b) {
           final int c = actual[b].numeros.compareTo(actual[a].numeros);
           return c != 0 ? c : rango[a]!.compareTo(rango[b]!);
         });
-      for (int m = 1; m <= orden.length && !pasos.agotado; m++) {
+      for (int m = 1; m <= exclusion.length && !pasos.agotado; m++) {
         final Set<int> fuera = exclusion.take(m).toSet();
         solucion = buscar(<int>[
           for (final int k in orden)
@@ -2261,7 +2295,14 @@ class Armado {
       }
     }
     // Quien quedó fuera entra si todavía le cabe entero (o, sin búsqueda, por primer ajuste).
-    for (final int k in orden) {
+    // Primero se reserva sitio a los fantasmas, para que nadie ocupe el hueco de un pedido.
+    final List<int> ordenFinal = <int>[
+      for (final int k in orden)
+        if (k >= reales) k,
+      for (final int k in orden)
+        if (k < reales) k,
+    ];
+    for (final int k in ordenFinal) {
       if (puesta.containsKey(k)) continue;
       for (final int f in preferencia[k]!) {
         if (quedan[f] >= actual[k].numeros) {
@@ -2272,16 +2313,25 @@ class Armado {
       }
     }
     for (final MapEntry<int, int> e in puesta.entries) {
-      actual[e.key] = actual[e.key].copiar(fecha: e.value);
+      if (e.key < reales) actual[e.key] = actual[e.key].copiar(fecha: e.value);
     }
     final List<PersonaArmada> sinLugar = <PersonaArmada>[];
     final List<PropuestaPartir> propuestas = <PropuestaPartir>[];
-    for (final int k in orden) {
+    for (final int k in ordenFinal) {
       if (puesta.containsKey(k)) continue;
-      final PersonaArmada p = persona(actual[k].personaId);
-      if (!sinLugar.contains(p)) sinLugar.add(p);
       final List<(int, int)>? partes = _partirEn(
           actual[k].numeros, <int>[for (int i = 0; i < n; i++) i], quedan);
+      if (k >= reales) {
+        // Un fantasma sin lugar entero reserva lo que pueda repartido; nunca sale en el resultado.
+        if (partes != null) {
+          for (final (int, int) x in partes) {
+            quedan[x.$1] -= x.$2;
+          }
+        }
+        continue;
+      }
+      final PersonaArmada p = persona(actual[k].personaId);
+      if (!sinLugar.contains(p)) sinLugar.add(p);
       if (partes != null) {
         for (final (int, int) x in partes) {
           quedan[x.$1] -= x.$2;
@@ -2289,7 +2339,8 @@ class Armado {
         propuestas.add(PropuestaPartir(p.id, partes));
       }
     }
-    return ResultadoAcomodo(_con(puestos: actual), puesta.length, sinLugar,
+    return ResultadoAcomodo(_con(puestos: actual.take(reales).toList()),
+        puesta.keys.where((int k) => k < reales).length, sinLugar,
         propuestas: propuestas, semilla: semilla, agotado: pasos.agotado);
   }
 
@@ -3497,7 +3548,7 @@ class EstadoApp extends ChangeNotifier {
   /// Los códigos de los sanes donde esta persona pidió su puesto y todavía no la aceptan.
   List<String> get pedidosPendientes => <String>[
         for (final MapEntry<String, PedidoPropio> e in _pedidosPropios.entries)
-          if (!e.value.aceptado) e.key,
+          if (!e.value.aceptado && !_eleccionesCerradas.contains(e.key)) e.key,
       ];
 
   void ponerPedidoPropio(String codigo, PedidoPropio pedido) {

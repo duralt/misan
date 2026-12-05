@@ -113,7 +113,8 @@ void main() {
     await abrir(tester, conMedios(caben: const <int, int>{}));
     expect(find.text('Me da igual: que me lo rifen'), findsOneWidget);
     expect(find.text('En este san las fechas se reparten por sorteo.'), findsOneWidget);
-    expect(find.byType(OpcionSeleccion), findsOneWidget);
+    // La del sorteo y las dos de «¿Cómo quieres cobrar?».
+    expect(find.byType(OpcionSeleccion), findsNWidgets(3));
   });
 
   testWidgets('pedir el puesto, cambiar, retirar con Deshacer', (WidgetTester tester) async {
@@ -206,5 +207,51 @@ void main() {
     await tester.tap(find.text('Pedir mi puesto'));
     await tester.pump();
     expect(find.text('medio número · ${larga(s, 0)}'), findsOneWidget);
+  });
+
+  testWidgets('sigue el «¿Cómo quieres cobrar?» de la invitación del almacén', (WidgetTester tester) async {
+    await abrir(tester, sanAlmacen);
+    expect(find.text('¿Cómo quieres cobrar?'), findsOneWidget);
+    expect(find.text('Directo a mi cuenta'), findsOneWidget);
+    expect(find.text('A través de Altagracia R.'), findsOneWidget);
+    await tester.tap(find.text('A través de Altagracia R.'));
+    await tester.pump();
+    expect(find.text('Pedir mi puesto'), findsOneWidget);
+  });
+
+  testWidgets('cerró la elección sin aceptarlo: «Tu pedido no llegó a aceptarse»',
+      (WidgetTester tester) async {
+    await abrir(tester, sanAlmacen);
+    await tester.tap(find.text('Pedir mi puesto'));
+    await tester.pump();
+    expect(find.textContaining('Falta que Altagracia R. te acepte'), findsOneWidget);
+    await tester.tap(find.text('Demo: llega la fecha límite'));
+    await tester.pump();
+    expect(find.text('La elección cerró el ${fechaCorta(DateTime(2026, 12, 11))}.'), findsOneWidget);
+    expect(find.text('Tu pedido no llegó a aceptarse. Habla con Altagracia R.'), findsOneWidget);
+    expect(find.textContaining('Falta que'), findsNothing);
+    expect(find.text('Retirar mi pedido'), findsNothing);
+    expect(estado.pedidosPendientes, isEmpty);
+  });
+
+  testWidgets('«Quedan N de M números» descuenta lo apartado', (WidgetTester tester) async {
+    await abrir(
+        tester,
+        SanNuevo(
+          nombre: 'San de medios',
+          cuota: 1000,
+          participantes: 10,
+          calendario: calendarioDeFrecuencia('mensual'),
+          primerPago: DateTime(2027, 1, 12),
+          organiza: Gente.yokasta,
+          modalidad: ModalidadSan.porNumeros,
+          topeNumeros: 10,
+          numerosPorFecha: 20,
+          numerosOcupados: 150,
+          medios: true,
+          eleccion: EleccionAbierta(
+              hasta: DateTime(2026, 12, 11), caben: const <int, int>{2: 6}, apartados: 10),
+        ));
+    expect(find.text('Quedan 20 de 100 números'), findsOneWidget);
   });
 }

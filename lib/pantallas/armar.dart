@@ -143,6 +143,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     if (st == null || _terminado) return;
     st.armado = _a;
     st.clave = _clave;
+    st.enlace = _enlace;
     sinTerminar.guardar(st);
   }
 
@@ -259,6 +260,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _abrirEleccion() {
+    _claveEnlace();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -267,6 +269,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       builder: (BuildContext hoja) => _HojaEleccion(
         armado: () => _a,
         san: widget.san,
+        clave: _claveEnlace,
         alAbrir: (Set<int> fechas, DateTime hasta) => _poner(_a.abrirEleccion(fechas, hasta)),
         alCerrar: () {
           Navigator.of(hoja).pop();
@@ -318,7 +321,29 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     _poner(nuevo);
   }
 
-  void _aceptar(PedidoEleccion p) => _poner(_a.aceptarPedido(p.id));
+  /// La clave del enlace de este san: la suya si la tiene; si no, se genera una y se guarda con el
+  /// san sin terminar (nunca la de demostración de otro san).
+  late String? _enlace = widget.san.clave ?? sinTerminar.de(widget.san.id)?.enlace;
+
+  String _claveEnlace() {
+    if (_enlace == null) {
+      _enlace = generarClave();
+      _guardarSinTerminar();
+    }
+    return _enlace!;
+  }
+
+  void _aceptar(PedidoEleccion p) {
+    final Armado nuevo = _a.aceptarPedido(p.id);
+    if (identical(nuevo, _a) && _a.porAceptar.any((PedidoEleccion q) => q.id == p.id)) {
+      avisar(context,
+          'A ${p.nombre} ya no le cabe en la fecha que pidió. Dile que elija otra o acéptala sin fecha.');
+      return;
+    }
+    _poner(nuevo);
+  }
+
+  void _aceptarSinFecha(PedidoEleccion p) => _poner(_a.aceptarPedido(p.id, sinFecha: true));
 
   void _rechazar(PedidoEleccion p) {
     final Armado antes = _a;
@@ -534,7 +559,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           inicio: AvatarPersona(p.miembro),
           titulo: p.nombre,
           subtitulo: '${_numerosTexto(p.cantidad, a.escala)} · '
-              '${p.fecha == null ? 'que se lo rifen' : 'pidió el ${fechaCorta(a.fechas[p.fecha!])}'}',
+              '${p.fecha == null ? 'que se lo rifen' : 'pidió el ${fechaCorta(a.fechas[p.fecha!])}${a.pedidoVigente(p) ? '' : ' (ya no se puede elegir)'}'}',
           pie: Row(
             children: <Widget>[
               if (p.telefono.isNotEmpty)
@@ -546,7 +571,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                 )
               else
                 const Spacer(),
-              FilledButton.tonal(onPressed: () => _aceptar(p), child: const Text('Aceptar')),
+              if (a.pedidoVigente(p))
+                FilledButton.tonal(onPressed: () => _aceptar(p), child: const Text('Aceptar'))
+              else
+                FilledButton.tonal(
+                    onPressed: () => _aceptarSinFecha(p), child: const Text('Aceptar sin fecha')),
               const SizedBox(width: 8),
               TextButton(onPressed: () => _rechazar(p), child: const Text('No')),
             ],
@@ -725,7 +754,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
-                  if (_a.eleccionAbierta && _a.abiertas.contains(i))
+                  if (_a.eleccionAbierta && _a.abiertas.contains(i) && _a.faltanEn(i) > 0)
                     Text(
                       'Se puede elegir',
                       style: t.textTheme.labelMedium!
@@ -1885,8 +1914,11 @@ class _HojaEleccion extends StatefulWidget {
     required this.san,
     required this.alAbrir,
     required this.alCerrar,
+    required this.clave,
   });
 
+  /// La clave del enlace de este san.
+  final String Function() clave;
   final ValueGetter<Armado> armado;
   final San san;
   final void Function(Set<int> fechas, DateTime hasta) alAbrir;
@@ -1919,13 +1951,14 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
   String? get _error {
     final DateTime h = DateTime(_hasta.year, _hasta.month, _hasta.day);
     final DateTime p = DateTime(_primera.year, _primera.month, _primera.day);
-    if (h.isBefore(_hoy) || !h.isBefore(p)) {
+    if (h.isBefore(_hoy)) return 'Tiene que ser de hoy en adelante.';
+    if (!h.isBefore(p)) {
       return 'Tiene que ser antes del primer pago (${fechaCorta(_primera)}).';
     }
     return null;
   }
 
-  String get _enlace => 'misan.do/u/${(widget.san.clave ?? 'K7M2-QX9P').replaceAll('-', '')}';
+  String get _enlace => 'misan.do/u/${widget.clave().replaceAll('-', '')}';
 
   String get _mensaje =>
       'Entra a ${widget.san.nombre} en MiSan y pide tus números: $_enlace. '

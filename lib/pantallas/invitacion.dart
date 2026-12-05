@@ -328,6 +328,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
   late int _numeros;
   int? _fecha;
   bool _editando = false;
+  PagoVia _cobraVia = PagoVia.directo;
 
   SanNuevo get _san => widget.san;
   EleccionAbierta get _eleccion => _san.eleccion!;
@@ -345,9 +346,12 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
 
   /// Lo más que puede pedir: el máximo por persona o lo que queda, lo que sea menos.
   int get _maximo {
-    final int m = _san.topeNumeros < _san.quedan ? _san.topeNumeros : _san.quedan;
+    final int m = _san.topeNumeros < _quedan ? _san.topeNumeros : _quedan;
     return m < 1 ? 1 : m;
   }
+
+  /// Lo que queda, sin lo apartado por pedidos que quien organiza todavía no aceptó.
+  int get _quedan => _san.quedan - _eleccion.apartados;
 
   int get _n => _numeros.clamp(1, _maximo);
 
@@ -438,7 +442,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
                   '${f.length} fechas: del ${fechaCorta(f.first)} al ${fechaCorta(f.last)}'),
           Fila(
               titulo:
-                  'Quedan ${cantidadSola(san.quedan, san.escala)} de ${cantidadSola(san.cupo, san.escala)} números'),
+                  'Quedan ${cantidadSola(_quedan < 0 ? 0 : _quedan, san.escala)} de ${cantidadSola(san.cupo, san.escala)} números'),
           Fila(titulo: 'Puedes pedir hasta el ${fechaCorta(_eleccion.hasta)}'),
         ],
       ),
@@ -521,6 +525,32 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+        child: Semantics(
+          header: true,
+          child: Text('¿Cómo quieres cobrar?', style: t.textTheme.titleMedium),
+        ),
+      ),
+      Grupo(
+        sangria: 72,
+        hijos: <Widget>[
+          OpcionSeleccion(
+            icono: IconoMiSan.cuenta,
+            titulo: 'Directo a mi cuenta',
+            detalle: 'Cada persona te transfiere su parte.',
+            elegida: _cobraVia == PagoVia.directo,
+            alTocar: () => setState(() => _cobraVia = PagoVia.directo),
+          ),
+          OpcionSeleccion(
+            icono: IconoMiSan.persona,
+            titulo: 'A través de ${san.organiza.corto}',
+            detalle: 'Recibe el dinero y te lo pasa.',
+            elegida: _cobraVia == PagoVia.organizadora,
+            alTocar: () => setState(() => _cobraVia = PagoVia.organizadora),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: FilledButton(onPressed: _pedir, child: const Text('Pedir mi puesto')),
       ),
     ];
@@ -594,6 +624,14 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
           style: t.textTheme.bodyLarge,
         ),
       ),
+      if (p != null && !p.aceptado)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            'Tu pedido no llegó a aceptarse. Habla con ${_san.organiza.corto}.',
+            style: t.textTheme.bodyLarge,
+          ),
+        ),
       if (porSorteo)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -626,9 +664,11 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         if (cerrada) ..._cierre(t, p),
         if (p != null && p.aceptado)
           ..._dentro(t, p)
+        else if (cerrada)
+          ...<Widget>[]
         else if (p != null && !_editando)
           ..._pendiente(t, p)
-        else if (!cerrada)
+        else
           ..._formulario(t),
         if (!cerrada && p != null && !p.aceptado)
           Padding(

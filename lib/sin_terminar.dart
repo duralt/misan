@@ -214,6 +214,7 @@ class SinTerminar {
     this.valor,
     this.armado,
     this.clave,
+    this.enlace,
     Set<int>? avisados,
   })  : campos = campos ?? <String, Object?>{},
         avisados = avisados ?? <int>{};
@@ -242,6 +243,9 @@ class SinTerminar {
   /// El estado completo de /armar y la clave del sorteo, si ya llegó ahí.
   Armado? armado;
   String? clave;
+
+  /// La clave del enlace «Que la gente elija» de este san (se genera al abrir la elección).
+  String? enlace;
 
   /// Los avisos de caducidad ya dados (23, 29, 30) desde la última vez que se tocó.
   Set<int> avisados;
@@ -302,6 +306,7 @@ class SinTerminar {
         if (valor != null) 'valor': valor,
         if (armado != null) 'armado': armadoAJson(armado!),
         if (clave != null) 'clave': clave,
+        if (enlace != null) 'enlace': enlace,
         'avisados': avisados.toList(),
       };
 
@@ -326,6 +331,7 @@ class SinTerminar {
             ? null
             : armadoDeJson(Map<String, Object?>.from(j['armado']! as Map<Object?, Object?>)),
         clave: j['clave'] as String?,
+        enlace: j['enlace'] as String?,
         avisados: <int>{for (final Object? x in j['avisados']! as List<Object?>) x! as int},
       );
 }

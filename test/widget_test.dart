@@ -1866,6 +1866,22 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('/armar: una fecha límite pasada dice «Tiene que ser de hoy en adelante.»',
+      (WidgetTester tester) async {
+    pantalla(tester, grande);
+    await abrir(tester, '/armar');
+    await tester.tap(find.text('Que la gente elija'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('jue 10 dic 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.tap(find.text('ACEPTAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiene que ser de hoy en adelante.'), findsOneWidget);
+    expect(find.textContaining('Tiene que ser antes del primer pago'), findsNothing);
+    await cerrar(tester);
+  });
+
   testWidgets('/armar: «Demo: llega un pedido» → «Por aceptar», «Aceptar», «No» con «Deshacer» y las marcas',
       (WidgetTester tester) async {
     pantalla(tester, grande);

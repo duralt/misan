@@ -283,4 +283,149 @@ void main() {
       expect(armadoInicial(san).personas.every((PersonaArmada p) => !p.excepcion), isTrue);
     });
   });
+
+  group('arreglos de la revisión (0.14.0)', () {
+    Armado crudo(List<(String, int, int?)> filas, List<PedidoEleccion> pedidos,
+        {int n = 2, int porFecha = 6, int escala = 1, Set<int> abiertas = const <int>{0, 1}}) {
+      return Armado(
+        fechas: <DateTime>[for (int i = 0; i < n; i++) DateTime(2027, 1, 1).add(Duration(days: 14 * i))],
+        personas: <PersonaArmada>[
+          for (int i = 0; i < filas.length; i++)
+            PersonaArmada('p${i + 1}', miembroImportado(filas[i].$1, '809-555-0${100 + i}')),
+        ],
+        puestos: <Puesto>[
+          for (int i = 0; i < filas.length; i++) Puesto('p${i + 1}', filas[i].$2, filas[i].$3),
+        ],
+        cupo: 100,
+        porFecha: porFecha,
+        tope: 10,
+        cuota: 1000,
+        escala: escala,
+        abiertas: abiertas,
+        eligenHasta: DateTime(2026, 12, 10),
+        porAceptar: pedidos,
+      );
+    }
+
+    test('acomodar no mete a nadie en el hueco de un pedido «que se lo rifen»', () {
+      // La fecha 2 tiene 5 libres; el pedido sin fecha aparta 3 y Beto, sin turno, lleva 3.
+      final Armado a = crudo(
+        <(String, int, int?)>[('Ana', 6, 0), ('Dora', 1, 1), ('Beto', 3, null)],
+        <PedidoEleccion>[PedidoEleccion('e1', quien('Carla'), 3)],
+      );
+      expect(a.faltanEn(1), 5);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'ABCD-EFGH');
+      final Puesto beto = r.armado.puestos.firstWhere((Puesto p) => p.personaId == 'p3');
+      expect(beto.fecha, isNull, reason: 'el hueco es del pedido');
+      expect(r.sinLugar.map((PersonaArmada p) => p.nombre), contains('Beto'));
+      // Nunca queda sin sitio el pedido ni se llena de más una fecha.
+      for (int f = 0; f < 2; f++) {
+        expect(r.armado.faltanEn(f), greaterThanOrEqualTo(0));
+      }
+      expect(r.armado.porAceptar, hasLength(1));
+      expect(r.propuestas.every((PropuestaPartir p) => p.personaId != 'p3' || p.partes.every((x) => x.$2 <= 2)), isTrue);
+    });
+
+    test('con sitio para todos, se coloca a quien no tiene turno y al pedido le sigue cabiendo', () {
+      final Armado a = crudo(
+        <(String, int, int?)>[('Beto', 3, null)],
+        <PedidoEleccion>[PedidoEleccion('e1', quien('Carla'), 3)],
+      );
+      final ResultadoAcomodo r = a.acomodar(semilla: 'ABCD-EFGH');
+      final Puesto beto = r.armado.puestos.firstWhere((Puesto p) => p.personaId == 'p1');
+      expect(beto.fecha, isNotNull);
+      expect(<int>[for (int f = 0; f < 2; f++) r.armado.faltanEn(f)].any((int x) => x >= 3), isTrue);
+      expect(r.armado.porAceptar, hasLength(1));
+    });
+
+    test('un pedido con fecha que se cierra sigue apartando y no se acepta con esa fecha', () {
+      final Armado a = crudo(<(String, int, int?)>[], <PedidoEleccion>[
+        PedidoEleccion('e1', quien('Carla'), 2, 0),
+      ]);
+      expect(a.pedidoVigente(a.porAceptar.first), isTrue);
+      final Armado b = a.abrirEleccion(<int>{1}, DateTime(2026, 12, 10));
+      expect(b.pedidoVigente(b.porAceptar.first), isFalse);
+      expect(b.apartadoEn(0), 2);
+      expect(identical(b.aceptarPedido('e1'), b), isTrue);
+      final Armado c = b.aceptarPedido('e1', sinFecha: true);
+      expect(c.porAceptar, isEmpty);
+      expect(c.puestos.single.fecha, isNull);
+      expect(c.puestos.single.eligio, isFalse);
+    });
+
+    test('«Eligió este turno» y «Turno pedido» nunca van juntas', () {
+      const Puesto eligio = Puesto('p1', 2, 0, false, true);
+      final Puesto movido = eligio.copiar(pedido: true);
+      expect(movido.pedido, isTrue);
+      expect(movido.eligio, isFalse);
+      final Armado a = crudo(<(String, int, int?)>[('Ana', 2, 0), ('Beto', 1, 1)], <PedidoEleccion>[]);
+      final Armado b = Armado(
+        fechas: a.fechas,
+        personas: a.personas,
+        puestos: <Puesto>[eligio, a.puestos[1]],
+        cupo: a.cupo,
+        porFecha: a.porFecha,
+        tope: a.tope,
+        cuota: a.cuota,
+      );
+      final Armado c = b.cambiarPuesto(0, numeros: 2, fecha: 1);
+      expect(c.puestos.any((Puesto p) => p.pedido && p.eligio), isFalse);
+      expect(c.puestos[0].pedido, isTrue);
+    });
+
+    test('con medio número una cuota impar no se acepta', () {
+      expect(
+          () => SanNuevo(
+                nombre: 'Impar',
+                cuota: 1001,
+                participantes: 10,
+                calendario: calendarioDeFrecuencia('mensual'),
+                primerPago: DateTime(2027, 1, 12),
+                organiza: Gente.yokasta,
+                medios: true,
+              ),
+          throwsA(isA<AssertionError>()));
+      final SanNuevo par = SanNuevo(
+        nombre: 'Par',
+        cuota: 1000,
+        participantes: 10,
+        calendario: calendarioDeFrecuencia('mensual'),
+        primerPago: DateTime(2027, 1, 12),
+        organiza: Gente.yokasta,
+        medios: true,
+      );
+      expect(par.cuotaDeU(1), 500);
+      expect(par.cobroDeU(1), 5000);
+    });
+
+    test('cerrar la elección con medio número reparte a quien no eligió, sin partir mitades', () {
+      final Armado a = crudo(
+        <(String, int, int?)>[('Ana', 6, 0)],
+        <PedidoEleccion>[PedidoEleccion('e1', quien('Carla'), 1)],
+        porFecha: 10,
+        escala: 2,
+      );
+      final Armado b = a.aceptarPedido('e1');
+      final CierreEleccion c = b.cerrarEleccion(semilla: 'ABCD-EFGH');
+      expect(c.cerro, isTrue);
+      expect(c.armado.eleccionAbierta, isFalse);
+      expect(c.armado.personasSinFecha, 0);
+      expect(c.sorteadas, 1);
+      final Puesto carla = c.armado.puestos.firstWhere((Puesto p) => p.personaId != 'p1');
+      expect(carla.numeros, 1);
+      expect(carla.fecha, isNotNull);
+      for (int f = 0; f < 2; f++) {
+        expect(c.armado.faltanEn(f), greaterThanOrEqualTo(0));
+      }
+    });
+
+    test('el enlace propio de un san sin terminar se guarda y se lee', () {
+      final SinTerminar s = SinTerminar(
+          id: 'x', origen: OrigenSinTerminar.demo, nombre: 'San', tocado: DateTime(2026, 12, 1))
+        ..enlace = 'ABCD-EFGH';
+      final SinTerminar t = SinTerminar.deJson(s.aJson());
+      expect(t.enlace, 'ABCD-EFGH');
+      expect(SinTerminar.deJson((s..enlace = null).aJson()).enlace, isNull);
+    });
+  });
 }
