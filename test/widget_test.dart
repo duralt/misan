@@ -1148,10 +1148,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Confirmar mi número'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe el código que te llegó al 829-•••-0177'), findsOneWidget);
+    expect(find.text('Escribe el código que te llegó al +1 (829) •••-0177'), findsOneWidget);
     await escribirCodigo(tester);
     expect(find.text('Tu número nuevo quedó confirmado.'), findsOneWidget);
-    expect(find.text('829-•••-0177 · confirmado'), findsOneWidget);
+    expect(find.text('+1 (829) •••-0177 · confirmado'), findsOneWidget);
     estado.ponerTelefono('8095550142');
     await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);

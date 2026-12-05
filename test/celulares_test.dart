@@ -235,6 +235,12 @@ void main() {
       await tester.pump();
     }
 
+    Finder conEtiqueta(String e) =>
+        find.byWidgetPredicate((Widget w) => w is Semantics && w.properties.label == e);
+
+    String textoDelCampo(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
     bool encendido(WidgetTester tester) => tester
         .widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirmar mi número'))
         .onPressed != null;
@@ -242,7 +248,7 @@ void main() {
     testWidgets('el botón del país dice su nombre para el lector de pantalla',
         (WidgetTester tester) async {
       await abrir(tester);
-      expect(find.bySemanticsLabel('País: República Dominicana, más 1. Cambiar.'), findsOneWidget);
+      expect(conEtiqueta('País: República Dominicana, más 1. Cambiar.'), findsOneWidget);
       expect(find.text('+1'), findsOneWidget);
       await cerrar(tester);
     });
@@ -259,10 +265,10 @@ void main() {
       await tester.tap(find.text('España'));
       await tester.pumpAndSettle();
       expect(find.text('+34'), findsOneWidget);
-      expect(find.bySemanticsLabel('País: España, más 34. Cambiar.'), findsOneWidget);
+      expect(conEtiqueta('País: España, más 34. Cambiar.'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '612345678');
       await tester.pump();
-      expect(find.text('612 34 56 78'), findsOneWidget);
+      expect(textoDelCampo(tester), '612 34 56 78');
       expect(encendido(tester), isTrue);
       await cerrar(tester);
     });
@@ -272,7 +278,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '+34 612 34 56 78');
       await tester.pump();
       expect(find.text('+34'), findsOneWidget);
-      expect(find.text('612 34 56 78'), findsOneWidget);
+      expect(textoDelCampo(tester), '612 34 56 78');
       expect(encendido(tester), isTrue);
       await cerrar(tester);
     });

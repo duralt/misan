@@ -79,7 +79,7 @@ void main() {
     testWidgets('si sale sin el código, queda el número de antes', (WidgetTester tester) async {
       final String antes = estado.telefono;
       await cambiarHastaElCodigo(tester, '8295550177');
-      expect(estado.registro.telefonoEnEspera, '8295550177');
+      expect(estado.registro.telefonoEnEspera, '+18295550177');
       expect(estado.telefono, antes);
       nav(tester).pop();
       await tester.pumpAndSettle();
@@ -97,9 +97,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Verificar código'));
       await tester.pumpAndSettle();
-      expect(estado.telefono, '8295550177');
+      expect(estado.telefono, '+18295550177');
       expect(estado.registro.telefonoEnEspera, isNull);
-      expect(estado.telefonoEnmascarado, '829-•••-0177');
+      expect(estado.telefonoEnmascarado, '+1 (829) •••-0177');
       await tester.pump(const Duration(seconds: 9));
       await cerrar(tester);
     });
