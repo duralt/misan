@@ -27,6 +27,9 @@ String _letras(int c) {
 Uint8List escribirXlsx(List<List<String>> filas, {String hoja = 'San'}) =>
     escribirXlsxHojas(<String, List<List<String>>>{hoja: filas});
 
+/// Una celda que va como número (no como texto): así se puede sumar en la hoja de cálculo.
+String celdaNumerica(int n) => '\u0001$n';
+
 String _hojaXml(List<List<String>> filas) {
   final int ancho = filas.fold(0, (int a, List<String> f) => f.length > a ? f.length : a);
   final StringBuffer datos = StringBuffer();
@@ -35,6 +38,10 @@ String _hojaXml(List<List<String>> filas) {
     for (int c = 0; c < filas[i].length; c++) {
       final String v = filas[i][c];
       if (v.isEmpty) continue;
+      if (v.startsWith('\u0001')) {
+        datos.write('<c r="${_letras(c)}${i + 1}"><v>${v.substring(1)}</v></c>');
+        continue;
+      }
       final String espacio = v != v.trim() || v.contains('\n') ? ' xml:space="preserve"' : '';
       datos.write('<c r="${_letras(c)}${i + 1}" t="inlineStr"><is><t$espacio>${_x(v)}</t></is></c>');
     }

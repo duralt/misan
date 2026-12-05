@@ -257,20 +257,49 @@ void main() {
       expect(libro, contains('name="Cuadre"'));
       expect(libro, contains('name="Movimientos"'));
       final List<List<String>> hoja = leerXlsx(bytes);
-      expect(hoja.first, <String>['Persona', 'Números', 'Pagado', 'Cobrado', 'Saldo']);
+      expect(hoja.first, <String>['Persona', 'Números', 'Pagado', 'Cobrado', 'Debe', 'Se le debe']);
       final List<String> filaAna = hoja.firstWhere((List<String> f) => f.first == Gente.ana.nombre);
       expect(filaAna[2], '2000');
       expect(filaAna[3], '4000');
       expect(filaAna[4], '0');
-      expect(hoja.last, <String>['Total', '', '8000', '8000', '0']);
+      expect(filaAna[5], '0');
+      expect(hoja.last, <String>['Total', '', '8000', '8000', '0', '0']);
     });
 
     test('la hoja de movimientos dice fecha, quién, qué, monto y comprobante', () {
       final List<List<String>> f = filasDeMovimientos(cuadreDe(chico(), hoy: febrero));
-      expect(f.first, <String>['Fecha', 'Quién', 'Qué', 'Monto', 'Comprobante']);
+      expect(f.first, <String>['Fecha', 'Entrega', 'Quién', 'Qué', 'Monto', 'Estado', 'Comprobante']);
       expect(f.length, greaterThan(1));
-      expect(f.skip(1).every((List<String> x) => x.length == 5), isTrue);
-      expect(f.any((List<String> x) => x[4] == 'sí' && x[3] == '1000'), isTrue);
+      expect(f.skip(1).every((List<String> x) => x.length == 7), isTrue);
+      expect(f.any((List<String> x) => x[6] == 'sí' && x[4] == '1000'), isTrue);
+    });
+  });
+
+  group('el archivo del cuadre (0.16.3)', () {
+    test('los montos van como números y lo confirmado suma lo mismo que la pantalla', () {
+      final Cuadre c = cuadreDe(oficina);
+      final Uint8List bytes = cuadreXlsx(c);
+      final String hojaCuadre = String.fromCharCodes(leerZip(bytes)['xl/worksheets/sheet1.xml']!);
+      // Celdas numéricas: sin t="inlineStr" y con <v>.
+      expect(hojaCuadre, contains('<v>'));
+      final List<List<String>> cu = leerXlsx(bytes);
+      final List<String> total = cu.firstWhere((List<String> f) => f.first == 'Total');
+      expect(int.parse(total[2]), c.filas.fold(0, (int a, FilaCuadre f) => a + f.pagado));
+      // Debe y Se le debe suman lo mismo (la suma de los saldos es cero).
+      expect(total[4], total[5]);
+      final List<List<String>> mov = filasDeMovimientos(c);
+      int suma = 0;
+      for (final List<String> x in mov.skip(1)) {
+        final String monto = x[4].substring(1);
+        final int entrega = int.parse(x[1].substring(1));
+        const Set<String> dinero = <String>{'Cuota', 'Pago entre personas', 'Cuota cubierta', 'Ganancia'};
+        if (x[5] == 'confirmado' && dinero.contains(x[3]) && entrega <= c.hastaEntrega + 1) {
+          suma += int.parse(monto);
+        }
+      }
+      expect(suma, int.parse(total[2]));
+      // Darío no pagó el 30 nov: sale como atrasado.
+      expect(mov.any((List<String> x) => x[5] == 'atrasado' && x[2].startsWith(Gente.dario.nombre)), isTrue);
     });
   });
 

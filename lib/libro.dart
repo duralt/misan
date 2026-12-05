@@ -604,45 +604,65 @@ String _queFue(Movimiento x) {
     TipoMovimiento.pagoEntrePersonas => 'Pago entre personas',
     TipoMovimiento.cuotaCubierta => 'Cuota cubierta',
   };
-  final String e = switch (x.estado) {
-    EstadoMovimiento.confirmado => 'confirmado',
-    EstadoMovimiento.enviado => 'enviado',
-    EstadoMovimiento.noLlego => 'no llegó',
-  };
-  return '$tipo · $e';
+  return tipo;
 }
 
-/// La hoja «Cuadre»: persona, números, pagado, cobrado y saldo (con el signo de la fórmula).
-List<List<String>> filasDelCuadre(Cuadre c) => <List<String>>[
-      <String>['Persona', 'Números', 'Pagado', 'Cobrado', 'Saldo'],
-      for (final FilaCuadre f in c.filas)
-        <String>[
-          f.miembro.nombre,
-          f.numeros,
-          '${f.pagado}',
-          '${f.cobrado}',
-          '${f.saldo}',
-        ],
+/// La hoja «Cuadre»: persona, números, pagado, cobrado y lo que debe o se le debe. Los montos van
+/// como números (la fila final suma lo que se puede sumar).
+List<List<String>> filasDelCuadre(Cuadre c) {
+  int suma(int Function(FilaCuadre) f) => c.filas.fold(0, (int a, FilaCuadre x) => a + f(x));
+  return <List<String>>[
+    <String>['Persona', 'Números', 'Pagado', 'Cobrado', 'Debe', 'Se le debe'],
+    for (final FilaCuadre f in c.filas)
       <String>[
-        'Total',
-        '',
-        '${c.filas.fold(0, (int a, FilaCuadre f) => a + f.pagado)}',
-        '${c.filas.fold(0, (int a, FilaCuadre f) => a + f.cobrado)}',
-        '${c.filas.fold(0, (int a, FilaCuadre f) => a + f.saldo)}',
+        f.miembro.nombre,
+        f.numeros,
+        celdaNumerica(f.pagado),
+        celdaNumerica(f.cobrado),
+        celdaNumerica(f.saldo > 0 ? f.saldo : 0),
+        celdaNumerica(f.saldo < 0 ? -f.saldo : 0),
       ],
-    ];
+    <String>[
+      'Total',
+      '',
+      celdaNumerica(suma((FilaCuadre f) => f.pagado)),
+      celdaNumerica(suma((FilaCuadre f) => f.cobrado)),
+      celdaNumerica(suma((FilaCuadre f) => f.saldo > 0 ? f.saldo : 0)),
+      celdaNumerica(suma((FilaCuadre f) => f.saldo < 0 ? -f.saldo : 0)),
+    ],
+  ];
+}
 
-/// La hoja «Movimientos»: fecha, quién, qué, monto y comprobante sí/no.
+/// La hoja «Movimientos»: fecha, entrega, quién, qué, monto, estado y comprobante sí/no. Las cuotas
+/// vencidas sin pago salen con el estado «atrasado».
 List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
-      <String>['Fecha', 'Quién', 'Qué', 'Monto', 'Comprobante'],
+      <String>['Fecha', 'Entrega', 'Quién', 'Qué', 'Monto', 'Estado', 'Comprobante'],
       for (final Movimiento x in c.movimientos)
         <String>[
           _fecha(x.cuando),
+          celdaNumerica(x.fecha + 1),
           _quien(x),
           _queFue(x),
-          '${x.monto}',
+          celdaNumerica(x.monto),
+          switch (x.estado) {
+            EstadoMovimiento.confirmado => 'confirmado',
+            EstadoMovimiento.enviado => 'enviado',
+            EstadoMovimiento.noLlego => 'no llegó',
+          },
           x.comprobante ? 'sí' : 'no',
         ],
+      for (final FilaCuadre f in c.filas)
+        for (final DeudaDeCuota d in f.deudas)
+          if (d.cubierta == null)
+            <String>[
+              _fecha(d.fecha),
+              celdaNumerica(d.entrega + 1),
+              '${f.miembro.nombre} → ${d.para.nombre}',
+              'Cuota · atrasada',
+              celdaNumerica(d.monto),
+              'atrasado',
+              'no',
+            ],
     ];
 
 /// El cuadre para auditar: .xlsx con las hojas «Cuadre» y «Movimientos».
