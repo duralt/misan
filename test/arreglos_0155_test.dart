@@ -75,6 +75,16 @@ void main() {
   List<PagoRevisable> ajenos(San san) =>
       estado.pagosParaRevisar(san).where((PagoRevisable p) => !p.propia).toList();
 
+  /// Cuántas líneas ocupa un texto ya dibujado: se vuelve a medir con el ancho que tuvo.
+  int lineas(RenderParagraph rp) {
+    final TextPainter tp = TextPainter(
+      text: rp.text,
+      textDirection: rp.textDirection,
+      textScaler: rp.textScaler,
+    )..layout(maxWidth: rp.size.width);
+    return tp.computeLineMetrics().length;
+  }
+
   Finder monto(int valor) =>
       find.byWidgetPredicate((Widget w) => w is MontoRD && w.valor == valor);
 
@@ -243,14 +253,14 @@ void main() {
           final Finder titulo = find.descendant(of: find.byWidget(f), matching: find.text(f.titulo));
           if (titulo.evaluate().isEmpty) continue;
           vistas++;
-          expect(tester.renderObject<RenderParagraph>(titulo.first).computeLineMetrics().length, 1,
+          expect(lineas(tester.renderObject<RenderParagraph>(titulo.first)), 1,
               reason: '$ruta · ${f.titulo}');
           final String? sub = f.subtitulo;
           if (sub == null) continue;
           expect(sub.contains(';'), isFalse, reason: sub);
           final Finder detalle = find.descendant(of: find.byWidget(f), matching: find.text(sub));
           if (detalle.evaluate().isEmpty) continue;
-          expect(tester.renderObject<RenderParagraph>(detalle.first).computeLineMetrics().length,
+          expect(lineas(tester.renderObject<RenderParagraph>(detalle.first)),
               lessThanOrEqualTo(2),
               reason: '$ruta · $sub');
         }
