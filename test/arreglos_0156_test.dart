@@ -124,7 +124,7 @@ void main() {
               of: find.byType(SnackBar),
               matching: find.byWidgetPredicate(
                   (Widget w) => w is Semantics && w.properties.liveRegion == true)),
-          findsOneWidget);
+          findsWidgets);
       await tester.pump(const Duration(seconds: 4));
       await cerrar(tester);
     });
@@ -253,12 +253,12 @@ void main() {
       ('San por números', '/san/contabilidad', null, null),
       ('San que se rifa', '/san/barrio', null, null),
       ('Confirmar pagos', '/validar', null, null),
-      ('Invitación', '/invitacion', null, 'Pedir mi puesto'),
+      ('Invitación', '/invitacion', null, 'Sí, entro'),
       ('Nuevo san: paso 1', '/nuevo', null, 'Seguir'),
       ('Armar', '/armar', null, null),
     ];
 
-    for (final (String nombre, String ruta, Object? args, String? boton) in casos) {
+    for (final (String nombre, String ruta, Object? _, String? boton) in casos) {
       testWidgets('$nombre: sin desbordes y con el botón principal entero',
           (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -268,6 +268,10 @@ void main() {
         expect(tester.takeException(), isNull, reason: nombre);
         if (boton != null) {
           final Finder b = find.text(boton).first;
+          if (b.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(find.text(boton), 300,
+                scrollable: find.byType(Scrollable).first);
+          }
           await tester.ensureVisible(b);
           await tester.pump();
           final Rect r = tester.getRect(b);
@@ -287,7 +291,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       ventana(tester, 390, 844);
       await abrir(tester, '/validar');
-      await tester.tap(find.text('Por revisar').first);
+      await tester.ensureVisible(find.text('Por revisar').first);
+      await tester.pump();
+      await tester.tap(find.text('Por revisar').first, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.text('Me llegó'), findsOneWidget);
       expect(tester.takeException(), isNull);

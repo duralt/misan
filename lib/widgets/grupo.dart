@@ -141,6 +141,9 @@ class Fila extends StatelessWidget {
             ),
           );
 
+    // Con la letra muy grande lo de la derecha no cabe junto al texto: pasa a un renglón de abajo.
+    final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final bool aLaDerecha = derecha != null && !letraGrande;
     final Widget contenido = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
@@ -165,10 +168,12 @@ class Fila extends StatelessWidget {
                     ),
                   if (abajo != null)
                     Padding(padding: const EdgeInsets.only(top: 6), child: abajo),
+                  if (derecha != null && letraGrande)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: derecha),
                 ],
               ),
             ),
-            if (derecha != null) ...<Widget>[const SizedBox(width: 8), derecha],
+            if (aLaDerecha) ...<Widget>[const SizedBox(width: 8), derecha],
             if (flecha) ...<Widget>[
               const SizedBox(width: 4),
               Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),

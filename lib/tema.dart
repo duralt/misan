@@ -1021,8 +1021,8 @@ void avisar(BuildContext context, String texto, {String? accion, VoidCallback? a
   final ScaffoldMessengerState m = claveAvisos.currentState ?? ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> ctl = m.showSnackBar(SnackBar(
-    // El lector de pantalla lo anuncia sin que haya que buscarlo.
-    content: Semantics(liveRegion: true, child: Text(texto)),
+    // El lector de pantalla lo anuncia solo: la barra de aviso de Flutter es una región viva.
+    content: Text(texto),
     duration: Duration(seconds: accion != null ? 8 : 3),
     action: accion == null
         ? null
