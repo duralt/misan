@@ -132,48 +132,42 @@ class _PintorMarca extends CustomPainter {
     }
   }
 
-  /// Gorrito de Santa puesto sobre la esquina superior derecha del cuadro (rejilla de 192).
-  /// Se pinta por fuera del cuadro, sin recortarse. Geometría en fracciones del lado `s`.
+  /// Gorrito de Santa: la geometría del dibujo de referencia (caja de 200 × 200), puesta sobre la
+  /// esquina superior derecha y girada 14°. Sobresale por arriba y por la derecha: no se recorta.
+  /// Sin contorno alrededor del cono; el doblez es el rojo del gorro oscurecido un 20 %.
   void _gorrito(Canvas canvas) {
-    const double s = 192;
     final Color carmin = col.gorroCuerpo;
     final HSLColor hsl = HSLColor.fromColor(carmin);
-    final Color sombra = hsl.withLightness((hsl.lightness * 0.75).clamp(0.0, 1.0)).toColor();
-    final Color blanco = col.gorroBorde;
-    // Copa: sale del ala hacia arriba y se dobla hacia la derecha.
-    final Path copa = Path()
-      ..moveTo(0.72 * s, 0.03 * s)
-      ..cubicTo(0.72 * s, -0.20 * s, 0.85 * s, -0.26 * s, 0.97 * s, -0.19 * s)
-      ..quadraticBezierTo(1.03 * s, -0.14 * s, 1.02 * s, -0.06 * s)
-      ..quadraticBezierTo(1.04 * s, 0.03 * s, 1.035 * s, 0.125 * s)
-      ..close();
-    canvas.drawPath(copa, Paint()..color = carmin);
-    // Borde fino (1.2 dp): rojo sobre rojo, el borde claro separa el gorro del fondo.
-    canvas.drawPath(
-      copa,
-      Paint()
-        ..color = blanco
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2 * 192 / tam
-        ..strokeJoin = StrokeJoin.round,
-    );
-    // Ala blanca de 0.46s x 0.11s centrada en (0.86s, 0.12s), girada 22° con el reloj.
+    final Color doblez = hsl.withLightness((hsl.lightness * 0.8).clamp(0.0, 1.0)).toColor();
     canvas.save();
-    canvas.translate(0.86 * s, 0.12 * s);
-    canvas.rotate(22 * math.pi / 180);
-    // Pliegue justo sobre el borde del ala.
-    canvas.drawRect(
-        const Rect.fromLTRB(-0.17 * s, -0.085 * s, 0.17 * s, -0.05 * s), Paint()..color = sombra);
+    // La rejilla de la marca es de 192; el dibujo del gorro, de 200.
+    canvas.scale(192 / 200);
+    canvas.translate(104, -50);
+    canvas.translate(50, 60);
+    canvas.rotate(14 * math.pi / 180);
+    canvas.translate(-50, -60);
+    final Path cono = Path()
+      ..moveTo(12, 62)
+      ..cubicTo(12, 28, 34, 4, 60, 6)
+      ..cubicTo(86, 8, 104, 30, 108, 62)
+      ..cubicTo(100, 50, 90, 44, 80, 44)
+      ..cubicTo(82, 50, 82, 56, 82, 62)
+      ..close();
+    canvas.drawPath(cono, Paint()..color = carmin);
+    final Path pliegue = Path()
+      ..moveTo(80, 44)
+      ..cubicTo(90, 44, 100, 50, 108, 62)
+      ..cubicTo(106, 46, 100, 34, 92, 26)
+      ..cubicTo(90, 32, 86, 38, 80, 44)
+      ..close();
+    canvas.drawPath(pliegue, Paint()..color = doblez);
+    final Paint blanco = Paint()..color = col.gorroBorde;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 0.46 * s, height: 0.11 * s),
-        const Radius.circular(0.055 * s),
-      ),
-      Paint()..color = blanco,
+      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 56, 94, 24), const Radius.circular(12)),
+      blanco,
     );
+    canvas.drawCircle(const Offset(110, 68), 12, blanco);
     canvas.restore();
-    // Pompón (puede quedar fuera del cuadro).
-    canvas.drawCircle(const Offset(1.02 * s, -0.06 * s), 0.06 * s, Paint()..color = blanco);
   }
 
   @override
