@@ -172,7 +172,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              'La foto se manda a un servicio que lee imágenes y no se guarda.',
+              'Cuando esto esté listo, la foto se mandará a un servicio que lee imágenes y no se guardará.',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -187,7 +187,15 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
               ),
             _hoja(t),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text(
+                'Demostración: esta lista es un ejemplo.',
+                style: t.textTheme.bodyMedium!.copyWith(
+                    color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Semantics(
                 header: true,
                 child: Text('Esto fue lo que leí. Revísalo.', style: t.textTheme.titleMedium),

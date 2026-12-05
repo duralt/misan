@@ -225,6 +225,20 @@ void main() {
       expect(a.puestos.every((Puesto x) => x.pedido), isTrue);
     });
 
+    test('dos filas con el mismo nombre y turnos distintos no se confunden', () {
+      final TablaLeida tabla = leerTabla(
+          'Nombre\tNúmeros\tFecha\nAna Prueba\t5\t17/12/2026\nAna Prueba\t5\túltimo\nAna Prueba\t5\tprimero\nBeto Prueba\t5\t24/12/2026\nCarla Prueba\t5\t24/12/2026\nDani Prueba\t5');
+      final List<FilaImportada> filas = repararFilas(tabla.filas).filas;
+      final San san = sanDeImportacion(filas, 1000);
+      expect(san.pedidos, <int, int>{1: -1, 2: 0});
+      final Armado a = armadoInicial(san);
+      final List<Puesto> anas = <Puesto>[
+        for (final PersonaArmada p in a.personas)
+          if (p.nombre == 'Ana Prueba') a.puestos.firstWhere((Puesto s) => s.personaId == p.id),
+      ];
+      expect(anas.map((Puesto p) => p.fecha).toList(), <int?>[0, a.fechas.length - 1, 0]);
+    });
+
     test('si «último» no cabe en la última fecha, queda sin fecha y sale el aviso', () {
       final TablaLeida tabla = leerTabla(
           'Nombre\tNúmeros\tFecha\nAna Prueba\t5\t17/12/2026\nBeto Prueba\t5\túltimo\nCarla Prueba\t5\t24/12/2026\nDani Prueba\t5\t24/12/2026');

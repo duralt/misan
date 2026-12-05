@@ -660,7 +660,7 @@ class San {
     this.diasAntesRifa = 2,
     this.fechasFijas,
     this.cobrosFijos,
-    this.pedidos = const <String, int>{},
+    this.pedidos = const <int, int>{},
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -717,8 +717,9 @@ class San {
   final List<DateTime>? fechasFijas;
   final List<List<Cobro>>? cobrosFijos;
 
-  /// Quien pidió «el primero» (0) o «el último» (-1) al traer la lista (por nombre).
-  final Map<String, int> pedidos;
+  /// Quien pidió «el primero» (0) o «el último» (-1) al traer la lista, por la posición de la
+  /// persona en [participaciones] (dos personas con el mismo nombre no se confunden).
+  final Map<int, int> pedidos;
 
   bool get seRifa => orden == OrdenSan.rifaCadaEntrega;
 
@@ -1576,7 +1577,7 @@ class Puesto {
 /// Lo que dejó el acomodo: el armado nuevo, a cuántos colocó y a quiénes no les cupo completo.
 class ResultadoAcomodo {
   const ResultadoAcomodo(this.armado, this.colocados, this.sinLugar,
-      {this.propuestas = const <PropuestaPartir>[], this.semilla = ''});
+      {this.propuestas = const <PropuestaPartir>[], this.semilla = '', this.agotado = false});
 
   final Armado armado;
 
@@ -1591,6 +1592,12 @@ class ResultadoAcomodo {
 
   /// La clave con la que se sorteó a quienes no pidieron fecha.
   final String semilla;
+
+  /// Verdadero si se acabó el tope de pasos antes de terminar la búsqueda.
+  final bool agotado;
+
+  /// Verdadero si se acabó el tope de pasos antes de terminar la búsqueda.
+  final bool agotado;
 
   /// Quienes no caben enteros ni partidos: sobran números.
   List<PersonaArmada> get sinPropuesta => <PersonaArmada>[
@@ -1657,7 +1664,19 @@ class Armado {
       .where((Puesto p) => p.fecha == fecha)
       .fold(0, (int a, Puesto p) => a + p.numeros);
 
-  int faltanEn(int fecha) => porFecha - ocupadosEn(fecha);
+  /// Lo que falta en la fecha; nunca negativo (una fecha pasada de números da 0).
+  int faltanEn(int fecha) {
+    final int f = porFecha - ocupadosEn(fecha);
+    return f < 0 ? 0 : f;
+  }
+
+  /// La primera fecha con más números de los que le tocan, o nulo.
+  int? get fechaPasada {
+    for (int i = 0; i < fechas.length; i++) {
+      if (ocupadosEn(i) > porFecha) return i;
+    }
+    return null;
+  }
 
   /// Los números que todavía no tienen dueño.
   int get sinDueno => cupo - puestos.fold(0, (int a, Puesto p) => a + p.numeros);
@@ -1681,10 +1700,16 @@ class Armado {
   int get cobroPorNumero => cuota * fechas.length;
 
   /// Nada sin dueño, nadie sin fecha y todas las fechas completas.
-  bool get cuadra => sinDueno == 0 && sinFecha.isEmpty && fechasCompletas == fechas.length;
+  bool get cuadra =>
+      sinDueno == 0 && sinFecha.isEmpty && fechasCompletas == fechas.length && fechaPasada == null;
 
   /// Lo que falta para poder seguir, en el orden: números, personas sin fecha, la primera fecha incompleta.
   String? get razonPendiente {
+    final int? pasada = fechaPasada;
+    if (pasada != null) {
+      final int sobra = ocupadosEn(pasada) - porFecha;
+      return 'La fecha ${pasada + 1} tiene ${ocupadosEn(pasada)} de $porFecha: quítale $sobra.';
+    }
     if (sinDueno > 0) {
       return sinDueno == 1
           ? 'Falta 1 número por repartir.'
@@ -1992,7 +2017,7 @@ class Armado {
       }
     }
     return ResultadoAcomodo(_con(puestos: actual), puesta.length, sinLugar,
-        propuestas: propuestas, semilla: semilla);
+        propuestas: propuestas, semilla: semilla, agotado: pasos.agotado);
   }
 
   /// Reparte [numeros] entre las fechas con espacio, en el menor número de fechas posible, y
@@ -2220,9 +2245,13 @@ Armado armadoInicial(San san) {
   final List<Puesto> puestos = <Puesto>[];
   final List<List<Cobro>>? cobros = san.cobrosFijos;
   int n = 0;
-  for (final Participacion p in san.participaciones) {
+  final Map<String, int> pidenPorId = <String, int>{};
+  for (int pi = 0; pi < san.participaciones.length; pi++) {
+    final Participacion p = san.participaciones[pi];
     if (p.numeros <= 0) continue;
     final String id = 'p${++n}';
+    final int? pide = san.pedidos[pi];
+    if (pide != null) pidenPorId[id] = pide;
     personas.add(PersonaArmada(id, p.miembro));
     int puestoEn = 0;
     if (cobros != null) {
@@ -2247,7 +2276,7 @@ Armado armadoInicial(San san) {
     for (int i = 0; i < puestos.length; i++) {
       final Puesto s = puestos[i];
       if (s.fecha != null) continue;
-      final int? pide = san.pedidos[personas.firstWhere((PersonaArmada x) => x.id == s.personaId).nombre];
+      final int? pide = pidenPorId[s.personaId];
       if (pide == null) continue;
       final int f = pide == 0 ? 0 : fechas.length - 1;
       if (libres[f] >= s.numeros) {
@@ -2272,9 +2301,16 @@ Armado armadoInicial(San san) {
 List<String> avisosDePedidos(San san) {
   if (san.pedidos.isEmpty) return const <String>[];
   final Armado a = armadoInicial(san);
+  final Map<String, int> piden = <String, int>{};
+  int n = 0;
+  for (int pi = 0; pi < san.participaciones.length; pi++) {
+    if (san.participaciones[pi].numeros <= 0) continue;
+    n++;
+    if (san.pedidos.containsKey(pi)) piden['p$n'] = pi;
+  }
   return <String>[
     for (final PersonaArmada p in a.personas)
-      if (san.pedidos.containsKey(p.nombre) && a.puestos.any((Puesto s) => s.personaId == p.id && s.fecha == null))
+      if (piden.containsKey(p.id) && a.puestos.any((Puesto s) => s.personaId == p.id && s.fecha == null))
         'A ${p.nombre} no le cabe en la fecha que pidió.',
   ];
 }

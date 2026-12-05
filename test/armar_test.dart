@@ -353,5 +353,45 @@ void main() {
         expect(s.armado.faltanEn(i) >= 0, isTrue);
       }
     });
+
+    test('si se agota el tope de pasos lo dice (agotado) y coloca a quienes pudo', () {
+      final Armado a = montar(20, 5, <(String, int, int?)>[
+        for (int i = 0; i < 40; i++) ('Persona ${i + 1}', 4, null),
+        ('Pequeña', 2, null),
+      ]);
+      final ResultadoAcomodo s = a.acomodar(semilla: 'AGOT-ADO1', topePasos: 50);
+      expect(s.agotado, isTrue);
+      for (int i = 0; i < 20; i++) {
+        expect(s.armado.faltanEn(i) >= 0, isTrue);
+      }
+      // Con tope de sobra no se agota.
+      final Armado b = montar(2, 8, <(String, int, int?)>[('Uno', 4, null), ('Dos', 4, null)]);
+      expect(b.acomodar(semilla: 'AGOT-ADO2').agotado, isFalse);
+    });
+
+    test('«partir» a mano: una persona de 5 queda con 2 y 3 en dos fechas sin cambiar los totales', () {
+      final Armado a = montar(2, 10, <(String, int, int?)>[('Cinco', 5, 0)]);
+      final Armado b = a.partir(0, 3, 1);
+      expect(b.puestos.length, 2);
+      expect(b.puestos.firstWhere((Puesto p) => p.fecha == 0).numeros, 2);
+      expect(b.puestos.firstWhere((Puesto p) => p.fecha == 1).numeros, 3);
+      expect(b.numerosDe('p1'), 5);
+      expect(b.sinDueno, a.sinDueno);
+      expect(b.ocupadosEn(0) + b.ocupadosEn(1), 5);
+    });
+
+    test('una fecha pasada de números: faltanEn da 0, nadie se coloca ahí y la razón lo dice primero', () {
+      final Armado a = montar(3, 10, <(String, int, int?)>[
+        ('Uno', 6, 2),
+        ('Dos', 5, 2),
+        ('Tres', 4, null),
+      ]);
+      expect(a.faltanEn(2), 0);
+      expect(a.faltanEn(2) >= 0, isTrue);
+      expect(a.razonPendiente, 'La fecha 3 tiene 11 de 10: quítale 1.');
+      expect(a.cuadra, isFalse);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'PASA-DA11');
+      expect(r.armado.puestos.firstWhere((Puesto p) => p.personaId == 'p3').fecha, isNot(2));
+    });
   });
 }

@@ -134,8 +134,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       _ponerClave(claveAntes);
     }
 
+    const String noEncontre =
+        'No encontré la forma de acomodar a todos. Vuelve a tocar “Acomodar” o pon a alguien a mano.';
     if (r.sinLugar.isEmpty) {
-      final String texto = r.armado.cuadra
+      final String texto = r.agotado
+          ? noEncontre
+          : r.armado.cuadra
           ? 'Listo: acomodé a $colocadas y las ${r.armado.fechas.length} fechas cuadran.'
           : (colocadas == 0 ? 'No había a quién acomodar.' : 'Acomodé a $colocadas.');
       avisar(context, texto, accion: colocadas == 0 ? null : 'Deshacer', alTocar: deshacer);
@@ -152,7 +156,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         alPartir: (PropuestaPartir p) => _poner(_a.partirEn(p.personaId, p.partes)),
       ),
     ).then((_) {
-      if (!mounted || colocadas == 0) return;
+      if (!mounted) return;
+      if (r.agotado) {
+        avisar(context, noEncontre, accion: colocadas == 0 ? null : 'Deshacer', alTocar: deshacer);
+        return;
+      }
+      if (colocadas == 0) return;
       avisar(context, 'Acomodé a $colocadas.', accion: 'Deshacer', alTocar: deshacer);
     });
   }

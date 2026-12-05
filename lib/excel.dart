@@ -622,9 +622,9 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
     primerPago: primera,
     fechasFijas: fechasFijas,
     cobrosFijos: cobrosFijos,
-    pedidos: <String, int>{
+    pedidos: <int, int>{
       for (int i = 0; i < filas.length; i++)
-        if (filas[i].pedido != null) gente[i].nombre: filas[i].pedido!,
+        if (filas[i].pedido != null) i: filas[i].pedido!,
     },
   );
 }

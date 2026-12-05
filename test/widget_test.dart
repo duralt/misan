@@ -1425,11 +1425,12 @@ void main() {
             'Tómale una foto a tu lista en papel: nombre, números, fecha y teléfono. MiSan la lee y tú la revisas antes de crear el san.'),
         findsOneWidget);
     expect(find.text('Tomar o elegir foto'), findsOneWidget);
-    expect(find.text('La foto se manda a un servicio que lee imágenes y no se guarda.'), findsOneWidget);
+    expect(find.text('Cuando esto esté listo, la foto se mandará a un servicio que lee imágenes y no se guardará.'), findsOneWidget);
     expect(find.text('Esto fue lo que leí. Revísalo.'), findsNothing);
     await tester.tap(find.text('Demo: usar una lista de ejemplo'));
     await tester.pumpAndSettle();
     expect(find.text('Esto fue lo que leí. Revísalo.'), findsOneWidget);
+    expect(find.text('Demostración: esta lista es un ejemplo.'), findsOneWidget);
     expect(find.text('Revisa este número'), findsOneWidget);
     expect(find.text('Daniela Rosario'), findsWidgets);
     expect(find.text('Esteban Cruz'), findsWidgets);
@@ -2174,7 +2175,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.11.0'), findsOneWidget);
+    expect(find.text('MiSan 0.12.0'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
