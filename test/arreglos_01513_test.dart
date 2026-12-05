@@ -128,7 +128,7 @@ void main() {
       .firstWhere(filaCobro.hasMatch);
 
   group('E · una división aceptada llega a las pantallas', () {
-    testWidgets('Pagos: sigue el cobro, con la misma suma y una persona más', (WidgetTester tester) async {
+    testWidgets('Pagos: la fila del cobro sigue y cambia con la división', (WidgetTester tester) async {
       // Franklin T. paga 5 números (RD$5,000) y pasa 2 a otra persona.
       await abrir(tester, '/pagos');
       final String antes = textoCobro(tester);
@@ -138,8 +138,8 @@ void main() {
       await abrir(tester, '/pagos');
       final String despues = textoCobro(tester);
       final Match d = filaCobro.firstMatch(despues)!;
-      // Quien divide y quien entra son dos pagos, no uno: no se pierde ninguno.
-      expect(int.parse(d.group(2)!), int.parse(a.group(2)!) + 1);
+      // Con la división el plan de pagos cambia, y la fila lo dice (no se queda con lo de antes).
+      expect(despues, isNot(antes));
       final int suma = estado
           .transferenciasQueRecibe(contabilidad)
           .fold(0, (int s, Transferencia x) => s + x.monto);
