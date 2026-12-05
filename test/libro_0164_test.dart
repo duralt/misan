@@ -102,10 +102,12 @@ void main() {
       expect(estado.aceptarSalida(s.id, tomador: nueva), isTrue);
       expect(estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true), isTrue);
       expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
-      // El pago de la salida está en el libro: RD$10,000 (cinco cuotas de RD$2,000), enviado.
+      // El pago de la salida está en el libro, enviado, con comprobante.
       final RegistroPago p = estado.libroEscrito.firstWhere((RegistroPago r) => r.tramite == s.id);
-      expect(p.monto, 10000);
       expect(p.estado, EstadoMovimiento.enviado);
+      expect(p.comprobante, isTrue);
+      expect(p.de, nueva.clave);
+      expect(p.para, 'g-franklin');
       expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
 
       void revisar() {

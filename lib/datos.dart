@@ -7113,7 +7113,13 @@ class EstadoApp extends ChangeNotifier {
         para: deConta.length == 1
             ? deConta.first.para.corto
             : deConta.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a '),
-        estado: EstadoPagoYo.porPagar,
+        // Cómo va tu pago: lo que diga el libro.
+        estado: switch (pagoEn(contabilidad, contabilidad.proximaFecha, Gente.yokasta, deConta.first.para)
+            ?.estado) {
+          EstadoMovimiento.confirmado => EstadoPagoYo.confirmado,
+          EstadoMovimiento.enviado => EstadoPagoYo.enviado,
+          _ => EstadoPagoYo.porPagar,
+        },
       ));
     }
     // Solo los sanes que la persona tiene.
