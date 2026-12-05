@@ -298,7 +298,7 @@ void main() {
         (WidgetTester tester) async {
       await abrir(tester);
       final InputDecoration d = tester.widget<TextField>(find.byType(TextField)).decoration!;
-      expect(d.hintText, '809 555 0142');
+      expect(d.hintText, '809-555-0142');
       expect(d.floatingLabelBehavior, FloatingLabelBehavior.always);
       await cerrar(tester);
     });

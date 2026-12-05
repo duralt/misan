@@ -127,8 +127,12 @@ void main() {
 
     test('vale desde la primera fecha posterior a la confirmación; lo que vence en medio sigue siendo de quien sale', () {
       final Miembro sale = quienPuedeSalir()!;
+      // Quien sale no ha pagado la del 15 dic (entrega 5): su pago de esa fecha no llegó.
+      estado.sellarParaPrueba('oficina', 5, sale, EstadoMovimiento.noLlego, DateTime(2026, 12, 3));
       final SalidaDeSan s = estado.pedirSalir(oficinaViva(), sale)!;
       estado.aceptarSalida(s.id, tomador: Gente.rafael);
+      // Al aceptar, la primera fecha que no pagó es la 5; pero no vale desde ahí.
+      expect(estado.salidaPorId(s.id)!.desdeEntrega, lessThanOrEqualTo(5));
       estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true);
       // Pasan 23 días: la fecha del 15 dic (entrega 5) vence antes de que quien sale confirme.
       sinTerminar.pasarDias(23);
@@ -189,6 +193,69 @@ void main() {
       estado.usarAlmacen(almacen);
       expect(estado.salidaPorId(s.id)?.quien, sale);
       expect(estado.salidaPorId(s.id)?.estado, EstadoSalida.pedida);
+    });
+  });
+
+  group('san que se rifa (0.16.3)', () {
+    test('quien ya ganó no sale: queda debiendo; quien no ganó sale pasando su puesto', () {
+      final San san = sanPorId('barrio')!;
+      expect(san.seRifa, isTrue);
+      final Set<Miembro> ganaron = <Miembro>{
+        for (final Rifa r in estado.rifasDe(san))
+          for (final Boleto b in r.salieron) b.miembro,
+      };
+      expect(ganaron, isNotEmpty);
+      final Miembro gano = ganaron.first;
+      expect(cuentaDeSalida(san, gano).yaCobro, isTrue);
+      expect(cuentaDeSalida(san, gano).puedeSalir, isFalse);
+      expect(estado.pedirSalir(san, gano), isNull);
+
+      Miembro? sale;
+      for (final Participacion p in san.participaciones) {
+        if (p.numeros <= 0 || ganaron.contains(p.miembro) || p.miembro == Gente.yokasta) continue;
+        if (cuentaDeSalida(san, p.miembro).puedeSalir) {
+          sale = p.miembro;
+          break;
+        }
+      }
+      expect(sale, isNotNull);
+      final int numeros = san.numerosDe(sale!);
+      final SalidaDeSan s = estado.pedirSalir(san, sale)!;
+      expect(estado.aceptarSalida(s.id, tomador: Gente.rafael), isTrue);
+      estado.adjuntarComprobanteSalida(s.id, comoQuienPaga: true);
+      expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
+      expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
+      final San despues = sanPorId('barrio')!;
+      expect(despues.numerosDe(Gente.rafael), numeros);
+      expect(despues.numerosDe(sale), 0);
+      final Cuadre c = cuadreDe(despues);
+      expect(c.filas.fold(0, (int a, FilaCuadre f) => a + f.saldo), 0);
+      expect(de(c, sale).textoSaldo, 'Al día');
+    });
+  });
+
+  group('una sola fuente (0.16.3)', () {
+    test('confirmar un pago en Cuotas se ve igual en el libro y en el cuadre', () {
+      final San san = sanPorId('oficina')!;
+      final int k = fechaActualDe(san);
+      Movimiento? deWanda() {
+        for (final Movimiento x in movimientosDe(sanPorId('oficina')!)) {
+          if (x.tipo == TipoMovimiento.cuota && x.de == Gente.wanda && x.fecha == k && x.para != Gente.wanda) {
+            return x;
+          }
+        }
+        return null;
+      }
+
+      estado.confirmarPago(Gente.wanda);
+      expect(estado.cuotasOficina.firstWhere((CuotaMiembro q) => q.miembro == Gente.wanda).estado,
+          EstadoCuota.confirmado);
+      final Movimiento? m = deWanda();
+      if (m != null) expect(m.estado, EstadoMovimiento.confirmado);
+      // Confirmar otra vez no añade nada.
+      final int antes = movimientosDe(sanPorId('oficina')!).length;
+      estado.confirmarPago(Gente.wanda);
+      expect(movimientosDe(sanPorId('oficina')!).length, antes);
     });
   });
 }
