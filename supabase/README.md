@@ -62,8 +62,8 @@ El seed (`seed.sql`) crea seis personas (teléfonos `+18095550001` a `+180955500
 
 ## Subirla al proyecto de Supabase
 
-1. En el repositorio, Settings → Secrets and variables → Actions, crear `SUPABASE_ACCESS_TOKEN`,
-   `SUPABASE_DB_PASSWORD` y `SUPABASE_PROJECT_ID`.
+1. En el repositorio, Settings → Secrets and variables → Actions, crear `SUPABASE_ACCESS_TOKEN` y
+   `SUPABASE_DB_PASSWORD`. El código del proyecto (`zvmtwchkghmzlstgussj`) va en el workflow: no es secreto.
 2. Actions → **Subir base** → Run workflow. Por defecto solo muestra lo que se aplicaría; para aplicarlo,
    desmarcar «Solo mostrar».
 
