@@ -34,22 +34,25 @@ List<Miembro> get _conocidos => <Miembro>[
     ];
 
 Map<String, Object?> miembroAJson(Miembro m) => <String, Object?>{
+      'id': m.clave,
       'nombre': m.nombre,
       'telefono': m.telefono,
     };
 
-/// El miembro de muestra con ese nombre (con el teléfono guardado) o uno importado.
+/// El miembro de muestra con ese identificador (o, en un guardado de antes, con ese nombre), con
+/// el teléfono guardado; si no es de muestra, uno importado con su mismo identificador.
 Miembro miembroDeJson(Map<String, Object?> j) {
   final String nombre = j['nombre']! as String;
+  final String? id = j['id'] as String?;
   // Un guardado de antes trae «809-555-0141»: se pasa al formato internacional.
   final String crudo = (j['telefono'] as String?) ?? '';
   final String telefono = leerCelular(crudo) ?? crudo;
   for (final Miembro k in _conocidos) {
-    if (k.nombre == nombre) {
+    if (id != null ? k.clave == id : k.nombre == nombre) {
       return k.telefono == telefono ? k : miembroConTelefono(k, telefono);
     }
   }
-  return miembroImportado(nombre, telefono.isEmpty ? null : telefono);
+  return miembroImportado(nombre, telefono.isEmpty ? null : telefono, id: id);
 }
 
 Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{

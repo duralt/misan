@@ -89,7 +89,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       for (final PagoRevisable p in _pagos)
         if (!p.propia) p,
     ];
-    int i = pagos.indexWhere((PagoRevisable p) => p.porRevisar && _marcas[p.de.nombre] == null);
+    int i = pagos.indexWhere((PagoRevisable p) => p.porRevisar && _marcas[p.de.clave] == null);
     if (i < 0) i = 0;
     _abrirVisor(i);
   }
@@ -97,8 +97,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
   void _marcarTodos() {
     setState(() {
       for (final PagoRevisable p in _pagos) {
-        if (p.porRevisar && _marcas[p.de.nombre] == null) {
-          _marcas[p.de.nombre] = MarcaPago.llego;
+        if (p.porRevisar && _marcas[p.de.clave] == null) {
+          _marcas[p.de.clave] = MarcaPago.llego;
         }
       }
     });
@@ -118,11 +118,11 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     final List<PagoRevisable> pagos = _pagos;
     final List<Miembro> llegaron = <Miembro>[
       for (final PagoRevisable p in pagos)
-        if (_marcas[p.de.nombre] == MarcaPago.llego) p.de,
+        if (_marcas[p.de.clave] == MarcaPago.llego) p.de,
     ];
     final List<Miembro> noLlegaron = <Miembro>[
       for (final PagoRevisable p in pagos)
-        if (_marcas[p.de.nombre] == MarcaPago.noLlego) p.de,
+        if (_marcas[p.de.clave] == MarcaPago.noLlego) p.de,
     ];
     estado.confirmarRevision(_san, llegaron: llegaron, noLlegaron: noLlegaron);
     setState(_marcas.clear);
@@ -202,7 +202,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
   Widget _estadoRenglon(BuildContext context, PagoRevisable p) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final MarcaPago? m = _marcas[p.de.nombre];
+    final MarcaPago? m = _marcas[p.de.clave];
     if (p.estado == EstadoRevision.confirmado) {
       return _marcaEstado(t, IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
           'Confirmado', c.onSurfaceVariant);

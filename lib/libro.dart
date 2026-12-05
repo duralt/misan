@@ -12,11 +12,13 @@ import 'xlsx/escribir_xlsx.dart';
 /// salidas y las divisiones) salen de [movimientosDe]; ninguna pantalla suma por su cuenta.
 ///
 /// ## Cómo se llena
-/// Hoy, con datos de demostración: las entregas ya vencidas se generan como pagadas y
-/// confirmadas (salvo los atrasos de la demostración, [_atrasosDeDemostracion]); la entrega en
-/// curso sale de lo que se ha confirmado en pantalla; y cada confirmación se sella en el libro
-/// (`EstadoApp.sellosDelLibro`, guardado en el almacén) para no perderse al pasar de fecha.
-/// Con la base real, `movimientosDe` leerá la tabla de pagos y nada más cambia.
+/// El libro es lo único que se guarda del dinero: `EstadoApp` escribe cada pago como un
+/// [RegistroPago] (san, entrega, quien paga y quien recibe, por identificador), en el almacén. Lo
+/// que no está escrito sale de la historia de muestra ([semillaDelLibro]): lo vencido antes de
+/// empezar la maqueta ya estaba pagado (salvo los atrasos de la demostración) y la entrega en curso
+/// trae lo que la demostración ya tenía enviado o confirmado. Cuotas, Confirmar pagos, Inicio,
+/// Pagos y el estado de cuenta son vistas de este libro. Con la base real, los registros vendrán
+/// de la tabla de pagos y nada más cambia.
 ///
 /// ## La fórmula del saldo
 /// Para cada persona, a una fecha dada (las entregas con fecha hasta «hoy»):
@@ -39,7 +41,168 @@ import 'xlsx/escribir_xlsx.dart';
 /// movimiento consigo misma (de = para) que suma igual a «pagado» y a «cobrado» de esa persona.
 enum TipoMovimiento { cuota, cobro, ganancia, pagoEntrePersonas, cuotaCubierta }
 
-enum EstadoMovimiento { enviado, confirmado, noLlego }
+/// Cómo está un pago: enviado (falta confirmar), confirmado, «No me llegó», o enviado con un
+/// comprobante que quien recibe no aceptó (le pidió otro).
+enum EstadoMovimiento { enviado, confirmado, noLlego, pideOtro }
+
+/// Un renglón del LIBRO, lo único que se guarda del dinero: cómo está el pago de [de] a [para]
+/// (sus identificadores) en la entrega [entrega] de un san. Una cuota que quien organiza cubrió
+/// lleva [cubrio] (y [devuelta] cuando quien debía ya le pagó). Un pago de salida o de división
+/// lleva el id de su trámite en [tramite].
+///
+/// Lo que no está escrito sale de la historia de muestra ([semillaDelLibro]): son los datos con
+/// que empieza la maqueta, como los que traería la base. Escribir siempre es escribir aquí.
+class RegistroPago {
+  const RegistroPago({
+    required this.sanId,
+    required this.entrega,
+    required this.de,
+    required this.para,
+    required this.estado,
+    required this.cuando,
+    this.comprobante = false,
+    this.hora = '',
+    this.referencia = '',
+    this.repetido = false,
+    this.nota = '',
+    this.cubrio = '',
+    this.devuelta = false,
+    this.devueltaCuando,
+    this.tramite = '',
+    this.monto = 0,
+    this.semilla = false,
+  });
+
+  /// [para] cuando vale para cualquiera a quien [de] le pague en esa entrega.
+  static const String todos = '*';
+
+  final String sanId;
+  final int entrega;
+  final String de;
+  final String para;
+  final EstadoMovimiento estado;
+
+  /// El día en que se envió, se confirmó o se marcó.
+  final DateTime cuando;
+  final bool comprobante;
+
+  /// Cuándo lo mandó, como se le muestra a quien recibe («3 dic, 9:40 a. m.»).
+  final String hora;
+  final String referencia;
+
+  /// El comprobante ya se había usado en otro pago.
+  final bool repetido;
+
+  /// El texto de la historia de muestra («Confirmado el 1 dic»), si lo hay.
+  final String nota;
+
+  /// Identificador de quien cubrió la cuota (vacío si nadie la cubrió).
+  final String cubrio;
+  final bool devuelta;
+  final DateTime? devueltaCuando;
+
+  /// El id de la salida o la división de este pago (vacío en una cuota).
+  final String tramite;
+
+  /// Lo que se paga en un trámite (en una cuota, el monto sale del calendario).
+  final int monto;
+
+  /// De la historia de muestra, no escrito en la app.
+  final bool semilla;
+
+  bool get cubierta => cubrio.isNotEmpty;
+
+  String get clave =>
+      tramite.isEmpty ? claveDe(sanId, entrega, de, para) : claveDeTramite(sanId, tramite);
+
+  static String claveDe(String sanId, int entrega, String de, String para) =>
+      '$sanId|$entrega|$de|$para';
+
+  static String claveDeTramite(String sanId, String tramite) => '$sanId|t|$tramite';
+
+  RegistroPago copia({
+    EstadoMovimiento? estado,
+    DateTime? cuando,
+    bool? comprobante,
+    String? cubrio,
+    bool? devuelta,
+    DateTime? devueltaCuando,
+    int? monto,
+    int? entrega,
+  }) =>
+      RegistroPago(
+        sanId: sanId,
+        entrega: entrega ?? this.entrega,
+        de: de,
+        para: para,
+        estado: estado ?? this.estado,
+        cuando: cuando ?? this.cuando,
+        comprobante: comprobante ?? this.comprobante,
+        hora: hora,
+        referencia: referencia,
+        repetido: repetido,
+        nota: nota,
+        cubrio: cubrio ?? this.cubrio,
+        devuelta: devuelta ?? this.devuelta,
+        devueltaCuando: devueltaCuando ?? this.devueltaCuando,
+        tramite: tramite,
+        monto: monto ?? this.monto,
+      );
+
+  Map<String, Object?> aJson() => <String, Object?>{
+        's': sanId,
+        'k': entrega,
+        'de': de,
+        'para': para,
+        'e': estado.name,
+        'c': _diaIso(cuando),
+        if (comprobante) 'comp': true,
+        if (hora.isNotEmpty) 'h': hora,
+        if (referencia.isNotEmpty) 'ref': referencia,
+        if (repetido) 'rep': true,
+        if (nota.isNotEmpty) 'nota': nota,
+        if (cubrio.isNotEmpty) 'cubrio': cubrio,
+        if (devuelta) 'dev': true,
+        if (devueltaCuando != null) 'devc': _diaIso(devueltaCuando!),
+        if (tramite.isNotEmpty) 't': tramite,
+        if (monto != 0) 'm': monto,
+      };
+
+  /// Nulo si el renglón guardado no se entiende.
+  static RegistroPago? deJson(Object? j) {
+    if (j is! Map) return null;
+    final Object? s = j['s'], k = j['k'], de = j['de'], para = j['para'], e = j['e'], c = j['c'];
+    if (s is! String || k is! int || de is! String || para is! String || e is! String || c is! String) {
+      return null;
+    }
+    final EstadoMovimiento? estado =
+        EstadoMovimiento.values.where((EstadoMovimiento x) => x.name == e).firstOrNull;
+    final DateTime? cuando = DateTime.tryParse(c);
+    if (estado == null || cuando == null) return null;
+    String texto(String clave) => j[clave] is String ? j[clave]! as String : '';
+    return RegistroPago(
+      sanId: s,
+      entrega: k,
+      de: de,
+      para: para,
+      estado: estado,
+      cuando: cuando,
+      comprobante: j['comp'] == true,
+      hora: texto('h'),
+      referencia: texto('ref'),
+      repetido: j['rep'] == true,
+      nota: texto('nota'),
+      cubrio: texto('cubrio'),
+      devuelta: j['dev'] == true,
+      devueltaCuando: j['devc'] is String ? DateTime.tryParse(j['devc']! as String) : null,
+      tramite: texto('t'),
+      monto: j['m'] is int ? j['m']! as int : 0,
+    );
+  }
+}
+
+String _diaIso(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// Un movimiento de dinero. Sin lógica de pantalla: una fila de la tabla de pagos.
 class Movimiento {
@@ -90,12 +253,15 @@ class EntregaDelSan {
   final List<(Miembro, int)> cobran;
 }
 
-/// Los atrasos de la demostración: «san|entrega|nombre» de quien no pagó una entrega ya vencida.
+/// Los atrasos de la demostración: «san|entrega|persona» de quien no pagó una entrega ya vencida.
 const Set<String> _atrasosDeDemostracion = <String>{
-  'oficina|4|Darío Santana',
-  'demo-deuda|4|Ramón Peña',
-  'demo-deuda|5|Ramón Peña',
+  'oficina|4|g-dario',
+  'demo-deuda|4|g-ramon',
+  'demo-deuda|5|g-ramon',
 };
+
+/// Las rifas que ya se habían hecho en «San del barrio» cuando empezó la maqueta.
+const int _rifasDeMuestra = 3;
 
 /// Los sanes de muestra y el día en que empieza la maqueta: lo que venció antes ya estaba pagado.
 const Set<String> _sanesDeMuestra = <String>{
@@ -229,22 +395,89 @@ List<(Miembro, Miembro, int)> transferenciasDeEntrega(San san, EntregaDelSan e, 
   return _transferencias(neto);
 }
 
-/// Cómo está el pago de [m] en la entrega [k] de [san]: lo sellado, si hay; si no, la entrega en
-/// curso sale de lo que se ha confirmado en pantalla. Lo que no tiene pago confirmado está
-/// pendiente y, si su fecha ya pasó, atrasado: nunca se da por pagado. La única excepción es la
-/// historia de los sanes de muestra, que ya venía pagada antes de que la maqueta empezara.
-/// Nulo si no hay pago.
-(EstadoMovimiento, DateTime)? _estadoDelPago(San san, int k, Miembro m, DateTime fechaEntrega) {
-  final SelloLibro? sello = estado.sellosDelLibro['${san.id}|$k|${m.clave}'];
-  if (sello != null) return (sello.estado, sello.cuando);
-  if (k == fechaActualDe(san)) {
-    final EstadoMovimiento? vivo = estado.estadoVivoDe(san, m);
-    return vivo == null ? null : (vivo, _dia(sinTerminar.hoy));
-  }
+/// La historia de muestra del libro: cómo estaba el pago de [de] a [para] en la entrega [k]
+/// cuando empezó la maqueta (nulo si no había pago). Lo vencido antes de empezar ya estaba pagado
+/// (salvo [_atrasosDeDemostracion]); en la entrega en curso, lo que la demostración trae enviado
+/// o confirmado. Es lo que traería la base; lo que se escribe en la app va encima.
+RegistroPago? semillaDelLibro(San san, int k, Miembro de, Miembro para, DateTime fechaEntrega) {
+  RegistroPago reg(
+    EstadoMovimiento e,
+    DateTime cuando, {
+    bool comprobante = true,
+    String hora = '',
+    String referencia = '',
+    bool repetido = false,
+    String nota = '',
+  }) =>
+      RegistroPago(
+        sanId: san.id,
+        entrega: k,
+        de: de.clave,
+        para: para.clave,
+        estado: e,
+        cuando: cuando,
+        comprobante: comprobante,
+        hora: hora,
+        referencia: referencia,
+        repetido: repetido,
+        nota: nota,
+        semilla: true,
+      );
   if (_sanesDeMuestra.contains(san.id) &&
       !_dia(fechaEntrega).isAfter(_inicioDeLaMaqueta) &&
-      !_atrasosDeDemostracion.contains('${san.id}|$k|${m.nombre}')) {
-    return (EstadoMovimiento.confirmado, fechaEntrega);
+      !_atrasosDeDemostracion.contains('${san.id}|$k|${de.clave}')) {
+    return reg(EstadoMovimiento.confirmado, fechaEntrega);
+  }
+  if (san.seRifa) {
+    // Al empezar, todos habían pagado la entrega que sigue; tras cada rifa, los pagos de la
+    // siguiente llegan enviados, por confirmar. La cuota de quien organiza ya está contada.
+    final int base = san.id == 'barrio' ? _rifasDeMuestra : 0;
+    if (k < base || de == san.organizadora) return null;
+    final List<Miembro> otros = <Miembro>[
+      for (final Participacion p in san.participaciones)
+        if (p.miembro != san.organizadora) p.miembro,
+    ];
+    final int i = otros.indexOf(de);
+    if (i < 0) return null;
+    final datos = datosDePagoDemo(san.id, de, i, otros.length);
+    return reg(
+      k == base ? EstadoMovimiento.confirmado : EstadoMovimiento.enviado,
+      k == base ? _inicioDeLaMaqueta : fechaEntrega,
+      comprobante: datos.tiene,
+      hora: datos.cuando,
+      referencia: datos.referencia,
+    );
+  }
+  if (k != fechaActualDe(san)) return null;
+  if (san.porNumeros) {
+    // Lo que le mandaron a la persona de la sesión para la próxima fecha, por confirmar.
+    final List<Transferencia> mias = estado.transferenciasQueRecibe(san);
+    final int i = mias.indexWhere((Transferencia t) => t.de == de);
+    if (i < 0) return null;
+    final datos = datosDePagoDemo(san.id, de, i, mias.length);
+    return reg(EstadoMovimiento.enviado, _inicioDeLaMaqueta,
+        comprobante: datos.tiene, hora: datos.cuando, referencia: datos.referencia);
+  }
+  if (san.id != oficina.id) return null;
+  // San de la oficina: las cuotas de la quincena que ya estaban confirmadas o enviadas.
+  for (final CuotaMiembro c in oficina.cuotas) {
+    if (c.miembro.clave != de.clave) continue;
+    if (c.estado == EstadoCuota.confirmado && c.detalle.startsWith('Confirmado el ')) {
+      return reg(EstadoMovimiento.confirmado, fechaDe(c.detalle.substring(14)), nota: c.detalle);
+    }
+    if (c.estado == EstadoCuota.porConfirmar) {
+      // Wanda mandó la transferencia pero no subió comprobante; el de Junior ya se usó en otro pago.
+      final bool sin = c.miembro == Gente.wanda;
+      return reg(
+        EstadoMovimiento.enviado,
+        sin ? DateTime(2026, 12, 3) : DateTime(2026, 12, 2),
+        comprobante: !sin,
+        hora: sin ? '3 dic, 9:40 a. m.' : '2 dic, 6:15 p. m.',
+        referencia: sin ? 'Ref. 8841' : 'Ref. 8837',
+        repetido: c.capturaRepetida,
+        nota: c.detalle,
+      );
+    }
   }
   return null;
 }
@@ -254,7 +487,6 @@ List<Movimiento> movimientosDe(San san) {
   final List<Movimiento> r = <Movimiento>[];
   final Miembro org = san.organizadora;
   final List<Traspaso> traspasos = estado.traspasosDe(san);
-  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
   int n = 0;
   // Lo que cada deudor debe por las cuotas que otra persona cubrió, por «entrega|persona».
   final Map<String, int> cubiertoPor = <String, int>{};
@@ -269,9 +501,10 @@ List<Movimiento> movimientosDe(San san) {
     final Map<Miembro, bool> algo = <Miembro, bool>{for (final Miembro c in bruto.keys) c: false};
     final List<Movimiento> deEntrega = <Movimiento>[];
     for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos)) {
-      final Cubierta? cubierta = _cubiertaDe(cubiertas, e.indice, t.$1);
-      if (cubierta != null) {
+      final RegistroPago? s = estado.pagoEn(san, e.indice, t.$1, t.$2, fecha: e.fecha);
+      if (s != null && s.cubierta) {
         // Quien organiza la cubrió: a quien cobra ya le llegó.
+        final Miembro cubrio = estado.miembroDelLibro(san, s.cubrio) ?? org;
         algo[t.$2] = true;
         cubiertoPor['${e.indice}|${t.$1.clave}'] = (cubiertoPor['${e.indice}|${t.$1.clave}'] ?? 0) + t.$3;
         deEntrega.add(Movimiento(
@@ -279,22 +512,21 @@ List<Movimiento> movimientosDe(San san) {
           sanId: san.id,
           tipo: TipoMovimiento.cuotaCubierta,
           fecha: e.indice,
-          de: cubierta.cubrio,
+          de: cubrio,
           para: t.$2,
           monto: t.$3,
           estado: EstadoMovimiento.confirmado,
-          cuando: cubierta.cuando,
-          nota: 'La cubrió ${cubierta.cubrio.corto}.',
+          cuando: s.cuando,
+          nota: 'La cubrió ${cubrio.corto}.',
         ));
         continue;
       }
-      final (EstadoMovimiento, DateTime)? s = _estadoDelPago(san, e.indice, t.$1, e.fecha);
       if (s == null) {
         completo[t.$2] = false;
         continue;
       }
       algo[t.$2] = true;
-      if (s.$1 != EstadoMovimiento.confirmado) completo[t.$2] = false;
+      if (s.estado != EstadoMovimiento.confirmado) completo[t.$2] = false;
       deEntrega.add(Movimiento(
         id: '${san.id}-${e.indice}-${n++}',
         sanId: san.id,
@@ -303,9 +535,9 @@ List<Movimiento> movimientosDe(San san) {
         de: t.$1,
         para: t.$2,
         monto: t.$3,
-        comprobante: s.$1 != EstadoMovimiento.noLlego,
-        estado: s.$1,
-        cuando: s.$2,
+        comprobante: s.comprobante,
+        estado: s.estado,
+        cuando: s.cuando,
       ));
     }
     for (final MapEntry<Miembro, int> c in bruto.entries) {
@@ -377,7 +609,7 @@ List<Movimiento> movimientosDe(San san) {
       nota: t.nota,
     ));
   }
-  for (final Cubierta c in cubiertas) {
+  for (final Cubierta c in estado.cubiertasDe(san.id, san: san)) {
     if (!c.pagada) continue;
     final int monto = cubiertoPor['${c.entrega}|${c.deudor.clave}'] ?? 0;
     if (monto <= 0) continue;
@@ -397,28 +629,27 @@ List<Movimiento> movimientosDe(San san) {
   return r;
 }
 
-Cubierta? _cubiertaDe(List<Cubierta> cubiertas, int entrega, Miembro deudor) {
-  for (final Cubierta c in cubiertas) {
-    if (c.entrega == entrega && c.deudor == deudor) return c;
-  }
-  return null;
-}
-
 /// Las cuotas atrasadas de [m]: las vencidas que no pagó (con a quién se le debe y de qué fecha)
-/// y las que quien organiza cubrió y todavía no le paga.
+/// y las que quien organiza cubrió y todavía no le paga. Un pago enviado que espera confirmación
+/// no es un atraso; uno que no llegó o al que se le pidió otro comprobante, sí.
 List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
   final List<EntregaDelSan> entregas = entregasDe(san);
   final int hasta = entregaVencida(entregas, hoy ?? sinTerminar.hoy);
   final List<Traspaso> traspasos = estado.traspasosDe(san);
-  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id);
+  final List<Cubierta> cubiertas = estado.cubiertasDe(san.id, san: san);
   final List<DeudaDeCuota> r = <DeudaDeCuota>[];
   for (final EntregaDelSan e in entregas) {
     if (e.indice > hasta) break;
-    final Cubierta? c = _cubiertaDe(cubiertas, e.indice, m);
-    final int monto = transferenciasDeEntrega(san, e, traspasos)
-        .where(((Miembro, Miembro, int) t) => t.$1 == m)
-        .fold(0, (int a, (Miembro, Miembro, int) t) => a + t.$3);
+    final List<(Miembro, Miembro, int)> suyas = <(Miembro, Miembro, int)>[
+      for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos))
+        if (t.$1 == m) t,
+    ];
+    Cubierta? c;
+    for (final Cubierta x in cubiertas) {
+      if (x.entrega == e.indice && x.deudor.clave == m.clave) c = x;
+    }
     if (c != null) {
+      final int monto = suyas.fold(0, (int a, (Miembro, Miembro, int) t) => a + t.$3);
       if (!c.pagada && monto > 0) {
         r.add(DeudaDeCuota(
             entrega: e.indice,
@@ -430,10 +661,12 @@ List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
       }
       continue;
     }
-    for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasos)) {
-      if (t.$1 != m) continue;
-      final (EstadoMovimiento, DateTime)? s = _estadoDelPago(san, e.indice, m, e.fecha);
-      if (s != null && s.$1 != EstadoMovimiento.noLlego) continue;
+    for (final (Miembro, Miembro, int) t in suyas) {
+      final RegistroPago? s = estado.pagoEn(san, e.indice, m, t.$2, fecha: e.fecha);
+      if (s != null &&
+          (s.estado == EstadoMovimiento.confirmado || s.estado == EstadoMovimiento.enviado)) {
+        continue;
+      }
       r.add(DeudaDeCuota(entrega: e.indice, fecha: e.fecha, para: t.$2, monto: t.$3));
     }
   }
@@ -460,7 +693,17 @@ class FilaCuadre {
     required this.movimientos,
     this.nota = '',
     this.deudas = const <DeudaDeCuota>[],
+    this.porConfirmar = 0,
   });
+
+  /// Lo que mandó y espera confirmación: no es deuda ni atraso.
+  final int porConfirmar;
+
+  /// Lo que de verdad debe: lo que le falta poner, sin lo que ya mandó y falta confirmar.
+  int get debe {
+    final int d = saldo - porConfirmar;
+    return saldo <= 0 || d <= 0 ? 0 : d;
+  }
 
   /// «Salió el 12 dic · su número lo tomó Nena R.», o vacío.
   final String nota;
@@ -477,9 +720,14 @@ class FilaCuadre {
   final int saldo;
   final List<Movimiento> movimientos;
 
-  String get textoSaldo => saldo == 0
-      ? 'Al día'
-      : (saldo > 0 ? 'Debe ${rd(saldo)}' : 'Se le debe ${rd(-saldo)}');
+  String get textoSaldo {
+    if (saldo == 0) return 'Al día';
+    if (saldo < 0) return 'Se le debe ${rd(-saldo)}';
+    if (debe == 0) return 'Enviado, falta confirmar';
+    return porConfirmar > 0
+        ? 'Debe ${rd(debe)} · enviado ${rd(porConfirmar)}, falta confirmar'
+        : 'Debe ${rd(saldo)}';
+  }
 }
 
 class Cuadre {
@@ -492,10 +740,17 @@ class Cuadre {
   /// La última entrega vencida que cuenta en los saldos (−1 si ninguna).
   final int hastaEntrega;
 
-  /// Lo que falta por cuadrar: lo que algunas personas deben (es lo mismo que se les debe a otras).
-  int get porCuadrar => filas.fold(0, (int a, FilaCuadre f) => f.saldo > 0 ? a + f.saldo : a);
+  /// Lo que falta por cuadrar: lo que algunas personas deben, sin lo enviado que falta confirmar.
+  int get porCuadrar => filas.fold(0, (int a, FilaCuadre f) => a + f.debe);
 
-  String get linea => porCuadrar == 0 ? 'Todo cuadra.' : 'Faltan ${rd(porCuadrar)} por cuadrar.';
+  /// Lo enviado que espera confirmación.
+  int get porConfirmar => filas.fold(
+      0, (int a, FilaCuadre f) => f.saldo > 0 ? a + (f.porConfirmar < f.saldo ? f.porConfirmar : f.saldo) : a);
+
+  String get linea {
+    if (porCuadrar > 0) return 'Faltan ${rd(porCuadrar)} por cuadrar.';
+    return porConfirmar > 0 ? 'Falta confirmar ${rd(porConfirmar)}.' : 'Todo cuadra.';
+  }
 }
 
 /// El cuadre de [san] a [hoy] (el «hoy» de la app si no se dice).
@@ -541,11 +796,19 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
     // quien la debía la devuelve con un pago entre personas.
     int pagado = 0;
     int cobrado = 0;
+    int enviado = 0;
     final List<Movimiento> suyos = <Movimiento>[];
     for (final Movimiento x in libro) {
       if (x.de != m && x.para != m) continue;
       suyos.add(x);
-      if (!x.esDinero || !x.confirmado || x.fecha > hasta) continue;
+      if (!x.esDinero || x.fecha > hasta) continue;
+      if (x.tipo == TipoMovimiento.cuota &&
+          x.estado == EstadoMovimiento.enviado &&
+          x.de == m &&
+          x.para != m) {
+        enviado += x.monto;
+      }
+      if (!x.confirmado) continue;
       if (x.de == m) pagado += x.monto;
       if (x.para == m) cobrado += x.monto;
     }
@@ -558,6 +821,7 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
       movimientos: suyos,
       nota: nota,
       deudas: deudasDe(san, m, hoy: dia),
+      porConfirmar: enviado,
     ));
   }
   return Cuadre(san, filas, libro, hasta);
@@ -571,6 +835,7 @@ String textoDeMovimiento(Movimiento x, Miembro m) {
     EstadoMovimiento.confirmado => 'confirmado',
     EstadoMovimiento.enviado => 'enviado, falta confirmar',
     EstadoMovimiento.noLlego => 'marcado «No me llegó»',
+    EstadoMovimiento.pideOtro => 'falta otro comprobante',
   };
   switch (x.tipo) {
     case TipoMovimiento.cobro:
@@ -619,7 +884,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
         f.numeros,
         celdaNumerica(f.pagado),
         celdaNumerica(f.cobrado),
-        celdaNumerica(f.saldo > 0 ? f.saldo : 0),
+        celdaNumerica(f.debe),
         celdaNumerica(f.saldo < 0 ? -f.saldo : 0),
       ],
     <String>[
@@ -627,7 +892,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
       '',
       celdaNumerica(suma((FilaCuadre f) => f.pagado)),
       celdaNumerica(suma((FilaCuadre f) => f.cobrado)),
-      celdaNumerica(suma((FilaCuadre f) => f.saldo > 0 ? f.saldo : 0)),
+      celdaNumerica(suma((FilaCuadre f) => f.debe)),
       celdaNumerica(suma((FilaCuadre f) => f.saldo < 0 ? -f.saldo : 0)),
     ],
   ];
@@ -648,6 +913,7 @@ List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
             EstadoMovimiento.confirmado => 'confirmado',
             EstadoMovimiento.enviado => 'enviado',
             EstadoMovimiento.noLlego => 'no llegó',
+            EstadoMovimiento.pideOtro => 'falta otro comprobante',
           },
           x.comprobante ? 'sí' : 'no',
         ],

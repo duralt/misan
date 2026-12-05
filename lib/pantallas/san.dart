@@ -84,7 +84,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final bool admin = puedeOrganizar(san);
     if (_vista == 2) return null;
     if (admin) {
-      final int n = estado.debenOficina;
+      final int n = estado.debenDe(san);
       return BarraInferior(hijos: <Widget>[
         Expanded(
           child: FilledButton(
@@ -204,9 +204,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final ThemeData t = Theme.of(context);
     final ColoresMiSan k = context.col;
     final List<Miembro> quienes = <Miembro>[
-      for (final CuotaMiembro q in estado.cuotasOficina)
+      for (final CuotaMiembro q in estado.cuotasDe(san))
         if (puedeOrganizar(san) &&
-            san.id == oficina.id &&
             (q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego))
           q.miembro,
     ];
@@ -479,8 +478,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final ColorScheme c = t.colorScheme;
     // Quien cobra no se paga a sí misma: su fila (sea quien sea, no solo la tuya) no cuenta ni sale.
     final List<CuotaMiembro> todas = <CuotaMiembro>[
-      for (final CuotaMiembro q in estado.cuotasOficina)
-        if (q.miembro != san.turnoProximo.miembro) q,
+      for (final CuotaMiembro q in estado.cuotasDe(san))
+        if (q.estado != EstadoCuota.propia) q,
     ];
     List<CuotaMiembro> de(bool Function(EstadoCuota e) f) =>
         todas.where((CuotaMiembro q) => f(q.estado)).toList();
@@ -723,7 +722,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         if (_vista == 0) {
           cuerpo = _vistaTurnos(san);
         } else if (_vista == 1) {
-          cuerpo = admin ? _vistaCuotasAdmin(san) : _vistaCuotasParticipas();
+          // La estructura vigente del san (con las salidas ya hechas), leída otra vez en cada cambio.
+          cuerpo = admin ? _vistaCuotasAdmin(_san) : _vistaCuotasParticipas();
         } else {
           cuerpo = _vistaMiembros(san);
         }
@@ -771,7 +771,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               Expanded(child: cuerpo),
             ],
           ),
-          bottomNavigationBar: _barraInferior(san),
+          bottomNavigationBar: _barraInferior(_san),
         );
       },
     );

@@ -38,7 +38,7 @@ class _HojaRecordar extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     // Quienes deben: los atrasados primero, después el resto en el orden de la lista.
-    final List<CuotaMiembro> deben = estado.cuotasOficina
+    final List<CuotaMiembro> deben = estado.cuotasDe(san)
         .where((CuotaMiembro q) =>
             q.estado == EstadoCuota.pendiente ||
             q.estado == EstadoCuota.atrasado ||

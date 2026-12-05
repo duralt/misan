@@ -73,7 +73,8 @@ void main() {
       final (Miembro llego, Miembro noLlego) = dosDistintas(pagos);
       a.confirmarRevision(contabilidad,
           llegaron: <Miembro>[llego], noLlegaron: <Miembro>[noLlego]);
-      expect(almacen.leer(claveRevisiones), isNotNull);
+      // 0.16.4: se guarda en el libro.
+      expect(almacen.leer(EstadoApp.claveLibro), isNotNull);
 
       final EstadoApp b = EstadoApp()..usarAlmacen(almacen);
       final List<PagoRevisable> despues = ajenos(b, contabilidad);

@@ -71,9 +71,10 @@ void main() {
         pago('Elena', 5000, EstadoRevision.porRevisar),
         pago('Fabio', 5000, EstadoRevision.noLlego),
       ];
+      // 0.16.4: las marcas van por identificador de persona, no por nombre.
       final ResumenRevision r = resumenDeRevision(pagos, <String, MarcaPago>{
-        'Carla': MarcaPago.llego,
-        'Dario': MarcaPago.noLlego,
+        pagos[2].de.clave: MarcaPago.llego,
+        pagos[3].de.clave: MarcaPago.noLlego,
       });
       expect(r.pagos, 5);
       expect(r.monto, 25000);
@@ -92,7 +93,7 @@ void main() {
         pago('Beto', 1500, EstadoRevision.porRevisar),
       ];
       final ResumenRevision r =
-          resumenDeRevision(pagos, <String, MarcaPago>{'Ana': MarcaPago.llego});
+          resumenDeRevision(pagos, <String, MarcaPago>{pagos[0].de.clave: MarcaPago.llego});
       expect(r.monto, 2000);
       expect(r.llegaronMonto, 500);
     });

@@ -607,8 +607,14 @@ String tablaDeXlsx(Uint8List bytes) {
   return b.toString();
 }
 
-/// Una persona traída de Excel, sin cuenta de cobro todavía.
-Miembro miembroImportado(String nombre, String? telefono) {
+int _seqPersona = 0;
+
+/// Un identificador nuevo para una persona que entra a MiSan (no se repite en esta sesión).
+String nuevoIdDePersona() =>
+    'p-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${(++_seqPersona).toRadixString(36)}';
+
+/// Una persona traída de Excel, sin cuenta de cobro todavía. [id] es el suyo si ya lo tenía.
+Miembro miembroImportado(String nombre, String? telefono, {String? id}) {
   final List<String> partes =
       nombre.trim().split(RegExp(r'\s+')).where((String p) => p.isNotEmpty).toList();
   final String corto = partes.length > 1
@@ -621,6 +627,7 @@ Miembro miembroImportado(String nombre, String? telefono) {
     telefono: leerCelular(telefono ?? '') ?? telefono ?? '',
     cuenta: CuentaCobro(
         banco: '', tipo: '', numero: '', titular: nombre.trim(), documento: ''),
+    id: id ?? nuevoIdDePersona(),
   );
 }
 

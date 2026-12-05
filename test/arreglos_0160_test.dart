@@ -199,8 +199,9 @@ void main() {
       final Miembro a = Miembro('Nena Rosario', 'Nena R.', 'NR', telefono: '+18095550166', cuenta: Gente.ana.cuenta);
       final Miembro b = Miembro('Nena Rosario', 'Nena R.', 'NR', telefono: '+18295550177', cuenta: Gente.ana.cuenta);
       estado.sellarParaPrueba('x-sellos', 0, a, EstadoMovimiento.confirmado, DateTime(2026, 12, 1));
-      expect(estado.sellosDelLibro['x-sellos|0|${a.clave}'], isNotNull);
-      expect(estado.sellosDelLibro['x-sellos|0|${b.clave}'], isNull);
+      // 0.16.4: el libro guarda por identificador de persona (aquí, sin identificador, el celular).
+      expect(estado.libroEscrito.any((RegistroPago r) => r.sanId == 'x-sellos' && r.de == a.clave), isTrue);
+      expect(estado.libroEscrito.any((RegistroPago r) => r.sanId == 'x-sellos' && r.de == b.clave), isFalse);
     });
   });
 
@@ -227,12 +228,15 @@ void main() {
       estado.usarAlmacen(almacen);
       estado.limpiarEnMemoria();
       estado.confirmarPago(Gente.wanda);
-      final String clave = 'oficina|${fechaActualDe(oficina)}|${Gente.wanda.clave}';
-      expect(estado.sellosDelLibro[clave]?.estado, EstadoMovimiento.confirmado);
+      // 0.16.4: se comprueba desde fuera, con lo que dice Cuotas.
+      EstadoCuota deWanda() =>
+          estado.cuotasOficina.firstWhere((CuotaMiembro c) => c.miembro == Gente.wanda).estado;
+      expect(deWanda(), EstadoCuota.confirmado);
       estado.limpiarEnMemoria();
-      expect(estado.sellosDelLibro, isEmpty);
+      expect(estado.libroEscrito, isEmpty);
+      expect(deWanda(), EstadoCuota.porConfirmar);
       estado.usarAlmacen(almacen);
-      expect(estado.sellosDelLibro[clave]?.estado, EstadoMovimiento.confirmado);
+      expect(deWanda(), EstadoCuota.confirmado);
       estado.limpiarEnMemoria();
       estado.usarAlmacen(AlmacenEnMemoria());
     });
@@ -241,7 +245,7 @@ void main() {
       final AlmacenEnMemoria vacio = AlmacenEnMemoria();
       estado.limpiarEnMemoria();
       estado.usarAlmacen(vacio);
-      expect(estado.sellosDelLibro, isEmpty);
+      expect(estado.libroEscrito, isEmpty);
       expect(movimientosDe(oficina), isNotEmpty);
     });
   });
