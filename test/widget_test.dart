@@ -1167,6 +1167,7 @@ void main() {
     expect(find.textContaining('8 de 10 fechas completas'), findsOneWidget);
     expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 5 números por repartir.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Deshacer'));
     await tester.pump();
     expect(find.text('Acomodar a los 2'), findsOneWidget);
@@ -1214,7 +1215,7 @@ void main() {
     await elegirFecha(tester, '¿A cuál?', '9 · lun 12 abr · caben 3');
     await tester.tap(find.widgetWithText(FilledButton, 'Partir'));
     await tester.pumpAndSettle();
-    expect(find.text('2 sin fecha y 3 el 12 abr'), findsOneWidget);
+    expect(find.text('3 el 12 abr y 2 sin fecha'), findsOneWidget);
     await elegirFecha(tester, '¿Cuándo cobra?', '10 · mié 28 abr · caben 2');
     expect(find.text('Cuadra: 100 de 100'), findsOneWidget);
     expect(find.textContaining('Las 10 fechas reparten RD\$100,000 cada una'), findsOneWidget);
@@ -1254,7 +1255,7 @@ void main() {
     expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
     await tocarPaso(tester, 'Agregar un número', 5);
     expect(paso(tester, 'Agregar un número').onPressed, isNull);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('3')), findsOneWidget);
     await tester.enterText(campoDe('Nombre'), 'Prueba Uno');
     await tester.pump();
     await tester.tap(find.text('Agregar y poner otra'));
@@ -1611,7 +1612,7 @@ void main() {
         'Beto\t12\t5\t27/01/2027');
     await tester.pumpAndSettle();
     expect(find.text('Revisa este teléfono'), findsOneWidget);
-    expect(find.textContaining('Corrige 1 fila'), findsNothing);
+    expect(find.text('Corrige 1 fila para seguir.'), findsOneWidget);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
     await tester.tap(find.text('Beto'));

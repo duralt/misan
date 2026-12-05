@@ -665,6 +665,12 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                   child: Text('Mis contactos', style: t.textTheme.titleLarge),
                 ),
               ),
+              if (faltan.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text('Ya agregaste a todos tus contactos.', style: t.textTheme.bodyLarge),
+                )
+              else
               Grupo(
                 borde: true,
                 sangria: 60,

@@ -227,6 +227,18 @@ List<String> _celdas(String linea, String sep) {
 /// (tabulador, punto y coma o coma). Los títulos se reconocen por contenido; sin títulos, el orden
 /// es Nombre, Teléfono, Números, Total, Fecha.
 TablaLeida leerTabla(String texto) {
+  return _leerTabla(texto);
+}
+
+/// Una columna cuyos datos son fechas es la de fechas, diga lo que diga su título («Cobra»).
+bool _esColumnaDeFechas(List<List<String>> filas, int i) {
+  for (final List<String> f in filas.skip(1)) {
+    if (i < f.length && f[i].trim().isNotEmpty) return leerFecha(f[i].trim()) != null;
+  }
+  return false;
+}
+
+TablaLeida _leerTabla(String texto) {
   final List<String> lineas = texto
       .replaceAll(_bom, '')
       .split(RegExp(r'\r?\n'))
@@ -266,6 +278,8 @@ TablaLeida leerTabla(String texto) {
       poner('telefono', i);
     } else if (c.contains('num') || c.contains('cant')) {
       poner('numeros', i);
+    } else if (_esColumnaDeFechas(filas, i)) {
+      poner('fecha', i);
     } else if (c.contains('total') ||
         c.contains('monto') ||
         c.contains('paga') ||

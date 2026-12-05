@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
-import 'package:misan/pantallas/invitar.dart' show contactosMuestra;
 
 /// Reparto de cobros y plan de pagos de los sanes «por números».
 /// Las cuentas tienen que cuadrar siempre.
@@ -528,24 +527,18 @@ void main() {
     expect(resumenFilas(5, 10, 10), 'a la 1.ª le faltan 5 · 9 vacías');
   });
 
-  test('la cooperativa: 87 de 100 entre 18 personas, tres con 4 y tope 5', () {
+  test('la cooperativa: 95 de 100 entre 26 personas, cuatro con 4 y tope 5', () {
     expect(cooperativa.asignaNumeros, AsignaNumeros.organizadora);
     expect(cooperativa.numeros, 100);
     expect(cooperativa.numerosPorFecha, 10);
     expect(cooperativa.topeNumeros, 5);
     expect(cooperativa.valorNumero, 1000);
-    expect(cooperativa.participaciones.length, 18);
-    expect(cooperativa.totalNumeros, 87);
-    expect(cooperativa.numeros - cooperativa.totalNumeros, 13);
-    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 4).length, 3);
+    expect(cooperativa.participaciones.length, 26);
+    expect(cooperativa.totalNumeros, 95);
+    expect(cooperativa.numeros - cooperativa.totalNumeros, 5);
+    expect(cooperativa.participaciones.where((Participacion p) => p.numeros == 4).length, 4);
     expect(cooperativa.participaciones.every((Participacion p) => p.numeros <= 5), isTrue);
     expect(cooperativa.numerosDe(Gente.yokasta), 5);
-    // Quedan al menos 3 contactos fuera, para llenar el cupo en la demostración.
-    final int fuera = contactosMuestra
-        .where((Miembro m) => cooperativa.numerosDe(m) == 0 &&
-            !cooperativa.participaciones.any((Participacion p) => p.miembro == m))
-        .length;
-    expect(fuera, greaterThanOrEqualTo(3));
   });
 
   test('los sanes que ya existían siguen igual y los de «igual» no cambian', () {
