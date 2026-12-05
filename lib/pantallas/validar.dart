@@ -563,7 +563,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
 
   bool _pendiente(int i) {
     final PagoRevisable p = _pago(i);
-    return p.porRevisar && widget.marcas[p.de.nombre] == null;
+    return p.porRevisar && widget.marcas[p.de.clave] == null;
   }
 
   /// El siguiente por revisar después de [desde] (da la vuelta), o -1.
@@ -583,7 +583,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
 
   void _marcar(MarcaPago m) {
     final PagoRevisable p = _pago(_i);
-    widget.marcas[p.de.nombre] = m;
+    widget.marcas[p.de.clave] = m;
     widget.alCambiar();
     setState(() {});
     final int sig = _siguientePendiente(_i);
@@ -605,7 +605,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
 
   void _pedirOtro() {
     final PagoRevisable p = _pago(_i);
-    widget.marcas.remove(p.de.nombre);
+    widget.marcas.remove(p.de.clave);
     widget.alCambiar();
     estado.pedirOtroComprobante(widget.san, p.de);
     avisar(context, 'Le avisamos a ${p.de.corto}');
@@ -621,7 +621,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final PagoRevisable p = _pago(i);
-    final MarcaPago? m = widget.marcas[p.de.nombre];
+    final MarcaPago? m = widget.marcas[p.de.clave];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: <Widget>[

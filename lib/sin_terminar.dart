@@ -34,7 +34,8 @@ List<Miembro> get _conocidos => <Miembro>[
     ];
 
 Map<String, Object?> miembroAJson(Miembro m) => <String, Object?>{
-      'id': m.clave,
+      // «mid»: el identificador de la persona (el «id» lo usan las filas que la llevan).
+      'mid': m.clave,
       'nombre': m.nombre,
       'telefono': m.telefono,
     };
@@ -43,7 +44,7 @@ Map<String, Object?> miembroAJson(Miembro m) => <String, Object?>{
 /// el teléfono guardado; si no es de muestra, uno importado con su mismo identificador.
 Miembro miembroDeJson(Map<String, Object?> j) {
   final String nombre = j['nombre']! as String;
-  final String? id = j['id'] as String?;
+  final String? id = j['mid'] as String?;
   // Un guardado de antes trae «809-555-0141»: se pasa al formato internacional.
   final String crudo = (j['telefono'] as String?) ?? '';
   final String telefono = leerCelular(crudo) ?? crudo;

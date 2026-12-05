@@ -429,8 +429,8 @@ RegistroPago? semillaDelLibro(San san, int k, Miembro de, Miembro para, DateTime
     return reg(EstadoMovimiento.confirmado, fechaEntrega);
   }
   if (san.seRifa) {
-    // Al empezar, todos habían pagado la entrega que sigue; tras cada rifa, los pagos de la
-    // siguiente llegan enviados, por confirmar. La cuota de quien organiza ya está contada.
+    // Al empezar, todos habían pagado la entrega que sigue. Tras cada rifa, la app escribe los
+    // pagos de la siguiente como enviados (véase `EstadoApp._guardarRifa`).
     final int base = san.id == 'barrio' ? _rifasDeMuestra : 0;
     if (k < base || de == san.organizadora) return null;
     final List<Miembro> otros = <Miembro>[
@@ -441,7 +441,7 @@ RegistroPago? semillaDelLibro(San san, int k, Miembro de, Miembro para, DateTime
     if (i < 0) return null;
     final datos = datosDePagoDemo(san.id, de, i, otros.length);
     return reg(
-      k == base ? EstadoMovimiento.confirmado : EstadoMovimiento.enviado,
+      EstadoMovimiento.confirmado,
       k == base ? _inicioDeLaMaqueta : fechaEntrega,
       comprobante: datos.tiene,
       hora: datos.cuando,

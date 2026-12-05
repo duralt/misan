@@ -4728,6 +4728,14 @@ class EstadoApp extends ChangeNotifier {
     return f == null ? null : semillaDelLibro(san, k, de, para, f);
   }
 
+  /// La entrega en curso de [san] en este estado (en un san que se rifa, la que sigue a las rifas
+  /// hechas aquí).
+  int _fechaActual(San san) {
+    if (!san.seRifa) return fechaActualDe(san);
+    final int n = rifasDe(san).length;
+    return n >= san.nFechas ? san.nFechas - 1 : n;
+  }
+
   bool _vaPorQuienOrganiza(San san, Miembro para) =>
       para != san.organizadora &&
       (san.seRifa || (san.porNumeros && san.recibeViaDe(para) == PagoVia.organizadora));
@@ -4763,7 +4771,7 @@ class EstadoApp extends ChangeNotifier {
     if (san.seRifa) return san.organizadora;
     if (san.porNumeros) return Gente.yokasta;
     final List<EntregaDelSan> es = entregasDe(san);
-    final int k = fechaActualDe(san);
+    final int k = _fechaActual(san);
     return k >= 0 && k < es.length && es[k].cobran.isNotEmpty
         ? es[k].cobran.first.$1
         : san.turnoProximo.miembro;
@@ -4771,7 +4779,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// El pago de [m] en la entrega en curso de [san], a quien recibe ahí.
   RegistroPago? _pagoEnCurso(San san, Miembro m) =>
-      pagoEn(san, fechaActualDe(san), m, _recibeEnCurso(san));
+      pagoEn(san, _fechaActual(san), m, _recibeEnCurso(san));
 
   void _conocer(Miembro m) => _personasDelLibro[m.clave] = m;
 
@@ -4820,7 +4828,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Escribe [e] para lo que [m] paga en la entrega en curso de [san] a la persona que confirma.
   void _anotarEnCurso(San san, Miembro m, EstadoMovimiento e) =>
-      _anotar(san, fechaActualDe(san), m, _recibeEnCurso(san), e);
+      _anotar(san, _fechaActual(san), m, _recibeEnCurso(san), e);
 
   /// Solo para pruebas: deja escrito el pago de [m] en la entrega [k] de [sanId] (a quien le toque).
   @visibleForTesting
@@ -4956,7 +4964,7 @@ class EstadoApp extends ChangeNotifier {
             if (m == null) continue;
             final Object? iso = cuandos is Map ? cuandos[n] : null;
             final DateTime c = (iso is String ? DateTime.tryParse(iso) : null) ?? hoy();
-            escribir(san, fechaActualDe(san), m, _recibeEnCurso(san).clave, e, c);
+            escribir(san, _fechaActual(san), m, _recibeEnCurso(san).clave, e, c);
           }
         }
 
@@ -5024,6 +5032,7 @@ class EstadoApp extends ChangeNotifier {
     _almacen = almacen;
     _leerSorteos();
     _leerSalidas();
+    _leerRifas();
     _leerLibro();
     notifyListeners();
   }
@@ -5112,8 +5121,8 @@ class EstadoApp extends ChangeNotifier {
   /// Quiénes ya le pagaron a quien organiza y ya está confirmado, para la próxima entrega (sale
   /// del libro). La cuota de quien organiza ya está contada.
   Set<Miembro> pagaronDe(San san) {
-    rifasDe(san);
-    final int k = fechaActualDe(san);
+    if (!san.seRifa) return <Miembro>{for (final Participacion p in san.participaciones) p.miembro};
+    final int k = _fechaActual(san);
     final Miembro org = san.organizadora;
     return <Miembro>{
       for (final Participacion p in san.participaciones)
@@ -5179,10 +5188,92 @@ class EstadoApp extends ChangeNotifier {
   }
 
   void _guardarRifa(San san, Rifa r) {
-    // Lo de esta entrega ya está en el libro; los pagos de la próxima llegan enviados, por
-    // confirmar (véase [semillaDelLibro]).
+    // Lo de esta entrega ya está en el libro. Los pagos de la próxima llegan simulados como
+    // enviados, por confirmar (los mandaron todos); la cuota de quien organiza ya está contada.
     _rifas[san.id] = <Rifa>[...rifasDe(san), r];
+    _guardarRifas();
+    if (proximaEntrega(san) != null) {
+      for (final Participacion p in san.participaciones) {
+        if (p.miembro != san.organizadora) _anotarEnCurso(san, p.miembro, EstadoMovimiento.enviado);
+      }
+    }
+    _guardarLibro();
     notifyListeners();
+  }
+
+  static const String claveRifas = 'misan.rifas.v1';
+
+  /// Las rifas hechas en la app (las de muestra no se guardan: salen de su clave).
+  void _guardarRifas() {
+    _almacen.guardar(
+      claveRifas,
+      jsonEncode(<String, Object?>{
+        'v': 1,
+        'sanes': <String, Object?>{
+          for (final MapEntry<String, List<Rifa>> e in _rifas.entries)
+            e.key: <Object?>[
+              for (final Rifa x in e.value.skip(e.key == 'barrio' ? 3 : 0))
+                <String, Object?>{
+                  'f': x.fecha.toIso8601String(),
+                  'clave': x.clave,
+                  'papelito': x.conPapelito,
+                  if (x.anotadaPor != null) 'anoto': miembroAJson(x.anotadaPor!),
+                  'salieron': <Object?>[
+                    for (final Boleto b in x.salieron)
+                      <String, Object?>{'n': b.n, ...miembroAJson(b.miembro)},
+                  ],
+                },
+            ],
+        },
+      }),
+    );
+  }
+
+  void _leerRifas() {
+    _rifas.clear();
+    final String? texto = _almacen.leer(claveRifas);
+    if (texto == null) return;
+    try {
+      final Object? crudo = jsonDecode(texto);
+      if (crudo is! Map || crudo['v'] != 1 || crudo['sanes'] is! Map) return;
+      (crudo['sanes'] as Map<Object?, Object?>).forEach((Object? id, Object? lista) {
+        if (id is! String || lista is! List) return;
+        final San? san = sanPorId(id);
+        if (san == null) return;
+        final List<Rifa> hechas = <Rifa>[...rifasDe(san)];
+        for (final Object? o in lista) {
+          final Map<String, Object?> j = Map<String, Object?>.from(o! as Map<Object?, Object?>);
+          hechas.add(Rifa(
+            fecha: DateTime.parse(j['f']! as String),
+            clave: j['clave']! as String,
+            conPapelito: j['papelito'] == true,
+            anotadaPor: j['anoto'] == null
+                ? null
+                : miembroDeJson(Map<String, Object?>.from(j['anoto']! as Map<Object?, Object?>)),
+            salieron: <Boleto>[
+              for (final Object? b in j['salieron']! as List<Object?>)
+                Boleto(
+                  _deLaRifa(san, Map<String, Object?>.from(b! as Map<Object?, Object?>)),
+                  (b as Map<Object?, Object?>)['n']! as int,
+                ),
+            ],
+          ));
+        }
+        _rifas[id] = hechas;
+      });
+    } catch (_) {
+      // Guardado dañado: se ignora y se empieza con las rifas de muestra.
+      _rifas.clear();
+    }
+  }
+
+  /// La persona del san que salió en una rifa guardada (la misma del san, no una copia).
+  Miembro _deLaRifa(San san, Map<String, Object?> j) {
+    final Miembro m = miembroDeJson(j);
+    for (final Participacion p in san.participaciones) {
+      if (p.miembro.clave == m.clave) return p.miembro;
+    }
+    return m;
   }
 
   /// Avisos de la bandeja por las rifas hechas en esta sesión.
@@ -5214,7 +5305,7 @@ class EstadoApp extends ChangeNotifier {
   List<CuotaMiembro> cuotasDe(San san) {
     if (san.porNumeros || san.seRifa) return <CuotaMiembro>[];
     final List<EntregaDelSan> entregas = entregasDe(san);
-    final int k = fechaActualDe(san);
+    final int k = _fechaActual(san);
     if (k < 0 || k >= entregas.length) return <CuotaMiembro>[];
     final EntregaDelSan e = entregas[k];
     final Miembro recibe = _recibeEnCurso(san);
@@ -5331,7 +5422,7 @@ class EstadoApp extends ChangeNotifier {
   List<PagoRevisable> pagosParaRevisar(San san) {
     // Solo los pagos que le llegan a la persona de la sesión; nunca la lista de todos.
     if (!puedeConfirmar(san)) return <PagoRevisable>[];
-    final int k = fechaActualDe(san);
+    final int k = _fechaActual(san);
     final Miembro recibe = _recibeEnCurso(san);
     if (san.seRifa) {
       return <PagoRevisable>[
@@ -5468,7 +5559,7 @@ class EstadoApp extends ChangeNotifier {
       for (final San s in <San>[oficina, barrio, ...sanesTodos]) s.id: sanPorId(s.id) ?? s,
     };
     for (final San san in sanes.values) {
-      final int k = fechaActualDe(san);
+      final int k = _fechaActual(san);
       final Set<String> vistos = <String>{};
       for (final RegistroPago x in _libro.values) {
         if (x.sanId != san.id || x.entrega != k || x.tramite.isNotEmpty || x.cubierta) continue;
@@ -5534,7 +5625,7 @@ class EstadoApp extends ChangeNotifier {
   void deshacerConfirmacion(Miembro m) {
     final San san = _oficina;
     _libro.remove(RegistroPago.claveDe(
-        san.id, fechaActualDe(san), m.clave, _recibeEnCurso(san).clave));
+        san.id, _fechaActual(san), m.clave, _recibeEnCurso(san).clave));
     _guardarLibro();
     notifyListeners();
   }
@@ -5610,7 +5701,7 @@ class EstadoApp extends ChangeNotifier {
   /// Mandas tu cuota: queda en el libro como enviada, con o sin comprobante.
   void enviarPagoFamiliar() {
     final San san = _familiar;
-    _anotar(san, fechaActualDe(san), Gente.yokasta, _recibeEnCurso(san), EstadoMovimiento.enviado,
+    _anotar(san, _fechaActual(san), Gente.yokasta, _recibeEnCurso(san), EstadoMovimiento.enviado,
         comprobante: _captura);
     _guardarLibro();
     notifyListeners();
