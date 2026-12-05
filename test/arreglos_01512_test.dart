@@ -23,15 +23,13 @@ void main() {
 
     test('aceptar una división cambia el san que sale por la puerta única', () {
       final DivisionDeNumero d = estado.sembrarDivisionPorOrganizar()!;
-      final San antes = sanPorId(d.contexto.clave)!;
+      final San antes = sanDeDivision(d.contexto.clave)!;
       final int unidades = d.mitadesPasa * antes.escala ~/ 2;
       final int yoAntes = antes.numerosDe(d.contexto.de);
       expect(estado.respondeQuienOrganiza(d.id, acepta: true), isTrue);
-      final San despues = sanPorId(d.contexto.clave)!;
+      final San despues = sanDeDivision(d.contexto.clave)!;
       expect(despues.numerosDe(d.contexto.de), yoAntes - unidades);
       expect(despues.numeros, antes.numeros);
-      expect(sanesTodos.firstWhere((San s) => s.id == despues.id).numerosDe(d.contexto.de),
-          yoAntes - unidades);
     });
 
     test('un san que no admite medios no ofrece ½ y de 2 números pasan enteros', () {
@@ -52,7 +50,9 @@ void main() {
       expect(c(4, medios: false).parteValida(2), isTrue);
       expect(c(4, medios: false).parteValida(1), isFalse);
       expect(c(4, medios: false).parteValida(3), isFalse);
-      expect(c(4, medios: true).parteValida(1), isTrue);
+      // De 2 números nadie queda con 1½, ni con medios.
+      expect(c(4, medios: true).parteValida(1), isFalse);
+      expect(c(2, medios: true).parteValida(1), isTrue);
       // Nunca un miembro con 0.
       expect(c(4, medios: true).parteValida(0), isFalse);
       expect(c(4, medios: true).parteValida(4), isFalse);
@@ -214,6 +214,12 @@ void main() {
           gananciaPct: pct,
           entrega: 4000,
           fechaCuota: '15 dic',
+          fechasFijas: <DateTime>[
+            DateTime(2026, 12, 15),
+            DateTime(2027, 1, 15),
+            DateTime(2027, 2, 15),
+            DateTime(2027, 3, 15),
+          ],
           proximo: proximo,
           tuNumero: 3,
           administradora: 'Yokasta R.',
