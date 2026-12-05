@@ -341,9 +341,10 @@ void main() {
     for (final String linea in fuente.split('\n')) {
       if (linea.trimLeft().startsWith('//')) continue;
       if (!linea.contains("'") && !linea.contains('"')) continue;
+      // Nombres de código: con letras antes o una mayúscula o «_» después, «.captura», ids con guion y archivos.
       final String sinIdent = linea
-          .replaceAll(RegExp(r'\w*[cC]aptura\w*'), '')
-          .replaceAll(RegExp(r'captura\.dart'), '');
+          .replaceAll(RegExp(r'captura\.dart'), '')
+          .replaceAll(RegExp(r'\w+[cC]aptura\w*|[cC]aptura[A-Z_]\w*|[.\-/]captura\b'), '');
       if (sinIdent.contains('aptura')) malos.add(linea);
     }
     return malos;
