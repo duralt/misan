@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(92);
+select plan(118);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -107,7 +107,8 @@ reset role;
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.s')::uuid), 1, 'Y no se guardó otra fila');
 
 -- Mover a mano deja rastro y repetir_sorteo lo delata como «movido»
-select set_config('t.reparto', (
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select set_config('t.swap', (
   with x as (
     select (select c.miembro_id from public.cobros c join public.fechas f on f.id = c.fecha_id where f.san_id = current_setting('t.s')::uuid and f.n = 1 and not c.pedido) as a,
            (select c.miembro_id from public.cobros c join public.fechas f on f.id = c.fecha_id where f.san_id = current_setting('t.s')::uuid and f.n = 2 limit 1) as b)
@@ -116,8 +117,10 @@ select set_config('t.reparto', (
                                           'numeros', c.numeros, 'via', c.via, 'pedido', c.pedido))
         from public.cobros c where c.fecha_id = f.id)) order by f.n)
     from public.fechas f, x where f.san_id = current_setting('t.s')::uuid)::text, true);
-select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.guardar_reparto(current_setting('t.s')::uuid, current_setting('t.reparto')::jsonb) $$, 'Quien organiza mueve a mano a dos personas');
+select throws_ok($$ select public.guardar_reparto(current_setting('t.s')::uuid, current_setting('t.swap')::jsonb) $$, 'P0001',
+  'En un san que se sortea en la app solo se colocan a mano los turnos pedidos', 'guardar_reparto no reordena a quien salió del sorteo');
+select lives_ok($$ select public.cambiar_fecha((select id from public.fechas where san_id = current_setting('t.s')::uuid and n = 2), '2027-06-16') $$,
+  'Quien organiza cambia la fecha 2 a mano');
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select is(public.repetir_sorteo(current_setting('t.s')::uuid) ->> 'estado', 'movido', 'Después, repetir_sorteo dice «movido»');
 select is((public.repetir_sorteo(current_setting('t.s')::uuid) ->> 'igual')::boolean, false, 'Y ya no es igual');
@@ -167,6 +170,62 @@ select lives_ok($$ select public.guardar_reparto(current_setting('t.s')::uuid, c
 select is(public.repetir_sorteo(current_setting('t.s')::uuid) ->> 'estado', 'lista_cambiada', 'Un turno fijo nuevo cambia la lista');
 select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.s')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'turno_fijo'), 1, 'Y queda anotado como turno fijo');
 
+-- Activar un san por sorteo: hace falta el sorteo y que la lista siga siendo la sorteada
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.activar_san(current_setting('t.s')::uuid) $$, 'P0001', 'Falta sortear: la lista cambió después del último sorteo.', 'Ni con la lista cambiada después del último sorteo');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.s')::uuid) $$, 'Se sortea la lista nueva');
+select lives_ok($$ select public.cambiar_fecha((select id from public.fechas where san_id = current_setting('t.s')::uuid and n = 2), '2027-06-17') $$, 'Una fecha movida a mano después del sorteo');
+select is(public.repetir_sorteo(current_setting('t.s')::uuid) ->> 'estado', 'movido', 'queda «movido»');
+select lives_ok($$ select public.activar_san(current_setting('t.s')::uuid) $$, 'y aun así se activa con el sorteo vigente');
+select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.s')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'fecha'), 4, 'Los movimientos de fecha quedan a la vista (2 + 2)');
+select lives_ok($$ select public.cambiar_fecha((select id from public.fechas where san_id = current_setting('t.s')::uuid and n = 2), '2027-06-18') $$, 'Con el san andando también se cambia una fecha');
+select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.s')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'fecha'), 6, 'y se anota, con el san ya activo');
+
+-- Todos con turno fijo: el sorteo se hace igual y queda guardado
+select set_config('t.f', public.crear_san('{"nombre":"Todos fijos","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"primer_pago":"2027-12-06","mis_numeros":2}'::jsonb)::text, true);
+select lives_ok($$ select public.armar_san(current_setting('t.f')::uuid, '[{"n":1,"fecha":"2027-12-06"},{"n":2,"fecha":"2027-12-13"}]'::jsonb,
+    '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[{"n":2,"numeros":2,"pedido":true}]}]'::jsonb) $$,
+  'Se arma un san con todos con turno fijo');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select public.responder_invitacion((select id from public.miembros where san_id = current_setting('t.f')::uuid and persona_id = auth.uid()), true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select is((public.sortear_reparto(current_setting('t.f')::uuid) -> 'resultado')::text, '[]', 'Se sortea con cero personas por sortear');
+reset role;
+select is((select count(*)::int from public.sorteos where san_id = current_setting('t.f')::uuid), 1, 'Y la fila del sorteo queda guardada');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+-- cambiar un detalle y devolverlo deja las dos anotaciones y cuenta
+select lives_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.f')::uuid and nombre = 'Darío Prueba'), 1) $$, 'Se baja a Darío a 1');
+select lives_ok($$ select public.asignar_numeros((select id from public.miembros where san_id = current_setting('t.f')::uuid and nombre = 'Darío Prueba'), 2) $$, 'Y se devuelve a 2');
+select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.f')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'numeros'), 2, 'Quedan las dos anotaciones');
+select is(public.repetir_sorteo(current_setting('t.f')::uuid) ->> 'estado', 'igual', 'Y la lista vuelve a ser la sorteada');
+select lives_ok($$ select public.activar_san(current_setting('t.f')::uuid) $$, 'Se activa con todos fijos y sorteo vigente');
+-- un cambio aprobado en un san activo queda anotado
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.cam', public.pedir_cambio(
+  (select c.fecha_id from public.cobros c join public.miembros m on m.id = c.miembro_id where m.persona_id = auth.uid() and m.san_id = current_setting('t.f')::uuid),
+  (select m.id from public.miembros m where m.rol = 'organizadora' and m.san_id = current_setting('t.f')::uuid),
+  (select c.fecha_id from public.cobros c join public.miembros m on m.id = c.miembro_id where m.rol = 'organizadora' and m.san_id = current_setting('t.f')::uuid))::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.resolver_cambio(current_setting('t.cam')::uuid, true) $$, 'Quien organiza aprueba un cambio con el san activo');
+select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.f')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'cambio_aprobado'), 2, 'Quedan dos anotaciones de cambio aprobado');
+
+-- Retirar a alguien tras el sorteo deja la fila «sale»
+select set_config('t.q', public.crear_san('{"nombre":"Retirar sorteado","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"primer_pago":"2027-12-06","mis_numeros":2}'::jsonb)::text, true);
+select public.armar_san(current_setting('t.q')::uuid, '[{"n":1,"fecha":"2027-12-06"},{"n":2,"fecha":"2027-12-13"}]'::jsonb,
+    '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[{"n":2,"numeros":2,"pedido":true}]}]'::jsonb);
+select public.sortear_reparto(current_setting('t.q')::uuid);
+select lives_ok($$ select public.retirar_invitacion(current_setting('t.q')::uuid, (select id from public.miembros where san_id = current_setting('t.q')::uuid and nombre = 'Darío Prueba')) $$, 'Se retira a quien no respondió, ya con sorteo');
+reset role;
+select is((select count(*)::int from public.movimientos_sorteo where san_id = current_setting('t.q')::uuid and tipo = 'sale' and nombre = 'Darío Prueba' and miembro_id is null), 1, 'Queda la fila «sale» con el nombre');
+
+-- movimientos_sorteo es de solo añadir
+reset role;
+select throws_ok($$ update public.movimientos_sorteo set nombre = 'x' where san_id = current_setting('t.s')::uuid $$, 'P0001', 'Un movimiento anotado no se puede cambiar', 'Un movimiento no se cambia');
+select throws_ok($$ delete from public.movimientos_sorteo where san_id = current_setting('t.s')::uuid $$, 'P0001', 'Un movimiento anotado no se puede borrar', 'Ni se borra');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ delete from public.movimientos_sorteo where san_id = current_setting('t.s')::uuid $$, '42501', null, 'Desde la app tampoco');
+reset role;
+
 -- Retirar una invitación que no responde
 select set_config('t.w', public.crear_san('{"nombre":"Retirar","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-10-04","mis_numeros":1}'::jsonb)::text, true);
 select public.invitar(current_setting('t.w')::uuid, 'Darío Prueba', '809-555-0002', 1);
@@ -214,6 +273,9 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.ru', public.sortear_reparto(current_setting('t.u')::uuid)::text, true);
 select is((current_setting('t.ru')::jsonb ->> 'ok')::boolean, false, 'Sin reparto posible el sorteo dice que no');
 select matches(current_setting('t.ru')::jsonb ->> 'mensaje', '^A (Darío|Junior) Prueba no le caben sus números juntos\.$', 'Y dice a quién no le caben los números');
+reset role;
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.activar_san(current_setting('t.u')::uuid) $$, 'P0001', 'Falta sortear el orden.', 'No se activa un san por sorteo sin sorteo');
 reset role;
 select is((select count(*)::int from public.sorteos where san_id = current_setting('t.u')::uuid), 0, 'No guarda ninguna fila de sorteo');
 select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id where f.san_id = current_setting('t.u')::uuid and not c.pedido), 0, 'Ni coloca a nadie');
@@ -291,6 +353,13 @@ select is((select telefono_validado_en from public.personas_privado where person
 
 -- Un san sin sorteo no anota nada
 select is((select count(*)::int from public.movimientos_sorteo where san_id = current_setting('t.m')::uuid), 0, 'Sin sorteo no hay movimientos');
+
+-- Sorteos de antes sin foto: estado claro
+insert into public.sorteos (san_id, clave, semilla, resultado, entrada) values (current_setting('t.m')::uuid, 'X', 'viejo', '[]', '{"entran":[],"fijos":[],"fechas":[]}');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select is(public.repetir_sorteo(current_setting('t.m')::uuid) ->> 'estado', 'sin_datos', 'Un sorteo sin foto da «sin_datos», no «lista_cambiada»');
+
+reset role;
 
 select * from finish();
 rollback;

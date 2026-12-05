@@ -112,6 +112,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select lives_ok($$ select public.responder_invitacion((select id from public.miembros where san_id = current_setting('t.g')::uuid and persona_id = auth.uid()), true) $$, 'Junior acepta');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 5) $$, 'P0001', 'Ya hay gente dentro: no se puede cambiar.', 'Con gente dentro no se cambia');
+select lives_ok($$ select public.sortear_reparto(current_setting('t.g')::uuid) $$, 'Se sortea (todos con turno fijo) y queda guardado');
 select lives_ok($$ select public.activar_san(current_setting('t.g')::uuid) $$, 'Se activa el san');
 
 select results_eq($$ select bruto, cuota_propia, ganancia, neto from public.estado_cuotas

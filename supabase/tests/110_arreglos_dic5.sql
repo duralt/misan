@@ -119,6 +119,7 @@ select public.responder_invitacion((select id from public.miembros where san_id 
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select public.responder_invitacion((select id from public.miembros where san_id = current_setting('t.gg')::uuid and persona_id = auth.uid()), true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.sortear_reparto(current_setting('t.gg')::uuid);
 select public.activar_san(current_setting('t.gg')::uuid);
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select set_config('t.f2', (select id::text from public.fechas where san_id = current_setting('t.gg')::uuid and n = 2), true);
