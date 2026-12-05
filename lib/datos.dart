@@ -1873,7 +1873,14 @@ class Armado {
     final _Pasos pasos = _Pasos(topePasos);
 
     /// La primera combinación (en orden de preferencia) donde todos [items] caben, o nulo.
-    Map<int, int>? buscar(List<int> items) {
+    Map<int, int>? buscar(List<int> lista) {
+      // Los más grandes primero y, a igual tamaño, por el orden del sorteo. Quienes llevan lo mismo
+      // son intercambiables: se exige que sus fechas no bajen, para no probar lo mismo en otro orden.
+      final List<int> items = List<int>.of(lista)
+        ..sort((int a, int b) {
+          final int c = actual[b].numeros.compareTo(actual[a].numeros);
+          return c != 0 ? c : rango[a]!.compareTo(rango[b]!);
+        });
       final List<int> libres = List<int>.of(libresIni);
       final List<int> restante = List<int>.filled(items.length + 1, 0);
       final List<int> minimo = List<int>.filled(items.length + 1, 1 << 30);
@@ -1893,8 +1900,10 @@ class Armado {
         }
         if (restante[i] > espacio - perdido) return false;
         final int num = actual[items[i]].numeros;
+        final bool igual = i > 0 && actual[items[i - 1]].numeros == num;
         for (final int f in preferencia[items[i]]!) {
           if (libres[f] < num) continue;
+          if (igual && f < elegida[i - 1]) continue;
           libres[f] -= num;
           espacio -= num;
           elegida[i] = f;
@@ -1926,6 +1935,24 @@ class Armado {
         ]);
         if (solucion != null) break;
       }
+    }
+    if (solucion != null) {
+      // Quienes llevan lo mismo se reparten las fechas encontradas al azar de la semilla.
+      final Map<int, List<int>> porTamano = <int, List<int>>{};
+      for (final int k in orden) {
+        if (solucion.containsKey(k)) porTamano.putIfAbsent(actual[k].numeros, () => <int>[]).add(k);
+      }
+      final List<int> tamanos = porTamano.keys.toList()..sort();
+      final Map<int, int> mezclada = <int, int>{};
+      for (final int tam in tamanos) {
+        final List<int> quienes = porTamano[tam]!;
+        final List<int> fechasDelGrupo = <int>[for (final int k in quienes) solucion[k]!]..sort();
+        barajar(fechasDelGrupo);
+        for (int i = 0; i < quienes.length; i++) {
+          mezclada[quienes[i]] = fechasDelGrupo[i];
+        }
+      }
+      solucion = mezclada;
     }
     final List<int> quedan = List<int>.of(libresIni);
     final Map<int, int> puesta = <int, int>{};
