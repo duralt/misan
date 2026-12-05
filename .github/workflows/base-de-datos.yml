@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Levantar Supabase local (solo lo necesario)
         run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor
       - name: Pruebas pgTAP
