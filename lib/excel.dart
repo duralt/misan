@@ -190,6 +190,18 @@ class FilaImportada {
   /// El teléfono ya normalizado, o nulo si es inválido o está vacío.
   String? get telefonoOk => normalizarTelefono(telefono);
   DateTime? get fecha => fechaTexto.trim().isEmpty ? null : leerFecha(fechaTexto);
+
+  /// Si la columna de fecha trae un texto en vez de una fecha, se lee como pedido: «primer…» →
+  /// de los primeros; «mitad» o «medio» → en la mitad; «último» o «final» → de los últimos.
+  /// Cualquier otro texto no es pedido (ni error).
+  PedidoTurno get pedido {
+    if (fechaTexto.trim().isEmpty || fecha != null) return PedidoTurno.cualquiera;
+    final String s = _plano(fechaTexto);
+    if (s.contains('primer')) return PedidoTurno.primeros;
+    if (s.contains('mitad') || s.contains('medio')) return PedidoTurno.mitad;
+    if (s.contains('ultimo') || s.contains('final')) return PedidoTurno.ultimos;
+    return PedidoTurno.cualquiera;
+  }
 }
 
 /// La tabla leída: sus filas y si la primera fila eran títulos.
@@ -387,8 +399,7 @@ String? problemaDeFila(FilaImportada f, int valor,
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal) {
     return 'El total no cuadra: $n ${n == 1 ? 'número es' : 'números son'} ${rd(n * valor * multiploTotal)}';
   }
-  // Quien no trae fecha queda «Sin fecha» al armar; solo se avisa si la fecha no se entiende.
-  if (f.fechaTexto.trim().isNotEmpty && f.fecha == null) return 'No entendí esta fecha';
+  // Quien no trae fecha queda «Sin fecha» al armar; un texto en vez de fecha es un pedido o se ignora.
   return null;
 }
 
@@ -612,5 +623,9 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
     primerPago: primera,
     fechasFijas: fechasFijas,
     cobrosFijos: cobrosFijos,
+    pedidos: <String, PedidoTurno>{
+      for (int i = 0; i < filas.length; i++)
+        if (filas[i].pedido != PedidoTurno.cualquiera) gente[i].nombre: filas[i].pedido,
+    },
   );
 }

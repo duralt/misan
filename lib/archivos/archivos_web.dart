@@ -105,5 +105,24 @@ Future<ArchivoElegido?> elegirArchivo() {
   return listo.future;
 }
 
+/// Abre el selector de imágenes (o la cámara) y devuelve solo el nombre de la elegida: la foto no
+/// se lee ni se guarda (en la maqueta todavía no se leen fotos de verdad).
+Future<String?> elegirImagen() {
+  final Completer<String?> listo = Completer<String?>();
+  final _Elemento entrada = _documento.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = 'image/*';
+  entrada.onchange = (JSAny? _) {
+    final _ListaArchivos? lista = entrada.files;
+    final _Archivo? archivo = (lista == null || lista.length == 0) ? null : lista.item(0);
+    if (!listo.isCompleted) listo.complete(archivo?.name);
+  }.toJS;
+  entrada.oncancel = (JSAny? _) {
+    if (!listo.isCompleted) listo.complete(null);
+  }.toJS;
+  entrada.click();
+  return listo.future;
+}
+
 /// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje).
 void abrirEnlace(String url) => _abrirVentana(url, '_blank');

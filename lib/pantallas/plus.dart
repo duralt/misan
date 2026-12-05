@@ -20,6 +20,7 @@ class PantallaPlus extends StatelessWidget {
   static const List<String> _conPlus = <String>[
     'MiSan manda solo por WhatsApp y SMS',
     'Traer y sacar Excel',
+    'Leer una lista en foto',
   ];
 
   Widget _filaSan(BuildContext context, String titulo, String id) {

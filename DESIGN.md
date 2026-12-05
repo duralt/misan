@@ -179,6 +179,8 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 - **La razón de abajo es un botón** («…, ir»): desplaza la lista hasta la fecha, «Sin fecha» o la primera persona sin teléfono que falta.
 - **La cifra** de «Quedan 5 de 100» usa la tipografía de títulos, más grande.
 - **Deshacer:** `Armado` es inmutable; cada cambio es un `Armado` nuevo y «Deshacer» devuelve el anterior.
+- **Acomodar:** búsqueda con vuelta atrás (tope de 200,000 pasos) en `Armado.acomodar`; quien no pidió fecha se sortea con una clave (`generarClave`, mismo xorshift32 del sorteo de turnos) que se muestra bajo el resumen. Si alguien no cabe entero, la hoja «Para que cuadre» propone partirlo.
+- **«Desde una foto»:** pantalla de demostración; la «hoja» de papel es de widgets (letra cursiva de títulos), y lo leído se revisa en un `Grupo` como al importar.
 - **Sin género:** los textos dicen «quien organiza»; los nombres del código no cambian.
 
 ## Plataformas

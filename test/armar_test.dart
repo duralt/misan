@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
+import 'package:misan/excel.dart' show miembroImportado;
 
 /// «Armar el san»: las cuentas del paso 1 y el armado de números y fechas, sin pantalla.
 void main() {
@@ -44,9 +45,10 @@ void main() {
       final Armado a = armadoCooperativa();
       expect(a.cupo, 100);
       expect(a.sinDueno, 5);
-      expect(a.fechasCompletas, 8);
-      expect(a.personasSinFecha, 2);
+      expect(a.fechasCompletas, 7);
+      expect(a.personasSinFecha, 3);
       expect(a.cuadra, isFalse);
+      expect(a.faltanEn(5), 2);
       expect(a.faltanEn(8), 3);
       expect(a.faltanEn(9), 10);
       expect(a.repartePorFecha, 100000);
@@ -58,7 +60,7 @@ void main() {
       expect(a.razonPendiente, 'Faltan 5 números por repartir.');
       final Armado b = a.agregar(Gente.kelvin, 5).$1;
       expect(b.sinDueno, 0);
-      expect(b.razonPendiente, 'Hay 3 personas sin fecha.');
+      expect(b.razonPendiente, 'Hay 4 personas sin fecha.');
     });
 
     test('solo una persona del demo está sin teléfono', () {
@@ -67,26 +69,30 @@ void main() {
       expect(a.personas.where((PersonaArmada p) => p.telefono.isEmpty).single.nombre, 'Domingo Báez');
     });
 
-    test('«Acomodar» respeta lo que pidió cada quien y deja a quien no cabe sin fecha', () {
+    test('«Acomodar» el demo: Katherine al final, Luis a la mitad y las 3 colocadas', () {
       final Armado a = armadoCooperativa();
-      final ResultadoAcomodo r = a.acomodar();
-      expect(r.colocados, 2);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'ABCD-EFGH');
+      expect(r.colocados, 3);
       expect(r.sinLugar, isEmpty);
       expect(r.armado.personasSinFecha, 0);
       expect(r.armado.fechasCompletas, 8);
       expect(r.armado.sinDueno, 5);
-      // Katherine pidió de los últimos: va a la última fecha.
-      final PersonaArmada k = r.armado.personas.firstWhere((PersonaArmada p) => p.nombre == 'Katherine Ventura');
-      expect(r.armado.puestos.firstWhere((Puesto p) => p.personaId == k.id).fecha, 9);
-      // Nadie se pasa de lo que cabe en una fecha.
+      int fechaDe(String nombre) {
+        final PersonaArmada p = r.armado.personas.firstWhere((PersonaArmada x) => x.nombre == nombre);
+        return r.armado.puestos.firstWhere((Puesto x) => x.personaId == p.id).fecha!;
+      }
+
+      expect(fechaDe('Katherine Ventura'), 9);
+      expect(fechaDe('Luis Rodríguez'), 5);
+      expect(fechaDe('Domingo Báez'), 9);
       for (int i = 0; i < r.armado.fechas.length; i++) {
         expect(r.armado.faltanEn(i) >= 0, isTrue, reason: 'fecha ${i + 1}');
       }
     });
 
-    test('«Acomodar» no mueve a nadie que ya tenía fecha y da lo mismo dos veces', () {
+    test('«Acomodar» no mueve a nadie que ya tenía fecha, da lo mismo con la misma clave y nada nuevo al repetir', () {
       final Armado a = armadoCooperativa();
-      final ResultadoAcomodo r = a.acomodar();
+      final ResultadoAcomodo r = a.acomodar(semilla: 'ABCD-EFGH');
       for (int i = 0; i < a.puestos.length; i++) {
         if (a.puestos[i].fecha != null) {
           expect(r.armado.puestos[i].fecha, a.puestos[i].fecha, reason: 'puesto $i');
@@ -94,34 +100,26 @@ void main() {
           expect(r.armado.puestos[i].personaId, a.puestos[i].personaId);
         }
       }
-      final ResultadoAcomodo otra = a.acomodar();
+      final ResultadoAcomodo otra = a.acomodar(semilla: 'ABCD-EFGH');
       expect(<(String, int, int?)>[
         for (final Puesto p in otra.armado.puestos) (p.personaId, p.numeros, p.fecha),
       ], <(String, int, int?)>[
         for (final Puesto p in r.armado.puestos) (p.personaId, p.numeros, p.fecha),
       ]);
+      expect(r.semilla, 'ABCD-EFGH');
       // Y acomodar lo ya acomodado no cambia nada.
-      final ResultadoAcomodo tercera = r.armado.acomodar();
+      final ResultadoAcomodo tercera = r.armado.acomodar(semilla: 'XXXX-YYYY');
       expect(tercera.colocados, 0);
     });
 
-    test('quien lleva más de lo que cabe queda sin lugar y se puede partir en dos fechas', () {
-      final Armado base = armadoCooperativa();
-      final (Armado, String) hecho = base.agregar(Gente.kelvin, 5);
-      final ResultadoAcomodo r = hecho.$1.acomodar();
-      expect(r.colocados, 2);
-      expect(r.sinLugar.length, 1);
-      final int i = r.armado.puestos.indexWhere((Puesto p) => p.personaId == hecho.$2);
-      expect(r.armado.puestos[i].fecha, isNull);
-      // Pasan 3 a la fecha 9 y quedan 2 sin fecha; luego esos 2 caben en la 10.
-      final Armado partida = r.armado.partir(i, 3, 8);
-      expect(partida.faltanEn(8), 0);
-      expect(partida.numerosDe(hecho.$2), 5);
-      final int resto = partida.puestos.indexWhere((Puesto p) => p.personaId == hecho.$2 && p.fecha == null);
-      final Armado fin = partida.cambiarPuesto(resto, numeros: 2, fecha: 9);
-      expect(fin.cuadra, isTrue);
-      expect(fin.sinDueno, 0);
-      expect(fin.fechasCompletas, 10);
+    test('con otra persona de 5 todavía hay una combinación completa: las 10 fechas cuadran', () {
+      final (Armado, String) hecho = armadoCooperativa().agregar(Gente.kelvin, 5);
+      final ResultadoAcomodo r = hecho.$1.acomodar(semilla: 'ABCD-EFGH');
+      expect(r.colocados, 4);
+      expect(r.sinLugar, isEmpty);
+      expect(r.armado.cuadra, isTrue);
+      expect(r.armado.sinDueno, 0);
+      expect(r.armado.fechasCompletas, 10);
     });
 
     test('«Quitar» a una persona libera sus números y «Deshacer» es volver al armado anterior', () {
@@ -129,10 +127,10 @@ void main() {
       final String id = a.personas.firstWhere((PersonaArmada p) => p.nombre == 'Domingo Báez').id;
       final Armado sin = a.quitar(id);
       expect(sin.sinDueno, 10);
-      expect(sin.personasSinFecha, 1);
+      expect(sin.personasSinFecha, 2);
       expect(sin.personas.any((PersonaArmada p) => p.id == id), isFalse);
       expect(a.sinDueno, 5);
-      expect(a.personasSinFecha, 2);
+      expect(a.personasSinFecha, 3);
     });
 
     test('cabeEn: solo lo que falta en la fecha', () {
@@ -154,12 +152,13 @@ void main() {
     });
 
     test('con el teléfono puesto y todo repartido ya no queda razón pendiente', () {
-      final Armado a = armadoCooperativa().agregar(Gente.kelvin, 5).$1.acomodar().armado;
-      expect(a.razonPendiente, isNotNull);
+      final Armado a =
+          armadoCooperativa().agregar(Gente.kelvin, 5).$1.acomodar(semilla: 'ABCD-EFGH').armado;
+      expect(a.razonPendiente, 'Falta 1 teléfono.');
       final PersonaArmada sin = a.personas.firstWhere((PersonaArmada p) => p.telefono.isEmpty);
       final Armado b = a.conPersona(sin.copiar(miembro: miembroConTelefono(sin.miembro, '809-555-0199')));
       expect(b.sinTelefono, 0);
-      expect(b.razonPendiente, 'Hay 1 persona sin fecha.');
+      expect(b.razonPendiente, isNull);
     });
   });
 
@@ -177,6 +176,177 @@ void main() {
       expect(a.sinDueno, 100);
       expect(a.fechasCompletas, 0);
       expect(a.sinTelefono, 0);
+    });
+  });
+
+  group('acomodar con vuelta atrás (0.11)', () {
+    /// Un armado de [n] fechas de [porFecha] números; cada fila es (nombre, números, fecha, pedido).
+    Armado montar(int n, int porFecha, List<(String, int, int?, PedidoTurno)> filas, {int tope = 5}) {
+      return Armado(
+        fechas: <DateTime>[for (int i = 0; i < n; i++) DateTime(2027, 1, 1).add(Duration(days: 14 * i))],
+        personas: <PersonaArmada>[
+          for (int i = 0; i < filas.length; i++)
+            PersonaArmada('p${i + 1}', miembroImportado(filas[i].$1, '809-555-0${100 + i}'),
+                pedido: filas[i].$4),
+        ],
+        puestos: <Puesto>[
+          for (int i = 0; i < filas.length; i++) Puesto('p${i + 1}', filas[i].$2, filas[i].$3),
+        ],
+        cupo: n * porFecha,
+        porFecha: porFecha,
+        tope: tope,
+        cuota: 1000,
+      );
+    }
+
+    int? fechaDe(Armado a, String id) =>
+        a.puestos.firstWhere((Puesto p) => p.personaId == id).fecha;
+
+    test('el caso de Alexis: fijos, «últimos» en la fecha 10 y cada fecha suma 10', () {
+      const PedidoTurno nada = PedidoTurno.cualquiera;
+      final List<(String, int, int?, PedidoTurno)> filas = <(String, int, int?, PedidoTurno)>[
+        ('Fija Cinco', 5, 0, nada),
+        ('Fija Dos', 2, 2, nada),
+        ('Ultima Cuatro', 4, null, PedidoTurno.ultimos),
+        ('Ultima Tres', 3, null, PedidoTurno.ultimos),
+        ('Suelta Cinco A', 5, null, nada),
+        ('Suelta Cinco B', 5, null, nada),
+        ('Suelta Tres A', 3, null, nada),
+        ('Suelta Tres B', 3, null, nada),
+        for (int i = 0; i < 14; i++) ('Pareja ${i + 1}', 5, null, nada),
+      ];
+      final Armado a = montar(10, 10, filas);
+      expect(a.sinDueno, 0);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'ALEX-2026');
+      expect(r.sinLugar, isEmpty);
+      expect(r.armado.personasSinFecha, 0);
+      for (int i = 0; i < 10; i++) {
+        expect(r.armado.ocupadosEn(i), 10, reason: 'fecha ${i + 1}');
+      }
+      expect(r.armado.cuadra, isTrue);
+      expect(fechaDe(r.armado, 'p3'), 9);
+      expect(fechaDe(r.armado, 'p4'), 9);
+      // Los fijos no se movieron.
+      expect(fechaDe(r.armado, 'p1'), 0);
+      expect(fechaDe(r.armado, 'p2'), 2);
+    });
+
+    test('un caso donde el primer ajuste fallaba y la búsqueda encuentra solución', () {
+      // Dos fechas de 8 con 4, 3, 3, 2, 2 y 2: el primer ajuste deja un 2 sin lugar (4+3 y 3+2+2,
+      // sobra 1 en cada una); la solución es 4+2+2 y 3+3+2.
+      final Armado a = montar(2, 8, <(String, int, int?, PedidoTurno)>[
+        ('Uno', 4, null, PedidoTurno.cualquiera),
+        ('Dos', 3, null, PedidoTurno.cualquiera),
+        ('Tres', 3, null, PedidoTurno.cualquiera),
+        ('Cuatro', 2, null, PedidoTurno.cualquiera),
+        ('Cinco', 2, null, PedidoTurno.cualquiera),
+        ('Seis', 2, null, PedidoTurno.cualquiera),
+      ]);
+      for (final String semilla in <String>['AAAA-BBBB', 'CCCC-DDDD', 'EEEE-FFFF']) {
+        final ResultadoAcomodo r = a.acomodar(semilla: semilla);
+        expect(r.sinLugar, isEmpty, reason: semilla);
+        expect(r.armado.cuadra, isTrue, reason: semilla);
+      }
+    });
+
+    test('«en la mitad» cae en la fecha 5 o 6 cuando hay espacio', () {
+      final Armado a = montar(10, 10, <(String, int, int?, PedidoTurno)>[
+        ('Mitad', 2, null, PedidoTurno.mitad),
+        ('Otra', 5, 0, PedidoTurno.cualquiera),
+      ]);
+      final int? f = fechaDe(a.acomodar(semilla: 'MITA-D234').armado, 'p1');
+      expect(f == 4 || f == 5, isTrue, reason: 'cayó en ${f! + 1}');
+      expect(f, 4);
+    });
+
+    test('«primeros» cae en la fecha 1 y «últimos» en la última', () {
+      final Armado a = montar(10, 10, <(String, int, int?, PedidoTurno)>[
+        ('Primero', 3, null, PedidoTurno.primeros),
+        ('Ultimo', 3, null, PedidoTurno.ultimos),
+      ]);
+      final Armado r = a.acomodar(semilla: 'PRIM-ERO2').armado;
+      expect(fechaDe(r, 'p1'), 0);
+      expect(fechaDe(r, 'p2'), 9);
+    });
+
+    test('la misma clave da lo mismo y otra clave cambia a quien no pidió nada', () {
+      final Armado a = montar(10, 10, <(String, int, int?, PedidoTurno)>[
+        for (int i = 0; i < 20; i++) ('Persona ${i + 1}', 5, null, PedidoTurno.cualquiera),
+      ]);
+      List<int?> lugares(String semilla) {
+        final Armado r = a.acomodar(semilla: semilla).armado;
+        return <int?>[for (final PersonaArmada p in r.personas) fechaDe(r, p.id)];
+      }
+
+      expect(lugares('AAAA-BBBB'), lugares('AAAA-BBBB'));
+      expect(lugares('AAAA-BBBB').every((int? f) => f != null), isTrue);
+      expect(lugares('AAAA-BBBB'), isNot(lugares('CCCC-DDDD')));
+    });
+
+    test('sin solución entera: la propuesta de partir suma lo de la persona y cabe', () {
+      final Armado a = montar(2, 5, <(String, int, int?, PedidoTurno)>[
+        ('Ana', 4, null, PedidoTurno.cualquiera),
+        ('Beto', 4, null, PedidoTurno.cualquiera),
+        ('Carla', 2, null, PedidoTurno.cualquiera),
+      ]);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'PART-IR22');
+      expect(r.sinLugar.length, 1);
+      expect(r.propuestas.length, 1);
+      expect(r.sinPropuesta, isEmpty);
+      final PropuestaPartir p = r.propuestas.single;
+      expect(p.personaId, r.sinLugar.single.id);
+      expect(p.numeros, a.numerosDe(p.personaId));
+      expect(p.partes.length, greaterThanOrEqualTo(2));
+      for (final (int, int) x in p.partes) {
+        expect(x.$2, lessThanOrEqualTo(r.armado.faltanEn(x.$1)), reason: 'fecha ${x.$1 + 1}');
+        expect(x.$2, greaterThan(0));
+      }
+      final Armado hecho = r.armado.partirEn(p.personaId, p.partes);
+      expect(hecho.personasSinFecha, 0);
+      expect(hecho.cuadra, isTrue);
+      expect(hecho.numerosDe(p.personaId), p.numeros);
+    });
+
+    test('sin espacio no hay propuesta', () {
+      final Armado a = montar(1, 5, <(String, int, int?, PedidoTurno)>[
+        ('Fija', 3, 0, PedidoTurno.cualquiera),
+        ('Grande', 4, null, PedidoTurno.cualquiera),
+      ], tope: 5);
+      final ResultadoAcomodo r = a.acomodar(semilla: 'SINE-SPAC');
+      expect(r.sinLugar.length, 1);
+      expect(r.propuestas, isEmpty);
+      expect(r.sinPropuesta.single.nombre, 'Grande');
+      expect(r.armado.puestos.firstWhere((Puesto p) => p.personaId == 'p2').fecha, isNull);
+    });
+
+    test('termina rápido con 60 personas y 20 fechas, también cuando no hay forma', () {
+      final List<(String, int, int?, PedidoTurno)> filas = <(String, int, int?, PedidoTurno)>[
+        for (int i = 0; i < 60; i++)
+          (
+            'Persona ${i + 1}',
+            (i % 5) + 1,
+            null,
+            PedidoTurno.values[i % PedidoTurno.values.length],
+          ),
+      ];
+      final Armado a = montar(20, 10, filas);
+      final Stopwatch reloj = Stopwatch()..start();
+      final ResultadoAcomodo r = a.acomodar(semilla: 'RAPI-DO60');
+      expect(reloj.elapsed.inSeconds, lessThan(10));
+      for (int i = 0; i < 20; i++) {
+        expect(r.armado.faltanEn(i) >= 0, isTrue, reason: 'fecha ${i + 1}');
+      }
+      // Una instancia imposible de partir en enteros: 3 personas de 4 en dos fechas de 5 y 1 de 2.
+      final Armado b = montar(20, 5, <(String, int, int?, PedidoTurno)>[
+        for (int i = 0; i < 40; i++) ('Persona ${i + 1}', 4, null, PedidoTurno.cualquiera),
+        ('Pequeña', 2, null, PedidoTurno.cualquiera),
+      ]);
+      final Stopwatch otro = Stopwatch()..start();
+      final ResultadoAcomodo s = b.acomodar(semilla: 'RAPI-DO61', topePasos: 20000);
+      expect(otro.elapsed.inSeconds, lessThan(10));
+      for (int i = 0; i < 20; i++) {
+        expect(s.armado.faltanEn(i) >= 0, isTrue);
+      }
     });
   });
 }

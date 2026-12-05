@@ -13,6 +13,7 @@ import 'pantallas/avisos.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/bloqueo.dart';
 import 'pantallas/entrar.dart';
+import 'pantallas/foto.dart';
 import 'pantallas/importar.dart';
 import 'pantallas/cuenta.dart';
 import 'pantallas/barrio.dart';
@@ -243,6 +244,9 @@ class MisanApp extends StatelessWidget {
         break;
       case '/importar':
         pantalla = const PantallaImportar();
+        break;
+      case '/foto':
+        pantalla = const PantallaFoto();
         break;
       case '/invitacion':
       case '/u':

@@ -361,6 +361,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 requierePlus(context, () => Navigator.of(context).pushNamed('/importar'),
                     sanId: 'nuevo'),
           ),
+          OpcionSeleccion(
+            icono: IconoMiSan.comprobante,
+            titulo: 'Desde una foto',
+            plus: true,
+            elegida: false,
+            alTocar: () =>
+                requierePlus(context, () => Navigator.of(context).pushNamed('/foto'),
+                    sanId: 'nuevo'),
+          ),
         ],
       ),
     ];

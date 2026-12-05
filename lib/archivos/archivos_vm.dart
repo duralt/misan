@@ -11,5 +11,8 @@ void descargarBytes(String nombre, Uint8List bytes, String tipo) {}
 /// En la VM no hay navegador: no elige nada.
 Future<ArchivoElegido?> elegirArchivo() async => null;
 
+/// En la VM no hay navegador: no elige ninguna imagen.
+Future<String?> elegirImagen() async => null;
+
 /// En la VM no hay navegador: no abre nada.
 void abrirEnlace(String url) {}

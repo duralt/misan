@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+
+import '../archivos/archivos.dart';
+import '../datos.dart';
+import '../excel.dart';
+import '../tema.dart';
+import '../widgets/barra.dart';
+import '../widgets/boton_demo.dart';
+import '../widgets/boton_volver.dart';
+import '../widgets/grupo.dart';
+import '../widgets/plus.dart';
+import 'importar.dart' show HojaCorregirFila;
+
+/// La lista de ejemplo de «Desde una foto»: seis personas inventadas, 20 números en dos fechas de 10.
+/// Tres traen fecha; tres traen un pedido; un teléfono viene con un dígito dudoso.
+const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
+  FilaImportada(nombre: 'Daniela Rosario', telefono: '809-555-0111', numeros: 5, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Rafael Núñez', telefono: '829-555-0112', numeros: 3, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Mercedes Lara', telefono: '849-555-0113', numeros: 2, fechaTexto: '17/12/2026'),
+  FilaImportada(nombre: 'Pablo Guerrero', telefono: '809-555-0114', numeros: 4, fechaTexto: 'de los primeros'),
+  FilaImportada(nombre: 'Karina Batista', telefono: '829-555-0115', numeros: 3, fechaTexto: 'a lo último'),
+  FilaImportada(nombre: 'Esteban Cruz', telefono: '849-555-01l6', numeros: 3, fechaTexto: 'en la mitad'),
+];
+
+/// «Leer una lista en foto»: solo demostración. La lectura de fotos de verdad se hará en el
+/// servidor; aquí se enseña cómo se verá, con una lista de ejemplo.
+class PantallaFoto extends StatefulWidget {
+  const PantallaFoto({super.key});
+
+  @override
+  State<PantallaFoto> createState() => _EstadoPantallaFoto();
+}
+
+class _EstadoPantallaFoto extends State<PantallaFoto> {
+  List<FilaImportada>? _filas;
+  bool _deVerdad = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!estado.plusEn('nuevo')) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (!mounted) return;
+        requierePlus(context, () {}, sanId: 'nuevo', alRechazar: () => volver(context, '/nuevo'));
+      });
+    }
+  }
+
+  Future<void> _elegir() async {
+    final String? nombre = await elegirImagen();
+    if (nombre == null || !mounted) return;
+    setState(() {
+      _deVerdad = true;
+      _filas = filasDeFotoEjemplo;
+    });
+  }
+
+  void _demo() => setState(() {
+        _deVerdad = false;
+        _filas = filasDeFotoEjemplo;
+      });
+
+  Future<void> _corregir(int i) async {
+    final FilaImportada? nueva = await showModalBottomSheet<FilaImportada>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => HojaCorregirFila(fila: _filas![i]),
+    );
+    if (nueva == null || !mounted) return;
+    setState(() => _filas = <FilaImportada>[..._filas!]..[i] = nueva);
+  }
+
+  void _seguir() {
+    final San san = sanDeImportacion(_filas!, 1000, nombre: 'San de la foto');
+    Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
+  }
+
+  String _lo(FilaImportada f) {
+    final DateTime? d = f.fecha;
+    final String cuando = d != null ? fechaConAnio(d) : f.fechaTexto;
+    return <String>[
+      '${f.numeros} ${f.numeros == 1 ? 'número' : 'números'}',
+      cuando,
+      if (f.telefono.isNotEmpty) f.telefono,
+    ].join(' · ');
+  }
+
+  Widget _hoja(ThemeData t) {
+    final ColorScheme c = t.colorScheme;
+    final TextStyle letra = TextStyle(
+      fontFamily: familiaTitulo,
+      fontStyle: FontStyle.italic,
+      fontSize: 18,
+      height: 1.6,
+      color: c.onSurface,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Semantics(
+        label: 'Lista de ejemplo, como se vería en papel',
+        child: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surfaceContainerLowest,
+              border: Border.all(color: c.outlineVariant),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Column(
+                children: <Widget>[
+                  for (final FilaImportada f in filasDeFotoEjemplo)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: c.outlineVariant)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(child: Text(f.nombre, style: letra)),
+                            Text('${f.numeros}', style: letra),
+                            const SizedBox(width: 12),
+                            Text(
+                              f.fecha != null ? '${f.fecha!.day}/${f.fecha!.month}' : f.fechaTexto,
+                              style: letra.copyWith(fontSize: 14),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan col = context.col;
+    final List<FilaImportada>? filas = _filas;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Leer una lista en foto'),
+        leading: BotonVolver('/nuevo'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              'Tómale una foto a tu lista en papel: nombre, números, fecha y teléfono. '
+              'MiSan la lee y tú la revisas antes de crear el san.',
+              style: t.textTheme.bodyLarge,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: FilledButton(onPressed: _elegir, child: const Text('Tomar o elegir foto')),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: BotonDemo(texto: 'Demo: usar una lista de ejemplo', alTocar: _demo),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'La foto se manda a un servicio que lee imágenes y no se guarda.',
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          if (filas != null) ...<Widget>[
+            if (_deVerdad)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Text(
+                  'En esta maqueta todavía no se leen fotos de verdad. Así se va a ver, con una lista de ejemplo:',
+                  style: t.textTheme.bodyMedium,
+                ),
+              ),
+            _hoja(t),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: Semantics(
+                header: true,
+                child: Text('Esto fue lo que leí. Revísalo.', style: t.textTheme.titleMedium),
+              ),
+            ),
+            Grupo(
+              sangria: 52,
+              hijos: <Widget>[
+                for (int i = 0; i < filas.length; i++)
+                  Fila(
+                    inicio: Icon(
+                      filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
+                          ? Icons.error_outline_rounded
+                          : Icons.person_outline_rounded,
+                      color: filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
+                          ? col.error
+                          : t.colorScheme.onSurfaceVariant,
+                    ),
+                    titulo: filas[i].nombre,
+                    subtitulo: _lo(filas[i]),
+                    pie: filas[i].telefono.isNotEmpty && filas[i].telefonoOk == null
+                        ? Text(
+                            'Revisa este número',
+                            style: t.textTheme.labelMedium!
+                                .copyWith(color: col.error, fontWeight: FontWeight.w600),
+                          )
+                        : null,
+                    alTocar: () => _corregir(i),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+      bottomNavigationBar: filas == null
+          ? null
+          : BarraInferior(
+              hijos: <Widget>[
+                Expanded(child: FilledButton(onPressed: _seguir, child: const Text('Seguir'))),
+              ],
+            ),
+    );
+  }
+}

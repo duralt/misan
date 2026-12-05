@@ -153,7 +153,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     avisar(context, 'Descargamos Modelo MiSan.xlsx');
   }
 
-  bool get _hayFechas => _filas.any((FilaImportada f) => f.fechaTexto.trim().isNotEmpty);
+  bool get _hayFechas => _filas.any((FilaImportada f) => f.fecha != null);
 
   /// Cuántas fechas distintas trae la tabla.
   int get _fechas => <DateTime>{
@@ -182,7 +182,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (BuildContext hoja) => _HojaCorregir(fila: _filas[i]),
+      builder: (BuildContext hoja) => HojaCorregirFila(fila: _filas[i]),
     );
     if (nueva == null || !mounted) return;
     setState(() => _filas = <FilaImportada>[..._filas]..[i] = nueva);
@@ -447,16 +447,16 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
 }
 
 /// La hoja para corregir el nombre, el teléfono y los números de una fila.
-class _HojaCorregir extends StatefulWidget {
-  const _HojaCorregir({required this.fila});
+class HojaCorregirFila extends StatefulWidget {
+  const HojaCorregirFila({required this.fila});
 
   final FilaImportada fila;
 
   @override
-  State<_HojaCorregir> createState() => _EstadoHojaCorregir();
+  State<HojaCorregirFila> createState() => EstadoHojaCorregirFila();
 }
 
-class _EstadoHojaCorregir extends State<_HojaCorregir> {
+class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
   late final TextEditingController _nombre = TextEditingController(text: widget.fila.nombre);
   late final TextEditingController _telefono =
       TextEditingController(text: widget.fila.telefono);
