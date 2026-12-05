@@ -155,7 +155,18 @@ Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
       'gananciaPct': n.gananciaPct,
     };
 
-SanNuevo sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
+SanNuevo sanNuevoDeJson(Map<String, Object?> j) {
+  // Un borrador guardado con una cantidad que no es de medio ni entera (1½) se corrige hacia
+  // abajo en vez de perderse: la regla es la misma que valida el constructor.
+  final int escala = (j['medios'] as bool? ?? false) ? 2 : 1;
+  return _sanNuevoDeJson(<String, Object?>{
+    ...j,
+    'topeNumeros': ajustarCantidad(j['topeNumeros']! as int, escala),
+    'apartados': ajustarCantidad(j['apartados']! as int, escala),
+  });
+}
+
+SanNuevo _sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
       nombre: j['nombre']! as String,
       cuota: j['cuota']! as int,
       participantes: j['participantes']! as int,

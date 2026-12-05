@@ -40,7 +40,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
   }
 
   int get _numerosOk => _apartados
-      ? _san.apartados
+      ? ajustarCantidad(_san.apartados, _san.escala)
       : ajustarCantidad(_numeros.clamp(1, _maximo).toInt(), _san.escala);
 
   String get _etiquetaNumeros => cantidadTexto(_numerosOk, _san.escala);

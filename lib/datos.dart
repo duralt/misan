@@ -4,6 +4,7 @@ import 'dart:math' show Random;
 import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
+import 'excel.dart' show miembroImportado;
 import 'sin_terminar.dart' show sinTerminar;
 
 enum Rol { administras, participas }
@@ -2253,10 +2254,15 @@ class DivisionDeNumero {
     this.orgRechazo = false,
     this.otraRechazo = false,
     this.cancelada = false,
+    this.paraTi = false,
   });
 
   final String id;
   final ContextoDivision contexto;
+
+  /// La persona invitada eres tú (la invitó otra a llevar parte de su número): es la que
+  /// ve «Rafael R. te invita…» en Avisos.
+  final bool paraTi;
 
   /// A quien se le pasa parte del número, y su celular.
   final String nombre;
@@ -2286,6 +2292,7 @@ class DivisionDeNumero {
         orgRechazo: orgRechazo ?? this.orgRechazo,
         otraRechazo: otraRechazo ?? this.otraRechazo,
         cancelada: cancelada ?? this.cancelada,
+        paraTi: paraTi,
       );
 
   EstadoDivision get fase {
@@ -2315,6 +2322,12 @@ class DivisionDeNumero {
   String get lineaTuya =>
       'Tú: ${cantidadTexto(mitadesTuyas, 2)} · pagas ${rd(cuotaDe(mitadesTuyas))} por fecha · '
       'te llegan ${rd(netoDe(mitadesTuyas))}';
+
+  /// Lo mismo, con el nombre de quien divide (lo que ve quien organiza): «Franklin T.: 1 número
+  /// · paga RD$1,000 por fecha · le llegan RD$9,000».
+  String get lineaDeQuienDivide =>
+      '${contexto.de.corto}: ${cantidadTexto(mitadesTuyas, 2)} · paga ${rd(cuotaDe(mitadesTuyas))} por fecha · '
+      'le llegan ${rd(netoDe(mitadesTuyas))}';
 
   /// «Nena R.: medio número · paga RD$1,000 por fecha · le llegan RD$9,000».
   String get lineaDeLaOtra =>
@@ -2358,9 +2371,11 @@ class DivisionDeNumero {
 /// de esos sanes o [de] no lleva números. En un san «igual» no hay división.
 ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
   if (!san.porNumeros && !san.seRifa) return null;
-  final int base = san.numerosDe(de) * 2 ~/ san.escala;
-  final int mitades = base - (de == Gente.yokasta ? estado.mitadesCedidas(san.id) : 0);
-  if (base <= 0) return null;
+  // En un san que organizas no divides tu número: ahí repartes en Armar.
+  if (de == Gente.yokasta && puedeOrganizar(san)) return null;
+  // [san] ya trae las divisiones aceptadas (véase [sanConDivisiones]): no se restan otra vez.
+  final int mitades = san.numerosDe(de) * 2 ~/ san.escala;
+  if (mitades <= 0) return null;
   String? fecha;
   if (san.porNumeros) {
     final List<DateTime> fechas = san.fechasCobro;
@@ -3756,9 +3771,96 @@ final San barrio = San(
 @visibleForTesting
 List<San>? sanesDePrueba;
 
-/// Los sanes de la persona, en el orden de Sanes.
-List<San> get sanesTodos =>
-    (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, contabilidad, barrio];
+/// Los sanes de la persona, en el orden de Sanes, con las divisiones de número ya aceptadas.
+List<San> get sanesTodos => <San>[
+      for (final San s in (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, contabilidad, barrio])
+        sanConDivisiones(s),
+    ];
+
+/// El san de una división (por su id), o nulo. Incluye el san de la cooperativa, que no sale en
+/// Sanes pero sí se arma.
+San? sanDeDivision(String? id) {
+  if (id == null) return null;
+  for (final San s in sanesTodos) {
+    if (s.id == id) return s;
+  }
+  return id == cooperativa.id ? sanConDivisiones(cooperativa) : null;
+}
+
+/// [base] con las divisiones de número que ya aceptaron la otra persona y quien organiza:
+/// quien dividió baja a su parte, la persona nueva entra con la suya y cobra en la MISMA
+/// fecha. Lo que pagan y cobran entre las dos es igual a lo de antes de dividir. Sin
+/// divisiones aceptadas devuelve [base] tal cual.
+San sanConDivisiones(San base) {
+  if (!base.porNumeros && !base.seRifa) return base;
+  final List<DivisionDeNumero> hechas = estado.divisionesAceptadas(base.id);
+  if (hechas.isEmpty) return base;
+  final List<Participacion> gente = List<Participacion>.of(base.participaciones);
+  List<List<Cobro>>? cobros = base.porNumeros ? base.cobros : null;
+  for (final DivisionDeNumero d in hechas) {
+    final int unidades = d.mitadesPasa * base.escala ~/ 2;
+    final Miembro nuevo = estado.miembroDeDivision(d);
+    final int i = gente.indexWhere((Participacion p) => p.miembro == d.contexto.de);
+    if (i < 0 || gente[i].numeros < unidades) continue;
+    final Participacion de = gente[i];
+    if (de.numeros == unidades) {
+      gente.removeAt(i);
+    } else {
+      gente[i] = Participacion(de.miembro, de.numeros - unidades, recibeVia: de.recibeVia);
+    }
+    gente.add(Participacion(nuevo, unidades, recibeVia: de.recibeVia));
+    if (cobros != null) {
+      cobros = <List<Cobro>>[
+        for (final List<Cobro> fecha in cobros)
+          <Cobro>[
+            for (final Cobro c in fecha)
+              if (c.miembro == d.contexto.de) ...<Cobro>[
+                if (c.numeros - unidades > 0) Cobro(c.miembro, c.numeros - unidades),
+                Cobro(nuevo, unidades),
+              ] else
+                c,
+          ],
+      ];
+    }
+  }
+  return San(
+    id: base.id,
+    nombre: base.nombre,
+    rol: base.rol,
+    cuota: base.cuota,
+    frecuencia: base.frecuencia,
+    numeros: base.numeros,
+    ganancia: base.ganancia,
+    gananciaPct: base.gananciaPct,
+    entrega: base.entrega,
+    fechaCuota: base.fechaCuota,
+    proximo: base.proximo,
+    tuNumero: base.tuNumero,
+    administradora: base.administradora,
+    turnos: base.turnos,
+    cuotas: base.cuotas,
+    gracia: base.gracia,
+    orden: base.orden,
+    ordenFecha: base.ordenFecha,
+    ordenPor: base.ordenPor,
+    clave: base.clave,
+    modalidad: base.modalidad,
+    pagoVia: base.pagoVia,
+    asignaNumeros: base.asignaNumeros,
+    valorNumero: base.valorNumero,
+    topeNumeros: base.topeNumeros,
+    numerosPorFecha: base.numerosPorFecha,
+    participaciones: gente,
+    calendario: base.calendario,
+    primerPago: base.primerPago,
+    cuandoRifa: base.cuandoRifa,
+    diasAntesRifa: base.diasAntesRifa,
+    pedidos: base.pedidos,
+    fechasFijas: base.fechasFijas ?? (cobros == null ? null : base.fechasCobro),
+    cobrosFijos: cobros ?? base.cobrosFijos,
+    escala: base.escala,
+  );
+}
 
 /// Una sola regla para todo lo que es de quien organiza: el rol va por san.
 bool puedeOrganizar(San san) {
@@ -3818,9 +3920,9 @@ String vistaPreviaRecordatorio(String id) {
   }
 }
 
-San sanPorId(String id) => id == 'familiar'
+San sanPorId(String id) => sanConDivisiones(id == 'familiar'
     ? familiar
-    : (id == 'contabilidad' ? contabilidad : (id == 'barrio' ? barrio : oficina));
+    : (id == 'contabilidad' ? contabilidad : (id == 'barrio' ? barrio : oficina)));
 
 const String _letrasClave = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -5074,12 +5176,98 @@ class EstadoApp extends ChangeNotifier {
   /// puede organizarlo, y nunca las suyas.
   List<DivisionDeNumero> get divisionesPorOrganizar => <DivisionDeNumero>[
         for (final DivisionDeNumero d in _divisiones)
-          if (d.abierta &&
-              !d.orgAcepto &&
-              d.contexto.de != Gente.yokasta &&
-              sanesQueAdministras.any((San s) => s.id == d.contexto.sanId))
-            d,
+          if (d.abierta && !d.orgAcepto && _laOrganizaYokasta(d)) d,
       ];
+
+  /// Yokasta puede aceptar [d]: el san es de los que organiza y no es ella quien divide.
+  bool _laOrganizaYokasta(DivisionDeNumero d) {
+    if (d.contexto.de == Gente.yokasta) return false;
+    final San? san = sanDeDivision(d.contexto.sanId);
+    return san != null && puedeOrganizar(san);
+  }
+
+  /// Las divisiones ya aceptadas por las dos partes en ese san, en el orden en que se aceptaron.
+  List<DivisionDeNumero> divisionesAceptadas(String clave) => <DivisionDeNumero>[
+        for (final DivisionDeNumero d in _divisiones)
+          if (d.contexto.clave == clave && d.fase == EstadoDivision.aceptada) d,
+      ];
+
+  final Map<String, Miembro> _miembrosDeDivision = <String, Miembro>{};
+
+  /// La persona nueva que entra al san por [d]: siempre la misma para esa división.
+  Miembro miembroDeDivision(DivisionDeNumero d) =>
+      _miembrosDeDivision.putIfAbsent(d.id, () => miembroImportado(d.nombre, d.celular));
+
+  /// La invitación a llevar parte de un número que te hicieron a ti (la de Avisos), o nula.
+  DivisionDeNumero? get invitacionParaTi {
+    for (final DivisionDeNumero d in _divisiones) {
+      if (d.paraTi && d.abierta && !d.otraAcepto) return d;
+    }
+    return null;
+  }
+
+  /// La última invitación que te hicieron a ti, aunque ya la hayas respondido.
+  DivisionDeNumero? get ultimaInvitacionParaTi {
+    for (final DivisionDeNumero d in _divisiones.reversed) {
+      if (d.paraTi) return d;
+    }
+    return null;
+  }
+
+  /// Demostración: la división de otra persona que espera a quien organiza, en un san que
+  /// Yokasta organiza y todavía no empezó. Reutiliza la que ya está abierta.
+  DivisionDeNumero? sembrarDivisionPorOrganizar() {
+    for (final DivisionDeNumero d in divisionesPorOrganizar) {
+      return d;
+    }
+    for (final San san in <San>[...sanesQueAdministras, sanDeDivision('cooperativa')!]) {
+      if (san.proximo > 0) continue;
+      for (final Participacion p in san.participaciones) {
+        final ContextoDivision? c = contextoDeSan(san, de: p.miembro);
+        if (p.miembro == Gente.yokasta || c == null || !c.puedeDividir) continue;
+        if (_divisiones.any((DivisionDeNumero d) =>
+            d.abierta && d.contexto.clave == c.clave && d.contexto.de == p.miembro)) {
+          continue;
+        }
+        final DivisionDeNumero d = crearDivision(c,
+            nombre: 'Nena Rosario', celular: '809-555-0166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+        _cambiarDivision(d.id, (DivisionDeNumero x) => x.copia(otraAcepto: true));
+        return divisionPorId(d.id);
+      }
+    }
+    return null;
+  }
+
+  /// Demostración: te invitan a llevar la mitad de un número (lo que sale en Avisos).
+  DivisionDeNumero sembrarInvitacionParaTi() {
+    final DivisionDeNumero? ya = invitacionParaTi;
+    if (ya != null) return ya;
+    final DivisionDeNumero d = crearDivision(
+      const ContextoDivision(
+        clave: 'invitacion-rafael',
+        sanNombre: 'San de la cuadra',
+        mitades: 2,
+        cuotaNumero: 1000,
+        cobroNumero: 10000,
+        empezo: false,
+        organiza: Gente.ana,
+        enlace: 'misan.do/u/CUADRA2026',
+        de: Gente.rafael,
+      ),
+      nombre: Gente.yokasta.nombre,
+      celular: Gente.yokasta.telefono,
+      mitadesPasa: 1,
+    );
+    _cambiarDivision(d.id, (DivisionDeNumero x) => DivisionDeNumero(
+          id: x.id,
+          contexto: x.contexto,
+          nombre: x.nombre,
+          celular: x.celular,
+          mitadesPasa: x.mitadesPasa,
+          paraTi: true,
+        ));
+    return divisionPorId(d.id)!;
+  }
 
   DivisionDeNumero crearDivision(
     ContextoDivision contexto, {
@@ -5121,6 +5309,21 @@ class EstadoApp extends ChangeNotifier {
   bool respondeQuienOrganiza(String id, {required bool acepta}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || !d.abierta) return false;
+    // Solo responde quien organiza ese san, y nunca quien divide.
+    if (!_laOrganizaYokasta(d)) return false;
+    return _responde(d, acepta: acepta);
+  }
+
+  /// Demostración: simula que quien organiza (otra persona) responde. No pasa por el rol de
+  /// quien divide: la división se acepta como si lo hiciera la otra persona.
+  bool simulaQuienOrganiza(String id, {required bool acepta}) {
+    final DivisionDeNumero? d = divisionPorId(id);
+    if (d == null || !d.abierta) return false;
+    return _responde(d, acepta: acepta);
+  }
+
+  bool _responde(DivisionDeNumero d, {required bool acepta}) {
+    final String id = d.id;
     if (!acepta) {
       _cambiarDivision(id, (DivisionDeNumero x) => x.copia(orgRechazo: true));
       return false;
@@ -5132,6 +5335,7 @@ class EstadoApp extends ChangeNotifier {
 
   void limpiarDivisiones() {
     _divisiones.clear();
+    _miembrosDeDivision.clear();
     _seqDivision = 0;
   }
 
@@ -5617,6 +5821,16 @@ class EstadoApp extends ChangeNotifier {
     final List<Aviso> lista = <Aviso>[
       ..._avisosDeRifa,
       ..._avisosDeRevision,
+      if (invitacionParaTi case final DivisionDeNumero d)
+        Aviso(
+          id: 'division-${d.id}',
+          tipo: TipoAviso.invitacion,
+          grupo: GrupoAviso.hoy,
+          texto: d.lineaInvitacion,
+          hora: '10:15 a. m.',
+          cuando: DateTime(2026, 12, 3, 10, 15),
+          ruta: '/division/invitada',
+        ),
       if (wandaPorConfirmar)
         Aviso(
           id: 'wanda-captura',

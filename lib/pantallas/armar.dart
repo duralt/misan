@@ -268,6 +268,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _abrirEleccion() {
+    // Con alguien que lleva una cantidad que no es de medio ni entera, no se abre: primero se corrige.
+    final List<PersonaArmada> malas = _a.personasConCantidadMala;
+    if (malas.isNotEmpty) {
+      avisar(context,
+          '${malas.first.nombre} lleva una cantidad que no es de medio ni entera. Corrígela primero.');
+      return;
+    }
     _claveEnlace();
     showModalBottomSheet<void>(
       context: context,

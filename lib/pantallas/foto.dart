@@ -157,6 +157,10 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     final ColoresMiSan col = context.col;
     final List<FilaImportada>? filas = _filas;
     final Set<int> dosFechas = filas == null ? <int>{} : filasEnDosFechas(filas);
+    // «Seguir» espera a que se corrija todo lo marcado (teléfono, 1½, dos fechas).
+    final bool hayMarcas = filas != null &&
+        <int>[for (int i = 0; i < filas.length; i++) i]
+            .any((int i) => _marca(filas[i], dosFechas.contains(i)) != null);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Leer una lista en foto'),
@@ -245,7 +249,9 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
           ? null
           : BarraInferior(
               hijos: <Widget>[
-                Expanded(child: FilledButton(onPressed: _seguir, child: const Text('Seguir'))),
+                Expanded(
+                    child: FilledButton(
+                        onPressed: hayMarcas ? null : _seguir, child: const Text('Seguir'))),
               ],
             ),
     );

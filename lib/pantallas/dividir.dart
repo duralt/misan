@@ -98,7 +98,19 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
 
   String get _digitos => _celular.text.replaceAll(RegExp(r'[^0-9]'), '');
 
-  bool get _paso1Listo => _nombre.text.trim().length >= 2 && _digitos.length >= 10;
+  bool get _paso1Listo =>
+      _nombre.text.trim().length >= 2 && _digitos.length >= 10 && _yaEsta == null;
+
+  /// Quien ya está en este san con ese celular, si la hay: no se invita dos veces.
+  Miembro? get _yaEsta {
+    final San? san = sanDeDivision(_c.sanId);
+    if (san == null || _digitos.length < 10) return null;
+    for (final Participacion p in san.participaciones) {
+      final String tel = p.miembro.telefono.replaceAll(RegExp(r'[^0-9]'), '');
+      if (tel.isNotEmpty && tel == _digitos) return p.miembro;
+    }
+    return null;
+  }
 
   /// Con un solo número no hay nada que elegir: se divide por la mitad.
   bool get _saltaCuanto => _c.mitades <= 2;
@@ -166,6 +178,15 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
           decoration: campo('Celular'),
           onChanged: (String _) => setState(() {}),
         ),
+        if (_yaEsta != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text('${_yaEsta!.corto} ya está en este san.',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.error)),
+            ),
+          ),
       ];
       boton = FilledButton(onPressed: _paso1Listo ? _seguir : null, child: const Text('Seguir'));
     } else if (_paso == 1) {
@@ -263,9 +284,8 @@ class PantallaDivision extends StatelessWidget {
         final DivisionDeNumero? d = estado.divisionPorId(id);
         if (d == null) return const _SinDivision();
         if (d.contexto.de == Gente.yokasta) return _EstadoPropio(division: d);
-        if (!sanesQueAdministras.any((San s) => s.id == d.contexto.sanId)) {
-          return const _SinDivision();
-        }
+        final San? san = sanDeDivision(d.contexto.sanId);
+        if (san == null || !puedeOrganizar(san)) return const _SinDivision();
         return _ParaOrganizar(division: d);
       },
     );
@@ -288,10 +308,13 @@ class _SinDivision extends StatelessWidget {
   }
 }
 
+/// Las cuentas de la división. Quien divide se ve como «Tú»; quien organiza (que no es quien
+/// divide) ve a las dos personas con su nombre.
 List<Widget> _cuentas(BuildContext context, DivisionDeNumero d) {
   final ThemeData t = Theme.of(context);
   return <Widget>[
-    Text(d.lineaTuya, style: t.textTheme.bodyLarge),
+    Text(d.contexto.de == Gente.yokasta ? d.lineaTuya : d.lineaDeQuienDivide,
+        style: t.textTheme.bodyLarge),
     const SizedBox(height: 8),
     Text(d.lineaDeLaOtra, style: t.textTheme.bodyLarge),
     const SizedBox(height: 8),
@@ -345,8 +368,9 @@ class _EstadoPropio extends StatelessWidget {
             DemoDePantalla(
               id: 'division-acepta-organiza',
               titulo: 'Hacer que quien organiza acepte la división',
-              detalle: 'Marca que quien organiza aceptó. Con el san ya empezado, queda pendiente.',
-              alTocar: () => estado.respondeQuienOrganiza(d.id, acepta: true),
+              detalle:
+                  'Simula a quien organiza este san, que es otra persona. Con el san ya empezado, queda pendiente.',
+              alTocar: () => estado.simulaQuienOrganiza(d.id, acepta: true),
             ),
           ],
         ],
@@ -422,7 +446,9 @@ class PantallaDivisionInvitada extends StatelessWidget {
     return ListenableBuilder(
       listenable: estado,
       builder: (BuildContext context, Widget? _) {
-        final DivisionDeNumero? d = estado.divisionPorId(id);
+        final DivisionDeNumero? d = id.isEmpty
+            ? (estado.invitacionParaTi ?? estado.ultimaInvitacionParaTi)
+            : estado.divisionPorId(id);
         if (d == null) return const _SinDivision();
         final int m = d.mitadesPasa;
         return Scaffold(

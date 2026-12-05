@@ -180,6 +180,7 @@ void main() {
     });
 
     test('cuadra con el desglose de cobro del san: lo que le llega a quien lleva todo', () {
+      soloParticipa();
       final ContextoDivision c = contextoDeSan(contabilidad)!;
       final int n = contabilidad.numerosDe(Gente.yokasta);
       final DivisionDeNumero d = crear(c, pasa: 2);
@@ -198,9 +199,14 @@ void main() {
       expect(contexto(cuota: 1000).puedeDividir, isTrue);
     });
 
-    test('solo hay botón en el san por números y en el que se rifa, no en el igual', () {
+    test('solo hay botón en el san por números y en el que se rifa, no en el igual ni en el que organizas',
+        () {
       expect(contextoDeSan(oficina), isNull);
       expect(contextoDeSan(familiar), isNull);
+      // En un san que organizas no divides tu número: ahí repartes en Armar.
+      expect(contextoDeSan(contabilidad), isNull);
+      expect(contextoDeSan(barrio), isNull);
+      soloParticipa();
       expect(contextoDeSan(contabilidad), isNotNull);
       expect(contextoDeSan(barrio), isNotNull);
       expect(contextoDeSan(contabilidad)!.etiqueta, 'Dividir mis números');
@@ -215,7 +221,7 @@ void main() {
       expect(estado.divisionActiva('contabilidad')?.id, d.id);
       estado.respondeLaOtra(d.id, acepta: true);
       expect(estado.divisionPorId(d.id)!.textoEstado, 'Nena R. aceptó. Falta quien organiza.');
-      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isTrue);
+      expect(estado.simulaQuienOrganiza(d.id, acepta: true), isTrue);
       expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.aceptada);
       expect(estado.divisionActiva('contabilidad'), isNull);
       expect(estado.mitadesCedidas('contabilidad'), 1);
@@ -223,7 +229,7 @@ void main() {
 
     test('quien organiza no aceptó', () {
       final DivisionDeNumero d = crear(contexto());
-      estado.respondeQuienOrganiza(d.id, acepta: false);
+      estado.simulaQuienOrganiza(d.id, acepta: false);
       expect(estado.divisionPorId(d.id)!.textoEstado,
           'Quien organiza no aceptó la división. Tu número sigue completo.');
       expect(estado.mitadesCedidas('contabilidad'), 0);
@@ -248,7 +254,7 @@ void main() {
     test('con el san ya andando, aceptar solo deja la solicitud pendiente', () {
       final DivisionDeNumero d = crear(contexto(empezo: true));
       estado.respondeLaOtra(d.id, acepta: true);
-      expect(estado.respondeQuienOrganiza(d.id, acepta: true), isFalse);
+      expect(estado.simulaQuienOrganiza(d.id, acepta: true), isFalse);
       final DivisionDeNumero despues = estado.divisionPorId(d.id)!;
       expect(despues.abierta, isTrue);
       expect(despues.orgAcepto, isFalse);

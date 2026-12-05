@@ -94,13 +94,13 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     return null;
   }
 
-  /// Si ya se tocó el botón: la validez de la cédula solo se dice entonces, no mientras se escribe.
-  bool _intentado = false;
+  /// La validez de la cédula solo se dice al tocar el botón, nunca mientras se escribe (ni al
+  /// escribir en otro campo): así no sirve para ir probando dígitos. Igual que en el registro.
+  bool _cedulaFalla = false;
 
   String? _validarCedula(String? v) {
     final String d = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
     if (d.length != 11) return 'La cédula tiene 11 dígitos';
-    if (_intentado && !cedulaValida(d)) return 'No pudimos validar esa cédula. Verifícala.';
     return null;
   }
 
@@ -128,9 +128,12 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
 
   void _guardar() {
     final FormState? f = _clave.currentState;
-    _intentado = true;
     if (f == null || !f.validate()) return;
     final bool esCedula = _documento == TipoDocumento.cedula;
+    if (esCedula && !cedulaValida(_cedula.text.replaceAll(RegExp(r'[^0-9]'), ''))) {
+      setState(() => _cedulaFalla = true);
+      return;
+    }
     estado.guardarCuenta(CuentaCobro(
       banco: _banco,
       tipo: _tipo,
@@ -235,15 +238,19 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
               onSelectionChanged: (Set<TipoDocumento> s) => setState(() => _documento = s.first),
             ),
             const SizedBox(height: 16),
-            if (esCedula)
+            if (esCedula) ...<Widget>[
               TextFormField(
                 controller: _cedula,
                 keyboardType: TextInputType.number,
                 inputFormatters: <TextInputFormatter>[FormatoCedula()],
                 decoration: campo('Cédula'),
                 validator: _validarCedula,
-                onChanged: (String _) => _intentado = false,
-              )
+                onChanged: (String _) {
+                  if (_cedulaFalla) setState(() => _cedulaFalla = false);
+                },
+              ),
+              if (_cedulaFalla) const ErrorConIcono('No pudimos validar esa cédula. Verifícala.'),
+            ]
             else ...<Widget>[
               TextFormField(
                 controller: _pais,

@@ -58,6 +58,20 @@ class PantallaDemostracion extends StatelessWidget {
                     alTocar: () => _verInvitacion(context, conElSanAndando: false),
                   ),
                   Fila(
+                    titulo: 'Ver una división que espera a quien organiza',
+                    subtitulo:
+                        'Deja la solicitud de otra persona en un san tuyo que no ha empezado y abre «Aceptar una división».',
+                    alTocar: () => _verPorOrganizar(context),
+                  ),
+                  Fila(
+                    titulo: 'Recibir una invitación a llevar parte de un número',
+                    subtitulo: 'Rafael R. te invita: sale en Avisos y se abre desde ahí.',
+                    alTocar: () {
+                      estado.sembrarInvitacionParaTi();
+                      avisar(context, 'La invitación de Rafael R. ya está en Avisos.');
+                    },
+                  ),
+                  Fila(
                     titulo: 'Pedir dividir con el san ya andando',
                     subtitulo: 'Crea una solicitud en un san que ya empezó y abre su estado.',
                     alTocar: () => _verInvitacion(context, conElSanAndando: true),
@@ -86,6 +100,16 @@ class PantallaDemostracion extends StatelessWidget {
   }
 }
 
+/// Deja una división de otra persona esperando a quien organiza y abre su pantalla.
+void _verPorOrganizar(BuildContext context) {
+  final DivisionDeNumero? d = estado.sembrarDivisionPorOrganizar();
+  if (d == null) {
+    avisar(context, 'No hay un san tuyo, sin empezar, donde se pueda mostrar esto.');
+    return;
+  }
+  Navigator.of(context).pushNamed('/division', arguments: d.id);
+}
+
 /// Crea (o reutiliza) una solicitud de dividir y la abre: la invitación de la otra persona, o el
 /// estado de la solicitud cuando el san ya está andando. Solo toca los datos si se pide aquí.
 void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
@@ -110,9 +134,22 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
       break;
     }
   }
-  if (d == null) {
-    avisar(context, 'No hay un san donde se pueda mostrar esto ahora.');
-    return;
-  }
+  // Ninguno de tus sanes sirve (en los que organizas no divides tu número): un san de otra
+  // persona, donde tú solo participas.
+  d ??= estado.crearDivision(
+    ContextoDivision(
+      clave: conElSanAndando ? 'cuadra-andando' : 'cuadra-nuevo',
+      sanNombre: 'San de la cuadra',
+      mitades: 2,
+      cuotaNumero: 1000,
+      cobroNumero: 10000,
+      empezo: conElSanAndando,
+      organiza: Gente.ana,
+      enlace: 'misan.do/u/CUADRA2026',
+    ),
+    nombre: 'Nena Rosario',
+    celular: '809-555-0166',
+    mitadesPasa: 1,
+  );
   nav.pushNamed(conElSanAndando ? '/division' : '/division/invitada', arguments: d.id);
 }
