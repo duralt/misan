@@ -542,7 +542,7 @@ begin
   end if;
   if s.estado <> 'formando' then raise exception 'El san ya empezó'; end if;
   if exists (select 1 from public.miembros m where m.san_id = p_san and m.estado = 'invitado') then
-    raise exception 'Faltan invitadas por responder';
+    raise exception 'Falta gente por responder la invitación';
   end if;
   if s.orden = 'rifa_cada_entrega' then
     -- Sin reparto: cada entrega se rifa después. Solo hay que tener las fechas y el cupo lleno.
@@ -582,7 +582,7 @@ begin
   ) then
     raise exception 'Esa persona no cobra por quien organiza en esa fecha';
   end if;
-  if p_para_miembro = v_yo then raise exception 'No te puedes pagar a ti misma'; end if;
+  if p_para_miembro = v_yo then raise exception 'No puedes pagarte tu propia cuota'; end if;
   insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
   values (p_fecha, v_yo, p_para_miembro, 'traspaso', p_monto, 'enviado')
   returning id into v_id;
@@ -654,6 +654,135 @@ begin
   on conflict (san_id) do update set preguntar_el = excluded.preguntar_el, canales = excluded.canales,
                                      estado = 'programada'
   returning r.id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.pagar_a(p_fecha uuid, p_para uuid) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_san uuid;
+  v_yo uuid;
+  v_org_miembro uuid;
+begin
+  select f.san_id into v_san from public.fechas f where f.id = p_fecha;
+  if v_san is null then raise exception 'Esa fecha no existe'; end if;
+  select m.id into v_yo from public.miembros m
+   where m.san_id = v_san and m.persona_id = auth.uid() and m.estado = 'activo';
+  if v_yo is null then raise exception 'No eres miembro de este san'; end if;
+  if p_para = v_yo then raise exception 'No puedes pagarte tu propia cuota'; end if;
+  select m.id into v_org_miembro from public.miembros m
+    join public.sanes s on s.id = m.san_id and s.organizadora_id = m.persona_id
+   where m.san_id = v_san;
+  if not exists (
+    select 1 from public.cobros c
+    where c.fecha_id = p_fecha
+      and ((c.via = 'directo' and c.miembro_id = p_para)
+           or (c.via = 'organizadora' and p_para = v_org_miembro))
+  ) then
+    raise exception 'A esa persona no le toca cobrar en esa fecha';
+  end if;
+  return v_yo;
+end;
+$$;
+
+create or replace function public.crear_san(p jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_yo uuid := public.quien();
+  v_nombre text;
+  v_modalidad public.modalidad_san;
+  v_frecuencia public.frecuencia_san;
+  v_dias smallint[];
+  v_cuota integer;
+  v_cupo integer;
+  v_npf integer;
+  v_tope integer;
+  v_ganancia integer;
+  v_via public.via_pago;
+  v_gracia smallint;
+  v_orden public.orden_san;
+  v_primer date;
+  v_mis integer;
+  v_clave text;
+  v_id uuid;
+  v_mi_nombre text;
+  v_tel text;
+  d smallint;
+begin
+  begin
+    v_nombre := trim(p ->> 'nombre');
+    v_modalidad := (p ->> 'modalidad')::public.modalidad_san;
+    v_frecuencia := (p ->> 'frecuencia')::public.frecuencia_san;
+    v_dias := array(select x::smallint from jsonb_array_elements_text(p -> 'dias') x);
+    v_cuota := (p ->> 'cuota')::integer;
+    v_cupo := (p ->> 'cupo')::integer;
+    v_npf := coalesce((p ->> 'numeros_por_fecha')::integer, 1);
+    v_tope := (p ->> 'tope_por_persona')::integer;
+    v_ganancia := coalesce((p ->> 'ganancia')::integer, 0);
+    v_via := coalesce((p ->> 'pago_via')::public.via_pago, 'directo');
+    v_gracia := coalesce((p ->> 'gracia_dias')::smallint, 1);
+    v_orden := coalesce((p ->> 'orden')::public.orden_san, 'sorteo_app');
+    v_primer := (p ->> 'primer_pago')::date;
+    v_mis := coalesce((p ->> 'mis_numeros')::integer, 1);
+  exception when others then
+    raise exception 'Revisa los datos del san';
+  end;
+  if v_nombre is null or char_length(v_nombre) not between 1 and 60 then
+    raise exception 'Ponle un nombre al san (hasta 60 letras)';
+  end if;
+  if v_modalidad is null or v_frecuencia is null then raise exception 'Revisa los datos del san'; end if;
+  if v_cuota is null or v_cuota <= 0 then raise exception 'La cuota tiene que ser mayor que cero'; end if;
+  if v_cupo is null or v_cupo not between 2 and 1000 then
+    raise exception 'El cupo va de 2 a 1000 números';
+  end if;
+  if v_npf <= 0 or v_cupo % v_npf <> 0 then
+    raise exception 'El cupo tiene que ser múltiplo de los números por fecha';
+  end if;
+  if v_primer is null then raise exception 'Falta la fecha del primer pago'; end if;
+  if cardinality(v_dias) < 1 then raise exception 'Faltan los días de pago'; end if;
+  foreach d in array v_dias loop
+    if d < 1 or d > (case when v_frecuencia = 'semanal' then 7 else 31 end) then
+      raise exception 'Los días de pago no son válidos';
+    end if;
+  end loop;
+  if v_frecuencia = 'quincenal' and cardinality(v_dias) <> 2 then
+    raise exception 'Un san quincenal necesita dos días del mes';
+  end if;
+  if v_tope is not null and v_tope <= 0 then raise exception 'El tope tiene que ser mayor que cero'; end if;
+  if v_mis <= 0 or v_mis > v_cupo or (v_tope is not null and v_mis > v_tope) then
+    raise exception 'Tus números no valen para este san';
+  end if;
+
+  loop
+    v_clave := public.gen_clave();
+    exit when not exists (select 1 from public.sanes where clave = v_clave);
+  end loop;
+
+  insert into public.sanes (nombre, modalidad, frecuencia, dias, cuota, cupo, numeros_por_fecha,
+                            tope_por_persona, ganancia, pago_via, gracia_dias, orden, primer_pago,
+                            clave, organizadora_id)
+  values (v_nombre, v_modalidad, v_frecuencia, v_dias, v_cuota, v_cupo, v_npf,
+          v_tope, v_ganancia, v_via, v_gracia, v_orden, v_primer, v_clave, v_yo)
+  returning id into v_id;
+
+  select coalesce(nullif(trim(pe.nombre || ' ' || pe.apellido), ''), 'Quien organiza'), pp.telefono
+    into v_mi_nombre, v_tel
+    from public.personas pe left join public.personas_privado pp on pp.persona_id = pe.id
+   where pe.id = v_yo;
+
+  declare v_m uuid;
+  begin
+    insert into public.miembros (san_id, persona_id, nombre, numeros, rol, estado, unido)
+    values (v_id, v_yo, v_mi_nombre, v_mis, 'organizadora', 'activo', now())
+    returning id into v_m;
+    if v_tel is not null then
+      insert into public.miembros_contacto (miembro_id, telefono, acepta_mensajes)
+      values (v_m, v_tel, true);
+    end if;
+  end;
+
+  insert into public.ajustes_recordatorios (san_id) values (v_id);
   return v_id;
 end;
 $$;

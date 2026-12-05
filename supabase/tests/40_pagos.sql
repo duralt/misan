@@ -26,7 +26,7 @@ select throws_ok($$ select * from public.cuenta_para_pagar('d1000000-0000-4000-8
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select throws_ok($$ select * from public.cuenta_para_pagar('d1000000-0000-4000-8000-000000000002', 'c1000000-0000-4000-8000-000000000006') $$,
-  'P0001', 'No te puedes pagar a ti misma', 'Nadie se paga a sí misma');
+  'P0001', 'No puedes pagarte tu propia cuota', 'Nadie se paga su propia cuota');
 select throws_ok($$ select * from public.cuenta_para_pagar('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009') $$,
   'P0001', 'Todavía no puso su cuenta de cobro', 'Sin cuenta de cobro no hay a dónde pagar');
 
