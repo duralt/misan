@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -72,9 +73,22 @@ class PantallaNotificaciones extends StatelessWidget {
         leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
-        listenable: estado,
+        listenable: Listenable.merge(<Listenable>[estado, sinTerminar]),
         builder: (BuildContext context, Widget? _) {
-          final List<Aviso> todos = estado.bandeja;
+          final List<Aviso> todos = <Aviso>[
+            for (int i = 0; i < sinTerminar.avisos.length; i++)
+              Aviso(
+                id: 'sin-terminar-${sinTerminar.avisos[i].$3}-$i',
+                tipo: TipoAviso.recordatorio,
+                grupo: GrupoAviso.hoy,
+                texto: sinTerminar.avisos[i].$1,
+                hora: 'hoy',
+                cuando: DateTime(sinTerminar.avisos[i].$2.year, sinTerminar.avisos[i].$2.month,
+                    sinTerminar.avisos[i].$2.day, 23, 30),
+                ruta: '/sanes',
+              ),
+            ...estado.bandeja,
+          ];
           if (todos.isEmpty) {
             return Center(
               child: Padding(

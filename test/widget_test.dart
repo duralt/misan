@@ -12,6 +12,7 @@ import 'package:misan/excel.dart' show miembroImportado;
 import 'package:misan/main.dart';
 import 'package:misan/navegador/fondo.dart';
 import 'package:misan/pantallas/numeros.dart';
+import 'package:misan/sin_terminar.dart';
 import 'package:misan/pantallas/pagar.dart';
 import 'package:misan/widgets/grupo.dart';
 import 'package:misan/widgets/monto.dart';
@@ -32,6 +33,7 @@ void main() {
     estado.borrarPlantillas();
     estado.desactivarPlus();
     estado.reiniciarCanalesRecordatorio();
+    sinTerminar.usarAlmacen(const AlmacenNulo());
   });
 
   // La fuente de pruebas (Ahem) falsea los desbordes: se cargan las reales.
@@ -1243,6 +1245,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PantallaSanNumeros), findsOneWidget);
     expect(find.text('Listo: armaste las 10 fechas.'), findsOneWidget);
+    expect(sinTerminar.de('cooperativa'), isNull);
     expect(find.text('Invitar'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 9));
@@ -2518,5 +2521,151 @@ void main() {
     final ThemeData t = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(t.extension<ColoresMiSan>()!.primario, paletaPorId('cayena').oscuro.primario);
     await cerrar(tester);
+  });
+
+  // ---------- 0.12: el san sin terminar se guarda solo ----------
+
+  group('sin terminar', () {
+    testWidgets('nace al escribir en /nuevo, dice «Se guarda solo» y sobrevive a cerrar y abrir',
+        (WidgetTester tester) async {
+      final AlmacenEnMemoria alm = AlmacenEnMemoria();
+      sinTerminar.usarAlmacen(alm);
+      sinTerminar.borrar('cooperativa');
+      pantalla(tester, const Size(390, 2400));
+      await abrir(tester, '/nuevo');
+      expect(find.text('Se guarda solo'), findsOneWidget);
+      expect(sinTerminar.lista, isEmpty);
+      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+      await tester.pump();
+      await tester.pump();
+      expect(sinTerminar.lista.length, 1);
+      expect(sinTerminar.lista.single.nombre, 'San de la cuadra');
+      await cerrar(tester);
+      final GestorSinTerminar otra = GestorSinTerminar()..usarAlmacen(alm);
+      expect(otra.lista.single.nombre, 'San de la cuadra');
+      expect(otra.lista.single.paso, 0);
+    });
+
+    testWidgets('«Seguir» vuelve al mismo paso y a los mismos datos', (WidgetTester tester) async {
+      final AlmacenEnMemoria alm = AlmacenEnMemoria();
+      sinTerminar.usarAlmacen(alm);
+      sinTerminar.borrar('cooperativa');
+      pantalla(tester, const Size(390, 2400));
+      await abrir(tester, '/nuevo');
+      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+      await tester.pump();
+      final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
+      await tester.enterText(cuota, '1500');
+      await tester.pump();
+      await tester.tap(find.text('Seguir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 3'), findsOneWidget);
+      await cerrar(tester);
+      // Se cierra y se abre la app: el estado se lee del almacén.
+      sinTerminar.usarAlmacen(alm);
+      await abrir(tester, '/sanes');
+      expect(find.text('Sin terminar'), findsOneWidget);
+      expect(find.text('San de la cuadra'), findsOneWidget);
+      expect(find.text('Vas por el paso 2 de 3'), findsOneWidget);
+      expect(find.text('Lo tocaste hoy · se borra el 2 ene'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 1 de 3'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, 'San de la cuadra');
+      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Cuota en RD\$')).controller!.text, '1500');
+      await cerrar(tester);
+    });
+
+    testWidgets('abrir «Nuevo san» empieza uno en blanco aunque haya uno guardado', (WidgetTester tester) async {
+      pantalla(tester, const Size(390, 2400));
+      await abrir(tester, '/nuevo');
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '');
+      await cerrar(tester);
+    });
+
+    testWidgets('Inicio trae un renglón por san sin terminar, primero', (WidgetTester tester) async {
+      pantalla(tester, grande);
+      await abrir(tester, '/inicio');
+      expect(find.text('Terminar de armar San de la cooperativa'), findsOneWidget);
+      expect(find.text('Faltan 5 números por repartir · hay 3 personas sin fecha · falta 1 teléfono'),
+          findsOneWidget);
+      await tester.tap(find.text('Terminar de armar San de la cooperativa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Armar el san'), findsOneWidget);
+      expect(find.text('Quedan 5 de 100'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('Sanes: las dos líneas, «Borrar» y «Deshacer»', (WidgetTester tester) async {
+      pantalla(tester, grande);
+      await abrir(tester, '/sanes');
+      expect(find.text('Sin terminar'), findsOneWidget);
+      expect(find.text('San de la cooperativa'), findsOneWidget);
+      expect(find.text('Faltan 5 números por repartir · hay 3 personas sin fecha · falta 1 teléfono'),
+          findsOneWidget);
+      expect(find.text('Lo tocaste hace 5 días · se borra el 28 dic'), findsOneWidget);
+      await tester.tap(find.text('Borrar'));
+      await tester.pump();
+      expect(find.text('Borré “San de la cooperativa”'), findsOneWidget);
+      expect(find.text('Sin terminar'), findsNothing);
+      expect(sinTerminar.lista, isEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump();
+      expect(find.text('Sin terminar'), findsOneWidget);
+      expect(sinTerminar.de('cooperativa'), isNotNull);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+    });
+
+    testWidgets('al salir de /armar sin pop avisa «Quedó guardado»', (WidgetTester tester) async {
+      pantalla(tester, grande);
+      await abrir(tester, '/armar');
+      expect(find.text('Se guarda solo'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quedó guardado. Lo sigues cuando quieras.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await cerrar(tester);
+    });
+
+    testWidgets('lo que se hace en /armar se guarda solo y se sigue donde iba', (WidgetTester tester) async {
+      final AlmacenEnMemoria alm = AlmacenEnMemoria();
+      sinTerminar.usarAlmacen(alm);
+      pantalla(tester, grande);
+      await abrir(tester, '/armar');
+      await tester.tap(find.text('Acomodar a los que faltan (3)'));
+      await tester.pump();
+      final String? clave = sinTerminar.de('cooperativa')!.clave;
+      expect(clave, isNotNull);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+      estado.limpiarArmados();
+      sinTerminar.usarAlmacen(alm);
+      await abrir(tester, '/armar');
+      expect(find.text('Sin turno todavía (3)'), findsNothing);
+      expect(find.text('Los que no pidieron turno se sortearon · clave $clave'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('los botones de demostración: 23 días avisan en Avisos y 7 más borran', (WidgetTester tester) async {
+      pantalla(tester, grande);
+      await abrir(tester, '/sanes');
+      await tester.tap(find.text('Demo: pasar 23 días'));
+      await tester.pump();
+      expect(sinTerminar.avisos.length, 1);
+      await tester.tap(find.text('Demo: pasar 7 días más'));
+      await tester.pump();
+      expect(sinTerminar.lista, isEmpty);
+      expect(find.text('Sin terminar'), findsNothing);
+      await cerrar(tester);
+      await abrir(tester, '/avisos');
+      expect(find.text('Se borró “San de la cooperativa” porque llevaba 30 días sin terminar.'), findsOneWidget);
+      expect(find.textContaining('se borra en 7 días'), findsOneWidget);
+      await cerrar(tester);
+    });
   });
 }

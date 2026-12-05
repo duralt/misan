@@ -539,7 +539,8 @@ int _seqImportacion = 0;
 
 /// El san que sale de las filas ya revisadas. Con fechas, esas fechas y quién cobra en cada una
 /// (sin sorteo); quien no trae fecha queda sin fecha. Todo se revisa en /armar.
-San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San de Excel'}) {
+San sanDeImportacion(List<FilaImportada> filas, int valor,
+    {String nombre = 'San de Excel', String? id}) {
   final List<Miembro> gente = <Miembro>[
     for (final FilaImportada f in filas) miembroImportado(f.nombre, f.telefonoOk),
   ];
@@ -592,7 +593,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San
   }
   final int nFechas = porFecha <= 0 ? 0 : total ~/ porFecha;
   return San(
-    id: 'excel-${++_seqImportacion}',
+    id: id ?? 'excel-${++_seqImportacion}',
     nombre: nombre,
     rol: Rol.administras,
     cuota: valor,

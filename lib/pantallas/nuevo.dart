@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
@@ -9,6 +12,7 @@ import '../widgets/iconos.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
+import '../widgets/titulo_se_guarda.dart';
 
 /// Un día extra que se está editando: su día, su nombre opcional y una llave estable.
 class _ExtraEditable {
@@ -25,7 +29,10 @@ const List<String> _meses = <String>[
 ];
 
 class PantallaNuevoSan extends StatefulWidget {
-  const PantallaNuevoSan({super.key});
+  /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
+  const PantallaNuevoSan({super.key, this.sinTerminarId});
+
+  final String? sinTerminarId;
 
   @override
   State<PantallaNuevoSan> createState() => _EstadoPantallaNuevoSan();
@@ -73,8 +80,139 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int _mesExtra = 12;
   final List<_ExtraEditable> _extras = <_ExtraEditable>[];
 
+  /// La clave del san que se crea; con ella nace su id «nuevo-<clave>».
+  String _codigo = generarClave();
+  late final String _inicial;
+  String? _ultimoGuardado;
+  bool _terminado = false;
+
+  /// Todo lo escrito o elegido, para guardarlo y volver al punto exacto.
+  Map<String, Object?> _campos() => <String, Object?>{
+        'paso': _paso,
+        'codigo': _codigo,
+        'nombre': _nombre.text,
+        'cuota': _cuota.text,
+        'valor': _valor.text,
+        'reparte': _reparte.text,
+        'participantes': _participantes,
+        'modalidad': _modalidad.name,
+        'tope': _tope,
+        'topeTocado': _topeTocado,
+        'asigna': _asigna.name,
+        'empezar': _empezar,
+        'nFechas': _nFechas,
+        'pagoVia': _pagoVia.name,
+        'frecuencia': _frecuencia.name,
+        'preset': _preset,
+        'otroA': _otroA,
+        'otroB': _otroB,
+        'diaSemana': _diaSemana,
+        'diaMes': _diaMes,
+        'primero': _primero,
+        'gracia': _gracia,
+        'orden': _orden.name,
+        'cuando': _cuando.name,
+        'diasAntes': _diasAntes,
+        'entranSolos': _entranSolos,
+        'hayExtras': _hayExtras,
+        'mesExtra': _mesExtra,
+        'extras': <Map<String, Object?>>[
+          for (final _ExtraEditable e in _extras) <String, Object?>{'dia': e.dia, 'nombre': e.nombre.text},
+        ],
+      };
+
+  /// Lo escrito sin el paso ni la clave: lo que cuenta para saber si ya se tocó algo.
+  String _huella() {
+    final Map<String, Object?> c = _campos()
+      ..remove('paso')
+      ..remove('codigo');
+    return jsonEncode(c);
+  }
+
+  T _enum<T extends Enum>(List<T> valores, Object? nombre, T otro) {
+    for (final T v in valores) {
+      if (v.name == nombre) return v;
+    }
+    return otro;
+  }
+
+  void _aplicar(Map<String, Object?> c) {
+    _codigo = (c['codigo'] as String?) ?? _codigo;
+    _paso = ((c['paso'] as int?) ?? 0).clamp(0, _pasos - 1);
+    _nombre.text = (c['nombre'] as String?) ?? '';
+    _cuota.text = (c['cuota'] as String?) ?? '';
+    _valor.text = (c['valor'] as String?) ?? _valor.text;
+    _reparte.text = (c['reparte'] as String?) ?? _reparte.text;
+    _participantes = (c['participantes'] as int?) ?? _participantes;
+    _modalidad = _enum(ModalidadSan.values, c['modalidad'], _modalidad);
+    _tope = (c['tope'] as int?) ?? _tope;
+    _topeTocado = (c['topeTocado'] as bool?) ?? _topeTocado;
+    _asigna = _enum(AsignaNumeros.values, c['asigna'], _asigna);
+    _empezar = (c['empezar'] as int?) ?? _empezar;
+    _nFechas = (c['nFechas'] as int?) ?? _nFechas;
+    _pagoVia = _enum(PagoVia.values, c['pagoVia'], _pagoVia);
+    _frecuencia = _enum(Frecuencia.values, c['frecuencia'], _frecuencia);
+    _preset = (c['preset'] as int?) ?? _preset;
+    _otroA = (c['otroA'] as int?) ?? _otroA;
+    _otroB = (c['otroB'] as int?) ?? _otroB;
+    _diaSemana = (c['diaSemana'] as int?) ?? _diaSemana;
+    _diaMes = (c['diaMes'] as int?) ?? _diaMes;
+    _primero = (c['primero'] as int?) ?? _primero;
+    _gracia = (c['gracia'] as int?) ?? _gracia;
+    _orden = _enum(OrdenSan.values, c['orden'], _orden);
+    _cuando = _enum(CuandoRifa.values, c['cuando'], _cuando);
+    _diasAntes = (c['diasAntes'] as int?) ?? _diasAntes;
+    _entranSolos = (c['entranSolos'] as bool?) ?? _entranSolos;
+    _hayExtras = (c['hayExtras'] as bool?) ?? _hayExtras;
+    _mesExtra = (c['mesExtra'] as int?) ?? _mesExtra;
+    _extras.clear();
+    final Object? ex = c['extras'];
+    if (ex is List<Object?>) {
+      for (final Object? e in ex) {
+        if (e is Map<Object?, Object?>) {
+          _extras.add(_ExtraEditable((e['dia'] as int?) ?? 1, (e['nombre'] as String?) ?? ''));
+        }
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _inicial = _huella();
+    final String? id = widget.sinTerminarId;
+    final SinTerminar? st = id == null ? null : sinTerminar.de(id);
+    if (st != null && st.origen == OrigenSinTerminar.nuevo) {
+      try {
+        _aplicar(st.campos);
+        _ultimoGuardado = jsonEncode(_campos());
+        sinTerminar.abrir(st.id);
+      } catch (_) {
+        // Lo guardado no se pudo leer: se empieza en blanco.
+      }
+    }
+  }
+
+  /// Guarda solo, sin botón: nace al primer dato distinto de los iniciales y sigue con cada cambio.
+  void _persistir() {
+    if (!mounted || _terminado) return;
+    final String id = 'nuevo-$_codigo';
+    final SinTerminar? ya = sinTerminar.de(id);
+    if (ya == null && _huella() == _inicial) return;
+    final String ahora = jsonEncode(_campos());
+    if (ahora == _ultimoGuardado) return;
+    _ultimoGuardado = ahora;
+    final SinTerminar st = ya ??
+        SinTerminar(id: id, origen: OrigenSinTerminar.nuevo, tocado: sinTerminar.hoy);
+    st.nombre = _nombre.text.trim();
+    st.paso = _paso;
+    st.campos = _campos();
+    sinTerminar.guardar(st);
+  }
+
   @override
   void dispose() {
+    sinTerminar.cerrar();
     for (final _ExtraEditable e in _extras) {
       e.nombre.dispose();
     }
@@ -202,17 +340,27 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       diasAntesRifa: _diasAntes,
       entranSolos: _entranSolos,
       gracia: _gracia,
-      codigo: generarClave(),
+      codigo: _codigo,
       modalidad: _modalidad,
       pagoVia: _via,
       topeNumeros: _porNumeros ? _topeUsado : 1,
       numerosPorFecha: _porNumeros ? _porFecha : 1,
       asignaNumeros: _asigna,
     );
+    _terminado = true;
     if (_porNumeros && _asigna == AsignaNumeros.organizadora) {
+      // Sigue como «sin terminar»: ahora lo guarda /armar, con el san en formación.
+      final SinTerminar st = sinTerminar.de('nuevo-$_codigo') ??
+          SinTerminar(id: 'nuevo-$_codigo', origen: OrigenSinTerminar.nuevo, tocado: sinTerminar.hoy);
+      st.nombre = san.nombre;
+      st.paso = _pasos - 1;
+      st.campos = _campos();
+      st.sanNuevo = sanNuevoAJson(san);
+      sinTerminar.guardar(st);
       Navigator.of(context).pushReplacementNamed('/armar', arguments: sanEnFormacion(san));
       return;
     }
+    sinTerminar.borrar('nuevo-$_codigo');
     Navigator.of(context).pushReplacementNamed('/invitar', arguments: san);
   }
 
@@ -231,7 +379,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_paso > 0) {
       setState(() => _paso--);
     } else {
+      final bool podia = Navigator.of(context).canPop();
+      final bool guardado = sinTerminar.de('nuevo-$_codigo') != null;
       volver(context, '/inicio');
+      if (!podia && guardado) avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
     }
   }
 
@@ -860,6 +1011,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => _persistir());
     final List<Widget> hijos;
     if (_paso == 0) {
       hijos = _pasoSan(t);
@@ -871,11 +1023,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return PopScope(
       canPop: _paso == 0,
       onPopInvokedWithResult: (bool didPop, Object? _) {
-        if (!didPop) setState(() => _paso--);
+        if (!didPop) {
+          setState(() => _paso--);
+        } else if (!_terminado && sinTerminar.de('nuevo-$_codigo') != null) {
+          avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+        }
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Nuevo san'),
+          title: const TituloSeGuarda('Nuevo san'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             tooltip: 'Volver',

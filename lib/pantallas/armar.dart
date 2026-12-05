@@ -3,6 +3,8 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
+import '../widgets/titulo_se_guarda.dart';
 import '../excel.dart' show miembroImportado, normalizarTelefono;
 import '../tema.dart';
 import '../widgets/avatar.dart';
@@ -30,10 +32,13 @@ class PantallaArmar extends StatefulWidget {
 
 class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// Lo armado vive en el estado de la app: si sales y vuelves, sigue igual.
-  late Armado _a = estado.armadoDe(widget.san.id) ?? armadoInicial(widget.san);
+  late Armado _a = estado.armadoDe(widget.san.id) ??
+      sinTerminar.de(widget.san.id)?.armado ??
+      armadoInicial(widget.san);
 
   /// La clave con la que se sorteó a quienes no pidieron turno; nula si no se ha acomodado.
-  late String? _clave = estado.claveDeArmado(widget.san.id);
+  late String? _clave = estado.claveDeArmado(widget.san.id) ??
+      (estado.armadoDe(widget.san.id) == null ? sinTerminar.de(widget.san.id)?.clave : null);
 
   /// Las fechas completas que se abrieron para ver sus filas.
   final Set<int> _abiertas = <int>{};
@@ -52,6 +57,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   @override
   void initState() {
     super.initState();
+    if (sinTerminar.de(widget.san.id) != null) {
+      sinTerminar.abrir(widget.san.id);
+      _guardarSinTerminar();
+    }
     // Al abrir por primera vez un san traído de Excel: quienes pidieron una fecha que no les cabe.
     if (estado.armadoDe(widget.san.id) == null) {
       final List<String> avisos = avisosDePedidos(widget.san);
@@ -65,6 +74,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   @override
   void dispose() {
+    sinTerminar.cerrar();
     _lista.dispose();
     super.dispose();
   }
@@ -113,6 +123,26 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   void _poner(Armado nuevo) {
     setState(() => _a = nuevo);
     estado.guardarArmado(widget.san.id, nuevo);
+    _guardarSinTerminar();
+  }
+
+  /// Se guarda solo: el estado completo de /armar queda en el san sin terminar.
+  void _guardarSinTerminar() {
+    final SinTerminar? st = sinTerminar.de(widget.san.id);
+    if (st == null || _terminado) return;
+    st.armado = _a;
+    st.clave = _clave;
+    sinTerminar.guardar(st);
+  }
+
+  bool _terminado = false;
+
+  void _salir() {
+    final bool podia = Navigator.of(context).canPop();
+    final bool guardado = sinTerminar.de(widget.san.id) != null && !_terminado;
+    volver(context, '/inicio');
+    // Si se sale con un pop, lo avisa el PopScope; si se reemplaza la ruta, se avisa aquí.
+    if (!podia && guardado) avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
   }
 
   String _fechaLarga(DateTime d) => '${fechaCorta(d)} ${d.year}';
@@ -169,6 +199,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   void _ponerClave(String? clave) {
     setState(() => _clave = clave);
     estado.guardarClaveArmado(widget.san.id, clave);
+    _guardarSinTerminar();
   }
 
   void _comoSeComprueba() {
@@ -255,6 +286,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _listo() {
+    _terminado = true;
+    sinTerminar.borrar(widget.san.id);
     final San armado = sanArmado(widget.san, _a);
     final NavigatorState nav = Navigator.of(context);
     final int dentro = armado.participaciones.length;
@@ -611,10 +644,21 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final String? razon = _a.razonPendiente;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Armar el san'),
-        leading: BotonVolver('/inicio'),
+        title: const TituloSeGuarda('Armar el san'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Volver',
+          onPressed: _salir,
+        ),
       ),
-      body: SingleChildScrollView(
+      body: PopScope(
+        canPop: true,
+        onPopInvokedWithResult: (bool didPop, Object? _) {
+          if (didPop && !_terminado && sinTerminar.de(widget.san.id) != null) {
+            avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+          }
+        },
+        child: SingleChildScrollView(
         controller: _lista,
         padding: const EdgeInsets.only(bottom: 24),
         child: Column(
@@ -639,6 +683,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           ),
           for (int i = 0; i < _a.fechas.length; i++) _bloqueFecha(t, i),
         ],
+        ),
         ),
       ),
       bottomNavigationBar: BarraInferior(

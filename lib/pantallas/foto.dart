@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
@@ -73,7 +74,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
   }
 
   void _seguir() {
-    final San san = sanDeImportacion(_filas!, 1000, nombre: 'San de la foto');
+    final San san = sanSinTerminarDeImportacion(_filas!, 1000, nombre: 'San de la foto');
     Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
   }
 

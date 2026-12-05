@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/banda.dart';
@@ -196,6 +197,7 @@ class PantallaPerfil extends StatelessWidget {
                           titulo: 'Cerrar sesión',
                           alTocar: () {
                             estado.cerrarSesion();
+                            sinTerminar.reiniciar();
                             Navigator.of(context).pushNamedAndRemoveUntil(
                               '/bienvenida',
                               (Route<dynamic> r) => false,

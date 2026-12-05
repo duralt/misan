@@ -1,0 +1,564 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'almacen/almacen_base.dart';
+import 'datos.dart';
+import 'excel.dart';
+
+/// La clave del almacén donde vive la lista de sanes sin terminar (un solo JSON con versión).
+const String claveSinTerminar = 'misan.sin_terminar';
+const int versionSinTerminar = 1;
+
+/// Días sin tocar un san sin terminar antes de que se borre.
+const int diasDeVidaSinTerminar = 30;
+
+String _dia(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+DateTime _leerDia(String s) {
+  final List<int> p = s.split('-').map(int.parse).toList();
+  return DateTime(p[0], p[1], p[2]);
+}
+
+// ---------- Miembros, armados y sanes a JSON y de vuelta ----------
+
+List<Miembro> get _conocidos => <Miembro>[
+      ...Gente.todos,
+      ...GenteConta.todos,
+      ...contactosMuestra,
+    ];
+
+Map<String, Object?> miembroAJson(Miembro m) => <String, Object?>{
+      'nombre': m.nombre,
+      'telefono': m.telefono,
+    };
+
+/// El miembro de muestra con ese nombre (con el teléfono guardado) o uno importado.
+Miembro miembroDeJson(Map<String, Object?> j) {
+  final String nombre = j['nombre']! as String;
+  final String telefono = (j['telefono'] as String?) ?? '';
+  for (final Miembro k in _conocidos) {
+    if (k.nombre == nombre) {
+      return k.telefono == telefono ? k : miembroConTelefono(k, telefono);
+    }
+  }
+  return miembroImportado(nombre, telefono.isEmpty ? null : telefono);
+}
+
+Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
+      'fechas': <String>[for (final DateTime f in a.fechas) _dia(f)],
+      'personas': <Map<String, Object?>>[
+        for (final PersonaArmada p in a.personas)
+          <String, Object?>{'id': p.id, ...miembroAJson(p.miembro)},
+      ],
+      'puestos': <Map<String, Object?>>[
+        for (final Puesto p in a.puestos)
+          <String, Object?>{'p': p.personaId, 'n': p.numeros, 'f': p.fecha, 'pe': p.pedido},
+      ],
+      'cupo': a.cupo,
+      'porFecha': a.porFecha,
+      'tope': a.tope,
+      'cuota': a.cuota,
+      'escala': a.escala,
+    };
+
+Armado armadoDeJson(Map<String, Object?> j) => Armado(
+      fechas: <DateTime>[for (final Object? f in j['fechas']! as List<Object?>) _leerDia(f! as String)],
+      personas: <PersonaArmada>[
+        for (final Object? p in j['personas']! as List<Object?>)
+          PersonaArmada((p! as Map<String, Object?>)['id']! as String,
+              miembroDeJson(p as Map<String, Object?>)),
+      ],
+      puestos: <Puesto>[
+        for (final Object? p in j['puestos']! as List<Object?>)
+          Puesto(
+            (p! as Map<String, Object?>)['p']! as String,
+            p['n']! as int,
+            p['f'] as int?,
+            (p['pe'] as bool?) ?? false,
+          ),
+      ],
+      cupo: j['cupo']! as int,
+      porFecha: j['porFecha']! as int,
+      tope: j['tope']! as int,
+      cuota: j['cuota']! as int,
+      escala: (j['escala'] as int?) ?? 1,
+    );
+
+Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
+      'nombre': n.nombre,
+      'cuota': n.cuota,
+      'participantes': n.participantes,
+      'frecuencia': n.calendario.frecuencia.name,
+      'dias': n.calendario.dias,
+      'extras': <Map<String, Object?>>[
+        for (final PagoExtra e in n.calendario.extras)
+          <String, Object?>{'mes': e.mes, 'dia': e.dia, 'nombre': e.nombre},
+      ],
+      'primerPago': _dia(n.primerPago),
+      'orden': n.orden.name,
+      'entranSolos': n.entranSolos,
+      'gracia': n.gracia,
+      'dentro': n.dentro,
+      'codigo': n.codigo,
+      'modalidad': n.modalidad.name,
+      'pagoVia': n.pagoVia.name,
+      'topeNumeros': n.topeNumeros,
+      'numerosPorFecha': n.numerosPorFecha,
+      'numerosOcupados': n.numerosOcupados,
+      'asigna': n.asignaNumeros.name,
+      'apartados': n.apartados,
+      'cuandoRifa': n.cuandoRifa.name,
+      'diasAntesRifa': n.diasAntesRifa,
+      'medios': n.medios,
+    };
+
+SanNuevo sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
+      nombre: j['nombre']! as String,
+      cuota: j['cuota']! as int,
+      participantes: j['participantes']! as int,
+      calendario: Calendario(
+        Frecuencia.values.byName(j['frecuencia']! as String),
+        <int>[for (final Object? d in j['dias']! as List<Object?>) d! as int],
+        extras: <PagoExtra>[
+          for (final Object? e in j['extras']! as List<Object?>)
+            PagoExtra(
+              mes: (e! as Map<String, Object?>)['mes']! as int,
+              dia: e['dia']! as int,
+              nombre: e['nombre']! as String,
+            ),
+        ],
+      ),
+      primerPago: _leerDia(j['primerPago']! as String),
+      organiza: Gente.yokasta,
+      orden: OrdenSan.values.byName(j['orden']! as String),
+      entranSolos: j['entranSolos']! as bool,
+      gracia: j['gracia']! as int,
+      dentro: j['dentro']! as int,
+      codigo: j['codigo']! as String,
+      modalidad: ModalidadSan.values.byName(j['modalidad']! as String),
+      pagoVia: PagoVia.values.byName(j['pagoVia']! as String),
+      topeNumeros: j['topeNumeros']! as int,
+      numerosPorFecha: j['numerosPorFecha']! as int,
+      numerosOcupados: j['numerosOcupados']! as int,
+      asignaNumeros: AsignaNumeros.values.byName(j['asigna']! as String),
+      apartados: j['apartados']! as int,
+      cuandoRifa: CuandoRifa.values.byName(j['cuandoRifa']! as String),
+      diasAntesRifa: j['diasAntesRifa']! as int,
+      medios: (j['medios'] as bool?) ?? false,
+    );
+
+Map<String, Object?> filaAJson(FilaImportada f) => <String, Object?>{
+      'nombre': f.nombre,
+      'telefono': f.telefono,
+      'numeros': f.numeros,
+      'total': f.total,
+      'fecha': f.fechaTexto,
+    };
+
+FilaImportada filaDeJson(Map<String, Object?> j) => FilaImportada(
+      nombre: j['nombre']! as String,
+      telefono: (j['telefono'] as String?) ?? '',
+      numeros: j['numeros'] as int?,
+      total: j['total'] as int?,
+      fechaTexto: (j['fecha'] as String?) ?? '',
+    );
+
+// ---------- El san sin terminar ----------
+
+/// De dónde viene: lo que se escribe en /nuevo, una lista traída de Excel o foto, o el demo.
+enum OrigenSinTerminar { nuevo, importar, demo }
+
+/// Un san sin terminar: todo lo necesario para volver al punto exacto.
+class SinTerminar {
+  SinTerminar({
+    required this.id,
+    required this.origen,
+    this.nombre = '',
+    required this.tocado,
+    this.paso = 0,
+    Map<String, Object?>? campos,
+    this.sanNuevo,
+    this.filas,
+    this.valor,
+    this.armado,
+    this.clave,
+    Set<int>? avisados,
+  })  : campos = campos ?? <String, Object?>{},
+        avisados = avisados ?? <int>{};
+
+  /// Para los de /nuevo es `nuevo-<clave>`; para los demás, el id del san que se arma.
+  final String id;
+  final OrigenSinTerminar origen;
+  String nombre;
+
+  /// La fecha del último cambio (para la cuenta de los 30 días).
+  DateTime tocado;
+
+  /// El paso de /nuevo en que iba (0 a 2).
+  int paso;
+
+  /// Lo escrito en /nuevo (todos los campos).
+  Map<String, Object?> campos;
+
+  /// El san en formación que salió de /nuevo, ya en /armar.
+  Map<String, Object?>? sanNuevo;
+
+  /// Las filas y el valor del número cuando viene de importar o foto.
+  List<Map<String, Object?>>? filas;
+  int? valor;
+
+  /// El estado completo de /armar y la clave del sorteo, si ya llegó ahí.
+  Armado? armado;
+  String? clave;
+
+  /// Los avisos de caducidad ya dados (23, 29, 30) desde la última vez que se tocó.
+  Set<int> avisados;
+
+  bool get enArmar => armado != null;
+
+  /// El san con el que se abre /armar, o nulo si todavía está en /nuevo.
+  San? get san {
+    switch (origen) {
+      case OrigenSinTerminar.demo:
+        return cooperativa;
+      case OrigenSinTerminar.nuevo:
+        final Map<String, Object?>? n = sanNuevo;
+        return n == null ? null : sanEnFormacion(sanNuevoDeJson(n));
+      case OrigenSinTerminar.importar:
+        final List<Map<String, Object?>>? f = filas;
+        if (f == null) return null;
+        return sanDeImportacion(<FilaImportada>[for (final Map<String, Object?> x in f) filaDeJson(x)],
+            valor ?? 1000,
+            nombre: nombre.isEmpty ? 'San de Excel' : nombre, id: id);
+    }
+  }
+
+  String get titulo => nombre.trim().isEmpty ? 'San sin nombre' : nombre.trim();
+
+  /// Lo que falta: las razones de /armar o el paso de /nuevo.
+  String get lineaFalta {
+    final Armado? a = armado;
+    if (a == null) return 'Vas por el paso ${paso + 1} de 3';
+    final List<String> r = a.razones;
+    if (r.isEmpty) return 'Listo para terminar';
+    return <String>[
+      r.first,
+      for (final String x in r.skip(1)) x[0].toLowerCase() + x.substring(1),
+    ].join(' · ');
+  }
+
+  /// «Lo tocaste hoy» / «ayer» / «hace 5 días» · «se borra el 4 ene».
+  String lineaTocado(DateTime hoy) {
+    final int d = diasSinTocar(hoy);
+    final String cuando = d <= 0 ? 'hoy' : (d == 1 ? 'ayer' : 'hace $d días');
+    final DateTime borra = tocado.add(const Duration(days: diasDeVidaSinTerminar));
+    return 'Lo tocaste $cuando · se borra el ${diaMes(borra)}';
+  }
+
+  int diasSinTocar(DateTime hoy) =>
+      DateTime(hoy.year, hoy.month, hoy.day).difference(DateTime(tocado.year, tocado.month, tocado.day)).inDays;
+
+  Map<String, Object?> aJson() => <String, Object?>{
+        'id': id,
+        'origen': origen.name,
+        'nombre': nombre,
+        'tocado': _dia(tocado),
+        'paso': paso,
+        'campos': campos,
+        if (sanNuevo != null) 'sanNuevo': sanNuevo,
+        if (filas != null) 'filas': filas,
+        if (valor != null) 'valor': valor,
+        if (armado != null) 'armado': armadoAJson(armado!),
+        if (clave != null) 'clave': clave,
+        'avisados': avisados.toList(),
+      };
+
+  static SinTerminar deJson(Map<String, Object?> j) => SinTerminar(
+        id: j['id']! as String,
+        origen: OrigenSinTerminar.values.byName(j['origen']! as String),
+        nombre: (j['nombre'] as String?) ?? '',
+        tocado: _leerDia(j['tocado']! as String),
+        paso: (j['paso'] as int?) ?? 0,
+        campos: Map<String, Object?>.from(j['campos']! as Map<Object?, Object?>),
+        sanNuevo: j['sanNuevo'] == null
+            ? null
+            : Map<String, Object?>.from(j['sanNuevo']! as Map<Object?, Object?>),
+        filas: j['filas'] == null
+            ? null
+            : <Map<String, Object?>>[
+                for (final Object? f in j['filas']! as List<Object?>)
+                  Map<String, Object?>.from(f! as Map<Object?, Object?>),
+              ],
+        valor: j['valor'] as int?,
+        armado: j['armado'] == null
+            ? null
+            : armadoDeJson(Map<String, Object?>.from(j['armado']! as Map<Object?, Object?>)),
+        clave: j['clave'] as String?,
+        avisados: <int>{for (final Object? x in j['avisados']! as List<Object?>) x! as int},
+      );
+}
+
+// ---------- La revisión de los 30 días ----------
+
+/// Un aviso de caducidad: [dias] es 23, 29 o 30.
+class AvisoSinTerminar {
+  const AvisoSinTerminar(this.id, this.nombre, this.dias);
+
+  final String id;
+  final String nombre;
+  final int dias;
+
+  String get texto {
+    final String n = nombre.trim().isEmpty ? 'San sin nombre' : nombre.trim();
+    switch (dias) {
+      case 23:
+        return 'Tu san sin terminar “$n” se borra en 7 días. Ábrelo para conservarlo.';
+      case 29:
+        return 'Tu san sin terminar “$n” se borra mañana. Ábrelo para conservarlo.';
+      default:
+        return 'Se borró “$n” porque llevaba 30 días sin terminar.';
+    }
+  }
+}
+
+class RevisionSinTerminar {
+  const RevisionSinTerminar(this.avisos, this.borrar);
+
+  final List<AvisoSinTerminar> avisos;
+
+  /// Los ids que se borran.
+  final List<String> borrar;
+}
+
+/// Función pura: qué avisar y qué borrar. A los 23 días, aviso de 7 días; a los 29, de mañana; a los
+/// 30, se borra y avisa. Cada aviso sale una sola vez por cuenta (`avisados`); si se saltan días,
+/// sale solo el más reciente.
+RevisionSinTerminar revisarSinTerminar(List<SinTerminar> lista, DateTime hoy) {
+  final List<AvisoSinTerminar> avisos = <AvisoSinTerminar>[];
+  final List<String> borrar = <String>[];
+  for (final SinTerminar s in lista) {
+    final int d = s.diasSinTocar(hoy);
+    if (d >= diasDeVidaSinTerminar) {
+      borrar.add(s.id);
+      avisos.add(AvisoSinTerminar(s.id, s.nombre, 30));
+    } else if (d >= 29) {
+      if (!s.avisados.contains(29)) avisos.add(AvisoSinTerminar(s.id, s.nombre, 29));
+    } else if (d >= 23) {
+      if (!s.avisados.contains(23)) avisos.add(AvisoSinTerminar(s.id, s.nombre, 23));
+    }
+  }
+  return RevisionSinTerminar(avisos, borrar);
+}
+
+// ---------- La lista, en el almacén ----------
+
+/// Los sanes sin terminar de esta persona: se guardan solos en el almacén del navegador.
+class GestorSinTerminar extends ChangeNotifier {
+  AlmacenLocal _almacen = const AlmacenNulo();
+  final List<SinTerminar> _lista = <SinTerminar>[];
+
+  /// Los días que la demostración le suma a «hoy» (para enseñar la caducidad).
+  int _desfase = 0;
+
+  /// Los avisos de caducidad ya dados, para la bandeja (texto, día, id del san).
+  final List<(String, DateTime, String)> _avisos = <(String, DateTime, String)>[];
+
+  /// El que está abierto ahora (el que se actualiza con cada cambio).
+  String? _abierto;
+
+  List<SinTerminar> get lista => List<SinTerminar>.unmodifiable(_lista);
+
+  String? get abierto => _abierto;
+
+  /// «Hoy» para las cuentas de días: la fecha de la maqueta más el desfase de la demostración.
+  DateTime get hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day + _desfase);
+
+  /// Los avisos de caducidad para la bandeja, del más nuevo al más viejo.
+  List<(String, DateTime, String)> get avisos => List<(String, DateTime, String)>.unmodifiable(_avisos);
+
+  SinTerminar? de(String id) {
+    for (final SinTerminar s in _lista) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// El demo: el «San de la cooperativa» tocado hace 5 días.
+  SinTerminar _demo() => SinTerminar(
+        id: cooperativa.id,
+        origen: OrigenSinTerminar.demo,
+        nombre: cooperativa.nombre,
+        tocado: DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day - 5),
+        armado: armadoCooperativa(),
+      );
+
+  /// Vuelve a como arranca la demostración: el de ejemplo y nada más.
+  void reiniciar() {
+    _lista
+      ..clear()
+      ..add(_demo());
+    _avisos.clear();
+    _desfase = 0;
+    _abierto = null;
+    _guardar();
+    notifyListeners();
+  }
+
+  /// Lee el almacén; si no hay nada, el de ejemplo; si está dañado, también.
+  void usarAlmacen(AlmacenLocal almacen) {
+    _almacen = almacen;
+    _lista.clear();
+    _avisos.clear();
+    _desfase = 0;
+    _abierto = null;
+    final String? texto = almacen.leer(claveSinTerminar);
+    if (texto == null) {
+      _lista.add(_demo());
+    } else {
+      try {
+        _leer(texto);
+      } catch (_) {
+        _lista
+          ..clear()
+          ..add(_demo());
+        _avisos.clear();
+        _desfase = 0;
+      }
+    }
+    notifyListeners();
+  }
+
+  void _leer(String texto) {
+    final Object? raiz = jsonDecode(texto);
+    if (raiz is! Map<String, Object?> || raiz['v'] != versionSinTerminar) {
+      throw const FormatException('versión');
+    }
+    final List<SinTerminar> hechos = <SinTerminar>[
+      for (final Object? s in raiz['sanes']! as List<Object?>)
+        SinTerminar.deJson(Map<String, Object?>.from(s! as Map<Object?, Object?>)),
+    ];
+    final List<(String, DateTime, String)> avisos = <(String, DateTime, String)>[
+      for (final Object? a in raiz['avisos']! as List<Object?>)
+        (
+          (a! as Map<String, Object?>)['texto']! as String,
+          _leerDia(a['dia']! as String),
+          a['id']! as String,
+        ),
+    ];
+    final int desfase = raiz['desfase']! as int;
+    _lista
+      ..clear()
+      ..addAll(hechos);
+    _avisos
+      ..clear()
+      ..addAll(avisos);
+    _desfase = desfase;
+  }
+
+  void _guardar() {
+    _almacen.guardar(
+      claveSinTerminar,
+      jsonEncode(<String, Object?>{
+        'v': versionSinTerminar,
+        'desfase': _desfase,
+        'sanes': <Map<String, Object?>>[for (final SinTerminar s in _lista) s.aJson()],
+        'avisos': <Map<String, Object?>>[
+          for (final (String, DateTime, String) a in _avisos)
+            <String, Object?>{'texto': a.$1, 'dia': _dia(a.$2), 'id': a.$3},
+        ],
+      }),
+    );
+  }
+
+  /// Guarda lo que cambió en [s] (lo agrega si es nuevo), reinicia la cuenta de días y avisa.
+  void guardar(SinTerminar s) {
+    s.tocado = hoy;
+    s.avisados.clear();
+    final int i = _lista.indexWhere((SinTerminar x) => x.id == s.id);
+    if (i >= 0) {
+      _lista[i] = s;
+    } else {
+      _lista.insert(0, s);
+    }
+    _abierto = s.id;
+    _guardar();
+    notifyListeners();
+  }
+
+  /// Abrir uno lo cuenta como tocarlo: se reinicia la cuenta.
+  void abrir(String id) {
+    final SinTerminar? s = de(id);
+    _abierto = id;
+    if (s != null) {
+      s.tocado = hoy;
+      s.avisados.clear();
+      _guardar();
+    }
+    notifyListeners();
+  }
+
+  /// Ya no hay uno abierto (se salió de la pantalla).
+  void cerrar() {
+    _abierto = null;
+  }
+
+  /// Quita el san [id] (al crearlo, al borrarlo a mano o al caducar).
+  SinTerminar? borrar(String id) {
+    final int i = _lista.indexWhere((SinTerminar x) => x.id == id);
+    if (i < 0) return null;
+    final SinTerminar quitado = _lista.removeAt(i);
+    if (_abierto == id) _abierto = null;
+    _guardar();
+    notifyListeners();
+    return quitado;
+  }
+
+  /// Devuelve un san que se acababa de borrar («Deshacer»).
+  void devolver(SinTerminar s) {
+    if (de(s.id) != null) return;
+    _lista.insert(0, s);
+    _guardar();
+    notifyListeners();
+  }
+
+  /// Corre la revisión de los 30 días: guarda los avisos nuevos y borra lo que caducó.
+  void revisar() {
+    final RevisionSinTerminar r = revisarSinTerminar(_lista, hoy);
+    if (r.avisos.isEmpty && r.borrar.isEmpty) return;
+    for (final AvisoSinTerminar a in r.avisos) {
+      _avisos.insert(0, (a.texto, hoy, a.id));
+      de(a.id)?.avisados.add(a.dias);
+    }
+    _lista.removeWhere((SinTerminar s) => r.borrar.contains(s.id));
+    _guardar();
+    notifyListeners();
+  }
+
+  /// Para enseñarlo: suma [dias] a «hoy» y corre la revisión.
+  void pasarDias(int dias) {
+    _desfase += dias;
+    _guardar();
+    revisar();
+    notifyListeners();
+  }
+}
+
+/// La lista de sanes sin terminar de la app.
+final GestorSinTerminar sinTerminar = GestorSinTerminar()..reiniciar();
+
+/// Arma el san que sale de importar o de la foto y lo deja guardado como «sin terminar», con las
+/// filas, para poder volver a /armar al punto exacto.
+San sanSinTerminarDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San de Excel'}) {
+  final San san = sanDeImportacion(filas, valor, nombre: nombre);
+  sinTerminar.guardar(SinTerminar(
+    id: san.id,
+    origen: OrigenSinTerminar.importar,
+    nombre: nombre,
+    tocado: sinTerminar.hoy,
+    filas: <Map<String, Object?>>[for (final FilaImportada f in filas) filaAJson(f)],
+    valor: valor,
+  ));
+  return san;
+}

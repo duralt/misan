@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
+import 'sanes.dart' show seguirSinTerminar;
 import '../tema.dart';
 import '../widgets/banda.dart';
 import '../widgets/boton_demo.dart';
@@ -22,6 +24,12 @@ class PantallaInicio extends StatefulWidget {
 }
 
 class _EstadoPantallaInicio extends State<PantallaInicio> {
+  @override
+  void initState() {
+    super.initState();
+    sinTerminar.revisar();
+  }
+
   /// «Ver N más» abre las tareas de organizar que no caben en las 3 primeras.
   bool _verMas = false;
 
@@ -87,6 +95,18 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
   /// «Te toca»: solo lo de Yokasta (pagar y recibir), por fecha. Sale de la misma lista que Pagos.
   List<Widget> _teToca(BuildContext context) {
     final List<(DateTime, Widget)> filas = <(DateTime, Widget)>[];
+    // Los sanes sin terminar van primero.
+    final List<Widget> sinTerminarFilas = <Widget>[
+      for (final SinTerminar s in sinTerminar.lista)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.libreta),
+          titulo: '${s.enArmar ? 'Terminar de armar' : 'Terminar de crear'} '
+              '${s.nombre.trim().isEmpty ? 'tu san' : s.nombre.trim()}',
+          subtitulo: s.lineaFalta,
+          flecha: true,
+          alTocar: () => seguirSinTerminar(context, s),
+        ),
+    ];
     for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
       if (p.san.id == 'familiar') {
         switch (p.estado) {
@@ -151,6 +171,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       ),
     ));
     filas.sort(((DateTime, Widget) a, (DateTime, Widget) b) => a.$1.compareTo(b.$1));
+    if (sinTerminarFilas.isNotEmpty) {
+      return <Widget>[...sinTerminarFilas, for (final (DateTime, Widget) f in filas) f.$2];
+    }
     if (filas.isEmpty) {
       return <Widget>[
         const Fila(
@@ -314,7 +337,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           ),
           Expanded(
             child: ListenableBuilder(
-              listenable: estado,
+              listenable: Listenable.merge(<Listenable>[estado, sinTerminar]),
               builder: (BuildContext context, Widget? _) {
                 final int pc = estado.porConfirmarOficina;
                 final String sufijoPc = pc == 0

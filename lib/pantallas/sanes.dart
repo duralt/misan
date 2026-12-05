@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../sin_terminar.dart';
+import '../widgets/boton_demo.dart';
 import '../widgets/banda.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
@@ -8,8 +10,98 @@ import '../widgets/iconos.dart';
 import '../widgets/resumen_san.dart';
 import '../widgets/ronda.dart';
 
-class PantallaSanes extends StatelessWidget {
+/// «Seguir» un san sin terminar: abre /armar o /nuevo donde iba.
+void seguirSinTerminar(BuildContext context, SinTerminar s) {
+  final San? san = s.enArmar ? s.san : null;
+  if (san != null) {
+    Navigator.of(context).pushNamed('/armar', arguments: san);
+  } else {
+    Navigator.of(context).pushNamed('/nuevo', arguments: s.id);
+  }
+}
+
+/// «Borrar» un san sin terminar, con «Deshacer».
+void borrarSinTerminar(BuildContext context, SinTerminar s) {
+  final SinTerminar? q = sinTerminar.borrar(s.id);
+  if (q == null) return;
+  avisar(context, 'Borré “${q.titulo}”', accion: 'Deshacer', alTocar: () => sinTerminar.devolver(q));
+}
+
+class PantallaSanes extends StatefulWidget {
   const PantallaSanes({super.key});
+
+  @override
+  State<PantallaSanes> createState() => _EstadoPantallaSanes();
+}
+
+class _EstadoPantallaSanes extends State<PantallaSanes> {
+  @override
+  void initState() {
+    super.initState();
+    sinTerminar.revisar();
+  }
+
+  Widget _sinTerminar(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final List<SinTerminar> lista = sinTerminar.lista;
+    if (lista.isEmpty) return const SizedBox.shrink();
+    final DateTime hoy = sinTerminar.hoy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Grupo(
+          titulo: 'Sin terminar',
+          hijos: <Widget>[
+            for (final SinTerminar s in lista) ...<Widget>[
+              Fila(
+                titulo: s.titulo,
+                tituloFuerte: true,
+                subtitulo: s.lineaFalta,
+              ),
+              SeparadorGrupo(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(
+                    s.lineaTocado(hoy),
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+              SeparadorGrupo(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      FilledButton.tonal(
+                        onPressed: () => seguirSinTerminar(context, s),
+                        child: const Text('Seguir'),
+                      ),
+                      TextButton(
+                        onPressed: () => borrarSinTerminar(context, s),
+                        child: const Text('Borrar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              BotonDemo(texto: 'Demo: pasar 23 días', alTocar: () => sinTerminar.pasarDias(23)),
+              BotonDemo(texto: 'Demo: pasar 7 días más', alTocar: () => sinTerminar.pasarDias(7)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _grupoSan(BuildContext context, San san) {
     final ThemeData t = Theme.of(context);
@@ -51,13 +143,16 @@ class PantallaSanes extends StatelessWidget {
         children: <Widget>[
           BandaPestana(titulo: 'Sanes', subtitulo: resumenSanes),
           Expanded(
-            child: ListView(
+            child: ListenableBuilder(
+              listenable: sinTerminar,
+              builder: (BuildContext context, Widget? _) => ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
                 _grupoSan(context, oficina),
                 _grupoSan(context, familiar),
                 const ResumenSanNumeros(),
                 const ResumenSanBarrio(),
+                _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Wrap(
@@ -78,6 +173,7 @@ class PantallaSanes extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ],

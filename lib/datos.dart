@@ -255,7 +255,11 @@ class SanNuevo {
     this.apartados = 0,
     this.cuandoRifa = CuandoRifa.alReunir,
     this.diasAntesRifa = 2,
+    this.medios = false,
   });
+
+  /// Verdadero si el san admite medio número como lo mínimo.
+  final bool medios;
 
   /// Solo «por números»: quién decide cuántos números lleva cada quien.
   final AsignaNumeros asignaNumeros;
@@ -1537,6 +1541,38 @@ String resumenFilas(int asignados, int porFecha, int fechas) {
   ].join(' · ');
 }
 
+// ---------- Cómo se escriben las cantidades (0.12) ----------
+
+/// La parte entera y si lleva medio de [unidades] (con [escala] 2, cada unidad es medio número).
+(int, bool) _partesDe(int unidades, int escala) =>
+    escala == 2 ? (unidades ~/ 2, unidades.isOdd) : (unidades, false);
+
+/// «1», «1½», «2» (y «½»): el número solo, sin la palabra.
+String cantidadSola(int unidades, [int escala = 1]) {
+  final (int e, bool medio) = _partesDe(unidades, escala);
+  if (!medio) return '$e';
+  return e == 0 ? '½' : '$e½';
+}
+
+/// Lo mismo que [cantidadSola]: la forma corta para líneas compactas, contadores y casillas.
+String cantidadCorta(int unidades, [int escala = 1]) => cantidadSola(unidades, escala);
+
+/// «medio número», «1 número», «1½ números», «2 números».
+String cantidadTexto(int unidades, [int escala = 1]) {
+  final (int e, bool medio) = _partesDe(unidades, escala);
+  if (medio && e == 0) return 'medio número';
+  if (!medio && e == 1) return '1 número';
+  return '${cantidadSola(unidades, escala)} números';
+}
+
+/// Para lector de pantalla: «medio», «uno y medio», «dos», «2 y medio».
+String cantidadParaLector(int unidades, [int escala = 1]) {
+  final (int e, bool medio) = _partesDe(unidades, escala);
+  if (!medio) return '$e';
+  if (e == 0) return 'medio';
+  return e == 1 ? 'uno y medio' : '$e y medio';
+}
+
 // ---------- Armar el san (0.10): números y fechas a mano ----------
 
 /// Una persona del san que se arma: su contacto. Puede tener más de un puesto.
@@ -1639,7 +1675,13 @@ class Armado {
     required this.porFecha,
     required this.tope,
     required this.cuota,
+    this.escala = 1,
   });
+
+  /// Cuántas unidades tiene un número: 1 normalmente; 2 si el san admite medio número (todas las
+  /// cantidades de aquí, `cupo`, `porFecha`, `tope` y `numeros` de cada puesto, van en esas
+  /// unidades, así las sumas son siempre exactas).
+  final int escala;
 
   final List<DateTime> fechas;
   final List<PersonaArmada> personas;
@@ -1702,24 +1744,39 @@ class Armado {
 
   /// Lo que falta para poder seguir, en el orden: números, personas sin fecha, la primera fecha incompleta.
   String? get razonPendiente {
+    final List<String> r = razones;
+    return r.isEmpty ? null : '${r.first}.';
+  }
+
+  /// Todo lo que falta, en orden de importancia y sin punto final: una fecha pasada, números
+  /// por repartir, personas sin fecha, la primera fecha incompleta y teléfonos.
+  List<String> get razones {
+    final List<String> r = <String>[];
     final int? pasada = fechaPasada;
     if (pasada != null) {
       final int sobra = ocupadosEn(pasada) - porFecha;
-      return 'La fecha ${pasada + 1} tiene ${ocupadosEn(pasada)} de $porFecha: quítale $sobra.';
+      r.add('La fecha ${pasada + 1} tiene ${cantidadSola(ocupadosEn(pasada), escala)} de '
+          '${cantidadSola(porFecha, escala)}: quítale ${cantidadSola(sobra, escala)}');
     }
-    if (sinDueno > 0) {
-      return sinDueno == 1
-          ? 'Falta 1 número por repartir.'
-          : 'Faltan $sinDueno números por repartir.';
+    final int sd = sinDueno;
+    if (sd > 0) {
+      final bool uno = sd == escala || (escala == 2 && sd == 1);
+      r.add('${uno ? 'Falta' : 'Faltan'} ${cantidadTexto(sd, escala)} por repartir');
     }
     final int sin = personasSinFecha;
-    if (sin > 0) return sin == 1 ? 'Hay 1 persona sin fecha.' : 'Hay $sin personas sin fecha.';
-    for (int i = 0; i < fechas.length; i++) {
-      if (faltanEn(i) > 0) return 'La fecha ${i + 1} tiene ${ocupadosEn(i)} de $porFecha.';
+    if (sin > 0) r.add(sin == 1 ? 'Hay 1 persona sin fecha' : 'Hay $sin personas sin fecha');
+    if (sd == 0 && sin == 0) {
+      for (int i = 0; i < fechas.length; i++) {
+        if (faltanEn(i) > 0) {
+          r.add('La fecha ${i + 1} tiene ${cantidadSola(ocupadosEn(i), escala)} de '
+              '${cantidadSola(porFecha, escala)}');
+          break;
+        }
+      }
     }
     final int tel = sinTelefono;
-    if (tel > 0) return tel == 1 ? 'Falta 1 teléfono.' : 'Faltan $tel teléfonos.';
-    return null;
+    if (tel > 0) r.add(tel == 1 ? 'Falta 1 teléfono' : 'Faltan $tel teléfonos');
+    return r;
   }
 
   /// Cuántas personas no tienen teléfono: se puede armar sin él, pero no terminar.
@@ -1743,6 +1800,7 @@ class Armado {
         porFecha: porFecha,
         tope: tope,
         cuota: cuota,
+        escala: escala,
       );
 
   String _idNuevo() {
