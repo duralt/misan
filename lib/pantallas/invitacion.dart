@@ -23,7 +23,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
   bool _pidio = false;
 
   /// Solo «por números»: cuántos números lleva y cómo quiere cobrar.
-  late int _numeros = _apartados ? _san.apartados : 4;
+  late int _numeros = _apartados ? _san.apartados : 4 * _san.escala;
   PagoVia _cobraVia = PagoVia.directo;
 
   SanNuevo get _san => widget.san;
@@ -39,7 +39,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
 
   int get _numerosOk => _apartados ? _san.apartados : _numeros.clamp(1, _maximo);
 
-  String get _etiquetaNumeros => _numerosOk == 1 ? '1 número' : '$_numerosOk números';
+  String get _etiquetaNumeros => cantidadTexto(_numerosOk, _san.escala);
 
   void _entrar() {
     final NavigatorState nav = Navigator.of(context);
@@ -104,7 +104,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-          'Pagas ${rd(n * san.cuota)} cada fecha · cobras ${rd(n * san.cobroPorNumero)} una vez',
+          'Pagas ${rd(san.cuotaDeU(n))} cada fecha · cobras ${rd(san.cobroDeU(n))} una vez',
           style: t.textTheme.bodyLarge,
         ),
       ),
@@ -134,6 +134,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
                 valor: _numerosOk,
                 minimo: 1,
                 maximo: _maximo,
+                escala: san.escala,
                 alCambiar: (int v) => setState(() => _numeros = v),
               ),
             ),
@@ -215,9 +216,10 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               Fila(titulo: 'Cada número vale ${rd(san.cuota)}'),
               Fila(titulo: san.frecuenciaLinea),
               Fila(titulo: '${san.participantes} fechas de cobro'),
-              Fila(titulo: 'Hasta ${san.topeNumeros} números por persona'),
+              Fila(titulo: 'Hasta ${cantidadSola(san.topeNumeros, san.escala)} números por persona'),
               Fila(
-                titulo: 'Cupo de ${san.cupo} números · quedan ${san.quedan}',
+                titulo:
+                    'Cupo de ${cantidadSola(san.cupo, san.escala)} números · quedan ${cantidadSola(san.quedan, san.escala)}',
               ),
               Fila(titulo: 'Cada número cobra ${rd(san.cobroPorNumero)}'),
             ] else ...<Widget>[

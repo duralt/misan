@@ -303,12 +303,20 @@ class SanNuevo {
 
   int get quedan => cupo - numerosOcupados;
 
+  /// 1, o 2 si el san admite medio número: entonces [topeNumeros], [numerosPorFecha],
+  /// [numerosOcupados], [apartados], [cupo] y [quedan] van en mitades de número.
+  int get escala => medios ? 2 : 1;
+
+  /// Lo que pagan [u] unidades por fecha y lo que cobran (exacto: la cuota es par con medios).
+  int cuotaDeU(int u) => u * cuota ~/ escala;
+  int cobroDeU(int u) => u * cobroPorNumero ~/ escala;
+
   /// Lo que cobra cada número: valor × fechas (en «igual», es la entrega).
   int get cobroPorNumero => cuota * participantes;
 
   /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
   String lineaNumeros(int n) =>
-      'Pagas ${rd(cuota * n)} $_cadaCorto · cobras ${rd(cobroPorNumero * n)} en tu fecha';
+      'Pagas ${rd(cuotaDeU(n))} $_cadaCorto · cobras ${rd(cobroDeU(n))} en tu fecha';
 
   String get _cadaCorto {
     switch (calendario.frecuencia) {
@@ -323,7 +331,7 @@ class SanNuevo {
 
   /// «Al entrar te comprometes a pagar RD$4,000 cada 27 durante 10 meses.»
   String compromisoCon(int n) =>
-      'Al entrar te comprometes a pagar ${rd(cuota * n)} $_cadaCorto durante $duracion.';
+      'Al entrar te comprometes a pagar ${rd(cuotaDeU(n))} $_cadaCorto durante $duracion.';
 
   int get entrega => cuota * participantes;
 
@@ -2524,7 +2532,7 @@ San sanEnFormacion(SanNuevo n) => San(
       rol: Rol.administras,
       cuota: n.cuota,
       frecuencia: n.calendario.frecuencia.name,
-      numeros: n.cupo * (n.medios ? 2 : 1),
+      numeros: n.cupo,
       ganancia: 0,
       entrega: n.cuota * n.participantes * n.numerosPorFecha,
       fechaCuota: fechaCorta(n.primerPago).substring(4),
@@ -2542,8 +2550,8 @@ San sanEnFormacion(SanNuevo n) => San(
       pagoVia: n.pagoVia,
       asignaNumeros: AsignaNumeros.organizadora,
       valorNumero: n.cuota,
-      topeNumeros: n.topeNumeros * (n.medios ? 2 : 1),
-      numerosPorFecha: n.numerosPorFecha * (n.medios ? 2 : 1),
+      topeNumeros: n.topeNumeros,
+      numerosPorFecha: n.numerosPorFecha,
       participaciones: <Participacion>[Participacion(n.organiza, 0)],
       calendario: n.calendario,
       primerPago: n.primerPago,
@@ -2564,9 +2572,9 @@ SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
       codigo: s.clave == null ? 'K7M2-QX9P' : s.clave!,
       modalidad: ModalidadSan.porNumeros,
       pagoVia: s.pagoVia,
-      topeNumeros: s.topeNumeros ~/ s.escala,
-      numerosPorFecha: s.numerosPorFecha ~/ s.escala,
-      numerosOcupados: ocupados ~/ s.escala,
+      topeNumeros: s.topeNumeros,
+      numerosPorFecha: s.numerosPorFecha,
+      numerosOcupados: ocupados,
       asignaNumeros: AsignaNumeros.organizadora,
       medios: s.medios,
     );
@@ -2838,7 +2846,11 @@ class PlantillaSan {
     required this.pagoVia,
     required this.integrantes,
     required this.ultimaFecha,
+    this.escala = 1,
   });
+
+  /// 2 si el san del que sale admite medio número (porFecha, tope y números van en mitades).
+  final int escala;
 
   final String nombre;
   final ModalidadSan modalidad;
@@ -2875,7 +2887,7 @@ class PlantillaSan {
 
   /// «28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
   String get detalle => porNumeros
-      ? '${integrantes.length} personas · $totalNumeros números · $cuando · ${rd(valor)} el número'
+      ? '${integrantes.length} personas · ${cantidadSola(totalNumeros, escala)} números · $cuando · ${rd(valor)} el número'
       : '${integrantes.length} personas · $cuando · ${rd(valor)} la cuota';
 
   /// «San de Contabilidad · 28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
@@ -2891,6 +2903,7 @@ PlantillaSan plantillaDe(San san) => PlantillaSan(
       fechas: san.porNumeros ? san.nFechas : san.numeros,
       porFecha: san.numerosPorFecha,
       tope: san.topeNumeros,
+      escala: san.escala,
       asigna: san.asignaNumeros,
       orden: san.orden,
       pagoVia: san.pagoVia,
@@ -3304,7 +3317,7 @@ class EstadoApp extends ChangeNotifier {
       frecuencia: p.calendario.frecuencia.name,
       numeros: p.cupo,
       ganancia: 0,
-      entrega: p.valor * p.cupo,
+      entrega: p.valor * p.cupo ~/ p.escala,
       fechaCuota: fechaCorta(primera).substring(4),
       proximo: 0,
       tuNumero: 0,
@@ -3322,6 +3335,7 @@ class EstadoApp extends ChangeNotifier {
       valorNumero: p.valor,
       topeNumeros: p.tope,
       numerosPorFecha: p.porFecha,
+      escala: p.escala,
       participaciones: gente ??
           <Participacion>[
             for (final IntegrantePlantilla i in p.integrantes)
@@ -3347,6 +3361,7 @@ class EstadoApp extends ChangeNotifier {
         topeNumeros: p.tope,
         numerosPorFecha: p.porFecha,
         asignaNumeros: p.asigna,
+        medios: p.escala == 2,
       );
 
   // ---------- 0.9: «¿Vas en el próximo?» ----------

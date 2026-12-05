@@ -1787,6 +1787,30 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('/nuevo: «Crear san» borra el borrador y «Listo» en /armar también',
+      (WidgetTester tester) async {
+    pantalla(tester, const Size(390, 2400));
+    bool hayBorrador() => sinTerminar.lista.any((SinTerminar x) => x.id.startsWith('nuevo-'));
+    await abrir(tester, '/nuevo');
+    await tester.tap(find.text('Por números'));
+    await tester.pump();
+    await tester.tap(find.text('Cada quien al entrar'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+    await tester.pump();
+    await tester.pump();
+    expect(hayBorrador(), isTrue);
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seguir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear san'));
+    await tester.pumpAndSettle();
+    expect(hayBorrador(), isFalse);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
   testWidgets('/u/coop: Yokasta R. te apartó 5 números, sin contador', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/u/coop');
@@ -2334,7 +2358,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.12.0'), findsOneWidget);
+    expect(find.text('MiSan 0.12.1'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');

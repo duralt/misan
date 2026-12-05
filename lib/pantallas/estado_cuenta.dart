@@ -18,8 +18,10 @@ class ArgumentosEstado {
 
 /// Vista previa del estado de cuenta en PDF: una hoja A4 de 595×842 puntos.
 class PantallaEstadoCuenta extends StatefulWidget {
-  const PantallaEstadoCuenta({super.key, this.sanId = 'oficina', this.miembro});
+  const PantallaEstadoCuenta({super.key, this.sanId = 'oficina', this.miembro, this.san});
 
+  /// Un san que no está en la lista de sanes (para pruebas); si no, el de [sanId].
+  final San? san;
   final String sanId;
   final Miembro? miembro;
 
@@ -51,7 +53,7 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final San san = sanPorId(widget.sanId);
+    final San san = widget.san ?? sanPorId(widget.sanId);
     final Miembro quien = widget.miembro ?? Gente.yokasta;
     final ThemeData t = Theme.of(context);
     return Scaffold(
@@ -184,7 +186,7 @@ class _HojaA4 extends StatelessWidget {
         : '${san.turnos.first.fecha} – 3 dic 2026';
     final int cuotaM = san.porNumeros ? san.cuotaDe(miembro) : san.cuota;
     final String? lineaNumeros = san.porNumeros
-        ? '${san.numerosDe(miembro) == 1 ? '1 número' : '${san.numerosDe(miembro)} números'} · '
+        ? '${cantidadTexto(san.numerosDe(miembro), san.escala)} · '
             'pagas ${rd(cuotaM)} por fecha · cobras ${rd(san.cobroDe(miembro))}'
         : null;
     int pagado = 0;

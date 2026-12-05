@@ -107,9 +107,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
   bool get _demo => widget.san == null;
 
   /// «Por números»: yo llevo 4 (o el tope) y cada invitado que acepta toma 3 (o el tope).
-  int get _misNumeros => _san.topeNumeros < 4 ? _san.topeNumeros : 4;
+  int get _misNumeros =>
+      _san.topeNumeros < 4 * _san.escala ? _san.topeNumeros : 4 * _san.escala;
 
-  int get _numerosMuestra => _san.topeNumeros < 3 ? _san.topeNumeros : 3;
+  int get _numerosMuestra =>
+      _san.topeNumeros < 3 * _san.escala ? _san.topeNumeros : 3 * _san.escala;
 
   int get _numerosTomados => _misNumeros +
       _invitados.where((_Invitado i) => i.respuesta == 1).fold(0, (int a, _Invitado i) => a + i.numeros);
@@ -299,7 +301,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     final int cupo = _san.cupo;
     final int tomados = _numerosTomados.clamp(0, cupo);
     final int personas = 1 + _aceptaron;
-    final String texto = '$tomados de $cupo números · $personas ${personas == 1 ? 'persona' : 'personas'}';
+    final String texto =
+        '${cantidadSola(tomados, _san.escala)} de ${cantidadSola(cupo, _san.escala)} números · $personas ${personas == 1 ? 'persona' : 'personas'}';
     return Semantics(
       label: texto,
       child: Column(
@@ -453,7 +456,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               san.porNumeros
-                  ? '${san.nombre} · ${rd(san.cuota)} el número · ${san.participantes} fechas · cupo de ${san.cupo} números'
+                  ? '${san.nombre} · ${rd(san.cuota)} el número · ${san.participantes} fechas · cupo de ${cantidadSola(san.cupo, san.escala)} números'
                   : '${san.nombre} · ${san.cuotaTexto} · ${san.participantes} participantes',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
@@ -485,14 +488,14 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                 ...<Widget>[
                   Fila(
                     inicio: AvatarPersona(Gente.yokasta),
-                    titulo: '${Gente.yokasta.nombre} · ${_misNumeros} ${_misNumeros == 1 ? 'número' : 'números'}',
+                    titulo: '${Gente.yokasta.nombre} · ${cantidadTexto(_misNumeros, san.escala)}',
                     marca: 'Tú',
                     subtitulo: 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
                   ),
                   for (final _Invitado i in _invitados)
                     if (i.respuesta == 1)
                       Fila(
-                        titulo: '${i.nombre} · ${i.numeros} ${i.numeros == 1 ? 'número' : 'números'}',
+                        titulo: '${i.nombre} · ${cantidadTexto(i.numeros, san.escala)}',
                         subtitulo: 'Entró el ${fechaCorta(hoyMaqueta)}',
                       ),
                 ]

@@ -82,7 +82,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     final DateTime? d = f.fecha;
     final String cuando = d != null ? fechaConAnio(d) : f.fechaTexto;
     return <String>[
-      '${f.numeros} ${f.numeros == 1 ? 'número' : 'números'}',
+      f.unidades == null ? '' : cantidadTexto(f.unidades!, 2),
       cuando,
       if (f.telefono.isNotEmpty) f.telefono,
     ].join(' · ');
@@ -122,7 +122,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
                         child: Row(
                           children: <Widget>[
                             Expanded(child: Text(f.nombre, style: letra)),
-                            Text('${f.numeros}', style: letra),
+                            Text(f.unidades == null ? '' : cantidadSola(f.unidades!, 2), style: letra),
                             const SizedBox(width: 12),
                             Text(
                               f.fecha != null ? '${f.fecha!.day}/${f.fecha!.month}' : f.fechaTexto,

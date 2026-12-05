@@ -350,8 +350,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       codigo: _codigo,
       modalidad: _modalidad,
       pagoVia: _via,
-      topeNumeros: _porNumeros ? _topeUsado : 1,
-      numerosPorFecha: _porNumeros ? _porFecha : 1,
+      topeNumeros: _porNumeros ? _topeUsado * (_medios ? 2 : 1) : 1,
+      numerosPorFecha: _porNumeros ? _porFecha * (_medios ? 2 : 1) : 1,
       asignaNumeros: _asigna,
       medios: _porNumeros && _medios,
     );
@@ -374,6 +374,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Crea el san desde una plantilla: con «La organizadora» abre /asignar; si no, /invitar.
   void _usarPlantilla(PlantillaSan p) {
+    // Crear el san desde una plantilla también termina este borrador.
+    _terminado = true;
+    sinTerminar.borrar('nuevo-$_codigo');
     if (p.porNumeros && p.asigna == AsignaNumeros.organizadora) {
       Navigator.of(context)
           .pushReplacementNamed('/armar', arguments: estado.sanDesdePlantilla(p));

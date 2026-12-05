@@ -152,8 +152,8 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
         return 'Sí · ${cantidadTexto(p.numeros, _san.escala)}';
       case TipoRespuesta.otraCantidad:
         return r.numeros > tope
-            ? 'Quiere ${r.numeros}; el tope es $tope'
-            : 'Quiere ${r.numeros} (antes ${p.numeros})';
+            ? 'Quiere ${cantidadSola(r.numeros, _san.escala)}; el tope es ${cantidadSola(tope, _san.escala)}'
+            : 'Quiere ${cantidadSola(r.numeros, _san.escala)} (antes ${cantidadSola(p.numeros, _san.escala)})';
       case TipoRespuesta.no:
         return 'No va en el próximo';
       case TipoRespuesta.sinResponder:
