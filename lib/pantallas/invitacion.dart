@@ -628,7 +628,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            'Tu pedido no llegó a aceptarse. Habla con ${_san.organiza.corto}.',
+            'Tu pedido no llegó a aceptarse. Habla con ${_san.organiza.corto}${_san.organiza.corto.endsWith('.') ? '' : '.'}',
             style: t.textTheme.bodyLarge,
           ),
         ),

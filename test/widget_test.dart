@@ -1874,7 +1874,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('jue 10 dic 2026'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1'));
+    await tester.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.text('1')));
     await tester.tap(find.text('ACEPTAR'));
     await tester.pumpAndSettle();
     expect(find.text('Tiene que ser de hoy en adelante.'), findsOneWidget);
