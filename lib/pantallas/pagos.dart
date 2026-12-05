@@ -7,6 +7,7 @@ import '../widgets/estado.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/monto.dart';
+import 'pagar.dart' show ArgumentosAtrasada;
 
 /// Fila de una cuota propia: monto a la derecha y, si hay algo que hacer, su estado debajo.
 Widget filaPago({
@@ -148,6 +149,22 @@ class PantallaPagos extends StatelessWidget {
   /// «Tus pagos»: lo que viene, por fecha. El título es el san; la línea de abajo, la cuota y a quién.
   List<Widget> _tusPagos(BuildContext context) {
     final List<Widget> filas = <Widget>[];
+    // Las cuotas de fechas pasadas van primero: «Atrasada» lleva a pagar esa entrega.
+    for (final CuotaAtrasadaYo v in estado.cuotasAtrasadasDeYokasta()) {
+      filas.add(v.enviada
+          ? filaPago(
+              titulo: v.san.nombre,
+              monto: v.monto,
+              subtitulo: '${v.titulo} · enviada, falta que ${v.para.corto} confirme')
+          : filaPago(
+              titulo: v.san.nombre,
+              monto: v.monto,
+              subtitulo: '${v.titulo} · a ${v.para.corto}',
+              estadoCuota: EstadoCuota.atrasado,
+              alTocar: () =>
+                  Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosAtrasada(v)),
+            ));
+    }
     for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
       final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
       final String cuota = 'Cuota del $cuando';

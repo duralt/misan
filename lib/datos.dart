@@ -1505,6 +1505,31 @@ List<List<Cobro>> repartirCobros({
 /// Cómo está un pago de Yokasta.
 enum EstadoPagoYo { porPagar, enviado, confirmado, propiaCuentaPagada, propiaLaRecoges }
 
+/// Una cuota de una fecha ya pasada que la persona de la sesión debe (o ya envió y espera que
+/// confirmen). Sale del libro: nada se guarda aparte.
+class CuotaAtrasadaYo {
+  const CuotaAtrasadaYo({
+    required this.san,
+    required this.entrega,
+    required this.fecha,
+    required this.para,
+    required this.monto,
+    required this.enviada,
+  });
+
+  final San san;
+  final int entrega;
+  final DateTime fecha;
+  final Miembro para;
+  final int monto;
+
+  /// Ya la envió: falta que [para] confirme.
+  final bool enviada;
+
+  /// «Cuota del 15 nov · atrasada».
+  String get titulo => 'Cuota del ${fechaCorta(fecha).substring(4)} · atrasada';
+}
+
 /// Un pago de Yokasta en un san: cuándo, cuánto, a quién y cómo va.
 class PagoDeYokasta {
   const PagoDeYokasta({
@@ -5795,6 +5820,31 @@ class EstadoApp extends ChangeNotifier {
   static String _fechaAnterior(San san) {
     final int i = san.turnos.indexWhere((Turno t) => t.numero == san.proximo - 1);
     return i < 0 ? '' : san.turnos[i].fecha;
+  }
+
+  /// Las cuotas de fechas pasadas que la persona de la sesión debe o ya envió sin confirmar,
+  /// de todos sus sanes. Solo lee el libro.
+  List<CuotaAtrasadaYo> cuotasAtrasadasDeYokasta({Iterable<San>? sanes}) {
+    final List<CuotaAtrasadaYo> r = <CuotaAtrasadaYo>[];
+    for (final San san in sanes ?? sanesTodos) {
+      final int actual = _fechaActual(san);
+      for (final DeudaDeCuota d in deudasDe(san, Gente.yokasta)) {
+        if (d.cubierta != null || d.entrega >= actual) continue;
+        r.add(CuotaAtrasadaYo(
+            san: san, entrega: d.entrega, fecha: d.fecha, para: d.para, monto: d.monto, enviada: false));
+      }
+      for (final EntregaDelSan e in entregasDe(san)) {
+        if (e.indice >= actual) break;
+        for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasosDe(san))) {
+          if (t.$1 != Gente.yokasta) continue;
+          final RegistroPago? p = pagoEn(san, e.indice, t.$1, t.$2, fecha: e.fecha);
+          if (p == null || p.semilla || p.cubierta || p.estado != EstadoMovimiento.enviado) continue;
+          r.add(CuotaAtrasadaYo(
+              san: san, entrega: e.indice, fecha: e.fecha, para: t.$2, monto: t.$3, enviada: true));
+        }
+      }
+    }
+    return r;
   }
 
   /// Cómo quedó el pago de [m] en [san] después de «Confirmar pagos»; nulo si no se ha tocado.

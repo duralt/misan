@@ -229,6 +229,33 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
         ],
       );
 
+  /// Una cuota de una fecha pasada: se confirma o se marca «No llegó» en SU entrega, al momento.
+  Widget _renglonPasado(BuildContext context, PagoRevisable v) {
+    final ThemeData t = Theme.of(context);
+    final bool noLlego = v.estado == EstadoRevision.noLlego;
+    return Fila(
+      inicio: AvatarPersona(v.de),
+      titulo: v.de.nombre,
+      subtitulo: '${v.etiqueta} · ${rd(v.monto)}${noLlego ? ' · no llegó' : ''}',
+      fin: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          TextButton(
+            onPressed: () => estado.confirmarRevision(_san,
+                llegaron: <Miembro>[v.de], noLlegaron: const <Miembro>[], entrega: v.entrega),
+            child: const Text('Confirmar'),
+          ),
+          if (!noLlego)
+            TextButton(
+              onPressed: () => estado.confirmarRevision(_san,
+                  llegaron: const <Miembro>[], noLlegaron: <Miembro>[v.de], entrega: v.entrega),
+              child: Text('No llegó', style: t.textTheme.labelLarge),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _renglon(BuildContext context, PagoRevisable p, int indice) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
@@ -287,10 +314,20 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               child: Text(_encabezado,
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
             );
-            if (!_puede) {
+            final List<PagoRevisable> viejos = estado.pagosAtrasadosParaRevisar(_san);
+            final Widget deFechasPasadas = viejos.isEmpty
+                ? const SizedBox.shrink()
+                : Grupo(
+                    titulo: 'De fechas pasadas',
+                    hijos: <Widget>[for (final PagoRevisable v in viejos) _renglonPasado(context, v)],
+                  );
+            if (!_puede && viejos.isEmpty) {
               return ListView(children: <Widget>[cabeza, _avisoLectura(t, _quienRecibe)]);
             }
-            if (pagos.where((PagoRevisable p) => !p.propia).isEmpty) {
+            if (!_puede || pagos.where((PagoRevisable p) => !p.propia).isEmpty) {
+              if (viejos.isNotEmpty) {
+                return ListView(children: <Widget>[cabeza, deFechasPasadas]);
+              }
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
@@ -321,6 +358,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
                 cabeza,
+                deFechasPasadas,
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Semantics(

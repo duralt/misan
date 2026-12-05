@@ -234,7 +234,9 @@ class MisanApp extends StatelessWidget {
       case '/pagar':
         {
           final Object? args = settings.arguments;
-          pantalla = args is ArgumentosEntrega
+          pantalla = args is ArgumentosAtrasada
+              ? PantallaPagar(atrasada: args.cuota)
+              : args is ArgumentosEntrega
               ? PantallaPagar(san: args.san, entrega: args)
               : (args is San ? PantallaPagar(san: args) : const PantallaPagar());
         }
