@@ -284,14 +284,14 @@ void main() {
     test('un san guardado con cuentas que no valen no se carga y los demás siguen', () {
       final AlmacenEnMemoria alm = AlmacenEnMemoria();
       final GestorSinTerminar g = GestorSinTerminar()..usarAlmacen(alm);
-      final Map<String, Object?> dañado = sanNuevoAJson(crear(1000));
-      dañado['cuota'] = 1001;
+      final Map<String, Object?> roto = sanNuevoAJson(crear(1000));
+      roto['cuota'] = 1001;
       g.guardar(SinTerminar(
         id: 'nuevo-malo',
         origen: OrigenSinTerminar.nuevo,
-        nombre: 'San dañado',
+        nombre: 'San roto',
         tocado: g.hoy,
-        sanNuevo: dañado,
+        sanNuevo: roto,
       ));
       g.guardar(SinTerminar(
         id: 'nuevo-bueno',
