@@ -64,3 +64,9 @@ jobs:
       - name: Comprobar desde fuera que un desconocido no ve nada
         if: ${{ !inputs.solo_ver }}
         run: python3 .github/scripts/comprobar_base.py
+      - name: Ver las tareas programadas (pg_cron)
+        if: ${{ !inputs.solo_ver }}
+        continue-on-error: true
+        run: |
+          psql "$DB_URL" -At -c "select 'pg_cron instalado: ' || exists(select 1 from pg_extension where extname = 'pg_cron')"
+          psql "$DB_URL" -At -c "select 'tarea: ' || jobname || ' · ' || schedule || ' · activa=' || active from cron.job" || echo "No hay tabla cron.job"
