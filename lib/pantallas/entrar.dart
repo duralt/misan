@@ -53,7 +53,8 @@ class PantallaEntrar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PasoRegistro(
-      paso: 1,
+      paso: estado.registro.numeroDe(PasoDeRegistro.entrada),
+      total: estado.registro.totalPasos,
       progreso: false,
       titulo: '¿Cómo quieres entrar?',
       detalle: 'Elige una. Con cualquiera entras sin contraseña.',
@@ -137,7 +138,8 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
   Widget build(BuildContext context) {
     final ColorScheme c = Theme.of(context).colorScheme;
     return PasoRegistro(
-      paso: 3,
+      paso: estado.registro.numeroDe(PasoDeRegistro.pin),
+      total: estado.registro.totalPasos,
       progreso: false,
       titulo: 'Escribe tu PIN',
       boton: _sinIntentos ? 'Recibir un código' : 'Entrar',
@@ -231,7 +233,8 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
   Widget build(BuildContext context) {
     final ColorScheme c = Theme.of(context).colorScheme;
     return PasoRegistro(
-      paso: 3,
+      paso: estado.registro.numeroDe(PasoDeRegistro.pin),
+      total: estado.registro.totalPasos,
       progreso: false,
       titulo: _fase == 0 ? 'Crea tu PIN de 6 dígitos' : 'Repítelo',
       detalle: 'Lo usarás para abrir MiSan. No se lo des a nadie.',

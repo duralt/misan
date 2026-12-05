@@ -52,7 +52,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     _vista = widget.pestana.clamp(0, 2).toInt();
     if (widget.abrirCambio) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-        if (mounted) mostrarCambio(context);
+        if (mounted) mostrarCambio(context, san: _san);
       });
     }
   }
@@ -199,7 +199,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final ColoresMiSan k = context.col;
     final List<Miembro> quienes = <Miembro>[
       for (final CuotaMiembro q in estado.cuotasOficina)
-        if (san.id == 'oficina' &&
+        if (puedeOrganizar(san) &&
+            san.id == oficina.id &&
             (q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego))
           q.miembro,
     ];
@@ -303,7 +304,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           titulo: 'Orden de cobro',
           accion: TextButton(
             onPressed: puedeOrganizar(san)
-                ? () => mostrarCambio(context)
+                ? () => mostrarCambio(context, san: san)
                 : () => pedirCambioDeTurno(context),
             child: Text(puedeOrganizar(san) ? 'Cambiar turnos' : 'Pedir cambio'),
           ),

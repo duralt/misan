@@ -78,6 +78,68 @@ class MisanApp extends StatelessWidget {
     return ruta;
   }
 
+  /// Todas las rutas con nombre de la tabla de [_generar] (una prueba comprueba que no falte
+  /// ninguna). Además hay rutas con parámetro: «/recordatorios/<san>» y «/u/<código>».
+  static const List<String> rutasConNombre = <String>[
+    '/',
+    '/inicio',
+    '/entrar',
+    '/entrar/correo',
+    '/entrar/codigo',
+    '/perfil/celular',
+    '/perfil/celular/codigo',
+    '/entrar/olvide',
+    '/entrar/pin',
+    '/entrar/pin-nuevo',
+    '/sanes',
+    '/pagos',
+    '/perfil',
+    '/san',
+    '/san/oficina',
+    '/familiar',
+    '/san/familiar',
+    '/cuotas',
+    '/cambio',
+    '/recordatorios',
+    '/plus',
+    '/validar',
+    '/pagar',
+    '/san/barrio',
+    '/san/contabilidad',
+    '/san/contabilidad/mes',
+    '/san/contabilidad/miembros',
+    '/cuenta',
+    '/nuevo',
+    '/como-te-avisamos',
+    '/apariencia',
+    '/bienvenida',
+    '/registro',
+    '/registro/correo',
+    '/registro/correo-codigo',
+    '/registro/telefono',
+    '/registro/codigo',
+    '/registro/datos',
+    '/registro/cuenta',
+    '/registro/terminos',
+    '/registro/seguridad',
+    '/bloqueo',
+    '/unirme',
+    '/miembro',
+    '/avisos',
+    '/estado',
+    '/terminos',
+    '/invitar',
+    '/armar',
+    '/asignar',
+    '/proximo',
+    '/importar',
+    '/foto',
+    '/invitacion',
+    '/u',
+    '/san/primas',
+    '/orden',
+  ];
+
   /// Pantallas que siempre se ven en la marca (Flamboyán claro).
   static bool _esDeMarca(String nombre) =>
       nombre == '/' ||
@@ -255,7 +317,14 @@ class MisanApp extends StatelessWidget {
       case '/invitar':
         {
           final Object? args = settings.arguments;
-          pantalla = PantallaInvitar(san: args is SanNuevo ? args : null);
+          // Invitar es de quien organiza el san: el que se está armando, o, de muestra, algún
+          // san que la persona organice.
+          final bool puede = args is SanNuevo
+              ? args.organiza == Gente.yokasta
+              : sanesQueAdministras.isNotEmpty;
+          pantalla = puede
+              ? PantallaInvitar(san: args is SanNuevo ? args : null)
+              : const PantallaSoloOrganiza();
         }
         break;
       case '/armar':
@@ -271,9 +340,11 @@ class MisanApp extends StatelessWidget {
       case '/proximo':
         {
           final Object? args = settings.arguments;
-          pantalla = args is San && !puedeOrganizar(args)
-              ? const PantallaSoloOrganiza()
-              : PantallaProximo(san: args is San ? args : null);
+          // Sin argumentos no se asume un san: cae en el de Contabilidad y se comprueba el rol de ese.
+          final San sanProximo = args is San ? args : contabilidad;
+          pantalla = puedeOrganizar(sanProximo)
+              ? PantallaProximo(san: sanProximo)
+              : const PantallaSoloOrganiza();
         }
         break;
       case '/importar':
@@ -292,9 +363,10 @@ class MisanApp extends StatelessWidget {
       case '/orden':
         {
           final Object? args = settings.arguments;
+          // Con argumentos lo abre un flujo de quien organiza; sin ellos es el orden del San de la oficina.
           pantalla = args is ArgumentosOrden
               ? PantallaOrden(titulo: args.titulo, nombres: args.nombres)
-              : const PantallaOrden();
+              : (puedeOrganizar(oficina) ? const PantallaOrden() : const PantallaSoloOrganiza());
         }
         break;
       default:

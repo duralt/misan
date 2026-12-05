@@ -174,10 +174,13 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
               builder: (BuildContext context, Widget? _) => ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
-                _grupoSan(context, oficina),
-                _grupoSan(context, familiar),
-                const ResumenSanNumeros(),
-                const ResumenSanBarrio(),
+                for (final San s in sanesTodos)
+                  if (s.modalidad == ModalidadSan.porNumeros)
+                    ResumenSanNumeros(san: s)
+                  else if (s.seRifa)
+                    ResumenSanBarrio(san: s)
+                  else
+                    _grupoSan(context, s),
                 _pendientes(context),
                 _sinTerminar(context),
                 Padding(

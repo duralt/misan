@@ -134,7 +134,10 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
       for (final Rifa r in hechas) {
         if (r.salieron.any((Boleto b) => b.miembro == m)) return 'Cobró el ${fechaCorta(r.fecha)}';
       }
-      return 'Falta por cobrar · cobra en ${m.cuenta.banco}';
+      // La cuenta de cada quien es de quien organiza.
+      return puedeOrganizar(san)
+          ? 'Falta por cobrar · cobra en ${m.cuenta.banco}'
+          : 'Falta por cobrar';
     }
 
     return ListView(
@@ -168,6 +171,21 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final int faltanPagar = estado.faltanPorPagar(san);
     final bool listo = estado.listoParaRifar(san);
     final String dia = fechaCorta(fecha);
+    // Rifar, el papelito y quién ha pagado de todos son de quien organiza.
+    if (!puedeOrganizar(san)) {
+      return Grupo(
+        titulo: 'Próxima entrega · $dia',
+        hijos: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Text(
+              'Se rifa entre quienes faltan por cobrar. Quien organiza rifa cuando se reúne el dinero.',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+          ),
+        ],
+      );
+    }
     return Grupo(
       titulo: 'Próxima entrega · $dia',
       accion: listo
@@ -296,6 +314,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
   }
 
   Future<void> _rifar(BuildContext context, San san) async {
+    if (!puedeOrganizar(san)) return;
     final List<Boleto> candidatos = estado.bolsaDe(san);
     final Rifa? r = estado.rifarAhora(san);
     if (r == null) return;
@@ -307,6 +326,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
   }
 
   Future<void> _papelito(BuildContext context, San san) async {
+    if (!puedeOrganizar(san)) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

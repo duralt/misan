@@ -9,15 +9,18 @@ const EdgeInsets _margenPorDefecto = EdgeInsets.fromLTRB(16, 16, 16, 0);
 /// Resumen de un san «por números» en la pestaña Sanes y en Inicio: etiqueta «Por números ·
 /// administras» y quién cobra la próxima fecha.
 class ResumenSanNumeros extends StatelessWidget {
-  const ResumenSanNumeros({super.key, this.margen = _margenPorDefecto});
+  const ResumenSanNumeros({super.key, this.margen = _margenPorDefecto, this.san});
 
   final EdgeInsets margen;
+
+  /// El san que resume; sin él, el San de Contabilidad.
+  final San? san;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final San san = contabilidad;
+    final San san = this.san ?? contabilidad;
     final DateTime f = san.fechasCobro[san.proximaFecha];
     final String quienes = <String>[
       for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
@@ -29,7 +32,7 @@ class ResumenSanNumeros extends StatelessWidget {
           titulo: san.nombre,
           tituloFuerte: true,
           fin: Text(
-            'Por números · administras',
+            'Por números · ${puedeOrganizar(san) ? 'administras' : 'participas'}',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
           flecha: true,
@@ -59,15 +62,18 @@ class ResumenSanNumeros extends StatelessWidget {
 /// Resumen del san que se rifa en cada entrega: cuántos faltan por cobrar y cuándo es la
 /// próxima rifa.
 class ResumenSanBarrio extends StatelessWidget {
-  const ResumenSanBarrio({super.key, this.margen = _margenPorDefecto});
+  const ResumenSanBarrio({super.key, this.margen = _margenPorDefecto, this.san});
 
   final EdgeInsets margen;
+
+  /// El san que resume; sin él, el San del barrio.
+  final San? san;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final San san = barrio;
+    final San san = this.san ?? barrio;
     return ListenableBuilder(
       listenable: estado,
       builder: (BuildContext context, Widget? _) {
@@ -80,7 +86,7 @@ class ResumenSanBarrio extends StatelessWidget {
               titulo: san.nombre,
               tituloFuerte: true,
               fin: Text(
-                'Se rifa · administras',
+                'Se rifa · ${puedeOrganizar(san) ? 'administras' : 'participas'}',
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
               ),
               flecha: true,

@@ -73,7 +73,7 @@ void main() {
     expect(find.text('RD\$1,000 por número en cada fecha · cada número cobra RD\$10,000'),
         findsOneWidget);
     expect(find.textContaining('10 fechas: del '), findsOneWidget);
-    expect(find.text('Quedan ${sanAlmacen.quedan - sanAlmacen.eleccion!.apartados} de 100 números'),
+    expect(find.text('Quedan ${sanAlmacen.quedan - sanAlmacen.eleccion!.apartadosPorPedidos} de 100 números'),
         findsOneWidget);
     expect(find.text('Puedes pedir hasta el ${fechaCorta(DateTime(2026, 12, 11))}'),
         findsOneWidget);

@@ -5,18 +5,23 @@ import '../tema.dart';
 import '../widgets/grupo.dart';
 
 /// Hoja «Solicitud de cambio de turno» (San de la oficina: Franklin T. y Yudelka B.).
-Future<void> mostrarCambio(BuildContext context) {
+///
+/// Aprobar o rechazar es de quien organiza [san] (el de la oficina si no se dice): quien solo
+/// participa ve que no tiene ningún pedido.
+Future<void> mostrarCambio(BuildContext context, {San? san}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (BuildContext hoja) => _HojaCambio(padre: context),
+    builder: (BuildContext hoja) => _HojaCambio(padre: context, san: san ?? oficina),
   );
 }
 
 class _HojaCambio extends StatelessWidget {
-  const _HojaCambio({required this.padre});
+  const _HojaCambio({required this.padre, required this.san});
+
+  final San san;
 
   /// Contexto de la pantalla que abrió la hoja, para avisar después de cerrarla.
   final BuildContext padre;
@@ -39,6 +44,28 @@ class _HojaCambio extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
+    if (!puedeOrganizar(san)) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Cambio de turno', style: t.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text('No tienes ningún pedido de cambio de turno.', style: t.textTheme.bodyLarge),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Listo'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListenableBuilder(
       listenable: estado,
       builder: (BuildContext context, Widget? _) {

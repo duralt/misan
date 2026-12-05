@@ -363,7 +363,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
   }
 
   /// Lo que queda, sin lo apartado por pedidos que quien organiza todavía no aceptó.
-  int get _quedan => _san.quedan - _eleccion.apartados;
+  int get _quedan => _san.quedan - _eleccion.apartadosPorPedidos;
 
   int get _n => _numeros.clamp(1, _maximo);
 

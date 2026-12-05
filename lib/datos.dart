@@ -1986,8 +1986,9 @@ class EleccionAbierta {
   /// Los pedidos que quien organiza todavía no aceptó: apartan su lugar.
   final List<PedidoEleccion> porAceptar;
 
-  /// Lo apartado por esos pedidos (en las unidades del san): no cuenta como lo que queda.
-  int get apartados => apartadoDe(porAceptar);
+  /// Lo apartado por esos pedidos (en las unidades del san): no cuenta como lo que queda. No es
+  /// [SanNuevo.apartados], que son los números que quien organiza le apartó a una persona.
+  int get apartadosPorPedidos => apartadoDe(porAceptar);
 
   final DateTime hasta;
   final Map<int, int> caben;
@@ -3210,7 +3211,10 @@ List<San>? sanesDePrueba;
 List<San> get sanesTodos => sanesDePrueba ?? <San>[oficina, familiar, contabilidad, barrio];
 
 /// Una sola regla para todo lo que es de quien organiza: el rol va por san.
-bool puedeOrganizar(San san) => san.rol == Rol.administras;
+bool puedeOrganizar(San san) => (rolesDePrueba?[san.id] ?? san.rol) == Rol.administras;
+
+/// Solo para pruebas: el rol de la persona en cada san (por id), en vez del que trae el san.
+Map<String, Rol>? rolesDePrueba;
 
 /// Los que administra: de aquí salen «administras N», Recordatorios y Plus.
 List<San> get sanesQueAdministras => sanesTodos.where(puedeOrganizar).toList();

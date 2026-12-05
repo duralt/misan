@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sin_terminar.dart';
 import '../tema.dart';
 import 'inicio.dart';
 import 'pagos.dart';
@@ -23,6 +24,13 @@ class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
   void initState() {
     super.initState();
     _actual = widget.pestana.clamp(0, 3).toInt();
+    // Si un san sin terminar guardado no se pudo abrir, se dice una vez.
+    final String? descartado = sinTerminar.tomarAvisoDeDescarte();
+    if (descartado != null) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted) avisar(context, descartado);
+      });
+    }
   }
 
   @override

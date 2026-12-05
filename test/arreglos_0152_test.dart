@@ -191,20 +191,29 @@ void main() {
       final Armado con = a.conPedido(PedidoEleccion('e1', Gente.kelvin, 2, 9));
       final EleccionAbierta sin = EleccionAbierta.deArmado(a)!;
       final EleccionAbierta e = EleccionAbierta.deArmado(con)!;
-      expect(sin.apartados, 0);
-      expect(e.apartados, 2);
-      expect(e.apartados, con.apartadoTotal);
+      expect(sin.apartadosPorPedidos, 0);
+      expect(e.apartadosPorPedidos, 2);
+      expect(e.apartadosPorPedidos, con.apartadoTotal);
       // Al aceptarlo deja de ser un pedido por aceptar.
       final Armado aceptado = con.aceptarPedido('e1');
-      expect(EleccionAbierta.deArmado(aceptado)!.apartados, 0);
-      expect(sanAlmacen.eleccion!.apartados, apartadoDe(sanAlmacen.eleccion!.porAceptar));
-      expect(sanAlmacen.eleccion!.apartados, greaterThan(0));
+      expect(EleccionAbierta.deArmado(aceptado)!.apartadosPorPedidos, 0);
+      final int suma = sanAlmacen.eleccion!.porAceptar
+          .fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+      expect(sanAlmacen.eleccion!.apartadosPorPedidos, suma);
+      expect(suma, greaterThan(0));
     });
 
     testWidgets('«Quedan N de M» descuenta lo que salió de los pedidos', (WidgetTester tester) async {
       await abrir(tester, '/u/R9T4-ALMC');
-      final int quedan = sanAlmacen.quedan - sanAlmacen.eleccion!.apartados;
-      expect(find.text('Quedan $quedan de ${sanAlmacen.cupo} números'), findsOneWidget);
+      // La cuenta se hace aquí a mano, con los pedidos de la lista, y se compara con lo que se ve.
+      final int pedidos = sanAlmacen.eleccion!.porAceptar
+          .fold(0, (int a, PedidoEleccion p) => a + p.cantidad);
+      expect(pedidos, greaterThan(0));
+      final int quedan = sanAlmacen.quedan - pedidos;
+      expect(find.text('Quedan ${cantidadSola(quedan, sanAlmacen.escala)} de ${cantidadSola(sanAlmacen.cupo, sanAlmacen.escala)} números'),
+          findsOneWidget);
+      expect(find.text('Quedan ${cantidadSola(sanAlmacen.quedan, sanAlmacen.escala)} de ${cantidadSola(sanAlmacen.cupo, sanAlmacen.escala)} números'),
+          findsNothing);
       await cerrar(tester);
     });
 

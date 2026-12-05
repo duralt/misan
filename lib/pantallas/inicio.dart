@@ -13,6 +13,9 @@ import '../widgets/resumen_san.dart';
 import '../widgets/ronda.dart';
 import 'cambio.dart';
 
+/// El turno que ya cobró justo antes del próximo.
+Turno _turnoAnterior(San san) => san.turnos.firstWhere((Turno t) => t.numero == san.proximo - 1);
+
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key, required this.alPerfil});
 
@@ -251,7 +254,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                   q.estado == EstadoCuota.atrasado || q.estado == EstadoCuota.noLlego)
               .toList();
       final String nota = atrasados.isEmpty
-          ? 'San de la oficina · vencen el 15 dic'
+          ? '${oficina.nombre} · vencen el ${oficina.fechaCuota}'
           : (atrasados.length == 1
               ? 'San de la oficina · ${atrasados.first.miembro.corto} está atrasado'
               : 'San de la oficina · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados');
@@ -259,7 +262,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         fechaDe(oficina.fechaCuota),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-          titulo: deben == 1 ? 'Cobrar 1 cuota del 15 dic' : 'Cobrar $deben cuotas del 15 dic',
+          titulo: deben == 1
+              ? 'Cobrar 1 cuota del ${oficina.fechaCuota}'
+              : 'Cobrar $deben cuotas del ${oficina.fechaCuota}',
           subtitulo: nota,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
@@ -274,7 +279,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           titulo: 'Aprobar un cambio de turno',
           subtitulo: 'San de la oficina · Franklin T. y Yudelka B.',
           flecha: true,
-          alTocar: () => mostrarCambio(context),
+          alTocar: () => mostrarCambio(context, san: oficina),
         ),
       ));
     }
@@ -410,16 +415,27 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         child: Text('Tus sanes', style: Theme.of(context).textTheme.titleMedium),
                       ),
                     ),
-                    Grupo(
-                      margen: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      hijos: <Widget>[_tarjetaSan(context, oficina, lineasOficina)],
-                    ),
-                    Grupo(
-                      margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      hijos: <Widget>[_tarjetaSan(context, familiar, lineasFamiliar)],
-                    ),
-                    const ResumenSanNumeros(margen: EdgeInsets.fromLTRB(16, 12, 16, 0)),
-                    const ResumenSanBarrio(margen: EdgeInsets.fromLTRB(16, 12, 16, 0)),
+                    // Los sanes que de verdad tiene la persona, cada uno con su rol.
+                    for (final San s in sanesTodos)
+                      if (s.modalidad == ModalidadSan.porNumeros)
+                        ResumenSanNumeros(san: s, margen: const EdgeInsets.fromLTRB(16, 12, 16, 0))
+                      else if (s.seRifa)
+                        ResumenSanBarrio(san: s, margen: const EdgeInsets.fromLTRB(16, 12, 16, 0))
+                      else
+                        Grupo(
+                          margen: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          hijos: <Widget>[
+                            _tarjetaSan(
+                              context,
+                              s,
+                              s.id == oficina.id
+                                  ? lineasOficina
+                                  : (s.id == familiar.id
+                                      ? lineasFamiliar
+                                      : <String>[s.proximoTexto]),
+                            ),
+                          ],
+                        ),
                     Grupo(
                       titulo: 'Actividad',
                       sangria: 72,
@@ -436,12 +452,20 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                             'Enviaste tu cuota a $quien · falta que confirme',
                             'San familiar · hoy, 10:02 a. m.',
                           ),
-                        _actividad(IconoMiSan.comprobante, 'Wanda E. te envió la cuota del 15 dic',
-                            'San de la oficina · hoy, 9:40 a. m.'),
-                        _actividad(IconoMiSan.recordatorio,
-                            'Recordatorio enviado por WhatsApp a 2 personas', 'San de la oficina · ayer'),
-                        _actividad(IconoMiSan.cuenta, 'Rafael R. recibió RD\$4,000',
-                            'San familiar · 28 nov'),
+                        if (sanesTodos.contains(oficina))
+                          _actividad(
+                              IconoMiSan.comprobante,
+                              'Wanda E. te envió la cuota del ${oficina.fechaCuota}',
+                              '${oficina.nombre} · hoy, 9:40 a. m.'),
+                        if (puedeOrganizar(oficina) && sanesTodos.contains(oficina))
+                          _actividad(IconoMiSan.recordatorio,
+                              'Recordatorio enviado por WhatsApp a 2 personas',
+                              '${oficina.nombre} · ayer'),
+                        if (sanesTodos.contains(familiar))
+                          _actividad(
+                              IconoMiSan.cuenta,
+                              '${_turnoAnterior(familiar).miembro.corto} recibió ${rd(familiar.entrega)}',
+                              '${familiar.nombre} · ${_turnoAnterior(familiar).fecha}'),
                       ],
                     ),
                   ],

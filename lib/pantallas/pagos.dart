@@ -82,22 +82,24 @@ class PantallaPagos extends StatelessWidget {
   /// «Te van a pagar»: lo que Yokasta recibe o recoge, por fecha.
   List<Widget> _teVanAPagar(BuildContext context) {
     final List<(DateTime, Widget)> filas = <(DateTime, Widget)>[];
-    // San del barrio: la entrega que sigue y cuánto se ha recogido.
-    final DateTime? entrega = estado.proximaEntrega(barrio);
-    if (sanesTodos.contains(barrio) && puedeOrganizar(barrio) && entrega != null) {
-      final int faltan = estado.faltanPorPagar(barrio);
-      final int n = barrio.participaciones.length;
+    // Sanes que se rifan: la entrega que sigue y cuánto se ha recogido (solo si organizas).
+    for (final San r in sanesTodos) {
+      if (!r.seRifa || !puedeOrganizar(r)) continue;
+      final DateTime? entrega = estado.proximaEntrega(r);
+      if (entrega == null) continue;
+      final int faltan = estado.faltanPorPagar(r);
+      final int n = r.participaciones.length;
       final String detalle = faltan == 0
-          ? 'Recogiste ${rd(barrio.entrega)} de $n · falta rifarla'
-          : '${rd((n - faltan) * barrio.cuota)} de ${rd(barrio.entrega)} · faltan $faltan por pagar';
+          ? 'Recogiste ${rd(r.entrega)} de $n · falta rifarla'
+          : '${rd((n - faltan) * r.cuota)} de ${rd(r.entrega)} · faltan $faltan por pagar';
       filas.add((
         entrega,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
-          titulo: 'Entrega del ${fechaCorta(entrega)} · ${barrio.nombre}',
+          titulo: 'Entrega del ${fechaCorta(entrega)} · ${r.nombre}',
           subtitulo: detalle,
           flecha: true,
-          alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
+          alTocar: () => Navigator.of(context).pushNamed(rutaDeSan(r)),
         ),
       ));
     }
@@ -118,19 +120,19 @@ class PantallaPagos extends StatelessWidget {
       ),
     ));
     }
-    // San de Contabilidad: lo que pasa por Yokasta en la próxima fecha, sacado del plan.
-    final List<Transferencia> recibe = sanesTodos.contains(contabilidad)
-        ? estado.transferenciasQueRecibe(contabilidad)
-        : <Transferencia>[];
-    if (recibe.isNotEmpty) {
-      final DateTime f = contabilidad.fechasCobro[contabilidad.proximaFecha];
+    // Sanes por números: lo que pasa por Yokasta en la próxima fecha, sacado del plan.
+    for (final San nu in sanesTodos) {
+      if (!nu.porNumeros) continue;
+      final List<Transferencia> recibe = estado.transferenciasQueRecibe(nu);
+      if (recibe.isEmpty) continue;
+      final DateTime f = nu.fechasCobro[nu.proximaFecha];
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
       final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
       final List<Miembro> pasa = cobranPorLaOrganizadora(
-        contabilidad,
-        planDePagos(san: contabilidad, cobranEsaFecha: contabilidad.cobros[contabilidad.proximaFecha]),
+        nu,
+        planDePagos(san: nu, cobranEsaFecha: nu.cobros[nu.proximaFecha]),
       );
-      final AvanceDeCobro? avance = estado.avanceDe(contabilidad);
+      final AvanceDeCobro? avance = estado.avanceDe(nu);
       final String progreso = avance == null ? '' : ' · ${avance.texto}';
       final String detalle = pasa.isEmpty
           ? 'Te pagan ${rd(suma)} de ${personas.length} personas$progreso'
@@ -139,10 +141,10 @@ class PantallaPagos extends StatelessWidget {
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-          titulo: 'Cobro del ${fechaCorta(f)} · ${contabilidad.nombre}',
+          titulo: 'Cobro del ${fechaCorta(f)} · ${nu.nombre}',
           subtitulo: conPunto(detalle),
           flecha: true,
-          alTocar: () => Navigator.of(context).pushNamed('/san/contabilidad/mes'),
+          alTocar: () => Navigator.of(context).pushNamed('${rutaDeSan(nu)}/mes'),
         ),
       ));
     }

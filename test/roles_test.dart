@@ -31,6 +31,7 @@ void main() {
 
   tearDown(() {
     sanesDePrueba = null;
+    rolesDePrueba = null;
     estado.limpiarRevisiones();
   });
 
@@ -150,7 +151,12 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Turno 8 · cobra el 9 ene'));
       await tester.pumpAndSettle();
-      expect(find.text('Cuotas'), findsWidgets);
+      final List<CuotaHistorial> suyas = estado.historialDe(familiar, Gente.yokasta);
+      expect(suyas, isNotEmpty);
+      expect(find.text('${suyas.where((CuotaHistorial q) => q.confirmada).length} de ${suyas.length}'),
+          findsOneWidget);
+      expect(find.text('cuotas confirmadas'), findsOneWidget);
+      expect(find.textContaining('Cobra en'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -215,7 +221,11 @@ void main() {
       expect(find.textContaining('cobra en '), findsWidgets);
       await tester.tap(find.text(Gente.wanda.nombre));
       await tester.pumpAndSettle();
-      expect(find.text('Cuotas'), findsWidgets);
+      final List<CuotaHistorial> deWanda = estado.historialDe(oficina, Gente.wanda);
+      expect(deWanda, isNotEmpty);
+      expect(find.text('${deWanda.where((CuotaHistorial q) => q.confirmada).length} de ${deWanda.length}'),
+          findsOneWidget);
+      expect(find.text('cuotas confirmadas'), findsOneWidget);
       expect(find.textContaining('Cobra en'), findsOneWidget);
       await cerrar(tester);
     });
@@ -314,6 +324,192 @@ void main() {
       await tester.tap(find.text('Ramón Peña'));
       await tester.pumpAndSettle();
       expect(find.text('Le llegan RD\$18,000 (menos su cuota de esa fecha).'), findsOneWidget);
+      await cerrar(tester);
+    });
+  });
+
+  /// Lo que solo hace quien organiza: ninguna de estas etiquetas puede salir para quien solo
+  /// participa. «Recordar» e «Invitar» se buscan como texto que empieza así (no «Recordatorios»).
+  const List<String> deOrganizar = <String>[
+    'Invitar',
+    'Recordar',
+    'Rifar la entrega',
+    'Aprobar',
+    'Rechazar',
+    'Cambiar turnos',
+    'Preparar el próximo san',
+    'Guardar como plantilla',
+    'Exportar a Excel',
+    'Mandar a cada quien su parte',
+    'Ver como si pagaran',
+    'Sacar del san',
+  ];
+
+  void soloParticipa() {
+    rolesDePrueba = <String, Rol>{for (final San s in sanesTodos) s.id: Rol.participas};
+  }
+
+  group('segunda pasada: todos los tipos de san y todas las rutas', () {
+    test('la lista de rutas de la app es la misma que la tabla de main.dart', () {
+      final String fuente = File('lib/main.dart').readAsStringSync();
+      final String tabla = fuente.substring(
+          fuente.indexOf('switch (ruta) {'), fuente.indexOf('default:', fuente.indexOf('switch (ruta) {')));
+      final Set<String> deLaTabla = <String>{
+        for (final RegExpMatch m in RegExp(r"case '(/[^']*)':").allMatches(tabla)) m.group(1)!,
+      };
+      expect(MisanApp.rutasConNombre.toSet(), deLaTabla);
+      expect(deLaTabla.length, greaterThan(50));
+    });
+
+    testWidgets('en todas las rutas, quien solo participa no ve ninguna acción de organizar',
+        (WidgetTester tester) async {
+      soloParticipa();
+      expect(sanesQueAdministras, isEmpty);
+      final List<String> rutas = <String>[
+        ...MisanApp.rutasConNombre,
+        '/recordatorios/oficina',
+        '/recordatorios/contabilidad',
+        '/recordatorios/barrio',
+        '/u/R9T4-ALMC',
+      ];
+      for (final String ruta in rutas) {
+        await abrir(tester, ruta);
+        for (final String etiqueta in deOrganizar) {
+          expect(find.textContaining(etiqueta), findsNothing, reason: '$ruta · «$etiqueta»');
+        }
+        await cerrar(tester);
+      }
+    });
+
+    testWidgets('con el estado normal, en los sanes que organizas esas acciones sí salen',
+        (WidgetTester tester) async {
+      await abrir(tester, '/san/oficina');
+      expect(find.textContaining('Recordar a'), findsOneWidget);
+      expect(find.text('Cambiar turnos'), findsOneWidget);
+      await cerrar(tester);
+
+      await abrir(tester, '/san/barrio');
+      expect(find.textContaining('Rifar la entrega del'), findsOneWidget);
+      expect(find.text('La rifamos con papelito'), findsOneWidget);
+      await cerrar(tester);
+
+      await abrir(tester, '/san/contabilidad/mes');
+      expect(find.textContaining('Ver como si pagaran'), findsOneWidget);
+      expect(find.textContaining('Mandar a cada quien su parte'), findsOneWidget);
+      await cerrar(tester);
+
+      await abrir(tester, '/inicio');
+      expect(find.text('Aprobar un cambio de turno'), findsOneWidget);
+      await cerrar(tester);
+
+      await abrir(tester, '/cambio');
+      expect(find.text('Aprobar cambio'), findsOneWidget);
+      expect(find.text('Rechazar'), findsOneWidget);
+      await cerrar(tester);
+
+      await abrir(tester, '/invitar');
+      expect(find.textContaining('Invitar'), findsWidgets);
+      await cerrar(tester);
+    });
+
+    testWidgets('San que se rifa, solo participas: ni rifar, ni papelito, ni confirmar de todos',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/san/barrio');
+      expect(find.textContaining('Rifar'), findsNothing);
+      expect(find.text('La rifamos con papelito'), findsNothing);
+      expect(find.text('Confirmar pagos'), findsNothing);
+      expect(find.textContaining('Se rifa entre quienes faltan por cobrar'), findsOneWidget);
+      expect(find.byTooltip('Cómo funciona'), findsOneWidget);
+      await tester.tap(find.text('Miembros'));
+      await tester.pump();
+      expect(find.textContaining('cobra en '), findsNothing);
+      expect(find.textContaining('Falta por cobrar · cobra'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('San por números, solo participas: lo tuyo sí; el plan de todos y sus cuentas no',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/san/contabilidad/mes');
+      expect(find.textContaining('Quién le paga a quién'), findsOneWidget);
+      expect(find.textContaining('Se recogen'), findsNothing);
+      expect(find.textContaining('Para '), findsNothing);
+      expect(find.text('Lo tuyo'), findsOneWidget);
+      await tester.tap(find.text('Miembros'));
+      await tester.pump();
+      expect(find.textContaining('Falta su pago'), findsNothing);
+      expect(find.textContaining('Ya pagó'), findsNothing);
+      expect(find.text('Cómo cobras en este san'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('con el rol de organizar, el san por números sí trae el plan y sus cuentas',
+        (WidgetTester tester) async {
+      await abrir(tester, '/san/contabilidad/mes');
+      expect(find.textContaining('Se recogen'), findsOneWidget);
+      await tester.tap(find.text('Miembros'));
+      await tester.pump();
+      expect(find.text('Cómo cobras en este san'), findsOneWidget);
+      expect(find.textContaining('Ya pagó'), findsWidgets);
+      await cerrar(tester);
+    });
+
+    testWidgets('/cambio: quien solo participa ve que no tiene ningún pedido',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/cambio');
+      expect(find.text('No tienes ningún pedido de cambio de turno.'), findsOneWidget);
+      expect(find.text('Aprobar cambio'), findsNothing);
+      expect(find.text('Rechazar'), findsNothing);
+      expect(estado.cambio, EstadoCambio.pendiente);
+      await cerrar(tester);
+    });
+
+    testWidgets('/proximo, /invitar y /orden sin argumentos no asumen un san',
+        (WidgetTester tester) async {
+      soloParticipa();
+      for (final String ruta in <String>['/proximo', '/invitar', '/orden']) {
+        await abrir(tester, ruta);
+        expect(find.text(sinPermiso), findsOneWidget, reason: ruta);
+        await cerrar(tester);
+      }
+      rolesDePrueba = null;
+      await abrir(tester, '/proximo');
+      expect(find.text(sinPermiso), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('los resúmenes dicen el rol real: «participas» o «administras»',
+        (WidgetTester tester) async {
+      soloParticipa();
+      await abrir(tester, '/sanes');
+      expect(find.text('Se rifa · participas'), findsOneWidget);
+      expect(find.text('Por números · participas'), findsOneWidget);
+      expect(find.textContaining('administras'), findsNothing);
+      await cerrar(tester);
+      rolesDePrueba = null;
+      await abrir(tester, '/sanes');
+      expect(find.text('Se rifa · administras'), findsOneWidget);
+      expect(find.text('Por números · administras'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('Inicio, Sanes y Pagos solo muestran los sanes que la persona tiene',
+        (WidgetTester tester) async {
+      sanesDePrueba = <San>[familiar];
+      for (final String ruta in <String>['/inicio', '/sanes', '/pagos']) {
+        await abrir(tester, ruta);
+        expect(find.textContaining(barrio.nombre), findsNothing, reason: ruta);
+        expect(find.textContaining(contabilidad.nombre), findsNothing, reason: ruta);
+        expect(find.textContaining(oficina.nombre), findsNothing, reason: ruta);
+        await cerrar(tester);
+      }
+    });
+
+    testWidgets('«Te van a pagar» mira todos los sanes por números', (WidgetTester tester) async {
+      await abrir(tester, '/pagos');
+      expect(find.textContaining('Cobro del '), findsWidgets);
       await cerrar(tester);
     });
   });

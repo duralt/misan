@@ -293,6 +293,8 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final San san = widget.san;
+    // Quien solo participa ve lo suyo: el plan completo y las cuentas de los demás son de quien organiza.
+    final bool organiza = puedeOrganizar(san);
     final int prox = san.proximaFecha;
     final DateTime fecha = san.fechasCobro[prox];
     final List<Transferencia> plan = planDePagos(
@@ -327,6 +329,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             style: t.textTheme.titleMedium,
           ),
         ),
+        if (organiza)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Semantics(
@@ -337,7 +340,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ),
           ),
         ),
-        if (pasan > 0)
+        if (organiza && pasan > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
             child: Text(
@@ -346,21 +349,24 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ),
           ),
         _grupoLoTuyo(context, san, plan, porOrgLista),
-        Grupo(
-          hijos: <Widget>[
-            MergeSemantics(
-              child: Fila(
-                titulo: 'Ver como si pagaran a quien organiza',
-                subtitulo: 'Vista previa: todos pagan a ${conPunto(san.organizadora.corto)}',
-                fin: Switch(
-                  value: _comoOrganizadora,
-                  onChanged: (bool v) => setState(() => _comoOrganizadora = v),
+        if (organiza)
+          Grupo(
+            hijos: <Widget>[
+              MergeSemantics(
+                child: Fila(
+                  titulo: 'Ver como si pagaran a quien organiza',
+                  subtitulo: 'Vista previa: todos pagan a ${conPunto(san.organizadora.corto)}',
+                  fin: Switch(
+                    value: _comoOrganizadora,
+                    onChanged: (bool v) => setState(() => _comoOrganizadora = v),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        for (final Miembro para in orden) _grupoPara(context, san, para, grupos[para]!, porOrgLista),
+            ],
+          ),
+        if (organiza)
+          for (final Miembro para in orden)
+            _grupoPara(context, san, para, grupos[para]!, porOrgLista),
         if (estado.puedeConfirmar(san))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -369,6 +375,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
               child: const Text('Confirmar los pagos que te llegan'),
             ),
           ),
+        if (organiza)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: FilledButton(
@@ -485,8 +492,11 @@ class _PestanaMiembros extends StatelessWidget {
         final int n = b.numeros.compareTo(a.numeros);
         return n != 0 ? n : a.miembro.nombre.compareTo(b.miembro.nombre);
       });
+    final bool organiza = puedeOrganizar(san);
+    // Quien solo participa no ve quién ha pagado: eso es de quien organiza.
     String mes(int i, Participacion p) {
       if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
+      if (!organiza) return '';
       // Muestra: de los que pagan, a uno de cada cinco todavía le falta.
       return i % 5 == 4 ? 'Falta su pago' : 'Ya pagó';
     }
@@ -518,8 +528,9 @@ class _PestanaMiembros extends StatelessWidget {
                 titulo: gente[i].miembro.nombre,
                 marca: gente[i].miembro == Gente.yokasta ? 'Tú' : null,
                 subtitulo:
-                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha · ${mes(i, gente[i])}',
-                pie: san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
+                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
+                pie: organiza &&
+                        san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
                         gente[i].miembro != san.organizadora
                     ? Text(
                         'cobra a través de quien organiza',
@@ -530,6 +541,7 @@ class _PestanaMiembros extends StatelessWidget {
               ),
           ],
         ),
+        if (organiza)
         Grupo(
           titulo: 'Cómo cobras en este san',
           hijos: <Widget>[

@@ -393,6 +393,16 @@ RevisionSinTerminar revisarSinTerminar(List<SinTerminar> lista, DateTime hoy) {
 /// Los sanes sin terminar de esta persona: se guardan solos en el almacén del navegador.
 class GestorSinTerminar extends ChangeNotifier {
   AlmacenLocal _almacen = const AlmacenNulo();
+
+  /// Verdadero si al leer se descartó un san sin terminar que no se pudo abrir: se avisa una vez.
+  bool _descartado = false;
+
+  /// El aviso de que un san sin terminar no se pudo abrir, una sola vez; nulo si no hay.
+  String? tomarAvisoDeDescarte() {
+    if (!_descartado) return null;
+    _descartado = false;
+    return textoSinTerminarDescartado;
+  }
   final List<SinTerminar> _lista = <SinTerminar>[];
 
   /// Los días que la demostración le suma a «hoy» (para enseñar la caducidad).
@@ -449,6 +459,7 @@ class GestorSinTerminar extends ChangeNotifier {
     _avisos.clear();
     _desfase = 0;
     _abierto = null;
+    _descartado = false;
     final String? texto = almacen.leer(claveSinTerminar);
     if (texto == null) {
       _lista.add(_demo());
@@ -461,7 +472,10 @@ class GestorSinTerminar extends ChangeNotifier {
           ..add(_demo());
         _avisos.clear();
         _desfase = 0;
+        _descartado = true;
       }
+      // Se reescribe lo guardado sin lo descartado, para avisar una sola vez.
+      if (_descartado) _guardar();
     }
     notifyListeners();
   }
@@ -482,6 +496,7 @@ class GestorSinTerminar extends ChangeNotifier {
         if (n != null) sanNuevoDeJson(n);
         hechos.add(x);
       } on ArgumentError {
+        _descartado = true;
         continue;
       }
     }
@@ -590,6 +605,10 @@ class GestorSinTerminar extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Lo que se dice una vez cuando un san sin terminar guardado no se pudo abrir.
+const String textoSinTerminarDescartado =
+    'No pudimos abrir tu san sin terminar. Tendrás que empezarlo de nuevo.';
 
 /// La lista de sanes sin terminar de la app.
 final GestorSinTerminar sinTerminar = GestorSinTerminar()..reiniciar();
