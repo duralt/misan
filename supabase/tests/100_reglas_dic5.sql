@@ -83,19 +83,19 @@ select lives_ok($$ select public.armar_san(current_setting('t.d2')::uuid, '[{"n"
 -- D3 · ganancia
 -- =====================================================================
 select throws_ok($$ select public.crear_san('{"nombre":"G","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1001,"cupo":3,"ganancia_pct":11,"primer_pago":"2027-02-01"}'::jsonb) $$,
-  'P0001', 'La ganancia va de 0 % a 10 %', 'La ganancia pasa de 10 %');
+  'P0001', 'La comisión va de 0 % a 10 %', 'La ganancia pasa de 10 %');
 select throws_ok($$ select public.crear_san('{"nombre":"G","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1001,"cupo":3,"ganancia_pct":-1,"primer_pago":"2027-02-01"}'::jsonb) $$,
-  'P0001', 'La ganancia va de 0 % a 10 %', 'La ganancia no es negativa');
+  'P0001', 'La comisión va de 0 % a 10 %', 'La ganancia no es negativa');
 select is((select ganancia_pct::int from public.sanes where id = current_setting('t.d2')::uuid), 0, 'Por defecto la ganancia está apagada');
 select set_config('t.g', public.crear_san('{"nombre":"Con ganancia","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1001,"cupo":3,"ganancia_pct":3,"primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
 select is((select ganancia_pct::int from public.sanes where id = current_setting('t.g')::uuid), 3, 'crear_san guarda el porcentaje');
 select set_config('t.gclave', (select clave from public.sanes where id = current_setting('t.g')::uuid), true);
 select lives_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 10) $$, 'Quien organiza cambia a 10 %');
 select lives_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 0) $$, 'Y a 0 %');
-select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 11) $$, 'P0001', 'La ganancia va de 0 % a 10 %', 'No pasa de 10 %');
+select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 11) $$, 'P0001', 'La comisión va de 0 % a 10 %', 'No pasa de 10 %');
 select lives_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 3) $$, 'Vuelve a 3 %');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
-select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 5) $$, 'P0001', 'Solo quien organiza cambia la ganancia', 'Otra persona no cambia la ganancia');
+select throws_ok($$ select public.cambiar_ganancia(current_setting('t.g')::uuid, 5) $$, 'P0001', 'Solo quien organiza cambia la comisión', 'Otra persona no cambia la ganancia');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.armar_san(current_setting('t.g')::uuid,
     '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"},{"n":3,"fecha":"2027-02-15"}]'::jsonb,
@@ -137,19 +137,19 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.revisar_pago(current_setting('t.pg')::uuid, 'confirmado') $$, 'Quien organiza confirma la ganancia');
 select is((select estado::text from public.pagos where id = current_setting('t.pg')::uuid), 'confirmado', 'Queda confirmada');
 select throws_ok($$ select public.enviar_ganancia((select id from public.fechas where san_id = current_setting('t.g')::uuid and n = 1)) $$,
-  'P0001', 'A quien organiza no se le descuenta ganancia', 'Quien organiza no paga ganancia');
+  'P0001', 'A quien organiza no se le descuenta comisión', 'Quien organiza no paga ganancia');
 reset role;
 update public.cobros set via = 'organizadora' where fecha_id = (select id from public.fechas where san_id = current_setting('t.g')::uuid and n = 3);
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.enviar_ganancia((select id from public.fechas where san_id = current_setting('t.g')::uuid and n = 3)) $$,
-  'P0001', 'Cobras a través de quien organiza: no tienes ganancia que pasar', 'Si cobra a través de quien organiza, no hay pago de ganancia');
+  'P0001', 'Cobras a través de quien organiza: no tienes comisión que enviar', 'Si cobra a través de quien organiza, no hay pago de ganancia');
 select is((select count(*)::int from public.pagos p join public.miembros m on m.id = p.de_miembro_id where p.tipo = 'ganancia' and m.persona_id = auth.uid()), 0, 'Y Junior no tiene pagos de ganancia');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select throws_ok($$ select public.enviar_ganancia('d1000000-0000-4000-8000-000000000002') $$,
-  'P0001', 'A quien organiza no se le descuenta ganancia', 'Quien organiza tampoco la paga en su propia fecha');
+  'P0001', 'A quien organiza no se le descuenta comisión', 'Quien organiza tampoco la paga en su propia fecha');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.enviar_ganancia('d1000000-0000-4000-8000-000000000001') $$,
-  'P0001', 'En este san no hay ganancia que pasar', 'Con 0 % no hay ganancia');
+  'P0001', 'En este san no hay comisión que enviar', 'Con 0 % no hay ganancia');
 
 -- =====================================================================
 -- D4 · dividir mi número (san con medios: Marisol 1 · Eddy 1 · Darío 4 · Junior 3 · Ana 2 · Sin cuenta 1)
