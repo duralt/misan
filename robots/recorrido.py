@@ -27,27 +27,16 @@ def e1(nav, ana, beto, caro):
     est = {}
     nombre_san = f"San Robot {u.CORRIDA[:4]}"
 
-    # 1. Ana entra con sesión y ve Inicio (se prueban las formas de guardar la sesión hasta dar con la buena)
-    pa = None
+    # 1. Ana entra con sesión y ve Inicio
+    pa = u.abrir_contexto(nav, ana)
 
     def p1():
-        nonlocal pa
-        for v in (4, 1):
-            pa = u.abrir_contexto(nav, ana, variante=v)
-            abrir_app(ana)
-            try:
-                esperar(pa, r"Hola, Ana", espera=12)
-                u.VARIANTE_OK[0] = v
-                print(f"      la sesión se inyecta con la forma {v} {u.VARIANTES[v]}", flush=True)
-                return
-            except AssertionError:
-                print(f"      forma {v}: no entró. localStorage: " + u.claves_guardadas(pa), flush=True)
-        print("      " + u.claves_guardadas(pa), flush=True)
-        for linea in ana.red[14:40]:
-            print("      red: " + u.limpio(linea).replace("[número]", "#"), flush=True)
-        print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
-        print("      pantalla: " + u.volcado(pa, 500), flush=True)
-        raise AssertionError("ninguna forma de guardar la sesión sirvió")
+        abrir_app(ana)
+        try:
+            esperar(pa, r"Hola, Ana")
+        except AssertionError:
+            print("      red: " + u.limpio(" ; ".join(ana.red[-6:])), flush=True)
+            raise
     paso(ana, "1. ve Inicio («Hola, Ana»)", p1)
 
     # 2. Ana crea un san de cuota igual (RD$1,000, 3 personas)

@@ -89,28 +89,14 @@ def limpiar(creadas):
 
 
 # ---------------------------------------------------------------- navegador
-# Formas de guardar la sesión que se prueban hasta dar con la que la app lee (VARIANTE_OK se fija sola).
-VARIANTES = (
-    ("flutter.", True),   # shared_preferences clásico en web: prefijo «flutter.» y valor codificado dos veces
-    ("", False),          # SharedPreferencesAsync: sin prefijo, JSON de la sesión
-    ("", True),
-    ("flutter.", False),
-    ("", False, "caducada"),
-)
-VARIANTE_OK = [0]
-
-
+# FORMATO QUE FUNCIONA (averiguado leyendo el código publicado): supabase_flutter 2.18 en web guarda la sesión
+# DIRECTO en window.localStorage['sb-<ref>-auth-token'] (sin el prefijo «flutter.» de shared_preferences)
+# y el valor es el JSON de la sesión tal cual (la respuesta de token?grant_type=password), una sola vez codificado.
 def script_sesion(sesion, variante=None):
     """Inyecta la sesión antes de que arranque la app (solo si no hay ya una: una recarga no pisa la renovada)."""
-    prefijo, doble = VARIANTES[VARIANTE_OK[0] if variante is None else variante][:2]
-    if len(VARIANTES[VARIANTE_OK[0] if variante is None else variante]) > 2:
-        sesion = dict(sesion, expires_at=int(time.time()) - 100)   # caducada: la app tiene que renovarla sola
-    clave = f"{prefijo}sb-{REF}-auth-token"
-    valor = json.dumps(sesion)
-    if doble:
-        valor = json.dumps(valor)
+    clave = f"sb-{REF}-auth-token"
     return ("(()=>{try{const k=%s,v=%s;if(!localStorage.getItem(k))localStorage.setItem(k,v);}catch(e){}})();"
-            % (json.dumps(clave), json.dumps(valor)))
+            % (json.dumps(clave), json.dumps(json.dumps(sesion))))
 
 
 def abrir_contexto(navegador, robot, con_sesion=True, variante=None):
@@ -162,7 +148,10 @@ def leidos(pagina):
           const fuera = [];
           for (const e of document.querySelectorAll('flt-semantics')) {
             let t = e.getAttribute('aria-label') || '';
-            if (!t) for (const n of e.childNodes) if (n.nodeType === 3) t += n.textContent;
+            if (!t) for (const n of e.childNodes) {
+              if (n.nodeType === 3) t += n.textContent;
+              else if (n.nodeType === 1 && n.tagName.toLowerCase() !== 'flt-semantics') t += n.textContent;
+            }
             t = t.trim();
             if (t) fuera.push(t);
           }
