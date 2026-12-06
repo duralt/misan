@@ -111,13 +111,14 @@ void main() {
     expect(find.text('Reintentar'), findsOneWidget);
     expect(find.textContaining('Para '), findsNothing);
     expect(find.text('Ya pagué'), findsNothing);
-    // Al reintentar el servidor no da filas y Ana debe: no se calcula nada en la app.
+    // Al reintentar el servidor no da filas y Ana debe: no se calcula nada en la app y no hay nada que reintentar.
     f.alLlamar = null;
     f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[];
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     expect(veces(f, 'mis_pagos_de_fecha'), 2);
-    expect(find.text('No pudimos calcular a quién pagarle.'), findsOneWidget);
+    expect(find.text('Esta cuota todavía no se puede pagar desde aquí. Estamos en eso.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
     expect(find.text('Ya pagué'), findsNothing);
     await cerrar(tester);
   });

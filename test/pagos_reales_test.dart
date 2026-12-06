@@ -146,7 +146,8 @@ void main() {
     f.demora = const Duration(milliseconds: 30);
     await tester.tap(find.text('Ya pagué'));
     await tester.pump();
-    await tester.tap(find.text('Ya pagué'), warnIfMissed: false);
+    // El botón ya muestra su indicador: un segundo toque no tiene a dónde ir.
+    expect(find.text('Ya pagué'), findsNothing);
     await tester.pumpAndSettle();
     expect(veces(f, 'enviar_pago'), 1);
     expect(f.llamadas.where((String l) => l == 'subirCaptura'), hasLength(1));
@@ -216,7 +217,7 @@ void main() {
     f.demora = const Duration(milliseconds: 30);
     await tester.tap(find.text('Me llegó'));
     await tester.pump();
-    await tester.tap(find.text('Me llegó'), warnIfMissed: false);
+    expect(find.text('Me llegó'), findsNothing);
     await tester.pumpAndSettle();
     expect(veces(f, 'revisar_pago'), 1);
     expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'confirmado', 'p_visto': '2030-02-14T10:00:00Z'});
