@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(163);
+select plan(170);
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
   if p is null then
@@ -534,6 +534,60 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select public.responder_division_persona(current_setting('t.d14')::uuid, true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.responder_division(current_setting('t.d14')::uuid, true) $$, 'P0001', 'La cuenta no da pesos enteros.', 'Si la parte no da pesos enteros no se divide');
+
+-- =====================================================================
+-- 14 · Cuadre con ganancia de quien organiza (5 %: RD$600 por entrega de RD$12,000)
+-- =====================================================================
+select set_config('t.cur', pg_temp.mk('Ganancia', 2)::text, true);
+select set_config('t.s15', current_setting('t.cur'), true);
+update public.sanes set ganancia_pct = 5 where id = current_setting('t.s15')::uuid;
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Junior', 1);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Ana Lucía', 1);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Fantasma Uno', 1);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Darío', 1);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Fantasma Dos', 1);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Marisol Cruz', 2);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Ana Lucía', 2);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Fantasma Uno', 2);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Darío', 2);
+select pg_temp.pagar(current_setting('t.s15')::uuid, 'Fantasma Dos', 2);
+insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
+  select f.id, pg_temp.mm(current_setting('t.s15')::uuid, 'Junior'), pg_temp.mm(current_setting('t.s15')::uuid, 'Marisol Cruz'), 'ganancia', 600, 'confirmado'
+    from public.fechas f where f.san_id = current_setting('t.s15')::uuid and f.n = 2;
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select results_eq($$ select nombre, pagado, cobrado, debia_pagar, debia_cobrar, saldo from public.cuadre_san(current_setting('t.s15')::uuid) order by nombre collate "C" $$,
+  $$ values ('Ana Lucía', 4000, 0, 4000, 0, 0),
+            ('Darío', 4000, 0, 4000, 0, 0),
+            ('Fantasma Dos', 4000, 0, 4000, 0, 0),
+            ('Fantasma Uno', 4000, 0, 4000, 0, 0),
+            ('Junior', 2600, 10000, 2600, 10000, 0),
+            ('Marisol Cruz', 2000, 10600, 2000, 10600, 0) $$,
+  'Con ganancia pagada todos quedan en cero, a mano');
+select is((select sum(saldo)::int from public.cuadre_san(current_setting('t.s15')::uuid)), 0, 'Y suman cero');
+
+-- la ganancia de una fecha sin pagar
+reset role;
+delete from public.pagos where tipo = 'ganancia' and fecha_id in (select id from public.fechas where san_id = current_setting('t.s15')::uuid);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select results_eq($$ select nombre, saldo from public.cuadre_san(current_setting('t.s15')::uuid) where nombre in ('Junior', 'Marisol Cruz') order by nombre collate "C" $$,
+  $$ values ('Junior', 600), ('Marisol Cruz', -600) $$, 'Sin pagar la ganancia: quien cobró debe 600 y a quien organiza le deben 600');
+select is((select sum(saldo)::int from public.cuadre_san(current_setting('t.s15')::uuid)), 0, 'Suma cero con la ganancia sin pagar');
+
+-- y después de una salida aplicada
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.sal15', public.pedir_salida(current_setting('t.s15')::uuid)::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.tomar_numero(current_setting('t.sal15')::uuid, 'Eddy', '809-555-0005');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select public.responder_salida(current_setting('t.sal15')::uuid, true);
+select public.pagar_devolucion(current_setting('t.sal15')::uuid, 4000);
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select public.revisar_pago((select id from public.pagos where salida_id = current_setting('t.sal15')::uuid and estado = 'enviado'), 'confirmado');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select is((select estado from public.salidas where id = current_setting('t.sal15')::uuid), 'aplicada', 'La salida con ganancia se aplica');
+select is((select sum(saldo)::int from public.cuadre_san(current_setting('t.s15')::uuid)), 0, 'Después de la salida el cuadre suma cero');
+select results_eq($$ select nombre, saldo from public.cuadre_san(current_setting('t.s15')::uuid) where nombre in ('Darío', 'Eddy') order by nombre collate "C" $$,
+  $$ values ('Darío', 0), ('Eddy', 0) $$, 'Quien salió y quien tomó quedan en cero');
 
 select * from finish();
 rollback;
