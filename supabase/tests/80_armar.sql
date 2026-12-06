@@ -1,6 +1,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(73);
+-- las pruebas arman muchas veces con mucha gente: se sube el tope diario de personas de Marisol (DB19)
+insert into public.topes_personas (persona_id, tipo, limite) values ('a0000000-0000-4000-8000-000000000006', 'personas', 100000);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin

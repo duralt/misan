@@ -23,7 +23,7 @@ select throws_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000
   'P0001', 'Esa captura no es tuya', 'No se envía con la captura de otra persona');
 select throws_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 500, 'a0000000-0000-4000-8000-000000000003/no-existe.jpg') $$,
   'P0001', 'Esa captura no es tuya', 'La captura tiene que existir en el almacén');
-select lives_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 500, 'a0000000-0000-4000-8000-000000000003/ok.jpg') $$, 'Con su propia captura sí');
+select lives_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 1000, 'a0000000-0000-4000-8000-000000000003/ok.jpg') $$, 'Con su propia captura sí');
 select is((select captura_path from public.pagos where fecha_id = 'd1000000-0000-4000-8000-000000000001' and de_miembro_id = 'c1000000-0000-4000-8000-000000000007'),
   'a0000000-0000-4000-8000-000000000003/ok.jpg', 'El pago guarda la captura');
 

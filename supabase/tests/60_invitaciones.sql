@@ -61,8 +61,8 @@ select is((select nombre from public.ver_invitacion(lower(current_setting('t.cla
   'La página de invitación encuentra el san aunque escriban la clave en minúsculas');
 select is((select lugares_libres::int from public.ver_invitacion(current_setting('t.clave'))), 0,
   'Cuenta los números ocupados: 1 de ella, 1 de Nueva y 2 de Ana');
-select is((select count(*)::int from public.ver_invitacion('OFIC-0001')), 0,
-  'Un san que ya empezó no se muestra');
+select is((select count(*)::int from public.ver_invitacion('OFIC-0001') where estado = 'activo' and cuota is null and modalidad is null and cupo is null), 1,
+  'Un san que ya empezó solo dice que existe: nombre, quién organiza y estado (DB19)');
 select throws_ok($$ select public.unirse_con_clave('OFIC-0001') $$, '42501', null, 'Sin sesión no se une a nada');
 
 select * from finish();

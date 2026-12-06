@@ -722,6 +722,177 @@ def bloque_l(A, E):
     chk("L. y el cupo no cambió", lista(r) and lista(r)[0]["cupo"] == 2, f"{st} {msg(r)}")
 
 
+CERO = "00000000-0000-0000-0000-000000000000"
+
+
+def topes_de_prueba(personas):
+    """Sube los topes diarios (DB19) de las cuentas de la corrida, que crean muchos sanes. Solo con la llave de servicio."""
+    st, _ = http("GET", "/rest/v1/topes_personas?select=tipo&limit=1", llave=SERVICIO)
+    if st >= 300:
+        return False
+    filas = [{"persona_id": p.id, "tipo": t, "limite": n} for p in personas
+             for t, n in (("sanes", 500), ("personas", 5000), ("celular", 100), ("reportes", 500))]
+    st, r = http("POST", "/rest/v1/topes_personas", filas, llave=SERVICIO, extra={"Prefer": "resolution=merge-duplicates"})
+    if st >= 300:
+        salto("topes de prueba", f"{st} {limpio(msg(r))}")
+        return False
+    return True
+
+
+def nuevo_san(P, nombre, cupo=3, **extra):
+    p = {"nombre": f"{nombre} {CORRIDA}"[:60], "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 1000, "cupo": cupo,
+         "primer_pago": fecha_en(7), "mis_numeros": 1, "entran_solos": True}
+    p.update(extra)
+    return llamar(f"M. crear_san {nombre}", P, "crear_san", p=p)
+
+
+def clave_del(P, san):
+    st, r = P.get(f"sanes?id=eq.{san}&select=clave")
+    return lista(r)[0]["clave"] if lista(r) else None
+
+
+def bloque_m(A, B, E):
+    """San en formación, cuenta, reportes y términos (DB19): se salta mientras no estén en la base de producción."""
+    st, r = E.rpc("borrar_san", p_san=CERO)
+    if st == 404:
+        salto("M. DB19", "borrar_san y compañía todavía no están en la base de producción")
+        return
+    chk("M. borrar_san de un san que no existe falla limpio", 400 <= st < 500, f"{st} {msg(r)}")
+    san = nuevo_san(A, "Formacion")
+    clave = clave_del(A, san)
+    llamar("M. B entra con la clave", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": clave}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("M. ver_invitacion trae estado «formando»", st == 200 and fila.get("estado") == "formando" and fila.get("cuota") == 1000, f"{st} {msg(r)}")
+    mB = mi_miembro(B, san)
+    mA = mi_miembro(A, san)
+    for quien, letra in ((B, "miembro"), (E, "ajena")):
+        for fn, args in (("borrar_san", {"p_san": san}), ("cambiar_san", {"p_san": san, "p_nombre": "Hackeado"}),
+                         ("quitar_miembro", {"p_miembro": mA["id"]}), ("cambiar_san", {"p_san": san, "p_cuota": 1})):
+            st, r = quien.rpc(fn, **args)
+            chk(f"M. {fn} de {letra} se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.rpc("salir_del_san", p_san=san)
+    chk("M. salir_del_san de una ajena se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = A.rpc("salir_del_san", p_san=san)
+    chk("M. quien organiza no «sale»: debe borrar", 400 <= st < 500 and "bórralo" in msg(r), f"{st} {msg(r)}")
+    st, r = A.rpc("quitar_miembro", p_miembro=mA["id"])
+    chk("M. nadie se quita a sí misma", 400 <= st < 500, f"{st} {msg(r)}")
+    llamar("M. A cambia nombre y cuota", A, "cambiar_san", p_san=san, p_nombre=f"Renombrado {CORRIDA}", p_cuota=1500)
+    st, r = A.get(f"sanes?id=eq.{san}&select=nombre,cuota")
+    chk("M. el nombre y la cuota cambiaron", lista(r) and lista(r)[0]["cuota"] == 1500 and lista(r)[0]["nombre"].startswith("Renombrado"), f"{st} {msg(r)}")
+    llamar("M. B sale del san", B, "salir_del_san", p_san=san)
+    chk("M. B ya no es miembro", mi_miembro(B, san) is None)
+    llamar("M. B vuelve a entrar", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    mB = mi_miembro(B, san)
+    llamar("M. A quita a B", A, "quitar_miembro", p_miembro=mB["id"])
+    chk("M. B quitado ya no es miembro", mi_miembro(B, san) is None)
+    st, r = B.rpc("mis_avisos", p_limite=50)
+    if st < 300:
+        chk("M. B recibió el aviso de que lo quitaron", any(x.get("tipo") == "quitado_del_san" for x in lista(r)), f"{len(lista(r))} avisos")
+    llamar("M. A borra el san", A, "borrar_san", p_san=san)
+    st, r = A.get(f"sanes?id=eq.{san}&select=id")
+    chk("M. el san ya no existe", st == 200 and not lista(r), f"{st}")
+    # un san que ya empezó: ni se borra ni enseña sus datos con la clave
+    san2 = nuevo_san(A, "Empezado", cupo=2)
+    clave2 = clave_del(A, san2)
+    llamar("M. invitar sin app", A, "invitar", p_san=san2, p_nombre="Sin app", p_telefono=None, p_numeros=1, p_sin_app=True)
+    llamar("M. sortear", A, "sortear_reparto", p_san=san2)
+    llamar("M. activar", A, "activar_san", p_san=san2)
+    st, r = A.rpc("borrar_san", p_san=san2)
+    chk("M. un san que ya empezó no se borra", 400 <= st < 500 and "ya empez" in msg(r), f"{st} {msg(r)}")
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": clave2}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("M. su clave solo dice nombre, quién organiza y estado", st == 200 and fila.get("estado") == "activo" and fila.get("nombre")
+        and fila.get("cuota") is None and fila.get("cupo") is None, f"{st} {msg(r)}")
+    st, r = A.rpc("borrar_mi_cuenta")
+    chk("M. con un san en marcha no se borra la cuenta", 400 <= st < 500 and "No puedes borrar tu cuenta" in msg(r), f"{st} {msg(r)}")
+    st, r = A.get(f"personas?id=eq.{A.id}&select=id")
+    chk("M. y la cuenta de A sigue ahí", lista(r) != [], f"{st}")
+    # un envío exacto
+    st, r = B.rpc("enviar_pago", p_fecha=CERO, p_para_miembro=CERO, p_monto=1)
+    chk("M. enviar_pago a una fecha que no existe se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    # reportes
+    st, r = E.rpc("reportar_problema", p_texto="Prueba de la corrida", p_pantalla="pagos", p_version="9.9.9")
+    chk("M. reportar_problema devuelve un id", st == 200 and isinstance(r, str) and len(r) == 36, f"{st} {msg(r)}")
+    st, r = E.rpc("reportar_problema", p_texto="   ")
+    chk("M. un reporte vacío se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.rpc("reportar_problema", p_texto="x" * 1001)
+    chk("M. un reporte de más de 1000 letras se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.get("reportes?select=id,estado")
+    chk("M. E ve su reporte, abierto", st == 200 and len(lista(r)) == 1 and lista(r)[0]["estado"] == "abierto", f"{st} {msg(r)}")
+    st, r = B.get("reportes?select=id")
+    chk("M. B no ve el reporte de E", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+    st, r = B.patch("reportes?estado=eq.abierto", {"estado": "resuelto"})
+    chk("M. nadie cambia el estado de un reporte", st >= 400 or lista(r) == [], f"{st} {msg(r)}")
+    st, r = http("POST", "/rest/v1/reportes", {"persona_id": E.id, "texto": "directo"}, llave=ANON, jwt=E.jwt)
+    chk("M. no hay insert directo en reportes (se pasa por el tope)", st >= 400, f"{st} {msg(r)}")
+    # términos
+    llamar("M. E acepta los términos", E, "aceptar_terminos", p_version="2026-12")
+    st, r = E.get(f"personas?id=eq.{E.id}&select=terminos_version,terminos_aceptados_en")
+    chk("M. mi persona trae los términos", lista(r) and lista(r)[0]["terminos_version"] == "2026-12" and lista(r)[0]["terminos_aceptados_en"], f"{st} {msg(r)}")
+    st, r = E.patch(f"personas?id=eq.{E.id}", {"terminos_version": "falsa"})
+    chk("M. los términos no se escriben a mano", st >= 400, f"{st} {msg(r)}")
+    st, r = http("POST", "/rest/v1/rpc/aceptar_terminos", {"p_version": "x"}, llave=ANON)
+    chk("M. sin sesión no se aceptan términos", st in (401, 403), f"{st}")
+
+
+def bloque_n(A):
+    """Topes reales y borrar mi cuenta con una cuenta desechable F que NO tiene topes subidos (DB19)."""
+    F = Persona("f", "Fabio")
+    existe = False
+    try:
+        crear_persona(F)
+        existe = True
+        http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": F.id, "p_telefono": F.telefono}, llave=SERVICIO)
+        st, r = F.rpc("reportar_problema", p_texto="probando topes")
+        if st == 404:
+            salto("N. topes y borrar cuenta", "DB19 todavía no está en la base de producción")
+            return
+        sanes = []
+        for i in range(10):
+            sanes.append(nuevo_san(F, f"Tope{i}", cupo=2))
+        st, r = F.rpc("crear_san", p={"nombre": f"Once {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 1000,
+                                       "cupo": 2, "primer_pago": fecha_en(7), "mis_numeros": 1})
+        chk("N. el san 11 del día se niega con el tope", 400 <= st < 500 and "tope de hoy" in msg(r), f"{st} {msg(r)}")
+        for i in range(19):
+            st, r = F.rpc("reportar_problema", p_texto=f"r{i}")
+            if st >= 300:
+                fallo("N. los primeros 20 reportes pasan", f"{i}: {st} {msg(r)}")
+                break
+        else:
+            ok("N. los primeros 20 reportes pasan")
+        st, r = F.rpc("reportar_problema", p_texto="el 21")
+        chk("N. el reporte 21 del día se niega con el tope", 400 <= st < 500 and "tope de hoy" in msg(r), f"{st} {msg(r)}")
+        # F también entra al san de A como miembro y luego borra su cuenta
+        san = nuevo_san(A, "ConF", cupo=3)
+        llamar("N. F entra al san de A", F, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+        # (F organiza 10 sanes en formación que se borran con ella)
+        llamar("N. F borra su cuenta", F, "borrar_mi_cuenta")
+        st, r = http("POST", "/auth/v1/token?grant_type=password", {"email": F.correo, "password": F.clave}, llave=ANON)
+        chk("N. F ya no puede entrar", st >= 400, f"{st}")
+        existe = False
+        st, r = http("GET", f"/rest/v1/sanes?organizadora_id=eq.{F.id}&select=id", llave=SERVICIO)
+        chk("N. sus sanes en formación se borraron", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+        st, r = http("GET", f"/rest/v1/miembros?persona_id=eq.{F.id}&select=id", llave=SERVICIO)
+        chk("N. ya no queda ningún miembro con su cuenta", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+        st, r = A.get(f"miembros?san_id=eq.{san}&select=id")
+        chk("N. y salió del san de A", st == 200 and len(lista(r)) == 1, f"{st} {msg(r)}")
+        # el correo y el celular quedan libres
+        G = Persona("f", "Fabio")
+        G.correo, G.telefono = F.correo, F.telefono
+        try:
+            crear_persona(G)
+            ok("N. el correo y el celular quedaron libres para una cuenta nueva")
+            borrar_sanes_de(G.id, G.correo, CORRIDA)
+            borrar_cuenta(G.id, G.correo, CORRIDA)
+        except Exception as e:
+            fallo("N. el correo y el celular quedaron libres", limpio(e))
+    finally:
+        if existe:
+            borrar_sanes_de(F.id, F.correo, CORRIDA)
+            borrar_cuenta(F.id, F.correo, CORRIDA)
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -747,6 +918,7 @@ def main():
             st, r = http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
             if st >= 300:
                 salto(f"validar_telefono de {p.letra}", f"{st} {limpio(msg(r))}")
+        topes_de_prueba(personas)
         san_b = san_d = None
         for nombre, f in (("A", lambda: bloque_a(A, B)),
                           ("B-C", lambda: bloque_b_c(A, B, C, D, E)),
@@ -807,6 +979,13 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A))):
+            try:
+                f()
+            except Corte:
+                print(f"      (se corta el bloque {nombre})", flush=True)
+            except Exception as e:
+                fallo(f"bloque {nombre}", f"{type(e).__name__} {e}")
         if os.environ.get("ROBOTS", "1") != "0":
             try:
                 import robots

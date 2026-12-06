@@ -27,3 +27,5 @@ Al final de `pruebas_nube.py` corren cuatro robots contra el servidor real (mism
 4. **Carga ligera**: 3 personas a la vez, 100 lecturas cada una; se imprimen la mediana y el p95 (informativo).
 
 Gasta unas 1000 llamadas y 1 o 2 minutos. Un 5xx en cualquier punto es un MAL.
+
+**DB19 (gente de verdad).** Bloques M y N de `pruebas_nube.py` (se saltan si la base de producción no tiene `borrar_san`): san en formación, reportes y términos (M), y los topes diarios reales y `borrar_mi_cuenta` con una cuenta desechable F (N). Las cuentas A a E reciben topes subidos (tabla `topes_personas`, solo con la llave de servicio) porque crean muchos sanes; F no, para probar el tope de verdad. El robot «abuso DB19» prueba cada función nueva con una ajena, un miembro y valores raros.

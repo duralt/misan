@@ -976,6 +976,75 @@ def valores_raros(A, B, E, X, S, pago):
     lote("pagar_devolucion: montos y capturas raros se rechazan" + ("" if sal else " (con una salida inexistente)"), casos)
 
 
+
+# ================================================================ 2b. ABUSO DE LA FASE «GENTE DE VERDAD» (DB19)
+def robot_abuso_db19(A, B, E):
+    """Una ajena (E) y un miembro que no organiza (B) contra las funciones nuevas, y valores raros contra todas."""
+    print("--- robot de abuso (DB19)", flush=True)
+    st, _ = E.rpc("borrar_san", p_san=CERO)
+    if st == 404:
+        pn.salto("abuso DB19", "las funciones de DB19 todavía no están en la base de producción")
+        return
+    try:
+        san = crear(A, 3, "AbusoDB19")
+        entrar(B, clave_de(san))
+    except Prep as e:
+        pn.salto("abuso DB19", str(e))
+        return
+    mA = L(sv(f"miembros?san_id=eq.{san}&persona_id=eq.{A.id}&select=id"))[0]["id"]
+    mB = L(sv(f"miembros?san_id=eq.{san}&persona_id=eq.{B.id}&select=id"))[0]["id"]
+    casos = []
+    for quien in (B, E):
+        for fn, a in (("borrar_san", dict(p_san=san)), ("cambiar_san", dict(p_san=san, p_nombre="x", p_cuota=5)),
+                      ("quitar_miembro", dict(p_miembro=mA)), ("quitar_miembro", dict(p_miembro=mB if quien is E else mA))):
+            casos.append((f"{quien.letra} {fn}", debe_fallar("", quien, fn, **a)))
+    casos.append(("E salir_del_san", debe_fallar("", E, "salir_del_san", p_san=san)))
+    casos.append(("A salir_del_san (organiza)", debe_fallar("", A, "salir_del_san", p_san=san)))
+    casos.append(("A quitarse a sí misma", debe_fallar("", A, "quitar_miembro", p_miembro=mA)))
+    lote("DB19: una ajena y un miembro no organizan, no borran ni quitan", casos)
+    n = L(sv(f"miembros?san_id=eq.{san}&select=id"))
+    sn = L(sv(f"sanes?id=eq.{san}&select=nombre,cuota"))
+    pn.chk("abuso. DB19: tras todo eso el san sigue entero", len(n) == 2 and sn and sn[0]["cuota"] == 1000 and sn[0]["nombre"].startswith("AbusoDB19"), f"{len(n)} miembros {sn}")
+    casos = []
+    for fn, a in (("borrar_san", "p_san"), ("salir_del_san", "p_san"), ("quitar_miembro", "p_miembro")):
+        for v in ("abc", CERO, None, "", "x" * 5000, 0, -1, [], {}):
+            casos.append((f"{fn} {str(v)[:8]!r}", debe_fallar("", A, fn, **{a: v})))
+    for v in [x for x in RAROS_NUM if x != 1] + [None]:
+        casos.append((f"cambiar_san cuota {str(v)[:8]}", debe_fallar("", A, "cambiar_san", p_san=san, p_cuota=v if v is not None else -5)))
+    for v in ("", "   ", "x" * 5000, "\u0000", "😀" * 200):
+        casos.append((f"cambiar_san nombre {v[:6]!r}", debe_fallar("", A, "cambiar_san", p_san=san, p_nombre=v)))
+    lote("DB19: ids y valores raros en borrar/salir/quitar/cambiar se rechazan", casos)
+    sn = L(sv(f"sanes?id=eq.{san}&select=nombre,cuota"))
+    pn.chk("abuso. DB19: y el nombre y la cuota no se movieron", sn and sn[0]["cuota"] == 1000 and sn[0]["nombre"].startswith("AbusoDB19"), f"{sn}")
+    casos = []
+    for t in (None, "", "   ", "x" * 1001, "x" * 100000, "\u0000"):
+        casos.append((f"reportar_problema texto {str(t)[:6]!r}", debe_fallar("", E, "reportar_problema", p_texto=t)))
+    for pa, ve in (("x" * 81, None), (None, "x" * 21)):
+        casos.append((f"reportar_problema pantalla/versión largas", debe_fallar("", E, "reportar_problema", p_texto="ok", p_pantalla=pa, p_version=ve)))
+    for v in (None, "", "   ", "x" * 21, "x" * 5000):
+        casos.append((f"aceptar_terminos {str(v)[:6]!r}", debe_fallar("", E, "aceptar_terminos", p_version=v)))
+    lote("DB19: reportes y términos con valores raros se rechazan", casos)
+    # sin sesión: ninguna de las funciones nuevas
+    sin = []
+    for fn, a in (("borrar_san", dict(p_san=san)), ("salir_del_san", dict(p_san=san)), ("quitar_miembro", dict(p_miembro=mB)),
+                  ("cambiar_san", dict(p_san=san, p_nombre="x")), ("reportar_problema", dict(p_texto="x")), ("aceptar_terminos", dict(p_version="1")),
+                  ("borrar_mi_cuenta", {})):
+        st, r = pn.http("POST", "/rest/v1/rpc/" + fn, a, llave=pn.ANON)
+        sin.append((f"anon {fn}", (st in (401, 403), f"{st}")))
+    lote("DB19: sin sesión las funciones nuevas no responden", sin)
+    st, r = pn.http("POST", "/rest/v1/rpc/usar_tope", {"p_tipo": "sanes"}, llave=pn.ANON, jwt=E.jwt)
+    pn.chk("abuso. DB19: la función interna de topes no se llama desde fuera", st in (401, 403, 404), f"{st}")
+    st, r = pn.http("GET", "/rest/v1/topes_diarios?select=*", llave=pn.ANON, jwt=E.jwt)
+    pn.chk("abuso. DB19: los contadores de topes no se leen", st in (401, 403, 404) or vacio(r), f"{st}")
+    st, r = pn.http("POST", "/rest/v1/topes_personas", {"persona_id": E.id, "tipo": "sanes", "limite": 99999}, llave=pn.ANON, jwt=E.jwt)
+    pn.chk("abuso. DB19: nadie se sube el tope a sí misma", st >= 400, f"{st}")
+    # y B no puede borrar la cuenta de otra: la función no recibe a quién
+    st, r = B.rpc("borrar_mi_cuenta", p_persona=A.id)
+    pn.chk("abuso. DB19: borrar_mi_cuenta no acepta decir a quién", 400 <= st < 500, f"{st}")
+    st, r = pn.http("GET", f"/rest/v1/personas?id=eq.{A.id}&select=id", llave=pn.SERVICIO)
+    pn.chk("abuso. DB19: la cuenta de A sigue ahí", L(r) != [], f"{st}")
+
+
 # ================================================================ 3. CICLO COMPLETO
 def avisos_de(P, san):
     st, r = P.rpc("mis_avisos", p_limite=200)
@@ -1285,6 +1354,7 @@ def correr(modulo, A, B, C, D, E):
     print("=== robots", flush=True)
     try:
         for nombre, f in (("carreras", lambda: robot_carreras(A, B, C, D)), ("abuso", lambda: robot_abuso(A, B, C, D, E)),
+                          ("abuso DB19", lambda: robot_abuso_db19(A, B, E)),
                           ("ciclo", lambda: robot_ciclo(A, B, C)), ("carga", lambda: robot_carga(A, B, C))):
             try:
                 f()
