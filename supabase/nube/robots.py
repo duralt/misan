@@ -528,6 +528,25 @@ def tabla_ajena(persona_id, filas):
     return [x for x in filas if not (isinstance(x, dict) and x.get("persona_id") == persona_id)]
 
 
+def politica_capturas(B, C, E, k, ruta):
+    """capturas_ver con el listado de storage: la ve quien la subió y quien recibe el pago, nadie más."""
+    # la lectura del contenido falla hasta con la llave de servicio (NoSuchKey): no es la política. Se prueba la política
+    # (capturas_ver) con el listado, que pasa por las mismas reglas de storage.objects.
+    def ver(persona):
+        st3, r3 = pn.http("POST", "/storage/v1/object/list/capturas", {"prefix": str(B.id), "limit": 10}, llave=pn.ANON, jwt=persona.jwt)
+        return [x for x in L(r3) if x.get("name") == ruta.split("/")[1]] if st3 < 300 else None
+    quien_recibe = k["X"] if k else None
+    vistas = {"B (quien la subió)": ver(B), "E (de afuera)": ver(E), "C (miembro ajeno al pago)": ver(C)}
+    if quien_recibe:
+        vistas["quien recibe el pago"] = ver(quien_recibe)
+    esperado = {"B (quien la subió)": 1, "E (de afuera)": 0, "C (miembro ajeno al pago)": 0, "quien recibe el pago": 1}
+    if quien_recibe is C:
+        esperado["C (miembro ajeno al pago)"] = 1
+    pn.chk("abuso. la política de capturas: la ve quien la subió y quien recibe el pago, nadie más",
+           all(v is not None and len(v) == esperado[n] for n, v in vistas.items()),
+           str({n: (None if v is None else len(v)) for n, v in vistas.items()}))
+
+
 def robot_abuso(A, B, C, D, E):  # noqa: C901
     t0 = time.time()
     print("--- robot de abuso", flush=True)
@@ -720,8 +739,8 @@ def robot_abuso(A, B, C, D, E):  # noqa: C901
         ("cambiar el teléfono de la organizadora", "PATCH", f"personas_privado?persona_id=eq.{A.id}", {"telefono": "+18095550000"}),
     ]
     casos = []
-    for d, mt, ruta, cu in escr:
-        st, r = rest(mt, ruta, cu)
+    for d, mt, rt_, cu in escr:
+        st, r = rest(mt, rt_, cu)
         casos.append((d, (st >= 400 and st < 500 or (st < 300 and vacio(r)), f"{st} {pn.limpio(mj(r))[:60]}")))
     lote("B no escribe directo en las tablas por REST", casos)
     despues = foto([(san, X["fechas"])] + ([(san_sin, S["fechas"])] if S else []))
@@ -745,6 +764,7 @@ def robot_abuso(A, B, C, D, E):  # noqa: C901
     # --- capturas: E no las lee ni las firma (solo vale si el dueño sí puede leerla: si no, la prueba no dice nada)
     if subida and subida < 300:
         st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
+        politica_capturas(B, C, E, k, ruta)
         if st >= 300:
             sondeo = []
             for etiqueta, mt, rt, cu, quien in (
@@ -755,21 +775,6 @@ def robot_abuso(A, B, C, D, E):  # noqa: C901
                 st2, r2 = pn.http(mt, rt, cu, llave=pn.ANON if quien else pn.SERVICIO, jwt=quien)
                 sondeo.append(f"{etiqueta}: {st2} {pn.limpio(json.dumps(r2, ensure_ascii=False))[:90]}" + (f" tamaño {[x.get('metadata', {}).get('size') for x in L(r2)]}" if etiqueta.startswith("lista") else ""))
             print("      (sondeo de storage) " + " | ".join(sondeo), flush=True)
-            # la lectura del contenido falla hasta con la llave de servicio (NoSuchKey): no es la política. Se prueba la política
-            # (capturas_ver) con el listado, que pasa por las mismas reglas de storage.objects.
-            def ver(persona):
-                st3, r3 = pn.http("POST", "/storage/v1/object/list/capturas", {"prefix": str(B.id), "limit": 10}, llave=pn.ANON, jwt=persona.jwt)
-                return [x for x in L(r3) if x.get("name") == ruta.split("/")[1]] if st3 < 300 else None
-            quien_recibe = k["X"] if k else None
-            vistas = {"B (quien la subió)": ver(B), "E (de afuera)": ver(E), "C (miembro ajeno al pago)": ver(C)}
-            if quien_recibe:
-                vistas["quien recibe el pago"] = ver(quien_recibe)
-            esperado = {"B (quien la subió)": 1, "E (de afuera)": 0, "C (miembro ajeno al pago)": 0, "quien recibe el pago": 1}
-            if quien_recibe is C:
-                esperado["C (miembro ajeno al pago)"] = 1
-            pn.chk("abuso. la política de capturas: la ve quien la subió y quien recibe el pago, nadie más",
-                   all(v is not None and len(v) == esperado[n] for n, v in vistas.items()),
-                   str({n: (None if v is None else len(v)) for n, v in vistas.items()}))
             pn.salto("abuso. leer el contenido de la captura", f"el almacén no devuelve ni al dueño ni a la llave de servicio ({st} {pn.limpio(mj(r))})")
         else:
             casos = []
