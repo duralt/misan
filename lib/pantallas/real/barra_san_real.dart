@@ -299,7 +299,12 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
               child: Center(child: CircularProgressIndicator()),
             ),
           Grupo(titulo: 'Enlace de cada persona', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
-            if (gente.isEmpty)
+            if (gente.isEmpty && san.seRifa)
+              const Fila(
+                titulo: 'Todavía no hay nadie',
+                subtitulo: 'En un san que se rifa la gente entra con el código del san: enciéndelo abajo.',
+              ),
+            if (gente.isEmpty && !san.seRifa)
               Fila(
                 titulo: 'Todavía no has agregado a nadie',
                 pie: Align(
