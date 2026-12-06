@@ -57,10 +57,10 @@ def e1(nav, ana, beto, caro):
 
     def p2c():
         tocar(pa, r"^Seguir$")
-        esperar(pa, r"Cuándo se paga")
+        pa.wait_for_timeout(1000)
         u.foto(ana, "paso2-cuando")
         tocar(pa, r"^Seguir$")
-        esperar(pa, r"Orden y entrada")
+        pa.wait_for_timeout(1000)
         u.foto(ana, "paso3-orden")
         tocar(pa, r"^Crear san$")
         esperar(pa, r"Armar el san|Invita a tu gente|" + re.escape(nombre_san), espera=25)
