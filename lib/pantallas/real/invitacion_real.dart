@@ -150,7 +150,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final String para = (inv.paraNombre ?? '').trim();
     return <Widget>[
       Text(
-        inv.personal && para.isNotEmpty
+        inv.porSalida && (inv.saleNombre ?? '').isNotEmpty
+            ? 'Te proponen tomar el número de ${inv.saleNombre} en'
+            : inv.personal && para.isNotEmpty
             ? '$para, te invitaron a'
             : (inv.organiza.isEmpty ? 'Te invitaron a' : '${inv.organiza} te invitó a'),
         style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),

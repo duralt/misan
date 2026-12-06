@@ -13,7 +13,7 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
-import 'salida_real.dart' show filasDeSalidasReal;
+import 'salida_real.dart' show CuentaParaDevolver, filasDeSalidasReal;
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -170,10 +170,31 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   String? _ocupadoCon;
   String? _error;
 
+  /// Lo que me toca pagar en la fecha según el servidor (`mis_pagos_de_fecha`); nulo mientras no
+  /// llega o si el servidor todavía no lo da (entonces se pinta como antes).
+  List<MiPagoDeFecha>? _filas;
+
   @override
   void initState() {
     super.initState();
     cargarSiFalta(this);
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => _leerFilas());
+  }
+
+  Future<void> _leerFilas() async {
+    try {
+      final List<MiPagoDeFecha>? f = await misPagosDeFechaReal(widget.args.fechaId);
+      if (!mounted) return;
+      setState(() {
+        _filas = f;
+        // El monto de cada tarjeta es el del servidor.
+        for (final MiPagoDeFecha x in f ?? const <MiPagoDeFecha>[]) {
+          _montos.putIfAbsent(x.para, () => TextEditingController(text: x.monto > 0 ? '${x.monto}' : ''));
+        }
+      });
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+    }
   }
 
   @override
@@ -218,6 +239,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
       if (!mounted) return;
       _comprobantes.remove(para);
       avisar(context, 'Enviado. Falta que lo confirme ${sanesReales.libro.nombreDe(para)}.');
+      if (_filas != null) await _leerFilas();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
     } finally {
@@ -281,6 +303,8 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text('Esta cuota está al día.', style: t.textTheme.bodyLarge),
               )
+            else if (_filas != null)
+              for (final MiPagoDeFecha x in _filas!) _bloqueDelServidor(t, x)
             else
               for (final String para in aQuien) _bloquePara(t, c, yo, para, aQuien.length == 1),
           ]);
@@ -291,6 +315,68 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         );
       },
     );
+  }
+
+  /// Una tarjeta por cada pago que da el servidor, con SU monto y su estado.
+  Widget _bloqueDelServidor(ThemeData t, MiPagoDeFecha x) {
+    final String? cubre = x.cubiertaPor;
+    final bool esperando = x.estado == 'enviado';
+    final bool listo = x.estado == 'confirmado';
+    final bool otraVez = x.estado == 'no_llego' || x.estado == 'rechazado';
+    final String? linea = cubre != null
+        ? '$cubre cubrió esta cuota: págale a $cubre.'
+        : listo
+            ? '${rd(x.monto)} · Confirmado'
+            : esperando
+                ? '${rd(x.monto)} · Enviado · falta que ${x.nombre} confirme'
+                : otraVez
+                    ? '${rd(x.monto)} · ${textoEstadoPago(x.estado)}'
+                    : rd(x.monto);
+    final Map<String, Object?>? cuenta = _cuentas[x.para];
+    final bool tieneComprobante = _comprobantes.containsKey(x.para);
+    return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.persona),
+        titulo: 'Para ${x.nombre}',
+        subtitulo: linea,
+        pie: cubre != null || listo || esperando
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (cuenta != null)
+                    _cuenta(t, cuenta)
+                  else
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(onPressed: () => _verCuenta(x.para), child: const Text('Ver su cuenta')),
+                    ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _monto(x.para, x.monto),
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Cuánto mandaste (RD\$)', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        onPressed: () => _adjuntar(x.para),
+                        icon: Icon(tieneComprobante ? Icons.check_rounded : Icons.photo_outlined),
+                        label: Text(tieneComprobante ? 'Comprobante listo' : 'Adjuntar comprobante'),
+                      ),
+                      FilledButton(
+                        onPressed: _ocupadoCon != null ? null : () => _pagar(x.para),
+                        child: Text(otraVez ? 'Enviar otra vez' : 'Ya pagué'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
+    ]);
   }
 
   Widget _bloquePara(ThemeData t, CuotaReal c, String yo, String para, bool unico) {
@@ -664,7 +750,16 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
   }
 
   @override
-  Widget build(BuildContext context) => Wrap(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          CuentaParaDevolver(
+              nombre: sanesReales.libro.nombreDe(widget.cubierta.cubre), cubierta: widget.cubierta.id),
+          _botones(),
+        ],
+      );
+
+  Widget _botones() => Wrap(
         spacing: 8,
         runSpacing: 8,
         children: <Widget>[
@@ -786,3 +881,48 @@ int? cuotaPorFechaReal(San san, Miembro m) {
 
 /// Una cifra del servidor, o «—» si no la da.
 String rdReal(int? v) => v == null ? '—' : rd(v);
+
+/// Bajo «Tu turno · te llegan …» (Cobros): lo recibido y lo que falta confirmar de tu cobro, de
+/// `lo_que_te_llega`. Nada si el servidor no lo da (cobro por quien organiza o función que aún no está).
+class LineaLoQueTeLlega extends StatefulWidget {
+  const LineaLoQueTeLlega({super.key, required this.san, required this.indice, required this.miembro});
+
+  final San san;
+  final int indice;
+  final Miembro miembro;
+
+  @override
+  State<LineaLoQueTeLlega> createState() => _EstadoLineaLoQueTeLlega();
+}
+
+class _EstadoLineaLoQueTeLlega extends State<LineaLoQueTeLlega> {
+  ({int neto, int ganancia, int? recibido, int? porConfirmar})? _llega;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => _leer());
+  }
+
+  Future<void> _leer() async {
+    final String? fecha = fechaIdReal(widget.san.id, widget.indice);
+    final String? fila = sanesReales.filaDe[widget.san.id]?[widget.miembro.id];
+    if (fecha == null || fila == null) return;
+    try {
+      final ({int neto, int ganancia, int? recibido, int? porConfirmar})? r = await loQueTeLlegaReal(fecha, fila);
+      if (mounted) setState(() => _llega = r);
+    } on ErrorDeServidor {
+      // Es un dato de más: si no llega, la línea no se enseña.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final int? recibido = _llega?.recibido;
+    final int? porConfirmar = _llega?.porConfirmar;
+    if (recibido == null || porConfirmar == null) return const SizedBox.shrink();
+    final ThemeData t = Theme.of(context);
+    return Text('Recibido ${rd(recibido)} · por confirmar ${rd(porConfirmar)}',
+        style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant));
+  }
+}

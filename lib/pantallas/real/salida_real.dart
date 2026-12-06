@@ -91,7 +91,7 @@ List<Widget> filasDeSalidasReal(BuildContext context) {
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
         titulo: 'Pedido de salida',
-        subtitulo: '${sanPorId(x.sanId)?.nombre ?? ''} · ${l.nombreDe(x.miembro)}',
+        subtitulo: '${sanPorId(x.sanId)?.nombre ?? ''} · ${x.saleNombre ?? l.nombreDe(x.miembro)}',
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: x.id),
       ),
@@ -131,6 +131,14 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
 
   /// Lee la cuenta cuando cambia el estado de la salida (y la primera vez).
   void _leerCuentaSiCambio(SalidaReal x) {
+    // Con `ver_salidas` la cuenta ya viene en la fila: no hace falta pedirla aparte.
+    final int? m = x.monto, d = x.devuelto, f = x.falta;
+    if (m != null && d != null && f != null) {
+      _cuenta = (monto: m, devuelto: d, falta: f);
+      if (_monto.text.isEmpty && f > 0 && _estadoLeido == null) _monto.text = '$f';
+      _estadoLeido = x.estado;
+      return;
+    }
     if (_estadoLeido == x.estado) return;
     _estadoLeido = x.estado;
     WidgetsBinding.instance.addPostFrameCallback((Duration _) async {
@@ -240,10 +248,12 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
           final bool organiza = org != null && mias.contains(org);
           final bool soyQuienSale = mias.contains(x.miembro);
           final bool soyQuienToma = x.toma != null && mias.contains(x.toma);
-          final bool puedeCancelar =
-              x.abierta && (organiza || x.pedidaPor == sesionReal.actual?.personaId);
-          final String quien = l.nombreDe(x.miembro);
-          final String? toma = x.toma == null ? null : l.nombreDe(x.toma!);
+          final bool puedeCancelar = x.abierta &&
+              (organiza ||
+                  x.pedidaPor == sesionReal.actual?.personaId ||
+                  (x.pedidaPor == null && x.pedidaPorOrganiza == false && soyQuienSale));
+          final String quien = x.saleNombre ?? l.nombreDe(x.miembro);
+          final String? toma = x.toma == null ? null : (x.tomaNombre ?? l.nombreDe(x.toma!));
           final ({int monto, int devuelto, int falta})? c = _cuenta;
           cuerpo.add(Text('${sanPorId(x.sanId)?.nombre ?? ''} · $quien', style: t.textTheme.titleMedium));
           cuerpo.add(const SizedBox(height: 8));
@@ -296,6 +306,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                 cuerpo.add(Text('Le devuelves a $quien lo que ya puso.', style: t.textTheme.bodyLarge));
                 cuerpo.add(Text('Hasta que $quien confirme que le llegó, sigue en el san.',
                     style: t.textTheme.bodyMedium));
+                cuerpo.add(CuentaParaDevolver(nombre: quien, salida: x.id));
                 cuerpo.add(const SizedBox(height: 12));
                 if (c == null || c.falta > 0) {
                   cuerpo.add(TextField(
@@ -433,6 +444,71 @@ class _EstadoHojaOtraPersonaReal extends State<_HojaOtraPersonaReal> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// La cuenta de quien recibe una devolución (`cuenta_para_devolver`), al tocar «Ver su cuenta».
+/// Si no la tiene guardada: «Pregúntale a {Nombre} cómo quiere que le pagues.»
+class CuentaParaDevolver extends StatefulWidget {
+  const CuentaParaDevolver({super.key, required this.nombre, this.salida, this.cubierta});
+
+  final String nombre;
+  final String? salida;
+  final String? cubierta;
+
+  @override
+  State<CuentaParaDevolver> createState() => _EstadoCuentaParaDevolver();
+}
+
+class _EstadoCuentaParaDevolver extends State<CuentaParaDevolver> {
+  bool _leida = false;
+  bool _leyendo = false;
+  Map<String, Object?>? _cuenta;
+
+  Future<void> _ver() async {
+    if (_leyendo) return;
+    setState(() => _leyendo = true);
+    try {
+      final Map<String, Object?>? c = await cuentaParaDevolverReal(salida: widget.salida, cubierta: widget.cubierta);
+      if (mounted) setState(() {
+        _cuenta = c;
+        _leida = true;
+      });
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _leyendo = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    if (!_leida) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(onPressed: _leyendo ? null : _ver, child: const Text('Ver su cuenta')),
+      );
+    }
+    final Map<String, Object?>? c = _cuenta;
+    if (c == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text('Pregúntale a ${widget.nombre} cómo quiere que le pagues.', style: t.textTheme.bodyMedium),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(
+        <String>[
+          '${c['banco'] ?? ''} · ${c['tipo'] ?? ''}',
+          'Cuenta ${c['numero'] ?? ''}',
+          'A nombre de ${c['titular'] ?? ''}',
+          if ((c['documento'] ?? '') != '') 'Documento ${c['documento']}',
+        ].join('\n'),
+        style: t.textTheme.bodyMedium,
       ),
     );
   }

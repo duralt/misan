@@ -230,6 +230,8 @@ class InvitacionReal {
     this.personal = false,
     this.paraNombre,
     this.numeros,
+    this.porSalida = false,
+    this.saleNombre,
   });
 
   final String clave;
@@ -250,6 +252,11 @@ class InvitacionReal {
   final bool personal;
   final String? paraNombre;
   final int? numeros;
+
+  /// La invitación es para tomar el número de alguien que sale ([saleNombre]): aceptar o rechazar
+  /// equivale a responder la salida.
+  final bool porSalida;
+  final String? saleNombre;
   final String nombre;
   final bool porNumeros;
   final String frecuencia;
@@ -291,6 +298,8 @@ class InvitacionReal {
       personal: f['personal'] == true,
       paraNombre: f['para_nombre'] as String?,
       numeros: f['numeros'] == null ? null : unidadesDe(f['numeros'], escala),
+      porSalida: f['por_salida'] == true,
+      saleNombre: f['sale_nombre'] as String?,
     );
   }
 }

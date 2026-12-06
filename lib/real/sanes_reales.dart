@@ -361,7 +361,7 @@ class SanesReales extends ChangeNotifier {
       };
       borradores = await _leerBorradores();
       final ({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas, List<SalidaReal> salidas}) l =
-          await leerLibroReal();
+          await leerLibroReal(sanIds: <String>[for (final Map<String, Object?> x in sanes) '${x['id']}']);
       libro = LibroReal(
           cuotas: l.cuotas,
           pagos: l.pagos,

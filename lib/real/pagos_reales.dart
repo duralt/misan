@@ -154,7 +154,29 @@ class SalidaReal {
     required this.pedidaPor,
     required this.toma,
     required this.estado,
+    this.pedidaPorOrganiza,
+    this.saleNombre,
+    this.tomaNombre,
+    this.monto,
+    this.devuelto,
+    this.falta,
   });
+
+  /// Una fila de `ver_salidas` (con nombres y la cuenta de lo que se devuelve).
+  factory SalidaReal.deVista(String sanId, Map<String, Object?> f) => SalidaReal(
+        id: '${f['salida_id']}',
+        sanId: sanId,
+        miembro: '${f['sale_miembro_id']}',
+        pedidaPor: null,
+        toma: f['toma_miembro_id'] as String?,
+        estado: '${f['estado'] ?? 'buscando'}',
+        pedidaPorOrganiza: f['pedida_por_organiza'] is bool ? f['pedida_por_organiza']! as bool : null,
+        saleNombre: f['sale_nombre'] as String?,
+        tomaNombre: f['toma_nombre'] as String?,
+        monto: f['monto'] == null ? null : _entero(f['monto']),
+        devuelto: f['devuelto'] == null ? null : _entero(f['devuelto']),
+        falta: f['falta'] == null ? null : _entero(f['falta']),
+      );
 
   factory SalidaReal.deFila(Map<String, Object?> f) => SalidaReal(
         id: '${f['id']}',
@@ -177,6 +199,16 @@ class SalidaReal {
 
   /// buscando, esperando_persona, por_devolver, aplicada, cancelada o rechazada.
   final String estado;
+
+  /// De `ver_salidas`: si la pidió quien organiza (nulo si se leyó la tabla).
+  final bool? pedidaPorOrganiza;
+  final String? saleNombre;
+  final String? tomaNombre;
+
+  /// Lo que puso quien sale, lo devuelto y lo que falta (nulos si el servidor no lo da a esta persona).
+  final int? monto;
+  final int? devuelto;
+  final int? falta;
 
   bool get abierta => estado == 'buscando' || estado == 'esperando_persona' || estado == 'por_devolver';
 }
@@ -418,18 +450,21 @@ class LibroReal {
 
 /// Lee cuotas y pagos (se llama dentro de la carga de los sanes).
 Future<({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas, List<SalidaReal> salidas})>
-    leerLibroReal() async {
+    leerLibroReal({List<String> sanIds = const <String>[]}) async {
   final List<Map<String, Object?>> c =
       await vigilarSesion(() => servidor.leer('estado_cuotas', columnas: columnasCuotas));
   final List<Map<String, Object?>> p = await vigilarSesion(() => servidor.leer('pagos', columnas: columnasPagos));
   final List<Map<String, Object?>> u =
       await vigilarSesion(() => servidor.leer('cubiertas', columnas: columnasCubiertas));
-  final List<Map<String, Object?>> x = await vigilarSesion(() => servidor.leer('salidas', columnas: columnasSalidas));
+  final List<SalidaReal>? vistas = await _verSalidas(sanIds);
+  final List<Map<String, Object?>> x = vistas != null
+      ? const <Map<String, Object?>>[]
+      : await vigilarSesion(() => servidor.leer('salidas', columnas: columnasSalidas));
   return (
     cuotas: <CuotaReal>[for (final Map<String, Object?> f in c) CuotaReal.deFila(f)],
     pagos: <PagoReal>[for (final Map<String, Object?> f in p) PagoReal.deFila(f)],
     cubiertas: <CubiertaReal>[for (final Map<String, Object?> f in u) CubiertaReal.deFila(f)],
-    salidas: <SalidaReal>[for (final Map<String, Object?> f in x) SalidaReal.deFila(f)],
+    salidas: vistas ?? <SalidaReal>[for (final Map<String, Object?> f in x) SalidaReal.deFila(f)],
   );
 }
 
@@ -623,4 +658,114 @@ Future<void> pagarDevolucionReal(String salidaId, int monto, Uint8List? comproba
 /// Cancelar la salida (`cancelar_salida`).
 Future<void> cancelarSalidaReal(String salidaId) async {
   await _llamar('cancelar_salida', <String, Object?>{'p_salida': salidaId});
+}
+
+/// Las salidas de mis sanes con `ver_salidas` (una lectura por san). Nulo si el servidor todavía no
+/// tiene esa función: entonces se lee la tabla como antes.
+Future<List<SalidaReal>?> _verSalidas(List<String> sanIds) async {
+  final List<SalidaReal> r = <SalidaReal>[];
+  for (final String san in sanIds) {
+    final Object? x;
+    try {
+      x = await vigilarSesion(() => servidor.rpc('ver_salidas', <String, Object?>{'p_san': san}));
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) return null;
+      rethrow;
+    }
+    if (x is! List) return null;
+    for (final Object? f in x) {
+      if (f is Map) r.add(SalidaReal.deVista(san, Map<String, Object?>.from(f)));
+    }
+  }
+  return sanIds.isEmpty ? null : r;
+}
+
+// ---------- Lo que pago en una fecha (`mis_pagos_de_fecha`) ----------
+
+/// Un pago que me toca en una fecha, tal como lo liquida el servidor.
+class MiPagoDeFecha {
+  const MiPagoDeFecha({
+    required this.para,
+    required this.nombre,
+    required this.monto,
+    required this.estado,
+    required this.via,
+    this.cubiertaPor,
+  });
+
+  factory MiPagoDeFecha.deFila(Map<String, Object?> f) => MiPagoDeFecha(
+        para: '${f['para_miembro_id']}',
+        nombre: '${f['para_nombre'] ?? ''}',
+        monto: _entero(f['monto']),
+        estado: '${f['estado'] ?? 'pendiente'}',
+        via: '${f['via'] ?? 'directo'}',
+        cubiertaPor: f['cubierta_por'] as String?,
+      );
+
+  final String para;
+  final String nombre;
+  final int monto;
+
+  /// pendiente (sin pago), enviado, confirmado, no_llego o rechazado.
+  final String estado;
+  final String via;
+
+  /// Si quien organiza cubrió esta parte: su nombre (se le paga a esa persona).
+  final String? cubiertaPor;
+}
+
+/// Lo que me toca pagar en [fechaId], una fila por pago. Nulo si el servidor todavía no tiene
+/// `mis_pagos_de_fecha` (la pantalla sigue como antes).
+Future<List<MiPagoDeFecha>?> misPagosDeFechaReal(String fechaId) async {
+  final Object? r;
+  try {
+    r = await vigilarSesion(() => servidor.rpc('mis_pagos_de_fecha', <String, Object?>{'p_fecha': fechaId}));
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) return null;
+    rethrow;
+  }
+  if (r is! List) return null;
+  return <MiPagoDeFecha>[
+    for (final Object? f in r)
+      if (f is Map) MiPagoDeFecha.deFila(Map<String, Object?>.from(f)),
+  ];
+}
+
+/// La cuenta de quien recibe una devolución (`cuenta_para_devolver`): de una salida o de una cuota
+/// cubierta. Nula si no la tiene guardada o si el servidor todavía no tiene la función.
+Future<Map<String, Object?>?> cuentaParaDevolverReal({String? salida, String? cubierta}) async {
+  final Object? r;
+  try {
+    r = await vigilarSesion(() => servidor.rpc('cuenta_para_devolver', <String, Object?>{
+          if (salida != null) 'p_salida': salida,
+          if (cubierta != null) 'p_cubierta': cubierta,
+        }));
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) return null;
+    rethrow;
+  }
+  final Object? f = r is List ? (r.isEmpty ? null : r.first) : r;
+  return f is Map ? Map<String, Object?>.from(f) : null;
+}
+
+/// Lo que me llega en mi cobro de [fechaId] (`lo_que_te_llega`): neto, recibido y por confirmar.
+/// Nulo si el servidor todavía no lo da.
+Future<({int neto, int ganancia, int? recibido, int? porConfirmar})?> loQueTeLlegaReal(
+    String fechaId, String miembroId) async {
+  final Object? r;
+  try {
+    r = await vigilarSesion(
+        () => servidor.rpc('lo_que_te_llega', <String, Object?>{'p_fecha': fechaId, 'p_miembro': miembroId}));
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) return null;
+    rethrow;
+  }
+  final Object? f = r is List ? (r.isEmpty ? null : r.first) : r;
+  if (f is! Map) return null;
+  return (
+    neto: _entero(f['neto']),
+    ganancia: _entero(f['ganancia']),
+    recibido: f['recibido'] == null ? null : _entero(f['recibido']),
+    porConfirmar: f['por_confirmar'] == null ? null : _entero(f['por_confirmar']),
+  );
 }

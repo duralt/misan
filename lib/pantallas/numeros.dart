@@ -11,7 +11,7 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'sin_app.dart';
@@ -319,6 +319,7 @@ class _FilaFecha extends StatelessWidget {
                     nota,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
+                if (modoReal && esYo) LineaLoQueTeLlega(san: san, indice: indice, miembro: x.miembro),
               ],
             ),
           ),
