@@ -648,11 +648,35 @@ String miles(int valor) {
 /// 2000 -> «RD$2,000».
 String rd(int valor) => 'RD\$${miles(valor)}';
 
-/// «Alex Duran Alberto» -> «Alex D.» (primer nombre + inicial de la segunda palabra: la misma regla de [inicialesDe]).
+/// Tratamientos y parentescos que no son el nombre: «Doña Tita» no se acorta a «Doña T.».
+const Set<String> _tratamientos = <String>{
+  'don', 'dona', 'sr', 'sra', 'srta', 'senor', 'senora', 'dr', 'dra', 'lic', 'ing', 'prof', 'tio', 'tia',
+  'abuela', 'abuelo', 'mama', 'papa', 'primo', 'prima', 'compadre', 'comadre', //
+};
+
+/// ¿[palabra] es un tratamiento? Sin punto, sin tildes (la ñ cuenta como n) y sin importar mayúsculas.
+bool esTratamiento(String palabra) {
+  const String con = 'áéíóúüñÁÉÍÓÚÜÑ';
+  const String sin = 'aeiouunAEIOUUN';
+  final StringBuffer b = StringBuffer();
+  for (final int r in palabra.runes) {
+    final String c = String.fromCharCode(r);
+    final int i = con.indexOf(c);
+    b.write(i >= 0 ? sin[i] : c);
+  }
+  return _tratamientos.contains(b.toString().toLowerCase().replaceAll('.', ''));
+}
+
+/// «Alex Duran Alberto» -> «Alex D.» (primer nombre + inicial de la segunda palabra: la misma regla de
+/// [inicialesDe]). Con tratamiento: «Doña Tita Pérez» -> «Doña Tita P.»; «Doña Tita» se queda igual.
 String nombreCortoDe(String nombre) {
   final List<String> p = nombre.trim().split(RegExp(r'\s+')).where((String x) => x.isNotEmpty).toList();
   if (p.isEmpty) return '';
   if (p.length == 1) return p.first;
+  if (esTratamiento(p.first)) {
+    if (p.length == 2) return '${p[0]} ${p[1]}';
+    return '${p[0]} ${p[1]} ${p[2].substring(0, 1).toUpperCase()}.';
+  }
   return '${p[0]} ${p[1].substring(0, 1).toUpperCase()}.';
 }
 
@@ -743,6 +767,10 @@ String inicialesDe(String nombre) {
       nombre.trim().split(RegExp(r'\s+')).where((String p) => p.isNotEmpty).toList();
   if (partes.isEmpty) return '?';
   if (partes.length == 1) return partes.first.substring(0, 1).toUpperCase();
+  // Con tratamiento y más de dos palabras, las iniciales son las dos que siguen al tratamiento.
+  if (esTratamiento(partes.first) && partes.length >= 3) {
+    return (partes[1].substring(0, 1) + partes[2].substring(0, 1)).toUpperCase();
+  }
   return (partes[0].substring(0, 1) + partes[1].substring(0, 1)).toUpperCase();
 }
 

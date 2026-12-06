@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart' show nombreCortoDe, inicialesDe;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/avisos_real.dart';
 import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal, textoConfirmadoPor, textoNoLlego;
@@ -13,6 +14,7 @@ import 'servidor_falso.dart';
 /// 0.22.3: mi cobro se entiende solo y cada aviso lleva a su pantalla.
 void main() {
   detalleTests();
+  arreglos0224();
   AvisoReal aviso(String tipo, {String? san = 's-1', String? fecha, String? pago}) => AvisoReal(
         id: 'a', tipo: tipo, texto: 'x', sanId: san, leida: false, creada: DateTime(2030), fechaId: fecha, pagoId: pago);
 
@@ -176,5 +178,31 @@ void detalleTests() {
     expect(find.text('Total que te toca'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 9));
+  });
+}
+
+/// 0.22.4
+void arreglos0224() {
+  test('nombre corto con tratamiento', () {
+    expect(nombreCortoDe('Doña Tita'), 'Doña Tita');
+    expect(nombreCortoDe('Doña Tita Pérez'), 'Doña Tita P.');
+    expect(nombreCortoDe('Tía Prueba'), 'Tía Prueba');
+    expect(nombreCortoDe('tio. Beto Ruiz'), 'tio. Beto R.');
+    expect(nombreCortoDe('Dra Ana Lugo'), 'Dra Ana L.');
+    expect(nombreCortoDe('Alex Duran Alberto'), 'Alex D.');
+    expect(nombreCortoDe('Ana'), 'Ana');
+  });
+  test('iniciales con tratamiento', () {
+    expect(inicialesDe('Doña Tita Pérez'), 'TP');
+    expect(inicialesDe('Doña Tita'), 'DT');
+    expect(inicialesDe('Alex Duran Alberto'), 'AD');
+  });
+  test('detalle_de_cobro manda p_cobra y no p_miembro', () async {
+    final ServidorFalso f = servidorConSesion();
+    prepararReal(f);
+    f.respuestasRpc['detalle_de_cobro'] = <Object?>[];
+    await detalleDeCobroReal('f-2', miembroId: 'm-9');
+    final Map<String, Object?> d = f.datosRpc.last.$2;
+    expect(d, <String, Object?>{'p_fecha': 'f-2', 'p_cobra': 'm-9'});
   });
 }

@@ -124,7 +124,7 @@ Future<List<FilaDetalleCobro>?> detalleDeCobroReal(String fechaId, {String? miem
   try {
     r = await vigilarSesion(() => servidor.rpc('detalle_de_cobro', <String, Object?>{
           'p_fecha': fechaId,
-          if (miembroId != null) 'p_miembro': miembroId,
+          if (miembroId != null) 'p_cobra': miembroId,
         }));
   } on ErrorDeServidor catch (e) {
     if (e.funcionNoExiste) return null;
