@@ -34,6 +34,21 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   final List<CuotaReal> pagar = l.misPorPagar(_anda);
   final List<PagoReal> confirmar = l.porConfirmar();
   final List<Widget> filas = <Widget>[];
+  // «La cubro yo»: quien organiza cubrió mi cuota; ahora le pago a esa persona.
+  for (final CubiertaReal u in l.misCubiertasAbiertas()) {
+    final PagoReal? ya = l.devolucionDe(u);
+    if (ya != null && ya.estado == 'confirmado') continue;
+    final String quien = l.nombreDe(u.cubre);
+    final DateTime? dia = l.diaDeFecha(u.fechaId);
+    filas.add(Fila(
+      inicio: const CuadritoIcono(IconoMiSan.cuota),
+      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaCorta(dia).substring(4)}. Págale a $quien.',
+      subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${rd(u.monto)}' : textoEstadoPago(ya.estado),
+      pie: resumen || (ya != null && ya.estado == 'enviado') ? null : _BotonDevolver(cubierta: u),
+      flecha: resumen,
+      alTocar: resumen ? () => Navigator.of(context).pushNamed('/pagos') : null,
+    ));
+  }
   if (resumen) {
     if (pagar.isNotEmpty) {
       filas.add(Fila(
@@ -550,7 +565,15 @@ class CuotasDeFechaReal extends StatelessWidget {
                 c.alDia ? 'Al día' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'),
                 style: t.textTheme.labelMedium,
               ),
-              pie: c.miembroId == yo && !c.alDia && sanesReales.estadoDe[san.id] == 'activo'
+              pie: organiza &&
+                      c.miembroId != yo &&
+                      !c.alDia &&
+                      c.enviado == 0 &&
+                      c.confirmado == 0 &&
+                      !c.fecha.isAfter(hoy) &&
+                      sanesReales.estadoDe[san.id] == 'activo'
+                  ? _BotonCubrir(cuota: c)
+                  : c.miembroId == yo && !c.alDia && sanesReales.estadoDe[san.id] == 'activo'
                   ? Align(
                       alignment: Alignment.centerLeft,
                       child: FilledButton.tonal(
@@ -583,4 +606,106 @@ void cargarSiFalta(State<StatefulWidget> estado) {
   WidgetsBinding.instance.addPostFrameCallback((Duration _) {
     if (estado.mounted && !sanesReales.cargado && !sanesReales.cargando) sanesReales.cargar();
   });
+}
+
+/// «Ya le pagué» a quien cubrió mi cuota (`devolver_cubierta`), con comprobante si lo hay.
+class _BotonDevolver extends StatefulWidget {
+  const _BotonDevolver({required this.cubierta});
+
+  final CubiertaReal cubierta;
+
+  @override
+  State<_BotonDevolver> createState() => _EstadoBotonDevolver();
+}
+
+class _EstadoBotonDevolver extends State<_BotonDevolver> {
+  bool _ocupado = false;
+  Uint8List? _comprobante;
+
+  Future<void> _adjuntar() async {
+    final ArchivoElegido? a = await elegirComprobanteReal();
+    if (a == null || !mounted) return;
+    setState(() => _comprobante = a.bytes);
+  }
+
+  Future<void> _devolver() async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    try {
+      await devolverCubiertaReal(widget.cubierta.id, _comprobante);
+      if (mounted) avisar(context, 'Le avisamos a ${sanesReales.libro.nombreDe(widget.cubierta.cubre)}');
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          OutlinedButton.icon(
+            onPressed: _ocupado ? null : _adjuntar,
+            icon: Icon(_comprobante != null ? Icons.check_rounded : Icons.photo_outlined),
+            label: Text(_comprobante != null ? 'Comprobante listo' : 'Adjuntar comprobante'),
+          ),
+          FilledButton.tonal(
+            onPressed: _ocupado ? null : _devolver,
+            child: const Text('Ya le pagué'),
+          ),
+        ],
+      );
+}
+
+/// «La cubro yo» (solo quien organiza): pregunta y llama `cubrir_cuota` una vez.
+class _BotonCubrir extends StatefulWidget {
+  const _BotonCubrir({required this.cuota});
+
+  final CuotaReal cuota;
+
+  @override
+  State<_BotonCubrir> createState() => _EstadoBotonCubrir();
+}
+
+class _EstadoBotonCubrir extends State<_BotonCubrir> {
+  bool _ocupado = false;
+
+  Future<void> _cubrir() async {
+    if (_ocupado) return;
+    final CuotaReal c = widget.cuota;
+    _ocupado = true;
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        title: Text('¿Cubres la cuota de ${c.nombre}?'),
+        content: Text('Le pagas tú a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('La cubro yo')),
+        ],
+      ),
+    );
+    if (si != true || !mounted) {
+      _ocupado = false;
+      return;
+    }
+    setState(() {});
+    try {
+      await cubrirCuotaReal(c.fechaId, c.miembroId);
+      if (mounted) avisar(context, 'Cubriste la cuota de ${c.nombre} del ${fechaCorta(c.fecha).substring(4)}.');
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    } finally {
+      _ocupado = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(onPressed: _ocupado ? null : _cubrir, child: const Text('La cubro yo')),
+      );
 }
