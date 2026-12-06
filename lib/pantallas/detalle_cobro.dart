@@ -545,7 +545,7 @@ List<String> textosDeComision({
   if (propio) {
     return switch (estado) {
       EstadoComision.noLlega => <String>['Comisión de $organiza: $monto', 'Se la envías cuando llegue tu cobro, desde el ${_d(fecha)}.'],
-      EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'Te falta enviarle $monto a $organiza.'],
+      EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'Te falta enviarle $monto a $organiza${organiza.endsWith('.') ? '' : '.'}'],
       EstadoComision.enviada => <String>[env == null ? 'Comisión enviada' : 'Comisión enviada el $env', 'Falta que $organiza confirme que le llegó.'],
       EstadoComision.confirmada => <String>[
           'Comisión entregada',

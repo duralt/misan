@@ -70,7 +70,9 @@ void main() {
       for (int i = 0; i < lineas.length; i++) {
         final String l = lineas[i].trimLeft();
         if (l.startsWith('//')) continue;
-        for (final RegExpMatch m in literal.allMatches(lineas[i])) {
+        // Lo que va dentro de ${...} es código, no texto.
+        final String limpia = lineas[i].replaceAll(RegExp(r'\$\{[^}]*\}'), '');
+        for (final RegExpMatch m in literal.allMatches(limpia)) {
           final String s = m.group(0)!;
           // Lo interno (tipo, columnas, llaves de mapas) no se ve.
           final String sinInterpolar = s.replaceAll(RegExp(r'\$\{[^}]*\}'), '').replaceAll(RegExp(r'\$\w+'), '');
@@ -97,6 +99,10 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[cuotaCon(fecha, 'f-2', 2, 'm-2', 'Ana Pérez', 150)];
+    f.tablas['fechas'] = <Map<String, Object?>>[
+      filaFecha('f-2', 's-1', 2, fecha),
+      filaFecha('f-1', 's-1', 1, '2019-01-15'),
+    ];
     f.tablas['pagos'] = pagos;
     f.respuestasRpc['lo_que_te_llega'] = <Object?>[
       <String, Object?>{
@@ -145,6 +151,10 @@ void main() {
   testWidgets('sin comisión no sale el bloque', (tester) async {
     final ServidorFalso f = await abrirHoja(tester, fecha: '2020-02-15');
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[cuotaCon('2020-02-15', 'f-2', 2, 'm-2', 'Ana Pérez', 0)];
+    f.tablas['fechas'] = <Map<String, Object?>>[
+      filaFecha('f-2', 's-1', 2, '2020-02-15'),
+      filaFecha('f-1', 's-1', 1, '2019-01-15'),
+    ];
     f.respuestasRpc['lo_que_te_llega'] = <Object?>[
       <String, Object?>{
         'bruto': 3000, 'cuota_propia': 1000, 'ganancia': 0, 'neto': 2000, 'n': 2, 'fecha': '2020-02-15',

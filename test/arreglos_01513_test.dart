@@ -266,7 +266,7 @@ void main() {
         gananciaPct: 5,
       );
       expect(conGanancia.lineaNeto(1),
-          'Ese día no pagas tu cuota y se descuenta la ganancia: te llegan RD\$17,000.');
+          'Ese día no pagas tu cuota y se descuenta la comisión: te llegan RD\$17,000.');
     });
   });
 }

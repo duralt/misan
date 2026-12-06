@@ -121,18 +121,18 @@ void main() {
     test('las líneas de la invitación, con y sin ganancia', () {
       final SanNuevo con = nuevo();
       expect(con.lineaCuentaGanancia,
-          'De cada entrega de RD\$20,000 se descuentan RD\$1,000. En todo el san ganas RD\$9,000.');
+          'De cada entrega de RD\$20,000 se descuentan RD\$1,000. En todo el san, tu comisión es RD\$9,000.');
       expect(con.lineaGananciaDe(1),
-          'Quien organiza gana 5 % de cada entrega: RD\$1,000 de la tuya.');
+          'Quien organiza cobra una comisión de 5 % de cada entrega: RD\$1,000 de la tuya.');
       expect(con.lineaNeto(1),
-          'Ese día no pagas tu cuota y se descuenta la ganancia: te llegan RD\$17,000.');
+          'Ese día no pagas tu cuota y se descuenta la comisión: te llegan RD\$17,000.');
       final SanNuevo sin = nuevo(pct: 0);
       expect(sin.lineaGananciaDe(1), isNull);
       expect(sin.lineaNeto(1), 'Ese día no pagas tu cuota: te llegan RD\$18,000.');
     });
 
     test('la cabecera dice «ganancia 5 %» y la demostración solo tiene ganancia en el almacén', () {
-      expect(turnos().resumen, contains('ganancia 5 %'));
+      expect(turnos().resumen, contains('comisión 5 %'));
       expect(turnos(pct: 0).resumen, contains('sin comisión'));
       expect(sanAlmacen.gananciaPct, 5);
       for (final San s in <San>[oficina, familiar, contabilidad, barrio]) {
@@ -241,14 +241,14 @@ void main() {
       expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
       expect(find.text(rd(2800)), findsOneWidget);
-      expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsOneWidget);
+      expect(find.text('Quien cobra le pasa la comisión a quien organiza.'), findsOneWidget);
       final DesgloseCobro sin = desgloseDeCobro(turnos(pct: 0), Gente.ana, 0)!;
       await tester.pumpWidget(MaterialApp(
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: DesgloseCobroTarjeta(sin)),
       ));
       expect(find.textContaining('son la comisión de quien organiza'), findsNothing);
-      expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsNothing);
+      expect(find.text('Quien cobra le pasa la comisión a quien organiza.'), findsNothing);
     });
 
     testWidgets('el reglamento dice el porcentaje y cómo llega; sin ganancia, lo de siempre',
@@ -270,7 +270,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Comisión de quien organiza: 5 % de cada entrega.'),
             pct == 0 ? findsNothing : findsOneWidget);
-        expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'),
+        expect(find.text('Quien cobra le pasa la comisión a quien organiza.'),
             pct == 0 ? findsNothing : findsOneWidget);
         expect(find.text('Sin comisión: nadie cobra comisión.'),
             pct == 0 ? findsOneWidget : findsNothing);
