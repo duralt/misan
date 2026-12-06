@@ -14,6 +14,9 @@ import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
+import 'admin_real.dart';
+import 'texto_legal_real.dart';
+import '../../real/admin_real.dart';
 import 'celular_real.dart';
 import 'cuenta_borrar_real.dart';
 import 'cuadre_real.dart';
@@ -40,6 +43,11 @@ import 'vigila_sesion.dart';
   // El enlace de invitación se ve con o sin sesión.
   if (ruta.startsWith('/u/') && ruta.length > 3) {
     final Widget w = PantallaInvitacionReal(clave: ruta.substring(3));
+    return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
+  }
+  // Términos y privacidad se leen con o sin sesión.
+  if (ruta == '/terminos' || ruta == '/privacidad') {
+    final Widget w = PantallaTextoLegalReal(privacidad: ruta == '/privacidad');
     return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
   }
   if (!haySesion) {
@@ -88,6 +96,12 @@ import 'vigila_sesion.dart';
         pantalla: con(PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
         nombre: '/reportar'
       );
+    case '/admin/reportes':
+      // Solo quien administra; los demás vuelven a Inicio.
+      if (adminReal.esAdmin == true) {
+        return (pantalla: con(const PantallaReportesAdminReal()), nombre: '/admin/reportes');
+      }
+      return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
     case '/avisos':
       return (pantalla: con(const PantallaAvisosReal()), nombre: '/avisos');
     case '/unirme':

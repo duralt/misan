@@ -30,6 +30,9 @@ void main() {
     await tester.enterText(campo('Nombre'), 'Ana');
     await tester.enterText(campo('Apellido'), 'Pérez');
     await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     f.demora = const Duration(milliseconds: 50);
     // Doble toque: una sola llamada.
     await tester.tap(find.text('Continuar'));

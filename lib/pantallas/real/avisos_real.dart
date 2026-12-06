@@ -80,7 +80,9 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
               ),
             )
           : null,
-      alTocar: san == null ? null : () => Navigator.of(context).pushNamed('/san/$san'),
+      alTocar: a.tipo == 'reporte'
+          ? () => Navigator.of(context).pushNamed('/admin/reportes')
+          : (san == null ? null : () => Navigator.of(context).pushNamed('/san/$san')),
     );
   }
 

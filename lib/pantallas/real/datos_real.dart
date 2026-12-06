@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../real/persona_real.dart';
+import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/registro.dart';
@@ -39,14 +41,23 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
   bool _guardando = false;
   String? _error;
 
+  /// Al crear la cuenta: «Acepto los términos de uso y el aviso de privacidad».
+  bool _acepto = false;
+  late final TapGestureRecognizer _verTerminos = TapGestureRecognizer()
+    ..onTap = () => Navigator.of(context).pushNamed('/terminos');
+  late final TapGestureRecognizer _verPrivacidad = TapGestureRecognizer()
+    ..onTap = () => Navigator.of(context).pushNamed('/privacidad');
+
   @override
   void dispose() {
+    _verTerminos.dispose();
+    _verPrivacidad.dispose();
     _nombre.dispose();
     _apellido.dispose();
     super.dispose();
   }
 
-  bool get _valido => nombreValido(_nombre.text) && nombreValido(_apellido.text);
+  bool get _valido => nombreValido(_nombre.text) && nombreValido(_apellido.text) && (_cambiando || _acepto);
 
   Future<void> _guardar() async {
     // Doble toque: una sola llamada.
@@ -58,6 +69,8 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
     });
     try {
       await guardarNombre(_nombre.text, _apellido.text);
+      // Cuenta nueva: después de guardar el nombre se registra la aceptación (si el servidor ya la maneja).
+      if (!_cambiando) await aceptarTerminosReal(versionDeTerminos);
       if (_cambiando) {
         if (mounted) nav.pop(true);
         return;
@@ -109,6 +122,40 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
             setState(() => _error = null);
           },
         ),
+        if (!_cambiando) ...<Widget>[
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Checkbox(value: _acepto, onChanged: (bool? v) => setState(() => _acepto = v ?? false)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text.rich(TextSpan(
+                    text: 'Acepto los ',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: 'términos de uso',
+                        recognizer: _verTerminos,
+                        style: TextStyle(decoration: TextDecoration.underline, color: Theme.of(context).colorScheme.primary),
+                      ),
+                      const TextSpan(text: ' y el '),
+                      TextSpan(
+                        text: 'aviso de privacidad',
+                        recognizer: _verPrivacidad,
+                        style: TextStyle(decoration: TextDecoration.underline, color: Theme.of(context).colorScheme.primary),
+                      ),
+                    ],
+                  )),
+                ),
+              ),
+            ],
+          ),
+          if (!_acepto)
+            Text('Marca la casilla para seguir.',
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ],
         if (_nombre.text.trim().length > 60 || _apellido.text.trim().length > 60)
           const ErrorConIcono('Escribe máximo 60 letras en el nombre y en el apellido.'),
         if (_error != null) ErrorConIcono(_error!),

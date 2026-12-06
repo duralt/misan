@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
+import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
+import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
 import '../../paises.dart' show celularBonito;
@@ -68,6 +70,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     sanesReales.addListener(_repintar);
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
+    adminReal.addListener(_repintar);
     _cargar();
   }
 
@@ -76,11 +79,27 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     sanesReales.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
+    adminReal.removeListener(_repintar);
     super.dispose();
   }
 
   void _repintar() {
     if (mounted) setState(() {});
+  }
+
+  bool _terminosPedidos = false;
+
+  /// Cuenta sin aceptar (o con otra versión): una hoja que no se puede descartar. Una sola vez.
+  Future<void> _pedirTerminos(PersonaReal p) async {
+    if (_terminosPedidos || !p.debeAceptar(versionDeTerminos) || !mounted) return;
+    _terminosPedidos = true;
+    await showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      isScrollControlled: true,
+      builder: (BuildContext hoja) => const _HojaTerminos(),
+    );
   }
 
   Future<void> _cargar() async {
@@ -116,6 +135,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       // Los avisos se leen aparte: no frenan Inicio ni enseñan error aquí.
       avisosReales.cargar();
       celularPropio.cargar();
+      adminReal.preguntar();
+      _pedirTerminos(leida);
       // Venía de una invitación sin sesión: vuelve a ella (ya con nombre y sesión).
       final String? pendiente = invitacionPendiente;
       if (pendiente != null) {
@@ -548,7 +569,31 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     ),
                   ),
                 ]),
+                if (adminReal.esAdmin == true)
+                  Grupo(titulo: 'Administración', sangria: 72, hijos: <Widget>[
+                    Fila(
+                      inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+                      titulo: 'Reportes de problemas',
+                      subtitulo: adminReal.sinRevisar == null
+                          ? null
+                          : (adminReal.sinRevisar == 0 ? 'Ninguno sin revisar' : '${adminReal.sinRevisar} sin revisar'),
+                      flecha: true,
+                      alTocar: () => Navigator.of(context).pushNamed('/admin/reportes'),
+                    ),
+                  ]),
                 Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.documento),
+                    titulo: 'Términos de uso',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/terminos'),
+                  ),
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.verificado),
+                    titulo: 'Aviso de privacidad',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/privacidad'),
+                  ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.libreta),
                     titulo: 'Reportar un problema',
@@ -703,6 +748,82 @@ class _EstadoTarjetaInvitacionPendiente extends State<TarjetaInvitacionPendiente
             child: const Text('Descartar'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// «Antes de seguir»: pide aceptar los términos y el aviso de privacidad. No se puede descartar.
+class _HojaTerminos extends StatefulWidget {
+  const _HojaTerminos();
+
+  @override
+  State<_HojaTerminos> createState() => _EstadoHojaTerminos();
+}
+
+class _EstadoHojaTerminos extends State<_HojaTerminos> {
+  bool _enviando = false;
+  String? _error;
+
+  Future<void> _aceptar() async {
+    if (_enviando) return;
+    setState(() {
+      _enviando = true;
+      _error = null;
+    });
+    final NavigatorState nav = Navigator.of(context);
+    try {
+      await aceptarTerminosReal(versionDeTerminos);
+      if (mounted) nav.pop();
+    } on ErrorDeServidor catch (e) {
+      if (mounted) {
+        setState(() {
+          _enviando = false;
+          _error = e.sesionVencida ? null : e.mensaje;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return PopScope(
+      canPop: false,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(header: true, child: Text('Antes de seguir', style: t.textTheme.titleLarge)),
+              const SizedBox(height: 8),
+              Text('MiSan anota tu san; no guarda ni mueve dinero. Lee los términos de uso y el aviso de privacidad.',
+                  style: t.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: <Widget>[
+                  TextButton(
+                      onPressed: () => Navigator.of(context).pushNamed('/terminos'), child: const Text('Términos de uso')),
+                  TextButton(
+                      onPressed: () => Navigator.of(context).pushNamed('/privacidad'),
+                      child: const Text('Aviso de privacidad')),
+                ],
+              ),
+              if (_error != null) ErrorConIcono(_error!),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _enviando ? null : _aceptar,
+                child: _enviando
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Acepto y sigo'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

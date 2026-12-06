@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/pantallas/real/datos_real.dart';
+import 'package:misan/real/admin_real.dart';
 import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/celular_propio.dart';
 import 'package:misan/real/sanes_reales.dart';
@@ -19,10 +20,12 @@ void prepararReal(ServidorFalso falso) {
   sanesReales.limpiar();
   avisosReales.limpiar();
   celularPropio.limpiar();
+  adminReal.limpiar();
   addTearDown(() {
     sanesReales.limpiar();
     avisosReales.limpiar();
     celularPropio.limpiar();
+    adminReal.limpiar();
     modoRealForzado = null;
     borradorDatos.borrar();
   });

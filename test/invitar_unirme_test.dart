@@ -250,6 +250,9 @@ void main() {
     expect(find.text('Tus datos'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa');
     await tester.enterText(find.widgetWithText(TextField, 'Apellido'), 'Mora');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.pump();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();

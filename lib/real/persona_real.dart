@@ -9,6 +9,9 @@ class PersonaReal {
     required this.apellido,
     required this.fotoPath,
     required this.encontrable,
+    this.terminosVersion,
+    this.terminosAceptadosEn,
+    this.conTerminos = false,
   });
 
   final String id;
@@ -16,6 +19,16 @@ class PersonaReal {
   final String apellido;
   final String? fotoPath;
   final bool encontrable;
+
+  /// La versión de los términos que aceptó y cuándo (nulos si nunca aceptó).
+  final String? terminosVersion;
+  final DateTime? terminosAceptadosEn;
+
+  /// El servidor trae las columnas de términos (si no, no se pide aceptar nada).
+  final bool conTerminos;
+
+  /// Hay que pedirle que acepte los términos [version]: el servidor los maneja y no aceptó esa versión.
+  bool debeAceptar(String version) => conTerminos && terminosVersion != version;
 
   /// Una persona nueva llega con el nombre vacío: hay que pedírselo.
   bool get sinNombre => nombre.trim().isEmpty;
@@ -56,7 +69,21 @@ Future<PersonaReal> miPersona() async {
     apellido: (f['apellido'] as String?) ?? '',
     fotoPath: f['foto_path'] as String?,
     encontrable: (f['encontrable'] as bool?) ?? true,
+    conTerminos: f.containsKey('terminos_version'),
+    terminosVersion: f['terminos_version'] as String?,
+    terminosAceptadosEn: DateTime.tryParse('${f['terminos_aceptados_en']}'),
   );
+}
+
+/// `aceptar_terminos(p_version)`. Si el servidor aún no tiene la función, sigue sin error y devuelve falso.
+Future<bool> aceptarTerminosReal(String version) async {
+  try {
+    await vigilarSesion(() => servidor.rpc('aceptar_terminos', <String, Object?>{'p_version': version}));
+    return true;
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) return false;
+    rethrow;
+  }
 }
 
 /// Guarda nombre y apellido con una sola llamada; si alguno no vale, no llama.

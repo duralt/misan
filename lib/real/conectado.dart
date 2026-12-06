@@ -28,6 +28,11 @@ const Set<String> rutasConectadas = <String>{
   '/salida',
   '/avisos',
   '/perfil/celular',
+  '/terminos',
+  '/privacidad',
+  '/reportar',
+  '/perfil/borrar',
+  '/admin/reportes',
 };
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
