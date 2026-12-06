@@ -23,6 +23,7 @@ const Set<String> rutasConectadas = <String>{
   '/validar',
   '/cuenta',
   '/cuadre',
+  '/salida',
 };
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).

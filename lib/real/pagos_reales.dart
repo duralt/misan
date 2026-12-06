@@ -13,6 +13,7 @@ const String columnasCuotas = 'san_id,fecha_id,n,fecha,miembro_id,nombre,debe,en
     'bruto,cuota_propia,ganancia,neto,cubierto,debe_a_quien_cubrio';
 const String columnasCubiertas =
     'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
+const String columnasSalidas = 'id,san_id,miembro_id,pedida_por,toma_miembro_id,estado';
 const String columnasPagos =
     'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id';
 
@@ -134,6 +135,42 @@ class PagoReal {
   final String? salidaId;
 }
 
+/// Un pedido de salida a mitad del san (tabla `salidas`).
+class SalidaReal {
+  const SalidaReal({
+    required this.id,
+    required this.sanId,
+    required this.miembro,
+    required this.pedidaPor,
+    required this.toma,
+    required this.estado,
+  });
+
+  factory SalidaReal.deFila(Map<String, Object?> f) => SalidaReal(
+        id: '${f['id']}',
+        sanId: '${f['san_id']}',
+        miembro: '${f['miembro_id']}',
+        pedidaPor: f['pedida_por'] as String?,
+        toma: f['toma_miembro_id'] as String?,
+        estado: '${f['estado'] ?? 'buscando'}',
+      );
+
+  final String id;
+  final String sanId;
+
+  /// Quien sale.
+  final String miembro;
+  final String? pedidaPor;
+
+  /// Quien toma el número (nulo mientras se busca).
+  final String? toma;
+
+  /// buscando, esperando_persona, por_devolver, aplicada, cancelada o rechazada.
+  final String estado;
+
+  bool get abierta => estado == 'buscando' || estado == 'esperando_persona' || estado == 'por_devolver';
+}
+
 /// Una cuota que cubrió quien organiza («La cubro yo»): quien debía le paga a quien cubrió.
 class CubiertaReal {
   const CubiertaReal({
@@ -192,6 +229,7 @@ class LibroReal {
     required this.cobros,
     required this.fechas,
     this.cubiertas = const <CubiertaReal>[],
+    this.salidas = const <SalidaReal>[],
   });
 
   static final LibroReal vacio = LibroReal(
@@ -208,6 +246,41 @@ class LibroReal {
   final List<Map<String, Object?>> cobros;
   final List<Map<String, Object?>> fechas;
   final List<CubiertaReal> cubiertas;
+  final List<SalidaReal> salidas;
+
+  SalidaReal? salida(String id) {
+    for (final SalidaReal x in salidas) {
+      if (x.id == id) return x;
+    }
+    return null;
+  }
+
+  /// La salida abierta de [miembro], o nula.
+  SalidaReal? salidaAbiertaDe(String miembro) {
+    for (final SalidaReal x in salidas) {
+      if (x.miembro == miembro && x.abierta) return x;
+    }
+    return null;
+  }
+
+  /// Las salidas abiertas que me tocan: las de mis sanes si organizo, la mía o la que me proponen tomar.
+  List<SalidaReal> misSalidasAbiertas() {
+    final Set<String> mias = misFilas;
+    return <SalidaReal>[
+      for (final SalidaReal x in salidas)
+        if (x.abierta &&
+            (mias.contains(x.miembro) ||
+                (x.toma != null && mias.contains(x.toma)) ||
+                (filaOrganiza(x.sanId) != null && mias.contains(filaOrganiza(x.sanId)))))
+          x,
+    ];
+  }
+
+  /// Los pagos de devolución de [salidaId].
+  List<PagoReal> pagosDeSalida(String salidaId) => <PagoReal>[
+        for (final PagoReal p in pagos)
+          if (p.salidaId == salidaId) p,
+      ];
 
   /// Las cuotas mías que cubrió quien organiza y todavía no le devuelvo.
   List<CubiertaReal> misCubiertasAbiertas() {
@@ -323,16 +396,19 @@ class LibroReal {
 }
 
 /// Lee cuotas y pagos (se llama dentro de la carga de los sanes).
-Future<({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas})> leerLibroReal() async {
+Future<({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas, List<SalidaReal> salidas})>
+    leerLibroReal() async {
   final List<Map<String, Object?>> c =
       await vigilarSesion(() => servidor.leer('estado_cuotas', columnas: columnasCuotas));
   final List<Map<String, Object?>> p = await vigilarSesion(() => servidor.leer('pagos', columnas: columnasPagos));
   final List<Map<String, Object?>> u =
       await vigilarSesion(() => servidor.leer('cubiertas', columnas: columnasCubiertas));
+  final List<Map<String, Object?>> x = await vigilarSesion(() => servidor.leer('salidas', columnas: columnasSalidas));
   return (
     cuotas: <CuotaReal>[for (final Map<String, Object?> f in c) CuotaReal.deFila(f)],
     pagos: <PagoReal>[for (final Map<String, Object?> f in p) PagoReal.deFila(f)],
     cubiertas: <CubiertaReal>[for (final Map<String, Object?> f in u) CubiertaReal.deFila(f)],
+    salidas: <SalidaReal>[for (final Map<String, Object?> f in x) SalidaReal.deFila(f)],
   );
 }
 
@@ -453,4 +529,48 @@ Future<List<FilaCuadreReal>> cuadreReal(String sanId, {required bool completo}) 
       for (final Object? x in r)
         if (x is Map) FilaCuadreReal.deFila(Map<String, Object?>.from(x)),
   ];
+}
+
+// ---------- Salir a mitad ----------
+
+/// Pedir salir (sin [miembro]) o sacar a [miembro] (quien organiza): `pedir_salida`. Devuelve el id.
+Future<String?> pedirSalidaReal(String sanId, {String? miembro}) async {
+  final Object? r = await _llamar('pedir_salida', <String, Object?>{
+    'p_san': sanId,
+    if (miembro != null) 'p_miembro': miembro,
+  });
+  return r is String ? r : null;
+}
+
+/// «Lo tomo yo» (sin nombre ni celular) o una persona nueva: `tomar_numero`.
+Future<void> tomarNumeroReal(String salidaId, {String? nombre, String? telefono}) async {
+  await _llamar('tomar_numero', <String, Object?>{
+    'p_salida': salidaId,
+    if (nombre != null) 'p_nombre': nombre,
+    if (telefono != null) 'p_telefono': telefono,
+  });
+}
+
+/// Quien proponen para tomar el número dice sí o no: `responder_salida`.
+Future<void> responderSalidaReal(String salidaId, bool acepta) async {
+  await _llamar('responder_salida', <String, Object?>{'p_salida': salidaId, 'p_acepta': acepta});
+}
+
+/// Cuánto se devuelve a quien sale, lo devuelto y lo que falta (`cuenta_de_salida`).
+Future<({int monto, int devuelto, int falta})?> cuentaDeSalidaReal(String salidaId) async {
+  final Object? r = await vigilarSesion(() => servidor.rpc('cuenta_de_salida', <String, Object?>{'p_salida': salidaId}));
+  final Object? f = r is List ? (r.isEmpty ? null : r.first) : r;
+  if (f is! Map) return null;
+  return (monto: _entero(f['monto']), devuelto: _entero(f['devuelto']), falta: _entero(f['falta']));
+}
+
+/// Quien toma el número le devuelve a quien sale (`pagar_devolucion`), con comprobante si lo hay.
+Future<void> pagarDevolucionReal(String salidaId, int monto, Uint8List? comprobante) async {
+  final String? ruta = await subirComprobante(comprobante);
+  await _llamar('pagar_devolucion', <String, Object?>{'p_salida': salidaId, 'p_monto': monto, 'p_captura_path': ruta});
+}
+
+/// Cancelar la salida (`cancelar_salida`).
+Future<void> cancelarSalidaReal(String salidaId) async {
+  await _llamar('cancelar_salida', <String, Object?>{'p_salida': salidaId});
 }

@@ -13,6 +13,7 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
+import 'salida_real.dart' show filasDeSalidasReal;
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -33,7 +34,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   final DateTime h = hoy;
   final List<CuotaReal> pagar = l.misPorPagar(_anda);
   final List<PagoReal> confirmar = l.porConfirmar();
-  final List<Widget> filas = <Widget>[];
+  final List<Widget> filas = <Widget>[...filasDeSalidasReal(context)];
   // «La cubro yo»: quien organiza cubrió mi cuota; ahora le pago a esa persona.
   for (final CubiertaReal u in l.misCubiertasAbiertas()) {
     final PagoReal? ya = l.devolucionDe(u);

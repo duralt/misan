@@ -1,0 +1,436 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../../archivos/archivos.dart' show ArchivoElegido;
+import '../../datos.dart';
+import '../../real/pagos_reales.dart';
+import '../../real/sanes_reales.dart';
+import '../../real/sesion_real.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/boton_volver.dart';
+import '../../widgets/campo_celular.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+import 'pagos_real.dart' show cargarSiFalta;
+
+/// Una llamada al servidor desde un botón: avisa el mensaje del servidor si dice que no.
+Future<bool> _probar(BuildContext context, Future<void> Function() accion, {String? listo}) async {
+  try {
+    await accion();
+    if (context.mounted && listo != null) avisar(context, listo);
+    return true;
+  } on ErrorDeServidor catch (e) {
+    if (context.mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    return false;
+  }
+}
+
+bool _ocupadoPedir = false;
+
+/// «Pedir salir del san» (quien participa, desde el menú del san): `pedir_salida`.
+Future<void> pedirSalirReal(BuildContext context, San san) async {
+  final bool? si = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext d) => AlertDialog(
+      title: const Text('Pedir salir del san'),
+      content: const Text('Quien organiza decide. Te decimos cómo quedan las cuentas.'),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Pedir salir')),
+      ],
+    ),
+  );
+  if (si != true || !context.mounted || _ocupadoPedir) return;
+  _ocupadoPedir = true;
+  try {
+    await _probar(context, () => pedirSalidaReal(san.id), listo: 'Pediste salir. Falta quien organiza.');
+  } finally {
+    _ocupadoPedir = false;
+  }
+}
+
+/// «Sacar del san» (quien organiza, en Miembros): abre la salida abierta o la pide (`pedir_salida` con el miembro).
+Future<void> sacarDelSanReal(BuildContext context, San san, Miembro m) async {
+  final String? fila = sanesReales.filaDe[san.id]?[m.id];
+  if (fila == null || _ocupadoPedir) return;
+  final SalidaReal? abierta = sanesReales.libro.salidaAbiertaDe(fila);
+  if (abierta != null) {
+    Navigator.of(context).pushNamed('/salida', arguments: abierta.id);
+    return;
+  }
+  final bool? si = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext d) => AlertDialog(
+      title: const Text('Sacar del san'),
+      content: Text('Después buscas quién toma el número de ${m.corto}.'),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sacar del san')),
+      ],
+    ),
+  );
+  if (si != true || !context.mounted) return;
+  _ocupadoPedir = true;
+  try {
+    String? id;
+    final bool ok = await _probar(context, () async => id = await pedirSalidaReal(san.id, miembro: fila));
+    if (ok && id != null && context.mounted) Navigator.of(context).pushNamed('/salida', arguments: id);
+  } finally {
+    _ocupadoPedir = false;
+  }
+}
+
+/// Las salidas abiertas que me tocan, para Inicio y Pagos.
+List<Widget> filasDeSalidasReal(BuildContext context) {
+  final LibroReal l = sanesReales.libro;
+  return <Widget>[
+    for (final SalidaReal x in l.misSalidasAbiertas())
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.cuota),
+        titulo: 'Pedido de salida',
+        subtitulo: '${sanPorId(x.sanId)?.nombre ?? ''} · ${l.nombreDe(x.miembro)}',
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: x.id),
+      ),
+  ];
+}
+
+/// El pedido de salida con lo que da el servidor: quién sale, quién toma el número, lo que falta
+/// devolver (`cuenta_de_salida`) y lo que le toca hacer a cada quien.
+class PantallaSalidaReal extends StatefulWidget {
+  const PantallaSalidaReal({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<PantallaSalidaReal> createState() => _EstadoSalidaReal();
+}
+
+class _EstadoSalidaReal extends State<PantallaSalidaReal> {
+  ({int monto, int devuelto, int falta})? _cuenta;
+  String? _estadoLeido;
+  String? _error;
+  bool _ocupado = false;
+  Uint8List? _comprobante;
+  final TextEditingController _monto = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    cargarSiFalta(this);
+  }
+
+  @override
+  void dispose() {
+    _monto.dispose();
+    super.dispose();
+  }
+
+  /// Lee la cuenta cuando cambia el estado de la salida (y la primera vez).
+  void _leerCuentaSiCambio(SalidaReal x) {
+    if (_estadoLeido == x.estado) return;
+    _estadoLeido = x.estado;
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) async {
+      try {
+        final ({int monto, int devuelto, int falta})? c = await cuentaDeSalidaReal(x.id);
+        if (!mounted) return;
+        setState(() {
+          _cuenta = c;
+          if (c != null && _monto.text.isEmpty && c.falta > 0) _monto.text = '${c.falta}';
+        });
+      } on ErrorDeServidor catch (e) {
+        if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+      }
+    });
+  }
+
+  Future<void> _hacer(Future<void> Function() accion, {String? listo}) async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    try {
+      await accion();
+      if (mounted && listo != null) avisar(context, listo);
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+    } finally {
+      // Lo que falta devolver se vuelve a pedir al servidor.
+      _estadoLeido = null;
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  /// «Lo tomo yo»: si quien organiza ya cobra en otra fecha, antes se le avisa.
+  Future<void> _tomoYo(LibroReal l, SalidaReal x) async {
+    final String? org = l.filaOrganiza(x.sanId);
+    String? fechaDe(String? fila) {
+      for (final Map<String, Object?> c in l.cobros) {
+        if (c['miembro_id'] == fila && c['tomado_de'] == null) return '${c['fecha_id']}';
+      }
+      return null;
+    }
+
+    final String? propia = fechaDe(org);
+    final String? deQuien = fechaDe(x.miembro);
+    if (propia != null && deQuien != null && propia != deQuien) {
+      String f(String id) {
+        final DateTime? d = l.diaDeFecha(id);
+        return d == null ? '' : fechaCorta(d).substring(4);
+      }
+
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          content: Text('Vas a cobrar en dos fechas: la tuya (${f(propia)}) y la de ${l.nombreDe(x.miembro)} '
+              '(${f(deQuien)}). También te toca pagar las dos cuotas en cada fecha.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, lo tomo yo')),
+          ],
+        ),
+      );
+      if (si != true || !mounted) return;
+    }
+    await _hacer(() => tomarNumeroReal(x.id));
+  }
+
+  void _otraPersona(SalidaReal x) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => _HojaOtraPersonaReal(
+        alMandar: (String nombre, String telefono) async {
+          Navigator.of(hoja).pop();
+          await _hacer(() => tomarNumeroReal(x.id, nombre: nombre, telefono: telefono));
+        },
+      ),
+    );
+  }
+
+  Future<void> _adjuntar() async {
+    final ArchivoElegido? a = await elegirComprobanteReal();
+    if (a == null || !mounted) return;
+    setState(() => _comprobante = a.bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: sanesReales,
+      builder: (BuildContext context, Widget? _) {
+        final ThemeData t = Theme.of(context);
+        final LibroReal l = sanesReales.libro;
+        final SalidaReal? x = l.salida(widget.id);
+        final List<Widget> cuerpo = <Widget>[];
+        if (x == null) {
+          cuerpo.add(sanesReales.cargado
+              ? Text('Esa salida no está en tu lista.', style: t.textTheme.bodyLarge)
+              : const Center(child: CircularProgressIndicator()));
+        } else {
+          _leerCuentaSiCambio(x);
+          final Set<String> mias = l.misFilas;
+          final String? org = l.filaOrganiza(x.sanId);
+          final bool organiza = org != null && mias.contains(org);
+          final bool soyQuienSale = mias.contains(x.miembro);
+          final bool soyQuienToma = x.toma != null && mias.contains(x.toma);
+          final bool puedeCancelar =
+              x.abierta && (organiza || x.pedidaPor == sesionReal.actual?.personaId);
+          final String quien = l.nombreDe(x.miembro);
+          final String? toma = x.toma == null ? null : l.nombreDe(x.toma!);
+          final ({int monto, int devuelto, int falta})? c = _cuenta;
+          cuerpo.add(Text('${sanPorId(x.sanId)?.nombre ?? ''} · $quien', style: t.textTheme.titleMedium));
+          cuerpo.add(const SizedBox(height: 8));
+          if (c != null && x.abierta) {
+            cuerpo.add(Text(
+                'Lo que puso: ${rd(c.monto)} · devuelto ${rd(c.devuelto)} · falta ${rd(c.falta)}',
+                style: t.textTheme.bodyLarge));
+            cuerpo.add(const SizedBox(height: 12));
+          }
+          switch (x.estado) {
+            case 'buscando':
+              if (organiza) {
+                cuerpo.add(Text('¿Quién toma el número de $quien?', style: t.textTheme.bodyLarge));
+                cuerpo.add(const SizedBox(height: 12));
+                cuerpo.add(FilledButton(
+                    onPressed: _ocupado ? null : () => _tomoYo(l, x), child: const Text('Lo tomo yo')));
+                cuerpo.add(const SizedBox(height: 8));
+                cuerpo.add(OutlinedButton(
+                    onPressed: _ocupado ? null : () => _otraPersona(x), child: const Text('Lo toma otra persona')));
+              } else {
+                cuerpo.add(Text('Falta que quien organiza busque quién toma el número.',
+                    style: t.textTheme.bodyLarge));
+              }
+              break;
+            case 'esperando_persona':
+              if (soyQuienToma) {
+                cuerpo.add(Text('Te proponen tomar el número de $quien.', style: t.textTheme.bodyLarge));
+                cuerpo.add(const SizedBox(height: 12));
+                cuerpo.add(FilledButton(
+                  onPressed: _ocupado ? null : () => _hacer(() => responderSalidaReal(x.id, true)),
+                  child: const Text('Acepto'),
+                ));
+                cuerpo.add(const SizedBox(height: 8));
+                cuerpo.add(OutlinedButton(
+                  onPressed: _ocupado ? null : () => _hacer(() => responderSalidaReal(x.id, false)),
+                  child: const Text('No acepto'),
+                ));
+              } else {
+                cuerpo.add(Text('Esperando que ${toma ?? ''} acepte tomar el número.', style: t.textTheme.bodyLarge));
+              }
+              break;
+            case 'por_devolver':
+              {
+              final List<PagoReal> pagos = l.pagosDeSalida(x.id);
+              final List<PagoReal> enviados = <PagoReal>[
+                for (final PagoReal p in pagos)
+                  if (p.estado == 'enviado') p,
+              ];
+              if (soyQuienToma) {
+                cuerpo.add(Text('Le devuelves a $quien lo que ya puso.', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text('Hasta que $quien confirme que le llegó, sigue en el san.',
+                    style: t.textTheme.bodyMedium));
+                cuerpo.add(const SizedBox(height: 12));
+                if (c == null || c.falta > 0) {
+                  cuerpo.add(TextField(
+                    controller: _monto,
+                    keyboardType: TextInputType.number,
+                    decoration: campo('Monto (RD\$)'),
+                  ));
+                  cuerpo.add(const SizedBox(height: 8));
+                  cuerpo.add(OutlinedButton.icon(
+                    onPressed: _ocupado ? null : _adjuntar,
+                    icon: Icon(_comprobante != null ? Icons.check_rounded : Icons.photo_outlined),
+                    label: Text(_comprobante != null ? 'Comprobante listo' : 'Adjuntar comprobante'),
+                  ));
+                  cuerpo.add(const SizedBox(height: 8));
+                  cuerpo.add(FilledButton(
+                    onPressed: _ocupado
+                        ? null
+                        : () => _hacer(() => pagarDevolucionReal(
+                              x.id,
+                              int.tryParse(_monto.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+                              _comprobante,
+                            ), listo: 'Le avisamos a $quien'),
+                    child: const Text('Ya pagué'),
+                  ));
+                }
+              } else if (!soyQuienSale) {
+                cuerpo.add(Text('Esperando que ${toma ?? ''} le devuelva a $quien lo que puso.',
+                    style: t.textTheme.bodyLarge));
+              }
+              for (final PagoReal p in enviados) {
+                cuerpo.add(const SizedBox(height: 8));
+                cuerpo.add(Text('${l.nombreDe(p.de)} dice que pagó ${rd(p.monto)}.', style: t.textTheme.bodyLarge));
+                if (soyQuienSale) {
+                  cuerpo.add(FilledButton(
+                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p.id, true)),
+                    child: const Text('Me llegó'),
+                  ));
+                  cuerpo.add(OutlinedButton(
+                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p.id, false)),
+                    child: const Text('No llegó'),
+                  ));
+                }
+              }
+              }
+              break;
+            case 'aplicada':
+              cuerpo.add(Text('$quien salió del san${toma == null ? '' : ': su número lo tomó $toma'}.',
+                  style: t.textTheme.bodyLarge));
+              break;
+            case 'rechazada':
+              cuerpo.add(Text('No se aceptó la salida de $quien.', style: t.textTheme.bodyLarge));
+              break;
+            default:
+              cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));
+          }
+          if (_error != null) {
+            cuerpo.add(const SizedBox(height: 12));
+            cuerpo.add(ErrorConIcono(_error!));
+          }
+          if (puedeCancelar) {
+            cuerpo.add(const SizedBox(height: 16));
+            cuerpo.add(TextButton(
+              onPressed: _ocupado ? null : () => _hacer(() => cancelarSalidaReal(x.id), listo: 'Cancelamos la salida'),
+              child: const Text('Cancelar la salida'),
+            ));
+          }
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('Pedido de salida'), leading: BotonVolver('/inicio')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: cuerpo,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// «¿Quién toma el número?»: nombre y celular de una persona nueva.
+class _HojaOtraPersonaReal extends StatefulWidget {
+  const _HojaOtraPersonaReal({required this.alMandar});
+
+  final Future<void> Function(String nombre, String telefono) alMandar;
+
+  @override
+  State<_HojaOtraPersonaReal> createState() => _EstadoHojaOtraPersonaReal();
+}
+
+class _EstadoHojaOtraPersonaReal extends State<_HojaOtraPersonaReal> {
+  final TextEditingController _nombre = TextEditingController();
+  final ControladorCelular _celular = ControladorCelular();
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _celular.dispose();
+    super.dispose();
+  }
+
+  bool get _listo => _nombre.text.trim().length >= 2 && _celular.e164 != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text('¿Quién toma el número?', style: t.textTheme.titleLarge)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nombre,
+              textCapitalization: TextCapitalization.words,
+              decoration: campo('Nombre'),
+              onChanged: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoCelular(
+              controlador: _celular,
+              decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+              alCambiar: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _listo ? () => widget.alMandar(_nombre.text.trim(), _celular.e164!) : null,
+              child: const Text('Mandar invitación'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

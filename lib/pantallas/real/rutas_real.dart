@@ -15,6 +15,7 @@ import 'invitacion_real.dart';
 import 'unirme_real.dart';
 import 'cuadre_real.dart';
 import 'pagos_real.dart';
+import 'salida_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -62,6 +63,11 @@ import 'vigila_sesion.dart';
       return (pantalla: con(const PantallaConfirmarReal()), nombre: '/validar');
     case '/cuenta':
       return (pantalla: con(const PantallaCuentaReal()), nombre: '/cuenta');
+    case '/salida':
+      if (argumentos is String) {
+        return (pantalla: con(PantallaSalidaReal(id: argumentos)), nombre: '/salida');
+      }
+      return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
     case '/cuadre':
       // Sin san elegido, a Mis sanes.
       if (argumentos is String) {

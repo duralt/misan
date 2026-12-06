@@ -348,14 +348,16 @@ class SanesReales extends ChangeNotifier {
         'sorteos': sorteos,
       };
       borradores = await _leerBorradores();
-      final ({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas}) l = await leerLibroReal();
+      final ({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas, List<SalidaReal> salidas}) l =
+          await leerLibroReal();
       libro = LibroReal(
           cuotas: l.cuotas,
           pagos: l.pagos,
           miembros: miembros,
           cobros: cobros,
           fechas: fechas,
-          cubiertas: l.cubiertas);
+          cubiertas: l.cubiertas,
+          salidas: l.salidas);
       filaDe.clear();
       invitados.clear();
       misInvitaciones.clear();

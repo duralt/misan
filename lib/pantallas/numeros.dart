@@ -12,6 +12,7 @@ import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal;
+import 'real/salida_real.dart' show sacarDelSanReal;
 import '../real/sanes_reales.dart';
 import 'dividir.dart';
 import 'salida.dart' show BandaSalida;
@@ -609,7 +610,18 @@ class _PestanaMiembros extends StatelessWidget {
                               child: const Text('Quitar la invitación'),
                             ),
                           )
-                        : null)
+                        : organiza &&
+                                sanesReales.estadoDe[san.id] == 'activo' &&
+                                gente[i].miembro != yo &&
+                                !sanesReales.esInvitado(san.id, gente[i].miembro)
+                            ? Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: () => sacarDelSanReal(context, san, gente[i].miembro),
+                                  child: const Text('Sacar del san'),
+                                ),
+                              )
+                            : null)
                     : gente[i].miembro == yo && contextoDeSan(san) != null
                     ? BotonDividir(contexto: contextoDeSan(san))
                     : (organiza &&

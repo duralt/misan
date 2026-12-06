@@ -8,6 +8,8 @@ import '../excel.dart';
 import '../libro.dart';
 import '../sin_terminar.dart' show sinTerminar;
 import '../pantallas/salida.dart' show hojaPedirSalir;
+import '../pantallas/real/salida_real.dart' show pedirSalirReal;
+import '../real/sanes_reales.dart' show sanesReales;
 import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
 import '../tema.dart';
@@ -88,9 +90,15 @@ class MenuSan extends StatelessWidget {
       icon: const Icon(Icons.more_vert_rounded),
       tooltip: 'Más opciones',
       onSelected: (String v) {
-        // En el modo real nada de este menú está conectado todavía.
+        // En el modo real solo el cuadre y pedir salir están conectados; lo demás abre la hoja.
         if (modoReal) {
-          hojaProximaEntrega(context);
+          if (v == 'cuadre') {
+            Navigator.of(context).pushNamed('/cuadre', arguments: san.id);
+          } else if (v == 'salir') {
+            pedirSalirReal(context, san);
+          } else {
+            hojaProximaEntrega(context);
+          }
           return;
         }
         switch (v) {
@@ -134,7 +142,7 @@ class MenuSan extends StatelessWidget {
           value: 'cuadre',
           child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
         ),
-        if (!admin && _yaAnda(san))
+        if (!admin && (modoReal ? sanesReales.estadoDe[san.id] == 'activo' : _yaAnda(san)))
           const PopupMenuItem<String>(
             value: 'salir',
             child: Text('Pedir salir del san'),
