@@ -80,7 +80,7 @@ void main() {
       expect(d.cuotaPropia, 2000);
       expect(d.ganancia, 0);
       expect(d.neto, 18000);
-      expect(d.etiquetaTurno, 'Tu turno');
+      expect(d.etiquetaTurno, 'Tu cobro');
       expect(d.notaVia, isNull);
       expect(desgloseDeCobro(oficina, Gente.yokasta, 4), isNull);
       expect(desgloseTuyo(oficina)!.neto, 18000);
@@ -105,7 +105,7 @@ void main() {
       expect(d.turno, 50000);
       expect(d.cuotaPropia, 5000);
       expect(d.neto, 45000);
-      expect(d.etiquetaTurno, 'Tu turno');
+      expect(d.etiquetaTurno, 'Tu cobro');
       expect(desgloseDeCobro(san, Gente.massiel, 1), isNull);
       expect(desgloseDeCobro(san, Gente.ana, 1)!.neto, 10000 - 1000);
     });
@@ -120,12 +120,12 @@ void main() {
         1: <Cobro>[const Cobro(Gente.massiel, 2)],
       }));
       final DesgloseCobro d = desgloseDeCobro(san, Gente.massiel, 0)!;
-      expect(d.etiquetaTurno, 'Tu turno (3 de tus 5 números)');
+      expect(d.etiquetaTurno, 'Tu cobro (3 de tus 5 números)');
       expect(d.turno, 30000);
       expect(d.cuotaPropia, 5000);
       expect(d.neto, 25000);
       final DesgloseCobro d2 = desgloseDeCobro(san, Gente.massiel, 1)!;
-      expect(d2.etiquetaTurno, 'Tu turno (2 de tus 5 números)');
+      expect(d2.etiquetaTurno, 'Tu cobro (2 de tus 5 números)');
       expect(d2.neto, 20000 - 5000);
     });
 
@@ -145,7 +145,7 @@ void main() {
       expect(d.turno, 5000);
       expect(d.cuotaPropia, 500);
       expect(d.neto, 4500);
-      expect(d.etiquetaTurno, 'Tu turno');
+      expect(d.etiquetaTurno, 'Tu cobro');
     });
 
     test('medio número con cobro parcial: 1½ de tus 2½', () {
@@ -162,7 +162,7 @@ void main() {
         escala: 2,
       );
       final DesgloseCobro d = desgloseDeCobro(san, Gente.ana, 0)!;
-      expect(d.etiquetaTurno, 'Tu turno (1½ de tus 2½ números)');
+      expect(d.etiquetaTurno, 'Tu cobro (1½ de tus 2½ números)');
       expect(d.turno, 15000);
       expect(d.cuotaPropia, 2500);
       expect(d.neto, 12500);
@@ -217,7 +217,7 @@ void main() {
 
     test('la frase del lector de pantalla', () {
       expect(desgloseDeCobro(oficina, Gente.yokasta, 5)!.paraLector,
-          'Tu turno es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000');
+          'Tu cobro es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000');
     });
 
     test('la invitación dice lo que te llega con el mismo cálculo', () {
@@ -252,7 +252,7 @@ void main() {
       home: Scaffold(
           body: DesgloseCobroTarjeta(desgloseDeCobro(oficina, Gente.yokasta, 5)!)),
     ));
-    expect(find.text('Tu turno'), findsOneWidget);
+    expect(find.text('Tu cobro'), findsOneWidget);
     expect(find.text('RD\$20,000'), findsOneWidget);
     expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
     expect(find.text('− RD\$2,000'), findsOneWidget);
@@ -260,7 +260,7 @@ void main() {
     expect(find.text('RD\$18,000'), findsOneWidget);
     expect(find.textContaining('ganancia'), findsNothing);
     expect(find.bySemanticsLabel(
-            'Tu turno es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000'),
+            'Tu cobro es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000'),
         findsOneWidget);
     await cerrar(tester);
   });

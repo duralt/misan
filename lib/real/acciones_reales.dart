@@ -514,3 +514,32 @@ Future<void> anotarPagoPorReal(String fechaId, String miembroId) async {
 Future<void> cambiarCupoReal(String sanId, int unidades, int escala) async {
   await _llamarYLeer('cambiar_cupo', <String, Object?>{'p_san': sanId, 'p_cupo': numerosDelServidor(unidades, escala)});
 }
+
+
+// ---------- Gestión del san en formación, mi cuenta y reportes (0.22.0) ----------
+
+/// `borrar_san`: una llamada y se relee.
+Future<void> borrarSanReal(String sanId) => _llamarYLeer('borrar_san', <String, Object?>{'p_san': sanId});
+
+/// `salir_del_san`: quien no organiza sale de un san en formación.
+Future<void> salirDelSanReal(String sanId) => _llamarYLeer('salir_del_san', <String, Object?>{'p_san': sanId});
+
+/// `quitar_miembro`: quien organiza quita a alguien que ya entró (san en formación).
+Future<void> quitarMiembroReal(String miembroId) =>
+    _llamarYLeer('quitar_miembro', <String, Object?>{'p_miembro': miembroId});
+
+/// `cambiar_san`: el nombre y/o la cuota (pesos enteros por número). Solo viaja lo que cambia.
+Future<void> cambiarSanReal(String sanId, {String? nombre, int? cuota}) => _llamarYLeer('cambiar_san', <String, Object?>{
+      'p_san': sanId,
+      if (nombre != null) 'p_nombre': nombre,
+      if (cuota != null) 'p_cuota': cuota,
+    });
+
+/// `reportar_problema`: el texto, la pantalla desde donde se abrió y la versión.
+Future<void> reportarProblemaReal(String texto, String pantalla, String version) async {
+  await vigilarSesion(() => servidor.rpc('reportar_problema', <String, Object?>{
+        'p_texto': texto,
+        'p_pantalla': pantalla,
+        'p_version': version,
+      }));
+}

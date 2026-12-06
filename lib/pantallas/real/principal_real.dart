@@ -548,6 +548,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     ),
                   ),
                 ]),
+                Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.libreta),
+                    titulo: 'Reportar un problema',
+                    subtitulo: 'Cuéntanos qué pasó',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/reportar', arguments: '/perfil'),
+                  ),
+                ]),
                 ListenableBuilder(
                   listenable: sesionReal,
                   builder: (BuildContext context, Widget? _) => Column(
@@ -573,6 +582,16 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     '$textoVersion · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Center(
+                    child: TextButton(
+                      style: TextButton.styleFrom(foregroundColor: t.colorScheme.error),
+                      onPressed: () => Navigator.of(context).pushNamed('/perfil/borrar'),
+                      child: const Text('Borrar mi cuenta'),
+                    ),
                   ),
                 ),
               ]),

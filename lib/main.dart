@@ -90,10 +90,12 @@ void main() {
 }
 
 /// La ruta de un enlace con el que se abrió la app, o nulo si se abrió sin enlace («», «/»).
-/// Solo vale el enlace de invitación («/u/<código>»): lo demás abre por el camino de siempre.
+/// Vale el enlace de invitación («/u/<código>») y las pestañas «/sanes», «/pagos» y «/perfil»: lo demás abre por el camino de siempre.
 String? rutaDelEnlace(String? nombre) {
   final String r = (nombre ?? '').trim();
   if (r.startsWith('/u/') && r.length > 3) return r;
+  // Recargar la página en una pestaña principal se queda en ella (las demás pantallas piden argumentos).
+  if (r == '/sanes' || r == '/pagos' || r == '/perfil') return r;
   return null;
 }
 

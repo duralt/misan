@@ -14,6 +14,7 @@ import 'real/barra_san_real.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
+import 'real/gestion_san_real.dart' show hojaQuitarDelSanReal;
 import 'sin_app.dart';
 import '../real/sanes_reales.dart';
 import 'dividir.dart';
@@ -718,6 +719,20 @@ class _PestanaMiembros extends StatelessWidget {
                 inicio: AvatarPersona(gente[i].miembro),
                 titulo: gente[i].miembro.nombre,
                 marca: gente[i].miembro == yo ? 'Tú' : null,
+                // Quien organiza toca a alguien que ya entró (san en formación): hoja con «Quitar del san».
+                alTocar: modoReal &&
+                        organiza &&
+                        sanesReales.estadoDe[san.id] == 'formando' &&
+                        gente[i].miembro != yo &&
+                        !sanesReales.esInvitado(san.id, gente[i].miembro) &&
+                        etiquetaSinApp(san, gente[i].miembro) == null
+                    ? () => hojaQuitarDelSanReal(
+                          context,
+                          san,
+                          gente[i].miembro,
+                          '${_numerosTexto(gente[i].numeros, san.escala)} · ${rdReal(cuotaPorFechaReal(san, gente[i].miembro))} por fecha',
+                        )
+                    : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${modoReal ? rdReal(cuotaPorFechaReal(san, gente[i].miembro)) : rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: accionesSinApp(context, san, gente[i].miembro) ??

@@ -213,6 +213,24 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     return r.isEmpty ? null : '${r.first}.';
   }
 
+  /// Conectado: lo único que falta es gente (hay números sin dueño y todo lo demás es válido). Entonces
+  /// se puede guardar lo que hay: el servidor admite menos personas que el cupo.
+  bool get _soloFaltaGente {
+    if (!modoReal || _a.sinDueno <= 0) return false;
+    final List<String> r = <String>[
+      for (final String x in _a.razones)
+        if (!_seSortea || !(x.contains('sin fecha') || (x.startsWith('La fecha ') && !x.contains('quítale')))) x,
+    ];
+    return r.length == 1 && r.first.contains('por repartir');
+  }
+
+  /// «Falta 1 número por repartir. Puedes agregar a esa persona después.»
+  String get _lineaSoloGente {
+    final String r = _razon ?? '';
+    final bool una = r.startsWith('Falta ');
+    return '$r Puedes agregar a ${una ? 'esa persona' : 'esas personas'} después.';
+  }
+
   /// Las fechas completas que se abrieron para ver sus filas.
   final Set<int> _abiertas = <int>{};
 
@@ -1308,7 +1326,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: ErrorConIcono(_errorGuardado!),
                   ),
-                if (razon != null)
+                if (razon != null && _soloFaltaGente)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(_lineaSoloGente, textAlign: TextAlign.center, style: t.textTheme.labelLarge),
+                  )
+                else if (razon != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Semantics(
@@ -1335,8 +1358,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     ),
                   ),
                 FilledButton(
-                  onPressed: razon == null && !_ocupado ? _listo : null,
-                  child: const Text('Listo'),
+                  onPressed: (razon == null || _soloFaltaGente) && !_ocupado ? _listo : null,
+                  child: Text(razon != null && _soloFaltaGente ? 'Guardar y seguir después' : 'Listo'),
                 ),
               ],
             ),

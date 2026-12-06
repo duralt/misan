@@ -157,7 +157,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Este san ya empezó: ya no se puede entrar con el enlace.'), findsOneWidget);
+    expect(find.text('El san San del colmado ya empezó: ya no se puede entrar con este enlace.'), findsOneWidget);
     expect(find.text('Aceptar invitación'), findsNothing);
     await cerrar(tester);
   });

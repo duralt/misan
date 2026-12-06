@@ -9,6 +9,7 @@ import '../libro.dart';
 import '../sin_terminar.dart' show sinTerminar;
 import '../pantallas/salida.dart' show hojaPedirSalir;
 import '../pantallas/real/salida_real.dart' show pedirSalirReal;
+import '../pantallas/real/gestion_san_real.dart';
 import '../real/sanes_reales.dart' show sanesReales;
 import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
@@ -96,6 +97,16 @@ class MenuSan extends StatelessWidget {
             Navigator.of(context).pushNamed('/cuadre', arguments: san.id);
           } else if (v == 'salir') {
             pedirSalirReal(context, san);
+          } else if (v == 'nombre') {
+            cambiarNombreDelSanReal(context, san);
+          } else if (v == 'cuota') {
+            cambiarCuotaDelSanReal(context, san);
+          } else if (v == 'borrar') {
+            borrarSanConAvisoReal(context, san);
+          } else if (v == 'salirFormando') {
+            salirDeEsteSanReal(context, san);
+          } else if (v == 'reportar') {
+            Navigator.of(context).pushNamed('/reportar', arguments: '/san/${san.id}');
           } else {
             hojaProximaEntrega(context);
           }
@@ -154,6 +165,12 @@ class MenuSan extends StatelessWidget {
             value: 'dividir',
             child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
           ),
+        if (modoReal && admin)
+          const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
+        if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
+          const PopupMenuItem<String>(value: 'cuota', child: Text('Cambiar la cuota')),
+        if (modoReal && !admin && sanesReales.estadoDe[san.id] == 'formando')
+          const PopupMenuItem<String>(value: 'salirFormando', child: Text('Salir de este san')),
         if (admin) ...<PopupMenuEntry<String>>[
           const PopupMenuItem<String>(
             value: 'plantilla',
@@ -168,6 +185,12 @@ class MenuSan extends StatelessWidget {
             child: Text('Preparar el próximo san'),
           ),
         ],
+        if (modoReal) const PopupMenuItem<String>(value: 'reportar', child: Text('Reportar un problema')),
+        if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
+          PopupMenuItem<String>(
+            value: 'borrar',
+            child: Text('Borrar este san', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
       ],
     );
   }

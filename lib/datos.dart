@@ -1191,8 +1191,8 @@ class DesgloseCobro {
   bool get cobraParte => cobraUnidades < totalUnidades;
 
   String get etiquetaTurno => cobraParte
-      ? 'Tu turno (${cantidadSola(cobraUnidades, escala)} de tus ${cantidadSola(totalUnidades, escala)} números)'
-      : 'Tu turno';
+      ? 'Tu cobro (${cantidadSola(cobraUnidades, escala)} de tus ${cantidadSola(totalUnidades, escala)} números)'
+      : 'Tu cobro';
 
   String? get notaVia =>
       viaOrganizadora ? 'Te lo pasa $organiza${organiza.endsWith('.') ? '' : '.'}' : null;
@@ -1201,7 +1201,7 @@ class DesgloseCobro {
   String get paraLector {
     final String g =
         ganancia > 0 ? '; menos la ganancia de quien organiza, ${_sinRD(ganancia)}' : '';
-    return 'Tu turno es de ${_sinRD(turno)} pesos; menos tu cuota de ${_sinRD(cuotaPropia)}$g, '
+    return 'Tu cobro es de ${_sinRD(turno)} pesos; menos tu cuota de ${_sinRD(cuotaPropia)}$g, '
         'te llegan ${_sinRD(neto)}${ganancia > 0 ? '. $notaGanancia' : ''}';
   }
 

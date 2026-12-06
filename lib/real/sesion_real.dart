@@ -106,6 +106,20 @@ class EstadoSesion extends ChangeNotifier {
     }
   }
 
+  /// `borrar_mi_cuenta`. Si el servidor dice que no, el error sube tal cual. Si sale bien, se cierra la
+  /// sesión local (sin pedirle nada más a la cuenta que ya no existe) y queda el aviso para Entrar.
+  Future<void> borrarMiCuenta() async {
+    await servidor.rpc('borrar_mi_cuenta');
+    actual = null;
+    correoPedido = null;
+    cargando = false;
+    error = null;
+    aviso = 'Tu cuenta se borró.';
+    // La sesión del navegador ya no vale: se cierra sin esperar y sin importar si falla.
+    servidor.salir().then<void>((_) {}, onError: (Object _) {});
+    notifyListeners();
+  }
+
   /// La sesión ya no vale: se cierra la local y las pantallas llevan a «Entrar» con el aviso.
   void vencida() {
     if (actual == null && aviso != null) return;

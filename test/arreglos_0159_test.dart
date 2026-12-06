@@ -236,7 +236,7 @@ void main() {
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: DesgloseCobroTarjeta(d)),
       ));
-      expect(find.text('Tu turno'), findsOneWidget);
+      expect(find.text('Tu cobro'), findsOneWidget);
       expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
       expect(find.text('Menos la ganancia de quien organiza'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);

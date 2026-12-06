@@ -15,6 +15,7 @@ import 'invitacion_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'celular_real.dart';
+import 'cuenta_borrar_real.dart';
 import 'cuadre_real.dart';
 import 'pagos_real.dart';
 import 'salida_real.dart';
@@ -80,6 +81,13 @@ import 'vigila_sesion.dart';
       return (pantalla: con(const PantallaInvitacionesReal()), nombre: '/invitacion');
     case '/perfil/celular':
       return (pantalla: con(const PantallaCelularReal()), nombre: '/perfil/celular');
+    case '/perfil/borrar':
+      return (pantalla: con(const PantallaBorrarCuentaReal()), nombre: '/perfil/borrar');
+    case '/reportar':
+      return (
+        pantalla: con(PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
+        nombre: '/reportar'
+      );
     case '/avisos':
       return (pantalla: con(const PantallaAvisosReal()), nombre: '/avisos');
     case '/unirme':

@@ -328,7 +328,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     } else if (inv == null) {
       hijos.add(Text('Ese enlace o código no existe. Revisa que esté completo.', style: Theme.of(context).textTheme.bodyLarge));
     } else if (inv.yaEmpezo) {
-      hijos.add(Text('Este san ya empezó: ya no se puede entrar con el enlace.', style: Theme.of(context).textTheme.bodyLarge));
+      hijos.add(Text(
+          inv.estado == 'activo' || inv.estado == 'formando'
+              ? 'El san ${inv.nombre} ya empezó: ya no se puede entrar con este enlace.'
+              : 'El san ${inv.nombre} ya terminó.',
+          style: Theme.of(context).textTheme.bodyLarge));
     } else {
       hijos.addAll(_detalle(context, inv));
       if (_error != null) hijos.add(ErrorConIcono(_error!));
