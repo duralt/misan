@@ -137,4 +137,156 @@ void main() {
     expect(find.text('Desde una foto'), findsNothing);
     await cerrar(tester);
   });
+
+  // ---------- 2. reportes para quien administra ----------
+
+  Map<String, Object?> reporte(String id, String texto, {String estado = 'abierto'}) => <String, Object?>{
+        'id': id,
+        'creado': DateTime.now().subtract(const Duration(hours: 2)).toUtc().toIso8601String(),
+        'texto': texto,
+        'pantalla': '/pagos',
+        'version': '0.22.0',
+        'estado': estado,
+        'de_nombre': 'Elsa Mora',
+      };
+
+  ServidorFalso conAdmin() {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['soy_admin'] = true;
+    f.respuestasRpc['reportes_para_revisar'] = <Object?>[
+      reporte('r-1', 'Toqué Pagos y se quedó en blanco'),
+      reporte('r-2', 'No me sale el botón de enviar'),
+    ];
+    return f;
+  }
+
+  testWidgets('quien no administra no ve la fila ni la ruta de reportes', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['soy_admin'] = false;
+    prepararReal(f);
+    await abrir(tester, '/perfil');
+    expect(find.text('Reportes de problemas'), findsNothing);
+    expect(find.text('Administración'), findsNothing);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed('/admin/reportes');
+    await tester.pumpAndSettle();
+    expect(find.text('Marcar como visto'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('quien administra ve «2 sin revisar», la lista y marca un reporte con una llamada', (tester) async {
+    final ServidorFalso f = conAdmin();
+    prepararReal(f);
+    await abrir(tester, '/perfil');
+    expect(find.text('2 sin revisar'), findsOneWidget);
+    await tester.tap(find.text('Reportes de problemas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Toqué Pagos y se quedó en blanco'), findsOneWidget);
+    expect(find.textContaining('Elsa Mora · hace 2 h · en /pagos · versión 0.22.0'), findsNWidgets(2));
+    await tester.tap(find.text('Marcar como visto').first);
+    await tester.pumpAndSettle();
+    expect(veces(f, 'marcar_reporte'), 1);
+    expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'marcar_reporte').$2,
+        <String, Object?>{'p_reporte': 'r-1', 'p_estado': 'visto'});
+    expect(find.text('Toqué Pagos y se quedó en blanco'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('sin reportes: «No hay reportes sin revisar.»', (tester) async {
+    final ServidorFalso f = conAdmin();
+    f.respuestasRpc['reportes_para_revisar'] = <Object?>[];
+    prepararReal(f);
+    await abrir(tester, '/perfil');
+    expect(find.text('Ninguno sin revisar'), findsOneWidget);
+    await tester.tap(find.text('Reportes de problemas'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hay reportes sin revisar.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('un aviso de tipo reporte abre la lista de reportes', (tester) async {
+    final ServidorFalso f = conAdmin();
+    f.respuestasRpc['mis_avisos'] = <Object?>[
+      <String, Object?>{
+        'id': 'a-1',
+        'tipo': 'reporte',
+        'texto': 'Elsa Mora reportó un problema.',
+        'leida': false,
+        'creada': DateTime.now().toUtc().toIso8601String(),
+        'datos': <String, Object?>{'reporte_id': 'r-1'},
+      },
+    ];
+    prepararReal(f);
+    await abrir(tester, '/inicio');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed('/avisos');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elsa Mora reportó un problema.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reportes de problemas'), findsWidgets);
+    expect(find.text('Marcar como visto'), findsWidgets);
+    await cerrar(tester);
+  });
+
+  // ---------- 3. términos y privacidad ----------
+
+  testWidgets('crear la cuenta: casilla obligatoria y aceptar_terminos con la versión', (tester) async {
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '');
+    prepararReal(f);
+    await abrir(tester, '/');
+    expect(find.text('Tus datos'), findsOneWidget);
+    expect(find.text('Marca la casilla para seguir.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Ana');
+    await tester.enterText(find.widgetWithText(TextField, 'Apellido'), 'Pérez');
+    await tester.pump();
+    await tester.tap(find.text('Continuar'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(veces(f, 'aceptar_terminos'), 0);
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    expect(find.text('Marca la casilla para seguir.'), findsNothing);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'aceptar_terminos'), 1);
+    expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'aceptar_terminos').$2,
+        <String, Object?>{'p_version': '2026-12-06'});
+    await cerrar(tester);
+  });
+
+  testWidgets('cuenta sin aceptar: hoja «Antes de seguir» que se acepta una vez', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.tablas['personas']!.first['terminos_version'] = null;
+    f.tablas['personas']!.first['terminos_aceptados_en'] = null;
+    prepararReal(f);
+    await abrir(tester, '/inicio');
+    expect(find.text('Antes de seguir'), findsOneWidget);
+    expect(find.text('MiSan anota tu san; no guarda ni mueve dinero. Lee los términos de uso y el aviso de privacidad.'),
+        findsOneWidget);
+    await tester.tap(find.text('Acepto y sigo'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'aceptar_terminos'), 1);
+    expect(find.text('Antes de seguir'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('cuenta que ya aceptó esta versión: no sale la hoja', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.tablas['personas']!.first['terminos_version'] = '2026-12-06';
+    f.tablas['personas']!.first['terminos_aceptados_en'] = '2026-12-06T10:00:00Z';
+    prepararReal(f);
+    await abrir(tester, '/inicio');
+    expect(find.text('Antes de seguir'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('/terminos y /privacidad se leen sin sesión', (tester) async {
+    prepararReal(ServidorFalso());
+    await abrir(tester, '/terminos');
+    expect(find.text('Términos de uso de MiSan (versión del piloto, 6 de diciembre de 2026)'), findsOneWidget);
+    expect(find.textContaining('MiSan no guarda ni mueve dinero.', findRichText: true), findsOneWidget);
+    await cerrar(tester);
+    prepararReal(ServidorFalso());
+    await abrir(tester, '/privacidad');
+    expect(find.text('Aviso de privacidad de MiSan (versión del piloto, 6 de diciembre de 2026)'), findsOneWidget);
+    await cerrar(tester);
+  });
 }
