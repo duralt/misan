@@ -189,7 +189,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         _filas = f;
         // El monto de cada tarjeta es el del servidor.
         for (final MiPagoDeFecha x in f ?? const <MiPagoDeFecha>[]) {
-          _montos.putIfAbsent(x.para, () => TextEditingController(text: x.monto > 0 ? '${x.monto}' : ''));
+          _montos.putIfAbsent(x.para, TextEditingController.new).text = x.monto > 0 ? '${x.monto}' : '';
         }
       });
     } on ErrorDeServidor catch (e) {
