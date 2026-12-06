@@ -642,6 +642,37 @@ def bloque_i(A, B, C, D, E, san_b, san_d):
     chk("I. lo_que_te_llega trae lo de la pestaña Cobros", all(k in fila for k in ("bruto", "cuota_propia", "ganancia", "neto", "n", "fecha", "nombre", "via", "recibido", "por_confirmar")), f"{st} {msg(r)}")
 
 
+def bloque_j(A, B, C, E):
+    """Cambiar los lugares de un san que se forma (DB-cupo): se salta mientras la función no exista en producción."""
+    st, r = A.rpc("cambiar_cupo", p_san="00000000-0000-0000-0000-000000000000", p_cupo=3)
+    if st == 404:
+        salto("J. cambiar_cupo", "cambiar_cupo todavía no está en la base de producción")
+        return
+    san = llamar("J. crear_san de 2 lugares", A, "crear_san", p={
+        "nombre": f"Cupo {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 2, "primer_pago": fecha_en(30), "mis_numeros": 1})
+    st, r = E.rpc("cambiar_cupo", p_san=san, p_cupo=3)
+    chk("J. una persona ajena no cambia los lugares", st >= 400, f"{st} {msg(r)}")
+    st, r = A.rpc("cambiar_cupo", p_san=san, p_cupo=1)
+    chk("J. menos de 2 lugares se niega", st >= 400 and "al menos 2 lugares" in msg(r), f"{st} {msg(r)}")
+    llamar("J. A agranda el san a 3 lugares", A, "cambiar_cupo", p_san=san, p_cupo=3)
+    st, r = A.get(f"sanes?id=eq.{san}&select=cupo")
+    chk("J. el san queda con cupo 3", lista(r) and lista(r)[0]["cupo"] == 3, f"{st} {msg(r)}")
+    llamar("J. invitar a B", A, "invitar", p_san=san, p_nombre=B.nombre, p_telefono=B.telefono, p_numeros=1)
+    llamar("J. invitar a C", A, "invitar", p_san=san, p_nombre=C.nombre, p_telefono=C.telefono, p_numeros=1)
+    for P in (B, C):
+        mi = mi_miembro(P, san)
+        if not mi:
+            fallo(f"J. {P.letra} ve su invitación", "no aparece su fila de miembro")
+            raise Corte("sin invitación")
+        llamar(f"J. {P.letra} acepta", P, "responder_invitacion", p_miembro=mi["id"], p_acepta=True)
+    llamar("J. sortear_reparto", A, "sortear_reparto", p_san=san)
+    llamar("J. activar_san", A, "activar_san", p_san=san)
+    ok("J. el san agrandado se sortea y se activa")
+    st, r = A.rpc("cambiar_cupo", p_san=san, p_cupo=6)
+    chk("J. con el san activo ya no se cambian los lugares", st >= 400 and "ya empezó" in msg(r), f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -705,6 +736,12 @@ def main():
             print("      (se corta el bloque I)", flush=True)
         except Exception as e:
             fallo("bloque I", f"{type(e).__name__} {e}")
+        try:
+            bloque_j(A, B, C, E)
+        except Corte:
+            print("      (se corta el bloque J)", flush=True)
+        except Exception as e:
+            fallo("bloque J", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
