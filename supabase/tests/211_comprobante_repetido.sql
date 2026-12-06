@@ -73,6 +73,8 @@ select ok((select bool_or(repetido_donde ~ '\(lo envió otra persona\)$') from p
 -- Eddy (de otro san) usa el mismo archivo: Marisol no está en ese san.
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select public.enviar_pago(pg_temp.fe(current_setting('t.s2'), 'a0000000-0000-4000-8000-000000000004'), pg_temp.mi(current_setting('t.s2'), 'a0000000-0000-4000-8000-000000000004'), 1000, 'a0000000-0000-4000-8000-000000000005/a4.jpg');
+reset role;
+update public.pagos set enviado = now() + interval '1 hour' where de_miembro_id = pg_temp.mi(current_setting('t.s2'), 'a0000000-0000-4000-8000-000000000005');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select is((select repetido_donde from public.pagos_por_confirmar()), 'otro san', 'Ana Lucía: el otro pago es de un san donde no está, «otro san»');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
