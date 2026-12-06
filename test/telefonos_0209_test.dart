@@ -75,24 +75,28 @@ void main() {
       // Sigue abierta, con el error a la vista.
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.text('Ese número ya lo tiene Marisol Cabrera en este san.'), findsOneWidget);
-      // El armado no cambió: a Domingo todavía le falta el teléfono.
       await tester.enterText(campoDe('Teléfono'), '809-555-0191');
       await tester.pump();
       await tocar(tester, find.text('Guardar'));
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Falta el teléfono'), findsNothing);
+      // Quedó guardado: al abrir otra vez la hoja está el número bueno.
+      await tocar(tester, find.text('Domingo Báez'));
+      expect(tester.widget<TextField>(campoDe('Teléfono')).controller!.text, contains('555'));
+      expect(tester.widget<TextField>(campoDe('Teléfono')).controller!.text, contains('0191'));
       await cerrar(tester);
     });
 
     testWidgets('con el repetido sin corregir, el armado sigue sin su teléfono', (WidgetTester tester) async {
       await abrir(tester, '/armar');
-      expect(find.text('Falta el teléfono'), findsOneWidget);
       await tocar(tester, find.text('Domingo Báez'));
+      final String antes = tester.widget<TextField>(campoDe('Teléfono')).controller!.text;
       await tester.enterText(campoDe('Teléfono'), '809-555-0101');
       await tester.pump();
       await tocar(tester, find.descendant(of: find.byType(BottomSheet), matching: find.byTooltip('Volver')));
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Falta el teléfono'), findsOneWidget);
+      // El número repetido no se aplicó: al abrir otra vez, Domingo sigue como estaba.
+      await tocar(tester, find.text('Domingo Báez'));
+      expect(tester.widget<TextField>(campoDe('Teléfono')).controller!.text, antes);
       await cerrar(tester);
     });
 

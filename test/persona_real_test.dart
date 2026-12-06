@@ -103,13 +103,12 @@ void main() {
       (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
-    // Más alto: con la fila del celular, «Cerrar sesión» queda abajo.
-    tester.view.physicalSize = const Size(390, 1600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
     await abrir(tester, '/perfil');
     expect(find.text('Ana Pérez'), findsWidgets);
     expect(find.text('ana@ejemplo.com'), findsWidgets);
+    // Con la fila del celular, «Cerrar sesión» queda más abajo: se baja hasta verlo.
+    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cerrar sesión?'), findsOneWidget);
@@ -117,6 +116,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNotNull);
     expect(f.llamadas, isNot(contains('salir')));
+    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cerrar sesión')));
