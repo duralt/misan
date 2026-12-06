@@ -25,7 +25,7 @@ DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;
   if (!sanEsMio || a.sanId == null) return null;
-  if (t == 'pago_revisado' && a.fechaId != null) {
+  if ((t == 'pago_revisado' || t == 'recordatorio') && a.fechaId != null) {
     return DestinoDeAviso('/pagar', ArgumentosPagarReal(a.sanId!, a.fechaId!));
   }
   // El resto (se_unio, miembro_salio, quitado_del_san, cuota_cambiada, invitacion*, salida_*) y los

@@ -514,42 +514,43 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   }
 }
 
-/// «Confirmar pagos» en la versión conectada: quien recibe ve lo que le enviaron, abre el
-/// comprobante y dice «Me llegó» o «No llegó» (`revisar_pago`).
-class PantallaConfirmarReal extends StatefulWidget {
-  const PantallaConfirmarReal({super.key});
+/// La tarjeta de un pago por confirmar: «Ver comprobante» (o «Sin comprobante»), la franja de comprobante repetido
+/// y «Me llegó» / «No llegó» con sus confirmaciones. La usan «Confirmar pagos» y la hoja «Detalle de tu cobro».
+/// Solo se ocupa SU pago; al terminar llama a [alTerminar].
+class RevisarPagoTarjeta extends StatefulWidget {
+  const RevisarPagoTarjeta({
+    super.key,
+    required this.pago,
+    required this.nombre,
+    this.repetidoDonde,
+    this.comprobante,
+    this.alTerminar,
+    this.conSinComprobante = false,
+  });
+
+  final PagoReal pago;
+  final String nombre;
+
+  /// Dónde se usó antes el mismo comprobante (nulo si no se repite).
+  final String? repetidoDonde;
+
+  /// La captura guardada; si no se da, la del pago.
+  final String? comprobante;
+  final VoidCallback? alTerminar;
+  final bool conSinComprobante;
 
   @override
-  State<PantallaConfirmarReal> createState() => _EstadoConfirmarReal();
+  State<RevisarPagoTarjeta> createState() => _EstadoRevisarPagoTarjeta();
 }
 
-class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
-  /// Los pagos que se están revisando: solo SU tarjeta queda ocupada; las demás siguen normales.
-  final Set<String> _ocupados = <String>{};
+class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
+  bool _ocupado = false;
 
-  /// Pagos cuyo comprobante ya se usó en otro (id → dónde). Vacío si el servidor no lo sabe decir.
-  Map<String, String> _repetidos = const <String, String>{};
-
-  @override
-  void initState() {
-    super.initState();
-    cargarSiFalta(this);
-    _leerRepetidos();
-  }
-
-  Future<void> _leerRepetidos() async {
-    try {
-      final Map<String, String> r = await pagosRepetidosReal();
-      if (mounted) setState(() => _repetidos = r);
-    } on ErrorDeServidor {
-      // Sin la sesión no hay nada que enseñar; las pantallas llevan a Entrar.
-    }
-  }
-
-
-  Future<void> _revisar(PagoReal p, bool llego, String nombre) async {
-    if (_ocupados.contains(p.id)) return;
-    if (llego && _repetidos.containsKey(p.id)) {
+  Future<void> _revisar(bool llego) async {
+    final PagoReal p = widget.pago;
+    final String nombre = widget.nombre;
+    if (_ocupado) return;
+    if (llego && widget.repetidoDonde != null) {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
@@ -560,7 +561,7 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
           ],
         ),
       );
-      if (si != true || !mounted || _ocupados.contains(p.id)) return;
+      if (si != true || !mounted || _ocupado) return;
     }
     if (!llego) {
       final bool? si = await showDialog<bool>(
@@ -574,21 +575,19 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
           ],
         ),
       );
-      if (si != true || !mounted || _ocupados.contains(p.id)) return;
+      if (si != true || !mounted || _ocupado) return;
     }
-    setState(() => _ocupados.add(p.id));
+    setState(() => _ocupado = true);
     try {
       await revisarPagoReal(p, llego);
       if (mounted) avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
-      _leerRepetidos();
+      widget.alTerminar?.call();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
-      if (mounted) setState(() => _ocupados.remove(p.id));
+      if (mounted) setState(() => _ocupado = false);
     }
   }
-
-  void _verComprobante(String ruta, String nombre) => verComprobanteReal(context, nombre: nombre, ruta: ruta);
 
   /// Franja de aviso (ámbar del tema, no el rojo de error) arriba de los botones.
   Widget _franjaRepetido(BuildContext context, String donde) {
@@ -611,6 +610,70 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? ruta = widget.comprobante ?? widget.pago.comprobante;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (widget.repetidoDonde != null) _franjaRepetido(context, widget.repetidoDonde!),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            if (ruta != null && ruta.isNotEmpty)
+              TextButton(
+                  onPressed: () => verComprobanteReal(context, nombre: widget.nombre, ruta: ruta),
+                  child: const Text('Ver comprobante'))
+            else if (widget.conSinComprobante)
+              Text('Sin comprobante', style: Theme.of(context).textTheme.bodyMedium),
+            if (_ocupado)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else ...<Widget>[
+              FilledButton.tonal(onPressed: () => _revisar(true), child: const Text('Me llegó')),
+              TextButton(onPressed: () => _revisar(false), child: const Text('No llegó')),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// «Confirmar pagos» en la versión conectada: quien recibe ve lo que le enviaron, abre el
+/// comprobante y dice «Me llegó» o «No llegó» (`revisar_pago`).
+class PantallaConfirmarReal extends StatefulWidget {
+  const PantallaConfirmarReal({super.key});
+
+  @override
+  State<PantallaConfirmarReal> createState() => _EstadoConfirmarReal();
+}
+
+class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
+  /// Pagos cuyo comprobante ya se usó en otro (id → dónde). Vacío si el servidor no lo sabe decir.
+  Map<String, String> _repetidos = const <String, String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    cargarSiFalta(this);
+    _leerRepetidos();
+  }
+
+  Future<void> _leerRepetidos() async {
+    try {
+      final Map<String, String> r = await pagosRepetidosReal();
+      if (mounted) setState(() => _repetidos = r);
+    } on ErrorDeServidor {
+      // Sin la sesión no hay nada que enseñar; las pantallas llevan a Entrar.
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -643,36 +706,12 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                         if (p.tipo == 'ganancia') 'ganancia',
                         if (p.tipo == 'devolucion') 'devolución',
                       ].where((String x) => x.isNotEmpty).join(' · '),
-                      pie: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (_repetidos.containsKey(p.id)) _franjaRepetido(context, _repetidos[p.id]!),
-                          Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: <Widget>[
-                          if (p.comprobante != null)
-                            TextButton(
-                                onPressed: () => _verComprobante(p.comprobante!, l.nombreDe(p.de)),
-                                child: const Text('Ver comprobante')),
-                          if (_ocupados.contains(p.id))
-                            const Padding(
-                              padding: EdgeInsets.all(8),
-                              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                            )
-                          else ...<Widget>[
-                            FilledButton.tonal(
-                              onPressed: () => _revisar(p, true, l.nombreDe(p.de)),
-                              child: const Text('Me llegó'),
-                            ),
-                            TextButton(
-                              onPressed: () => _revisar(p, false, l.nombreDe(p.de)),
-                              child: const Text('No llegó'),
-                            ),
-                          ],
-                        ],
-                      ),
-                        ],
+                      pie: RevisarPagoTarjeta(
+                        key: ValueKey<String>(p.id),
+                        pago: p,
+                        nombre: l.nombreDe(p.de),
+                        repetidoDonde: _repetidos[p.id],
+                        alTerminar: _leerRepetidos,
                       ),
                     ),
                   ]),

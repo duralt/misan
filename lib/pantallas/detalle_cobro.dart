@@ -9,7 +9,12 @@ import '../real/sanes_reales.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import '../tema.dart';
-import 'real/pagos_real.dart' show fechaIdReal;
+import '../archivos/archivos.dart';
+import '../paises.dart' show urlWhatsApp;
+import '../real/avisos_reales.dart' show cuandoTexto;
+import '../real/pagos_reales.dart' show PagoReal;
+import 'real/pagos_real.dart' show RevisarPagoTarjeta, fechaIdReal;
+import 'real/comprobante_real.dart' show verComprobanteReal;
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
 class ArgsDetalleCobro {
@@ -61,19 +66,25 @@ List<FilaDetalleCobro> detalleDeCobroMaqueta(San san, int indice, Miembro cobrad
 }
 
 /// Abre la hoja desde abajo.
-Future<void> mostrarDetalleCobro(BuildContext context, ArgsDetalleCobro args) {
-  return showModalBottomSheet<void>(
+Future<void> mostrarDetalleCobro(BuildContext context, ArgsDetalleCobro args) async {
+  final ValueNotifier<bool> cambio = ValueNotifier<bool>(false);
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (BuildContext c) => HojaDetalleCobro(args: args),
+    builder: (BuildContext c) => HojaDetalleCobro(args: args, cambio: cambio),
   );
+  // Si se confirmó algo desde la hoja, la pantalla del san y los contadores se leen otra vez.
+  if (cambio.value && modoReal) await recargarTrasGuardar();
 }
 
 class HojaDetalleCobro extends StatefulWidget {
-  const HojaDetalleCobro({super.key, required this.args});
+  const HojaDetalleCobro({super.key, required this.args, this.cambio});
 
   final ArgsDetalleCobro args;
+
+  /// Se pone en verdadero cuando desde la hoja se confirmó o se marcó un pago.
+  final ValueNotifier<bool>? cambio;
 
   @override
   State<HojaDetalleCobro> createState() => _EstadoHojaDetalleCobro();
@@ -85,6 +96,11 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   bool _cargando = false;
   bool _sinLista = false;
   String? _error;
+
+  /// Las filas a las que ya se les recordó hoy, las que no tienen la app y las que están mandando el recordatorio.
+  final Set<String> _recordados = <String>{};
+  final Set<String> _sinApp = <String>{};
+  final Set<String> _recordando = <String>{};
 
   ArgsDetalleCobro get _a => widget.args;
   bool get _esMio => _a.cobrador == yo;
@@ -100,13 +116,14 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     }
   }
 
-  Future<void> _leer() async {
+  Future<void> _leer({bool silencioso = false}) async {
     final String? fecha = fechaIdReal(_a.san.id, _a.indice);
     final String? fila = sanesReales.filaDe[_a.san.id]?[_a.cobrador.id];
     if (fecha == null || fila == null) {
       if (mounted) setState(() => _cargando = false);
       return;
     }
+    if (!silencioso && mounted) setState(() => _cargando = true);
     try {
       final List<Object?> r = await Future.wait<Object?>(<Future<Object?>>[
         detalleDeCobroReal(fecha, miembroId: _esMio ? null : fila),
@@ -134,6 +151,137 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   String get _titulo {
     final String dia = fechaCorta(_a.fecha);
     return _esMio ? 'Tu cobro del $dia' : 'Cobro de ${_a.cobrador.corto} del ${dia.substring(4)}';
+  }
+
+  String get _fechaId => fechaIdReal(_a.san.id, _a.indice) ?? '';
+
+  Future<void> _recordar(FilaDetalleCobro f) async {
+    final String? id = f.miembroId;
+    if (id == null || _recordando.contains(id)) return;
+    setState(() => _recordando.add(id));
+    try {
+      final String r = await recordarPagoReal(_fechaId, id);
+      if (!mounted) return;
+      setState(() {
+        if (r == 'sin_app') {
+          _sinApp.add(id);
+        } else {
+          _recordados.add(id);
+        }
+      });
+      if (r != 'sin_app') avisar(context, 'Le recordamos a ${f.nombre}.');
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _recordando.remove(id));
+    }
+  }
+
+  PagoReal _pagoDe(FilaDetalleCobro f) {
+    for (final PagoReal p in sanesReales.libro.pagos) {
+      if (p.id == f.pagoId) return p;
+    }
+    return PagoReal(
+      id: f.pagoId!,
+      fechaId: _fechaId,
+      de: f.miembroId ?? '',
+      para: '',
+      tipo: 'cuota',
+      monto: f.monto,
+      estado: 'enviado',
+      comprobante: f.capturaPath,
+      enviadoTexto: f.enviado,
+    );
+  }
+
+  /// Una fila de «Quién te ha pagado» con lo que se puede hacer ahí mismo.
+  Widget _filaDeAporte(BuildContext context, FilaDetalleCobro f) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan col = context.col;
+    final String id = f.miembroId ?? f.nombre;
+    final bool faltaOno = f.estado == EstadoDeAporte.falta || f.estado == EstadoDeAporte.noLlego;
+    final bool porConfirmar = f.estado == EstadoDeAporte.porConfirmar;
+    final bool puedeConfirmar = porConfirmar && _esMio && f.puedoRevisar == true && f.pagoId != null;
+    String estadoTexto = f.texto(propio: _esMio);
+    if (porConfirmar && f.puedoRevisar == false) estadoTexto = 'Falta que lo confirme ${_a.cobrador.corto}';
+    if (faltaOno && _recordados.contains(id)) estadoTexto = 'Le recordaste hoy';
+    final TextStyle tenue = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
+    final bool puedeRec = faltaOno && _esMio && f.puedeRecordar && f.miembroId != null && !_recordados.contains(id) && !_sinApp.contains(id);
+    final String dia = fechaCorta(_a.fecha).substring(4);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(f.nombre, style: t.textTheme.bodyLarge),
+                    Text(estadoTexto,
+                        style: t.textTheme.bodyMedium!.copyWith(
+                            color: f.estado == EstadoDeAporte.noLlego
+                                ? t.colorScheme.error
+                                : (f.estado == EstadoDeAporte.confirmado ? t.colorScheme.onSurfaceVariant : col.primario))),
+                  ],
+                ),
+              ),
+              Text(rd(f.monto), style: t.textTheme.bodyLarge!.copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
+            ],
+          ),
+          if (faltaOno && f.ultimoRecordatorio != null)
+            Text('Último recordatorio: ${cuandoTexto(f.ultimoRecordatorio!, DateTime.now())}', style: tenue),
+          if (faltaOno && _esMio && !f.puedeRecordar && f.porqueNo != null && !_recordados.contains(id))
+            Text(f.porqueNo!, style: tenue),
+          if (puedeRec)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _recordando.contains(id) ? null : () => _recordar(f),
+                child: _recordando.contains(id)
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Recordarle'),
+              ),
+            ),
+          if (_sinApp.contains(id)) ...<Widget>[
+            Text('${f.nombre} no tiene la app.', style: t.textTheme.bodyMedium),
+            if (f.telefono != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () => abrirEnlace(urlWhatsApp(f.telefono!,
+                      texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia))),
+                  child: const Text('Escribirle por WhatsApp'),
+                ),
+              ),
+          ],
+          if (puedeConfirmar)
+            RevisarPagoTarjeta(
+              key: ValueKey<String>('pago-${f.pagoId}'),
+              pago: _pagoDe(f),
+              nombre: f.nombre,
+              repetidoDonde: f.repetido ? (f.repetidoDonde ?? 'otro pago') : null,
+              comprobante: f.capturaPath,
+              conSinComprobante: true,
+              alTerminar: () {
+                widget.cambio?.value = true;
+                _leer(silencioso: true);
+              },
+            )
+          else if (f.capturaPath != null && f.estado == EstadoDeAporte.confirmado)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => verComprobanteReal(context, nombre: f.nombre, ruta: f.capturaPath),
+                child: const Text('Ver comprobante'),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   /// Quién organiza el san, con su nombre corto.
@@ -259,40 +407,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 else if (filas != null && filas.isEmpty && !_cargando)
                   Text('Nadie tiene que pagar este cobro.', style: t.textTheme.bodyMedium)
                 else if (filas != null)
-                  for (final FilaDetalleCobro f in filas)
-                    InkWell(
-                      onTap: modoReal && _esMio && f.estado == EstadoDeAporte.porConfirmar
-                          ? () {
-                              final NavigatorState nav = Navigator.of(context);
-                              nav.pop();
-                              nav.pushNamed('/validar');
-                            }
-                          : null,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(f.nombre, style: t.textTheme.bodyLarge),
-                                  Text(f.texto(propio: _esMio),
-                                      style: t.textTheme.bodyMedium!.copyWith(
-                                          color: f.estado == EstadoDeAporte.noLlego
-                                              ? t.colorScheme.error
-                                              : (f.estado == EstadoDeAporte.confirmado
-                                                  ? t.colorScheme.onSurfaceVariant
-                                                  : col.primario))),
-                                ],
-                              ),
-                            ),
-                            Text(rd(f.monto), style: cifras(t.textTheme.bodyLarge!)),
-                          ],
-                        ),
-                      ),
-                    ),
+                  for (final FilaDetalleCobro f in filas) _filaDeAporte(context, f),
                 // 3. La cuenta.
                 if (cuenta != null) ...<Widget>[
                   const SizedBox(height: 20),

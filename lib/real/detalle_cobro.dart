@@ -14,6 +14,16 @@ class FilaDetalleCobro {
     this.cuando,
     this.sinApp = false,
     this.miembroId,
+    this.pagoId,
+    this.capturaPath,
+    this.repetido = false,
+    this.repetidoDonde,
+    this.puedoRevisar,
+    this.enviado,
+    this.puedeRecordar = false,
+    this.porqueNo,
+    this.ultimoRecordatorio,
+    this.telefono,
   });
 
   final String nombre;
@@ -24,6 +34,22 @@ class FilaDetalleCobro {
   /// Persona sin la app: quien cobra o quien organiza lleva su cuota.
   final bool sinApp;
   final String? miembroId;
+
+  /// Lo que trae el servidor para poder actuar desde la hoja (nulo o falso si todavía no lo da).
+  final String? pagoId;
+  final String? capturaPath;
+  final bool repetido;
+  final String? repetidoDonde;
+
+  /// Nulo si el servidor no lo dice; falso si lo confirma otra persona.
+  final bool? puedoRevisar;
+  final String? enviado;
+  final bool puedeRecordar;
+
+  /// Por qué no se puede recordar (el texto tal cual del servidor).
+  final String? porqueNo;
+  final DateTime? ultimoRecordatorio;
+  final String? telefono;
 
   /// Lo que dice la fila. [propio]: quien mira es quien cobra.
   String texto({bool propio = true}) {
@@ -39,6 +65,8 @@ class FilaDetalleCobro {
         return sinApp ? 'Anotado${dia()}' : 'Confirmado${dia()}';
     }
   }
+
+  static String? _t(Object? v) => v == null || '$v'.trim().isEmpty ? null : '$v'.trim();
 
   static EstadoDeAporte? estadoDe(Object? e) => switch ('$e') {
         'confirmado' => EstadoDeAporte.confirmado,
@@ -59,6 +87,16 @@ class FilaDetalleCobro {
       cuando: f['cuando'] == null ? null : DateTime.tryParse('${f['cuando']}')?.toLocal(),
       sinApp: f['sin_app'] == true,
       miembroId: f['de_miembro_id'] == null ? null : '${f['de_miembro_id']}',
+      pagoId: _t(f['pago_id']),
+      capturaPath: _t(f['captura_path']),
+      repetido: f['repetido'] == true,
+      repetidoDonde: _t(f['repetido_donde']),
+      puedoRevisar: f['puedo_revisar'] is bool ? f['puedo_revisar'] as bool : null,
+      enviado: _t(f['enviado']),
+      puedeRecordar: f['puede_recordar'] == true,
+      porqueNo: _t(f['porque_no']),
+      ultimoRecordatorio: f['ultimo_recordatorio'] == null ? null : DateTime.tryParse('${f['ultimo_recordatorio']}')?.toLocal(),
+      telefono: _t(f['telefono']),
     );
   }
 }
@@ -158,3 +196,17 @@ String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy,
   if (por == 0) return base;
   return '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';
 }
+
+/// `recordar_pago(p_fecha, p_de_miembro)`: `aviso` (se le mandó un aviso en la app) o `sin_app` (hay que
+/// escribirle por fuera). Los errores del servidor van en español y se enseñan tal cual.
+Future<String> recordarPagoReal(String fechaId, String deMiembroId) async {
+  final Object? r = await vigilarSesion(() =>
+      servidor.rpc('recordar_pago', <String, Object?>{'p_fecha': fechaId, 'p_de_miembro': deMiembroId}));
+  final Object? v = r is List ? (r.isEmpty ? null : r.first) : r;
+  final Object? t = v is Map ? (v.values.isEmpty ? null : v.values.first) : v;
+  return '$t' == 'sin_app' ? 'sin_app' : 'aviso';
+}
+
+/// El mensaje de WhatsApp para recordarle una cuota a quien no tiene la app.
+String mensajeDeRecordatorio({required String nombre, required int monto, required String san, required String dia}) =>
+    'Hola, $nombre. Te recuerdo tu cuota de ${rd(monto)} del san $san (fecha $dia).';
