@@ -204,7 +204,21 @@ def _candidatos(pagina, rx):
             pagina.get_by_text(rx)]
 
 
-def tocar(pagina, patron, espera=15, indice=0):
+def _a_la_vista(pagina, el):
+    """Si el nodo queda debajo de la pantalla (lista larga), baja con la rueda hasta verlo."""
+    for _ in range(8):
+        try:
+            caja = el.bounding_box()
+        except Exception:
+            return
+        if not caja or caja["y"] + caja["height"] <= 830:
+            return
+        pagina.mouse.move(195, 420)
+        pagina.mouse.wheel(0, 380)
+        pagina.wait_for_timeout(350)
+
+
+def tocar(pagina, patron, espera=15, indice=0, doble=False):
     rx = re.compile(patron)
     fin = time.time() + espera
     while True:
@@ -212,10 +226,12 @@ def tocar(pagina, patron, espera=15, indice=0):
             try:
                 if loc.count() > indice:
                     el = loc.nth(indice)
+                    _a_la_vista(pagina, el)
+                    accion = el.dblclick if doble else el.click
                     try:
-                        el.click(timeout=2500)
+                        accion(timeout=2500)
                     except Exception:
-                        el.click(timeout=2500, force=True)
+                        accion(timeout=2500, force=True)
                     return
             except Exception:
                 pass

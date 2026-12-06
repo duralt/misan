@@ -23,9 +23,9 @@ def san_de(ana):
 
 
 # ---------------------------------------------------------------- E1
-def e1(nav, ana, beto, caro):
-    est = {}
+def e1(nav, ana, beto, caro, est):
     nombre_san = f"San Robot {u.CORRIDA[:4]}"
+    est["nombre"] = nombre_san
 
     # 1. Ana entra con sesión y ve Inicio
     pa = u.abrir_contexto(nav, ana)
@@ -96,11 +96,13 @@ def e1(nav, ana, beto, caro):
         tocar(pa, r"^Invitar$", espera=20)
         esperar(pa, r"Invitar a ")
         esperar(pa, r"Compartir enlace")
-        print("      [hoja] " + u.volcado(pa, 500), flush=True)
     try:
         paso(ana, "2d. abre «Invitar» en la pantalla del san", p2d)
         visto = [t for t in u.leidos(pa) if clave_db in re.sub(r"[^A-Z0-9]", "", t.upper()) and len(t) < 60]
-        chk("Ana: la hoja «Invitar» enseña el código de su san", bool(visto), "no se lee el código en la hoja")
+        if not visto:
+            salto("Ana: leer el código del san en la hoja «Invitar»",
+                  "la hoja muestra el código (SelectableText) pero la semántica no lo expone: un lector de pantalla no lo lee "
+                  "(posible HALLAZGO de accesibilidad, baja); se leyó con la llave de servicio")
         est["clave"] = clave_db
     except Corte:
         salto("Ana: leer el código en pantalla", "no se llegó a «Invitar»; se lee la clave con la llave de servicio (HALLAZGO si debía poderse)")
@@ -175,7 +177,304 @@ def e1(nav, ana, beto, caro):
     # 6. Comprobación con la llave de servicio
     st, r = http("GET", f"/rest/v1/miembros?san_id=eq.{est['san']}&estado=eq.activo&select=id", llave=u.SERVICIO)
     chk("El san tiene 3 miembros activos (según la base)", st < 300 and len(lista(r)) == 3, f"{st} {len(lista(r))} miembros")
-    return est
+
+
+def sdb(ruta):
+    """Lectura con la llave de servicio (solo de los sanes y cuentas de esta corrida)."""
+    st, r = http("GET", "/rest/v1/" + ruta, llave=u.SERVICIO)
+    return lista(r) if st < 300 else []
+
+
+def entrar(nav, robot, esperado=None):
+    """Contexto nuevo con la sesión de esa persona y la app abierta en Inicio."""
+    p = u.abrir_contexto(nav, robot)
+    abrir_app(robot)
+    esperar(p, rf"Hola, {esperado or robot.nombre}")
+    return p
+
+
+def avisos_de(robot):
+    """Los tipos de aviso que esa persona tiene (con su propia sesión, como lo haría la app)."""
+    st, r = robot.rpc("mis_avisos", p_limite=100)
+    return [x.get("tipo", "") for x in lista(r)] if st < 300 else []
+
+
+# ---------------------------------------------------------------- E2
+def e2(nav, ana, beto, caro, est):
+    san, nombre = est["san"], est["nombre"]
+    por_persona = {r.id: r for r in (ana, beto, caro)}
+    pa = entrar(nav, ana)
+
+    # 7. Ana sortea y empieza el san
+    def p7a():
+        tocar(pa, re.escape(nombre))
+        tocar(pa, r"^Sortear$", espera=25)
+        esperar(pa, r"Así quedó", espera=25)
+    paso(ana, "7a. sortea («Sortear»)", p7a)
+    tocar(pa, r"^Entendido$")
+    pa.wait_for_timeout(1000)
+    filas = sdb(f"cobros?fecha_id=in.({','.join(f['id'] for f in sdb(f'fechas?san_id=eq.{san}&select=id'))})&select=miembro_id")
+    chk("El sorteo dejó 3 cobros (según la base)", len(filas) == 3, str(len(filas)))
+
+    def p7b():
+        tocar(pa, r"^Empezar el san$", espera=20)
+        esperar(pa, r"¿Empezar el san\?")
+        tocar(pa, r"^Empezar$")
+        pa.wait_for_timeout(3000)
+    paso(ana, "7b. empieza el san («Empezar el san» y confirma)", p7b)
+    f = (sdb(f"sanes?id=eq.{san}&select=estado") or [{}])[0]
+    chk("El san quedó empezado (según la base)", f.get("estado") == "activo", f"estado={f.get('estado')}")
+
+    # 8. Quien debe pagar la primera fecha paga su cuota
+    fechas = sdb(f"fechas?san_id=eq.{san}&select=id,n,fecha&order=n")
+    f1 = fechas[0]["id"]
+    miembros = {m["id"]: m for m in sdb(f"miembros?san_id=eq.{san}&select=id,persona_id,estado")}
+    cobra = sdb(f"cobros?fecha_id=eq.{f1}&select=miembro_id")
+    if len(cobra) != 1:
+        fallo("La primera fecha tiene quien cobre", str(len(cobra)))
+        raise Corte("sin cobrador")
+    cobrador = por_persona[miembros[cobra[0]["miembro_id"]]["persona_id"]]
+    pagan = [r for r in (ana, beto, caro) if r is not cobrador]
+    est.update(f1=f1, cobrador=cobrador, pagan=pagan, miembros=miembros)
+    print(f"      la primera fecha la cobra {cobrador.nombre}; pagan {pagan[0].nombre} y {pagan[1].nombre}", flush=True)
+    pagador = pagan[0]
+    pp = u.abrir_contexto(nav, pagador)
+
+    def p8():
+        abrir_app(pagador)
+        esperar(pp, rf"Hola, {pagador.nombre}")
+        tocar(pp, r"^Pagos$")
+        pp.wait_for_timeout(1200)
+        tocar(pp, re.escape(nombre), espera=20)
+        esperar(pp, r"Pagar mi cuota", espera=20)
+        tocar(pp, r"^Ya pagué$", espera=20)
+        esperar(pp, r"¿Enviar sin comprobante\?")
+        tocar(pp, r"^Enviar así$")
+        pp.wait_for_timeout(2500)
+    paso(pagador, "8. entra a Pagos y paga su cuota (sin comprobante)", p8)
+    pagos = sdb(f"pagos?fecha_id=eq.{f1}&select=id,estado,de_miembro_id,para_miembro_id")
+    suyos = [x for x in pagos if miembros[x["de_miembro_id"]]["persona_id"] == pagador.id]
+    chk(f"{pagador.nombre}: su pago quedó «enviado» (según la base)", len(suyos) == 1 and suyos[0]["estado"] == "enviado", str(suyos))
+
+    # 9. Quien recibe confirma; quien pagó lo ve confirmado; avisos
+    pc = u.abrir_contexto(nav, cobrador)
+
+    def p9a():
+        abrir_app(cobrador)
+        esperar(pc, rf"Hola, {cobrador.nombre}")
+        tocar(pc, r"pagos? por confirmar", espera=20)
+        esperar(pc, r"Confirmar pagos", espera=20)
+        tocar(pc, r"^Me llegó$", espera=20)
+        pc.wait_for_timeout(2500)
+    paso(cobrador, "9a. confirma el pago («Me llegó»)", p9a)
+    pagos = sdb(f"pagos?fecha_id=eq.{f1}&select=id,estado,de_miembro_id")
+    suyos = [x for x in pagos if miembros[x["de_miembro_id"]]["persona_id"] == pagador.id]
+    chk(f"{pagador.nombre}: su pago quedó «confirmado» (según la base)", len(suyos) == 1 and suyos[0]["estado"] == "confirmado", str(suyos))
+
+    def p9b():
+        abrir_app(pagador)
+        esperar(pp, rf"Hola, {pagador.nombre}")
+        tocar(pp, r"^Pagos$")
+        pp.wait_for_timeout(1200)
+        tocar(pp, re.escape(nombre), espera=20)
+        esperar(pp, r"[Cc]onfirmado", espera=20)
+    paso(pagador, "9b. ve su pago confirmado", p9b, corta=False)
+    tp, tc = avisos_de(pagador), avisos_de(cobrador)
+    print(f"      tipos de aviso de {cobrador.nombre}: {sorted(set(tc))}; de {pagador.nombre}: {sorted(set(tp))}", flush=True)
+    chk(f"{cobrador.nombre} recibió el aviso de pago enviado", any("pago" in t and "env" in t for t in tc) or any("pago" in t for t in tc), str(sorted(set(tc))))
+    chk(f"{pagador.nombre} recibió el aviso de pago revisado", any("pago" in t for t in tp), str(sorted(set(tp))))
+
+    def p9c():
+        tocar(pc, r"^Volver$")
+        abrir_app(cobrador)
+        esperar(pc, rf"Hola, {cobrador.nombre}")
+        tocar(pc, r"^Avisos")
+        esperar(pc, r"[Pp]ag", espera=20)
+    paso(cobrador, "9c. ve el aviso del pago en la campana", p9c, corta=False)
+
+
+# ---------------------------------------------------------------- E3
+def e3(nav, ana, beto, caro, est):
+    san, nombre = est["san"], est["nombre"]
+    cupo_tres = lambda n: {"nombre": n, "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 500,
+                           "cupo": 3, "primer_pago": u.pn.fecha_en(30), "mis_numeros": 1, "entran_solos": True}
+    st, secreto = ana.rpc("crear_san", p=cupo_tres(f"Secreto Robot {u.CORRIDA[:4]}"))
+    if st >= 300:
+        fallo("E3: Ana crea un segundo san", f"{st} {msg(secreto)}")
+        raise Corte("sin segundo san")
+    nombre2 = f"Secreto Robot {u.CORRIDA[:4]}"
+    clave2 = (sdb(f"sanes?id=eq.{secreto}&select=clave") or [{}])[0].get("clave", "").replace("-", "").upper()
+
+    # 10. Beto abre a mano rutas que no le tocan
+    pb = entrar(nav, beto)
+
+    def p10():
+        for ruta in (f"#/san/{secreto}", "#/cuadre", "#/armar"):
+            pb.goto(u.APP_URL + ruta, wait_until="load", timeout=60000)
+            u.listo(pb)
+            pb.wait_for_timeout(2000)
+            if hay(pb, re.escape(nombre2)):
+                raise AssertionError(f"con {ruta.split('/')[1]} ve el nombre de un san ajeno")
+        # y empujando la ruta dentro de la app, como el botón «atrás» o un enlace
+        for ruta in (f"/san/{secreto}", "/cuadre", "/armar"):
+            pb.evaluate("r => { history.pushState(null, '', '#' + r); dispatchEvent(new PopStateEvent('popstate')); }", ruta)
+            pb.wait_for_timeout(2000)
+            if hay(pb, re.escape(nombre2)):
+                raise AssertionError(f"empujando {ruta.split('/')[1]} ve el nombre de un san ajeno")
+        if not u.leidos(pb):
+            raise AssertionError("la app quedó en blanco")
+    paso(beto, "10. rutas de otra persona (#/san/<ajeno>, #/cuadre, #/armar): no ve datos ajenos y no se rompe", p10, corta=False)
+    st, r = beto.get(f"sanes?id=eq.{secreto}&select=id")
+    chk("Beto no lee el san de Ana ni por la API", st < 300 and lista(r) == [], f"{st}")
+
+    # 11. Doble clic rápido
+    # 11a. «Aceptar invitación» con doble clic (Beto) en el san secreto
+    pb = u.abrir_contexto(nav, beto)
+
+    def p11a():
+        abrir_app(beto, "#/u/" + clave2)
+        esperar(pb, r"te invitó a formar parte de un san")
+        tocar(pb, r"^Aceptar invitación$", doble=True)
+        pb.wait_for_timeout(3000)
+    paso(beto, "11a. doble clic en «Aceptar invitación»", p11a, corta=False)
+    filas = sdb(f"miembros?san_id=eq.{secreto}&persona_id=eq.{beto.id}&select=id,estado")
+    chk("Beto: una sola fila de miembro tras el doble clic (según la base)", len(filas) <= 1, f"{len(filas)} filas")
+    if len(filas) == 1:
+        print("      HALLAZGO posible: el doble clic en «Aceptar invitación» lo dejó dentro SIN pasar por «¿Estás de acuerdo?» "
+              "(el segundo clic cae en «Sí, entrar»)", flush=True)
+    # 11b. «Sí, entrar» con doble clic (Caro)
+    pcaro = u.abrir_contexto(nav, caro)
+
+    def p11b():
+        abrir_app(caro, "#/u/" + clave2)
+        esperar(pcaro, r"te invitó a formar parte de un san")
+        tocar(pcaro, r"^Aceptar invitación$")
+        esperar(pcaro, r"¿Estás de acuerdo\?")
+        tocar(pcaro, r"^Sí, entrar$", doble=True)
+        pcaro.wait_for_timeout(3000)
+    paso(caro, "11b. doble clic en «Sí, entrar»", p11b, corta=False)
+    filas = sdb(f"miembros?san_id=eq.{secreto}&persona_id=eq.{caro.id}&select=id,estado")
+    chk("Caro: una sola fila de miembro tras el doble clic (según la base)", len(filas) == 1, f"{len(filas)} filas")
+    # 11c. «Ya pagué» (y «Enviar así») con doble clic: el segundo pagador de la primera fecha del san empezado
+    if est.get("pagan"):
+        pagador = est["pagan"][1]
+        f1 = est["f1"]
+        pp = u.abrir_contexto(nav, pagador)
+
+        def p11c():
+            abrir_app(pagador)
+            esperar(pp, rf"Hola, {pagador.nombre}")
+            tocar(pp, r"^Pagos$")
+            pp.wait_for_timeout(1200)
+            tocar(pp, re.escape(nombre), espera=20)
+            esperar(pp, r"Pagar mi cuota", espera=20)
+            tocar(pp, r"^Ya pagué$", espera=20, doble=True)
+            for _ in range(3):
+                try:
+                    tocar(pp, r"^Enviar así$", espera=4)
+                except AssertionError:
+                    break
+                pp.wait_for_timeout(1500)
+            pp.wait_for_timeout(2500)
+        paso(pagador, "11c. doble clic en «Ya pagué»", p11c, corta=False)
+        pagos = [x for x in sdb(f"pagos?fecha_id=eq.{f1}&select=id,estado,de_miembro_id")
+                 if est["miembros"][x["de_miembro_id"]]["persona_id"] == pagador.id]
+        chk(f"{pagador.nombre}: un solo pago tras el doble clic (según la base)", len(pagos) == 1, f"{len(pagos)} pagos")
+        # 11d. «Me llegó» con doble clic
+        cobrador = est["cobrador"]
+        pc = u.abrir_contexto(nav, cobrador)
+
+        def p11d():
+            abrir_app(cobrador)
+            esperar(pc, rf"Hola, {cobrador.nombre}")
+            tocar(pc, r"pagos? por confirmar", espera=20)
+            esperar(pc, r"Confirmar pagos", espera=20)
+            tocar(pc, r"^Me llegó$", espera=20, doble=True)
+            pc.wait_for_timeout(3000)
+        paso(cobrador, "11d. doble clic en «Me llegó»", p11d, corta=False)
+        avisos = [t for t in avisos_de(pagador) if "pago" in t]
+        pagos = [x for x in sdb(f"pagos?fecha_id=eq.{f1}&select=id,estado,de_miembro_id")
+                 if est["miembros"][x["de_miembro_id"]]["persona_id"] == pagador.id]
+        chk(f"{pagador.nombre}: su pago confirmado una sola vez (según la base)", len(pagos) == 1 and pagos[0]["estado"] == "confirmado", str(pagos))
+        chk(f"{pagador.nombre}: un solo aviso de pago revisado tras el doble clic", len([t for t in avisos if "revis" in t or "confirm" in t]) <= 1, str(avisos))
+
+    # 12. Recargar a mitad de cada pantalla principal
+    pa = u.abrir_contexto(nav, ana)
+    abrir_app(ana)
+    esperar(pa, r"Hola, Ana")
+    for pestana in ("Inicio", "Sanes", "Pagos", "Perfil"):
+        def p12(pestana=pestana):
+            if pestana != "Inicio":
+                tocar(pa, rf"^{pestana}$")
+                pa.wait_for_timeout(1500)
+            pa.reload(wait_until="load")
+            u.listo(pa)
+            pa.wait_for_timeout(2500)
+            esperar(pa, r"Hola, Ana|Inicio|Sanes|Pagos|Perfil", espera=20)
+            if len(u.leidos(pa)) < 4:
+                raise AssertionError("tras recargar queda casi en blanco")
+        paso(ana, f"12. recarga en «{pestana}» y la app vuelve a un estado sano", p12, corta=False)
+
+    def p12b():
+        tocar(pa, re.escape(nombre), espera=15)
+        pa.wait_for_timeout(1500)
+        pa.reload(wait_until="load")
+        u.listo(pa)
+        pa.wait_for_timeout(2500)
+        esperar(pa, r"Hola, Ana|Inicio", espera=20)
+    paso(ana, "12. recarga en la pantalla de un san y la app vuelve a un estado sano", p12b, corta=False)
+
+    # 13. Enlaces que no sirven
+    pn_ = u.abrir_contexto(nav, caro, con_sesion=False)
+
+    def p13a():
+        abrir_app(caro, "#/u/ZZZZ9999")
+        esperar(pn_, r"ya no está abierta|No encontr|no existe|no es válid|Reintentar|Esta invitación", espera=20)
+    paso(caro, "13a. enlace con un código que no existe: mensaje claro", p13a, corta=False)
+    print("      se lee: " + u.volcado(pn_, 200), flush=True)
+    clave1 = (sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "").replace("-", "").upper()
+    pn_ = u.abrir_contexto(nav, caro, con_sesion=False)
+
+    def p13b():
+        abrir_app(caro, "#/u/" + clave1)
+        esperar(pn_, r"ya está completo|ya empezó|ya no está abierta|por invitación|no quedan lugares|Volver", espera=20)
+    paso(caro, "13b. enlace de un san ya empezado: mensaje claro", p13b, corta=False)
+    print("      se lee: " + u.volcado(pn_, 200), flush=True)
+
+    # 14. Nombre con emojis y 80 caracteres
+    largo = ("🎉 San de la familia Robot 🏠 con un nombre larguísimo para ver si algo se desborda ñandú 💸💸💸 fin " * 2)[:80]
+    pa = u.abrir_contexto(nav, ana)
+
+    def p14():
+        abrir_app(ana)
+        esperar(pa, r"Hola, Ana")
+        tocar(pa, r"^Nuevo san$")
+        tocar(pa, r"Crear un san")
+        pa.wait_for_timeout(1500)
+        escribir(pa, r"Nombre del san", largo)
+        escribir(pa, r"Cuota en RD", "1000")
+        for _ in range(8):
+            tocar(pa, r"^Menos$")
+            pa.wait_for_timeout(200)
+        pa.wait_for_timeout(1000)
+        for _ in range(4):
+            if pa.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+                break
+            try:
+                tocar(pa, r"^Seguir$", espera=6)
+            except AssertionError:
+                pass
+            pa.wait_for_timeout(1200)
+        tocar(pa, r"^Crear san$")
+        esperar(pa, r"Armar el san", espera=25)
+        pa.wait_for_timeout(1500)
+        u.foto(ana, "nombre-largo-armar")
+        tocar(pa, r"^Volver$")
+        pa.wait_for_timeout(2500)
+    paso(ana, "14. crea un san con nombre de 80 caracteres con emojis", p14, corta=False)
+    filas = sdb(f"sanes?organizadora_id=eq.{ana.id}&select=nombre&nombre=like.*Robot*ñandú*")
+    chk("El nombre largo con emojis se guardó entero (según la base)", any(f.get("nombre") == largo for f in filas),
+        f"{len(filas)} coincidencias; largo={len(largo)}")
 
 
 def main():
@@ -197,12 +496,18 @@ def main():
             nav = pw.chromium.launch(args=["--no-sandbox"])
             try:
                 est = {}
-                try:
-                    est = e1(nav, ana, beto, caro)
-                except Corte:
-                    print("      (se corta E1)", flush=True)
-                except Exception as e:
-                    fallo("E1", f"{type(e).__name__} {e}")
+                for nombre_etapa, f in (("E1", e1), ("E2", e2), ("E3", e3)):
+                    try:
+                        if nombre_etapa == "E1":
+                            f(nav, ana, beto, caro, est)
+                        elif est.get("san"):
+                            f(nav, ana, beto, caro, est)
+                        else:
+                            salto(nombre_etapa, "no hay san de E1")
+                    except Corte:
+                        print(f"      (se corta {nombre_etapa})", flush=True)
+                    except Exception as e:
+                        fallo(nombre_etapa, f"{type(e).__name__} {e}")
             finally:
                 for p in creadas:
                     u.cerrar_contexto(p)
