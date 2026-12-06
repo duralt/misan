@@ -261,7 +261,8 @@ def bloque_b_c(A, B, C, D, E):
     primero = date.today() + timedelta(days=7)
     san = llamar("B. crear_san", A, "crear_san", p={
         "nombre": f"Prueba {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [primero.isoweekday()],
-        "cuota": 1000, "cupo": 4, "primer_pago": primero.isoformat(), "mis_numeros": 1})
+        "cuota": 1000, "cupo": 4, "primer_pago": primero.isoformat(), "mis_numeros": 1,
+        "entran_solos": True})
     ok("B. A crea el san por sorteo de la app")
     st, r = A.get(f"sanes?id=eq.{san}&select=clave,estado")
     clave = lista(r)[0]["clave"] if lista(r) else None
@@ -478,6 +479,11 @@ def bloque_f(A, B, E):
     codigo = filas[0]["codigo"]
     st, r = E.rpc("invitaciones_del_san", p_san=san)
     chk("F. una persona ajena no lee los códigos", st >= 400, f"{st}")
+    st, r = A.get(f"sanes?id=eq.{san}&select=clave")
+    clave_cerrada = lista(r)[0]["clave"] if lista(r) else ""
+    st, r = E.rpc("unirse_con_clave", p_clave=clave_cerrada, p_numeros=1)
+    chk("F. en un san por invitación la clave sola no deja entrar a quien no tiene fila",
+        st >= 400 and "es por invitación: pídele tu enlace a quien organiza" in msg(r), f"{st} {msg(r)}")
     st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": codigo}, llave=ANON)
     fila = lista(r)[0] if lista(r) else {}
     chk("F. sin sesión se ve la invitación con el código personal",

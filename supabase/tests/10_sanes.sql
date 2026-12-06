@@ -19,7 +19,7 @@ select lives_ok($$ select set_config('t.san', public.crear_san('{"entran_solos":
 select is((select rol::text from public.miembros where san_id = current_setting('t.san')::uuid), 'organizadora',
   'Quien crea el san queda como organizadora');
 select matches((select clave from public.sanes where id = current_setting('t.san')::uuid),
-  '^[A-Z0-9]{4}-[A-Z0-9]{4}$', 'El san trae una clave con formato');
+  '^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$', 'El san trae una clave con formato');
 select set_config('t.clave', (select clave from public.sanes where id = current_setting('t.san')::uuid), true);
 
 select throws_ok($$ select public.crear_san('{"nombre":"","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":100,"cupo":4,"primer_pago":"2027-01-04"}'::jsonb) $$,

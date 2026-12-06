@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(38);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -36,7 +36,14 @@ select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c1')) $$
 select is((select count(*)::int from public.ver_invitacion('no-existe-ninguno')), 0, 'Un código que no existe no devuelve nada');
 select results_eq($$ select para_nombre, numeros, personal, entran_solos, organizadora from public.ver_invitacion(current_setting('t.c1')) $$,
   $$ values ('Uno', 1.0, true, false, 'Marisol C.') $$, 'Con el código personal se ve a quién invitaron, sin apellido completo');
-select ok((select to_jsonb(v)::text !~ '809|\+1' from public.ver_invitacion(current_setting('t.c1')) v), 'Sin teléfonos');
+select set_config('t.vj', (select to_jsonb(v)::text from public.ver_invitacion(current_setting('t.c1')) v), true);
+reset role;
+select ok(not exists (
+  select 1 from jsonb_each_text(current_setting('t.vj')::jsonb) e, public.miembros_contacto c join public.miembros m on m.id = c.miembro_id
+   where m.san_id = current_setting('t.s')::uuid
+     and (e.value = c.telefono or regexp_replace(e.value, '\D', '', 'g') = regexp_replace(c.telefono, '\D', '', 'g')
+          or strpos(e.value, right(c.telefono, 7)) > 0)), 'Ningún valor de la invitación es un teléfono del san');
+select pg_temp.como(null);
 select results_eq($$ select personal, para_nombre is null, orden::text, frecuencia::text, cupo, primera_fecha from public.ver_invitacion(current_setting('t.clave')) $$,
   $$ values (false, true, 'sorteo_app', 'semanal', 4, '2027-12-06'::date) $$, 'Con la clave del san se ve lo general');
 
@@ -51,6 +58,8 @@ select is((select persona_id from public.miembros where san_id = current_setting
 select is((select estado from public.miembros where san_id = current_setting('t.s')::uuid and nombre = 'Uno'), 'activo', 'y activo');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.s')::uuid), 4, 'El san sigue con 4 miembros');
 select is((select count(*)::int from public.miembros_invitacion where codigo = current_setting('t.c1')), 0, 'El código se borró');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select is((select p.nombre from public.personas p join public.miembros m on m.persona_id = p.id where m.san_id = current_setting('t.s')::uuid and m.nombre = 'Uno'), 'Darío', 'Quien organiza ve el nombre de la cuenta que aceptó');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c1')) $$, 'P0001', 'Esa invitación no existe o ya se usó.', 'Un solo uso');
 select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c2')) $$, 'P0001', 'Ya estás en este san.', 'Quien ya es del san no toma otro lugar');
@@ -91,6 +100,26 @@ select throws_ok($$ select public.crear_san('{"nombre":"M","modalidad":"igual","
   'P0001', 'El tope va de medio o enteros: ½, 1, 2, 3…', 'Tampoco 1½');
 select lives_ok($$ select set_config('t.m', public.crear_san('{"nombre":"M","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"tope_por_persona":0.5,"medios":true,"mis_numeros":0.5,"primer_pago":"2027-12-06"}'::jsonb)::text, true) $$, 'Con medios el tope puede ser medio');
 select is((select tope_por_persona from public.sanes where id = current_setting('t.m')::uuid), 0.5, 'Y se guarda como 0.5');
+
+-- con el san ya empezado
+select public.invitar(current_setting('t.o')::uuid, 'Cuatro', '809-555-0094', 1);
+select set_config('t.c4', (select codigo from public.invitaciones_del_san(current_setting('t.o')::uuid) where nombre = 'Cuatro'), true);
+reset role;
+update public.sanes set estado = 'activo' where id = current_setting('t.o')::uuid;
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c4')) $$, 'P0001', 'El san ya empezó', 'Con el san empezado no se acepta');
+
+-- un san por invitación: quien tiene su fila por teléfono validado la reclama con la clave; quien no, no entra
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select set_config('t.v', public.crear_san('{"nombre":"Por teléfono","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"primer_pago":"2027-12-06","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.cv', (select clave from public.sanes where id = current_setting('t.v')::uuid), true);
+select public.invitar(current_setting('t.v')::uuid, 'Junior', '809-555-0003', 1);
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select throws_ok($$ select public.unirse_con_clave(current_setting('t.cv'), 1) $$, 'P0001', 'Este san es por invitación: pídele tu enlace a quien organiza.', 'Sin fila invitada no se entra con la clave');
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select lives_ok($$ select public.unirse_con_clave(current_setting('t.cv'), 1) $$, 'Con teléfono validado reclama su fila con la clave');
+select results_eq($$ select count(*)::int, max(estado::text) from public.miembros where san_id = current_setting('t.v')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000003' $$,
+  $$ values (1, 'activo') $$, 'Una sola fila, activa');
 
 select * from finish();
 rollback;

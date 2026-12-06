@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -47,8 +47,10 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.inv2', public.invitar(current_setting('t.san')::uuid, 'Ana', '809-555-0004', 2)::text, true);
 select is((select persona_id from public.miembros where id = current_setting('t.inv2')::uuid), null::uuid,
   'Quien no es encontrable queda sin persona hasta que acepte');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave')) $$, 'P0001', 'Este san es por invitación: pídele tu enlace a quien organiza.', 'Sin fila invitada, la clave sola no deja entrar a un san por invitación');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
-select lives_ok($$ select public.unirse_con_clave(current_setting('t.clave')) $$, 'Ana entra con la clave');
+select lives_ok($$ select public.unirse_con_clave(current_setting('t.clave')) $$, 'Ana reclama con la clave la fila que ya tenía por teléfono');
 select results_eq($$ select count(*)::int, max(numeros)::int, max(estado::text) from public.miembros
                       where san_id = current_setting('t.san')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000004' $$,
   $$ values (1, 2, 'activo') $$, 'Entra con los números que le invitaron, sin duplicarse');

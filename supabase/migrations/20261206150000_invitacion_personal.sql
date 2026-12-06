@@ -10,6 +10,25 @@ alter table public.sanes add constraint sanes_tope_medio_con_medios check (tope_
 -- 2. Solo los sanes abiertos dejan entrar con la clave
 alter table public.sanes add column entran_solos boolean not null default false;
 
+-- 4. Claves nuevas del san: 12 caracteres (60 bits); las de 8 que ya existen siguen valiendo
+alter table public.sanes drop constraint sanes_clave_check;
+alter table public.sanes add constraint sanes_clave_check check (clave ~ '^[A-Z0-9]{4}-[A-Z0-9]{4}(-[A-Z0-9]{4})?$');
+create or replace function public.gen_clave() returns text
+language plpgsql set search_path = '' as $$
+declare
+  v_alf constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_bytes bytea := extensions.gen_random_bytes(12);
+  v_r text := '';
+  i integer;
+begin
+  for i in 0 .. 11 loop
+    v_r := v_r || substr(v_alf, (get_byte(v_bytes, i) % 32) + 1, 1);
+    if i in (3, 7) then v_r := v_r || '-'; end if;
+  end loop;
+  return v_r;
+end;
+$$;
+
 -- 3. Un código personal, secreto, por cada invitación (sin permisos para la app)
 create table public.miembros_invitacion (
   miembro_id uuid primary key references public.miembros (id) on delete cascade,
@@ -60,19 +79,27 @@ $$;
 
 create function public.aceptar_invitacion(p_codigo text) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare v_yo uuid := public.quien(); m public.miembros; s public.sanes;
+declare v_yo uuid := public.quien(); v_cod text := trim(coalesce(p_codigo, '')); v_san uuid; m public.miembros; s public.sanes;
 begin
-  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id
-   where c.codigo = trim(coalesce(p_codigo, '')) for update of mm;
+  select mm.san_id into v_san from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if v_san is null then raise exception 'Esa invitación no existe o ya se usó.'; end if;
+  -- Orden de bloqueos, el mismo de armar_san y sortear_reparto: primero el san, luego sus miembros.
+  -- Todo se comprueba DESPUÉS de bloquear: así dos personas con el mismo código o dos códigos de la misma persona no se cruzan.
+  select * into s from public.sanes where id = v_san for update;
+  perform 1 from public.miembros where san_id = v_san order by id for update;
+  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
   if not found or m.estado <> 'invitado' or (m.persona_id is not null and m.persona_id <> v_yo) then
     raise exception 'Esa invitación no existe o ya se usó.';
   end if;
   if exists (select 1 from public.miembros o where o.san_id = m.san_id and o.persona_id = v_yo and o.id <> m.id) then
     raise exception 'Ya estás en este san.';
   end if;
-  select * into s from public.sanes where id = m.san_id for update;
   if s.estado <> 'formando' then raise exception 'El san ya empezó'; end if;
-  update public.miembros set persona_id = v_yo, estado = 'activo', unido = now() where id = m.id;
+  begin
+    update public.miembros set persona_id = v_yo, estado = 'activo', unido = now() where id = m.id;
+  exception when unique_violation then
+    raise exception 'Ya estás en este san.';
+  end;
   perform public.aviso(s.organizadora_id, 'invitacion_respondida',
     format('%s aceptó la invitación a %s', m.nombre, s.nombre),
     jsonb_build_object('san_id', s.id, 'miembro_id', m.id));
@@ -82,14 +109,16 @@ $$;
 
 create function public.rechazar_invitacion(p_codigo text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_yo uuid := public.quien(); m public.miembros; s public.sanes;
+declare v_yo uuid := public.quien(); v_cod text := trim(coalesce(p_codigo, '')); v_san uuid; m public.miembros; s public.sanes;
 begin
-  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id
-   where c.codigo = trim(coalesce(p_codigo, '')) for update of mm;
+  select mm.san_id into v_san from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if v_san is null then raise exception 'Esa invitación no existe o ya se usó.'; end if;
+  select * into s from public.sanes where id = v_san for update;
+  perform 1 from public.miembros where san_id = v_san order by id for update;
+  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
   if not found or m.estado <> 'invitado' or (m.persona_id is not null and m.persona_id <> v_yo) then
     raise exception 'Esa invitación no existe o ya se usó.';
   end if;
-  select * into s from public.sanes where id = m.san_id for update;
   if s.estado <> 'formando' then raise exception 'El san ya empezó'; end if;
   update public.miembros set estado = 'rechazo', unido = null where id = m.id;
   perform public.aviso(s.organizadora_id, 'invitacion_respondida',
