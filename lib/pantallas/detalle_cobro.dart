@@ -201,7 +201,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                        color: const Color(0xFF2E7D32).withAlpha(30), borderRadius: BorderRadius.circular(10)),
+                        color: t.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
                     child: Text('Ya te llegó todo.', style: t.textTheme.bodyLarge),
                   ),
                 // 1. Lo que te llega.

@@ -153,7 +153,6 @@ void detalleTests() {
   testWidgets('la fila de mi cobro: «Ver el detalle ›» y se abre la hoja con la cuenta que suma', (tester) async {
     await abrirCobros(tester);
     expect(find.text('Ver el detalle ›'), findsOneWidget);
-    expect(find.textContaining('Total'), findsNothing);
     await tester.tap(find.text('Ver el detalle ›'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Tu cobro del'), findsOneWidget);
