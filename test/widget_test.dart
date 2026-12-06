@@ -1097,7 +1097,7 @@ void main() {
     await tester.tap(find.text('Seguir con mi correo'));
     await tester.pumpAndSettle();
     expect(find.text('Paso 2 de 7'), findsOneWidget);
-    expect(find.text('Te mandamos un código de 6 números para confirmar que el correo es tuyo.'),
+    expect(find.text('Te mandaremos un código de 6 números para confirmar que el correo es tuyo.'),
         findsOneWidget);
     await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
     await tester.pump();
@@ -2839,7 +2839,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.17.4'), findsOneWidget);
+    expect(find.text('MiSan 0.17.5'), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
