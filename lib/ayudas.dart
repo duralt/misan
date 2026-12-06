@@ -36,7 +36,7 @@ class Ayudas {
   );
 
   static const TextoAyuda ganancia = TextoAyuda(
-    titulo: 'Quien organiza gana por organizar',
+    titulo: 'Quien organiza cobra una comisión',
     texto:
         'Quien organiza se queda con un porcentaje de cada entrega por su trabajo. Todo el mundo lo ve antes de entrar.',
     ejemplo: 'Por ejemplo: con 5 %, de una entrega de RD\$20,000 son RD\$1,000.',
@@ -80,7 +80,7 @@ class Ayudas {
   static const TextoAyuda teLlegan = TextoAyuda(
     titulo: 'Te llegan',
     texto:
-        'Es lo que te pagan los demás ese día: tu propia cuota no te la pagas a ti. Si el san tiene ganancia, la ganancia de quien organiza sale de ahí.',
+        'Es lo que te pagan los demás ese día: tu propia cuota no te la pagas a ti. Si el san tiene comisión, la comisión de quien organiza sale de ahí.',
     ejemplo:
         'Por ejemplo: los demás te pagan RD\$18,000 y esos RD\$18,000 son los que te llegan.',
   );

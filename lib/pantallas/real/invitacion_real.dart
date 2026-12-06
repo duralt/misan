@@ -237,7 +237,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (inv.gananciaPct > 0)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Quien organiza gana el ${inv.gananciaPct} %',
+            titulo: 'Quien organiza cobra una comisión del ${inv.gananciaPct} %',
             subtitulo: 'De cada entrega que cobra otra persona.',
           ),
       ]),

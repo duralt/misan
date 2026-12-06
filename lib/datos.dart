@@ -335,7 +335,7 @@ class SanNuevo {
       throw ArgumentError('En un san que se rifa no se admite medio número.');
     }
     if (gananciaPct < 0 || gananciaPct > 10) {
-      throw ArgumentError('La ganancia va de 1 % a 10 % de cada entrega.');
+      throw ArgumentError('La comisión va de 1 % a 10 % de cada entrega.');
     }
     // Cada persona lleva medio número o números enteros, nunca 1½ (los topes van en mitades).
     if (!cantidadValida(topeNumeros, escala) || !cantidadValida(apartados, escala)) {
@@ -361,12 +361,12 @@ class SanNuevo {
   /// «De cada entrega de RD$20,000 se descuentan RD$1,000. En todo el san ganas RD$9,000.»
   String get lineaCuentaGanancia =>
       'De cada entrega de ${rd(entregaDeFecha)} se descuentan ${rd(gananciaDe(entregaDeFecha))}. '
-      'En todo el san ganas ${rd(gananciaDe(entregaDeFecha) * (participantes - 1))}.';
+      'En todo el san, tu comisión es ${rd(gananciaDe(entregaDeFecha) * (participantes - 1))}.';
 
   /// «Quien organiza gana 5 % de cada entrega: RD$1,000 de la tuya.» Nulo sin ganancia.
   String? lineaGananciaDe(int n) => gananciaPct == 0
       ? null
-      : 'Quien organiza gana $gananciaPct % de cada entrega: ${rd(gananciaDe(cobroDeU(n)))} de la tuya.';
+      : 'Quien organiza cobra una comisión de $gananciaPct % de cada entrega: ${rd(gananciaDe(cobroDeU(n)))} de la tuya.';
 
   /// Si quien organiza abrió el san para que cada quien elija su fecha por el enlace.
   final EleccionAbierta? eleccion;
@@ -435,7 +435,7 @@ class SanNuevo {
   /// «Ese día no pagas tu cuota: te llegan RD$18,000.»
   String lineaNeto(int n) => gananciaPct == 0
       ? 'Ese día no pagas tu cuota: te llegan ${rd(netoDeU(n))}.'
-      : 'Ese día no pagas tu cuota y se descuenta la ganancia: te llegan ${rd(netoDeU(n))}.';
+      : 'Ese día no pagas tu cuota y se descuenta la comisión: te llegan ${rd(netoDeU(n))}.';
 
   /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
   String lineaNumeros(int n) =>
@@ -720,7 +720,7 @@ List<String> textosDeDondeSale({
       : 'Los demás te pagan ${rd(otros)}';
   return <String>[
     montoPegado(uno),
-    if (ganancia > 0) montoPegado('De ahí, ${rd(ganancia)} son la ganancia de quien organiza'),
+    if (ganancia > 0) montoPegado('De ahí, ${rd(ganancia)} son la comisión de quien organiza'),
   ];
 }
 
@@ -1166,7 +1166,7 @@ class San {
   String? get lineaTuGanancia {
     final ({int total, int llevas})? g = gananciaDeQuienOrganiza;
     if (g == null || organizadora != yo || !puedeOrganizar(this)) return null;
-    return 'Tu ganancia: ${rd(g.total)} en todo el san · llevas ${rd(g.llevas)}';
+    return 'Tu comisión: ${rd(g.total)} en todo el san · llevas ${rd(g.llevas)}';
   }
 
   /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
@@ -1190,7 +1190,7 @@ class San {
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
 
   String get resumen {
-    final String g = gananciaPct == 0 ? 'sin ganancia' : 'ganancia $gananciaPct %';
+    final String g = gananciaPct == 0 ? 'sin comisión' : 'comisión $gananciaPct %';
     return '${rd(cuota)} $frecuencia · $numeros números · $g';
   }
 
@@ -1258,13 +1258,13 @@ class DesgloseCobro {
   /// Una sola frase para el lector de pantalla.
   String get paraLector {
     final String g =
-        ganancia > 0 ? '; de ahí, ${_sinRD(ganancia)} son la ganancia de quien organiza' : '';
+        ganancia > 0 ? '; de ahí, ${_sinRD(ganancia)} son la comisión de quien organiza' : '';
     return 'Te llegan ${_sinRD(neto)} pesos. Los demás te pagan ${_sinRD(turno - cuotaPropia)}$g. '
         '$notaCuotaPropia${ganancia > 0 ? ' $notaGanancia' : ''}';
   }
 
   /// Cómo llega la ganancia a quien organiza (MiSan no mueve dinero).
-  static const String notaGanancia = 'Quien cobra le pasa la ganancia a quien organiza.';
+  static const String notaGanancia = 'Quien cobra le pasa la comisión a quien organiza.';
 
   static String _sinRD(int v) => miles(v);
 }

@@ -313,7 +313,7 @@ void main() {
     test('quien organiza ve su ganancia total y lo que lleva', () {
       final San s = turnos();
       expect(s.gananciaDeQuienOrganiza, (total: 600, llevas: 400));
-      expect(s.lineaTuGanancia, 'Tu ganancia: RD\$600 en todo el san · llevas RD\$400');
+      expect(s.lineaTuGanancia, 'Tu comisión: RD\$600 en todo el san · llevas RD\$400');
     });
 
     test('sin ganancia no hay línea', () {
@@ -321,11 +321,11 @@ void main() {
       expect(oficina.lineaTuGanancia, isNull);
     });
 
-    test('el Excel trae la columna «Ganancia de quien organiza» solo si hay ganancia', () {
+    test('el Excel trae la columna «Comisión de quien organiza» solo si hay ganancia', () {
       final List<List<String>> con = filasDeSan(turnos());
-      expect(con.first.last, 'Ganancia de quien organiza');
+      expect(con.first.last, 'Comisión de quien organiza');
       expect(con.every((List<String> f) => f.length == con.first.length), isTrue);
-      expect(filasDeSan(turnos(pct: 0)).first.contains('Ganancia de quien organiza'), isFalse);
+      expect(filasDeSan(turnos(pct: 0)).first.contains('Comisión de quien organiza'), isFalse);
     });
   });
 

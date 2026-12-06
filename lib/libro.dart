@@ -602,7 +602,7 @@ List<Movimiento> movimientosDe(San san) {
             monto: san.gananciaDe(c.value),
             estado: estadoCobro,
             cuando: e.fecha,
-            nota: 'Ganancia de quien organiza.',
+            nota: 'Comisión de quien organiza.',
           ));
         }
       }
@@ -865,8 +865,8 @@ String textoDeMovimiento(Movimiento x, Miembro m) {
       return 'Cobró su turno de ${rd(x.monto)} · $suf';
     case TipoMovimiento.ganancia:
       return x.de == m
-          ? 'Ganancia de quien organiza: ${rd(x.monto)} · $suf'
-          : 'Recibió ${rd(x.monto)} de ganancia por organizar · $suf';
+          ? 'Comisión de quien organiza: ${rd(x.monto)} · $suf'
+          : 'Recibió ${rd(x.monto)} de comisión por organizar · $suf';
     case TipoMovimiento.cuota:
     case TipoMovimiento.pagoEntrePersonas:
     case TipoMovimiento.cuotaCubierta:
@@ -888,7 +888,7 @@ String _queFue(Movimiento x) {
   final String tipo = switch (x.tipo) {
     TipoMovimiento.cuota => 'Cuota',
     TipoMovimiento.cobro => 'Cobro',
-    TipoMovimiento.ganancia => 'Ganancia',
+    TipoMovimiento.ganancia => 'Comisión',
     TipoMovimiento.pagoEntrePersonas => 'Pago entre personas',
     TipoMovimiento.cuotaCubierta => 'Cuota cubierta',
   };

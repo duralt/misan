@@ -10,10 +10,11 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
+import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
 import '../real/detalle_cobro.dart' show FilaDetalleCobro, textoPersonasQuePagaron;
 import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'real/gestion_san_real.dart' show hojaQuitarDelSanReal;
@@ -303,6 +304,8 @@ class _FilaFecha extends StatelessWidget {
             recibido: llega?.recibido,
             porConfirmar: llega?.porConfirmar,
             filas: filas,
+            ganancia: real?.ganancia ?? llega?.ganancia ?? 0,
+            cobrador: x.miembro,
           ),
         ),
       );
@@ -319,6 +322,26 @@ class _FilaFecha extends StatelessWidget {
     );
   }
 
+  /// Una línea bajo el estado de mi cobro: la comisión que falta enviar o que espera confirmación. Solo si la
+  /// fecha llegó, hay comisión y todavía no está confirmada.
+  String? _lineaComision(int ganancia, Miembro cobrador) {
+    if (!modoReal || ganancia <= 0 || san.recibeViaDe(cobrador) == PagoVia.organizadora) return null;
+    final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
+    if (d.isAfter(DateTime(hoy.year, hoy.month, hoy.day))) return null;
+    final String? fechaId = fechaIdReal(san.id, indice);
+    final String? fila = sanesReales.filaDe[san.id]?[cobrador.id];
+    if (fechaId == null || fila == null) return null;
+    final PagoReal? pago = pagoDeComision(sanesReales.libro, fechaId, fila);
+    final EstadoComision e = estadoDeComision(fecha: fecha, hoy: hoy, pago: pago);
+    final String? org = sanesReales.libro.filaOrganiza(san.id);
+    final String quien = org == null ? 'quien organiza' : sanesReales.libro.nombreDe(org);
+    return switch (e) {
+      EstadoComision.pendiente || EstadoComision.noLlego => montoPegado('Comisión pendiente de enviar: ${rd(ganancia)}'),
+      EstadoComision.enviada => 'Comisión enviada: falta que $quien confirme',
+      _ => null,
+    };
+  }
+
   Widget _bloqueMiTurno(
     BuildContext context,
     Color texto, {
@@ -327,8 +350,11 @@ class _FilaFecha extends StatelessWidget {
     int? porConfirmar,
     String parte = '',
     List<FilaDetalleCobro>? filas,
+    int ganancia = 0,
+    Miembro? cobrador,
   }) {
     final TextTheme tt = Theme.of(context).textTheme;
+    final String? lineaComision = cobrador == null ? null : _lineaComision(ganancia, cobrador);
     // Con la lista de personas, el renglón cuenta personas; sin ella, dice el dinero como antes.
     final String? porPersonas = filas == null || filas.isEmpty
         ? null
@@ -341,6 +367,7 @@ class _FilaFecha extends StatelessWidget {
       children: <Widget>[
         Text(porPersonas ?? (filas != null && filas.isNotEmpty ? null : av.principal) ?? textoMiTurno(fecha: fecha, hoy: hoy, parte: parte),
             style: tt.labelMedium!.copyWith(color: texto)),
+        if (lineaComision != null) Text(lineaComision, style: tt.labelMedium!.copyWith(color: texto)),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text('Ver el detalle ›',
@@ -745,10 +772,10 @@ class _PestanaMiembros extends StatelessWidget {
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),
-        if ((modoReal ? lineaTuGananciaReal(san) : san.lineaTuGanancia) != null)
+        if ((modoReal ? lineaTuComisionReal(san) : san.lineaTuGanancia) != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text((modoReal ? lineaTuGananciaReal(san) : san.lineaTuGanancia)!,
+            child: Text((modoReal ? lineaTuComisionReal(san) : san.lineaTuGanancia)!,
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
           ),
         Grupo(

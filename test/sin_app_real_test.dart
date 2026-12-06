@@ -239,7 +239,7 @@ void main() {
     ];
     prepararReal(f);
     await irAMiembros(tester);
-    expect(find.text('Tu ganancia: RD\$100 en todo el san · llevas RD\$0'), findsOneWidget);
+    expect(find.text('Tu comisión: RD\$100 en todo el san · te han entregado RD\$0 · pendiente RD\$0'), findsOneWidget);
     await cerrar(tester);
   });
 }

@@ -540,7 +540,7 @@ List<List<String>> filasDeSan(San san) {
       'Paga por fecha',
       'Cobra en total',
       'Fecha de cobro',
-      if (conGanancia) 'Ganancia de quien organiza',
+      if (conGanancia) 'Comisión de quien organiza',
     ],
     for (final Participacion p in san.participaciones)
       <String>[

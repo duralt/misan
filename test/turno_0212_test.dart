@@ -27,7 +27,7 @@ void main() {
     expect(n(textosDeDondeSale(neto: 2000)), 'Los demás te pagan RD\$2,000');
     expect(n(textosDeDondeSale(neto: 2000, personasQuePagan: 3, cuotaCadaUna: 1000)), 'Los demás te pagan RD\$2,000');
     expect(n(textosDeDondeSale(neto: 1850, ganancia: 150)),
-        'Los demás te pagan RD\$2,000|De ahí, RD\$150 son la ganancia de quien organiza');
+        'Los demás te pagan RD\$2,000|De ahí, RD\$150 son la comisión de quien organiza');
     expect(notaCuotaPropia, 'Tu propia cuota no te la pagas a ti.');
   });
 

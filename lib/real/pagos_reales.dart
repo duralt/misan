@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
+import '../datos.dart' show rd;
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
 import 'opiniones.dart';
@@ -16,7 +17,7 @@ const String columnasCubiertas =
     'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
 const String columnasSalidas = 'id,san_id,miembro_id,pedida_por,toma_miembro_id,estado';
 const String columnasPagos =
-    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,anotado_por';
+    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,anotado_por,revisado';
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
@@ -105,6 +106,7 @@ class PagoReal {
     this.cubiertaId,
     this.salidaId,
     this.anotadoPor,
+    this.revisado,
   });
 
   factory PagoReal.deFila(Map<String, Object?> f) => PagoReal(
@@ -121,6 +123,7 @@ class PagoReal {
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,
         anotadoPor: f['anotado_por'] as String?,
+        revisado: f['revisado'] == null ? null : DateTime.tryParse('${f['revisado']}')?.toLocal(),
       );
 
   final String id;
@@ -144,6 +147,9 @@ class PagoReal {
 
   /// La persona (cuenta) de quien organiza si anotó este pago por alguien sin la app.
   final String? anotadoPor;
+
+  /// Cuándo lo revisó quien recibe (si la lectura lo trae).
+  final DateTime? revisado;
 }
 
 /// Un pedido de salida a mitad del san (tabla `salidas`).
@@ -837,3 +843,36 @@ String textoComprobanteRepetido(String donde) {
   }
   return 'Este comprobante ya se usó en otro pago${d.isEmpty ? '' : ' ($d)'}. Revisa en tu banco antes de confirmar.';
 }
+
+// ---------- La comisión de quien organiza ----------
+
+/// En qué va la comisión que quien cobra le pasa a quien organiza.
+enum EstadoComision { noLlega, pendiente, enviada, confirmada, noLlego }
+
+/// [pago] es el pago tipo `ganancia` de esa fecha (nulo si no se ha enviado). Si la fecha todavía no llega,
+/// no hay nada que enviar.
+EstadoComision estadoDeComision({required DateTime fecha, required DateTime hoy, PagoReal? pago}) {
+  switch (pago?.estado) {
+    case 'enviado':
+      return EstadoComision.enviada;
+    case 'confirmado':
+      return EstadoComision.confirmada;
+    case 'no_llego' || 'rechazado':
+      return EstadoComision.noLlego;
+  }
+  final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
+  final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
+  return d.isAfter(h) ? EstadoComision.noLlega : EstadoComision.pendiente;
+}
+
+/// El pago tipo `ganancia` de [cobradorFila] en la fecha [fechaId], sea quien sea quien lo mira.
+PagoReal? pagoDeComision(LibroReal l, String fechaId, String cobradorFila) {
+  for (final PagoReal p in l.pagos) {
+    if (p.fechaId == fechaId && p.de == cobradorFila && p.tipo == 'ganancia') return p;
+  }
+  return null;
+}
+
+/// «Tu comisión: RD$900 en todo el san · te han entregado RD$300 · pendiente RD$300».
+String textoTuComision({required int total, required int entregado, required int pendiente}) =>
+    'Tu comisión: ${rd(total)} en todo el san · te han entregado ${rd(entregado)} · pendiente ${rd(pendiente)}';

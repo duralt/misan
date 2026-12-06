@@ -12,6 +12,7 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
+import '../detalle_cobro.dart' show ArgsDetalleCobro, mostrarDetalleCobro;
 import 'salida_real.dart' show CuentaParaDevolver, filasDeSalidasReal;
 import 'comprobante_real.dart';
 
@@ -100,13 +101,23 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     if (org == null) continue;
     final PagoReal? ya = l.miPago(c.fechaId, c.miembroId, org, tipo: 'ganancia');
     if (ya != null && ya.estado == 'confirmado') continue;
+    final String quien = l.nombreDe(org);
+    final San? san = sanPorId(c.sanId);
+    final int indice = _indiceDeFecha(c.sanId, c.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuenta),
-      titulo: 'Ganancia de quien organiza: ${rd(c.ganancia)}',
+      titulo: 'Comisión pendiente de enviar a $quien: ${rd(c.ganancia)}',
       subtitulo: ya == null
-          ? '${sanPorId(c.sanId)?.nombre ?? ''} · tu cobro del ${_fecha(c.fecha)}'
-          : textoEstadoPago(ya.estado),
-      pie: ya != null && ya.estado == 'enviado' ? null : _BotonGanancia(fechaId: c.fechaId),
+          ? '${san?.nombre ?? ''} · tu cobro del ${_fecha(c.fecha)}'
+          : (ya.estado == 'enviado' ? 'Enviada · falta que $quien confirme' : textoEstadoPago(ya.estado)),
+      // Tocar la fila abre la hoja de ese cobro (ahí está la comisión explicada).
+      alTocar: san == null || indice < 0
+          ? null
+          : () => mostrarDetalleCobro(
+                context,
+                ArgsDetalleCobro(san: san, indice: indice, fecha: c.fecha, cobrador: yo, ganancia: c.ganancia, neto: c.neto),
+              ),
+      pie: ya != null && ya.estado == 'enviado' ? null : BotonEnviarComision(fechaId: c.fechaId),
     ));
   }
   return filas;
@@ -157,16 +168,19 @@ List<Widget> filasMasAdelanteReal(BuildContext context) {
   ];
 }
 
-class _BotonGanancia extends StatefulWidget {
-  const _BotonGanancia({required this.fechaId});
+/// «Ya se la envié»: le avisa a quien organiza que ya se le pasó la comisión (`enviar_ganancia`). Lo usan
+/// «Te toca» en Pagos y la hoja «Detalle de tu cobro»; al terminar llama a [alTerminar].
+class BotonEnviarComision extends StatefulWidget {
+  const BotonEnviarComision({super.key, required this.fechaId, this.alTerminar});
 
   final String fechaId;
+  final VoidCallback? alTerminar;
 
   @override
-  State<_BotonGanancia> createState() => _EstadoBotonGanancia();
+  State<BotonEnviarComision> createState() => _EstadoBotonEnviarComision();
 }
 
-class _EstadoBotonGanancia extends State<_BotonGanancia> {
+class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
   bool _ocupado = false;
 
   Future<void> _enviar() async {
@@ -175,6 +189,7 @@ class _EstadoBotonGanancia extends State<_BotonGanancia> {
     try {
       await enviarGananciaReal(widget.fechaId, null);
       if (mounted) avisar(context, 'Le avisamos a quien organiza');
+      widget.alTerminar?.call();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -187,7 +202,7 @@ class _EstadoBotonGanancia extends State<_BotonGanancia> {
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(
           onPressed: _ocupado ? null : _enviar,
-          child: const Text('Ya se la pasé'),
+          child: const Text('Ya se la envié'),
         ),
       );
 }
@@ -698,12 +713,13 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                 for (final PagoReal p in lista)
                   Grupo(hijos: <Widget>[
                     Fila(
-                      titulo: '${l.nombreDe(p.de)} · ${rd(p.monto)}',
+                      titulo: p.tipo == 'ganancia'
+                          ? 'Comisión de tu san ${sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? ''}: ${l.nombreDe(p.de)} te envió ${rd(p.monto)}'
+                          : '${l.nombreDe(p.de)} · ${rd(p.monto)}',
                       tituloFuerte: true,
                       subtitulo: <String>[
                         sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '',
                         if (l.diaDeFecha(p.fechaId) != null) 'cuota del ${_fecha(l.diaDeFecha(p.fechaId)!)}',
-                        if (p.tipo == 'ganancia') 'ganancia',
                         if (p.tipo == 'devolucion') 'devolución',
                       ].where((String x) => x.isNotEmpty).join(' · '),
                       pie: RevisarPagoTarjeta(
@@ -1037,6 +1053,16 @@ Widget? esperaDeCarga() {
   );
 }
 
+/// La posición (desde 0) de la fecha [fechaId] entre las de [sanId], o -1 si no está.
+int _indiceDeFecha(String sanId, String fechaId) {
+  for (int i = 0; i < 400; i++) {
+    final String? f = fechaIdReal(sanId, i);
+    if (f == null) return -1;
+    if (f == fechaId) return i;
+  }
+  return -1;
+}
+
 /// El id de la fecha número [indice] (desde 0) de [sanId], en el orden del servidor.
 String? fechaIdReal(String sanId, int indice) {
   final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
@@ -1108,21 +1134,29 @@ class _EstadoLineaLoQueTeLlega extends State<LineaLoQueTeLlega> {
   Widget build(BuildContext context) => widget.construir(_llega);
 }
 
-/// «Tu ganancia» de quien organiza con las cifras del servidor: la suma de `ganancia` de las filas de
-/// `estado_cuotas` del san (en todo el san y en las fechas que ya pasaron). «—» si el servidor no da
-/// filas. Nula si no toca enseñarla.
-String? lineaTuGananciaReal(San san) {
+/// «Tu comisión» de quien organiza con las cifras del servidor: la suma de `ganancia` de las filas de
+/// `estado_cuotas` del san, lo que ya me entregaron (pagos tipo comisión CONFIRMADOS) y lo pendiente de las
+/// fechas que ya llegaron. «—» si el servidor no da filas. Nula si no toca enseñarla.
+String? lineaTuComisionReal(San san) {
   if (san.gananciaPct == 0 || san.seRifa || !puedeOrganizar(san)) return null;
   final List<CuotaReal> filas = <CuotaReal>[
     for (final CuotaReal c in sanesReales.libro.cuotas)
       if (c.sanId == san.id) c,
   ];
-  if (filas.isEmpty) return 'Tu ganancia: — en todo el san · llevas —';
+  if (filas.isEmpty) return 'Tu comisión: — en todo el san';
   int total = 0;
-  int llevas = 0;
+  int llegadas = 0;
+  final DateTime h = hoy;
+  final Set<String> fechasDelSan = <String>{};
   for (final CuotaReal c in filas) {
     total += c.ganancia;
-    if (c.n - 1 < san.proximaFecha) llevas += c.ganancia;
+    fechasDelSan.add(c.fechaId);
+    if (!c.fecha.isAfter(h)) llegadas += c.ganancia;
   }
-  return 'Tu ganancia: ${rd(total)} en todo el san · llevas ${rd(llevas)}';
+  int entregado = 0;
+  for (final PagoReal p in sanesReales.libro.pagos) {
+    if (p.tipo == 'ganancia' && p.estado == 'confirmado' && fechasDelSan.contains(p.fechaId)) entregado += p.monto;
+  }
+  final int pendiente = llegadas > entregado ? llegadas - entregado : 0;
+  return textoTuComision(total: total, entregado: entregado, pendiente: pendiente);
 }

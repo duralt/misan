@@ -297,7 +297,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final int cada = entrega * _gananciaPct ~/ 100;
     final int fechas = _cantidad < 1 ? 1 : _cantidad;
     return 'De cada entrega de ${rd(entrega)} se descuentan ${rd(cada)}. '
-        'En todo el san ganas ${rd(cada * (fechas - 1))}.';
+        'En todo el san, tu comisión es ${rd(cada * (fechas - 1))}.';
   }
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
@@ -1001,15 +1001,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               Expanded(
                 child: MergeSemantics(
                   child: Fila(
-                    titulo: 'Quien organiza gana por organizar',
+                    titulo: 'Quien organiza cobra una comisión',
                     subtitulo: !_puedeCambiarGanancia
                         ? 'Ya hay gente dentro: no se puede cambiar.'
-                        : (_gananciaOn ? null : 'Sin ganancia: nadie cobra por organizar.'),
+                        : (_gananciaOn ? null : 'Sin comisión: nadie cobra por organizar.'),
                     fin: _puedeCambiarGanancia
                         ? Switch(
                             value: _gananciaOn,
                             onChanged: (bool v) => setState(() => _gananciaOn = v))
-                        : Text(_gananciaOn ? '$_gananciaPct %' : 'Sin ganancia',
+                        : Text(_gananciaOn ? '$_gananciaPct %' : 'Sin comisión',
                             style: t.textTheme.bodyLarge),
                   ),
                 ),

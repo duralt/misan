@@ -181,10 +181,10 @@ void main() {
       }
 
       await hastaGanancia();
-      await tester.scrollUntilVisible(find.text('Quien organiza gana por organizar'), 150,
+      await tester.scrollUntilVisible(find.text('Quien organiza cobra una comisión'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsOneWidget);
-      expect(find.text('Sin ganancia'), findsOneWidget);
+      expect(find.text('Sin comisión'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
     });
@@ -201,29 +201,29 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Seguir'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Quien organiza gana por organizar'), 150,
+      await tester.scrollUntilVisible(find.text('Quien organiza cobra una comisión'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsNothing);
-      expect(find.text('Sin ganancia'), findsNothing);
+      expect(find.text('Sin comisión'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
     });
 
-    testWidgets('el estado de cuenta de quien cobra trae «Ganancia de quien organiza» con su monto',
+    testWidgets('el estado de cuenta de quien cobra trae «Comisión de quien organiza» con su monto',
         (WidgetTester tester) async {
       pantalla(tester, const Size(900, 1400));
       await tester.pumpWidget(MaterialApp(
         theme: construirTema(paletaMarca, Brightness.light),
         home: PantallaEstadoCuenta(san: turnos(), miembro: Gente.ana),
       ));
-      expect(find.text('Ganancia de quien organiza'), findsOneWidget);
+      expect(find.text('Comisión de quien organiza'), findsOneWidget);
       expect(find.text('RD\$200'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(MaterialApp(
         theme: construirTema(paletaMarca, Brightness.light),
         home: PantallaEstadoCuenta(san: turnos(pct: 0), miembro: Gente.ana),
       ));
-      expect(find.text('Ganancia de quien organiza'), findsNothing);
+      expect(find.text('Comisión de quien organiza'), findsNothing);
     });
   });
 

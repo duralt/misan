@@ -12,8 +12,8 @@ import '../tema.dart';
 import '../archivos/archivos.dart';
 import '../paises.dart' show urlWhatsApp;
 import '../real/avisos_reales.dart' show cuandoTexto;
-import '../real/pagos_reales.dart' show PagoReal;
-import 'real/pagos_real.dart' show RevisarPagoTarjeta, fechaIdReal;
+import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
+import 'real/pagos_real.dart' show BotonEnviarComision, RevisarPagoTarjeta, fechaIdReal;
 import 'real/comprobante_real.dart' show verComprobanteReal;
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
@@ -284,6 +284,47 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     );
   }
 
+  List<Widget> _bloqueComision(ThemeData t, int ganancia) {
+    if (!modoReal || ganancia <= 0 || _cargando) return const <Widget>[];
+    // Quien cobra por medio de quien organiza no pasa comisión: ya está en la cuenta.
+    if (_esMio && _a.san.recibeViaDe(_a.cobrador) == PagoVia.organizadora) return const <Widget>[];
+    if (!_esMio && !puedeOrganizar(_a.san)) return const <Widget>[];
+    final String? fila = sanesReales.filaDe[_a.san.id]?[_a.cobrador.id];
+    if (fila == null) return const <Widget>[];
+    final PagoReal? pago = pagoDeComision(sanesReales.libro, _fechaId, fila);
+    final EstadoComision estado = estadoDeComision(fecha: _a.fecha, hoy: hoy, pago: pago);
+    final List<String> l = textosDeComision(
+      estado: estado,
+      propio: _esMio,
+      organiza: _organiza(),
+      cobrador: _a.cobrador.corto,
+      monto: rd(ganancia),
+      fecha: _a.fecha,
+      enviada: pago?.enviado,
+      confirmada: pago?.revisado,
+    ).map(montoPegado).toList();
+    final bool conBoton = _esMio && (estado == EstadoComision.pendiente || estado == EstadoComision.noLlego);
+    return <Widget>[
+      const SizedBox(height: 20),
+      Text('La comisión', style: t.textTheme.titleSmall),
+      const SizedBox(height: 4),
+      Text(l.first, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+      for (final String x in l.skip(1)) Text(x, style: t.textTheme.bodyMedium),
+      if (conBoton)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: BotonEnviarComision(
+            fechaId: _fechaId,
+            alTerminar: () {
+              widget.cambio?.value = true;
+              if (mounted) setState(() {});
+              _leer(silencioso: true);
+            },
+          ),
+        ),
+    ];
+  }
+
   /// Quién organiza el san, con su nombre corto.
   String _organiza() => _a.san.organizadora.corto;
 
@@ -430,6 +471,8 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   ] else
                     linea(_esMio ? 'Total que te toca' : 'Total que le toca', cuenta.total, fuerte: true),
                 ],
+                // 4. La comisión de quien organiza.
+                ..._bloqueComision(t, ganancia),
               ],
             ),
           ),
@@ -482,3 +525,47 @@ class _EstadoListaDeCobro extends State<ListaDeCobro> {
 /// «RD$1,850 + RD$150 de comisión = RD$2,000»: lo que queda más la comisión es lo que pagan los demás.
 String textoComprobacionComision(int neto, int comision) =>
     montoPegado('${rd(neto)} + ${rd(comision)} de comisión = ${rd(neto + comision)}');
+
+String _d(DateTime d) => fechaCorta(d).substring(4);
+
+/// Las líneas del bloque «La comisión»: los textos según en qué va (y el botón solo en «pendiente» y «no llegó»).
+/// Sale solo si hay comisión y quien cobra la paga directo (o si quien mira es quien organiza).
+List<String> textosDeComision({
+  required EstadoComision estado,
+  required bool propio,
+  required String organiza,
+  required String cobrador,
+  required String monto,
+  required DateTime fecha,
+  DateTime? enviada,
+  DateTime? confirmada,
+}) {
+  final String? env = enviada == null ? null : _d(enviada);
+  final String? conf = confirmada == null ? null : _d(confirmada);
+  if (propio) {
+    return switch (estado) {
+      EstadoComision.noLlega => <String>['Comisión de $organiza: $monto', 'Se la envías cuando llegue tu cobro, desde el ${_d(fecha)}.'],
+      EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'Te falta enviarle $monto a $organiza.'],
+      EstadoComision.enviada => <String>[env == null ? 'Comisión enviada' : 'Comisión enviada el $env', 'Falta que $organiza confirme que le llegó.'],
+      EstadoComision.confirmada => <String>[
+          'Comisión entregada',
+          conf == null ? '$organiza confirmó que le llegó $monto.' : '$organiza confirmó el $conf que le llegó $monto.',
+        ],
+      EstadoComision.noLlego => <String>['$organiza dice que no le llegó la comisión.'],
+    };
+  }
+  return switch (estado) {
+    EstadoComision.noLlega => <String>['Tu comisión: $monto', '$cobrador te la envía cuando llegue su cobro, desde el ${_d(fecha)}.'],
+    EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'A $cobrador le falta enviarte $monto.'],
+    EstadoComision.enviada => <String>[
+        env == null ? 'Comisión enviada' : 'Comisión enviada el $env',
+        '$cobrador te la envió${env == null ? '' : ' el $env'}: confírmala en Confirmar pagos.',
+      ],
+    EstadoComision.confirmada => <String>[
+        'Comisión entregada',
+        conf == null ? 'Confirmaste que te llegó $monto.' : 'Confirmaste el $conf que te llegó $monto.',
+      ],
+    EstadoComision.noLlego => <String>['Dijiste que no te llegó la comisión de $cobrador.'],
+  };
+}
+

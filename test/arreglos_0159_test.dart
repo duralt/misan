@@ -133,7 +133,7 @@ void main() {
 
     test('la cabecera dice «ganancia 5 %» y la demostración solo tiene ganancia en el almacén', () {
       expect(turnos().resumen, contains('ganancia 5 %'));
-      expect(turnos(pct: 0).resumen, contains('sin ganancia'));
+      expect(turnos(pct: 0).resumen, contains('sin comisión'));
       expect(sanAlmacen.gananciaPct, 5);
       for (final San s in <San>[oficina, familiar, contabilidad, barrio]) {
         expect(s.gananciaPct, 0, reason: s.id);
@@ -238,7 +238,7 @@ void main() {
       ));
       expect(find.text('Tu cobro'), findsOneWidget);
       expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
-      expect(find.textContaining('son la ganancia de quien organiza'), findsOneWidget);
+      expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
       expect(find.text(rd(2800)), findsOneWidget);
       expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsOneWidget);
@@ -247,7 +247,7 @@ void main() {
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: DesgloseCobroTarjeta(sin)),
       ));
-      expect(find.textContaining('son la ganancia de quien organiza'), findsNothing);
+      expect(find.textContaining('son la comisión de quien organiza'), findsNothing);
       expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsNothing);
     });
 
@@ -268,11 +268,11 @@ void main() {
         ));
         await tester.tap(find.text('Abrir'));
         await tester.pumpAndSettle();
-        expect(find.text('Ganancia de quien organiza: 5 % de cada entrega.'),
+        expect(find.text('Comisión de quien organiza: 5 % de cada entrega.'),
             pct == 0 ? findsNothing : findsOneWidget);
         expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'),
             pct == 0 ? findsNothing : findsOneWidget);
-        expect(find.text('Sin ganancia: nadie cobra comisión.'),
+        expect(find.text('Sin comisión: nadie cobra comisión.'),
             pct == 0 ? findsOneWidget : findsNothing);
         await tester.pumpWidget(const SizedBox());
       }
@@ -289,14 +289,14 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Seguir'));
       await tester.pumpAndSettle();
-      final Finder fila = find.widgetWithText(Fila, 'Quien organiza gana por organizar');
+      final Finder fila = find.widgetWithText(Fila, 'Quien organiza cobra una comisión');
       await tester.ensureVisible(fila);
       await tester.pump();
-      expect(find.text('Sin ganancia: nadie cobra por organizar.'), findsOneWidget);
+      expect(find.text('Sin comisión: nadie cobra por organizar.'), findsOneWidget);
       expect(find.text('Porcentaje de cada entrega'), findsNothing);
       await tester.tap(find.descendant(of: fila, matching: find.byType(Switch)));
       await tester.pumpAndSettle();
-      expect(find.text('Sin ganancia: nadie cobra por organizar.'), findsNothing);
+      expect(find.text('Sin comisión: nadie cobra por organizar.'), findsNothing);
       expect(find.text('Porcentaje de cada entrega'), findsOneWidget);
       expect(find.textContaining('se descuentan'), findsOneWidget);
       expect(find.text('Todo el mundo lo ve antes de entrar.'), findsOneWidget);

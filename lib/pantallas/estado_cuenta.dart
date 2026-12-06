@@ -331,7 +331,7 @@ class _HojaA4 extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Expanded(
-                            child: Text('Ganancia de quien organiza',
+                            child: Text('Comisión de quien organiza',
                                 style: _e(14, color: _k.tintaSuave))),
                         Text(rd(gananciaDeOrganiza), style: _e(15, peso: FontWeight.w600)),
                       ],
