@@ -578,6 +578,70 @@ def bloque_h(A, D, E):
     chk("H. quien no organiza no lo cambia", st >= 400, f"{st} {msg(r)}")
 
 
+def bloque_i(A, B, C, D, E, san_b, san_d):
+    """Lecturas de pagos y salidas (DB13): se salta mientras la función no exista en producción."""
+    st, r = A.rpc("mis_pagos_de_fecha", p_fecha="00000000-0000-0000-0000-000000000000")
+    if st == 404:
+        salto("I. lecturas de pagos y salidas", "mis_pagos_de_fecha / ver_salidas todavía no están en la base de producción")
+        return
+    if not san_b or not san_d:
+        salto("I. lecturas de pagos y salidas", "faltan los sanes de los bloques B y D")
+        return
+    personas = (A, B, C, D)
+    fe, miembros, cobros = datos_san(A, san_b)
+    mid = {m["persona_id"]: m["id"] for m in miembros}
+    f1, f2 = fe[0]["id"], fe[1]["id"]
+    # el san por sorteo: cada quien lee lo suyo de la primera fecha y la suma es lo que estado_cuotas dice que debe
+    todo = True
+    for P in personas:
+        st, r = P.rpc("mis_pagos_de_fecha", p_fecha=f1)
+        filas = lista(r)
+        st2, r2 = P.get(f"estado_cuotas?fecha_id=eq.{f1}&miembro_id=eq.{mid[P.id]}&select=debe")
+        debe = lista(r2)[0]["debe"] if lista(r2) else None
+        if st >= 300 or sum(x["monto"] for x in filas) != debe:
+            todo = False
+            fallo(f"I. {P.letra} mis_pagos_de_fecha suma lo que debe", f"{st} {msg(r)} debe={debe}")
+    if todo:
+        ok("I. en la primera fecha, la suma de mis_pagos_de_fecha es lo que estado_cuotas dice que debe (los cuatro)")
+    pagaron = [P for P in personas if lista(P.rpc("mis_pagos_de_fecha", p_fecha=f1)[1])]
+    chk("I. los pagos ya confirmados de la fecha 1 salen «confirmado»",
+        pagaron and all(x["estado"] == "confirmado" for P in pagaron for x in lista(P.rpc("mis_pagos_de_fecha", p_fecha=f1)[1])), "")
+    # la segunda fecha: nadie ha pagado; sale pendiente, luego enviado, luego confirmado
+    cobra = {c["miembro_id"] for c in cobros if c["fecha_id"] == f2}
+    pagador = [P for P in personas if mid[P.id] not in cobra][0]
+    st, r = pagador.rpc("mis_pagos_de_fecha", p_fecha=f2)
+    filas = lista(r)
+    chk("I. antes de pagar todo sale pendiente", st < 300 and filas and all(x["estado"] == "pendiente" for x in filas), f"{st} {msg(r)}")
+    fila = filas[0]
+    llamar("I. enviar_pago con el monto que dijo el servidor", pagador, "enviar_pago", p_fecha=f2, p_para_miembro=fila["para_miembro_id"], p_monto=fila["monto"])
+    st, r = pagador.rpc("mis_pagos_de_fecha", p_fecha=f2)
+    chk("I. después de enviar sale enviado", any(x["estado"] == "enviado" for x in lista(r)), f"{st} {msg(r)}")
+    receptor = [P for P in personas if mid[P.id] == fila["para_miembro_id"]]
+    if receptor:
+        st, pg = receptor[0].get(f"pagos?fecha_id=eq.{f2}&de_miembro_id=eq.{mid[pagador.id]}&select=id")
+        if lista(pg):
+            llamar("I. quien recibe confirma", receptor[0], "revisar_pago", p_pago=lista(pg)[0]["id"], p_estado="confirmado")
+            st, r = pagador.rpc("mis_pagos_de_fecha", p_fecha=f2)
+            chk("I. y sale confirmado", any(x["estado"] == "confirmado" for x in lista(r)), f"{st} {msg(r)}")
+    st, r = E.rpc("mis_pagos_de_fecha", p_fecha=f1)
+    chk("I. una persona ajena no lee los pagos de la fecha", st >= 400, f"{st}")
+    # las salidas del san D
+    st, r = A.rpc("ver_salidas", p_san=san_d)
+    filas = lista(r)
+    chk("I. quien organiza ve la salida aplicada con montos y nombres",
+        st < 300 and len(filas) == 1 and filas[0]["estado"] == "aplicada" and filas[0]["monto"] == 4000 and filas[0]["devuelto"] == 4000
+        and filas[0]["falta"] == 0 and filas[0]["toma_es_organiza"] is True and filas[0]["sale_nombre"] == C.nombre, f"{st} {msg(r)}")
+    st, r = B.rpc("ver_salidas", p_san=san_d)
+    filas = lista(r)
+    chk("I. otra persona del san ve la aplicada sin montos",
+        st < 300 and len(filas) == 1 and filas[0]["monto"] is None and filas[0]["devuelto"] is None and filas[0]["falta"] is None, f"{st} {msg(r)}")
+    st, r = E.rpc("ver_salidas", p_san=san_d)
+    chk("I. una persona ajena no ve las salidas", st >= 400, f"{st}")
+    st, r = A.rpc("lo_que_te_llega", p_fecha=f1, p_miembro=mid[A.id])
+    fila = lista(r)[0] if lista(r) else {}
+    chk("I. lo_que_te_llega trae lo de la pestaña Cobros", all(k in fila for k in ("bruto", "cuota_propia", "ganancia", "neto", "n", "fecha", "nombre", "via", "recibido", "por_confirmar")), f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -635,6 +699,12 @@ def main():
             print("      (se corta el bloque H)", flush=True)
         except Exception as e:
             fallo("bloque H", f"{type(e).__name__} {e}")
+        try:
+            bloque_i(A, B, C, D, E, san_b, san_d)
+        except Corte:
+            print("      (se corta el bloque I)", flush=True)
+        except Exception as e:
+            fallo("bloque I", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:

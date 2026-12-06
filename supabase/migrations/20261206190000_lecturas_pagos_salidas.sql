@@ -1,0 +1,292 @@
+-- DB13 · lecturas de pagos y salidas, y la propuesta de tomar un número por la invitación normal.
+
+-- =====================================================================
+-- 1. Cuánto le pago a cada quien en una fecha
+-- =====================================================================
+-- Misma cuenta que enviar_pago y estado_cuotas: debe = cuota × números − lo que cobra ella en esa fecha. Ese total se reparte
+-- entre las demás personas a las que les toca cobrar (quien organiza si el cobro es por ella), en proporción a sus números.
+-- Si una parte no sale en pesos enteros, error: no se redondea.
+create function public.mis_pagos_de_fecha(p_fecha uuid)
+returns table(para_miembro_id uuid, para_nombre text, monto integer, estado text, via text, cubierta_por text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  f public.fechas; s public.sanes; m public.miembros;
+  v_org uuid; v_debe numeric; v_parte numeric; c record;
+begin
+  perform public.quien();
+  select * into f from public.fechas where id = p_fecha;
+  if not found then raise exception 'Esa fecha no existe'; end if;
+  select mi.* into m from public.miembros mi where mi.san_id = f.san_id and mi.persona_id = auth.uid() and mi.estado = 'activo';
+  if not found then raise exception 'No eres miembro de este san'; end if;
+  select * into s from public.sanes where id = f.san_id;
+  select mm.id into v_org from public.miembros mm where mm.san_id = s.id and mm.persona_id = s.organizadora_id;
+  v_debe := greatest(
+    s.cuota * m.numeros
+      - coalesce((select sum(k.numeros) from public.cobros k where k.fecha_id = p_fecha and k.miembro_id = m.id), 0)
+        * (s.cupo * s.cuota / s.numeros_por_fecha), 0);
+  if v_debe <= 0 then return; end if;
+  for c in
+    select z.*, sum(z.numeros) over () as total
+      from (select case when k.via = 'directo' then k.miembro_id else v_org end as para,
+                   case when k.via = 'directo' then 'directo' else 'organizadora' end as via_t,
+                   sum(k.numeros) as numeros, array_agg(k.miembro_id) as cobradores
+              from public.cobros k where k.fecha_id = p_fecha
+             group by 1, 2) z
+     where z.para <> m.id
+     order by z.para
+  loop
+    v_parte := v_debe * c.numeros / c.total;
+    if v_parte <> trunc(v_parte) then raise exception 'La cuenta no da pesos enteros.'; end if;
+    return query
+      select c.para, pm.nombre, v_parte::integer,
+             coalesce((select g.estado::text from public.pagos g
+                        where g.fecha_id = p_fecha and g.de_miembro_id = m.id and g.para_miembro_id = c.para
+                          and g.tipo = 'cuota' and g.cubierta_id is null
+                        order by g.enviado desc nulls last limit 1), 'pendiente'),
+             c.via_t,
+             (select cm.nombre from public.cubiertas u join public.miembros cm on cm.id = u.cubre_miembro_id
+               where u.fecha_id = p_fecha and u.deudor_miembro_id = m.id and u.cobra_miembro_id = any (c.cobradores) limit 1)
+        from public.miembros pm where pm.id = c.para;
+  end loop;
+end;
+$$;
+
+-- =====================================================================
+-- 2. Las salidas, con nombres
+-- =====================================================================
+create function public.ver_salidas(p_san uuid)
+returns table(salida_id uuid, estado text, sale_miembro_id uuid, sale_nombre text, toma_miembro_id uuid, toma_nombre text,
+              toma_es_organiza boolean, monto integer, devuelto integer, falta integer, pedida_por_organiza boolean, creada timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_org boolean; v_mios uuid[];
+begin
+  perform public.quien();
+  v_org := public.es_organizadora(p_san);
+  select coalesce(array_agg(m.id), '{}') into v_mios from public.miembros m
+   where m.san_id = p_san
+     and (m.persona_id = auth.uid()
+          or (m.persona_id is null and exists (select 1 from public.miembros_contacto c
+                                                where c.miembro_id = m.id and c.telefono is not distinct from public.mi_telefono())));
+  if not (v_org or public.es_miembro(p_san) or cardinality(v_mios) > 0) then
+    raise exception 'No eres miembro de este san';
+  end if;
+  return query
+    select x.id, x.estado, x.miembro_id, ms.nombre, x.toma_miembro_id, mt.nombre, coalesce(mt.rol = 'organizadora', false),
+           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null
+                when x.estado = 'aplicada' then d.dev else public.cuotas_confirmadas(x.miembro_id) end,
+           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null else d.dev end,
+           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null
+                when x.estado = 'aplicada' then 0 else greatest(public.cuotas_confirmadas(x.miembro_id) - d.dev, 0) end,
+           (x.pedida_por is not null and x.pedida_por = s.organizadora_id),
+           x.creada
+      from public.salidas x
+      join public.sanes s on s.id = x.san_id
+      join public.miembros ms on ms.id = x.miembro_id
+      left join public.miembros mt on mt.id = x.toma_miembro_id
+      cross join lateral (select coalesce(sum(g.monto), 0)::integer as dev from public.pagos g
+                           where g.salida_id = x.id and g.estado = 'confirmado') d
+     where x.san_id = p_san
+       and (v_org or x.estado = 'aplicada' or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios))
+     order by x.creada desc, x.id;
+end;
+$$;
+
+-- =====================================================================
+-- 3. Quien tomaría un número y la invitación normal
+-- =====================================================================
+-- aceptar o rechazar por cualquier camino de invitación equivale a responder_salida (la fila sigue `invitado` hasta que se aplique).
+create function public.salida_que_espera(p_miembro uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select x.id from public.salidas x where x.toma_miembro_id = p_miembro and x.estado = 'esperando_persona' limit 1;
+$$;
+create or replace function public.responder_invitacion(p_miembro uuid, p_acepta boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare m public.miembros; s public.sanes;
+begin
+  perform public.quien();
+  select * into m from public.miembros where id = p_miembro;
+  if not found or m.persona_id is distinct from auth.uid() then
+    raise exception 'Esa invitación no es tuya';
+  end if;
+  if m.estado <> 'invitado' then raise exception 'Ya respondiste esa invitación'; end if;
+  if exists (select 1 from public.salidas x where x.toma_miembro_id = m.id and x.estado = 'por_devolver') then
+    raise exception 'Ya respondiste esa invitación';
+  end if;
+  if public.salida_que_espera(m.id) is not null then
+    -- es una propuesta de tomar un número: equivale a responder_salida
+    perform public.responder_salida(public.salida_que_espera(m.id), p_acepta);
+    return;
+  end if;
+  select * into s from public.sanes where id = m.san_id for update;
+  if s.estado <> 'formando' then raise exception 'El san ya empezó'; end if;
+  update public.miembros
+     set estado = case when p_acepta then 'activo'::public.estado_miembro else 'rechazo'::public.estado_miembro end,
+         unido = case when p_acepta then now() else null end
+   where id = p_miembro;
+  perform public.aviso(s.organizadora_id, 'invitacion_respondida',
+    format('%s %s la invitación a %s', m.nombre, case when p_acepta then 'aceptó' else 'rechazó' end, s.nombre),
+    jsonb_build_object('san_id', s.id, 'miembro_id', p_miembro));
+end;
+$function$;
+
+create or replace function public.aceptar_invitacion(p_codigo text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_yo uuid := public.quien(); v_cod text := trim(coalesce(p_codigo, '')); v_san uuid; m public.miembros; s public.sanes;
+begin
+  select mm.san_id into v_san from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if v_san is null then raise exception 'Esa invitación no existe o ya se usó.'; end if;
+  -- Orden de bloqueos, el mismo de armar_san y sortear_reparto: primero el san, luego sus miembros.
+  select * into s from public.sanes where id = v_san for update;
+  perform 1 from public.miembros where san_id = v_san order by id for update;
+  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if not found or (m.estado <> 'invitado' and not m.sin_app) or (m.persona_id is not null and m.persona_id <> v_yo) then
+    raise exception 'Esa invitación no existe o ya se usó.';
+  end if;
+  if exists (select 1 from public.miembros o where o.san_id = m.san_id and o.persona_id = v_yo and o.id <> m.id) then
+    raise exception 'Ya estás en este san.';
+  end if;
+  if exists (select 1 from public.salidas x where x.toma_miembro_id = m.id and x.estado = 'por_devolver') then
+    raise exception 'Ya respondiste esa invitación';
+  end if;
+  if public.salida_que_espera(m.id) is not null then
+    -- propuesta de tomar un número: equivale a responder_salida(…, true); la fila sigue invitada hasta que se aplique
+    begin
+      update public.miembros set persona_id = v_yo where id = m.id;
+    exception when unique_violation then
+      raise exception 'Ya estás en este san.';
+    end;
+    perform public.responder_salida(public.salida_que_espera(m.id), true);
+    delete from public.miembros_invitacion where miembro_id = m.id;
+    return m.id;
+  end if;
+  -- una persona que llevaba quien organiza puede pasarse a la app con el san ya andando
+  if s.estado <> 'formando' and not m.sin_app then raise exception 'El san ya empezó'; end if;
+  begin
+    update public.miembros set persona_id = v_yo, estado = 'activo', sin_app = false, unido = coalesce(unido, now()) where id = m.id;
+  exception when unique_violation then
+    raise exception 'Ya estás en este san.';
+  end;
+  -- Cobros de quien llevaba quien organiza: con el san formando vuelven al camino del san (como llevar_sin_app(false));
+  -- con el san activo siguen por quien organiza (no se cambia el camino del dinero a mitad).
+  if m.sin_app and s.estado = 'formando' then
+    update public.cobros set via = s.pago_via where miembro_id = m.id;
+  end if;
+  delete from public.miembros_invitacion where miembro_id = m.id;
+  perform public.aviso(s.organizadora_id, 'invitacion_respondida',
+    format('%s aceptó la invitación a %s', m.nombre, s.nombre),
+    jsonb_build_object('san_id', s.id, 'miembro_id', m.id));
+  return m.id;
+end;
+$function$;
+
+create or replace function public.rechazar_invitacion(p_codigo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_yo uuid := public.quien(); v_cod text := trim(coalesce(p_codigo, '')); v_san uuid; m public.miembros; s public.sanes;
+begin
+  select mm.san_id into v_san from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if v_san is null then raise exception 'Esa invitación no existe o ya se usó.'; end if;
+  select * into s from public.sanes where id = v_san for update;
+  perform 1 from public.miembros where san_id = v_san order by id for update;
+  select mm.* into m from public.miembros mm join public.miembros_invitacion c on c.miembro_id = mm.id where c.codigo = v_cod;
+  if not found or (m.estado <> 'invitado' and not m.sin_app) or (m.persona_id is not null and m.persona_id <> v_yo) then
+    raise exception 'Esa invitación no existe o ya se usó.';
+  end if;
+  if public.salida_que_espera(m.id) is not null then
+    -- propuesta de tomar un número: equivale a responder_salida(…, false)
+    update public.miembros set persona_id = v_yo where id = m.id;
+    perform public.responder_salida(public.salida_que_espera(m.id), false);
+    return;
+  end if;
+  if m.sin_app then
+    -- no quiere la app: sigue siendo una persona que lleva quien organiza
+    delete from public.miembros_invitacion where miembro_id = m.id;
+    return;
+  end if;
+  if s.estado <> 'formando' then raise exception 'El san ya empezó'; end if;
+  update public.miembros set estado = 'rechazo', unido = null where id = m.id;
+  perform public.aviso(s.organizadora_id, 'invitacion_respondida',
+    format('%s rechazó la invitación a %s', m.nombre, s.nombre),
+    jsonb_build_object('san_id', s.id, 'miembro_id', m.id));
+end;
+$function$;
+
+
+drop function public.ver_invitacion(text);
+create function public.ver_invitacion(p_clave text)
+returns table(nombre text, modalidad public.modalidad_san, frecuencia public.frecuencia_san, cuota integer, cupo integer,
+              organizadora text, lugares_libres numeric, medios boolean, ganancia_pct smallint, ganancia_por_numero integer,
+              orden public.orden_san, dias smallint[], primera_fecha date, numeros_por_fecha integer,
+              tope_por_persona numeric, entran_solos boolean, para_nombre text, numeros numeric, personal boolean,
+              por_salida boolean, sale_nombre text)
+language sql stable security definer set search_path = '' as $$
+  select s.nombre, s.modalidad, s.frecuencia, s.cuota, s.cupo,
+         pe.nombre || coalesce(' ' || left(nullif(trim(pe.apellido), ''), 1) || '.', ''),
+         greatest(s.cupo - public.numeros_ocupados(s.id), 0),
+         s.medios, s.ganancia_pct,
+         floor((s.cupo::numeric * s.cuota / s.numeros_por_fecha) * s.ganancia_pct / 100)::integer,
+         s.orden, s.dias,
+         coalesce((select min(f.fecha) from public.fechas f where f.san_id = s.id), s.primer_pago),
+         s.numeros_por_fecha, s.tope_por_persona, s.entran_solos,
+         per.nombre, per.numeros, per.nombre is not null,
+         coalesce(per.sale_nombre is not null, false), per.sale_nombre
+  from public.sanes s
+  join public.personas pe on pe.id = s.organizadora_id
+  left join lateral (
+    select m.nombre, m.numeros, (select ms.nombre from public.salidas x join public.miembros ms on ms.id = x.miembro_id
+                                  where x.toma_miembro_id = m.id and x.estado = 'esperando_persona' limit 1) as sale_nombre
+      from public.miembros_invitacion c join public.miembros m on m.id = c.miembro_id
+     where c.codigo = trim(coalesce(p_clave, '')) and m.san_id = s.id
+       and ((m.estado = 'invitado' and s.estado = 'formando') or m.sin_app
+            or public.salida_que_espera(m.id) is not null)
+  ) per on true
+  where (s.estado = 'formando' and s.clave = upper(trim(coalesce(p_clave, '')))) or per.nombre is not null;
+$$;
+
+-- =====================================================================
+-- 4. Lo que te llega: todo lo de la pestaña «Cobros»
+-- =====================================================================
+-- Los cuatro campos de siempre, en el mismo orden, y al final: n, fecha, nombre, via (del cobro), recibido y por_confirmar
+-- (cuotas que le llegaron a esa persona en esa fecha, confirmadas y por confirmar; nulos si el cobro es por quien organiza).
+drop function public.lo_que_te_llega(uuid, uuid);
+create function public.lo_que_te_llega(p_fecha uuid, p_miembro uuid)
+returns table(bruto integer, cuota_propia integer, ganancia integer, neto integer,
+              n smallint, fecha date, nombre text, via text, recibido integer, por_confirmar integer)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_san uuid;
+begin
+  perform public.quien();
+  select f.san_id into v_san from public.fechas f where f.id = p_fecha;
+  if v_san is null then raise exception 'Esa fecha no existe'; end if;
+  if not public.es_miembro(v_san) then raise exception 'No eres miembro de este san'; end if;
+  return query
+    select e.bruto, e.cuota_propia, e.ganancia, e.neto, e.n, e.fecha, e.nombre,
+           (select min(k.via::text) from public.cobros k where k.fecha_id = p_fecha and k.miembro_id = p_miembro),
+           case when exists (select 1 from public.cobros k where k.fecha_id = p_fecha and k.miembro_id = p_miembro and k.via = 'directo')
+                then (select coalesce(sum(g.monto) filter (where g.estado = 'confirmado'), 0)::integer from public.pagos g
+                       where g.fecha_id = p_fecha and g.para_miembro_id = p_miembro and g.tipo = 'cuota') end,
+           case when exists (select 1 from public.cobros k where k.fecha_id = p_fecha and k.miembro_id = p_miembro and k.via = 'directo')
+                then (select coalesce(sum(g.monto) filter (where g.estado = 'enviado'), 0)::integer from public.pagos g
+                       where g.fecha_id = p_fecha and g.para_miembro_id = p_miembro and g.tipo = 'cuota') end
+      from public.estado_cuotas e
+     where e.fecha_id = p_fecha and e.miembro_id = p_miembro;
+end;
+$$;
+
+revoke execute on function public.mis_pagos_de_fecha(uuid), public.ver_salidas(uuid), public.salida_que_espera(uuid),
+  public.ver_invitacion(text), public.lo_que_te_llega(uuid, uuid), public.responder_invitacion(uuid, boolean),
+  public.aceptar_invitacion(text), public.rechazar_invitacion(text) from public, anon, authenticated;
+grant execute on function public.mis_pagos_de_fecha(uuid), public.ver_salidas(uuid), public.lo_que_te_llega(uuid, uuid),
+  public.responder_invitacion(uuid, boolean), public.aceptar_invitacion(text), public.rechazar_invitacion(text) to authenticated;
+grant execute on function public.ver_invitacion(text) to anon, authenticated;
