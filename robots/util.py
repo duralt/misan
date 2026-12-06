@@ -307,3 +307,13 @@ def claves_guardadas(pagina):
     except Exception as e:
         return f"(no se pudo leer: {e})"
     return limpio("; ".join(v))
+
+
+def botones(pagina):
+    """Los nombres de los botones, campos y casillas que la semántica enseña ahora (para saber qué hay en pantalla)."""
+    try:
+        v = pagina.evaluate("""() => Array.from(document.querySelectorAll('flt-semantics[role], flt-semantics input, flt-semantics textarea'))
+          .map(e => (e.getAttribute('role') || e.tagName.toLowerCase()) + ':' + ((e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40)))""")
+    except Exception:
+        return "(no se pudo leer)"
+    return limpio(" | ".join(v))

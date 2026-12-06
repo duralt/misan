@@ -65,6 +65,7 @@ def e1(nav, ana, beto, caro):
             except AssertionError:
                 pass
             pa.wait_for_timeout(1200)
+            print("      [asistente] " + u.botones(pa), flush=True)
             u.foto(ana, "asistente")
         tocar(pa, r"^Crear san$")
         esperar(pa, r"Armar el san|Invita a tu gente|" + re.escape(nombre_san), espera=25)
