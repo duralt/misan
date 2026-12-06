@@ -2,6 +2,9 @@
 
 alter table public.miembros add column sin_app boolean not null default false;
 alter table public.miembros add constraint miembros_sin_app_check check (not sin_app or (persona_id is null and rol <> 'organizadora'));
+alter table public.movimientos_sorteo drop constraint movimientos_sorteo_tipo_check;
+alter table public.movimientos_sorteo add constraint movimientos_sorteo_tipo_check
+  check (tipo in ('fecha', 'numeros', 'turno_fijo', 'entra', 'sale', 'cambio_aprobado', 'pedido_por', 'salida', 'sin_app'));
 alter table public.pagos add column anotado_por uuid references public.personas (id) on delete set null;
 create index pagos_anotado_por_idx on public.pagos (anotado_por);
 alter table public.borradores add column san_id uuid references public.sanes (id) on delete set null;
@@ -39,10 +42,28 @@ drop trigger miembros_invitacion_codigo on public.miembros;
 create trigger miembros_invitacion_codigo after insert or update of estado, sin_app on public.miembros
   for each row execute function public.invitacion_codigo_trigger();
 
+-- Un celular que ya es de una cuenta validada no se agrega «sin la app»; cada consulta cuenta contra el tope diario
+-- de búsquedas de teléfonos (consultas_telefono). Nota: al negarse, la transacción se deshace y esa consulta no se guarda.
+create function public.sin_app_celular_libre(p_tel text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_hoy integer;
+begin
+  if p_tel is null then return; end if;
+  select c.cantidad into v_hoy from public.consultas_telefono c where c.persona_id = auth.uid() and c.dia = current_date;
+  if coalesce(v_hoy, 0) + 1 > 1000 then raise exception 'Ya buscaste muchos números hoy; prueba mañana'; end if;
+  insert into public.consultas_telefono as c (persona_id, dia, cantidad) values (auth.uid(), current_date, 1)
+  on conflict (persona_id, dia) do update set cantidad = c.cantidad + 1;
+  if public.persona_por_telefono(p_tel) is not null then
+    raise exception 'Ese celular ya tiene cuenta en MiSan: invítala con la app.';
+  end if;
+end;
+$$;
+
 create function public.agregar_sin_app(p_san uuid, p_nombre text, p_tel text, p_numeros numeric) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
+  perform public.sin_app_celular_libre(p_tel);
   insert into public.miembros (san_id, persona_id, nombre, numeros, estado, sin_app, unido)
   values (p_san, null, trim(p_nombre), p_numeros, 'activo', true, now()) returning id into v_id;
   if p_tel is not null then
@@ -365,7 +386,9 @@ create or replace function public.fijar_telefono_validado(p_persona uuid, p_tel 
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare v_ya boolean;
 begin
+  select exists (select 1 from public.personas_privado pp where pp.persona_id = p_persona and pp.telefono = p_tel and pp.telefono_validado_en is not null) into v_ya;
   if p_tel is null then raise exception 'Ese teléfono no es válido'; end if;
   if exists (select 1 from public.personas_privado pp
               where pp.telefono = p_tel and pp.persona_id <> p_persona and pp.telefono_validado_en is not null) then
@@ -383,6 +406,15 @@ begin
     from public.miembros_contacto c
    where c.miembro_id = m.id and m.persona_id is null and not m.sin_app and c.telefono = p_tel
      and not exists (select 1 from public.miembros o where o.san_id = m.san_id and o.persona_id = p_persona);
+  -- una persona que lleva quien organiza NO se engancha sola: se avisa a quien organiza para que le pase su lugar
+  if not v_ya then
+    perform public.aviso(s.organizadora_id, 'sin_app_ya_tiene_app', format('%s ya tiene la app: pásale su lugar.', m.nombre),
+                         jsonb_build_object('san_id', s.id, 'miembro_id', m.id))
+      from public.miembros m
+      join public.miembros_contacto c on c.miembro_id = m.id
+      join public.sanes s on s.id = m.san_id
+     where m.sin_app and c.telefono = p_tel and s.estado in ('formando', 'activo');
+  end if;
 end;
 $function$;
 
@@ -528,7 +560,7 @@ begin
   if g.estado = 'confirmado' then raise exception 'Ese pago ya está confirmado'; end if;
   update public.pagos
      set estado = p_estado, revisado_por = auth.uid(), revisado = now(),
-         anotado_por = case when v_para_persona is null then auth.uid() else anotado_por end
+         anotado_por = case when v_para_persona is null and exists (select 1 from public.miembros ms where ms.id = g.para_miembro_id and ms.sin_app) then auth.uid() else anotado_por end
    where id = p_pago;
   select m.persona_id into v_de_persona from public.miembros m where m.id = g.de_miembro_id;
   perform public.aviso(v_de_persona, 'pago_revisado',
@@ -608,6 +640,11 @@ begin
   exception when unique_violation then
     raise exception 'Ya estás en este san.';
   end;
+  -- Cobros de quien llevaba quien organiza: con el san formando vuelven al camino del san (como llevar_sin_app(false));
+  -- con el san activo siguen por quien organiza (no se cambia el camino del dinero a mitad).
+  if m.sin_app and s.estado = 'formando' then
+    update public.cobros set via = s.pago_via where miembro_id = m.id;
+  end if;
   delete from public.miembros_invitacion where miembro_id = m.id;
   perform public.aviso(s.organizadora_id, 'invitacion_respondida',
     format('%s aceptó la invitación a %s', m.nombre, s.nombre),
@@ -655,11 +692,13 @@ begin
   if p_si is null then raise exception 'Falta decir si la lleva quien organiza'; end if;
   if p_si then
     if m.sin_app then return; end if;
+    if m.persona_id is not null then raise exception 'Esa persona ya tiene cuenta en MiSan: tiene que aceptar ella.'; end if;
     if m.estado <> 'invitado' then raise exception 'Solo se puede llevar a quien todavía no aceptó'; end if;
-    update public.miembros set sin_app = true, estado = 'activo', persona_id = null, unido = now() where id = m.id;
+    update public.miembros set sin_app = true, estado = 'activo', unido = now() where id = m.id;
     delete from public.miembros_invitacion where miembro_id = m.id;
     update public.cobros set via = 'organizadora' where miembro_id = m.id;
   else
+    -- Al volver queda `invitado`: es una invitación normal, así que el enganche por celular validado es el de siempre.
     if not m.sin_app then return; end if;
     if exists (select 1 from public.pagos g where g.de_miembro_id = m.id or g.para_miembro_id = m.id) then
       raise exception 'Ya tiene pagos anotados: no se puede volver a invitar';
@@ -669,6 +708,11 @@ begin
            persona_id = case when v_pers is null then null else public.persona_por_telefono(v_pers) end
      where id = m.id;
     update public.cobros set via = s.pago_via where miembro_id = m.id;
+  end if;
+  -- con el sorteo ya hecho, el cambio queda apuntado (en los dos sentidos) y lo ve ver_sorteo
+  if s.foto_anotada is not null then
+    insert into public.movimientos_sorteo (san_id, miembro_id, tipo, nombre, detalle, por)
+    values (s.id, m.id, 'sin_app', m.nombre, jsonb_build_object('sin_app', p_si), auth.uid());
   end if;
 end;
 $$;
