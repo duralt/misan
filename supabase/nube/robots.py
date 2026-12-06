@@ -1148,6 +1148,7 @@ def ciclo_igual(A, B, C):
         raise Prep(f"la devolución dejó {len(dv)} pagos")
     paso(A, "revisar_pago", "confirmar la devolución", p_pago=dv[0]["id"], p_estado="confirmado")
     pn.ok("ciclo igual. A cubre una cuota, quien cobra la confirma y quien debía le devuelve a A")
+    invariante_detalle(nombre, A, san, [f["id"] for f in fe])
     cierre_ciclo(nombre, A, san, [f["id"] for f in fe], list(mid.values()), 1000, 3)
     # avisos esperados
     a = avisos_de(A, san)
@@ -1155,6 +1156,33 @@ def ciclo_igual(A, B, C):
     c = avisos_de(C, san)
     pn.chk("ciclo igual. A recibió «se unió» y avisos de pagos enviados", a.get("se_unio", 0) >= 1 and a.get("pago_enviado", 0) + b.get("pago_enviado", 0) + c.get("pago_enviado", 0) >= 3, str(a))
     pn.chk("ciclo igual. quien paga recibe «pago revisado»", all(x.get("pago_revisado", 0) >= 1 for x in (b, c)), f"B {b} C {c}")
+
+
+def invariante_detalle(nombre, A, san, fechas):
+    """DB23: para cada cobro, lo que suma detalle_de_cobro cuadra con lo_que_te_llega (total, confirmado y por confirmar)."""
+    cob = L(sv("cobros?fecha_id=in.(" + ",".join(fechas) + ")&select=fecha_id,miembro_id"))
+    revisados, malos = 0, []
+    for c in cob:
+        st, r = A.rpc("detalle_de_cobro", p_fecha=c["fecha_id"], p_cobra=c["miembro_id"])
+        if st == 404:
+            pn.salto(f"ciclo {nombre}. detalle_de_cobro", "todavía no está en la base de producción")
+            return
+        st2, lq = A.rpc("lo_que_te_llega", p_fecha=c["fecha_id"], p_miembro=c["miembro_id"])
+        if st >= 300 or st2 >= 300 or not L(lq):
+            malos.append(f"{st}/{st2}")
+            continue
+        l, filas = L(lq)[0], L(r)
+        revisados += 1
+        total = sum(x["monto"] for x in filas)
+        conf = sum(x["monto"] for x in filas if x["estado"] == "confirmado")
+        porc = sum(x["monto"] for x in filas if x["estado"] == "por_confirmar")
+        if total != max(l["bruto"] - l["cuota_propia"], 0):
+            malos.append(f"total {total} vs {l['bruto'] - l['cuota_propia']}")
+        if l.get("recibido") is not None and conf != l["recibido"]:
+            malos.append(f"confirmado {conf} vs recibido {l['recibido']}")
+        if l.get("por_confirmar") is not None and porc != l["por_confirmar"]:
+            malos.append(f"por confirmar {porc} vs {l['por_confirmar']}")
+    pn.chk(f"ciclo {nombre}. detalle_de_cobro cuadra con lo_que_te_llega en {revisados} cobros", revisados > 0 and not malos, "; ".join(malos[:3]))
 
 
 def ciclo_numeros(A, B):
@@ -1217,6 +1245,7 @@ def ciclo_numeros(A, B):
     tr = paso(A, "registrar_traspaso", "traspaso", p_fecha=f3, p_para_miembro=mS, p_monto=saldo_a)
     paso(A, "revisar_pago", "confirmar el traspaso", p_pago=tr, p_estado="confirmado")
     pn.ok("ciclo por números. A registra y confirma el traspaso a la persona sin la app")
+    invariante_detalle(nombre, A, san, [f1, f2, f3])
     cierre_ciclo(nombre, A, san, [f1, f2, f3], [mA, mB, mS], 1000, 3)
     a, b = avisos_de(A, san), avisos_de(B, san)
     pn.chk("ciclo por números. A y B recibieron avisos de pago enviado", a.get("pago_enviado", 0) >= 1 and b.get("pago_enviado", 0) >= 1, f"A {a} B {b}")
