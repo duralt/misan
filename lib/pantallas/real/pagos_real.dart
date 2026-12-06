@@ -520,15 +520,41 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
   /// Los pagos que se están revisando: solo SU tarjeta queda ocupada; las demás siguen normales.
   final Set<String> _ocupados = <String>{};
 
+  /// Pagos cuyo comprobante ya se usó en otro (id → dónde). Vacío si el servidor no lo sabe decir.
+  Map<String, String> _repetidos = const <String, String>{};
+
   @override
   void initState() {
     super.initState();
     cargarSiFalta(this);
+    _leerRepetidos();
+  }
+
+  Future<void> _leerRepetidos() async {
+    try {
+      final Map<String, String> r = await pagosRepetidosReal();
+      if (mounted) setState(() => _repetidos = r);
+    } on ErrorDeServidor {
+      // Sin la sesión no hay nada que enseñar; las pantallas llevan a Entrar.
+    }
   }
 
 
   Future<void> _revisar(PagoReal p, bool llego, String nombre) async {
     if (_ocupados.contains(p.id)) return;
+    if (llego && _repetidos.containsKey(p.id)) {
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: Text('Este comprobante ya se usó en otro pago. ¿Confirmas que los ${rd(p.monto)} de $nombre sí te llegaron?'),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Revisar primero')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, me llegó')),
+          ],
+        ),
+      );
+      if (si != true || !mounted || _ocupados.contains(p.id)) return;
+    }
     if (!llego) {
       final bool? si = await showDialog<bool>(
         context: context,
@@ -547,6 +573,7 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
     try {
       await revisarPagoReal(p, llego);
       if (mounted) avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
+      _leerRepetidos();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -555,6 +582,28 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
   }
 
   void _verComprobante(String ruta, String nombre) => verComprobanteReal(context, nombre: nombre, ruta: ruta);
+
+  /// Franja de aviso (ámbar del tema, no el rojo de error) arriba de los botones.
+  Widget _franjaRepetido(BuildContext context, String donde) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan col = context.col;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(col.acento.withAlpha(64), col.tarjeta),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(Icons.warning_amber_rounded, size: 20, color: col.tinta),
+          const SizedBox(width: 8),
+          Expanded(child: Text(textoComprobanteRepetido(donde), style: t.textTheme.bodyMedium!.copyWith(color: col.tinta))),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +636,11 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                         if (p.tipo == 'ganancia') 'ganancia',
                         if (p.tipo == 'devolucion') 'devolución',
                       ].where((String x) => x.isNotEmpty).join(' · '),
-                      pie: Wrap(
+                      pie: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          if (_repetidos.containsKey(p.id)) _franjaRepetido(context, _repetidos[p.id]!),
+                          Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: <Widget>[
@@ -610,6 +663,8 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                               child: const Text('No llegó'),
                             ),
                           ],
+                        ],
+                      ),
                         ],
                       ),
                     ),

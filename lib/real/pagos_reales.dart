@@ -794,3 +794,33 @@ Future<({int neto, int ganancia, int? recibido, int? porConfirmar})?> loQueTeLle
   }
   return (ahora: ahora, masAdelante: luego);
 }
+
+
+/// `pagos_por_confirmar()`: de los pagos que me toca confirmar, los que traen un comprobante ya usado en otro
+/// pago. Devuelve id del pago → dónde se usó (`repetido_donde`, vacío si el servidor no lo dice). Si la
+/// función no existe o falla, vacío: la pantalla se ve como antes.
+Future<Map<String, String>> pagosRepetidosReal() async {
+  try {
+    final Object? r = await vigilarSesion(() => servidor.rpc('pagos_por_confirmar'));
+    if (r is! List) return const <String, String>{};
+    return <String, String>{
+      for (final Object? f in r)
+        if (f is Map && f['repetido'] == true) '${f['id']}': '${f['repetido_donde'] ?? ''}'.trim(),
+    };
+  } on ErrorDeServidor catch (e) {
+    if (e.sesionVencida) rethrow;
+    return const <String, String>{};
+  }
+}
+
+/// «Este comprobante ya se usó en otro pago (cuota del 15 dic; lo envió otra persona). Revisa en tu banco
+/// antes de confirmar.» [donde] es lo que dice el servidor; un « (lo envió otra persona)» al final se
+/// presenta con punto y coma, sin paréntesis dobles.
+String textoComprobanteRepetido(String donde) {
+  String d = donde.trim();
+  if (d.startsWith('(') && d.endsWith(')')) d = d.substring(1, d.length - 1).trim();
+  final RegExp otra = RegExp(r'^(.*?)\s*\((lo envió otra persona)\)$');
+  final Match? m = otra.firstMatch(d);
+  if (m != null) d = m.group(1)!.isEmpty ? m.group(2)! : '${m.group(1)}; ${m.group(2)}';
+  return 'Este comprobante ya se usó en otro pago${d.isEmpty ? '' : ' ($d)'}. Revisa en tu banco antes de confirmar.';
+}

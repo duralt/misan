@@ -160,7 +160,7 @@ class MenuSan extends StatelessWidget {
             value: 'salir',
             child: Text('Pedir salir del san'),
           ),
-        if (ofreceDividir(contextoDeSan(san)))
+        if (entradaVisible('menuDividir') && ofreceDividir(contextoDeSan(san)))
           PopupMenuItem<String>(
             value: 'dividir',
             child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
@@ -172,18 +172,21 @@ class MenuSan extends StatelessWidget {
         if (modoReal && !admin && sanesReales.estadoDe[san.id] == 'formando')
           const PopupMenuItem<String>(value: 'salirFormando', child: Text('Salir de este san')),
         if (admin) ...<PopupMenuEntry<String>>[
-          const PopupMenuItem<String>(
-            value: 'plantilla',
-            child: Text('Guardar como plantilla'),
-          ),
-          const PopupMenuItem<String>(
-            value: 'excel',
-            child: TextoConPlus('Exportar a Excel'),
-          ),
-          const PopupMenuItem<String>(
-            value: 'proximo',
-            child: Text('Preparar el próximo san'),
-          ),
+          if (entradaVisible('menuGuardarPlantilla'))
+            const PopupMenuItem<String>(
+              value: 'plantilla',
+              child: Text('Guardar como plantilla'),
+            ),
+          if (entradaVisible('menuExportarExcel'))
+            const PopupMenuItem<String>(
+              value: 'excel',
+              child: TextoConPlus('Exportar a Excel'),
+            ),
+          if (entradaVisible('menuProximoSan'))
+            const PopupMenuItem<String>(
+              value: 'proximo',
+              child: Text('Preparar el próximo san'),
+            ),
         ],
         if (modoReal) const PopupMenuItem<String>(value: 'reportar', child: Text('Reportar un problema')),
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')

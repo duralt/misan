@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../servidor/modo.dart';
+
 // Lo que ya está conectado al servidor en el modo real. Es la ÚNICA lista blanca: lo que no
 // esté aquí no se enseña con datos falsos, abre la hoja «Esto llega en la próxima entrega».
 
@@ -31,6 +33,25 @@ const Set<String> rutasConectadas = <String>{
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
 bool rutaConectada(String ruta) =>
     rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/');
+
+/// Entradas (botón, fila, opción de menú o de lista) que en la versión conectada todavía no llevan a nada
+/// que funcione: NO se enseñan. Para volver a enseñar una, quítala de esta lista. La hoja
+/// «Esto llega en la próxima entrega» queda solo como red de seguridad para rutas escritas a mano.
+const Set<String> entradasSinConectar = <String>{
+  'plantilla', // Nuevo san → «Desde una plantilla»
+  'excel', // Nuevo san → «Desde Excel»
+  'foto', // Nuevo san → «Desde una foto»
+  'pagosExtra', // Nuevo san → «Hay meses con pagos extra»
+  'rifaDiasAntes', // Nuevo san (rifa) → «Unos días antes de cada fecha»
+  'menuGuardarPlantilla', // Menú ⋮ del san → «Guardar como plantilla»
+  'menuExportarExcel', // Menú ⋮ del san → «Exportar a Excel»
+  'menuProximoSan', // Menú ⋮ del san → «Preparar el próximo san»
+  'menuDividir', // Menú ⋮ del san → dividir mi número
+};
+
+/// Verdadero si la entrada [clave] se enseña: en la maqueta siempre; en la versión conectada, solo si
+/// no está en [entradasSinConectar].
+bool entradaVisible(String clave) => !modoReal || !entradasSinConectar.contains(clave);
 
 const String textoProximaEntrega = 'Esto llega en la próxima entrega';
 

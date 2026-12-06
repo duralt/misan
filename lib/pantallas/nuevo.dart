@@ -580,6 +580,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             elegida: _empezar == 0,
             alTocar: () => setState(() => _empezar = 0),
           ),
+          if (entradaVisible('plantilla'))
           OpcionSeleccion(
             icono: IconoMiSan.libreta,
             titulo: 'Desde una plantilla',
@@ -592,6 +593,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               }
             },
           ),
+          if (entradaVisible('excel'))
           OpcionSeleccion(
             icono: IconoMiSan.documento,
             titulo: 'Desde Excel',
@@ -605,6 +607,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               }
             },
           ),
+          if (entradaVisible('foto'))
           OpcionSeleccion(
             icono: IconoMiSan.comprobante,
             titulo: 'Desde una foto',
@@ -900,6 +903,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         const SizedBox(height: 8),
         Text('Si el mes no tiene ese día, se paga el último día del mes', style: suave),
       ],
+      if (entradaVisible('pagosExtra')) ...<Widget>[
       const SizedBox(height: 24),
       Grupo(
         margen: EdgeInsets.zero,
@@ -916,6 +920,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ],
       ),
+      ],
       if (_hayExtras) ...<Widget>[
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
@@ -1099,6 +1104,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               elegida: _cuando == CuandoRifa.alReunir,
               alTocar: () => setState(() => _cuando = CuandoRifa.alReunir),
             ),
+            if (entradaVisible('rifaDiasAntes'))
             OpcionSeleccion(
               icono: IconoMiSan.recordatorio,
               titulo: 'Unos días antes de cada fecha',
