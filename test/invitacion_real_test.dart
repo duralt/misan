@@ -164,6 +164,8 @@ void main() {
     await tester.tap(find.text('Miembros'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Falta que acepte'), findsOneWidget);
+    await tester.ensureVisible(find.text('Quitar la invitación'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Quitar la invitación'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Quitar'));

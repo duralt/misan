@@ -141,7 +141,9 @@ void main() {
     await tester.pump(const Duration(seconds: 61));
   });
 
-  for (final String ruta in <String>['/invitacion', '/u', '/u/ABC123', '/unirme', '/registro']) {
+  // Desde 0.18.2 «/u/<clave>» es la invitación real y «/invitacion», «Te invitaron» (véase
+  // invitacion_real_test.dart).
+  for (final String ruta in <String>['/invitacion', '/u', '/unirme', '/registro']) {
     testWidgets('modo real sin sesión: $ruta lleva a Entrar y no enseña nada de la maqueta',
         (WidgetTester tester) async {
       prepararReal(ServidorFalso());
@@ -154,6 +156,7 @@ void main() {
       await cerrar(tester);
     });
 
+    if (ruta != '/invitacion')
     testWidgets('modo real con sesión: $ruta lleva a Inicio y no enseña nada de la maqueta',
         (WidgetTester tester) async {
       prepararReal(servidorConSesion());
