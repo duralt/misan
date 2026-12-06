@@ -21,7 +21,7 @@ import '../../widgets/marca.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show filasDePagosReal;
+import 'pagos_real.dart' show filasDePagosReal, filasMasAdelanteReal;
 
 /// Lo que se dice de los pagos mientras no están conectados.
 const String textoPagosLuego = 'Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.';
@@ -422,12 +422,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         const BandaPestana(titulo: 'Pagos', subtitulo: 'Lo que pagas y lo que te pagan'),
         Expanded(
           child: _cuerpo(() => <Widget>[
-                Grupo(sangria: 72, hijos: <Widget>[
+                Grupo(titulo: 'Para ahora', sangria: 72, hijos: <Widget>[
                   if (filasDePagosReal(context).isEmpty)
                     _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego)
                   else
                     ...filasDePagosReal(context),
                 ]),
+                if (filasMasAdelanteReal(context).isNotEmpty)
+                  Opacity(
+                    opacity: 0.75,
+                    child: Grupo(titulo: 'Más adelante', sangria: 72, hijos: filasMasAdelanteReal(context)),
+                  ),
               ]),
         ),
       ],

@@ -32,7 +32,8 @@ bool _anda(String sanId) => sanesReales.estadoDe[sanId] == 'activo';
 List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   final LibroReal l = sanesReales.libro;
   final DateTime h = hoy;
-  final List<CuotaReal> pagar = l.misPorPagar(_anda);
+  // Solo lo «para ahora» cuenta como por pagar; lo demás sale en «Más adelante» (en Pagos).
+  final List<CuotaReal> pagar = l.misCuotasParaAhora(_anda, h).ahora;
   final List<PagoReal> confirmar = l.porConfirmar();
   final List<Widget> filas = <Widget>[...filasDeSalidasReal(context)];
   // «La cubro yo»: quien organiza cubrió mi cuota; ahora le pago a esa persona.
@@ -71,22 +72,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     return filas;
   }
   for (final CuotaReal c in pagar) {
-    final San? s = sanPorId(c.sanId);
-    final bool vencida = c.fecha.isBefore(h);
-    final List<String> linea = <String>[
-      'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
-      if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
-      if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
-    ];
-    filas.add(Fila(
-      inicio: const CuadritoIcono(IconoMiSan.cuota),
-      titulo: s?.nombre ?? '',
-      tituloFuerte: true,
-      marca: vencida ? 'Vencida' : null,
-      subtitulo: linea.join(' · '),
-      flecha: true,
-      alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId)),
-    ));
+    filas.add(_filaCuota(context, c, h));
   }
   if (confirmar.isNotEmpty) {
     filas.add(Fila(
@@ -115,6 +101,33 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     ));
   }
   return filas;
+}
+
+/// Una cuota por pagar: el san, su fecha y lo que debo («Atrasada» si ya pasó la fecha).
+Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
+  final San? s = sanPorId(c.sanId);
+  final List<String> linea = <String>[
+    if (c.fecha.isBefore(h)) 'Atrasada',
+    'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
+    if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
+    if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
+  ];
+  return Fila(
+    inicio: const CuadritoIcono(IconoMiSan.cuota),
+    titulo: s?.nombre ?? '',
+    tituloFuerte: true,
+    subtitulo: linea.join(' · '),
+    flecha: true,
+    alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId)),
+  );
+}
+
+/// Las cuotas de «Más adelante» (Pagos): las que todavía no toca pagar.
+List<Widget> filasMasAdelanteReal(BuildContext context) {
+  final DateTime h = hoy;
+  return <Widget>[
+    for (final CuotaReal c in sanesReales.libro.misCuotasParaAhora(_anda, h).masAdelante) _filaCuota(context, c, h),
+  ];
 }
 
 class _BotonGanancia extends StatefulWidget {
@@ -252,6 +265,25 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     }
   }
 
+  /// «Anotar entregada»: la persona que cobra la llevo yo; es `enviar_pago` como siempre, sin comprobante.
+  Future<void> _anotar(MiPagoDeFecha x) async {
+    if (_ocupadoCon != null) return;
+    setState(() {
+      _ocupadoCon = x.para;
+      _error = null;
+    });
+    try {
+      await enviarPagoReal(widget.args.fechaId, x.para, x.monto, null);
+      if (!mounted) return;
+      avisar(context, 'Anotado.');
+      await _leerFilas();
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupadoCon = null);
+    }
+  }
+
   Widget _cuenta(ThemeData t, Map<String, Object?> c) {
     final List<String> l = <String>[
       '${c['banco'] ?? ''} · ${c['tipo'] ?? ''}',
@@ -273,7 +305,12 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           children: <Widget>[
             ErrorConIcono(mensaje),
             const SizedBox(height: 8),
-            FilledButton(onPressed: _leyendo ? null : _leerFilas, child: const Text('Reintentar')),
+            FilledButton(
+              onPressed: _leyendo ? null : _leerFilas,
+              child: _leyendo
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Reintentar'),
+            ),
           ],
         ),
       );
@@ -323,7 +360,13 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text('No tienes nada que pagar en esta fecha.', style: t.textTheme.bodyLarge),
                     )
-                  : _reintentar('No pudimos calcular a quién pagarle.')
+                  // Sin filas y con cuota pendiente: el servidor todavía no sabe liquidarla. No es un error de
+              // red, así que no hay nada que reintentar.
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text('Esta cuota todavía no se puede pagar desde aquí. Estamos en eso.',
+                      style: t.textTheme.bodyLarge),
+                )
             else
               for (final MiPagoDeFecha x in filas) _bloqueDelServidor(t, x),
           ]);
@@ -342,8 +385,11 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     final bool esperando = x.estado == 'enviado';
     final bool listo = x.estado == 'confirmado';
     final bool otraVez = x.estado == 'no_llego' || x.estado == 'rechazado';
+    final bool propio = x.propio && !listo;
     final String linea = cubre != null
         ? '$cubre cubrió esta cuota: págale a $cubre.'
+        : propio
+            ? 'Esta cuota es para ${x.nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'
         : listo
             ? '${rd(x.monto)} · Confirmado'
             : esperando
@@ -359,6 +405,16 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         subtitulo: linea,
         pie: cubre != null || listo
             ? null
+            : propio
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton(
+                      onPressed: _ocupadoCon != null ? null : () => _anotar(x),
+                      child: _ocupadoCon == x.para
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('Anotar entregada'),
+                    ),
+                  )
             : esperando
                 ? (_enviados.containsKey(x.para)
                     ? Align(
@@ -745,9 +801,8 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
         ],
       );
 
-  Widget _botones() => Wrap(
-        spacing: 8,
-        runSpacing: 8,
+  Widget _botones() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           AdjuntoComprobante(
             nombre: sanesReales.libro.nombreDe(widget.cubierta.cubre),
@@ -755,6 +810,7 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
             habilitado: !_ocupado,
             alCambiar: (Uint8List? b) => setState(() => _comprobante = b),
           ),
+          const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _ocupado ? null : _devolver,
             child: const Text('Ya le pagué'),

@@ -106,7 +106,7 @@ void main() {
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     expect(pedidos, 2);
-    await tester.tap(find.byTooltip('Volver'));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byTooltip('Volver')));
     await tester.pumpAndSettle();
     expect(find.text('Comprobante de Dora Sosa'), findsNothing);
     await cerrar(tester);
@@ -233,6 +233,120 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'revisar_pago'), 1);
     expect(find.text('Listo: le avisamos a Dora Sosa.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  // ---------- 4. cuota que lleva quien organiza / lista vacía / error ----------
+
+  Map<String, Object?> filaPagar(String para, String nombre, int monto,
+          {String estado = 'pendiente', bool propio = false}) =>
+      <String, Object?>{
+        'para_miembro_id': para,
+        'para_nombre': nombre,
+        'monto': monto,
+        'estado': estado,
+        'via': 'directo',
+        'cubierta_por': null,
+        if (propio) 'propio': true,
+      };
+
+  testWidgets('una fila «propio» dice que no hay que enviar nada y «Anotar entregada» llama una vez',
+      (WidgetTester tester) async {
+    final ServidorFalso f = paraPagar();
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[filaPagar('m-3', 'Carlos Ruiz', 1000, propio: true)];
+    prepararReal(f);
+    telefonoReal(tester);
+    await aPagar(tester);
+    expect(
+        find.text('Esta cuota es para Carlos Ruiz, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'),
+        findsOneWidget);
+    expect(find.text('Adjuntar comprobante'), findsNothing);
+    f.demora = const Duration(milliseconds: 30);
+    await tester.tap(find.text('Anotar entregada'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).first, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('¿Enviar sin comprobante?'), findsNothing);
+    expect(veces(f, 'enviar_pago'), 1);
+    expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'enviar_pago').$2,
+        <String, Object?>{'p_fecha': 'f-1', 'p_para_miembro': 'm-3', 'p_monto': 1000, 'p_captura_path': null});
+    expect(find.text('Anotado.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('lista vacía con cuota pendiente: texto nuevo y sin «Reintentar»', (WidgetTester tester) async {
+    final ServidorFalso f = paraPagar();
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[];
+    prepararReal(f);
+    telefonoReal(tester);
+    await aPagar(tester);
+    expect(find.text('Esta cuota todavía no se puede pagar desde aquí. Estamos en eso.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
+    expect(find.text('No pudimos calcular a quién pagarle.'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('un error de verdad conserva el mensaje y «Reintentar»', (WidgetTester tester) async {
+    final ServidorFalso f = paraPagar();
+    int n = 0;
+    f.alLlamar = (String funcion, Map<String, Object?> d) {
+      if (funcion == 'mis_pagos_de_fecha' && ++n == 1) {
+        throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
+      }
+    };
+    prepararReal(f);
+    telefonoReal(tester);
+    await aPagar(tester);
+    expect(find.text('Sin conexión. Inténtalo otra vez.'), findsOneWidget);
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Para Berta Luna'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
+    await cerrar(tester);
+  });
+
+  // ---------- 5. para ahora / más adelante ----------
+
+  CuotaReal cuotaDe(String san, String fecha) => CuotaReal.deFila(<String, Object?>{
+        ...cuota(fecha, 'f-$san-$fecha', 1, 'm-2', 'Ana Pérez', 1000),
+        'san_id': san,
+      });
+
+  test('«para ahora»: lo de hoy o anterior más la próxima de cada san; lo demás, más adelante', () {
+    final DateTime hoy = DateTime(2026, 12, 6);
+    final List<CuotaReal> todas = <CuotaReal>[
+      cuotaDe('a', '2026-11-15'),
+      cuotaDe('a', '2026-12-06'),
+      cuotaDe('a', '2027-01-15'),
+      cuotaDe('a', '2027-02-15'),
+      cuotaDe('b', '2027-03-01'),
+      cuotaDe('b', '2027-04-01'),
+    ];
+    String f(CuotaReal c) => '${c.sanId}:${c.fecha.year}-${c.fecha.month}-${c.fecha.day}';
+    final r = separarParaAhora(todas, hoy);
+    expect(r.ahora.map(f).toList(), <String>['a:2026-11-15', 'a:2026-12-6', 'a:2027-1-15', 'b:2027-3-1']);
+    expect(r.masAdelante.map(f).toList(), <String>['a:2027-2-15', 'b:2027-4-1']);
+    expect(separarParaAhora(const <CuotaReal>[], hoy).ahora, isEmpty);
+  });
+
+  testWidgets('Inicio cuenta solo lo «para ahora»; Pagos separa «Para ahora» y «Más adelante»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      cuota('2030-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 1000),
+      cuota('2030-02-15', 'f-2', 2, 'm-2', 'Ana Pérez', 1000),
+      cuota('2030-03-15', 'f-3', 3, 'm-2', 'Ana Pérez', 1000),
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester);
+    expect(find.text('1 cuota por pagar'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
+    await tester.pumpAndSettle();
+    expect(find.text('Para ahora'), findsOneWidget);
+    expect(find.text('Más adelante'), findsOneWidget);
+    expect(find.textContaining('Cuota del'), findsNWidgets(3));
     await cerrar(tester);
   });
 }

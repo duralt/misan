@@ -436,6 +436,11 @@ class LibroReal {
     ]..sort((CuotaReal a, CuotaReal b) => a.fecha.compareTo(b.fecha));
   }
 
+  /// Mis cuotas que faltan, separadas en «para ahora» y «más adelante» (ver [separarParaAhora]).
+  ({List<CuotaReal> ahora, List<CuotaReal> masAdelante}) misCuotasParaAhora(
+          bool Function(String sanId) anda, DateTime hoy) =>
+      separarParaAhora(misPorPagar(anda), hoy);
+
   /// Los pagos que me mandaron y esperan que los confirme.
   List<PagoReal> porConfirmar() {
     final Set<String> mias = misFilas;
@@ -692,6 +697,7 @@ class MiPagoDeFecha {
     required this.estado,
     required this.via,
     this.cubiertaPor,
+    this.propio = false,
   });
 
   factory MiPagoDeFecha.deFila(Map<String, Object?> f) => MiPagoDeFecha(
@@ -701,6 +707,7 @@ class MiPagoDeFecha {
         estado: '${f['estado'] ?? 'pendiente'}',
         via: '${f['via'] ?? 'directo'}',
         cubiertaPor: f['cubierta_por'] as String?,
+        propio: f['propio'] == true,
       );
 
   final String para;
@@ -713,6 +720,9 @@ class MiPagoDeFecha {
 
   /// Si quien organiza cubrió esta parte: su nombre (se le paga a esa persona).
   final String? cubiertaPor;
+
+  /// La persona que cobra la llevo yo (sin la app): no hay a quién enviarle nada; se anota entregada.
+  final bool propio;
 }
 
 /// Lo que me toca pagar en [fechaId], una fila por pago, tal como lo liquida el servidor.
@@ -763,4 +773,24 @@ Future<({int neto, int ganancia, int? recibido, int? porConfirmar})?> loQueTeLle
     recibido: f['recibido'] == null ? null : _entero(f['recibido']),
     porConfirmar: f['por_confirmar'] == null ? null : _entero(f['por_confirmar']),
   );
+}
+
+/// «Para ahora», por cada san: las cuotas sin pagar con fecha de hoy o anterior, más la PRÓXIMA sin
+/// pagar de ese san (todas las de esa misma fecha). Lo demás es «más adelante». [cuotas] ya vienen
+/// sin las pagadas; el orden se conserva.
+({List<CuotaReal> ahora, List<CuotaReal> masAdelante}) separarParaAhora(List<CuotaReal> cuotas, DateTime hoy) {
+  final DateTime dia = DateTime(hoy.year, hoy.month, hoy.day);
+  final Map<String, DateTime> proxima = <String, DateTime>{};
+  for (final CuotaReal c in cuotas) {
+    if (!c.fecha.isAfter(dia)) continue;
+    final DateTime? p = proxima[c.sanId];
+    if (p == null || c.fecha.isBefore(p)) proxima[c.sanId] = c.fecha;
+  }
+  final List<CuotaReal> ahora = <CuotaReal>[];
+  final List<CuotaReal> luego = <CuotaReal>[];
+  for (final CuotaReal c in cuotas) {
+    final bool paraAhora = !c.fecha.isAfter(dia) || proxima[c.sanId] == c.fecha;
+    (paraAhora ? ahora : luego).add(c);
+  }
+  return (ahora: ahora, masAdelante: luego);
 }

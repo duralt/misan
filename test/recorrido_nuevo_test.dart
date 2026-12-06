@@ -40,9 +40,6 @@ void main() {
   Map<String, Object?> datosDe(ServidorFalso f, String funcion) =>
       f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == funcion).$2;
 
-  int posicion(ServidorFalso f, String funcion) =>
-      f.datosRpc.indexWhere(((String, Map<String, Object?>) d) => d.$1 == funcion);
-
   /// Un servidor falso que hace lo justo: crea el san igual (cupo 1, solo quien organiza), cambia el
   /// cupo, arma la gente y las fechas, sortea y empieza.
   ServidorFalso servidorQueArma() {

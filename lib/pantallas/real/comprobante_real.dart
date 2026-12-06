@@ -84,7 +84,7 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
     final Uint8List? b = widget.bytes;
     final Widget foto;
     if (b != null) {
-      foto = Image.memory(b, fit: BoxFit.contain);
+      foto = Image.memory(b, fit: BoxFit.contain, errorBuilder: (BuildContext _, Object __, StackTrace? ___) => _falla());
     } else if (_url != null) {
       foto = Image.network(
         _url!,
@@ -206,7 +206,15 @@ class _EstadoAdjunto extends State<AdjuntoComprobante> {
               onTap: () => verComprobanteReal(context, nombre: widget.nombre, bytes: b),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.memory(b, width: 56, height: 56, fit: BoxFit.cover),
+                child: Image.memory(
+                  b,
+                  width: 56,
+                  height: 56,
+                  fit: BoxFit.cover,
+                  // Si la foto no se puede dibujar, un cuadro con ícono (igual se puede mandar).
+                  errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
+                      const SizedBox(width: 56, height: 56, child: Icon(Icons.image_outlined)),
+                ),
               ),
             ),
           ),
