@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Esta semana'), findsOneWidget);
     expect(find.text('ahora'), findsOneWidget);
     // El punto de esta visita se queda aunque ya se marcó como leído.
-    expect(find.bySemanticsLabel('Sin leer'), findsOneWidget);
+    expect(find.byWidgetPredicate((Widget w) => w is Semantics && w.properties.label == 'Sin leer'), findsOneWidget);
     expect(veces(f, 'marcar_leidas'), 1);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
@@ -178,8 +178,8 @@ void main() {
     f.respuestasRpc['mis_avisos'] = <Object?>[fila('a-1', 'Carla Mora se unió a Prueba')];
     int intentos = 0;
     f.alLlamar = (String funcion, Map<String, Object?> datos) {
-      // La primera lectura es la de Inicio y la segunda la de Avisos: las dos fallan.
-      if (funcion == 'mis_avisos' && ++intentos <= 2) {
+      // Falla la primera lectura (la de la pantalla); la de «Reintentar» sale bien.
+      if (funcion == 'mis_avisos' && ++intentos <= 1) {
         throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
       }
     };

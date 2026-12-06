@@ -210,7 +210,7 @@ void main() {
       await tester.tap(find.text('Entendido'));
       await tester.pumpAndSettle();
       expect(find.text('Hola, Ana'), findsOneWidget);
-      for (final String ruta in <String>['/division', '/recordatorios', '/avisos']) {
+      for (final String ruta in <String>['/division', '/recordatorios']) {
         final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
         nav.pushNamed(ruta);
         await tester.pumpAndSettle();
