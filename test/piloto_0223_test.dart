@@ -40,9 +40,9 @@ void main() {
         expect(destinoDeAviso(aviso(t), sanEsMio: true)!.ruta, '/san/s-1', reason: t);
       }
     });
-    test('san_borrado no lleva a ningún lado; reporte va a /admin/reportes; un san que no es mío no se abre', () {
+    test('san_borrado no lleva a ningún lado; reporte va a /admin; un san que no es mío no se abre', () {
       expect(destinoDeAviso(aviso('san_borrado'), sanEsMio: true), isNull);
-      expect(destinoDeAviso(aviso('reporte', san: null), sanEsMio: false)!.ruta, '/admin/reportes');
+      expect(destinoDeAviso(aviso('reporte', san: null), sanEsMio: false)!.ruta, '/admin');
       expect(destinoDeAviso(aviso('se_unio'), sanEsMio: false), isNull);
     });
   });

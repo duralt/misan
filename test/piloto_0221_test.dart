@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/pagos_reales.dart';
 
 import 'real_ayuda.dart';
@@ -153,6 +154,9 @@ void main() {
   ServidorFalso conAdmin() {
     final ServidorFalso f = servidorConSesion();
     f.respuestasRpc['soy_admin'] = true;
+    f.respuestasRpc['resumen_admin'] = <Object?>[
+      <String, Object?>{'reportes_personas': 2, 'errores_app': 0, 'opiniones_7_dias': 0},
+    ];
     f.respuestasRpc['reportes_para_revisar'] = <Object?>[
       reporte('r-1', 'Toqué Pagos y se quedó en blanco'),
       reporte('r-2', 'No me sale el botón de enviar'),
@@ -177,8 +181,8 @@ void main() {
     final ServidorFalso f = conAdmin();
     prepararReal(f);
     await abrir(tester, '/perfil');
-    expect(find.text('2 sin revisar'), findsOneWidget);
-    await tester.tap(find.text('Reportes de problemas'));
+    expect(find.text('2 reportes de personas · 0 errores de la app · 0 opiniones esta semana'), findsOneWidget);
+    await tester.tap(find.text('Administración de MiSan'));
     await tester.pumpAndSettle();
     expect(find.text('Toqué Pagos y se quedó en blanco'), findsOneWidget);
     expect(find.textContaining('Elsa Mora · hace 2 h · en /pagos · versión 0.22.0'), findsNWidgets(2));
@@ -194,16 +198,19 @@ void main() {
   testWidgets('sin reportes: «No hay reportes sin revisar.»', (tester) async {
     final ServidorFalso f = conAdmin();
     f.respuestasRpc['reportes_para_revisar'] = <Object?>[];
+    f.respuestasRpc['resumen_admin'] = <Object?>[
+      <String, Object?>{'reportes_personas': 0, 'errores_app': 0, 'opiniones_7_dias': 0},
+    ];
     prepararReal(f);
     await abrir(tester, '/perfil');
-    expect(find.text('Ninguno sin revisar'), findsOneWidget);
-    await tester.tap(find.text('Reportes de problemas'));
+    expect(find.text('Nada pendiente'), findsOneWidget);
+    await tester.tap(find.text('Administración de MiSan'));
     await tester.pumpAndSettle();
     expect(find.text('No hay reportes sin revisar.'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('un aviso de tipo reporte abre la lista de reportes', (tester) async {
+  testWidgets('un aviso viejo de tipo reporte ya no sale en la campana ni cuenta', (tester) async {
     final ServidorFalso f = conAdmin();
     f.respuestasRpc['mis_avisos'] = <Object?>[
       <String, Object?>{
@@ -217,12 +224,10 @@ void main() {
     ];
     prepararReal(f);
     await abrir(tester, '/inicio');
+    expect(avisosReales.sinLeer, 0);
     tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed('/avisos');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Elsa Mora reportó un problema.'));
-    await tester.pumpAndSettle();
-    expect(find.text('Reportes de problemas'), findsWidgets);
-    expect(find.text('Marcar como visto'), findsWidgets);
+    expect(find.text('Elsa Mora reportó un problema.'), findsNothing);
     await cerrar(tester);
   });
 

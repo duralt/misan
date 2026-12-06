@@ -99,10 +99,11 @@ import 'vigila_sesion.dart';
             : PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
         nombre: '/reportar'
       );
+    case '/admin':
     case '/admin/reportes':
-      // Solo quien administra; los demás vuelven a Inicio.
+      // Solo quien administra; los demás vuelven a Inicio. «/admin/reportes» es la ruta de antes.
       if (adminReal.esAdmin == true) {
-        return (pantalla: con(const PantallaReportesAdminReal()), nombre: '/admin/reportes');
+        return (pantalla: con(const PantallaReportesAdminReal()), nombre: '/admin');
       }
       return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
     case '/avisos':

@@ -108,7 +108,8 @@ class AvisosReales extends ChangeNotifier {
         for (final Object? f in r) {
           if (f is! Map) continue;
           final AvisoReal? a = AvisoReal.deFila(Map<String, Object?>.from(f));
-          if (a != null) nueva.add(a);
+          // Los reportes ya no son avisos (viven en /admin): si queda alguno viejo, no se enseña ni cuenta.
+          if (a != null && a.tipo != 'reporte') nueva.add(a);
         }
       }
       lista = nueva;
@@ -134,7 +135,9 @@ class AvisosReales extends ChangeNotifier {
     }
     lista = <AvisoReal>[
       for (final AvisoReal a in lista)
-        AvisoReal(id: a.id, tipo: a.tipo, texto: a.texto, sanId: a.sanId, leida: true, creada: a.creada),
+        AvisoReal(
+          id: a.id, tipo: a.tipo, texto: a.texto, sanId: a.sanId, leida: true, creada: a.creada,
+          fechaId: a.fechaId, pagoId: a.pagoId),
     ];
     notifyListeners();
   }

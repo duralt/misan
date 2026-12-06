@@ -622,12 +622,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Grupo(titulo: 'Administración', sangria: 72, hijos: <Widget>[
                     Fila(
                       inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                      titulo: 'Reportes de problemas',
-                      subtitulo: adminReal.sinRevisar == null
-                          ? null
-                          : (adminReal.sinRevisar == 0 ? 'Ninguno sin revisar' : '${adminReal.sinRevisar} sin revisar'),
+                      titulo: 'Administración de MiSan',
+                      subtitulo: adminReal.resumen?.texto,
                       flecha: true,
-                      alTocar: () => Navigator.of(context).pushNamed('/admin/reportes'),
+                      alTocar: () => Navigator.of(context).pushNamed('/admin'),
                     ),
                   ]),
                 Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[
@@ -736,6 +734,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       ),
       bottomNavigationBar: BarraPestanas(
         seleccionada: _actual,
+        puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
         alElegir: (int i) {
           ocultarAviso();
           setState(() => _actual = i);

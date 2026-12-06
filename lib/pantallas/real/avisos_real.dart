@@ -21,7 +21,7 @@ class DestinoDeAviso {
 /// uno de los míos (si no, no se abre).
 DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   final String t = a.tipo;
-  if (t == 'reporte') return const DestinoDeAviso('/admin/reportes');
+  if (t == 'reporte') return const DestinoDeAviso('/admin');
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;
   if (!sanEsMio || a.sanId == null) return null;

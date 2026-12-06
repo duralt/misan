@@ -7,7 +7,7 @@ import '../../servidor/servidor.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 
-/// «Reportes de problemas» (ruta `/admin/reportes`, solo para quien administra): tres pestañas y, en cada
+/// «Administración de MiSan» (ruta `/admin`, solo para quien administra): Personas, Errores de la app y Opiniones; en cada
 /// reporte, lo que contó la persona y los botones para marcarlo.
 class PantallaReportesAdminReal extends StatefulWidget {
   const PantallaReportesAdminReal({super.key});
@@ -21,9 +21,15 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
     ('abierto', 'Sin revisar'),
     ('visto', 'Vistos'),
     ('resuelto', 'Resueltos'),
-    ('opiniones', 'Opiniones'),
   ];
-  String _estado = 'abierto';
+
+  /// Las tres secciones: lo que escribe la gente, los errores de la app y las opiniones.
+  String _seccion = 'persona';
+  bool _conPrueba = false;
+  String _estadoReportes = 'abierto';
+
+  /// Lo que se está leyendo: el estado de los reportes o «opiniones».
+  String get _estado => _seccion == 'opiniones' ? 'opiniones' : _estadoReportes;
   List<ReporteReal>? _lista;
   List<OpinionDePersona>? _opiniones;
   ResumenOpiniones? _resumen;
@@ -48,11 +54,11 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
       try {
         ResumenOpiniones? res;
         try {
-          res = await resumenOpinionesReal();
+          res = await resumenOpinionesReal(conPrueba: _conPrueba);
         } on ErrorDeServidor catch (e) {
           if (e.sesionVencida) rethrow;
         }
-        final List<OpinionDePersona> o = await opinionesParaRevisarReal();
+        final List<OpinionDePersona> o = await opinionesParaRevisarReal(conPrueba: _conPrueba);
         if (mounted && estado == _estado) {
           setState(() {
             _resumen = res;
@@ -65,7 +71,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
       return;
     }
     try {
-      final List<ReporteReal> r = await reportesParaRevisar(estado);
+      final List<ReporteReal> r = await reportesParaRevisar(estado, origen: _seccion, conPrueba: _conPrueba);
       if (mounted && estado == _estado) setState(() => _lista = r);
     } on ErrorDeServidor catch (e) {
       if (mounted && estado == _estado && !e.sesionVencida) setState(() => _error = e.mensaje);
@@ -94,6 +100,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
       if (c != null) cuandoTexto(c, DateTime.now()),
       if (r.pantalla != null) 'en ${r.pantalla}',
       if (r.version != null) 'versión ${r.version}',
+      if (r.dePrueba) 'Prueba',
     ].join(' · ');
   }
 
@@ -173,6 +180,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
                 o.deNombre ?? 'Alguien',
                 if (c != null) cuandoTexto(c, DateTime.now()),
                 if (momento != null) momento,
+                if (o.dePrueba) 'Prueba',
                 if (o.version != null) 'versión ${o.version}',
               ].join(' · '),
               style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
@@ -250,30 +258,84 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
     );
   }
 
+  String _etiquetaSeccion(String clave, String titulo) {
+    final ResumenAdmin? r = adminReal.resumen;
+    final int? n = r == null
+        ? null
+        : switch (clave) {
+            'persona' => r.reportesPersonas,
+            'error' => r.erroresApp,
+            _ => r.opiniones7Dias,
+          };
+    return n == null ? titulo : '$titulo ($n)';
+  }
+
+  void _elegirSeccion(String s) {
+    if (_seccion == s) return;
+    _seccion = s;
+    _leer();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(_estado == 'opiniones' ? 'Opiniones' : 'Reportes de problemas'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: const Text('Administración de MiSan'), leading: BotonVolver('/perfil')),
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                Text('Incluir cuentas de prueba', style: t.textTheme.bodySmall),
+                Switch(
+                  value: _conPrueba,
+                  onChanged: (bool v) {
+                    _conPrueba = v;
+                    _leer();
+                  },
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Wrap(
               spacing: 8,
               children: <Widget>[
-                for (final (String, String) p in _pestanas)
+                for (final (String, String) s in const <(String, String)>[
+                  ('persona', 'Personas'),
+                  ('error', 'Errores de la app'),
+                  ('opiniones', 'Opiniones'),
+                ])
                   ChoiceChip(
-                    label: Text(p.$2),
-                    selected: _estado == p.$1,
-                    onSelected: (bool _) {
-                      if (_estado == p.$1) return;
-                      _estado = p.$1;
-                      _leer();
-                    },
+                    label: Text(_etiquetaSeccion(s.$1, s.$2)),
+                    selected: _seccion == s.$1,
+                    onSelected: (bool _) => _elegirSeccion(s.$1),
                   ),
               ],
             ),
           ),
+          if (_seccion != 'opiniones')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                children: <Widget>[
+                  for (final (String, String) p in _pestanas)
+                    ChoiceChip(
+                      label: Text(p.$2),
+                      selected: _estadoReportes == p.$1,
+                      onSelected: (bool _) {
+                        if (_estadoReportes == p.$1) return;
+                        _estadoReportes = p.$1;
+                        _leer();
+                      },
+                    ),
+                ],
+              ),
+            ),
           Expanded(child: RefreshIndicator(onRefresh: _leer, child: _cuerpo(context))),
         ],
       ),

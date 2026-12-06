@@ -27,6 +27,7 @@ class OpinionDePersona {
     this.momento,
     this.version,
     this.deNombre,
+    this.dePrueba = false,
   });
 
   final int puntaje;
@@ -35,6 +36,7 @@ class OpinionDePersona {
   final String? momento;
   final String? version;
   final String? deNombre;
+  final bool dePrueba;
 
   static OpinionDePersona? deFila(Map<String, Object?> f) {
     final int? p = f['puntaje'] is num ? (f['puntaje']! as num).toInt() : int.tryParse('${f['puntaje']}');
@@ -47,6 +49,7 @@ class OpinionDePersona {
       momento: ver(f['momento']),
       version: ver(f['version']),
       deNombre: ver(f['de_nombre']),
+      dePrueba: f['de_prueba'] == true,
     );
   }
 }
@@ -68,8 +71,19 @@ class ResumenOpiniones {
 
 int _n(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
-Future<ResumenOpiniones?> resumenOpinionesReal() async {
-  final Object? r = await vigilarSesion(() => servidor.rpc('resumen_opiniones'));
+/// Llama a [funcion] con [datos]; si el servidor aún no tiene el parámetro nuevo (`p_con_prueba`), repite sin él.
+Future<Object?> _rpcConPrueba(String funcion, Map<String, Object?> datos, bool conPrueba) async {
+  if (!conPrueba) return vigilarSesion(() => servidor.rpc(funcion, datos));
+  try {
+    return await vigilarSesion(() => servidor.rpc(funcion, <String, Object?>{...datos, 'p_con_prueba': true}));
+  } on ErrorDeServidor catch (e) {
+    if (!e.funcionNoExiste) rethrow;
+    return vigilarSesion(() => servidor.rpc(funcion, datos));
+  }
+}
+
+Future<ResumenOpiniones?> resumenOpinionesReal({bool conPrueba = false}) async {
+  final Object? r = await _rpcConPrueba('resumen_opiniones', const <String, Object?>{}, conPrueba);
   final Object? f = r is List ? (r.isEmpty ? null : r.first) : r;
   if (f is! Map) return null;
   return ResumenOpiniones(
@@ -79,8 +93,8 @@ Future<ResumenOpiniones?> resumenOpinionesReal() async {
   );
 }
 
-Future<List<OpinionDePersona>> opinionesParaRevisarReal() async {
-  final Object? r = await vigilarSesion(() => servidor.rpc('opiniones_para_revisar', <String, Object?>{'p_limite': 200}));
+Future<List<OpinionDePersona>> opinionesParaRevisarReal({bool conPrueba = false}) async {
+  final Object? r = await _rpcConPrueba('opiniones_para_revisar', <String, Object?>{'p_limite': 200}, conPrueba);
   if (r is! List) return const <OpinionDePersona>[];
   return <OpinionDePersona?>[
     for (final Object? f in r)
