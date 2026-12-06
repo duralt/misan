@@ -18,6 +18,7 @@ import statistics
 import string
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.request
 import uuid
@@ -1283,7 +1284,7 @@ def correr(modulo, A, B, C, D, E):
             try:
                 f()
             except Exception as e:  # noqa: BLE001
-                pn.fallo(f"robot de {nombre}", f"{type(e).__name__} {e}")
+                pn.fallo(f"robot de {nombre}", f"{type(e).__name__} {e} (línea {traceback.extract_tb(e.__traceback__)[-1].lineno})")
         pn.chk("robots. ninguna respuesta 5xx ni caída de red en todo el recorrido", not cincos, "; ".join(cincos[:4]))
     finally:
         try:
