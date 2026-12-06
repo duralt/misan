@@ -283,7 +283,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.revisar_pago(id, 'confirmado') from public.pagos where fecha_id = current_setting('t.uf2')::uuid;
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.sal', public.pedir_salida(current_setting('t.u')::uuid, current_setting('t.utio')::uuid)::text, true);
-select lives_ok($$ select public.tomar_numero(current_setting('t.sal')::uuid, 'Yokasta', '809-555-0001') $$, 'Alguien toma el número de Tío');
+select lives_ok($$ select public.tomar_numero(current_setting('t.sal')::uuid, 'Yokasta', '809-555-0101') $$, 'Alguien toma el número de Tío');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select lives_ok($$ select public.responder_salida(current_setting('t.sal')::uuid, true) $$, 'Yokasta acepta');
 select lives_ok($$ select public.pagar_devolucion(current_setting('t.sal')::uuid, 1000, null) $$, 'Yokasta le paga la devolución a Tío (sin la app)');

@@ -16,3 +16,14 @@ Cada paso imprime `bien  <qué>`, `MAL   <qué>: <detalle>` o `salto <qué>: <po
 
 ## Mundo de prueba (`mundo.py`)
 Sanes «Robots · …» que se QUEDAN, con 4 robots (`robot-*@mundo.misan.test`) y las 2 cuentas del dueño dentro. Flujo `mundo-prueba.yml` con `sembrar` (crea o completa), `avanzar` (los robots pagan y confirman; Beto paga «organizas tú» en el segundo avance) y `borrar` (solo sanes «Robots · » de los robots o del dueño, sus comprobantes y las 4 cuentas robot). Las cuentas del dueño se reconocen solo por la huella SHA-256 de su correo; nunca se imprimen ni se borran, y se actúa como ellas con un enlace mágico del administrador (sin mandar correo). Los comprobantes son un JPEG pequeño (el almacén de capturas solo admite `image/jpeg`).
+
+## Robots (`robots.py`)
+
+Al final de `pruebas_nube.py` corren cuatro robots contra el servidor real (misma corrida, mismos contadores y misma limpieza; se apagan con `ROBOTS=0`):
+
+1. **Carreras**: hilos con barrera que hacen lo mismo a la vez (último lugar, código personal, pago doble, confirmar/rechazar, sorteo doble, activar contra entrar, cupo contra entrar, anotar pago, tomar número), 5 repeticiones cada una; el estado final se revisa con la llave de servicio (solo lectura).
+2. **Abuso**: la persona de afuera (E) y un miembro (B) contra las funciones de quien organiza, lecturas y escrituras REST, avisos y capturas ajenas, y valores raros en los parámetros. Todo debe fallar con un 4xx limpio, nunca un 5xx.
+3. **Ciclo completo**: un san «igual» y uno «por números» con una persona sin la app, de la creación al cuadre en cero.
+4. **Carga ligera**: 3 personas a la vez, 100 lecturas cada una; se imprimen la mediana y el p95 (informativo).
+
+Gasta unas 1000 llamadas y 1 o 2 minutos. Un 5xx en cualquier punto es un MAL.

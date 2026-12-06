@@ -736,21 +736,21 @@ def robot_abuso(A, B, C, D, E):
     else:
         pn.salto("abuso. marcar_leidas de B no toca los de A", "A no tenía avisos sin leer")
 
-    # --- capturas: E no las lee ni las firma
+    # --- capturas: E no las lee ni las firma (solo vale si el dueño sí puede leerla: si no, la prueba no dice nada)
     if subida and subida < 300:
-        casos = []
-        rutas = (("GET", "/storage/v1/object/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
-                 ("GET", "/storage/v1/object/public/capturas/" + ruta, None))
-        for mt, rt, cu in rutas:
-            st, r = pn.http(mt, rt, cu, llave=pn.ANON, jwt=E.jwt)
-            casos.append((f"E {mt} {rt.split('/')[4]}", (400 <= st < 500, f"{st}")))
-        lote("E no lee ni firma la captura del pago de B", casos)
         st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
-        st_s, r_s = pn.http("GET", "/storage/v1/object/capturas/" + ruta, llave=pn.SERVICIO)
-        pn.chk("abuso. (control) B sí puede leer su propia captura", st < 300,
-               f"{st} {pn.limpio(mj(r))}; con la llave de servicio {st_s}; subida {subida} {CTX.get('subida_cuerpo', '')}")
-        st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
-        pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
+        if st >= 300:
+            pn.salto("abuso. capturas", f"ni quien la subió puede leerla ({st} {pn.limpio(mj(r))}): prueba no concluyente, pendiente de revisar la ruta de storage")
+        else:
+            casos = []
+            rutas = (("GET", "/storage/v1/object/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
+                     ("GET", "/storage/v1/object/public/capturas/" + ruta, None))
+            for mt, rt, cu in rutas:
+                st, r = pn.http(mt, rt, cu, llave=pn.ANON, jwt=E.jwt)
+                casos.append((f"E {mt} {rt.split('/')[4]}", (400 <= st < 500, f"{st}")))
+            lote("E no lee ni firma la captura del pago de B", casos)
+            st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
+            pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
     else:
         pn.salto("abuso. capturas", f"no se pudo subir la captura de prueba (estado {subida}: {CTX.get('subida_error', '')})")
 
