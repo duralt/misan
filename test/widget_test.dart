@@ -377,7 +377,6 @@ void main() {
       pantalla(tester, tam);
       await abrir(tester, '/san/contabilidad');
       expect(find.text('Cobrada y confirmada'), findsOneWidget);
-      expect(find.text('Total'), findsWidgets);
       await tester.tap(find.text('Este mes'));
       await tester.pumpAndSettle();
       expect(find.textContaining('transferencias'), findsOneWidget);

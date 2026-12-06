@@ -1,0 +1,140 @@
+import '../datos.dart' show montoPegado, rd, fechaCorta;
+import '../servidor/servidor.dart';
+import 'sesion_real.dart';
+
+/// Cómo está lo que una persona me debe en mi cobro.
+enum EstadoDeAporte { falta, noLlego, porConfirmar, confirmado }
+
+/// Una fila de «Quién te ha pagado».
+class FilaDetalleCobro {
+  const FilaDetalleCobro({
+    required this.nombre,
+    required this.monto,
+    required this.estado,
+    this.cuando,
+    this.sinApp = false,
+    this.miembroId,
+  });
+
+  final String nombre;
+  final int monto;
+  final EstadoDeAporte estado;
+  final DateTime? cuando;
+
+  /// Persona sin la app: quien cobra o quien organiza lleva su cuota.
+  final bool sinApp;
+  final String? miembroId;
+
+  /// Lo que dice la fila. [propio]: quien mira es quien cobra.
+  String texto({bool propio = true}) {
+    String dia() => cuando == null ? '' : ' el ${fechaCorta(cuando!.toLocal()).substring(4)}';
+    switch (estado) {
+      case EstadoDeAporte.falta:
+        return sinApp ? 'Sin la app · la llevas tú' : 'Falta';
+      case EstadoDeAporte.noLlego:
+        return 'No llegó';
+      case EstadoDeAporte.porConfirmar:
+        return propio ? 'Te lo envió · falta que lo confirmes' : 'Lo envió · falta que se confirme';
+      case EstadoDeAporte.confirmado:
+        return sinApp ? 'Anotado${dia()}' : 'Confirmado${dia()}';
+    }
+  }
+
+  static EstadoDeAporte? estadoDe(Object? e) => switch ('$e') {
+        'confirmado' => EstadoDeAporte.confirmado,
+        'por_confirmar' => EstadoDeAporte.porConfirmar,
+        'falta' => EstadoDeAporte.falta,
+        'no_llego' => EstadoDeAporte.noLlego,
+        _ => null,
+      };
+
+  static FilaDetalleCobro? deFila(Map<String, Object?> f) {
+    final EstadoDeAporte? e = estadoDe(f['estado']);
+    if (e == null) return null;
+    final Object? m = f['monto'];
+    return FilaDetalleCobro(
+      nombre: '${f['de_nombre'] ?? ''}'.trim(),
+      monto: m is num ? m.toInt() : (int.tryParse('$m') ?? 0),
+      estado: e,
+      cuando: f['cuando'] == null ? null : DateTime.tryParse('${f['cuando']}')?.toLocal(),
+      sinApp: f['sin_app'] == true,
+      miembroId: f['de_miembro_id'] == null ? null : '${f['de_miembro_id']}',
+    );
+  }
+}
+
+/// Los que faltan primero (con «No llegó»), luego los por confirmar y al final los confirmados.
+List<FilaDetalleCobro> ordenarDetalleCobro(List<FilaDetalleCobro> filas) {
+  int peso(EstadoDeAporte e) => switch (e) {
+        EstadoDeAporte.falta || EstadoDeAporte.noLlego => 0,
+        EstadoDeAporte.porConfirmar => 1,
+        EstadoDeAporte.confirmado => 2,
+      };
+  final List<FilaDetalleCobro> r = List<FilaDetalleCobro>.of(filas);
+  // `sort` no es estable: se desempata por la posición original.
+  final Map<FilaDetalleCobro, int> pos = <FilaDetalleCobro, int>{for (int i = 0; i < r.length; i++) r[i]: i};
+  r.sort((FilaDetalleCobro a, FilaDetalleCobro b) {
+    final int c = peso(a.estado).compareTo(peso(b.estado));
+    return c != 0 ? c : pos[a]!.compareTo(pos[b]!);
+  });
+  return r;
+}
+
+/// La cuenta de la hoja: lo que ya llegó, lo que esperan que confirmes y lo que falta. La suma de los tres
+/// es siempre el total.
+class CuentaDeCobro {
+  const CuentaDeCobro({required this.llego, required this.porConfirmar, required this.falta});
+
+  factory CuentaDeCobro.deFilas(List<FilaDetalleCobro> filas) {
+    int llego = 0, por = 0, falta = 0;
+    for (final FilaDetalleCobro f in filas) {
+      switch (f.estado) {
+        case EstadoDeAporte.confirmado:
+          llego += f.monto;
+        case EstadoDeAporte.porConfirmar:
+          por += f.monto;
+        case EstadoDeAporte.falta || EstadoDeAporte.noLlego:
+          falta += f.monto;
+      }
+    }
+    return CuentaDeCobro(llego: llego, porConfirmar: por, falta: falta);
+  }
+
+  /// Sin la lista de personas: con lo que da `lo_que_te_llega` (neto, recibido y por confirmar).
+  factory CuentaDeCobro.deTotales({required int neto, int? recibido, int? porConfirmar}) {
+    final int r = (recibido ?? 0).clamp(0, neto).toInt();
+    final int p = (porConfirmar ?? 0).clamp(0, neto - r).toInt();
+    return CuentaDeCobro(llego: r, porConfirmar: p, falta: neto - r - p);
+  }
+
+  final int llego;
+  final int porConfirmar;
+  final int falta;
+
+  int get total => llego + porConfirmar + falta;
+  bool get todoLlego => total > 0 && llego >= total;
+}
+
+/// Una línea de la cuenta, con el monto pegado a su palabra.
+String textoMontoDetalle(String etiqueta, int monto) => montoPegado('$etiqueta ${rd(monto)}');
+
+/// `detalle_de_cobro(p_fecha)`: quién ha pagado mi cobro de esa fecha. Nulo si el servidor todavía no tiene la función.
+Future<List<FilaDetalleCobro>?> detalleDeCobroReal(String fechaId, {String? miembroId}) async {
+  final Object? r;
+  try {
+    r = await vigilarSesion(() => servidor.rpc('detalle_de_cobro', <String, Object?>{
+          'p_fecha': fechaId,
+          if (miembroId != null) 'p_miembro': miembroId,
+        }));
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) return null;
+    rethrow;
+  }
+  if (r is! List) return const <FilaDetalleCobro>[];
+  return <FilaDetalleCobro>[
+    for (final Object? f in r)
+      if (f is Map) ...<FilaDetalleCobro>[
+        if (FilaDetalleCobro.deFila(Map<String, Object?>.from(f)) case final FilaDetalleCobro x) x,
+      ],
+  ];
+}

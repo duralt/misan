@@ -123,7 +123,7 @@ void main() {
     // Enero: la línea de Berta y el total, los dos del servidor.
     expect(find.text('RD\$2,000'), findsNWidgets(2));
     expect(find.text('RD\$750'), findsOneWidget);
-    expect(find.text(montoPegado('De ahí, RD\$250 son la ganancia de quien organiza')), findsOneWidget);
+    expect(find.text('Ver el detalle ›'), findsWidgets);
     expect(find.textContaining('− tu cuota'), findsNothing);
     // Febrero: falta la cifra de Carlos, así que su línea y el total dicen «—».
     expect(find.text('—'), findsNWidgets(2));

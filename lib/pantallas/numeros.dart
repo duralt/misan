@@ -10,8 +10,9 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
+import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'real/gestion_san_real.dart' show hojaQuitarDelSanReal;
@@ -282,20 +283,10 @@ class _FilaFecha extends StatelessWidget {
     );
   }
 
-  /// Mi cobro, en frases en positivo y sin restas: cuándo, de dónde sale lo que te llega y cómo va.
-  /// Cada línea es un `Text` aparte para que ningún monto quede solo en un renglón.
+  /// Mi cobro: solo dos renglones debajo del nombre (cuándo o cómo va, y «Ver el detalle ›»). Las cuentas y
+  /// quién ha pagado están en la hoja «Detalle de tu cobro».
   Widget _miTurno(BuildContext context, Cobro x, CuotaReal? real, DesgloseCobro? mio, Color texto) {
     if (modoReal) {
-      // Quienes deben esta fecha y todavía no mandan nada (solo si la lectura trae las cuotas de todos).
-      final String? fechaId = fechaIdReal(san.id, indice);
-      final List<(String, int)> faltan = <(String, int)>[
-        if (fechaId != null)
-          for (final CuotaReal c in sanesReales.libro.cuotas)
-            if (c.fechaId == fechaId &&
-                c.miembroId != x.miembro.id &&
-                c.debe - (c.enviado > c.confirmado ? c.enviado : c.confirmado) > 0)
-              (cortoDe(c.nombre), c.debe - (c.enviado > c.confirmado ? c.enviado : c.confirmado)),
-      ];
       return LineaLoQueTeLlega(
         san: san,
         indice: indice,
@@ -304,12 +295,8 @@ class _FilaFecha extends StatelessWidget {
           context,
           texto,
           neto: real?.neto ?? llega?.neto,
-          ganancia: real?.ganancia ?? llega?.ganancia ?? 0,
-          cuotaPropia: real?.cuotaPropia,
-          numeros: x.numeros,
           recibido: llega?.recibido,
           porConfirmar: llega?.porConfirmar,
-          faltan: faltan,
         ),
       );
     }
@@ -318,9 +305,6 @@ class _FilaFecha extends StatelessWidget {
       context,
       texto,
       neto: mio.neto,
-      ganancia: mio.ganancia,
-      cuotaPropia: mio.cuotaPropia,
-      numeros: x.numeros,
       parte: mio.cobraParte
           ? '(${cantidadSola(mio.cobraUnidades, mio.escala)} de tus ${cantidadSola(mio.totalUnidades, mio.escala)} números)'
           : '',
@@ -331,58 +315,24 @@ class _FilaFecha extends StatelessWidget {
     BuildContext context,
     Color texto, {
     int? neto,
-    int ganancia = 0,
-    int? cuotaPropia,
-    int numeros = 1,
     int? recibido,
     int? porConfirmar,
     String parte = '',
-    List<(String, int)> faltan = const <(String, int)>[],
   }) {
     final TextTheme tt = Theme.of(context).textTheme;
-    final Color tenue = Theme.of(context).colorScheme.onSurfaceVariant;
-    // «4 personas te pagan RD$1,000 cada una» solo si es exacto: un número entero y la cuota de una persona.
-    final bool simple = neto != null && cuotaPropia != null && cuotaPropia > 0 && numeros == san.escala && parte.isEmpty;
-    final List<String> deDonde = neto == null
-        ? const <String>[]
-        : textosDeDondeSale(
-            neto: neto,
-            ganancia: ganancia,
-            personasQuePagan: simple ? (neto + ganancia) ~/ cuotaPropia : null,
-            cuotaCadaUna: simple ? cuotaPropia : null,
-          );
     final AvanceDeMiCobro av = neto == null
         ? (principal: null, faltan: null, porConfirmar: null, barra: null)
-        : textosAvanceMiCobro(
-            fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar, faltan: faltan);
+        : textosAvanceMiCobro(fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(textoMiTurno(fecha: fecha, hoy: hoy, parte: parte), style: tt.labelMedium!.copyWith(color: texto)),
-        for (final String l in deDonde) Text(l, style: tt.labelMedium!.copyWith(color: texto)),
-        if (neto != null && cuotaPropia != null && cuotaPropia > 0)
-          Text(notaCuotaPropia, style: tt.labelSmall!.copyWith(color: tenue)),
-        if (av.principal != null) Text(av.principal!, style: tt.labelMedium!.copyWith(color: texto)),
-        if (av.barra != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 2, right: 8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(value: av.barra, minHeight: 3),
-            ),
-          ),
-        if (av.faltan != null) Text(av.faltan!, style: tt.labelSmall!.copyWith(color: tenue)),
-        if (av.porConfirmar != null)
-          modoReal
-              ? InkWell(
-                  onTap: () => Navigator.of(context).pushNamed('/validar'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text('${av.porConfirmar!} · Confirmar pagos',
-                        style: tt.labelMedium!.copyWith(color: context.col.primario, fontWeight: FontWeight.w600)),
-                  ),
-                )
-              : Text(av.porConfirmar!, style: tt.labelSmall!.copyWith(color: tenue)),
+        Text(av.principal ?? textoMiTurno(fecha: fecha, hoy: hoy, parte: parte),
+            style: tt.labelMedium!.copyWith(color: texto)),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text('Ver el detalle ›',
+              style: tt.labelMedium!.copyWith(color: context.col.primario, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }
@@ -406,7 +356,7 @@ class _FilaFecha extends StatelessWidget {
     // Mi cobro no lleva fondo de color (parecía un error): fondo normal, etiqueta «Tu cobro» y tinta normal.
     final Color tinta = c.onSurface;
     final int? miNeto = esYo ? (modoReal ? real?.neto : mio?.neto) : null;
-    return Container(
+    final Widget filaVisible = Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(
@@ -418,15 +368,22 @@ class _FilaFecha extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (esYo)
-                  Text('Tu cobro',
-                      style: t.textTheme.labelSmall!.copyWith(color: context.col.primario, fontWeight: FontWeight.w700)),
-                Text(
-                  '${x.miembro.corto} · ${_numerosTexto(x.numeros, san.escala)}',
-                  style: t.textTheme.bodyMedium!.copyWith(
-                    color: tinta,
-                    fontWeight: esYo ? FontWeight.w600 : null,
-                  ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: <Widget>[
+                    Text(
+                      '${x.miembro.corto} · ${_numerosTexto(x.numeros, san.escala)}',
+                      style: t.textTheme.bodyMedium!.copyWith(
+                        color: tinta,
+                        fontWeight: esYo ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    if (esYo)
+                      Text('Tu cobro',
+                          style: t.textTheme.labelSmall!
+                              .copyWith(color: context.col.primario, fontWeight: FontWeight.w700)),
+                  ],
                 ),
                 if (esYo) _miTurno(context, x, real, mio, tinta),
                 if (nota.isNotEmpty)
@@ -444,6 +401,26 @@ class _FilaFecha extends StatelessWidget {
           ),
         ],
       ),
+    );
+    // Mi fila se toca entera; quien organiza también puede abrir el cobro de otra persona.
+    if (!esYo && !puedeOrganizar(san)) return filaVisible;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => mostrarDetalleCobro(
+        context,
+        ArgsDetalleCobro(
+          san: san,
+          indice: indice,
+          fecha: fecha,
+          cobrador: x.miembro,
+          neto: esYo ? miNeto : (modoReal ? real?.neto : desgloseDeCobro(san, x.miembro, indice)?.neto),
+          ganancia: modoReal ? (real?.ganancia ?? 0) : (desgloseDeCobro(san, x.miembro, indice)?.ganancia ?? 0),
+          cuotaPropia: modoReal ? real?.cuotaPropia : desgloseDeCobro(san, x.miembro, indice)?.cuotaPropia,
+          numeros: x.numeros,
+          parteDeNumeros: mio != null && mio.cobraParte ? 'parte' : '',
+        ),
+      ),
+      child: filaVisible,
     );
   }
 }

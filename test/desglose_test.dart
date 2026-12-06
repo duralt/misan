@@ -303,7 +303,7 @@ void main() {
     await tester.tap(find.textContaining('Ver las cuentas'));
     await tester.pumpAndSettle();
     expect(find.text('Las cuentas de tu turno'), findsOneWidget);
-    expect(find.text('− RD\$2,000'), findsOneWidget);
+    expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
     expect(find.text('RD\$18,000'), findsOneWidget);
     await cerrar(tester);
   });
