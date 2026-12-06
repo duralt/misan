@@ -9,6 +9,10 @@ on:
         description: 'Solo mostrar lo que se aplicaría, sin cambiar nada'
         type: boolean
         default: true
+      commit:
+        description: 'Commit exacto que se revisó (obligatorio para subir de verdad): se sube ESE, no lo último de main'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -26,7 +30,22 @@ jobs:
       # El código del proyecto sale en la dirección pública de la API: no es secreto.
       SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
     steps:
+      # Candado: para subir de verdad hay que decir qué commit se revisó. Así una migración que alguien
+      # empuje a main entre la revisión y la subida NO entra sin ser leída.
+      - name: Exigir el commit revisado
+        if: ${{ !inputs.solo_ver }}
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Para subir de verdad hay que pasar el commit revisado (40 letras)."
+            exit 1
+          fi
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+      - name: Decir qué commit se usa
+        run: echo "::notice::SUBIR BASE usa el commit $(git rev-parse HEAD)"
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
