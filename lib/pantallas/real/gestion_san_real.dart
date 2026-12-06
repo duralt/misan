@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter, TextInputFormatter;
 
@@ -21,7 +23,8 @@ Future<bool> _correr(BuildContext context, Future<void> Function() accion) async
   } on ErrorDeServidor catch (e) {
     if (!context.mounted || e.sesionVencida) return false;
     if (e.funcionNoExiste) {
-      await hojaProximaEntrega(context);
+      // Sin esperar a que se cierre la hoja: así no queda ninguna acción «ocupada».
+      unawaited(hojaProximaEntrega(context));
     } else {
       avisar(context, e.mensaje);
     }
@@ -135,7 +138,7 @@ Future<void> salirDeEsteSanReal(BuildContext context, San san) async {
   final bool? si = await _confirmar(
     context,
     '¿Salir del san ${san.nombre}?',
-    'Le avisamos a ${san.organizadora.corto}. Puedes volver a entrar con el enlace si todavía hay lugar.',
+    'Le avisamos a ${conPunto(san.organizadora.corto)} Puedes volver a entrar con el enlace si todavía hay lugar.',
     'Salir del san',
   );
   if (si != true || !context.mounted || _ocupado) return;

@@ -37,7 +37,9 @@ void main() {
     expect(rutaDelEnlace(''), isNull);
     expect(rutaDelEnlace(null), isNull);
     expect(rutaDelEnlace('/inicio'), isNull);
-    expect(rutaDelEnlace('/pagos'), isNull);
+    // Las pestañas principales se quedan donde estaban al recargar; lo demás abre como siempre.
+    expect(rutaDelEnlace('/pagos'), '/pagos');
+    expect(rutaDelEnlace('/pagar'), isNull);
   });
 
   testWidgets('con la sesión abierta, el enlace abre la invitación aunque la app tarde en conectar',

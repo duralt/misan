@@ -107,7 +107,7 @@ void main() {
     expect(find.text('Ana Pérez'), findsWidgets);
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     // Con la fila del celular, «Cerrar sesión» queda más abajo: se baja hasta verlo.
-    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.scrollUntilVisible(find.text('Cerrar sesión'), 300);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNotNull);
     expect(f.llamadas, isNot(contains('salir')));
-    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.scrollUntilVisible(find.text('Cerrar sesión'), 300);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
