@@ -201,7 +201,7 @@ void main() {
       return f;
     }
 
-    testWidgets('Inicio lo enseña; «Seguir» lo lee y abre Armar con lo guardado; al salir dice «Quedó guardado»',
+    testWidgets('Inicio lo enseña; «Seguir» lo lee y abre Armar con lo guardado; al salir sin cambios no llama',
         (WidgetTester tester) async {
       final ServidorFalso f = conBorrador();
       prepararReal(f);
@@ -213,9 +213,10 @@ void main() {
       expect(datosDe(f, 'leer_borrador'), <String, Object?>{'p_id': 'b-1'});
       expect(find.byType(PantallaArmar), findsOneWidget);
       expect(find.textContaining('Elsa'), findsWidgets);
+      // Sin cambios no se vuelve a guardar al salir.
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
-      expect(find.text('Quedó guardado. Lo sigues cuando quieras.'), findsOneWidget);
+      expect(veces(f, 'guardar_borrador'), 0);
       await cerrar(tester);
     });
 
