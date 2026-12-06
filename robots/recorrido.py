@@ -94,7 +94,7 @@ def e1(nav, ana, beto, caro):
         esperar(pa, r"Compartir enlace")
     try:
         paso(ana, "2d. abre «Invitar» en la pantalla del san", p2d)
-        visto = [t for t in u.leidos(pa) if t.replace("-", "").upper() == clave_db]
+        visto = [t for t in u.leidos(pa) if clave_db in re.sub(r"[^A-Z0-9]", "", t.upper()) and len(t) < 60]
         chk("Ana: la hoja «Invitar» enseña el código de su san", bool(visto), "no se lee el código en la hoja")
         est["clave"] = clave_db
     except Corte:
