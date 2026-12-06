@@ -47,16 +47,11 @@ def e1(nav, ana, beto, caro):
     paso(ana, "2a. abre «Nuevo san» con el «+»", p2a)
 
     def p2b():
-        print("      [form] " + u.volcado(pa, 250), flush=True)
         escribir(pa, r"Nombre del san", nombre_san)
-        print("      [nombre] " + u.volcado(pa, 250), flush=True)
         escribir(pa, r"Cuota en RD", "1000")
-        print("      [cuota] " + u.volcado(pa, 250), flush=True)
         for i in range(7):
             tocar(pa, r"^Menos$")
             pa.wait_for_timeout(250)
-            if i in (0, 6):
-                print(f"      [menos {i}] " + u.volcado(pa, 250), flush=True)
         esperar(pa, r"3 participantes|Cada turno recibe")
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
@@ -78,29 +73,28 @@ def e1(nav, ana, beto, caro):
     est["san"] = san["id"]
     clave_db = (san.get("clave") or "").replace("-", "").upper()
 
-    # Abrir «Invitar» y leer el enlace de la pantalla
+    # Abrir «Invitar» (en la pantalla del san) y leer el código del san: la hoja enseña el CÓDIGO (el enlace
+    # completo solo se copia con «Compartir enlace»); el enlace se arma con APP_URL + '#/u/' + código.
     def p2d():
-        # En Armar: «Listo»; en la pantalla del san: «Invitar».
-        for intento in range(4):
-            if hay(pa, r"misan\.do/u/"):
-                return
-            for patron in (r"^Invitar$", r"^Invitar a ", r"^Listo$"):
-                try:
-                    tocar(pa, patron, espera=4)
-                    pa.wait_for_timeout(1800)
-                    break
-                except AssertionError:
-                    continue
-        esperar(pa, r"misan\.do/u/", espera=10)
+        esperar(pa, r"Armar el san")
+        tocar(pa, r"^Volver$")
+        pa.wait_for_timeout(1500)
+        if not hay(pa, r"^Invitar$"):
+            # Volver llevó a Inicio: se abre el san desde su tarjeta
+            try:
+                tocar(pa, re.escape(nombre_san), espera=8)
+            except AssertionError:
+                abrir_app(ana, "#/san/" + est["san"])
+        tocar(pa, r"^Invitar$", espera=20)
+        esperar(pa, r"Invitar a ")
+        esperar(pa, r"Compartir enlace")
     try:
-        paso(ana, "2d. abre «Invitar» y ve el enlace", p2d)
-        linea = next(t for t in u.leidos(pa) if "misan.do/u/" in t)
-        m = re.search(r"misan\.do/u/([A-Za-z0-9\-]+)", linea)
-        en_pantalla = m.group(1).replace("-", "").upper() if m else ""
-        chk("Ana: el enlace de la pantalla es el de su san", en_pantalla == clave_db, f"pantalla={en_pantalla[:3]}… base={clave_db[:3]}…")
-        est["clave"] = en_pantalla or clave_db
+        paso(ana, "2d. abre «Invitar» en la pantalla del san", p2d)
+        visto = [t for t in u.leidos(pa) if t.replace("-", "").upper() == clave_db]
+        chk("Ana: la hoja «Invitar» enseña el código de su san", bool(visto), "no se lee el código en la hoja")
+        est["clave"] = clave_db
     except Corte:
-        salto("Ana: leer el enlace en pantalla", "no se llegó a «Invitar»; se lee la clave con la llave de servicio (HALLAZGO si debía poderse)")
+        salto("Ana: leer el código en pantalla", "no se llegó a «Invitar»; se lee la clave con la llave de servicio (HALLAZGO si debía poderse)")
         est["clave"] = clave_db
     if not est.get("clave"):
         raise Corte("sin clave")
