@@ -174,6 +174,11 @@ def borrar_sanes_de(persona_id, correo, codigo):
             if st >= 300:
                 limpieza_sucia = True
                 print(f"MAL   limpieza: no se pudieron borrar los pagos de un san: {st} {limpio(msg(r))}", flush=True)
+        # los cobros, salidas y cubiertas apuntan a miembros sin cascada: borrar el san de golpe falla según el orden
+        if ids:
+            http("DELETE", f"/rest/v1/cobros?fecha_id=in.({ids})", llave=SERVICIO)
+        http("DELETE", f"/rest/v1/cubiertas?san_id=eq.{sid}", llave=SERVICIO)
+        http("DELETE", f"/rest/v1/salidas?san_id=eq.{sid}", llave=SERVICIO)
         st, r = http("DELETE", f"/rest/v1/sanes?id=eq.{sid}", llave=SERVICIO)
         if st >= 300:
             limpieza_sucia = True
