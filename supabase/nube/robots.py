@@ -260,21 +260,21 @@ def san_sin_app(A):
     san = None
     st, r = A.rpc("crear_san", p={
         "nombre": f"Sin app robot {pn.CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1],
-        "cuota": 1000, "cupo": 6, "numeros_por_fecha": 1, "tope_por_persona": 1, "orden": "a_mano",
+        "cuota": 1000, "cupo": 7, "numeros_por_fecha": 1, "tope_por_persona": 1, "orden": "a_mano",
         "primer_pago": dia(-14), "mis_numeros": 1})
     if st >= 300:
         raise Prep(f"crear_san {st} {mj(r)}")
     san = r
-    dias = [-14, 7, 14, 21, 28, 35]
+    dias = [-14, 7, 14, 21, 28, 35, 42]
     fechas = [{"n": i + 1, "fecha": dia(d)} for i, d in enumerate(dias)]
     gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
-    for i in range(5):
+    for i in range(6):
         gente.append({"nombre": f"Sin app {i + 1}", "numeros": 1, "sin_app": True, "cobros": [{"n": i + 2, "numeros": 1, "pedido": True}]})
     paso(A, "armar_san", "armar", p_san=san, p_fechas=fechas, p_gente=gente)
     paso(A, "activar_san", "activar", p_san=san)
     fe = sv(f"fechas?san_id=eq.{san}&select=id,n&order=n")
     mi = sv(f"miembros?san_id=eq.{san}&sin_app=eq.true&select=id,nombre&order=nombre")
-    if not fe or not mi or len(mi) != 5:
+    if not fe or not mi or len(mi) != 6:
         raise Prep("no se leyeron las fechas o las personas sin la app")
     CTX["sin_app"] = {"san": san, "f1": fe[0]["id"], "fechas": [f["id"] for f in fe], "sin": [x["id"] for x in mi]}
     return CTX["sin_app"]
@@ -744,8 +744,8 @@ def robot_abuso(A, B, C, D, E):
             st, r = pn.http(mt, rt, cu, llave=pn.ANON, jwt=E.jwt)
             casos.append((f"E {mt} {rt.split('/')[4]}", (400 <= st < 500, f"{st}")))
         lote("E no lee ni firma la captura del pago de B", casos)
-        st, r = pn.http("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}, llave=pn.ANON, jwt=B.jwt)
-        pn.chk("abuso. (control) B sí puede firmar su propia captura", st < 300, f"{st} {pn.limpio(mj(r))}")
+        st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
+        pn.chk("abuso. (control) B sí puede leer su propia captura", st < 300, f"{st} {pn.limpio(mj(r))}")
         st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
         pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
     else:
@@ -753,7 +753,27 @@ def robot_abuso(A, B, C, D, E):
 
     # --- valores raros en los parámetros
     valores_raros(A, B, E, X, S, pago)
+    if S:
+        relevo_ajeno(A, B, E, S)
     print(f"--- abuso: {time.time() - t0:.0f} s", flush=True)
+
+
+def relevo_ajeno(A, B, E, S):
+    """Una salida que espera a una persona nueva (todavía sin cuenta): nadie más puede responder por ella."""
+    m = S["sin"][5]
+    try:
+        paso(A, "anotar_pago_por", "anotar f1 de la persona de la salida", p_fecha=S["f1"], p_miembro=m)
+        sal = paso(A, "pedir_salida", "pedir salida", p_san=S["san"], p_miembro=m)
+        paso(A, "tomar_numero", "proponer un relevo", p_salida=sal, p_nombre="Relevo ajeno", p_telefono=tel_azar())
+    except Prep as e:
+        pn.salto("abuso. responder_salida de un relevo ajeno", str(e))
+        return
+    est = (L(sv(f"salidas?id=eq.{sal}&select=estado")) or [{}])[0].get("estado")
+    casos = [(P.letra, debe_fallar("responder_salida", P, "responder_salida", p_salida=sal, p_acepta=True)) for P in (E, B)]
+    casos.append(("E rechaza", debe_fallar("responder_salida", E, "responder_salida", p_salida=sal, p_acepta=False)))
+    lote(f"nadie más responde por un relevo que espera su respuesta (salida «{est}»)", casos)
+    tm = L(sv(f"miembros?san_id=eq.{S['san']}&nombre=eq.Relevo%20ajeno&select=persona_id,estado"))
+    pn.chk("abuso. el relevo sigue sin dueño y la salida esperando", len(tm) == 1 and tm[0]["persona_id"] is None, str(tm))
 
 
 RAROS_NUM = [-1, 0, 1.5, 10 ** 12, "NaN", "abc"]
