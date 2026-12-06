@@ -1,0 +1,23 @@
+# Piloto: por ahora solo MIRA si el proyecto aparte se puede crear con el token que hay. No cambia nada.
+name: Piloto · ver
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ver
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+        run: |
+          set -o pipefail
+          python3 .github/scripts/piloto_ver.py 2>&1 | tee piloto.log
+          grep -E '^PILOTO' piloto.log | while read -r l; do echo "::notice::$l"; done
