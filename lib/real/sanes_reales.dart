@@ -413,6 +413,13 @@ Future<List<BorradorReal>> _leerBorradores() async {
 }
 
 extension ParaArmar on SanesReales {
+  /// La gente de un san tal como está en el servidor (sin quien organiza): fila, nombre y estado.
+  List<({String fila, String nombre, String estado})> genteDe(String sanId) => <({String fila, String nombre, String estado})>[
+        for (final Map<String, Object?> m in _filas['miembros'] ?? const <Map<String, Object?>>[])
+          if ('${m['san_id']}' == sanId && m['rol'] != 'organizadora')
+            (fila: '${m['id']}', nombre: '${m['nombre'] ?? ''}', estado: '${m['estado'] ?? ''}'),
+      ];
+
   /// El san [id] listo para /armar: si todavía no tiene fechas, las fechas salen del calendario.
   San? sanParaArmar(String id) {
     final PersonaReal? p = persona;

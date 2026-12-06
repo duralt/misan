@@ -7,6 +7,8 @@ import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/barra.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
 import '../comprobar.dart';
 
 /// Modo real: lo que hace quien organiza con un san que se está armando, debajo de la pantalla
@@ -139,42 +141,124 @@ Future<void> comprobarSorteoDeSanReal(BuildContext context, String sanId) async 
   }
 }
 
-/// La hoja con el enlace de invitación de la versión conectada y «Copiar enlace».
+/// La hoja «Invitar» de quien organiza: el enlace personal de cada persona invitada (con
+/// `invitaciones_del_san`), cómo va cada quien y el enlace general para los sanes de entrar solos.
 Future<void> mostrarEnlaceReal(BuildContext context, San san) {
-  final String enlace = enlaceDeInvitacion(sanesReales.claveDe[san.id] ?? '');
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (BuildContext hoja) {
-      final ThemeData t = Theme.of(hoja);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text('Mándale este enlace a cada persona. Con él ve el san y se une.',
-                  style: t.textTheme.bodyMedium),
-              const SizedBox(height: 12),
-              Text(enlace, style: t.textTheme.bodyLarge),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: enlace));
-                  Navigator.of(hoja).pop();
-                  avisar(context, 'Copiamos el enlace');
-                },
-                child: const Text('Copiar enlace'),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaInvitar(san: san, avisarEn: context),
   );
+}
+
+void _copiar(BuildContext context, String enlace, String aviso) {
+  Clipboard.setData(ClipboardData(text: enlace));
+  avisar(context, aviso);
+}
+
+class _HojaInvitar extends StatefulWidget {
+  const _HojaInvitar({required this.san, required this.avisarEn});
+
+  final San san;
+  final BuildContext avisarEn;
+
+  @override
+  State<_HojaInvitar> createState() => _EstadoHojaInvitar();
+}
+
+class _EstadoHojaInvitar extends State<_HojaInvitar> {
+  Map<String, String>? _codigos;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    try {
+      final Map<String, String> c = await codigosDelSan(widget.san.id);
+      if (mounted) setState(() => _codigos = c);
+    } on ErrorDeServidor catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    }
+  }
+
+  static String _estadoTexto(String estado) {
+    switch (estado) {
+      case 'activo':
+        return 'Aceptó';
+      case 'rechazo':
+        return 'No aceptó';
+      case 'salio':
+        return 'Salió';
+      default:
+        return 'Invitación sin responder';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final San san = widget.san;
+    final List<({String fila, String nombre, String estado})> gente = sanesReales.genteDe(san.id);
+    final String general = enlaceDeInvitacion(sanesReales.claveDe[san.id] ?? '');
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: <Widget>[
+          Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('Cada persona invitada tiene su enlace: mándaselo solo a ella.', style: t.textTheme.bodyMedium),
+          if (_error != null) ErrorConIcono(_error!),
+          if (_codigos == null && _error == null)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+            if (gente.isEmpty)
+              const Fila(titulo: 'Todavía no hay nadie invitado', subtitulo: 'Agrega a la gente en «Armar».'),
+            for (final ({String fila, String nombre, String estado}) g in gente)
+              Fila(
+                titulo: g.nombre,
+                subtitulo: _estadoTexto(g.estado),
+                pie: g.estado == 'invitado' && _codigos?[g.fila] != null
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.link_rounded),
+                          label: const Text('Compartir su enlace'),
+                          onPressed: () {
+                            final String enlace = enlacePersonal(_codigos![g.fila]!);
+                            Navigator.of(context).pop();
+                            _copiar(widget.avisarEn, enlace, 'Copiamos el enlace de ${g.nombre}');
+                          },
+                        ),
+                      )
+                    : null,
+              ),
+          ]),
+          const SizedBox(height: 16),
+          Text('Enlace general (solo si el san deja entrar con la clave):', style: t.textTheme.labelMedium),
+          const SizedBox(height: 4),
+          Text(general, style: t.textTheme.bodyMedium),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _copiar(widget.avisarEn, general, 'Copiamos el enlace');
+            },
+            child: const Text('Copiar enlace general'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Quien organiza quita a alguien que todavía no aceptó (`retirar_invitacion`).

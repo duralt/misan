@@ -59,6 +59,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'mis_numeros': numerosDelServidor(misUnidades, escala),
     'medios': n.medios,
     'ganancia_pct': n.gananciaPct,
+    'entran_solos': n.entranSolos,
   };
 }
 
@@ -170,6 +171,15 @@ String claveNormal(String texto) {
 String enlaceDeInvitacion(String clave) =>
     'https://duralt.github.io/misan/beta/#/u/${claveNormal(clave).replaceAll('-', '')}';
 
+/// Un código personal de invitación: 16 caracteres que distinguen mayúsculas (no es la clave).
+bool esCodigoPersonal(String texto) => texto.trim().length == 16;
+
+/// El enlace personal de una invitación (el código va tal cual).
+String enlacePersonal(String codigo) => 'https://duralt.github.io/misan/beta/#/u/${codigo.trim()}';
+
+/// Lo que se manda al servidor por lo que viene en el enlace: el código tal cual o la clave.
+String claveOCodigo(String texto) => esCodigoPersonal(texto) ? texto.trim() : claveNormal(texto);
+
 /// Lo que enseña la página de invitación (`ver_invitacion`, que se ve sin sesión).
 class InvitacionReal {
   const InvitacionReal({
@@ -183,9 +193,35 @@ class InvitacionReal {
     required this.libres,
     required this.medios,
     required this.gananciaPct,
+    this.orden,
+    this.dias = const <int>[],
+    this.primeraFecha,
+    this.numerosPorFecha,
+    this.tope,
+    this.entranSolos,
+    this.personal = false,
+    this.paraNombre,
+    this.numeros,
   });
 
   final String clave;
+
+  /// Lo que trae `ver_invitacion` desde DB11 (nulo si el servidor todavía no lo manda).
+  final OrdenSan? orden;
+  final List<int> dias;
+  final DateTime? primeraFecha;
+
+  /// En unidades del modelo.
+  final int? numerosPorFecha;
+  final int? tope;
+
+  /// Falso: el san es por invitación (con la clave general no se entra).
+  final bool? entranSolos;
+
+  /// Verdadero si el enlace es la invitación de una persona ([paraNombre], con [numeros]).
+  final bool personal;
+  final String? paraNombre;
+  final int? numeros;
   final String nombre;
   final bool porNumeros;
   final String frecuencia;
@@ -215,13 +251,25 @@ class InvitacionReal {
       libres: unidadesDe(f['lugares_libres'], escala),
       medios: medios,
       gananciaPct: entero(f['ganancia_pct']),
+      orden: f['orden'] == null ? null : ordenDe('${f['orden']}'),
+      dias: <int>[
+        if (f['dias'] is List)
+          for (final Object? d in f['dias']! as List) entero(d),
+      ],
+      primeraFecha: DateTime.tryParse('${f['primera_fecha']}'),
+      numerosPorFecha: f['numeros_por_fecha'] == null ? null : unidadesDe(f['numeros_por_fecha'], escala),
+      tope: f['tope_por_persona'] == null ? null : unidadesDe(f['tope_por_persona'], escala),
+      entranSolos: f['entran_solos'] is bool ? f['entran_solos']! as bool : null,
+      personal: f['personal'] == true,
+      paraNombre: f['para_nombre'] as String?,
+      numeros: f['numeros'] == null ? null : unidadesDe(f['numeros'], escala),
     );
   }
 }
 
 /// Lee la invitación; null si la clave no existe o el san ya empezó.
 Future<InvitacionReal?> verInvitacionReal(String clave) async {
-  final String c = claveNormal(clave);
+  final String c = claveOCodigo(clave);
   final Object? r = await servidor.rpc('ver_invitacion', <String, Object?>{'p_clave': c});
   final List<Object?> filas = r is List ? r : (r is Map ? <Object?>[r] : const <Object?>[]);
   if (filas.isEmpty || filas.first is! Map) return null;
@@ -321,4 +369,30 @@ Future<void> borrarBorradorReal(String borradorId) async {
       if (b.id != borradorId) b,
   ];
   sanesReales.cambio();
+}
+
+// ---------- Invitación personal (DB11) ----------
+
+/// Acepta la invitación personal (una llamada); devuelve el id del san si ya se leyó.
+Future<String?> aceptarInvitacionReal(String codigo) async {
+  final Object? miembro = await _llamarYLeer('aceptar_invitacion', <String, Object?>{'p_codigo': codigo.trim()});
+  for (final MapEntry<String, Map<String, String>> e in sanesReales.filaDe.entries) {
+    if (e.value.containsValue('$miembro')) return e.key;
+  }
+  return null;
+}
+
+Future<void> rechazarInvitacionReal(String codigo) async {
+  await _llamarYLeer('rechazar_invitacion', <String, Object?>{'p_codigo': codigo.trim()});
+}
+
+/// Los códigos personales de quienes no han respondido (`invitaciones_del_san`), por fila de miembro.
+Future<Map<String, String>> codigosDelSan(String sanId) async {
+  final Object? r =
+      await vigilarSesion(() => servidor.rpc('invitaciones_del_san', <String, Object?>{'p_san': sanId}));
+  return <String, String>{
+    if (r is List)
+      for (final Object? x in r)
+        if (x is Map && x['codigo'] != null) '${x['miembro_id']}': '${x['codigo']}',
+  };
 }

@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.text('Entrar para unirme'));
     await tester.pumpAndSettle();
     expect(find.text('Tu correo'), findsOneWidget);
-    expect(invitacionPendiente, 'ABCD-EFGH');
+    expect(invitacionPendiente, 'ABCDEFGH');
     await tester.enterText(find.byType(TextField), correo);
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();

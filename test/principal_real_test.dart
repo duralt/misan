@@ -110,7 +110,7 @@ void main() {
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     expect(find.text('Tu cuenta'), findsOneWidget);
     expect(find.text('Apariencia'), findsWidgets);
-    expect(find.text('MiSan 0.18.3 · versión conectada de prueba'), findsOneWidget);
+    expect(find.text('MiSan 0.18.4 · versión conectada de prueba'), findsOneWidget);
     await tester.tap(find.text('Nombre'));
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);

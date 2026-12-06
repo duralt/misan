@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
-import '../../real/sanes_reales.dart';
+import '../../real/sanes_reales.dart' show frecuenciaDe, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -73,8 +73,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (inv == null || _uniendo) return;
     final NavigatorState nav = Navigator.of(context);
     if (sesionReal.actual == null) {
-      // Al entrar, la app vuelve a esta invitación.
-      invitacionPendiente = inv.clave;
+      // Al entrar, la app vuelve a esta invitación (el enlace tal cual).
+      invitacionPendiente = widget.clave;
       nav.pushNamed('/entrar');
       return;
     }
@@ -97,12 +97,62 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  /// Invitación personal: «Aceptar» (`aceptar_invitacion`) o «No voy» (`rechazar_invitacion`).
+  Future<void> _responder(bool acepta) async {
+    final InvitacionReal? inv = _inv;
+    if (inv == null || _uniendo) return;
+    final NavigatorState nav = Navigator.of(context);
+    if (sesionReal.actual == null) {
+      invitacionPendiente = widget.clave;
+      nav.pushNamed('/entrar');
+      return;
+    }
+    setState(() {
+      _uniendo = true;
+      _error = null;
+    });
+    try {
+      if (acepta) {
+        final String? id = await aceptarInvitacionReal(widget.clave);
+        if (!mounted) return;
+        nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+        if (id != null) nav.pushNamed('/san/$id');
+        avisar(context, 'Ya estás en ${inv.nombre}.');
+      } else {
+        await rechazarInvitacionReal(widget.clave);
+        if (!mounted) return;
+        nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+        avisar(context, 'Le avisamos a quien organiza que no vas.');
+      }
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uniendo = false;
+        _error = e.sesionVencida ? null : e.mensaje;
+      });
+    }
+  }
+
+  /// Con la clave general de un san que no deja entrar solos no hay «Unirme».
+  bool _cerrado(InvitacionReal inv) => !inv.personal && inv.entranSolos == false;
+
+  String _cuando(InvitacionReal inv) {
+    final String base = inv.dias.isEmpty
+        ? 'Se paga ${_frecuenciaTexto(inv.frecuencia)}'
+        : 'Se paga ${Calendario(frecuenciaDe(inv.frecuencia), inv.dias).frecuenciaTexto}';
+    final DateTime? d = inv.primeraFecha;
+    return d == null ? base : '$base · empieza el ${fechaCorta(d)} ${d.year}';
+  }
+
   List<Widget> _detalle(BuildContext context, InvitacionReal inv) {
     final ThemeData t = Theme.of(context);
     final int maximo = inv.libres < 1 ? 1 : inv.libres;
+    final String para = (inv.paraNombre ?? '').trim();
     return <Widget>[
       Text(
-        inv.organiza.isEmpty ? 'Te invitaron a' : '${inv.organiza} te invitó a',
+        inv.personal && para.isNotEmpty
+            ? '$para, te invitaron a'
+            : (inv.organiza.isEmpty ? 'Te invitaron a' : '${inv.organiza} te invitó a'),
         style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 4),
@@ -111,8 +161,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuota),
           titulo: inv.porNumeros ? '${rd(inv.cuota)} el número' : '${rd(inv.cuota)} cada quien',
-          subtitulo: 'Se paga ${_frecuenciaTexto(inv.frecuencia)}',
+          subtitulo: _cuando(inv),
         ),
+        if (inv.personal && inv.numeros != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.persona),
+            titulo: 'Te apartaron ${cantidadTexto(inv.numeros!, inv.escala)}',
+            subtitulo: inv.organiza.isEmpty ? null : 'Organiza ${inv.organiza}',
+          ),
+        if (inv.porNumeros && inv.numerosPorFecha != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: 'Cada fecha cobran ${cantidadTexto(inv.numerosPorFecha!, inv.escala)}',
+            subtitulo: inv.tope == null ? null : 'Máximo ${cantidadTexto(inv.tope!, inv.escala)} por persona',
+          ),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.gente),
           titulo: inv.porNumeros ? '${inv.cupo} números' : '${inv.cupo} personas',
@@ -127,7 +189,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             subtitulo: 'De cada entrega que cobra otra persona.',
           ),
       ]),
-      if (inv.porNumeros && inv.libres > 0)
+      if (_cerrado(inv))
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Text(
+            'Este san es por invitación: pídele tu enlace a quien organiza.',
+            style: t.textTheme.bodyLarge,
+          ),
+        ),
+      if (inv.porNumeros && inv.libres > 0 && !inv.personal && !_cerrado(inv))
         Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
           Fila(
             titulo: 'Cuántos números llevas',
@@ -182,18 +252,42 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (_error != null) hijos.add(ErrorConIcono(_error!));
     }
     final bool puede = inv != null && inv.libres > 0 && !_uniendo;
+    final bool personal = inv != null && inv.personal;
     return Scaffold(
       appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
-      bottomNavigationBar: inv == null
+      bottomNavigationBar: inv == null || (!personal && _cerrado(inv))
           ? null
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton(
-                  onPressed: puede ? _unirme : null,
-                  child: Text(haySesion ? 'Unirme' : 'Entrar para unirme'),
-                ),
+                child: personal
+                    ? (haySesion
+                        ? Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: _uniendo ? null : () => _responder(true),
+                                  child: const Text('Aceptar'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: _uniendo ? null : () => _responder(false),
+                                  child: const Text('No voy'),
+                                ),
+                              ),
+                            ],
+                          )
+                        : FilledButton(
+                            onPressed: () => _responder(true),
+                            child: const Text('Entrar para responder'),
+                          ))
+                    : FilledButton(
+                        onPressed: puede ? _unirme : null,
+                        child: Text(haySesion ? 'Unirme' : 'Entrar para unirme'),
+                      ),
               ),
             ),
     );

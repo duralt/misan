@@ -42,7 +42,7 @@ class _EstadoVigilaSesion extends State<VigilaSesion> {
       final String? clave = invitacionPendiente;
       if (clave != null) {
         invitacionPendiente = null;
-        nav.pushNamed('/u/${clave.replaceAll('-', '')}');
+        nav.pushNamed('/u/$clave');
       }
     }
   }
