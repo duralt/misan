@@ -40,10 +40,16 @@ def cuentas_existentes():
         if st >= 300 or not isinstance(r, dict):
             raise SystemExit(f"LIMPIEZA: no se pudo listar las cuentas ({st})")
         lote = r.get("users", [])
-        ids |= {u["id"] for u in lote}
-        if len(lote) < 200:
+        if not lote:  # se sigue hasta una página vacía: no se confía en el tamaño de página del servidor
             return ids
+        ids |= {u["id"] for u in lote}
         pag += 1
+
+
+def cuenta_no_existe(persona_id):
+    """Segunda comprobación antes de contar o borrar una carpeta: la cuenta, pedida por su id, da 404."""
+    st, _ = http("GET", f"/auth/v1/admin/users/{persona_id}")
+    return st == 404
 
 
 def listar(bucket, prefijo):
@@ -86,6 +92,8 @@ def main():
             nombre = e["name"]
             if e.get("id") is not None or not UUID.match(nombre) or nombre in vivas:
                 continue  # archivo suelto, nombre raro o cuenta que existe: no se toca
+            if not cuenta_no_existe(nombre):
+                continue  # la cuenta sí existe (o no se pudo saber): no se toca
             rutas = archivos_de(bucket, nombre)
             carpetas += 1
             archivos_n += len(rutas)
