@@ -151,7 +151,8 @@ void main() {
     telefonoReal(tester);
     await abrir(tester);
     expect(find.text('Otro san'), findsOneWidget);
-    expect(find.text('San de ejemplo'), findsNothing);
+    // Solo sale el san de la lista, no también su borrador.
+    expect(find.text('San de ejemplo'), findsOneWidget);
     await cerrar(tester);
   });
 }

@@ -338,7 +338,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return Scaffold(
       appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
-      bottomNavigationBar: inv == null || (!personal && _cerrado(inv))
+      bottomNavigationBar: inv == null || inv.yaEmpezo || (!personal && _cerrado(inv))
           ? null
           : SafeArea(
               child: Padding(
