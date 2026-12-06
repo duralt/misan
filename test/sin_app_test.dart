@@ -85,7 +85,10 @@ void main() {
 
   testWidgets('en el San familiar, Nena va sin la app y cobra por quien organiza', (WidgetTester tester) async {
     await abrir(tester, '/familiar');
-    await tocar(tester, find.text('Miembros'));
+    // El San familiar tiene animación continua: se avanza con pump, no con pumpAndSettle.
+    await tester.tap(find.text('Miembros'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('Sin la app · Cobra por ${familiar.organizadora.corto}'), findsOneWidget);
     await cerrar(tester);
   });
