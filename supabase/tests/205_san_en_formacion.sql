@@ -29,7 +29,7 @@ select lives_ok($$ select public.quitar_miembro(current_setting('t.sa')::uuid) $
 select lives_ok($$ select public.quitar_miembro(current_setting('t.m2')::uuid) $$, 'Quita a quien YA entró');
 select is((select count(*)::int from public.miembros where id in (current_setting('t.m2')::uuid, current_setting('t.sa')::uuid)), 0, 'Las dos filas ya no están');
 reset role;
-select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000002' and tipo = 'quitado_del_san'), 'Marisol Cruz te quitó de Borrable', 'Quien tiene cuenta recibe el aviso');
+select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000002' and tipo = 'quitado_del_san'), 'Marisol C. te quitó de Borrable', 'Quien tiene cuenta recibe el aviso');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.s')::uuid), 2, 'Quedan Marisol y Junior (invitado)');
 
@@ -39,7 +39,7 @@ select public.unirse_con_clave(current_setting('t.clave'), 1);
 select lives_ok($$ select public.salir_del_san(current_setting('t.s')::uuid) $$, 'Darío se sale del san en formación');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.s')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000002'), 0, 'y su fila ya no está');
 reset role;
-select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'miembro_salio' and texto = 'Darío Santos salió de Borrable'), 1, 'Quien organiza recibe «salió de»');
+select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'miembro_salio' and texto = 'Darío S. salió de Borrable'), 1, 'Quien organiza recibe «salió de»');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.salir_del_san(current_setting('t.s')::uuid) $$, 'P0001', 'No eres miembro de este san', 'Salir dos veces se niega');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
@@ -63,7 +63,7 @@ select is((select count(*)::int from public.notificaciones where tipo = 'cuota_c
 select lives_ok($$ select public.cambiar_san(current_setting('t.s')::uuid, null, 1500) $$, 'Cambia la cuota');
 select is((select cuota from public.sanes where id = current_setting('t.s')::uuid), 1500, 'queda en 1500');
 reset role;
-select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000003' and tipo = 'cuota_cambiada'), 'La cuota de Nuevo nombre ahora es RD$1500', 'Junior (con cuenta) recibe el aviso');
+select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000003' and tipo = 'cuota_cambiada'), 'Marisol C. cambió la cuota de Nuevo nombre a RD$1,500', 'Junior (con cuenta) recibe el aviso');
 select is((select count(*)::int from public.notificaciones where tipo = 'cuota_cambiada' and persona_id = 'a0000000-0000-4000-8000-000000000006'), 0, 'y quien organiza no se avisa a sí mismo');
 
 
@@ -78,7 +78,7 @@ select is((select count(*)::int from public.sanes where id = current_setting('t.
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.s')::uuid), 0, 'ni sus miembros');
 reset role;
 select is((select count(*)::int from public.borradores where nombre = 'Ligado'), 0, 'ni el borrador ligado');
-select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000003' and tipo = 'san_borrado'), 'Marisol Cruz borró el san Nuevo nombre', 'Junior recibe el aviso');
+select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000003' and tipo = 'san_borrado'), 'Marisol C. borró el san Nuevo nombre', 'Junior recibe el aviso');
 select is((select count(*)::int from public.notificaciones where tipo = 'san_borrado'), 1, 'Solo quien tenía cuenta y no organiza');
 
 -- un san que ya empezó

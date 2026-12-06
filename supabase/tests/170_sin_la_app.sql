@@ -196,7 +196,7 @@ select set_config('t.lej', public.invitar(current_setting('t.g')::uuid, 'Lejana'
 reset role;
 select public.validar_telefono('a0000000-0000-4000-8000-000000000001', '809-555-0101');
 select results_eq($$ select sin_app, persona_id is null from public.miembros where id = current_setting('t.lej')::uuid $$, $$ values (true, true) $$, 'Sigue «sin app» y sin enganchar');
-select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'sin_app_ya_tiene_app' and texto = 'Lejana ya tiene la app: pásale su lugar.'), 1, 'Quien organiza recibe el aviso');
+select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'sin_app_ya_tiene_app' and texto like 'Lejana ya tiene la app en % · pásale su lugar'), 1, 'Quien organiza recibe el aviso');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.llevar_sin_app(current_setting('t.lej')::uuid, false) $$, 'Volver a invitada es una invitación normal');
 reset role;

@@ -205,7 +205,7 @@ update public.borradores set tocado = now() - interval '23 days' where id = curr
 select is(public.limpiar_borradores(), 0, 'A los 23 días se avisa pero no se borra');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_vence' order by creada desc limit 1),
-  'Tu san sin terminar “San de prueba” se borra en 7 días. Ábrelo para conservarlo.', 'El aviso de 7 días dice lo que debe');
+  'Tu san sin terminar “San de prueba” se borra en 7 días. Ábrelo para conservarlo', 'El aviso de 7 días dice lo que debe');
 select is(public.limpiar_borradores(), 0, 'Otra pasada el mismo día');
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_vence' and texto like '%San de prueba%'), 1, 'El aviso de 7 días sale una sola vez');
@@ -213,7 +213,7 @@ update public.borradores set tocado = now() - interval '29 days' where id = curr
 select is(public.limpiar_borradores(), 0, 'A los 29 días se avisa otra vez');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_vence' and texto like '%mañana%' and texto like '%San de prueba%'),
-  'Tu san sin terminar “San de prueba” se borra mañana. Ábrelo para conservarlo.', 'El aviso de un día dice lo que debe');
+  'Tu san sin terminar “San de prueba” se borra mañana. Ábrelo para conservarlo', 'El aviso de un día dice lo que debe');
 select is(public.limpiar_borradores(), 0, 'Y no se repite');
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_vence' and texto like '%San de prueba%'), 2, 'En total, dos avisos');
@@ -224,13 +224,13 @@ update public.borradores set tocado = now() - interval '23 days' where id = curr
 select is(public.limpiar_borradores(), 0, 'El del día 23 sin nombre avisa');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_vence' and texto like '%San sin nombre%'),
-  'Tu san sin terminar “San sin nombre” se borra en 7 días. Ábrelo para conservarlo.', 'Sin nombre dice «San sin nombre»');
+  'Tu san sin terminar “San sin nombre” se borra en 7 días. Ábrelo para conservarlo', 'Sin nombre dice «San sin nombre»');
 update public.borradores set tocado = now() - interval '30 days' where id = current_setting('t.b2')::uuid;
 select is(public.limpiar_borradores(), 1, 'A los 30 días se borra y cuenta uno');
 select is((select count(*)::int from public.borradores where id = current_setting('t.b2')::uuid), 0, 'Ya no existe');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004'
             and tipo = 'borrador_borrado'),
-  'Se borró “San de prueba” porque llevaba 30 días sin terminar.', 'Y avisa que se borró');
+  'Se borró “San de prueba” porque llevaba 30 días sin terminar', 'Y avisa que se borró');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select lives_ok($$ select public.guardar_borrador(current_setting('t.b3')::uuid, '', '{"b":2}'::jsonb) $$, 'Guardar de nuevo');
 reset role;

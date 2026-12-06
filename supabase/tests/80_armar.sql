@@ -82,7 +82,7 @@ reset role;
 select is((select count(*)::int from public.notificaciones where tipo = 'fecha_cambiada'), 2,
   'En un san activo avisa a los demás miembros con cuenta');
 select is((select texto from public.notificaciones where tipo = 'fecha_cambiada' limit 1),
-  'La fecha 2 de San de la oficina cambió al 10/12/2026', 'El aviso dice qué fecha y a cuál cambió');
+  'Yokasta P. cambió la fecha 2 de San de la oficina al 10 dic', 'El aviso dice qué fecha y a cuál cambió');
 select is((select count(*)::int from public.notificaciones
             where tipo = 'fecha_cambiada' and persona_id = 'a0000000-0000-4000-8000-000000000001'), 0,
   'Quien la cambió no recibe aviso');

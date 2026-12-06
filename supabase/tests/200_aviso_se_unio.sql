@@ -25,7 +25,7 @@ select set_config('t.m5', public.unirse_con_clave(current_setting('t.clave'), 1)
 reset role;
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'se_unio'), 1, 'Quien organiza recibe un aviso «se_unio»');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'se_unio'),
-          (select trim(pe.nombre || ' ' || pe.apellido) || ' se unió a Aviso' from public.personas pe where pe.id = 'a0000000-0000-4000-8000-000000000005'), 'con el nombre y apellido de quien entró y el del san');
+          (select public.nombre_corto(trim(pe.nombre || ' ' || pe.apellido)) || ' se unió a Aviso' from public.personas pe where pe.id = 'a0000000-0000-4000-8000-000000000005'), 'con el nombre y apellido de quien entró y el del san');
 select results_eq($$ select datos ->> 'san_id', datos ->> 'miembro_id' from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'se_unio' $$,
   $$ values (current_setting('t.s'), current_setting('t.m5')) $$, 'Los datos traen el san y el miembro');
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000005'), 0, 'Quien entra no recibe ninguna');
@@ -36,7 +36,7 @@ select set_config('t.m2', public.unirse_con_clave(current_setting('t.clave'), 1)
 reset role;
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'se_unio' and datos ->> 'miembro_id' = current_setting('t.m2')), 1, 'Con la fila que ya existía, también un aviso');
 select is((select texto from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and datos ->> 'miembro_id' = current_setting('t.m2')),
-          (select trim(pe.nombre || ' ' || pe.apellido) || ' se unió a Aviso' from public.personas pe where pe.id = 'a0000000-0000-4000-8000-000000000002'), 'con el nombre de la cuenta, no el de la invitación');
+          (select public.nombre_corto(trim(pe.nombre || ' ' || pe.apellido)) || ' se unió a Aviso' from public.personas pe where pe.id = 'a0000000-0000-4000-8000-000000000002'), 'con el nombre de la cuenta, no el de la invitación');
 select is((select nombre from public.miembros where id = current_setting('t.m2')::uuid), 'Darío', 'y la fila conserva el nombre con que la invitaron');
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000002' and tipo = 'se_unio'), 0, 'Darío tampoco recibe aviso');
 
