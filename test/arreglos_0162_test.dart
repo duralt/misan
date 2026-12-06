@@ -158,18 +158,74 @@ void main() {
       expect(estado.salidaPagada(s.id, comoQuienPaga: true), isTrue);
     });
 
-    test('«Lo tomo yo» solo si quien organiza no lleva número o cobra en la misma fecha', () {
+    test('«Lo tomo yo»: quien organiza puede aunque ya cobre en otra fecha; otra persona, no', () {
       final San san = oficinaViva();
       final Miembro sale = quienPuedeSalir()!;
-      // Yokasta cobra el 15 dic y quien sale en otra fecha.
-      expect(noPuedeTomarElNumero(san, Gente.yokasta, sale),
+      // Yokasta cobra el 15 dic y quien sale en otra fecha: aun así puede (es quien organiza).
+      expect(noPuedeTomarElNumero(san, Gente.yokasta, sale), isNull);
+      // Otra persona que ya cobra en otra fecha sigue sin poder.
+      final Miembro otra = sale == Gente.ana ? Gente.ramon : Gente.ana;
+      expect(noPuedeTomarElNumero(san, otra, sale),
           'Ya cobras en otra fecha de este san: busca a otra persona.');
       final SalidaDeSan s = estado.pedirSalir(san, sale)!;
-      expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isFalse);
+      expect(estado.aceptarSalida(s.id, tomador: otra), isFalse);
+      expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isTrue);
       // Quien no lleva números en el san puede tomarlo.
       final Miembro nueva = Gente.rafael;
       expect(san.numerosDe(nueva), 0);
       expect(noPuedeTomarElNumero(san, nueva, sale), isNull);
+    });
+
+    test('quien organiza toma el número: aviso, RD\$ ya pagados, dos fechas, dos cuotas y saldos en cero', () {
+      final San san = oficinaViva();
+      final Miembro sale = quienPuedeSalir()!;
+      // El aviso solo aparece en este caso (quien organiza, en dos fechas).
+      final String? aviso = avisoDeDosFechas(san, Gente.yokasta, sale);
+      expect(aviso, startsWith('Vas a cobrar en dos fechas: la tuya (15 dic) y la de ${sale.corto} ('));
+      expect(aviso, endsWith('También te toca pagar las dos cuotas en cada fecha.'));
+      expect(avisoDeDosFechas(san, Gente.rafael, sale), isNull);
+      final CuentaDeSalida cuenta = cuentaDeSalida(san, sale);
+      // Las 5 fechas vencidas (hasta el 30 nov) a RD$2,000: 10,000, menos las que no pagó.
+      expect(cuenta.pagado, cuenta.cuotas * 2000);
+      final SalidaDeSan s = estado.pedirSalir(san, sale)!;
+      expect(estado.aceptarSalida(s.id, tomador: Gente.yokasta), isTrue);
+      expect(estado.salidaPorId(s.id)!.monto, cuenta.pagado);
+      expect(estado.adjuntarComprobanteSalida(s.id), isTrue);
+      expect(estado.salidaPagada(s.id), isTrue);
+      expect(estado.confirmarSalida(s.id, comoQuienSale: true), isTrue);
+      final San despues = sanPorId('oficina')!;
+      expect(despues.numerosDe(Gente.yokasta), 2);
+      expect(despues.numerosDe(sale), 0);
+      expect(despues.cuotaDe(Gente.yokasta), 4000);
+      final List<EntregaDelSan> es = entregasDe(despues);
+      final List<int> suyas = <int>[
+        for (final EntregaDelSan e in es)
+          if (e.cobran.any(((Miembro, int) c) => c.$1 == Gente.yokasta)) e.indice,
+      ];
+      expect(suyas.length, 2);
+      // Desde la confirmación paga las dos cuotas en cada fecha; antes, una.
+      final int desde = estado.salidaPorId(s.id)!.desdeEntrega;
+      final List<Traspaso> t = estado.traspasosDe(despues);
+      expect(despues.cuotaDeUnidades(unidadesEn(despues, desde, t)[Gente.yokasta]!), 4000);
+      expect(despues.cuotaDeUnidades(unidadesEn(despues, 0, t)[Gente.yokasta]!), 2000);
+      // Más adelante, con esas fechas vencidas y pagadas: saldos en cero y dos cobros en el archivo.
+      sinTerminar.pasarDias(60);
+      addTearDown(sinTerminar.reiniciar);
+      for (final EntregaDelSan e in es) {
+        if (e.indice < desde) continue;
+        for (final (Miembro, Miembro, int) x in transferenciasDeEntrega(despues, e, t)) {
+          estado.sellarParaPrueba('oficina', e.indice, x.$1, EstadoMovimiento.confirmado, e.fecha);
+        }
+      }
+      final Cuadre c = cuadreDe(sanPorId('oficina')!);
+      expect(c.filas.fold(0, (int a, FilaCuadre f) => a + f.saldo), 0);
+      expect(de(c, sale).textoSaldo, 'Al día');
+      expect(c.filas.where((FilaCuadre f) => f.miembro == Gente.yokasta).length, 1);
+      final List<List<String>> mov = filasDeMovimientos(c);
+      final int cobros = mov
+          .where((List<String> x) => x[2] == 'Cobra ${Gente.yokasta.nombre}' && x[3] == 'Cobro')
+          .length;
+      expect(cobros, 2);
     });
 
     test('una sola solicitud abierta por persona; cancelar la libera', () {

@@ -447,6 +447,8 @@ String invitacionDeSalida(San san, SalidaDeSan s, String enlace) {
 /// los suma si cobra en la misma fecha. Nulo si puede; si no, lo que se le dice.
 String? noPuedeTomarElNumero(San san, Miembro tomador, Miembro quien) {
   if (san.seRifa || san.numerosDe(tomador) <= 0) return null;
+  // Única excepción a «una sola fecha»: quien organiza el san puede tomarlo (es la responsable).
+  if (tomador == san.organizadora) return null;
   Set<int> cobra(Miembro m) => <int>{
         for (final EntregaDelSan e in entregasDe(san))
           if (e.cobran.any(((Miembro, int) c) => c.$1 == m)) e.indice,
@@ -455,4 +457,23 @@ String? noPuedeTomarElNumero(San san, Miembro tomador, Miembro quien) {
   final Set<int> b = cobra(quien);
   if (a.length == b.length && a.containsAll(b)) return null;
   return 'Ya cobras en otra fecha de este san: busca a otra persona.';
+}
+
+/// El aviso de antes de que quien organiza tome el número de [quien] si eso la deja cobrando en dos
+/// fechas; nulo si no es el caso.
+String? avisoDeDosFechas(San san, Miembro tomador, Miembro quien) {
+  if (san.seRifa || tomador != san.organizadora || san.numerosDe(tomador) <= 0) return null;
+  DateTime? primera(Miembro m) {
+    for (final EntregaDelSan e in entregasDe(san)) {
+      if (e.cobran.any(((Miembro, int) c) => c.$1 == m)) return e.fecha;
+    }
+    return null;
+  }
+
+  final DateTime? propia = primera(tomador);
+  final DateTime? deQuien = primera(quien);
+  if (propia == null || deQuien == null || propia == deQuien) return null;
+  String f(DateTime d) => fechaCorta(d).substring(4);
+  return 'Vas a cobrar en dos fechas: la tuya (${f(propia)}) y la de ${quien.corto} (${f(deQuien)}). '
+      'También te toca pagar las dos cuotas en cada fecha.';
 }

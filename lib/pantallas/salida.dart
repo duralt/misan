@@ -194,6 +194,25 @@ class PantallaSalida extends StatelessWidget {
 
   final String id;
 
+  /// «Lo tomo yo»: si quien organiza va a cobrar en dos fechas, antes se le avisa.
+  Future<void> _tomarYo(BuildContext context, SalidaDeSan s, San san) async {
+    final String? aviso = avisoDeDosFechas(san, Gente.yokasta, s.quien);
+    if (aviso != null) {
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          content: Text(aviso),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, lo tomo yo')),
+          ],
+        ),
+      );
+      if (si != true) return;
+    }
+    estado.aceptarSalida(s.id, tomador: Gente.yokasta);
+  }
+
   void _otraPersona(BuildContext context, SalidaDeSan s, San san) {
     showModalBottomSheet<void>(
       context: context,
@@ -235,7 +254,7 @@ class PantallaSalida extends StatelessWidget {
                     Text(razon, style: t.textTheme.bodyMedium)
                   else
                     OutlinedButton(
-                      onPressed: () => estado.aceptarSalida(s.id, tomador: Gente.yokasta),
+                      onPressed: () => _tomarYo(context, s, san),
                       child: const Text('Lo tomo yo'),
                     ),
                   const SizedBox(height: 8),
