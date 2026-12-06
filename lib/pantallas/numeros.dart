@@ -11,7 +11,7 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'sin_app.dart';
@@ -75,8 +75,9 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${san.nFechas} fechas · '
-              'cada número cobra ${rd(san.cobroPorNumero)}',
+              // En el modo real no se enseña una cuenta de la app («cada número cobra»).
+              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${san.nFechas} fechas'
+              '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -615,10 +616,10 @@ class _PestanaMiembros extends StatelessWidget {
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),
-        if (san.lineaTuGanancia != null)
+        if ((modoReal ? lineaTuGananciaReal(san) : san.lineaTuGanancia) != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(san.lineaTuGanancia!,
+            child: Text((modoReal ? lineaTuGananciaReal(san) : san.lineaTuGanancia)!,
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
           ),
         Grupo(

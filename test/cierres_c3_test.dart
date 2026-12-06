@@ -65,10 +65,20 @@ void main() {
         'salida_id': null,
       };
 
+  Map<String, Object?> aBerta(String estado) => <String, Object?>{
+        'para_miembro_id': 'm-1',
+        'para_nombre': 'Berta Luna',
+        'monto': 1000,
+        'estado': estado,
+        'via': 'directo',
+        'cubierta_por': null,
+      };
+
   /// Ana debe RD$1,000 en enero (cobra Berta).
-  ServidorFalso conCuota() {
+  ServidorFalso conCuota({String estadoDelPago = 'pendiente'}) {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[aBerta(estadoDelPago)];
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[
       cuota('2030-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 1000),
     ];
@@ -125,7 +135,7 @@ void main() {
   });
 
   testWidgets('con el pago enviado no se ofrece «Enviar otra vez»; con «no llegó», sí', (WidgetTester tester) async {
-    final ServidorFalso f = conCuota();
+    final ServidorFalso f = conCuota(estadoDelPago: 'enviado');
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[
       cuota('2030-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 1000, enviado: 1000),
     ];
@@ -141,7 +151,7 @@ void main() {
     expect(find.text('Ya pagué'), findsNothing);
     await cerrar(tester);
 
-    final ServidorFalso g = conCuota();
+    final ServidorFalso g = conCuota(estadoDelPago: 'no_llego');
     g.tablas['pagos'] = <Map<String, Object?>>[pago('g-1', 'no_llego')];
     prepararReal(g);
     await irAPagar(tester);
@@ -149,21 +159,11 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('montos con centavos o separadores no llegan al servidor', (WidgetTester tester) async {
-    final ServidorFalso f = conCuota();
-    prepararReal(f);
-    telefonoReal(tester);
-    await irAPagar(tester);
-    for (final String malo in <String>['250.50', '1,000', '']) {
-      await tester.enterText(find.byType(TextField), malo);
-      await tester.tap(find.text('Ya pagué'));
-      await tester.pumpAndSettle();
-      expect(find.text(textoMontoEntero), findsOneWidget, reason: malo);
-    }
-    expect(veces(f, 'enviar_pago'), 0);
+  test('los montos escritos a mano solo valen en pesos enteros', () {
     expect(montoEnPesos(' 1000 '), 1000);
     expect(montoEnPesos('1000.00'), isNull);
-    await cerrar(tester);
+    expect(montoEnPesos('1,000'), isNull);
+    expect(montoEnPesos(''), isNull);
   });
 
   ServidorFalso porConfirmar() {
@@ -172,24 +172,6 @@ void main() {
     f.tablas['pagos'] = <Map<String, Object?>>[pago('g-1', 'enviado', de: 'm-4', para: 'm-2', fecha: 'f-2', monto: 500)];
     return f;
   }
-
-  testWidgets('sin la forma con p_visto en el servidor, se llama la de dos datos', (WidgetTester tester) async {
-    final ServidorFalso f = porConfirmar();
-    f.alLlamar = (String funcion, Map<String, Object?> datos) {
-      if (funcion == 'revisar_pago' && datos.containsKey('p_visto')) {
-        throw ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', funcionNoExiste: true);
-      }
-    };
-    prepararReal(f);
-    telefonoReal(tester);
-    await abrir(tester, '/validar');
-    await tester.tap(find.text('Me llegó'));
-    await tester.pumpAndSettle();
-    expect(veces(f, 'revisar_pago'), 2);
-    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'confirmado'});
-    expect(find.text('Confirmado'), findsOneWidget);
-    await cerrar(tester);
-  });
 
   testWidgets('«Ese pago cambió»: se vuelve a leer y se enseña el mensaje', (WidgetTester tester) async {
     final ServidorFalso f = porConfirmar();
@@ -201,6 +183,8 @@ void main() {
     await tester.tap(find.text('Me llegó'));
     await tester.pumpAndSettle();
     expect(find.text('Ese pago cambió: míralo otra vez.'), findsOneWidget);
+    // No se reintenta.
+    expect(veces(f, 'revisar_pago'), 1);
     expect(f.llamadas.where((String l) => l == 'leer:pagos').length, antes + 1);
     await cerrar(tester);
   });

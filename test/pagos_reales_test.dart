@@ -59,6 +59,17 @@ void main() {
       cuota('2030-01-15', 'f-1', 1, 'm-4', 'Dora Sosa', 500, enviado: 500),
       cuota('2030-02-15', 'f-2', 2, 'm-4', 'Dora Sosa', 0),
     ];
+    // Lo que el servidor liquida para Ana en enero: un solo pago a Berta.
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[
+      <String, Object?>{
+        'para_miembro_id': 'm-1',
+        'para_nombre': 'Berta Luna',
+        'monto': 1000,
+        'estado': 'pendiente',
+        'via': 'directo',
+        'cubierta_por': null,
+      },
+    ];
     f.tablas['pagos'] = <Map<String, Object?>>[
       <String, Object?>{
         'id': 'g-1',
@@ -126,7 +137,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(datosDe(f, 'cuenta_para_pagar'), <String, Object?>{'p_fecha': 'f-1', 'p_para_miembro': 'm-1'});
     expect(find.textContaining('7700011122'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '1000'), findsOneWidget);
+    // El monto es el del servidor y no se escribe.
+    expect(find.text('Le mandas RD\$1,000'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Adjuntar comprobante'));
     await tester.pumpAndSettle();
     expect(find.text('Comprobante listo'), findsOneWidget);

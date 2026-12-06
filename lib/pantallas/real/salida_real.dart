@@ -115,7 +115,6 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
   String? _error;
   bool _ocupado = false;
   Uint8List? _comprobante;
-  final TextEditingController _monto = TextEditingController();
 
   @override
   void initState() {
@@ -125,7 +124,6 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
 
   @override
   void dispose() {
-    _monto.dispose();
     super.dispose();
   }
 
@@ -135,7 +133,6 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
     final int? m = x.monto, d = x.devuelto, f = x.falta;
     if (m != null && d != null && f != null) {
       _cuenta = (monto: m, devuelto: d, falta: f);
-      if (_monto.text.isEmpty && f > 0 && _estadoLeido == null) _monto.text = '$f';
       _estadoLeido = x.estado;
       return;
     }
@@ -145,10 +142,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
       try {
         final ({int monto, int devuelto, int falta})? c = await cuentaDeSalidaReal(x.id);
         if (!mounted) return;
-        setState(() {
-          _cuenta = c;
-          if (c != null && _monto.text.isEmpty && c.falta > 0) _monto.text = '${c.falta}';
-        });
+        setState(() => _cuenta = c);
       } on ErrorDeServidor catch (e) {
         if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
       }
@@ -308,12 +302,11 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                     style: t.textTheme.bodyMedium));
                 cuerpo.add(CuentaParaDevolver(nombre: quien, salida: x.id));
                 cuerpo.add(const SizedBox(height: 12));
-                if (c == null || c.falta > 0) {
-                  cuerpo.add(TextField(
-                    controller: _monto,
-                    keyboardType: TextInputType.number,
-                    decoration: campo('Monto (RD\$)'),
-                  ));
+                // El monto es lo que falta según el servidor: no se escribe a mano. Con una devolución
+                // enviada y sin confirmar, se espera a que quien sale diga si le llegó.
+                if (c != null && c.falta > 0 && enviados.isEmpty) {
+                  final int falta = c.falta;
+                  cuerpo.add(Text('Le mandas ${rd(falta)}', style: t.textTheme.titleMedium));
                   cuerpo.add(const SizedBox(height: 8));
                   cuerpo.add(OutlinedButton.icon(
                     onPressed: _ocupado ? null : _adjuntar,
@@ -324,14 +317,8 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                   cuerpo.add(FilledButton(
                     onPressed: _ocupado
                         ? null
-                        : () {
-                            final int? monto = montoEnPesos(_monto.text);
-                            if (monto == null) {
-                              setState(() => _error = textoMontoEntero);
-                              return;
-                            }
-                            _hacer(() => pagarDevolucionReal(x.id, monto, _comprobante), listo: 'Le avisamos a $quien');
-                          },
+                        : () => _hacer(() => pagarDevolucionReal(x.id, falta, _comprobante),
+                            listo: 'Le avisamos a $quien'),
                     child: const Text('Ya pagué'),
                   ));
                 }

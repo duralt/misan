@@ -219,7 +219,8 @@ void main() {
     telefonoReal(tester);
     await abrir(tester);
     await ir(tester, '/salida', 'x-1');
-    expect(find.widgetWithText(TextField, '500'), findsOneWidget);
+    expect(find.text('Le mandas RD\$500'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Adjuntar comprobante'));
     await tester.pumpAndSettle();
     f.demora = const Duration(milliseconds: 30);

@@ -211,4 +211,35 @@ void main() {
     await guardarBorradorArmar(san, armadoInicial(san));
     expect(veces(f, 'vincular_borrador'), 1);
   });
+
+  testWidgets('«La llevo yo» a quien ya aceptó: se ve el mensaje del servidor', (WidgetTester tester) async {
+    final ServidorFalso f = conSinApp(estado: 'formando');
+    prepararReal(f);
+    await irAMiembros(tester);
+    f.fallarCon(ErrorDeServidor('Solo se puede llevar a quien todavía no aceptó'));
+    await tocar(tester, find.descendant(of: filaDe('Carlos Ruiz'), matching: find.text('La llevo yo')));
+    expect(veces(f, 'llevar_sin_app'), 1);
+    expect(find.text('Solo se puede llevar a quien todavía no aceptó'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('«Tu ganancia» sale del servidor: quien va sin la app no suma ganancia', (WidgetTester tester) async {
+    final ServidorFalso f = conSinApp();
+    f.tablas['sanes']![0] = filaSan(organizadoraId: 'p-1', gananciaPct: 5);
+    Map<String, Object?> fila(String fecha, String fechaId, int n, String m, String nombre, int ganancia) =>
+        <String, Object?>{
+          'san_id': 's-1', 'fecha_id': fechaId, 'n': n, 'fecha': fecha, 'miembro_id': m, 'nombre': nombre,
+          'debe': 0, 'enviado': 0, 'confirmado': 0, 'al_dia': true, 'bruto': 0, 'cuota_propia': 0,
+          'ganancia': ganancia, 'neto': 0, 'cubierto': 0, 'debe_a_quien_cubrio': 0, //
+        };
+    // Berta cobra directo en enero: RD$100 de ganancia. Dora (sin la app) cobra por quien organiza: 0.
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      fila('2030-01-15', 'f-1', 1, 'm-1', 'Berta Luna', 100),
+      fila('2030-02-15', 'f-2', 2, 'm-4', 'Dora Sosa', 0),
+    ];
+    prepararReal(f);
+    await irAMiembros(tester);
+    expect(find.text('Tu ganancia: RD\$100 en todo el san · llevas RD\$0'), findsOneWidget);
+    await cerrar(tester);
+  });
 }

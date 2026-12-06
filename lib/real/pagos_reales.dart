@@ -341,6 +341,14 @@ class LibroReal {
     return null;
   }
 
+  /// Si la fila [id] es de una persona sin la app (`miembros.sin_app`).
+  bool esSinAppFila(String id) {
+    for (final Map<String, Object?> m in miembros) {
+      if ('${m['id']}' == id) return m['sin_app'] == true;
+    }
+    return false;
+  }
+
   /// El nombre de quien anotó [p] (quien organiza en ese san), o nulo si no lo anotó nadie.
   String? nombreDeQuienAnoto(PagoReal p) {
     final String? persona = p.anotadoPor;
@@ -506,26 +514,19 @@ Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? c
 }
 
 /// «Me llegó» (confirmado) o «No llegó» (no_llego).
-/// Confirmar o decir que no llegó (`revisar_pago`), con el envío que se vio en pantalla (`p_visto`):
-/// si el pago cambió, el servidor lo dice y se vuelve a leer. Si el servidor todavía no tiene la forma
-/// con `p_visto`, se llama la de dos datos.
+/// Confirmar o decir que no llegó (`revisar_pago`), con el envío que se vio en pantalla (`p_visto`,
+/// el texto tal cual llegó). Si el pago cambió, el servidor lo dice: se vuelve a leer y se enseña el
+/// mensaje; no se reintenta.
 Future<void> revisarPagoReal(PagoReal pago, bool llego) async {
-  final String estado = llego ? 'confirmado' : 'no_llego';
   try {
     await vigilarSesion(() => servidor.rpc('revisar_pago', <String, Object?>{
           'p_pago': pago.id,
-          'p_estado': estado,
+          'p_estado': llego ? 'confirmado' : 'no_llego',
           'p_visto': pago.enviadoTexto,
         }));
   } on ErrorDeServidor catch (e) {
-    if (e.funcionNoExiste) {
-      await vigilarSesion(
-          () => servidor.rpc('revisar_pago', <String, Object?>{'p_pago': pago.id, 'p_estado': estado}));
-    } else {
-      // «Ese pago cambió: míralo otra vez.»: se lee de nuevo lo que hay y se enseña el mensaje.
-      if (!e.sesionVencida && e.mensaje.startsWith('Ese pago cambió')) await recargarTrasGuardar();
-      rethrow;
-    }
+    if (!e.sesionVencida && e.mensaje.startsWith('Ese pago cambió')) await recargarTrasGuardar();
+    rethrow;
   }
   await recargarTrasGuardar();
 }
@@ -714,17 +715,11 @@ class MiPagoDeFecha {
   final String? cubiertaPor;
 }
 
-/// Lo que me toca pagar en [fechaId], una fila por pago. Nulo si el servidor todavía no tiene
-/// `mis_pagos_de_fecha` (la pantalla sigue como antes).
-Future<List<MiPagoDeFecha>?> misPagosDeFechaReal(String fechaId) async {
-  final Object? r;
-  try {
-    r = await vigilarSesion(() => servidor.rpc('mis_pagos_de_fecha', <String, Object?>{'p_fecha': fechaId}));
-  } on ErrorDeServidor catch (e) {
-    if (e.funcionNoExiste) return null;
-    rethrow;
-  }
-  if (r is! List) return null;
+/// Lo que me toca pagar en [fechaId], una fila por pago, tal como lo liquida el servidor.
+Future<List<MiPagoDeFecha>> misPagosDeFechaReal(String fechaId) async {
+  final Object? r =
+      await vigilarSesion(() => servidor.rpc('mis_pagos_de_fecha', <String, Object?>{'p_fecha': fechaId}));
+  if (r is! List) return const <MiPagoDeFecha>[];
   return <MiPagoDeFecha>[
     for (final Object? f in r)
       if (f is Map) MiPagoDeFecha.deFila(Map<String, Object?>.from(f)),

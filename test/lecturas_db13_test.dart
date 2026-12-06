@@ -10,6 +10,8 @@ import 'servidor_falso.dart';
 /// 0.20.1: lecturas nuevas del servidor (`mis_pagos_de_fecha`, `ver_salidas`, `cuenta_para_devolver`,
 /// `lo_que_te_llega` y la invitación `por_salida`), con caída al comportamiento de antes.
 void main() {
+  const String codigo = 'aB3-dE5_gH7jK9mN';
+
   Future<void> abrir(WidgetTester tester, [String ruta = '/']) async {
     tester.view.physicalSize = const Size(390, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -68,7 +70,8 @@ void main() {
     await ir(tester, '/pagar', const ArgumentosPagarReal('s-1', 'f-1'));
     expect(datosDe(f, 'mis_pagos_de_fecha'), <String, Object?>{'p_fecha': 'f-1'});
     expect(find.text('Para Berta Luna'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '700'), findsOneWidget);
+    expect(find.text('Le mandas RD\$700'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('RD\$300 · Enviado · falta que Dora Sosa confirme'), findsOneWidget);
     expect(find.text('Ya pagué'), findsOneWidget);
     await tester.tap(find.text('Ya pagué'));
@@ -93,19 +96,43 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('pagar: sin mis_pagos_de_fecha en el servidor, sigue como antes', (WidgetTester tester) async {
+  testWidgets('pagar: si mis_pagos_de_fecha falla, mensaje y «Reintentar», sin tarjetas ni botón de pagar',
+      (WidgetTester tester) async {
     final ServidorFalso f = conCuota();
     f.alLlamar = (String funcion, Map<String, Object?> _) {
-      if (funcion == 'mis_pagos_de_fecha') {
-        throw ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', funcionNoExiste: true);
-      }
+      if (funcion == 'mis_pagos_de_fecha') throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
     };
     prepararReal(f);
     await abrir(tester);
     await ir(tester, '/pagar', const ArgumentosPagarReal('s-1', 'f-1'));
-    expect(find.text('Algo salió mal. Inténtalo otra vez.'), findsNothing);
-    expect(find.text('Para Berta Luna'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '1000'), findsOneWidget);
+    expect(find.text('Sin conexión. Inténtalo otra vez.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.textContaining('Para '), findsNothing);
+    expect(find.text('Ya pagué'), findsNothing);
+    // Al reintentar el servidor no da filas y Ana debe: no se calcula nada en la app.
+    f.alLlamar = null;
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[];
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'mis_pagos_de_fecha'), 2);
+    expect(find.text('No pudimos calcular a quién pagarle.'), findsOneWidget);
+    expect(find.text('Ya pagué'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('pagar: sin filas y con la fecha al día, «No tienes nada que pagar en esta fecha.»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      <String, Object?>{...cuotaDeAna(), 'confirmado': 1000, 'al_dia': true},
+    ];
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[];
+    prepararReal(f);
+    await abrir(tester);
+    await ir(tester, '/pagar', const ArgumentosPagarReal('s-1', 'f-1'));
+    expect(find.text('No tienes nada que pagar en esta fecha.'), findsOneWidget);
+    expect(find.text('Ya pagué'), findsNothing);
     await cerrar(tester);
   });
 
@@ -137,7 +164,8 @@ void main() {
     expect(find.text('Pedido de salida'), findsOneWidget);
     await ir(tester, '/salida', 'x-1');
     expect(find.text('Lo que puso: RD\$500 · devuelto RD\$0 · falta RD\$500'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '500'), findsOneWidget);
+    expect(find.text('Le mandas RD\$500'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     expect(veces(f, 'cuenta_de_salida'), 0);
     await tester.tap(find.text('Ver su cuenta'));
     await tester.pumpAndSettle();
@@ -195,9 +223,42 @@ void main() {
       },
     ];
     prepararReal(f);
-    await abrir(tester, '/u/aB3-dE5_gH7jK9mN');
+    await abrir(tester, '/u/$codigo');
     expect(find.text('Te proponen tomar el número de Dora Sosa en'), findsOneWidget);
     expect(find.text('Aceptar'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  Map<String, Object?> invitacionPorSalida() => <String, Object?>{
+        'nombre': 'San del colmado', 'modalidad': 'por_numeros', 'frecuencia': 'mensual', 'cuota': 1000,
+        'cupo': 4, 'organizadora': 'Berta L.', 'lugares_libres': 0, 'medios': false, 'ganancia_pct': 0,
+        'ganancia_por_numero': 0, 'orden': 'sorteo_app', 'dias': <int>[15], 'primera_fecha': '2030-01-15',
+        'numeros_por_fecha': 2, 'tope_por_persona': 2, 'entran_solos': false, 'para_nombre': 'Elsa Mora',
+        'numeros': 1, 'personal': true, 'por_salida': true, 'sale_nombre': 'Dora Sosa', //
+      };
+
+
+  testWidgets('invitación por_salida: «Aceptar» llama aceptar_invitacion con el código', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionPorSalida()];
+    prepararReal(f);
+    await abrir(tester, '/u/$codigo');
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'aceptar_invitacion'), 1);
+    expect(datosDe(f, 'aceptar_invitacion'), <String, Object?>{'p_codigo': codigo});
+    await cerrar(tester);
+  });
+
+  testWidgets('invitación por_salida: «No voy» llama rechazar_invitacion con el código', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionPorSalida()];
+    prepararReal(f);
+    await abrir(tester, '/u/$codigo');
+    await tester.tap(find.text('No voy'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'rechazar_invitacion'), 1);
+    expect(datosDe(f, 'rechazar_invitacion'), <String, Object?>{'p_codigo': codigo});
     await cerrar(tester);
   });
 }
