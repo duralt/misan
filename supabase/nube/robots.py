@@ -87,7 +87,10 @@ def sv(ruta):
 
 
 def tel_azar():
-    return "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+    while True:  # nunca uno que sea de una cuenta de prueba (si no, «Relevo» sería de verdad esa persona)
+        t = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+        if t not in CTX.get("tels", ()):
+            return t
 
 
 def dia(n):
@@ -545,12 +548,12 @@ def robot_abuso(A, B, C, D, E):
     mB = X["mid"][B.id]
     mA = X["mid"][A.id]
     # una cuota enviada por B con captura propia (para probar quién la ve)
-    ruta = f"{B.id}/robot-{pn.CORRIDA}.png"
-    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    ruta = f"{B.id}/robot-{pn.CORRIDA}.jpg"
+    png = base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
     subida = None
     try:
         req = urllib.request.Request(pn.URL + "/storage/v1/object/capturas/" + ruta, data=png, method="POST",
-                                     headers={"apikey": pn.ANON, "Authorization": "Bearer " + B.jwt, "Content-Type": "image/png"})
+                                     headers={"apikey": pn.ANON, "Authorization": "Bearer " + B.jwt, "Content-Type": "image/jpeg"})
         with urllib.request.urlopen(req, timeout=40) as r:
             subida = r.status
     except urllib.error.HTTPError as e:
@@ -1161,6 +1164,7 @@ def limpiar_capturas():
 
 def correr(modulo, A, B, C, D, E):
     instalar(modulo)
+    CTX["tels"] = {p.telefono for p in (A, B, C, D, E)}
     t0 = time.time()
     print("=== robots", flush=True)
     try:
