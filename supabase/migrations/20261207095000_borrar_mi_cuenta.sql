@@ -86,9 +86,10 @@ begin
   update public.miembros set persona_id = null where persona_id = v_yo;
   perform set_config('misan.sin_anotar', '', true);
 
-  -- 4. Almacén (comprobantes y foto) y mensajes con su teléfono.
-  perform set_config('storage.allow_delete_query', 'true', true);
-  delete from storage.objects where bucket_id in ('capturas', 'fotos') and (storage.foldername(name))[1] = v_yo::text;
+  -- 4. Almacén: NO se borran archivos por SQL (quedarían huérfanos en el almacén); un trabajo aparte los limpia con la API.
+  -- Se suelta solo el dueño, por si la cuenta no se pudiera borrar con él puesto.
+  update storage.objects set owner = null where owner = v_yo;
+  -- Mensajes con su teléfono.
   delete from public.mensajes where persona_id = v_yo;
 
   -- 5. La cuenta: personas, personas_privado, cuentas de cobro, avisos y demás cuelgan de ella (on delete cascade).

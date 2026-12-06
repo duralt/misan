@@ -50,7 +50,7 @@ select is((select count(*)::int from public.personas_privado where persona_id = 
 select is((select count(*)::int from public.cuentas_cobro where persona_id = 'a0000000-0000-4000-8000-000000000002'), 0, 'ni su cuenta de cobro');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.v')::uuid and nombre like 'Dar%' and persona_id is null), 1, 'En el san terminado queda su nombre sin cuenta');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.f')::uuid and nombre like 'Dar%'), 0, 'En el que se formaba, salió');
-select is((select count(*)::int from storage.objects where name like 'a0000000-0000-4000-8000-000000000002/%'), 0, 'Sus comprobantes se borraron');
+select is((select count(*)::int from storage.objects where name like 'a0000000-0000-4000-8000-000000000002/%' and owner is null), 1, 'Sus comprobantes siguen en el almacén (los limpia un trabajo aparte)');
 select is((select count(*)::int from storage.objects where name like 'a0000000-0000-4000-8000-000000000003/%'), 1, 'y los de otros no');
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'miembro_salio'), 1, 'Quien organizaba recibió el aviso de que salió');
 
