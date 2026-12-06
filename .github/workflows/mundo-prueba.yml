@@ -1,0 +1,57 @@
+# Mundo de prueba: sanes que se QUEDAN, con robots como compañeros de las cuentas del dueño,
+# para probar la app a mano con compañía. No es una prueba que se borra sola.
+#   sembrar: crea (o completa) el mundo.   avanzar: los robots reaccionan (pagan, confirman).
+#   borrar:  quita solo lo que este mundo creó (nunca las cuentas del dueño ni sus otros sanes).
+# Comparte turno con «Pruebas en la nube» y «Robots en la app».
+name: Mundo de prueba
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'sembrar, avanzar o borrar'
+        required: true
+        default: 'avanzar'
+        type: choice
+        options: [sembrar, avanzar, borrar]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+
+jobs:
+  mundo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Mundo de prueba
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          ACCION: ${{ inputs.accion }}
+        run: |
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
+            echo "::error::MUNDO: falta la llave de servicio."
+            exit 1
+          fi
+          if [ ! -f supabase/nube/mundo.py ]; then
+            echo "::notice::MUNDO: todavía no hay guion (supabase/nube/mundo.py)."
+            exit 0
+          fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          set -o pipefail
+          python3 supabase/nube/mundo.py "$ACCION" 2>&1 | tee mundo.log
+          echo "::notice::RESULTADO MUNDO: $(grep -E '^RESULTADO' mundo.log | tail -n 1)"
+      - name: Borrar las llaves
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/llaves"
