@@ -42,6 +42,9 @@ def e1(nav, ana, beto, caro):
                 return
             except AssertionError:
                 print(f"      forma {v}: no entró. localStorage: " + u.claves_guardadas(pa), flush=True)
+        print("      red: " + u.limpio(" ; ".join(ana.red[-25:])).replace("[número]", "#"), flush=True)
+        print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
+        print("      pantalla: " + u.volcado(pa, 500), flush=True)
         raise AssertionError("ninguna forma de guardar la sesión sirvió")
     paso(ana, "1. ve Inicio («Hola, Ana»)", p1)
 

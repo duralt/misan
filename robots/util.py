@@ -125,6 +125,11 @@ def abrir_contexto(navegador, robot, con_sesion=True, variante=None):
     robot.errores = []
     pagina.on("console", lambda m: robot.errores.append(f"console: {m.text}") if m.type == "error" else None)
     pagina.on("pageerror", lambda e: robot.errores.append(f"pageerror: {e}"))
+    robot.red = []
+    robot.consola = []
+    pagina.on("response", lambda r: robot.red.append(f"{r.request.method} {r.url.split('?')[0].split('//')[-1][-60:]}"
+                                                    f"{'?' + r.url.split('?')[1][:30] if '?' in r.url and 'auth' in r.url else ''} {r.status}"))
+    pagina.on("console", lambda m: robot.consola.append(f"{m.type}: {m.text}"))
     robot.contexto, robot.pagina = ctx, pagina
     return pagina
 
