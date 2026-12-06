@@ -29,7 +29,7 @@ jobs:
       - name: Instalar el navegador
         run: |
           python3 -m pip install --quiet --user playwright
-          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install --with-deps chromium webkit
       - name: Correr los robots
         env:
           SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
@@ -46,8 +46,16 @@ jobs:
           export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
           export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
           set -o pipefail
-          python3 robots/recorrido.py 2>&1 | tee robots.log
-          echo "::notice::RESULTADO ROBOTS: $(grep -E '^RESULTADO' robots.log | tail -n 1)"
+          falla=0
+          # Dos pasadas, una tras otra (no a la vez: cada una barre sus cuentas de prueba):
+          # Chromium en tamaño de teléfono y el motor de Safari (WebKit) con perfil de iPhone.
+          for navegador in chromium webkit; do
+            echo "::group::Robots con $navegador"
+            NAVEGADOR="$navegador" python3 robots/recorrido.py 2>&1 | tee "robots-$navegador.log" || falla=1
+            echo "::endgroup::"
+            echo "::notice::RESULTADO ROBOTS ($navegador): $(grep -E '^RESULTADO' "robots-$navegador.log" | tail -n 1)"
+          done
+          exit $falla
       - name: Guardar las capturas
         if: always()
         uses: actions/upload-artifact@v4
