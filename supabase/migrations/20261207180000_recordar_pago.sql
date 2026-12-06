@@ -64,7 +64,7 @@ insert into public.topes_limites (tipo, limite, descripcion) values ('recordator
 -- Por qué NO se puede recordar (o nulo si sí): el mismo mensaje en detalle_de_cobro y en recordar_pago.
 create function public.por_que_no_recordar(p_fecha uuid, p_de uuid, p_estado text) returns text
 language plpgsql stable security definer set search_path = '' as $$
-declare f public.fechas; v_gracia integer; v_hoy date := public.hoy_rd(); v_nombre text;
+declare f public.fechas; v_gracia integer; v_hoy date := public.hoy_rd(); v_nombre text; v_quedan integer;
 begin
   select * into f from public.fechas where id = p_fecha;
   select s.gracia_dias into v_gracia from public.sanes s where s.id = f.san_id;
@@ -72,8 +72,10 @@ begin
   if p_estado in ('confirmado', 'por_confirmar') then return format('%s ya te envió ese pago', v_nombre); end if;
   if v_hoy < f.fecha then return format('Todavía no le toca pagar: la fecha es el %s.', public.dia_corto(f.fecha)); end if;
   if v_gracia > 0 and v_hoy <= f.fecha + v_gracia then
-    return format('%s todavía tiene %s %s de gracia (hasta el %s): aún no se le puede enviar recordatorio.', v_nombre, v_gracia,
-                  case when v_gracia = 1 then 'día' else 'días' end, public.dia_corto(f.fecha + v_gracia));
+    v_quedan := f.fecha + v_gracia - v_hoy;
+    if v_quedan = 0 then return format('Hoy es el último día de gracia de %s: mañana ya le puedes recordar.', v_nombre); end if;
+    return format('%s todavía tiene %s %s de gracia (hasta el %s): aún no se le puede enviar recordatorio.', v_nombre, v_quedan,
+                  case when v_quedan = 1 then 'día' else 'días' end, public.dia_corto(f.fecha + v_gracia));
   end if;
   if exists (select 1 from public.recordatorios_pago r where r.fecha_id = p_fecha and r.de_miembro_id = p_de and r.creado > now() - interval '24 hours') then
     return format('Ya le recordaste hoy a %s. Mañana puedes volver a recordarle.', v_nombre);
@@ -113,7 +115,7 @@ begin
                     when 'no_llego' then 'no_llego' when 'rechazado' then 'no_llego' else 'falta' end as estado,
                x.cuando, q.sin_app,
                x.id as pago_id, x.captura_path, rp.donde is not null as repetido, rp.donde as repetido_donde,
-               (x.id is not null and x.estado <> 'confirmado'
+               (x.id is not null and x.estado = 'enviado'
                  and (pm.persona_id = auth.uid() or (pm.persona_id is null and pm.sin_app and v_org))) as puedo_revisar,
                x.enviado,
                public.por_que_no_recordar(p_fecha, q.id,

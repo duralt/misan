@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(29);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -53,7 +53,25 @@ select is((select puede_recordar from public.detalle_de_cobro(current_setting('t
 reset role;
 update public.fechas set fecha = public.hoy_rd() - 2 where id = current_setting('t.f')::uuid;
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select throws_ok($$ select public.recordar_pago(current_setting('t.f')::uuid, current_setting('t.m2')::uuid) $$, 'P0001', null, 'El último día de gracia (fecha + gracia) aún no');
+select throws_ok($$ select public.recordar_pago(current_setting('t.f')::uuid, current_setting('t.m2')::uuid) $$, 'P0001',
+  'Hoy es el último día de gracia de ' || current_setting('t.n2') || ': mañana ya le puedes recordar.', 'El último día de gracia dice que mañana sí');
+
+-- gracia de 3 días: los días 0, 1, 2 y 3 no (dice cuántos quedan), el 4 sí
+reset role;
+update public.sanes set gracia_dias = 3 where id = current_setting('t.s')::uuid;
+create function pg_temp.dia(p_d int) returns text language plpgsql as $f$
+begin
+  perform set_config('role', 'postgres', true);
+  update public.fechas set fecha = public.hoy_rd() - p_d where id = current_setting('t.f')::uuid;
+  perform pg_temp.como('a0000000-0000-4000-8000-000000000006');
+  return (select porque_no from public.detalle_de_cobro(current_setting('t.f')::uuid) where de_miembro_id = current_setting('t.m2')::uuid);
+end $f$;
+select is(pg_temp.dia(0), current_setting('t.n2') || ' todavía tiene 3 días de gracia (hasta el ' || public.dia_corto(public.hoy_rd() + 3) || '): aún no se le puede enviar recordatorio.', 'Gracia 3, día 0: quedan 3');
+select is(pg_temp.dia(1), current_setting('t.n2') || ' todavía tiene 2 días de gracia (hasta el ' || public.dia_corto(public.hoy_rd() + 2) || '): aún no se le puede enviar recordatorio.', 'día 1: quedan 2');
+select is(pg_temp.dia(2), current_setting('t.n2') || ' todavía tiene 1 día de gracia (hasta el ' || public.dia_corto(public.hoy_rd() + 1) || '): aún no se le puede enviar recordatorio.', 'día 2: queda 1');
+select is(pg_temp.dia(3), 'Hoy es el último día de gracia de ' || current_setting('t.n2') || ': mañana ya le puedes recordar.', 'día 3: hoy es el último');
+select is(pg_temp.dia(4), null, 'día 4: ya se puede');
+reset role;
 -- 3. gracia 0: desde el mismo día
 reset role;
 update public.sanes set gracia_dias = 0 where id = current_setting('t.s')::uuid;
@@ -82,6 +100,15 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.recordar_pago(current_setting('t.f')::uuid, current_setting('t.m3')::uuid) $$, 'P0001', current_setting('t.n3') || ' ya te envió ese pago', 'Ya envió: no se recuerda');
 select is((select estado || '/' || puedo_revisar || '/' || (pago_id is not null) || '/' || repetido from public.detalle_de_cobro(current_setting('t.f')::uuid) where de_miembro_id = current_setting('t.m3')::uuid), 'por_confirmar/true/true/false', 'detalle: por confirmar, se puede revisar, trae pago_id');
 select is((select pago_id from public.detalle_de_cobro(current_setting('t.f')::uuid) where de_miembro_id = current_setting('t.m3')::uuid), (select id from public.pagos_por_confirmar()), 'y el pago es el mismo que da pagos_por_confirmar');
+
+-- puedo_revisar solo cuando el pago está «enviado»
+reset role;
+update public.pagos set estado = 'no_llego' where fecha_id = current_setting('t.f')::uuid and de_miembro_id = current_setting('t.m3')::uuid;
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select is((select puedo_revisar from public.detalle_de_cobro(current_setting('t.f')::uuid) where de_miembro_id = current_setting('t.m3')::uuid), false, 'Con «no llegó» ya no se puede revisar desde la hoja');
+reset role;
+update public.pagos set estado = 'enviado' where fecha_id = current_setting('t.f')::uuid and de_miembro_id = current_setting('t.m3')::uuid;
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 
 -- 5. ajenos
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
