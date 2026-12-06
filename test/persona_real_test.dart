@@ -180,6 +180,9 @@ void main() {
     await tester.enterText(campo('Nombre'), 'Ana');
     await tester.enterText(campo('Apellido'), 'Pérez');
     await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();

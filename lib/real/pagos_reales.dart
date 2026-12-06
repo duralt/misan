@@ -818,13 +818,14 @@ Future<Map<String, String>> pagosRepetidosReal() async {
 /// presenta con punto y coma, sin paréntesis dobles.
 String textoComprobanteRepetido(String donde) {
   String d = donde.trim();
-  if (d.startsWith('(') && d.endsWith(')')) d = d.substring(1, d.length - 1).trim();
   final RegExp otra = RegExp(r'^(.*?)\s*\((lo envió otra persona)\)$');
   final Match? m = otra.firstMatch(d);
   if (m != null) {
     String antes = m.group(1)!.trim();
     if (antes.startsWith('(') && antes.endsWith(')')) antes = antes.substring(1, antes.length - 1).trim();
     d = antes.isEmpty ? m.group(2)! : '$antes; ${m.group(2)}';
+  } else if (d.startsWith('(') && d.endsWith(')') && d.indexOf(')') == d.length - 1) {
+    d = d.substring(1, d.length - 1).trim();
   }
   return 'Este comprobante ya se usó en otro pago${d.isEmpty ? '' : ' ($d)'}. Revisa en tu banco antes de confirmar.';
 }
