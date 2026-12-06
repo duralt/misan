@@ -109,7 +109,7 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
       total: estado.registro.totalPasos,
       progreso: !widget.entrar,
       titulo: 'Tu correo',
-      detalle: 'Te mandaremos un código de 6 números para confirmar que el correo es tuyo.',
+      detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
       boton: 'Enviarme el código',
       alBoton: _valido ? _enviar : null,
       hijos: <Widget>[

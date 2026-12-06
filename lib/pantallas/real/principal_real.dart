@@ -1,0 +1,411 @@
+import 'package:flutter/material.dart';
+
+import '../../datos.dart' show fechaLarga;
+import '../../real/persona_real.dart';
+import '../../real/sesion_real.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/banda.dart';
+import '../../widgets/barra_pestanas.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/iniciales.dart';
+import '../../widgets/marca.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+
+/// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
+String textoDeEstadoSan(String estado) {
+  switch (estado) {
+    case 'formando':
+      return 'Armándose';
+    case 'activo':
+      return 'En marcha';
+    case 'terminado':
+      return 'Terminado';
+    case 'cancelado':
+      return 'Cancelado';
+    default:
+      return estado;
+  }
+}
+
+/// Hoja inferior de una línea con «Entendido» (la misma forma que las de la maqueta).
+void _hojaAviso(BuildContext context, String texto) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(texto, style: Theme.of(ctx).textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// El armazón del modo real con sesión: el mismo de la maqueta (banda, barra de 4 pestañas).
+/// Carga mi persona y mis sanes una vez y las cuatro pestañas las comparten.
+class PantallaPrincipalReal extends StatefulWidget {
+  const PantallaPrincipalReal({super.key, this.pestana = 0});
+
+  final int pestana;
+
+  @override
+  State<PantallaPrincipalReal> createState() => _EstadoPrincipalReal();
+}
+
+class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
+  late int _actual = widget.pestana.clamp(0, 3).toInt();
+  PersonaReal? _persona;
+  List<SanResumen> _sanes = const <SanResumen>[];
+  String? _error;
+  bool _cargando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    final NavigatorState nav = Navigator.of(context);
+    try {
+      final PersonaReal p = await miPersona();
+      // Una persona nueva no pasa sin nombre.
+      if (p.sinNombre) {
+        if (mounted) nav.pushReplacementNamed('/entrar/datos');
+        return;
+      }
+      final List<SanResumen> sanes = await misSanes();
+      if (!mounted) return;
+      setState(() {
+        _persona = p;
+        _sanes = sanes;
+        _cargando = false;
+      });
+    } on ErrorDeServidor catch (e) {
+      // Con la sesión vencida la app ya va a «Entrar»: no se enseña un error aquí.
+      if (mounted && !e.sesionVencida) {
+        setState(() {
+          _error = e.mensaje;
+          _cargando = false;
+        });
+      }
+    }
+  }
+
+  String get _resumenSanes {
+    final int n = _sanes.length;
+    if (_persona == null) return '';
+    if (n == 0) return 'Todavía en ningún san';
+    return n == 1 ? '1 san' : '$n sanes';
+  }
+
+  /// Lo de debajo de la banda: cargando, el error con «Reintentar», o la lista.
+  Widget _cuerpo(List<Widget> Function() hijos) {
+    if (_cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: <Widget>[
+          ErrorConIcono(_error!),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(onPressed: _cargar, child: const Text('Reintentar')),
+          ),
+        ],
+      );
+    }
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: hijos());
+  }
+
+  Widget _filaVacia(IconoMiSan icono, String titulo, String linea) =>
+      Fila(inicio: CuadritoIcono(icono), titulo: titulo, subtitulo: linea);
+
+  Widget _acciones(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        IconButton(
+          icon: Icon(Icons.add_rounded, color: k.sobreBanda),
+          tooltip: 'Nuevo san',
+          onPressed: () => _hojaAviso(context, 'Crear un san llega pronto'),
+        ),
+        Semantics(
+          label: 'Avisos',
+          button: true,
+          excludeSemantics: true,
+          child: Tooltip(
+            message: 'Avisos',
+            child: InkWell(
+              onTap: () => _hojaAviso(context, 'Los avisos llegan pronto'),
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(child: IconoMS(IconoMiSan.campana, tam: 24, color: k.sobreBanda)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filaSan(BuildContext context, SanResumen s) => Fila(
+        inicio: const CuadritoIcono(IconoMiSan.ronda),
+        titulo: s.nombre,
+        tituloFuerte: true,
+        subtitulo: textoDeEstadoSan(s.estado),
+        flecha: true,
+        alTocar: () => _hojaAviso(context, 'El detalle de cada san llega pronto'),
+      );
+
+  Widget _inicio(BuildContext context) {
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Column(
+      children: <Widget>[
+        BandaPestana(
+          titulo: 'Inicio',
+          subtitulo: fechaLarga(DateTime.now()),
+          inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
+          acciones: <Widget>[_acciones(context)],
+        ),
+        Expanded(
+          child: _cuerpo(() => <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: Semantics(
+                    header: true,
+                    child: Text('Hola, ${_persona?.nombre ?? ''}', style: tt.titleLarge),
+                  ),
+                ),
+                Grupo(titulo: 'Te toca', sangria: 72, hijos: <Widget>[
+                  _filaVacia(IconoMiSan.verificado, 'Nada pendiente',
+                      'Cuando estés en un san, aquí verás lo que te toca pagar o cobrar.'),
+                ]),
+                Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
+                  if (_sanes.isEmpty)
+                    _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
+                        'Crea uno o entra con una invitación.')
+                  else
+                    for (final SanResumen s in _sanes) _filaSan(context, s),
+                ]),
+                // Un aviso discreto, al final.
+                Grupo(hijos: const <Widget>[
+                  Fila(
+                    inicio: Icon(Icons.info_outline_rounded),
+                    titulo: 'Versión de prueba',
+                    subtitulo: 'Crear y pagar sanes llega en la próxima entrega.',
+                  ),
+                ]),
+              ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _pestanaSanes(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
+        Expanded(
+          child: _cuerpo(() => <Widget>[
+                Grupo(sangria: 72, hijos: <Widget>[
+                  if (_sanes.isEmpty)
+                    _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.')
+                  else
+                    for (final SanResumen s in _sanes) _filaSan(context, s),
+                ]),
+              ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _pestanaPagos(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        const BandaPestana(titulo: 'Pagos', subtitulo: 'Lo que pagas y lo que te pagan'),
+        Expanded(
+          child: _cuerpo(() => <Widget>[
+                Grupo(sangria: 72, hijos: <Widget>[
+                  _filaVacia(IconoMiSan.cuota, 'Aquí verás tus pagos',
+                      'Cuando haya cuotas que pagar o cobrar, salen aquí.'),
+                ]),
+              ]),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmarSalida(BuildContext context) async {
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Cerrar sesión')),
+        ],
+      ),
+    );
+    if (si == true) await sesionReal.salir();
+  }
+
+  Future<void> _cambiarNombre(BuildContext context) async {
+    final PersonaReal? p = _persona;
+    if (p == null) return;
+    final Object? cambio = await Navigator.of(context).pushNamed('/entrar/datos', arguments: p);
+    if (cambio == true && mounted) _cargar();
+  }
+
+  Widget _pestanaPerfil(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final PersonaReal? p = _persona;
+    final String correo = sesionReal.actual?.correo ?? '';
+    return Column(
+      children: <Widget>[
+        BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
+        Expanded(
+          child: _cuerpo(() => <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                  child: Row(
+                    children: <Widget>[
+                      Iniciales(_iniciales(p), tam: 72),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(p?.nombreCompleto ?? '', style: t.textTheme.titleLarge),
+                            const SizedBox(height: 2),
+                            Text(
+                              correo,
+                              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Grupo(titulo: 'Tu cuenta', sangria: 72, hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.persona),
+                    titulo: 'Nombre',
+                    fin: _valor(t, p?.nombreCompleto ?? ''),
+                    flecha: true,
+                    alTocar: () => _cambiarNombre(context),
+                  ),
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                    titulo: 'Correo',
+                    fin: _valor(t, correo),
+                  ),
+                ]),
+                Grupo(titulo: 'Apariencia', sangria: 72, hijos: <Widget>[
+                  ListenableBuilder(
+                    listenable: apariencia,
+                    builder: (BuildContext context, Widget? _) => Fila(
+                      inicio: const CuadritoIcono(IconoMiSan.paleta),
+                      titulo: 'Apariencia',
+                      subtitulo: apariencia.resumen,
+                      flecha: true,
+                      alTocar: () => Navigator.of(context).pushNamed('/apariencia'),
+                    ),
+                  ),
+                ]),
+                ListenableBuilder(
+                  listenable: sesionReal,
+                  builder: (BuildContext context, Widget? _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Grupo(titulo: 'Sesión', hijos: <Widget>[
+                        Fila(
+                          titulo: 'Cerrar sesión',
+                          alTocar: sesionReal.cargando ? null : () => _confirmarSalida(context),
+                        ),
+                      ]),
+                      if (sesionReal.error != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: ErrorConIcono(sesionReal.error!),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                  child: Text(
+                    'MiSan 0.17.6 · versión conectada de prueba',
+                    textAlign: TextAlign.center,
+                    style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _valor(ThemeData t, String texto) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 180),
+        child: Text(
+          texto,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      );
+
+  static String _iniciales(PersonaReal? p) {
+    if (p == null) return '';
+    final String a = p.nombre.trim();
+    final String b = p.apellido.trim();
+    return '${a.isEmpty ? '' : a[0]}${b.isEmpty ? '' : b[0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _actual,
+        children: <Widget>[
+          _inicio(context),
+          _pestanaSanes(context),
+          _pestanaPagos(context),
+          _pestanaPerfil(context),
+        ],
+      ),
+      bottomNavigationBar: BarraPestanas(
+        seleccionada: _actual,
+        alElegir: (int i) {
+          ocultarAviso();
+          setState(() => _actual = i);
+        },
+      ),
+    );
+  }
+}

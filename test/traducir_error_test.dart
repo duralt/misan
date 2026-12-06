@@ -59,6 +59,19 @@ void main() {
     expect(traducirError(Exception('ClientException: Failed to fetch')).mensaje, algo);
   });
 
+  test('fallo 5xx del servidor: no es «Sin conexión»', () {
+    const String msg = 'No pudimos enviar el código. Inténtalo en un momento.';
+    for (final AuthException e in <AuthException>[
+      AuthRetryableFetchException(message: 'x', statusCode: '502'),
+      AuthRetryableFetchException(message: 'x', statusCode: '503'),
+      const AuthException('x', statusCode: '500'),
+    ]) {
+      final ErrorDeServidor r = traducirError(e);
+      expect(r.mensaje, msg);
+      expect(r.sinRed, isFalse);
+    }
+  });
+
   test('cualquier otro AuthException', () {
     final ErrorDeServidor r = traducirError(const AuthException('Invalid something', code: 'otra', statusCode: '400'));
     expect(r.mensaje, algo);

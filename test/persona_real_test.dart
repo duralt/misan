@@ -71,7 +71,8 @@ void main() {
     await abrir(tester);
     expect(find.text('Hola, Ana'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
-    expect(find.text('Versión de prueba conectada. Crear y pagar sanes llega en la próxima entrega.'), findsOneWidget);
+    expect(find.text('Versión de prueba'), findsOneWidget);
+    expect(find.text('Crear y pagar sanes llega en la próxima entrega.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -98,13 +99,23 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('el perfil enseña nombre y correo; «Cerrar sesión» vuelve a «Tu correo»', (WidgetTester tester) async {
+  testWidgets('el perfil enseña nombre y correo; «Cerrar sesión» pide confirmación y vuelve a «Tu correo»',
+      (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester, '/perfil');
-    expect(find.text('Ana Pérez'), findsOneWidget);
-    expect(find.text('ana@ejemplo.com'), findsOneWidget);
+    expect(find.text('Ana Pérez'), findsWidgets);
+    expect(find.text('ana@ejemplo.com'), findsWidgets);
     await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(sesionReal.actual, isNotNull);
+    expect(f.llamadas, isNot(contains('salir')));
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cerrar sesión')));
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNull);
     expect(find.text('Tu correo'), findsOneWidget);
@@ -133,25 +144,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);
     expect(find.text('Ana'), findsOneWidget);
-    await cerrar(tester);
-  });
-
-  testWidgets('sesión vencida al leer mi perfil: va a Entrar con el aviso', (WidgetTester tester) async {
-    final ServidorFalso f = servidorConSesion();
-    prepararReal(f);
-    telefonoReal(tester);
-    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
-    await tester.pump();
-    // La primera lectura (persona) pasa; la de los sanes dice que la sesión venció.
-    await tester.pumpAndSettle();
-    expect(find.text('Hola, Ana'), findsOneWidget);
-    f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
-    await tester.tap(find.byTooltip('Mi perfil'));
-    await tester.pumpAndSettle();
-    // El perfil lee la persona: ahí se detecta la sesión vencida.
-    expect(sesionReal.actual, isNull);
-    expect(find.text('Tu correo'), findsOneWidget);
-    expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
     await cerrar(tester);
   });
 

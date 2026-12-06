@@ -97,13 +97,17 @@ class ServidorSupabase implements Servidor {
 }
 
 const String _sinConexion = 'Sin conexión. Inténtalo otra vez.';
+const String _falloDelServidor = 'No pudimos enviar el código. Inténtalo en un momento.';
 
 /// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
 /// Los códigos son los de Supabase Auth (gotrue `ErrorCode`) y los de PostgREST.
 ErrorDeServidor traducirError(Object e) {
   if (e is ErrorDeServidor) return e;
   if (e is AuthRetryableFetchException) {
-    return ErrorDeServidor(_sinConexion, sinRed: true);
+    // Sin código de estado no hubo respuesta del servidor: es falta de red. Con código (502, 503...)
+    // el servidor sí contestó y falló.
+    if (e.statusCode == null) return ErrorDeServidor(_sinConexion, sinRed: true);
+    return ErrorDeServidor(_falloDelServidor);
   }
   if (e is AuthException) {
     final String? codigo = e.code;
@@ -125,6 +129,7 @@ ErrorDeServidor traducirError(Object e) {
         codigo == 'email_address_invalid') {
       return ErrorDeServidor('No pudimos enviar el código a ese correo.');
     }
+    if ((int.tryParse(estado ?? '') ?? 0) >= 500) return ErrorDeServidor(_falloDelServidor);
     if (estado == '401' || estado == '403') {
       return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
     }

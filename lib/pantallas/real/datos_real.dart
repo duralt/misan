@@ -21,15 +21,21 @@ final BorradorDatos borradorDatos = BorradorDatos();
 
 /// «Tus datos»: nombre y apellido antes de dejar pasar a una persona nueva.
 class PantallaDatosReal extends StatefulWidget {
-  const PantallaDatosReal({super.key});
+  const PantallaDatosReal({super.key, this.persona});
+
+  /// Con una persona, la pantalla sirve para cambiar su nombre desde Perfil (con flecha de volver).
+  final PersonaReal? persona;
 
   @override
   State<PantallaDatosReal> createState() => _EstadoDatosReal();
 }
 
 class _EstadoDatosReal extends State<PantallaDatosReal> {
-  late final TextEditingController _nombre = TextEditingController(text: borradorDatos.nombre);
-  late final TextEditingController _apellido = TextEditingController(text: borradorDatos.apellido);
+  bool get _cambiando => widget.persona != null;
+  late final TextEditingController _nombre =
+      TextEditingController(text: widget.persona?.nombre ?? borradorDatos.nombre);
+  late final TextEditingController _apellido =
+      TextEditingController(text: widget.persona?.apellido ?? borradorDatos.apellido);
   bool _guardando = false;
   String? _error;
 
@@ -52,6 +58,10 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
     });
     try {
       await guardarNombre(_nombre.text, _apellido.text);
+      if (_cambiando) {
+        if (mounted) nav.pop(true);
+        return;
+      }
       borradorDatos.borrar();
       if (mounted) nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
     } on ErrorDeServidor catch (e) {
@@ -69,10 +79,10 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
     return PasoRegistro(
       paso: 1,
       progreso: false,
-      conVolver: false,
+      conVolver: _cambiando,
       titulo: 'Tus datos',
       detalle: 'Así te van a ver quienes organizan un san contigo.',
-      boton: 'Continuar',
+      boton: _cambiando ? 'Guardar' : 'Continuar',
       alBoton: _valido && !_guardando ? _guardar : null,
       hijos: <Widget>[
         TextField(
@@ -82,7 +92,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           decoration: campoRegistro(context, 'Nombre'),
           textInputAction: TextInputAction.next,
           onChanged: (String v) {
-            borradorDatos.nombre = v;
+            if (!_cambiando) borradorDatos.nombre = v;
             setState(() => _error = null);
           },
         ),
@@ -95,7 +105,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           textInputAction: TextInputAction.done,
           onSubmitted: (String _) => _guardar(),
           onChanged: (String v) {
-            borradorDatos.apellido = v;
+            if (!_cambiando) borradorDatos.apellido = v;
             setState(() => _error = null);
           },
         ),

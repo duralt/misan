@@ -174,7 +174,7 @@ class MisanApp extends StatelessWidget {
     final String ruta = _normalizar(settings.name);
     // Modo real: pantallas propias (la maqueta no pasa por aquí).
     if (modoReal) {
-      final ({Widget pantalla, String nombre}) real = pantallaDelModoReal(ruta);
+      final ({Widget pantalla, String nombre}) real = pantallaDelModoReal(ruta, settings.arguments);
       final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
       return MaterialPageRoute<void>(
         settings: RouteSettings(name: real.nombre),

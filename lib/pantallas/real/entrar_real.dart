@@ -47,7 +47,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
           progreso: false,
           conVolver: false,
           titulo: 'Tu correo',
-          detalle: 'Te mandaremos un código de 6 cifras para confirmar que el correo es tuyo.',
+          detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
           boton: 'Enviarme el código',
           alBoton: sesionReal.cargando ? null : _enviar,
           hijos: <Widget>[

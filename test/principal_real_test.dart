@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart' show fechaLarga;
+import 'package:misan/main.dart';
+import 'package:misan/tema.dart';
+import 'package:misan/widgets/banda.dart';
+import 'package:misan/widgets/grupo.dart';
+
+import 'real_ayuda.dart';
+import 'servidor_falso.dart';
+
+void main() {
+  Future<void> abrir(WidgetTester tester, [String ruta = '/']) async {
+    await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> cerrar(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  }
+
+  Future<void> pestana(WidgetTester tester, String nombre) async {
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(nombre)));
+    await tester.pumpAndSettle();
+  }
+
+  tearDown(() => apariencia.elegirModo(ThemeMode.system));
+
+  testWidgets('Inicio real: banda con «Inicio» y la fecha de hoy, barra de 4 pestañas y sus vacíos',
+      (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefonoReal(tester);
+    await abrir(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    for (final String n in <String>['Inicio', 'Sanes', 'Pagos', 'Perfil']) {
+      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(n)), findsOneWidget, reason: n);
+    }
+    expect(find.descendant(of: find.byType(BandaPestana), matching: find.text('Inicio')), findsOneWidget);
+    expect(find.text(fechaLarga(DateTime.now())), findsOneWidget);
+    expect(find.text('Hola, Ana'), findsOneWidget);
+    expect(find.text('Te toca'), findsOneWidget);
+    expect(find.text('Nada pendiente'), findsOneWidget);
+    expect(find.text('Cuando estés en un san, aquí verás lo que te toca pagar o cobrar.'), findsOneWidget);
+    expect(find.text('Tus sanes'), findsOneWidget);
+    expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    expect(find.text('Crea uno o entra con una invitación.'), findsOneWidget);
+    expect(find.byType(Fila), findsWidgets);
+    await cerrar(tester);
+  });
+
+  testWidgets('con un san del servidor sale su fila', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.tablas['sanes']!.add(<String, Object?>{'id': 's-1', 'nombre': 'San de ejemplo', 'estado': 'activo'});
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester);
+    expect(find.text('San de ejemplo'), findsOneWidget);
+    expect(find.text('En marcha'), findsOneWidget);
+    expect(find.text('Todavía no estás en ningún san.'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('«+» y la campana abren una hoja con «Entendido»', (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefonoReal(tester);
+    await abrir(tester);
+    await tester.tap(find.byTooltip('Nuevo san'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crear un san llega pronto'), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Avisos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Los avisos llegan pronto'), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    await cerrar(tester);
+  });
+
+  testWidgets('las 4 pestañas no llegan a ninguna pantalla de la maqueta', (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefonoReal(tester);
+    await abrir(tester);
+    await pestana(tester, 'Sanes');
+    expect(find.text('Aquí verás tus sanes'), findsOneWidget);
+    expect(find.text('Todavía no estás en ninguno.'), findsOneWidget);
+    await pestana(tester, 'Pagos');
+    expect(find.text('Aquí verás tus pagos'), findsOneWidget);
+    expect(find.text('Cuando haya cuotas que pagar o cobrar, salen aquí.'), findsOneWidget);
+    await pestana(tester, 'Perfil');
+    expect(find.text('Tu cuenta'), findsOneWidget);
+    await pestana(tester, 'Inicio');
+    for (final String t in <String>['San de la oficina', 'San de Contabilidad', 'Yokasta', 'Demostración']) {
+      expect(find.textContaining(t), findsNothing, reason: t);
+    }
+    await cerrar(tester);
+  });
+
+  testWidgets('Perfil: iniciales, nombre, correo, versión y cambiar el nombre guarda con una sola llamada',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/perfil');
+    expect(find.text('AP'), findsOneWidget);
+    expect(find.text('Ana Pérez'), findsWidgets);
+    expect(find.text('ana@ejemplo.com'), findsWidgets);
+    expect(find.text('Tu cuenta'), findsOneWidget);
+    expect(find.text('Apariencia'), findsWidgets);
+    expect(find.text('MiSan 0.17.6 · versión conectada de prueba'), findsOneWidget);
+    await tester.tap(find.text('Nombre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tus datos'), findsOneWidget);
+    expect(find.text('Guardar'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Beatriz');
+    await tester.pump();
+    f.demora = const Duration(milliseconds: 50);
+    await tester.tap(find.text('Guardar'));
+    await tester.pump();
+    await tester.tap(find.text('Guardar'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(f.llamadas.where((String l) => l.startsWith('cambiar')).length, 1);
+    expect(find.text('Beatriz Pérez'), findsWidgets);
+    expect(find.text('Tus datos'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('Apariencia se abre desde Perfil dentro del modo real', (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefonoReal(tester);
+    await abrir(tester, '/perfil');
+    await tester.tap(find.text('Apariencia').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Color de la app'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  for (final ThemeMode modo in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final Size tam in const <Size>[Size(360, 640), Size(1280, 800)]) {
+      testWidgets('sin desbordes en $modo a ${tam.width.toInt()}×${tam.height.toInt()}', (WidgetTester tester) async {
+        final ServidorFalso f = servidorConSesion();
+        f.tablas['sanes']!.add(<String, Object?>{
+          'id': 's-1',
+          'nombre': 'San de ejemplo con un nombre bastante largo para probar el ancho',
+          'estado': 'formando'
+        });
+        prepararReal(f);
+        apariencia.elegirModo(modo);
+        tester.view.physicalSize = tam;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await abrir(tester);
+        expect(tester.takeException(), isNull);
+        for (final String n in <String>['Sanes', 'Pagos', 'Perfil', 'Inicio']) {
+          await pestana(tester, n);
+          expect(tester.takeException(), isNull, reason: n);
+        }
+        await cerrar(tester);
+      });
+    }
+  }
+}

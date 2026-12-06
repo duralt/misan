@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../sin_terminar.dart';
 import '../tema.dart';
+import '../widgets/barra_pestanas.dart';
 import 'inicio.dart';
 import 'pagos.dart';
 import 'perfil.dart';
@@ -48,39 +49,12 @@ class _EstadoPantallaPrincipal extends State<PantallaPrincipal> {
           const PantallaPerfil(),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: context.col.borde)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _actual,
-          onDestinationSelected: (int i) {
-            ocultarAviso();
-            setState(() => _actual = i);
-          },
-          destinations: const <NavigationDestination>[
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Inicio',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups_rounded),
-              label: 'Sanes',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded),
-              label: 'Pagos',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Perfil',
-            ),
-          ],
-        ),
+      bottomNavigationBar: BarraPestanas(
+        seleccionada: _actual,
+        alElegir: (int i) {
+          ocultarAviso();
+          setState(() => _actual = i);
+        },
       ),
     );
   }
