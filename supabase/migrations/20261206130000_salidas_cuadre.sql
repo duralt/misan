@@ -10,7 +10,7 @@ create table public.salidas (
   san_id uuid not null references public.sanes (id) on delete cascade,
   miembro_id uuid not null references public.miembros (id),          -- quien sale
   pedida_por uuid references public.personas (id) on delete set null,
-  toma_miembro_id uuid references public.miembros (id),               -- quien toma el número
+  toma_miembro_id uuid references public.miembros (id) on delete set null,               -- quien toma el número
   estado text not null default 'buscando'
     check (estado in ('buscando', 'esperando_persona', 'por_devolver', 'aplicada', 'cancelada', 'rechazada')),
   creada timestamptz not null default clock_timestamp(),
@@ -74,7 +74,6 @@ language sql stable security definer set search_path = '' as $$
                         where m.id in (x.miembro_id, x.toma_miembro_id) and m.persona_id = auth.uid())));
 $$;
 create policy salidas_ver on public.salidas for select to authenticated using (public.ve_salida(id));
-create policy cubiertas_ver on public.cubiertas for select to authenticated using (public.es_miembro(san_id));
 grant select on public.salidas, public.cubiertas to authenticated;
 
 alter table public.divisiones drop constraint divisiones_estado_check;
@@ -115,6 +114,21 @@ create trigger cobro_tomado_solo_organiza before insert or update on public.cobr
 -- =====================================================================
 -- estado_cuotas: la cuota cubierta cuenta como pagada y se enseña la deuda con quien cubrió
 -- =====================================================================
+create function public.ve_cubierta(p_cubierta uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.cubiertas u join public.miembros m on m.id in (u.deudor_miembro_id, u.cubre_miembro_id, u.cobra_miembro_id)
+                  where u.id = p_cubierta and m.persona_id = auth.uid());
+$$;
+
+-- Lo cubierto y ya recibido de una cuota (lo ve cualquiera del san: explica por qué está al día, sin decir quién debe a quién).
+create function public.cubierto_de(p_fecha uuid, p_miembro uuid) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(u.monto), 0) from public.cubiertas u
+   where u.fecha_id = p_fecha and u.deudor_miembro_id = p_miembro
+     and (u.pago_id is null or exists (select 1 from public.pagos pu where pu.id = u.pago_id and pu.estado = 'confirmado'))
+     and public.es_miembro(u.san_id);
+$$;
+
 create or replace view public.estado_cuotas with (security_invoker = true) as
  SELECT f.san_id,
     f.id AS fecha_id,
@@ -155,7 +169,7 @@ create or replace view public.estado_cuotas with (security_invoker = true) as
             sum(pg.monto) FILTER (WHERE (pg.estado = 'confirmado'::estado_pago)) AS confirmado
            FROM pagos pg
           WHERE ((pg.fecha_id = f.id) AND (pg.de_miembro_id = m.id) AND (pg.tipo = 'cuota'::tipo_pago) AND (pg.cubierta_id IS NULL))) p ON (true))
-     LEFT JOIN LATERAL ( SELECT sum(u.monto) AS cubierto FROM cubiertas u WHERE u.fecha_id = f.id AND u.deudor_miembro_id = m.id AND (u.pago_id IS NULL OR EXISTS (SELECT 1 FROM pagos pu WHERE pu.id = u.pago_id AND pu.estado = 'confirmado'::estado_pago))) cu ON (true)
+     LEFT JOIN LATERAL ( SELECT public.cubierto_de(f.id, m.id) AS cubierto) cu ON (true)
      LEFT JOIN LATERAL ( SELECT sum(u.monto) AS deuda FROM cubiertas u WHERE u.fecha_id = f.id AND u.deudor_miembro_id = m.id AND u.estado = 'abierta') cu2 ON (true);
 
 -- =====================================================================
@@ -165,6 +179,26 @@ create function public.org_miembro(p_san uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
   select m.id from public.miembros m join public.sanes s on s.id = m.san_id and s.organizadora_id = m.persona_id
    where m.san_id = p_san;
+$$;
+
+-- Orden de bloqueos (para que no haya abrazo mortal): SIEMPRE primero las filas de `miembros` implicadas,
+-- en orden de id, después la fila de `salidas` / `divisiones` y al final los pagos. Quien paga, quien revisa,
+-- quien devuelve y quien aplica o cancela una salida toman el mismo bloqueo sobre quien sale: no puede entrar
+-- una cuota entre la cuenta y el traspaso de lo pagado.
+create function public.bloquear_miembros(p_ids uuid[]) returns void
+language sql security definer set search_path = '' as $$
+  select 1 from public.miembros m where m.id = any (p_ids) order by m.id for no key update;
+$$;
+
+create function public.bloquear_salida(p_salida uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare x public.salidas;
+begin
+  select * into x from public.salidas where id = p_salida;
+  if not found then return; end if;
+  perform public.bloquear_miembros(array_remove(array[x.miembro_id, x.toma_miembro_id], null));
+  perform 1 from public.salidas where id = p_salida for update;
+end;
 $$;
 
 -- Lo que alguien tiene confirmado en cuotas (sin las que puso quien organiza al cubrir).
@@ -226,6 +260,7 @@ declare
   k record;
   v_es_org boolean;
   v_id uuid;
+  v_cubre uuid;
 begin
   perform public.quien();
   select * into s from public.sanes where id = p_san for update;
@@ -237,6 +272,7 @@ begin
     select * into m from public.miembros x where x.id = p_miembro and x.san_id = p_san;
   end if;
   if m.id is null then raise exception 'No eres miembro de este san'; end if;
+  perform public.bloquear_miembros(array[m.id]);
   if m.persona_id is distinct from auth.uid() and not v_es_org then
     raise exception 'Solo quien organiza saca a otra persona del san';
   end if;
@@ -246,7 +282,7 @@ begin
   end if;
   if m.estado <> 'activo' then raise exception 'Esa persona ya no está en el san'; end if;
   if m.rol = 'organizadora' then raise exception 'Quien organiza no puede salir del san.'; end if;
-  select c.id, f.fecha, f.entregada into k from public.cobros c join public.fechas f on f.id = c.fecha_id
+  select c.id, c.fecha_id, f.fecha, f.entregada into k from public.cobros c join public.fechas f on f.id = c.fecha_id
    where c.miembro_id = m.id and c.tomado_de is null;
   if k.id is null then raise exception 'Esa persona todavía no tiene fecha de cobro'; end if;
   if k.entregada or k.fecha <= current_date then
@@ -255,6 +291,14 @@ begin
   if exists (select 1 from public.estado_cuotas e
               where e.miembro_id = m.id and e.fecha <= current_date and e.debe > 0 and e.confirmado + e.enviado < e.debe) then
     raise exception 'Págala antes de salir.';
+  end if;
+  if exists (select 1 from public.pagos g where g.para_miembro_id = m.id and g.fecha_id = k.fecha_id
+               and g.estado in ('enviado', 'confirmado') and g.tipo::text <> 'devolucion') then
+    raise exception 'Ya te pagaron cuotas de tu fecha: no puedes salir.';
+  end if;
+  select cb.cubre_miembro_id into v_cubre from public.cubiertas cb where cb.deudor_miembro_id = m.id and cb.estado = 'abierta' limit 1;
+  if v_cubre is not null then
+    raise exception 'Le debes una cuota a %: págasela antes de salir.', (select mm.nombre from public.miembros mm where mm.id = v_cubre);
   end if;
   if exists (select 1 from public.divisiones d where d.miembro_id = m.id
              and d.estado in ('esperando', 'aceptada_por_persona', 'pendiente_cuadre', 'por_devolver')) then
@@ -283,6 +327,7 @@ declare
   v_nuevo uuid;
 begin
   perform public.quien();
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   if not found then raise exception 'Esa salida no existe'; end if;
   if not public.es_organizadora(x.san_id) then raise exception 'Solo quien organiza decide quién toma el número'; end if;
@@ -332,6 +377,7 @@ declare
   t public.miembros;
 begin
   perform public.quien();
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   if not found then raise exception 'Esa salida no existe'; end if;
   if x.estado <> 'esperando_persona' then raise exception 'Esa salida ya no espera tu respuesta'; end if;
@@ -353,7 +399,8 @@ begin
   if exists (select 1 from public.miembros o where o.san_id = x.san_id and o.persona_id = auth.uid() and o.id <> t.id) then
     raise exception 'Ya cobra en otra fecha de este san: busca a otra persona.';
   end if;
-  update public.miembros set estado = 'activo', persona_id = auth.uid(), unido = now() where id = t.id;
+  -- sigue invitada hasta que la salida se aplique: así cancelar no deja a nadie activo sin cobro
+  update public.miembros set persona_id = auth.uid() where id = t.id;
   update public.salidas set estado = 'por_devolver', actualizada = clock_timestamp() where id = x.id;
   perform public.aviso(s.organizadora_id, 'salida_aceptada',
     format('%s aceptó tomar el número en %s', t.nombre, s.nombre), jsonb_build_object('salida_id', x.id, 'san_id', x.san_id));
@@ -385,6 +432,7 @@ declare
   v_pago uuid;
 begin
   perform public.quien();
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   if not found then raise exception 'Esa salida no existe'; end if;
   if x.estado <> 'por_devolver' then raise exception 'Esa salida no está esperando una devolución'; end if;
@@ -417,6 +465,7 @@ language plpgsql security definer set search_path = '' as $$
 declare x public.salidas; l public.miembros; s public.sanes;
 begin
   perform public.quien();
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   if not found then raise exception 'Esa salida no existe'; end if;
   select * into l from public.miembros where id = x.miembro_id;
@@ -432,7 +481,7 @@ begin
   select * into s from public.sanes where id = x.san_id;
   update public.pagos set estado = 'rechazado', nota = 'Salida cancelada', revisado = now()
    where salida_id = p_salida and estado = 'enviado';
-  if x.estado = 'esperando_persona' or (x.toma_miembro_id is not null and x.toma_miembro_id <> public.org_miembro(x.san_id)) then
+  if x.toma_miembro_id is distinct from public.org_miembro(x.san_id) then
     perform public.descartar_invitado(x.toma_miembro_id);
   end if;
   update public.salidas set estado = 'cancelada', actualizada = clock_timestamp(), resuelta = clock_timestamp() where id = x.id;
@@ -448,8 +497,15 @@ create function public.evaluar_salida(p_salida uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare x public.salidas; v_monto integer; v_dev integer;
 begin
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   if not found or x.estado <> 'por_devolver' then return; end if;
+  -- otra vez, por si algo entró mientras tanto: no se aplica con dinero a nombre de quien sale ni con una cubierta sin devolver
+  if exists (select 1 from public.pagos g join public.cobros k on k.fecha_id = g.fecha_id and k.miembro_id = x.miembro_id and k.tomado_de is null
+              where g.para_miembro_id = x.miembro_id and g.estado in ('enviado', 'confirmado') and g.tipo::text <> 'devolucion') then
+    return;
+  end if;
+  if exists (select 1 from public.cubiertas cb where cb.deudor_miembro_id = x.miembro_id and cb.estado = 'abierta') then return; end if;
   if exists (select 1 from public.pagos g where g.de_miembro_id = x.miembro_id and g.tipo = 'cuota'
                and g.estado in ('pendiente', 'enviado') and g.cubierta_id is null) then
     return;
@@ -470,6 +526,7 @@ declare
   t public.miembros;
   k public.cobros;
 begin
+  perform public.bloquear_salida(p_salida);
   select * into x from public.salidas where id = p_salida for update;
   select * into s from public.sanes where id = x.san_id for update;
   select * into l from public.miembros where id = x.miembro_id;
@@ -486,6 +543,7 @@ begin
     end if;
     update public.miembros set numeros = numeros + l.numeros where id = t.id;
   else
+    update public.miembros set estado = 'activo', unido = now() where id = t.id;
     update public.cobros set miembro_id = t.id where id = k.id;
   end if;
   update public.miembros set estado = 'salio' where id = l.id;
@@ -522,6 +580,7 @@ begin
   select * into f from public.fechas where id = p_fecha;
   if not found then raise exception 'Esa fecha no existe'; end if;
   if not public.es_organizadora(f.san_id) then raise exception 'Solo quien organiza cubre cuotas'; end if;
+  perform public.bloquear_miembros((select array_agg(m2.id) from public.miembros m2 where m2.san_id = f.san_id and m2.estado = 'activo'));
   select * into s from public.sanes where id = f.san_id for update;
   if s.estado <> 'activo' then raise exception 'El san no está andando'; end if;
   if f.fecha > current_date then raise exception 'Esa fecha todavía no llega'; end if;
@@ -545,6 +604,9 @@ begin
     v_parte := e.debe * c.numeros / v_k;
     if v_parte <> trunc(v_parte) then raise exception 'La cuenta no da pesos enteros.'; end if;
     if c.para = p_miembro then continue; end if;
+    if exists (select 1 from public.salidas sx where sx.miembro_id = c.para and sx.estado in ('buscando', 'esperando_persona', 'por_devolver')) then
+      raise exception '% está saliendo del san: espera a que se resuelva.', (select mm.nombre from public.miembros mm where mm.id = c.para);
+    end if;
     insert into public.cubiertas (san_id, fecha_id, deudor_miembro_id, cubre_miembro_id, cobra_miembro_id, monto)
     values (f.san_id, p_fecha, p_miembro, v_org, c.para, v_parte::integer) returning id into v_cub;
     v_primera := coalesce(v_primera, v_cub);
@@ -654,6 +716,8 @@ language plpgsql security definer set search_path = '' as $$
 declare d public.divisiones; v_falta integer; v_pago uuid;
 begin
   perform public.quien();
+  select * into d from public.divisiones where id = p_division;
+  if found then perform public.bloquear_miembros(array_remove(array[d.miembro_id, d.nuevo_miembro_id], null)); end if;
   select * into d from public.divisiones where id = p_division for update;
   if not found then raise exception 'Esa división no existe'; end if;
   if d.estado <> 'por_devolver' then raise exception 'Esa división no está esperando un pago'; end if;
@@ -682,8 +746,11 @@ create function public.evaluar_division(p_division uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare d public.divisiones; v_monto integer; v_dev integer;
 begin
-  select * into d from public.divisiones where id = p_division for update;
+  select * into d from public.divisiones where id = p_division;
   if not found or d.estado <> 'por_devolver' then return; end if;
+  perform public.bloquear_miembros(array_remove(array[d.miembro_id, d.nuevo_miembro_id], null));
+  select * into d from public.divisiones where id = p_division for update;
+  if d.estado <> 'por_devolver' then return; end if;
   if exists (select 1 from public.pagos g where g.de_miembro_id = d.miembro_id and g.tipo = 'cuota'
                and g.estado in ('pendiente', 'enviado') and g.cubierta_id is null) then
     return;
@@ -740,40 +807,26 @@ $$;
 -- =====================================================================
 -- Cuadre
 -- =====================================================================
+-- Usa EXACTAMENTE la cuenta de `estado_cuotas` (la misma que cobra `enviar_pago`): lo que cada quien debía pagar es su `debe`,
+-- y lo que debía cobrar quien cobra es su `bruto` menos su propia cuota. Ningún reparto propio, ningún redondeo.
 create function public.cuadre_calculo(p_san uuid)
 returns table(miembro_id uuid, nombre text, pagado integer, cobrado integer, debia_pagar integer, debia_cobrar integer, saldo integer)
 language plpgsql stable security definer set search_path = '' as $$
 declare v_org uuid := public.org_miembro(p_san);
 begin
   return query
-  with fe as (
-    select f.id, f.fecha from public.fechas f
-     where f.san_id = p_san and f.fecha <= current_date and exists (select 1 from public.cobros c where c.fecha_id = f.id)
+  with ec as (
+    select e.fecha_id, e.miembro_id as mid, e.debe, e.bruto, e.cuota_propia, e.ganancia,
+           (select min(c.via::text) from public.cobros c where c.fecha_id = e.fecha_id and c.miembro_id = e.miembro_id) as via
+      from public.estado_cuotas e
+     where e.san_id = p_san and e.fecha <= current_date
+       and exists (select 1 from public.cobros c where c.fecha_id = e.fecha_id)
   ),
-  ec as (
-    select e.fecha_id, e.miembro_id as mid, e.debe, e.ganancia from public.estado_cuotas e join fe on fe.id = e.fecha_id
-     where e.san_id = p_san
-  ),
-  total as (select ec.fecha_id, sum(ec.debe) as s from ec group by ec.fecha_id),
-  cob as (
-    select c.fecha_id, c.miembro_id as mid, c.via, c.numeros, c.id,
-           row_number() over (partition by c.fecha_id order by c.id) as rn,
-           sum(c.numeros) over (partition by c.fecha_id) as k,
-           t.s
-      from public.cobros c join total t on t.fecha_id = c.fecha_id
-  ),
-  part as (
-    select cob.*, floor(cob.s * cob.numeros / cob.k) as base from cob
-  ),
-  cuota as (
-    select part.*, part.base + case when part.rn = 1 then part.s - sum(part.base) over (partition by part.fecha_id) else 0 end as share
-      from part
-  ),
+  cob as (select ec.fecha_id, ec.mid, ec.via, greatest(ec.bruto - ec.cuota_propia, 0)::numeric as neto from ec where ec.bruto > 0),
   ob as (
     select ec.mid, ec.debe::numeric as pagar, 0::numeric as cobrar from ec
-    union all select q.mid, 0, q.share from cuota q where q.via = 'directo'
-    union all select v_org, q.share, q.share from cuota q where q.via <> 'directo'
-    union all select q.mid, 0, q.share from cuota q where q.via <> 'directo'
+    union all select cob.mid, 0, cob.neto from cob
+    union all select v_org, cob.neto, cob.neto from cob where cob.via <> 'directo' and cob.mid <> v_org
     union all select ec.mid, ec.ganancia::numeric, 0 from ec where ec.ganancia > 0
     union all select v_org, 0, ec.ganancia::numeric from ec where ec.ganancia > 0
   ),
@@ -826,6 +879,8 @@ begin
 end;
 $$;
 
+create policy cubiertas_ver on public.cubiertas for select to authenticated using (public.ve_cubierta(id));
+
 create or replace function public.enviar_pago(p_fecha uuid, p_para_miembro uuid, p_monto integer, p_captura_path text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -861,6 +916,13 @@ begin
     select mm.nombre into v_nom from public.miembros mm where mm.id = cu.cubre_miembro_id;
     raise exception '% cubrió esa cuota: págale a %.', v_nom, v_nom;
   end if;
+  perform public.bloquear_miembros(array[v_yo, p_para_miembro]);
+  if exists (select 1 from public.salidas sx join public.fechas ff on ff.id = p_fecha
+              where sx.miembro_id = p_para_miembro and sx.estado in ('buscando', 'esperando_persona', 'por_devolver')
+                and p_fecha = public.fecha_de_cobro(p_para_miembro)) then
+    select mm.nombre into v_nom from public.miembros mm where mm.id = p_para_miembro;
+    raise exception '% está saliendo del san: espera a que se resuelva.', v_nom;
+  end if;
   select * into s from public.sanes where id = v_san;
   if s.estado <> 'activo' then raise exception 'El san todavía no está activo'; end if;
   select * into m from public.miembros where id = v_yo;
@@ -884,7 +946,7 @@ begin
   end if;
   select p.id, p.estado into v_pago, v_estado from public.pagos p
    where p.fecha_id = p_fecha and p.de_miembro_id = v_yo and p.para_miembro_id = p_para_miembro
-     and p.tipo = 'cuota';
+     and p.tipo = 'cuota' and p.cubierta_id is null;
   if v_pago is not null then
     if v_estado = 'confirmado' then raise exception 'Ese pago ya está confirmado'; end if;
     update public.pagos
@@ -923,6 +985,7 @@ begin
   end if;
   select * into g from public.pagos where id = p_pago;
   if not found then raise exception 'Ese pago no existe'; end if;
+  perform public.bloquear_miembros(array[g.de_miembro_id, g.para_miembro_id]);
   select f.san_id into v_san from public.fechas f where f.id = g.fecha_id;
   -- Revisa quien recibe: el que cobra (directo) o la organizadora (cuando cobra por ella).
   select m.persona_id into v_para_persona from public.miembros m where m.id = g.para_miembro_id;
@@ -1096,7 +1159,9 @@ AS $function$
       from public.miembros m
       left join public.cobros c on c.miembro_id = m.id and c.tomado_de is null
       left join public.fechas f on f.id = c.fecha_id
-     where m.san_id = p_san and m.estado in ('invitado', 'activo')), '[]'::jsonb));
+     where m.san_id = p_san and m.estado in ('invitado', 'activo')
+       and not exists (select 1 from public.salidas sx where sx.toma_miembro_id = m.id and sx.estado in ('esperando_persona', 'por_devolver'))
+       and not exists (select 1 from public.divisiones dx where dx.nuevo_miembro_id = m.id and dx.estado = 'por_devolver')), '[]'::jsonb));
 $function$;
 
 create or replace function public.anotar_cambios(p_san uuid)
@@ -1130,7 +1195,7 @@ $function$;
 
 
 revoke execute on function
-  public.ve_salida(uuid), public.org_miembro(uuid), public.cuotas_confirmadas(uuid), public.fecha_de_cobro(uuid),
+  public.ve_salida(uuid), public.ve_cubierta(uuid), public.cubierto_de(uuid, uuid), public.bloquear_miembros(uuid[]), public.bloquear_salida(uuid), public.org_miembro(uuid), public.cuotas_confirmadas(uuid), public.fecha_de_cobro(uuid),
   public.heredar_cuotas(uuid, uuid, numeric, numeric), public.evaluar_salida(uuid), public.aplicar_salida(uuid),
   public.partes_division(uuid), public.iniciar_division_activa(uuid), public.evaluar_division(uuid), public.cerrar_division(uuid),
   public.evaluar_pagos_san(uuid), public.descartar_invitado(uuid), public.cuadre_calculo(uuid), public.cobro_tomado_solo_organiza(),
@@ -1142,7 +1207,7 @@ revoke execute on function
   public.foto_lista(uuid), public.responder_division(uuid, boolean), public.anotar_cambios(uuid), public.aplicar_division(uuid)
   from public, anon, authenticated;
 grant execute on function
-  public.ve_salida(uuid),
+  public.ve_salida(uuid), public.ve_cubierta(uuid), public.cubierto_de(uuid, uuid),
   public.pedir_salida(uuid, uuid), public.tomar_numero(uuid, text, text), public.responder_salida(uuid, boolean),
   public.cuenta_de_salida(uuid), public.pagar_devolucion(uuid, integer, text), public.cancelar_salida(uuid),
   public.cubrir_cuota(uuid, uuid), public.devolver_cubierta(uuid, text), public.cuenta_de_division(uuid),

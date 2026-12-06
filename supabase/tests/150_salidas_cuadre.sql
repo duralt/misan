@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(130);
+select plan(163);
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
   if p is null then
@@ -186,7 +186,7 @@ select results_eq($$ select de_miembro_id = current_setting('t.org3')::uuid, par
 select results_eq($$ select confirmado, cubierto, debe_a_quien_cubrio from public.estado_cuotas
                       where fecha_id = current_setting('t.f2')::uuid and miembro_id = current_setting('t.ana3')::uuid $$, $$ values (0, 0, 2000) $$,
   'Mientras no confirman el pago de quien cubre, no cuenta como recibido');
-select throws_ok($$ select public.cubrir_cuota(current_setting('t.f2')::uuid, current_setting('t.ana3')::uuid) $$, 'P0001', null, 'No se cubre dos veces');
+select throws_ok($$ select public.cubrir_cuota(current_setting('t.f2')::uuid, current_setting('t.ana3')::uuid) $$, 'P0001', 'Esa cuota ya está cubierta', 'No se cubre dos veces');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f2')::uuid, current_setting('t.jun3')::uuid, 2000) $$, 'P0001',
   'Marisol Cruz cubrió esa cuota: págale a Marisol Cruz.', 'Ana ya no le paga directo a Junior');
@@ -361,7 +361,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select is((select count(*)::int from public.salidas), 0, 'Quien no es del san no lee salidas');
 select is((select count(*)::int from public.cubiertas), 0, 'Ni cubiertas');
 select throws_ok($$ select * from public.cuenta_de_salida(current_setting('t.sal')::uuid) $$, 'P0001', 'Esa salida no existe', 'Ni la cuenta de una salida ajena');
-select throws_ok($$ select public.tomar_numero(current_setting('t.sal')::uuid) $$, 'P0001', null, 'Ni toma el número');
+select throws_ok($$ select public.tomar_numero(current_setting('t.sal')::uuid) $$, 'P0001', 'Solo quien organiza decide quién toma el número', 'Ni toma el número');
 select throws_ok($$ select public.cubrir_cuota(current_setting('t.f2')::uuid, current_setting('t.ana3')::uuid) $$, 'P0001', 'Solo quien organiza cubre cuotas', 'Ni cubre cuotas');
 select throws_ok($$ insert into public.salidas (san_id, miembro_id) values (current_setting('t.s')::uuid, current_setting('t.dar')::uuid) $$, '42501', null, 'Las salidas no se escriben directo');
 select throws_ok($$ insert into public.cubiertas (san_id, fecha_id, deudor_miembro_id, cubre_miembro_id, cobra_miembro_id, monto)
@@ -380,6 +380,160 @@ select throws_ok($$ select * from public.salidas $$, '42501', null, 'Sin sesión
 select throws_ok($$ select public.aplicar_salida(current_setting('t.sal')::uuid) $$, '42501', null, 'Las piezas internas no se llaman desde fuera');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.aplicar_salida(current_setting('t.sal')::uuid) $$, '42501', null, 'Ni con sesión');
+
+-- =====================================================================
+-- 9 · Cancelar una salida ya aceptada no deja a nadie a medias
+-- =====================================================================
+select set_config('t.cur', pg_temp.mk('Fantasma', 3)::text, true);
+select set_config('t.s9', current_setting('t.cur'), true);
+select set_config('t.dar9', pg_temp.mm(current_setting('t.s9')::uuid, 'Darío')::text, true);
+select pg_temp.pagar(current_setting('t.s9')::uuid, 'Darío', 1);
+select pg_temp.pagar(current_setting('t.s9')::uuid, 'Darío', 2);
+select pg_temp.pagar(current_setting('t.s9')::uuid, 'Darío', 3);
+select set_config('t.n9', (select sum(numeros)::text from public.miembros where san_id = current_setting('t.s9')::uuid and estado in ('invitado', 'activo')), true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.sal9', public.pedir_salida(current_setting('t.s9')::uuid)::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.tomar_numero(current_setting('t.sal9')::uuid, 'Eddy', '809-555-0005');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select public.responder_salida(current_setting('t.sal9')::uuid, true);
+reset role;
+select is((select estado from public.miembros where san_id = current_setting('t.s9')::uuid and nombre = 'Eddy'), 'invitado', 'Quien toma sigue invitada hasta que se aplica');
+select is((select persona_id from public.miembros where san_id = current_setting('t.s9')::uuid and nombre = 'Eddy'), 'a0000000-0000-4000-8000-000000000005'::uuid, 'Pero ya está enlazada a su cuenta');
+select is((select count(*)::int from public.estado_cuotas where san_id = current_setting('t.s9')::uuid and nombre = 'Eddy'), 0, 'Y todavía no debe cuotas');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select lives_ok($$ select public.cancelar_salida(current_setting('t.sal9')::uuid) $$, 'Quien salía cancela con la persona ya aceptada');
+reset role;
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.s9')::uuid and nombre = 'Eddy'), 0, 'No queda la persona nueva');
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.s9')::uuid and estado = 'activo'), 6, 'Siguen los 6 activos de antes');
+select is((select sum(numeros)::text from public.miembros where san_id = current_setting('t.s9')::uuid and estado in ('invitado', 'activo')), current_setting('t.n9'), 'Los mismos números');
+select is((select count(*)::int from public.cobros c join public.fechas f on f.id = c.fecha_id where f.san_id = current_setting('t.s9')::uuid), 6, 'Y los mismos 6 cobros');
+-- aceptar, pagar parte y cancelar
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.sal9', public.pedir_salida(current_setting('t.s9')::uuid)::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.tomar_numero(current_setting('t.sal9')::uuid, 'Eddy', '809-555-0005');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select public.responder_salida(current_setting('t.sal9')::uuid, true);
+select lives_ok($$ select public.pagar_devolucion(current_setting('t.sal9')::uuid, 2000) $$, 'Quien toma puede pagar siendo todavía invitada');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.cancelar_salida(current_setting('t.sal9')::uuid) $$, 'Quien organiza cancela');
+reset role;
+select is((select estado::text from public.pagos where salida_id = current_setting('t.sal9')::uuid), 'rechazado', 'La devolución enviada queda rechazada');
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.s9')::uuid and estado = 'activo' and nombre = 'Eddy'), 0, 'No queda nadie activo sin cobro');
+select is((select count(*)::int from public.miembros where san_id = current_setting('t.s9')::uuid and estado = 'activo'), 6, 'Siguen los 6 activos');
+
+-- =====================================================================
+-- 10 · Dinero que le llega a quien sale como cobrador
+-- =====================================================================
+select set_config('t.cur', pg_temp.mk('Adelanto', 3)::text, true);
+select set_config('t.s10', current_setting('t.cur'), true);
+select pg_temp.pagar(current_setting('t.s10')::uuid, 'Darío', 1);
+select pg_temp.pagar(current_setting('t.s10')::uuid, 'Darío', 2);
+select pg_temp.pagar(current_setting('t.s10')::uuid, 'Darío', 3);
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select lives_ok($$ select public.enviar_pago((select id from public.fechas where san_id = current_setting('t.s10')::uuid and n = 5),
+  pg_temp.mm(current_setting('t.s10')::uuid, 'Darío'), 2000) $$, 'Junior le adelanta su cuota a Darío para su fecha');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select throws_ok($$ select public.pedir_salida(current_setting('t.s10')::uuid) $$, 'P0001', 'Ya te pagaron cuotas de tu fecha: no puedes salir.', 'Con un pago adelantado a su fecha no sale');
+
+select set_config('t.cur', pg_temp.mk('Adelanto2', 3)::text, true);
+select set_config('t.s11', current_setting('t.cur'), true);
+select pg_temp.pagar(current_setting('t.s11')::uuid, 'Darío', 1);
+select pg_temp.pagar(current_setting('t.s11')::uuid, 'Darío', 2);
+select pg_temp.pagar(current_setting('t.s11')::uuid, 'Darío', 3);
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.sal11', public.pedir_salida(current_setting('t.s11')::uuid)::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select throws_ok($$ select public.enviar_pago((select id from public.fechas where san_id = current_setting('t.s11')::uuid and n = 5),
+  pg_temp.mm(current_setting('t.s11')::uuid, 'Darío'), 2000) $$, 'P0001', 'Darío está saliendo del san: espera a que se resuelva.', 'Con una salida abierta nadie le paga por su fecha');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.tomar_numero(current_setting('t.sal11')::uuid, 'Eddy', '809-555-0005');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select public.responder_salida(current_setting('t.sal11')::uuid, true);
+select public.pagar_devolucion(current_setting('t.sal11')::uuid, 6000);
+reset role;
+insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
+  select f.id, pg_temp.mm(current_setting('t.s11')::uuid, 'Junior'), pg_temp.mm(current_setting('t.s11')::uuid, 'Darío'), 'cuota', 2000, 'confirmado'
+    from public.fechas f where f.san_id = current_setting('t.s11')::uuid and f.n = 5;
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select public.revisar_pago((select id from public.pagos where salida_id = current_setting('t.sal11')::uuid and estado = 'enviado'), 'confirmado');
+select is((select estado from public.salidas where id = current_setting('t.sal11')::uuid), 'por_devolver', 'Si apareció dinero a nombre de quien sale, no se aplica');
+
+-- =====================================================================
+-- 11 · Salir debiendo una cuota cubierta, y el cuadre
+-- =====================================================================
+select set_config('t.cur', pg_temp.mk('Debe', 3)::text, true);
+select set_config('t.s12', current_setting('t.cur'), true);
+select set_config('t.dar12', pg_temp.mm(current_setting('t.s12')::uuid, 'Darío')::text, true);
+select pg_temp.pagar(current_setting('t.s12')::uuid, 'Darío', 1);
+select pg_temp.pagar(current_setting('t.s12')::uuid, 'Darío', 3);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select public.cubrir_cuota((select id from public.fechas where san_id = current_setting('t.s12')::uuid and n = 2), current_setting('t.dar12')::uuid);
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select public.revisar_pago((select id from public.pagos where cubierta_id is not null and estado = 'enviado'), 'confirmado');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select throws_ok($$ select public.pedir_salida(current_setting('t.s12')::uuid) $$, 'P0001', 'Le debes una cuota a Marisol Cruz: págasela antes de salir.', 'Con una cuota cubierta sin devolver no se sale');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select results_eq($$ select pagado, saldo from public.cuadre_san(current_setting('t.s12')::uuid) where miembro_id = current_setting('t.dar12')::uuid $$,
+  $$ values (4000, 2000) $$, 'La cuota cubierta sin devolver es saldo de quien la debe');
+select is((select pagado from public.cuadre_san(current_setting('t.s12')::uuid) where nombre = 'Marisol Cruz'), 2000, 'Y quien cubrió aparece con lo que puso');
+select is((select sum(saldo)::int from public.cuadre_san(current_setting('t.s12')::uuid)), 0, 'Sumando cero');
+reset role;
+select is((select saldo from public.cuadre_calculo(current_setting('t.s')::uuid) where miembro_id = current_setting('t.dar')::uuid), 0, 'Quien salió aparece en el cuadre con saldo 0');
+
+-- =====================================================================
+-- 12 · Cuadre = la cuenta que cobra, con medios; quién ve las cubiertas; pagos propios y de cubierta
+-- =====================================================================
+select is((select count(*)::int from public.cuadre_calculo(current_setting('t.s4')::uuid) c
+            where c.debia_pagar <> (select coalesce(sum(e.debe), 0) from public.estado_cuotas e
+                                     where e.miembro_id = c.miembro_id and e.fecha <= current_date)), 0,
+  'Con medios: lo que el cuadre dice que se debía pagar es lo que cobra estado_cuotas, fila por fila');
+select is((select count(*)::int from public.cuadre_calculo(current_setting('t.s4')::uuid) c
+            where c.debia_cobrar <> (select coalesce(sum(greatest(e.bruto - e.cuota_propia, 0)), 0) from public.estado_cuotas e
+                                      where e.miembro_id = c.miembro_id and e.fecha <= current_date)), 0,
+  'Y lo que debía cobrar es su bruto menos su cuota');
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select is((select count(*)::int from public.cubiertas where san_id = current_setting('t.s3')::uuid), 0, 'Un miembro ajeno a la cubierta no la ve');
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select is((select count(*)::int from public.cubiertas where san_id = current_setting('t.s3')::uuid), 1, 'Quien cobra ve la suya');
+select pg_temp.como('a0000000-0000-4000-8000-000000000004');
+select is((select count(*)::int from public.cubiertas where san_id = current_setting('t.s3')::uuid), 2, 'Quien debía ve las suyas');
+select is((select confirmado from public.estado_cuotas where fecha_id = current_setting('t.f2')::uuid and miembro_id = current_setting('t.ana3')::uuid), 2000, 'Y lo cubierto cuenta para todos en estado_cuotas');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.enviar_pago(current_setting('t.f2')::uuid, current_setting('t.jun3')::uuid, 2000) $$, 'Quien organiza paga además su propia cuota en esa fecha');
+select results_eq($$ select count(*)::int, count(*) filter (where cubierta_id is not null)::int, min(monto), max(monto) from public.pagos
+                      where fecha_id = current_setting('t.f2')::uuid and de_miembro_id = current_setting('t.org3')::uuid and tipo = 'cuota' $$,
+  $$ values (2, 1, 2000, 2000) $$, 'Quedan dos pagos distintos con los montos intactos');
+
+-- =====================================================================
+-- 13 · Cubrir lo ya enviado; dividir con cuenta rara
+-- =====================================================================
+select set_config('t.cur', pg_temp.mk('Cubre2', 3)::text, true);
+select set_config('t.s13', current_setting('t.cur'), true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000004');
+select public.enviar_pago((select id from public.fechas where san_id = current_setting('t.s13')::uuid and n = 2), pg_temp.mm(current_setting('t.s13')::uuid, 'Junior'), 2000);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.cubrir_cuota((select id from public.fechas where san_id = current_setting('t.s13')::uuid and n = 2), pg_temp.mm(current_setting('t.s13')::uuid, 'Ana Lucía')) $$,
+  'P0001', 'Esa cuota ya tiene un pago enviado o confirmado', 'No se cubre una cuota ya enviada');
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select public.revisar_pago((select id from public.pagos where tipo = 'cuota' and estado = 'enviado' and de_miembro_id = pg_temp.mm(current_setting('t.s13')::uuid, 'Ana Lucía')), 'confirmado');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.cubrir_cuota((select id from public.fechas where san_id = current_setting('t.s13')::uuid and n = 2), pg_temp.mm(current_setting('t.s13')::uuid, 'Ana Lucía')) $$,
+  'P0001', 'Esa cuota ya tiene un pago enviado o confirmado', 'Ni una ya confirmada');
+
+select set_config('t.cur', pg_temp.mk('Entero', 2)::text, true);
+select set_config('t.s14', current_setting('t.cur'), true);
+reset role;
+insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
+  select f.id, pg_temp.mm(current_setting('t.s14')::uuid, 'Darío'), c.miembro_id, 'cuota', 2001, 'confirmado'
+    from public.fechas f join public.cobros c on c.fecha_id = f.id where f.san_id = current_setting('t.s14')::uuid and f.n = 1;
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select set_config('t.d14', public.pedir_division(current_setting('t.s14')::uuid, 'Eddy', '809-555-0005', 0.5)::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select public.responder_division_persona(current_setting('t.d14')::uuid, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.responder_division(current_setting('t.d14')::uuid, true) $$, 'P0001', 'La cuenta no da pesos enteros.', 'Si la parte no da pesos enteros no se divide');
 
 select * from finish();
 rollback;
