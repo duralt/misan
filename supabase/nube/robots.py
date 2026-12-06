@@ -581,6 +581,14 @@ def robot_abuso(A, B, C, D, E):
     sal = (CTX.get("salidas") or [CERO])[-1]
     f_sin = S["f1"] if S else CERO
     san_sin = S["san"] if S else CERO
+    try:
+        fs = L(sv(f"salidas?id=eq.{sal}&select=estado,toma_miembro_id"))
+        tm = L(sv(f"miembros?id=eq.{fs[0]['toma_miembro_id']}&select=persona_id,estado")) if fs and fs[0]["toma_miembro_id"] else []
+        ct = L(sv(f"miembros_contacto?miembro_id=eq.{fs[0]['toma_miembro_id']}&select=telefono")) if tm else []
+        print(f"      (diagnóstico de la salida: estado {fs[0]['estado'] if fs else None}, quien toma tiene cuenta {bool(tm and tm[0]['persona_id'])}, "
+              f"es E {bool(tm and tm[0]['persona_id'] == E.id)}, su teléfono es el de E {bool(ct and ct[0]['telefono'] == E.telefono)})", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"      (sin diagnóstico: {type(e).__name__})", flush=True)
     antes = foto([(san, X["fechas"])] + ([(san_sin, S["fechas"])] if S else []))
 
     # --- la persona de afuera (E) contra el san de A: todo falla
@@ -737,7 +745,7 @@ def robot_abuso(A, B, C, D, E):
             casos.append((f"E {mt} {rt.split('/')[4]}", (400 <= st < 500, f"{st}")))
         lote("E no lee ni firma la captura del pago de B", casos)
         st, r = pn.http("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}, llave=pn.ANON, jwt=B.jwt)
-        pn.chk("abuso. (control) B sí puede firmar su propia captura", st < 300, f"{st}")
+        pn.chk("abuso. (control) B sí puede firmar su propia captura", st < 300, f"{st} {pn.limpio(mj(r))}")
         st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
         pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
     else:
@@ -1156,9 +1164,9 @@ def robot_carga(A, B, C):
 # ================================================================ entrada
 def limpiar_capturas():
     for ruta in capturas_subidas:
-        st, _ = pn.http("DELETE", "/storage/v1/object/capturas/" + ruta, llave=pn.SERVICIO)
+        st, r = pn.http("DELETE", "/storage/v1/object/capturas", {"prefixes": [ruta]}, llave=pn.SERVICIO)
         if st >= 300 and st != 404:
-            print(f"MAL   limpieza: no se pudo borrar una captura de prueba ({st})", flush=True)
+            print(f"MAL   limpieza: no se pudo borrar una captura de prueba ({st} {pn.limpio(mj(r))})", flush=True)
             pn.limpieza_sucia = True
 
 
