@@ -69,16 +69,16 @@ void main() {
               filaFecha('f-${(x! as Map)['n']}', 's-9', (x as Map)['n']! as int, x['fecha']! as String),
           ];
           int k = 10;
-          f.tablas['miembros'] = <Map<String, Object?>>[
-            f.tablas['miembros']!.first,
-            for (final Object? g in d['p_gente']! as List<Object?>)
-              if ((g! as Map)['yo'] != true)
-                <String, Object?>{
-                  ...filaMiembro('m-${k++}', 's-9', null, '${g['nombre']}', 1,
-                      estado: g['sin_app'] == true ? 'activo' : 'invitado'),
-                  'sin_app': g['sin_app'] == true,
-                },
-          ];
+          f.tablas['miembros'] = <Map<String, Object?>>[f.tablas['miembros']!.first];
+          for (final Object? x in d['p_gente']! as List<Object?>) {
+            final Map<Object?, Object?> g = x! as Map<Object?, Object?>;
+            if (g['yo'] == true) continue;
+            final bool sinApp = g['sin_app'] == true;
+            f.tablas['miembros']!.add(<String, Object?>{
+              ...filaMiembro('m-${k++}', 's-9', null, '${g['nombre']}', 1, estado: sinApp ? 'activo' : 'invitado'),
+              'sin_app': sinApp,
+            });
+          }
           break;
         case 'sortear_reparto':
           final List<Map<String, Object?>> gente = f.tablas['miembros']!;
