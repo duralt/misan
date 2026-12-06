@@ -68,8 +68,13 @@ DateTime get hoy {
 bool Function(String sanId, Miembro m)? sinAppDelServidor;
 
 /// Si [m] no usa la app en [san] («La llevo yo»): en el modo real lo dice el servidor.
-bool esSinApp(San san, Miembro m) =>
-    modoReal ? (sinAppDelServidor?.call(san.id, m) ?? false) : estado.esSinApp(san.id, m);
+/// Mientras [estado] se crea (los sanes de muestra se arman ahí) solo vale la muestra: mirar
+/// [estado] en ese momento se llamaría a sí mismo.
+bool esSinApp(San san, Miembro m) {
+  if (modoReal) return sinAppDelServidor?.call(san.id, m) ?? false;
+  if (!_estadoCreado) return EstadoApp._sinAppDeMuestra.contains('${san.id}|${m.clave}');
+  return estado.esSinApp(san.id, m);
+}
 
 /// La persona de la sesión en el modo real (la pone `lib/real/sanes_reales.dart`).
 Miembro? yoDelServidor;
