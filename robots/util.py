@@ -1,0 +1,292 @@
+"""Piezas comunes de los robots: cuentas de prueba, navegador, y cómo tocar y leer una app Flutter web.
+
+Reglas (ver ../supabase/nube/README.md): solo cuentas prueba-<corrida>-<letra>@misan.test creadas aquí,
+nada de llaves, JWT ni teléfonos en la salida, y limpieza siempre en un `finally`.
+"""
+import json
+import os
+import re
+import secrets
+import string
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "nube"))
+import pruebas_nube as pn  # noqa: E402  (se importa, no se modifica)
+
+http, msg, limpio, lista = pn.http, pn.msg, pn.limpio, pn.lista
+ok, fallo, salto, chk, Corte = pn.ok, pn.fallo, pn.salto, pn.chk, pn.Corte
+URL, ANON, SERVICIO, CORRIDA, DOMINIO = pn.URL, pn.ANON, pn.SERVICIO, pn.CORRIDA, pn.DOMINIO
+APP_URL = os.environ.get("APP_URL", "https://duralt.github.io/misan/beta/")
+if not APP_URL.endswith("/"):
+    APP_URL += "/"
+REF = URL.split("//")[-1].split(".")[0] if URL else ""
+SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida")
+os.makedirs(SALIDA, exist_ok=True)
+
+
+# ---------------------------------------------------------------- cuentas
+class Robot(pn.Persona):
+    """Una cuenta de prueba con su navegador aparte."""
+
+    def __init__(self, letra, nombre):
+        super().__init__(letra, nombre)
+        self.sesion = None      # la respuesta de token?grant_type=password (nunca se imprime)
+        self.contexto = None
+        self.pagina = None
+        self.errores = []
+        self.n = 0
+
+
+def crear_cuenta(p):
+    st, r = http("POST", "/auth/v1/admin/users", {
+        "email": p.correo, "password": p.clave, "email_confirm": True,
+        "phone": p.telefono.lstrip("+"), "phone_confirm": True,
+        "user_metadata": {"nombre": p.nombre, "apellido": "Robot"},
+    }, llave=SERVICIO)
+    if st >= 300 or not isinstance(r, dict) or "id" not in r:
+        raise RuntimeError(f"no se pudo crear la cuenta {p.letra}: {st} {msg(r)}")
+    p.id = r["id"]
+    st, r = http("POST", "/auth/v1/token?grant_type=password", {"email": p.correo, "password": p.clave}, llave=ANON)
+    if st >= 300 or not isinstance(r, dict) or "access_token" not in r:
+        raise RuntimeError(f"no entró la cuenta {p.letra}: {st} {msg(r)}")
+    p.sesion = r
+    p.jwt = r["access_token"]
+    st, r = http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
+    if st >= 300:
+        salto(f"validar_telefono de {p.letra}", f"{st} {limpio(msg(r))}")
+
+
+def limpiar(creadas):
+    """Borra los sanes y las cuentas de ESTA corrida (nunca otras) y comprueba que ya no existen."""
+    sucio = False
+    for p in creadas:
+        try:
+            pn.borrar_sanes_de(p.id, p.correo, CORRIDA)
+        except Exception as e:
+            sucio = True
+            print(f"MAL   limpieza de sanes: {limpio(e)}", flush=True)
+    for p in creadas:
+        try:
+            st, r = pn.borrar_cuenta(p.id, p.correo, CORRIDA)
+            if st >= 300:
+                sucio = True
+                print(f"MAL   limpieza: no se pudo borrar la cuenta {p.letra}: {st} {limpio(msg(r))}", flush=True)
+        except Exception as e:
+            sucio = True
+            print(f"MAL   limpieza: {limpio(e)}", flush=True)
+    quedan = 0
+    for p in creadas:
+        st, _ = http("GET", f"/auth/v1/admin/users/{p.id}", llave=SERVICIO)
+        quedan += st < 300
+    if quedan:
+        sucio = True
+        print(f"MAL   quedan {quedan} cuenta(s) de esta corrida", flush=True)
+    else:
+        ok("limpieza: no queda ninguna cuenta de esta corrida")
+    print(f"limpieza: {'con restos' if sucio else 'completa'}", flush=True)
+    return sucio
+
+
+# ---------------------------------------------------------------- navegador
+def script_sesion(sesion):
+    """Inyecta la sesión antes de que arranque la app.
+
+    supabase_flutter 2.x la guarda con shared_preferences web: localStorage['flutter.sb-<ref>-auth-token']
+    con la sesión como cadena JSON, codificada otra vez como cadena JSON (doble json.dumps).
+    Se pone solo si no hay ya una (así una recarga no pisa la que la app renovó).
+    """
+    clave = f"sb-{REF}-auth-token"
+    valor = json.dumps(json.dumps(sesion))
+    return ("(()=>{try{const k=%s,v=%s;if(!localStorage.getItem(k))localStorage.setItem(k,v);}catch(e){}})();"
+            % (json.dumps("flutter." + clave), json.dumps(valor)))
+
+
+def abrir_contexto(navegador, robot, con_sesion=True):
+    if robot.contexto:
+        try:
+            robot.contexto.close()
+        except Exception:
+            pass
+    ctx = navegador.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, locale="es-DO",
+                                is_mobile=False)
+    ctx.set_default_timeout(15000)
+    if con_sesion and robot.sesion:
+        ctx.add_init_script(script_sesion(robot.sesion))
+    pagina = ctx.new_page()
+    robot.errores = []
+    pagina.on("console", lambda m: robot.errores.append(f"console: {m.text}") if m.type == "error" else None)
+    pagina.on("pageerror", lambda e: robot.errores.append(f"pageerror: {e}"))
+    robot.contexto, robot.pagina = ctx, pagina
+    return pagina
+
+
+def cerrar_contexto(robot):
+    try:
+        if robot.contexto:
+            robot.contexto.close()
+    except Exception:
+        pass
+    robot.contexto = robot.pagina = None
+
+
+def foto(robot, paso):
+    robot.n += 1
+    ruta = os.path.join(SALIDA, f"{robot.nombre.lower()}-{robot.n:02d}-{re.sub(r'[^a-z0-9]+', '-', paso.lower()).strip('-')[:40]}.png")
+    try:
+        robot.pagina.screenshot(path=ruta)
+    except Exception as e:
+        print(f"      (sin captura: {limpio(e)})", flush=True)
+
+
+def leidos(pagina):
+    """Los textos que la app deja leer (semántica de Flutter), uno por nodo, sin repetir seguidos."""
+    try:
+        v = pagina.evaluate("""() => {
+          const fuera = [];
+          for (const e of document.querySelectorAll('flt-semantics')) {
+            let t = e.getAttribute('aria-label') || '';
+            if (!t) for (const n of e.childNodes) if (n.nodeType === 3) t += n.textContent;
+            t = t.trim();
+            if (t) fuera.push(t);
+          }
+          return fuera;
+        }""")
+    except Exception:
+        return []
+    sal = []
+    for t in v:
+        if not sal or sal[-1] != t:
+            sal.append(t)
+    return sal
+
+
+def volcado(pagina, tope=700):
+    return limpio(" | ".join(leidos(pagina))[:tope * 2])[:tope]
+
+
+def hay(pagina, patron):
+    rx = re.compile(patron)
+    return any(rx.search(t) for t in leidos(pagina))
+
+
+def esperar(pagina, patron, espera=15):
+    """Espera a que salga un texto; devuelve la línea que coincidió."""
+    rx = re.compile(patron)
+    fin = time.time() + espera
+    while True:
+        for t in leidos(pagina):
+            if rx.search(t):
+                return t
+        if time.time() > fin:
+            raise AssertionError(f"no salió «{patron}». Se lee: {volcado(pagina)}")
+        pagina.wait_for_timeout(400)
+
+
+def esperar_sin(pagina, patron, espera=15):
+    rx = re.compile(patron)
+    fin = time.time() + espera
+    while any(rx.search(t) for t in leidos(pagina)):
+        if time.time() > fin:
+            raise AssertionError(f"sigue saliendo «{patron}»")
+        pagina.wait_for_timeout(400)
+
+
+def _candidatos(pagina, rx):
+    return [pagina.get_by_role("button", name=rx), pagina.get_by_role("link", name=rx),
+            pagina.get_by_role("menuitem", name=rx), pagina.get_by_role("tab", name=rx),
+            pagina.get_by_role("radio", name=rx), pagina.get_by_role("checkbox", name=rx),
+            pagina.get_by_text(rx)]
+
+
+def tocar(pagina, patron, espera=15, indice=0):
+    rx = re.compile(patron)
+    fin = time.time() + espera
+    while True:
+        for loc in _candidatos(pagina, rx):
+            try:
+                if loc.count() > indice:
+                    el = loc.nth(indice)
+                    try:
+                        el.click(timeout=2500)
+                    except Exception:
+                        el.click(timeout=2500, force=True)
+                    return
+            except Exception:
+                pass
+        if time.time() > fin:
+            raise AssertionError(f"no se pudo tocar «{patron}». Se lee: {volcado(pagina)}")
+        pagina.wait_for_timeout(400)
+
+
+def escribir(pagina, etiqueta, texto, espera=15):
+    rx = re.compile(etiqueta)
+    fin = time.time() + espera
+    while True:
+        for loc in (pagina.get_by_role("textbox", name=rx), pagina.get_by_label(rx)):
+            try:
+                if loc.count() > 0:
+                    loc.first.click(timeout=2500, force=True)
+                    pagina.wait_for_timeout(300)
+                    pagina.keyboard.press("Control+A")
+                    pagina.keyboard.type(texto, delay=15)
+                    return
+            except Exception:
+                pass
+        if time.time() > fin:
+            raise AssertionError(f"no hay campo «{etiqueta}». Se lee: {volcado(pagina)}")
+        pagina.wait_for_timeout(400)
+
+
+def listo(pagina, espera=45):
+    """Espera a que la app deje de cargar y a que su semántica esté encendida."""
+    fin = time.time() + espera
+    forzado = False
+    while True:
+        n = pagina.locator("flt-semantics").count()
+        if n > 3:
+            return
+        if n == 0 and not forzado and time.time() > fin - espera + 10:
+            try:
+                pagina.locator("flt-semantics-placeholder").first.click(force=True, timeout=2000)
+            except Exception:
+                pass
+            forzado = True
+        if time.time() > fin:
+            raise AssertionError("la app no mostró nada que se pueda leer")
+        pagina.wait_for_timeout(500)
+
+
+def abrir_app(robot, ruta=""):
+    pagina = robot.pagina
+    pagina.goto(APP_URL + ruta, wait_until="load", timeout=60000)
+    listo(pagina)
+    pagina.wait_for_timeout(1500)
+
+
+def errores_de(robot, donde):
+    """Los errores de consola o de página que salieron (cada uno cuenta como MAL, una sola vez)."""
+    vistos = set()
+    for e in robot.errores:
+        c = limpio(e)[:200]
+        if c not in vistos:
+            vistos.add(c)
+            fallo(f"{robot.nombre}: error del navegador {donde}", c)
+    robot.errores = []
+
+
+def paso(robot, que, fn, corta=True):
+    """Corre un paso: si falla deja captura y MAL (con lo que se lee), y corta el bloque si `corta`."""
+    try:
+        r = fn()
+        ok(f"{robot.nombre}: {que}")
+        foto(robot, que)
+        errores_de(robot, que)
+        return r
+    except Exception as e:
+        foto(robot, "mal-" + que)
+        fallo(f"{robot.nombre}: {que}", f"{type(e).__name__} {e}")
+        errores_de(robot, que)
+        if corta:
+            raise Corte(que)
+        return None
