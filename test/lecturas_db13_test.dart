@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart' show montoPegado;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal;
 import 'package:misan/servidor/servidor.dart';
@@ -210,7 +211,7 @@ void main() {
     prepararReal(f);
     await abrir(tester, '/san/s-1');
     expect(datosDe(f, 'lo_que_te_llega'), <String, Object?>{'p_fecha': 'f-2', 'p_miembro': 'm-2'});
-    expect(find.text('Recibido RD\$500 · por confirmar RD\$250'), findsOneWidget);
+    expect(find.text(montoPegado('Recibido RD\$500 de RD\$0 · por confirmar RD\$250')), findsOneWidget);
     await cerrar(tester);
   });
 

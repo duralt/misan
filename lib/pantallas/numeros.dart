@@ -280,6 +280,62 @@ class _FilaFecha extends StatelessWidget {
     );
   }
 
+  /// Mi turno: una línea de cuándo y cuánto, el desglose con números y, si hay algo, lo recibido.
+  /// Cada una es un `Text` aparte para que ningún monto quede solo en un renglón.
+  Widget _miTurno(BuildContext context, Cobro x, CuotaReal? real, DesgloseCobro? mio, Color texto) {
+    if (modoReal) {
+      return LineaLoQueTeLlega(
+        san: san,
+        indice: indice,
+        miembro: x.miembro,
+        construir: (({int neto, int ganancia, int? recibido, int? porConfirmar})? llega) => _bloqueMiTurno(
+          context,
+          texto,
+          neto: real?.neto ?? llega?.neto,
+          desglose: real == null
+              ? null
+              : textoDesgloseMiTurno(bruto: real.bruto, cuotaPropia: real.cuotaPropia, ganancia: real.ganancia),
+          recibido: llega?.recibido,
+          porConfirmar: llega?.porConfirmar,
+        ),
+      );
+    }
+    if (mio == null) return const SizedBox.shrink();
+    return _bloqueMiTurno(
+      context,
+      texto,
+      neto: mio.neto,
+      desglose: textoDesgloseMiTurno(bruto: mio.turno, cuotaPropia: mio.cuotaPropia, ganancia: mio.ganancia),
+      parte: mio.cobraParte
+          ? '(${cantidadSola(mio.cobraUnidades, mio.escala)} de tus ${cantidadSola(mio.totalUnidades, mio.escala)} números)'
+          : '',
+    );
+  }
+
+  Widget _bloqueMiTurno(
+    BuildContext context,
+    Color texto, {
+    int? neto,
+    String? desglose,
+    int? recibido,
+    int? porConfirmar,
+    String parte = '',
+  }) {
+    final TextTheme tt = Theme.of(context).textTheme;
+    final String? linea3 = neto == null
+        ? null
+        : textoRecibidoMiTurno(fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(textoMiTurno(fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, parte: parte),
+            style: tt.labelMedium!.copyWith(color: texto)),
+        if (desglose != null) Text(desglose, style: tt.labelSmall!.copyWith(color: texto.withAlpha(190))),
+        if (linea3 != null) Text(linea3, style: tt.labelSmall!.copyWith(color: texto.withAlpha(190))),
+      ],
+    );
+  }
+
   Widget _lineaCobro(BuildContext context, Cobro x) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
@@ -288,12 +344,6 @@ class _FilaFecha extends StatelessWidget {
     final DesgloseCobro? mio = esYo && !modoReal ? desgloseDeCobro(san, x.miembro, indice) : null;
     final CuotaReal? real = modoReal ? cuotaRealDe(san, indice, x.miembro) : null;
     final List<String> notas = <String>[
-      if (modoReal && esYo)
-        real == null
-            ? 'Tu turno · te llegan —'
-            : 'Tu turno · te llegan ${rd(real.neto)} (menos tu cuota${real.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
-      if (mio != null)
-        'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (partes > 1) 'cobra en $partes fechas',
       if (esSinApp(san, x.miembro))
         'Sin la app · ${cobraPorTexto(san)}'
@@ -302,11 +352,12 @@ class _FilaFecha extends StatelessWidget {
         'cobra a través de quien organiza',
     ];
     final String nota = notas.join(' · ');
+    final ({Color fondo, Color texto}) turno = coloresDeMiTurno(context);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: esYo ? context.col.primarioClaro : null,
+        color: esYo ? turno.fondo : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -321,16 +372,16 @@ class _FilaFecha extends StatelessWidget {
                 Text(
                   '${x.miembro.corto} · ${_numerosTexto(x.numeros, san.escala)}',
                   style: t.textTheme.bodyMedium!.copyWith(
-                    color: esYo ? context.col.sobrePrimarioClaro : c.onSurface,
+                    color: esYo ? turno.texto : c.onSurface,
                     fontWeight: esYo ? FontWeight.w600 : null,
                   ),
                 ),
+                if (esYo) _miTurno(context, x, real, mio, turno.texto),
                 if (nota.isNotEmpty)
                   Text(
                     nota,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
-                if (modoReal && esYo) LineaLoQueTeLlega(san: san, indice: indice, miembro: x.miembro),
               ],
             ),
           ),
@@ -338,7 +389,7 @@ class _FilaFecha extends StatelessWidget {
           Text(
             modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros)),
             style: _cifras(t.textTheme.bodyMedium!,
-                peso: FontWeight.w600, color: esYo ? context.col.sobrePrimarioClaro : c.onSurface),
+                peso: FontWeight.w600, color: esYo ? turno.texto : c.onSurface),
           ),
         ],
       ),

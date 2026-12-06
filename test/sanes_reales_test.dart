@@ -124,7 +124,7 @@ void main() {
       expect(unidadesDe('1.0', 2), 2);
       expect(unidadesDe(3, 1), 3);
       expect(cortoDe('Ana'), 'Ana');
-      expect(cortoDe('  ana  maría pérez '), 'ana P.');
+      expect(cortoDe('  ana  maría pérez '), 'ana M.');
     });
   });
 

@@ -22,13 +22,8 @@ const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido,tomado_
 const String columnasContactos = 'miembro_id,telefono';
 const String columnasSorteos = 'san_id,fecha_id,semilla,hecho';
 
-/// «Ana Pérez» -> «Ana P.»; una sola palabra se queda igual.
-String cortoDe(String nombre) {
-  final List<String> p = nombre.trim().split(RegExp(r'\s+')).where((String x) => x.isNotEmpty).toList();
-  if (p.isEmpty) return '';
-  if (p.length == 1) return p.first;
-  return '${p.first} ${p.last.substring(0, 1).toUpperCase()}.';
-}
+/// «Ana Pérez» -> «Ana P.»; una sola palabra se queda igual. Misma regla que las iniciales.
+String cortoDe(String nombre) => nombreCortoDe(nombre);
 
 /// Una persona del modelo con el nombre que trae el servidor.
 Miembro miembroReal({required String id, required String nombre, String telefono = ''}) => Miembro(

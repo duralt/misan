@@ -232,6 +232,17 @@ extension ContextoColores on BuildContext {
   }
 }
 
+/// La tarjeta de MI turno: en claro, el chip de siempre; en oscuro, una superficie teñida suave con el
+/// ACENTO de la paleta (no el rojo oscuro de [ColoresMiSan.primarioClaro]) y la tinta principal encima
+/// (contraste muy por encima de AA).
+({Color fondo, Color texto}) coloresDeMiTurno(BuildContext context) {
+  final ColoresMiSan k = context.col;
+  if (Theme.of(context).brightness == Brightness.dark) {
+    return (fondo: Color.alphaBlend(k.acento.withAlpha(56), k.tarjeta), texto: k.tinta);
+  }
+  return (fondo: k.primarioClaro, texto: k.sobrePrimarioClaro);
+}
+
 /// Papel blanco de la hoja A4 del estado de cuenta: sigue blanco también en modo oscuro.
 const Color papelA4 = Color(0xFFFFFFFF);
 

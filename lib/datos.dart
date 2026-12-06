@@ -648,6 +648,65 @@ String miles(int valor) {
 /// 2000 -> «RD$2,000».
 String rd(int valor) => 'RD\$${miles(valor)}';
 
+/// «Alex Duran Alberto» -> «Alex D.» (primer nombre + inicial de la segunda palabra: la misma regla de [inicialesDe]).
+String nombreCortoDe(String nombre) {
+  final List<String> p = nombre.trim().split(RegExp(r'\s+')).where((String x) => x.isNotEmpty).toList();
+  if (p.isEmpty) return '';
+  if (p.length == 1) return p.first;
+  return '${p[0]} ${p[1].substring(0, 1).toUpperCase()}.';
+}
+
+/// Espacio duro entre una palabra y su monto: «te llegan RD$925» no se parte entre «llegan» y «RD$925».
+String montoPegado(String texto) => texto.replaceAll(' RD\$', '\u00A0RD\$');
+
+/// La línea de MI turno en Cobros, según la fecha: «Te toca cobrar», «Hoy cobras», «Te tocaba cobrar · te faltan»
+/// o «Cobraste». [neto] nulo si no se sabe; [recibido] nulo si no se sabe cuánto ha llegado; [parte] es
+/// «(1 de tus 2 números)» cuando cobra en fechas distintas.
+String textoMiTurno({
+  required DateTime fecha,
+  required DateTime hoy,
+  int? neto,
+  int? recibido,
+  String parte = '',
+}) {
+  final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
+  final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
+  final String p = parte.isEmpty ? '' : ' $parte';
+  final String llega = neto == null ? '—' : rd(neto);
+  String t;
+  if (neto != null && neto > 0 && recibido != null && recibido >= neto) {
+    t = 'Cobraste $llega';
+  } else if (d.isAfter(h)) {
+    t = 'Te toca cobrar$p · te llegan $llega';
+  } else if (d == h) {
+    t = 'Hoy cobras$p · te llegan $llega';
+  } else if (neto != null && recibido != null) {
+    t = 'Te tocaba cobrar$p · te faltan ${rd(neto - recibido)}';
+  } else {
+    t = 'Te tocaba cobrar$p · te llegan $llega';
+  }
+  return montoPegado(t);
+}
+
+/// «RD$1,500 − tu cuota RD$500 − ganancia RD$75» (sin ganancia: sin la última parte).
+String textoDesgloseMiTurno({required int bruto, required int cuotaPropia, required int ganancia}) =>
+    montoPegado('${rd(bruto)} − tu cuota ${rd(cuotaPropia)}${ganancia > 0 ? ' − ganancia ${rd(ganancia)}' : ''}');
+
+/// «Recibido RD$… de RD$925 · por confirmar RD$…»; nulo si aún no hay nada que decir.
+String? textoRecibidoMiTurno({
+  required DateTime fecha,
+  required DateTime hoy,
+  required int neto,
+  int? recibido,
+  int? porConfirmar,
+}) {
+  if (recibido == null || porConfirmar == null) return null;
+  final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
+  final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
+  if (d.isAfter(h) && recibido == 0 && porConfirmar == 0) return null;
+  return montoPegado('Recibido ${rd(recibido)} de ${rd(neto)}${porConfirmar > 0 ? ' · por confirmar ${rd(porConfirmar)}' : ''}');
+}
+
 /// «Ana Lucía Féliz» -> «AF».
 String inicialesDe(String nombre) {
   final List<String> partes =

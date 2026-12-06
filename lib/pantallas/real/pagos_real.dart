@@ -967,14 +967,16 @@ int? cuotaPorFechaReal(San san, Miembro m) {
 /// Una cifra del servidor, o «—» si no la da.
 String rdReal(int? v) => v == null ? '—' : rd(v);
 
-/// Bajo «Tu turno · te llegan …» (Cobros): lo recibido y lo que falta confirmar de tu cobro, de
-/// `lo_que_te_llega`. Nada si el servidor no lo da (cobro por quien organiza o función que aún no está).
+/// Mi turno en Cobros: lee `lo_que_te_llega` (recibido y por confirmar) y deja pintar a quien lo usa.
 class LineaLoQueTeLlega extends StatefulWidget {
-  const LineaLoQueTeLlega({super.key, required this.san, required this.indice, required this.miembro});
+  const LineaLoQueTeLlega({super.key, required this.san, required this.indice, required this.miembro, required this.construir});
 
   final San san;
   final int indice;
   final Miembro miembro;
+
+  /// Pinta lo que dice el servidor (nulo mientras no llega o si no lo da).
+  final Widget Function(({int neto, int ganancia, int? recibido, int? porConfirmar})? llega) construir;
 
   @override
   State<LineaLoQueTeLlega> createState() => _EstadoLineaLoQueTeLlega();
@@ -1002,14 +1004,7 @@ class _EstadoLineaLoQueTeLlega extends State<LineaLoQueTeLlega> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final int? recibido = _llega?.recibido;
-    final int? porConfirmar = _llega?.porConfirmar;
-    if (recibido == null || porConfirmar == null) return const SizedBox.shrink();
-    final ThemeData t = Theme.of(context);
-    return Text('Recibido ${rd(recibido)} · por confirmar ${rd(porConfirmar)}',
-        style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant));
-  }
+  Widget build(BuildContext context) => widget.construir(_llega);
 }
 
 /// «Tu ganancia» de quien organiza con las cifras del servidor: la suma de `ganancia` de las filas de
