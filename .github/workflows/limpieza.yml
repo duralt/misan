@@ -1,10 +1,18 @@
-# Almacén: CUENTA (sin borrar nada) los comprobantes y fotos de cuentas que ya no existen.
-# Este flujo solo mira: siempre corre el guion con --solo-ver. Borrar de verdad se activará
-# cuando el dueño lo apruebe.
-name: Almacén · contar archivos sin dueño
+# Almacén: borra los comprobantes y fotos de cuentas que YA NO EXISTEN (cada carpeta se
+# comprueba contra la cuenta antes de tocarla; nunca toca cuentas que existen).
+# Aprobado por el dueño el 6 dic 2026: corre solo una vez al día (3:23 a. m. de Santo Domingo).
+# A mano corre en «solo ver» (cuenta, no borra) salvo que se desmarque la casilla.
+name: Almacén · limpiar archivos sin dueño
 
 on:
+  schedule:
+    - cron: '23 7 * * *'
   workflow_dispatch:
+    inputs:
+      solo_ver:
+        description: 'Solo contar, sin borrar'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -13,7 +21,7 @@ concurrency:
   group: pruebas-nube
 
 jobs:
-  contar:
+  limpiar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -25,9 +33,10 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
-      - name: Contar (solo ver)
+      - name: Limpiar (o solo contar)
         env:
           SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          SOLO_VER: ${{ github.event_name == 'workflow_dispatch' && inputs.solo_ver }}
         run: |
           if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
             echo "::error::ALMACÉN: falta la llave de servicio."
@@ -35,7 +44,8 @@ jobs:
           fi
           export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
           set -o pipefail
-          python3 supabase/nube/limpieza.py --solo-ver 2>&1 | tee limpieza.log
+          if [ "$SOLO_VER" = "true" ]; then modo="--solo-ver"; else modo=""; fi
+          python3 supabase/nube/limpieza.py $modo 2>&1 | tee limpieza.log
           echo "::notice::$(grep -E '^LIMPIEZA' limpieza.log | tail -n 1)"
       - name: Borrar las llaves
         if: always()
