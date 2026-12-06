@@ -52,7 +52,7 @@ def e1(nav, ana, beto, caro):
         for i in range(7):
             tocar(pa, r"^Menos$")
             pa.wait_for_timeout(250)
-        esperar(pa, r"3 participantes|Cada turno recibe")
+        pa.wait_for_timeout(600)   # los campos de un formulario no se leen por la semántica: se comprueba en la base
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
     def p2c():
@@ -71,6 +71,10 @@ def e1(nav, ana, beto, caro):
         fallo("Ana: el san no quedó en la base", "no se encontró con la llave de servicio")
         raise Corte("sin san")
     est["san"] = san["id"]
+    st, r = http("GET", f"/rest/v1/sanes?id=eq.{san['id']}&select=cuota,cupo,nombre", llave=u.SERVICIO)
+    f = lista(r)[0] if lista(r) else {}
+    chk("Ana: el san quedó con cuota 1000, 3 lugares y su nombre",
+        f.get("cuota") == 1000 and f.get("cupo") == 3 and f.get("nombre") == nombre_san, f"{st} {f}")
     clave_db = (san.get("clave") or "").replace("-", "").upper()
 
     # Abrir «Invitar» (en la pantalla del san) y leer el código del san: la hoja enseña el CÓDIGO (el enlace
