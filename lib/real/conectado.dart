@@ -14,6 +14,9 @@ const Set<String> rutasConectadas = <String>{
   '/pagos',
   '/perfil',
   '/apariencia',
+  '/nuevo',
+  '/armar',
+  '/asignar',
 };
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>», la pantalla de cada san).

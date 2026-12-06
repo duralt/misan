@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart' show fechaLarga;
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/nuevo.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
@@ -61,15 +62,16 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('«+» y la campana abren una hoja con «Entendido»', (WidgetTester tester) async {
+  testWidgets('«+» abre «Nuevo san» y la campana una hoja con «Entendido»', (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
     await abrir(tester);
     await tester.tap(find.byTooltip('Nuevo san'));
     await tester.pumpAndSettle();
-    expect(find.text('Crear un san llega pronto'), findsOneWidget);
-    await tester.tap(find.text('Entendido'));
+    expect(find.byType(PantallaNuevoSan), findsOneWidget);
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
+    expect(find.byType(PantallaNuevoSan), findsNothing);
     await tester.tap(find.byTooltip('Avisos'));
     await tester.pumpAndSettle();
     expect(find.text('Los avisos llegan pronto'), findsOneWidget);
@@ -108,7 +110,7 @@ void main() {
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     expect(find.text('Tu cuenta'), findsOneWidget);
     expect(find.text('Apariencia'), findsWidgets);
-    expect(find.text('MiSan 0.18.0 · versión conectada de prueba'), findsOneWidget);
+    expect(find.text('MiSan 0.18.1 · versión conectada de prueba'), findsOneWidget);
     await tester.tap(find.text('Nombre'));
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);

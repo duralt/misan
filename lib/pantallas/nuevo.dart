@@ -5,6 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../real/acciones_reales.dart';
+import '../real/conectado.dart';
+import '../servidor/modo.dart';
+import '../servidor/servidor.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/ayuda.dart';
@@ -94,6 +98,38 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   late final String _inicial;
   String? _ultimoGuardado;
   bool _terminado = false;
+
+  /// Modo real: «Crear san» ya llamó al servidor (un solo toque) y lo que respondió si falló.
+  bool _creando = false;
+  String? _errorReal;
+
+  /// Modo real: crea el san en el servidor con UNA llamada y sigue a /armar o a la pantalla del san.
+  Future<void> _crearReal(SanNuevo san) async {
+    if (_creando) return;
+    setState(() {
+      _creando = true;
+      _errorReal = null;
+    });
+    final NavigatorState nav = Navigator.of(context);
+    try {
+      final String id = await crearSanReal(san);
+      _terminado = true;
+      if (!mounted) return;
+      if (san.porNumeros &&
+          san.asignaNumeros == AsignaNumeros.organizadora &&
+          san.orden != OrdenSan.rifaCadaEntrega) {
+        nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
+      } else {
+        nav.pushReplacementNamed('/san/$id');
+      }
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _creando = false;
+        _errorReal = e.mensaje;
+      });
+    }
+  }
 
   /// Todo lo escrito o elegido, para guardarlo y volver al punto exacto.
   Map<String, Object?> _campos() => <String, Object?>{
@@ -212,7 +248,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Guarda solo, sin botón: nace al primer dato distinto de los iniciales y sigue con cada cambio.
   void _persistir() {
-    if (!mounted || _terminado) return;
+    // En el modo real no se guarda nada en el teléfono.
+    if (!mounted || _terminado || modoReal) return;
     final String id = 'nuevo-$_codigo';
     final SinTerminar? ya = sinTerminar.de(id);
     if (ya == null && _huella() == _inicial) return;
@@ -383,6 +420,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       asignaNumeros: _asigna,
       medios: _porNumeros && _medios,
     );
+    if (modoReal) {
+      _crearReal(san);
+      return;
+    }
     _terminado = true;
     if (_porNumeros && _asigna == AsignaNumeros.organizadora) {
       // Sigue como «sin terminar»: ahora lo guarda /armar, con el san en formación.
@@ -543,25 +584,39 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             icono: IconoMiSan.libreta,
             titulo: 'Desde una plantilla',
             elegida: _empezar == 1,
-            alTocar: () => setState(() => _empezar = 1),
+            alTocar: () {
+              if (modoReal) {
+                hojaProximaEntrega(context);
+              } else {
+                setState(() => _empezar = 1);
+              }
+            },
           ),
           OpcionSeleccion(
             icono: IconoMiSan.documento,
             titulo: 'Desde Excel',
             plus: true,
             elegida: false,
-            alTocar: () =>
-                requierePlus(context, () => Navigator.of(context).pushNamed('/importar'),
-                    sanId: 'nuevo'),
+            alTocar: () {
+              if (modoReal) {
+                hojaProximaEntrega(context);
+              } else {
+                requierePlus(context, () => Navigator.of(context).pushNamed('/importar'), sanId: 'nuevo');
+              }
+            },
           ),
           OpcionSeleccion(
             icono: IconoMiSan.comprobante,
             titulo: 'Desde una foto',
             plus: true,
             elegida: false,
-            alTocar: () =>
-                requierePlus(context, () => Navigator.of(context).pushNamed('/foto'),
-                    sanId: 'nuevo'),
+            alTocar: () {
+              if (modoReal) {
+                hojaProximaEntrega(context);
+              } else {
+                requierePlus(context, () => Navigator.of(context).pushNamed('/foto'), sanId: 'nuevo');
+              }
+            },
           ),
         ],
       ),
@@ -1170,6 +1225,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               total: _pasos,
               titulo: _titulos[_paso],
             ),
+            if (_errorReal != null) ErrorConIcono(_errorReal!),
             ...hijos,
           ],
         ),
@@ -1177,7 +1233,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           hijos: <Widget>[
             Expanded(
               child: FilledButton(
-                onPressed: _puedeSeguir ? _seguir : null,
+                onPressed: _puedeSeguir && !_creando ? _seguir : null,
                 child: Text(_paso == _pasos - 1 ? 'Crear san' : 'Seguir'),
               ),
             ),

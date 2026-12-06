@@ -173,7 +173,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         IconButton(
           icon: Icon(Icons.add_rounded, color: k.sobreBanda),
           tooltip: 'Nuevo san',
-          onPressed: () => _hojaAviso(context, 'Crear un san llega pronto'),
+          onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
         ),
         Semantics(
           label: 'Avisos',
@@ -257,7 +257,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Fila(
                     inicio: Icon(Icons.info_outline_rounded),
                     titulo: 'Versión de prueba',
-                    subtitulo: 'Crear y pagar sanes llega en la próxima entrega.',
+                    subtitulo: 'Pagar las cuotas llega en la próxima entrega.',
                   ),
                 ]),
               ]),
@@ -278,6 +278,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   ])
                 else
                   for (final San s in _sanes) _tarjetaSan(context, s),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Nuevo san'),
+                  ),
+                ),
               ]),
         ),
       ],
@@ -400,7 +408,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.18.0 · versión conectada de prueba',
+                    'MiSan 0.18.1 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

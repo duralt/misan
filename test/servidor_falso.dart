@@ -22,6 +22,12 @@ class ServidorFalso implements Servidor {
   /// Lo que devuelve cada función por nombre.
   final Map<String, Object?> respuestasRpc = <String, Object?>{};
 
+  /// Los datos con que se llamó cada función, en orden (para comprobar los parámetros).
+  final List<(String, Map<String, Object?>)> datosRpc = <(String, Map<String, Object?>)>[];
+
+  /// Si no es null, se corre al llamar una función (para que el servidor falso cambie sus tablas).
+  void Function(String funcion, Map<String, Object?> datos)? alLlamar;
+
   final StreamController<SesionReal?> _cambios = StreamController<SesionReal?>.broadcast();
   SesionReal? _sesion;
   ErrorDeServidor? _error;
@@ -88,8 +94,10 @@ class ServidorFalso implements Servidor {
   @override
   Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]) async {
     llamadas.add('rpc:$funcion');
+    datosRpc.add((funcion, datos));
     await _esperar();
     _revisar();
+    alLlamar?.call(funcion, datos);
     return respuestasRpc[funcion];
   }
 

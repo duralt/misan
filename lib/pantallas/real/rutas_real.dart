@@ -1,5 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import '../../datos.dart' show San, puedeOrganizar;
+import '../../real/sanes_reales.dart';
+import '../armar.dart';
+import '../nuevo.dart';
+
 import '../../real/conectado.dart';
 import '../../real/sesion_real.dart';
 import 'datos_real.dart';
@@ -38,6 +43,18 @@ import 'vigila_sesion.dart';
         pantalla: con(PantallaDatosReal(persona: argumentos is PersonaReal ? argumentos : null)),
         nombre: '/entrar/datos'
       );
+    case '/nuevo':
+      return (pantalla: con(const PantallaNuevoSan()), nombre: '/nuevo');
+    case '/armar':
+    case '/asignar':
+      {
+        // Armar es de quien organiza, con el san tal como está en el servidor.
+        final San? s = argumentos is San ? sanesReales.sanParaArmar(argumentos.id) : null;
+        if (s != null && puedeOrganizar(s)) {
+          return (pantalla: con(PantallaArmar(san: s)), nombre: '/armar');
+        }
+        return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
+      }
     case '/apariencia':
       return (pantalla: con(const PantallaApariencia()), nombre: '/apariencia');
     case '/sanes':

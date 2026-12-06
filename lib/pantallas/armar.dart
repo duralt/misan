@@ -5,6 +5,10 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../real/acciones_reales.dart';
+import '../real/sanes_reales.dart';
+import '../servidor/modo.dart';
+import '../servidor/servidor.dart';
 import '../sin_terminar.dart';
 import '../widgets/titulo_se_guarda.dart';
 import '../excel.dart' show miembroImportado;
@@ -39,13 +43,106 @@ class PantallaArmar extends StatefulWidget {
 
 class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// Lo armado vive en el estado de la app: si sales y vuelves, sigue igual.
-  late Armado _a = estado.armadoDe(widget.san.id) ??
-      sinTerminar.de(widget.san.id)?.armado ??
-      armadoInicial(widget.san);
+  late Armado _a = modoReal
+      ? conPedidosDelServidor(armadoInicial(widget.san), sanesReales.pedidos[widget.san.id] ?? const <String>{})
+      : (estado.armadoDe(widget.san.id) ?? sinTerminar.de(widget.san.id)?.armado ?? armadoInicial(widget.san));
 
   /// La clave con la que se sorteó a quienes no pidieron turno; nula si no se ha acomodado.
-  late String? _clave = estado.claveDeArmado(widget.san.id) ??
-      (estado.armadoDe(widget.san.id) == null ? sinTerminar.de(widget.san.id)?.clave : null);
+  /// En el modo real, la del último sorteo del servidor.
+  late String? _clave = modoReal
+      ? (widget.san.orden == OrdenSan.sorteo ? widget.san.clave : null)
+      : (estado.claveDeArmado(widget.san.id) ??
+          (estado.armadoDe(widget.san.id) == null ? sinTerminar.de(widget.san.id)?.clave : null));
+
+  // ---------- Modo real ----------
+
+  /// Hay cambios en pantalla que el servidor todavía no tiene.
+  bool _sucio = false;
+
+  /// El servidor ya tiene fechas de este san (se guardó al menos una vez).
+  late bool _guardado = widget.san.fechasFijas != null;
+
+  /// Una llamada en curso: un segundo toque no hace nada.
+  bool _ocupado = false;
+
+  bool get _seSortea => widget.san.orden == OrdenSan.sorteo;
+
+  /// Vuelve a poner lo armado tal como quedó en el servidor.
+  void _recargarDelServidor() {
+    final San? s = sanesReales.sanParaArmar(widget.san.id);
+    if (s == null || !mounted) return;
+    setState(() {
+      _a = conPedidosDelServidor(armadoInicial(s), sanesReales.pedidos[s.id] ?? const <String>{});
+      _clave = _seSortea ? s.clave : null;
+      _guardado = s.fechasFijas != null;
+      _sucio = false;
+    });
+  }
+
+  /// Sorteo del servidor: primero guarda lo armado (solo los turnos pedidos) si cambió, y luego
+  /// `sortear_reparto`. Si el servidor se niega, se enseña su mensaje.
+  Future<void> _sortearEnServidor() async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    try {
+      if (_sucio || !_guardado) await armarSanReal(widget.san.id, _a, soloPedidos: true);
+      _recargarDelServidor();
+      final String clave = await sortearReal(widget.san.id);
+      _recargarDelServidor();
+      if (mounted) avisar(context, 'Listo: se sortearon las fechas · clave $clave');
+    } on ErrorDeServidor catch (e) {
+      if (mounted) avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  /// «Listo» en el modo real: guarda con `armar_san` (si hay algo que guardar) y abre el san.
+  Future<void> _guardarReal() async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    final NavigatorState nav = Navigator.of(context);
+    try {
+      if (_sucio || !_guardado) await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea);
+      _terminado = true;
+      if (!mounted) return;
+      nav.pushReplacementNamed('/san/${widget.san.id}');
+      avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
+    } on ErrorDeServidor catch (e) {
+      if (mounted) {
+        setState(() => _ocupado = false);
+        avisar(context, e.mensaje);
+      }
+    }
+  }
+
+  /// «Cómo se comprueba» con lo que guarda el servidor (`ver_sorteo` y `repetir_sorteo`).
+  Future<void> _comprobarReal() async {
+    try {
+      final ({String clave, int entraron, int fuera, RepeticionSorteo repeticion}) c =
+          await comprobarSorteoReal(widget.san.id);
+      if (!mounted) return;
+      await mostrarComoSeComprueba(
+        context,
+        clave: c.clave,
+        cifras: cifrasDelSorteo(c.entraron, c.fuera),
+        repetir: () => c.repeticion,
+      );
+    } on ErrorDeServidor catch (e) {
+      if (mounted) avisar(context, e.mensaje);
+    }
+  }
+
+  /// Lo que falta para «Listo». En un san que se sortea en la app, las fechas las pone el sorteo
+  /// del servidor: no hace falta que todos tengan fecha.
+  String? get _razon {
+    if (!modoReal || !_seSortea) return _a.razonPendiente;
+    final List<String> r = <String>[
+      for (final String x in _a.razones)
+        if (!x.contains('sin fecha') && !(x.startsWith('La fecha ') && !x.contains('quítale'))) x,
+    ];
+    return r.isEmpty ? null : '${r.first}.';
+  }
 
   /// Las fechas completas que se abrieron para ver sus filas.
   final Set<int> _abiertas = <int>{};
@@ -137,7 +234,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _poner(Armado nuevo) {
-    setState(() => _a = nuevo);
+    setState(() {
+      _a = nuevo;
+      _sucio = true;
+    });
     estado.guardarArmado(widget.san.id, nuevo);
     _guardarSinTerminar();
   }
@@ -167,6 +267,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   // ---------- Acciones ----------
 
   void _acomodar() {
+    if (modoReal && _seSortea) {
+      _sortearEnServidor();
+      return;
+    }
     final Armado antes = _a;
     final String? claveAntes = _clave;
     final int personasAntes = antes.personasSinFecha;
@@ -404,6 +508,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _comoSeComprueba() {
+    if (modoReal) {
+      _comprobarReal();
+      return;
+    }
     final String? k = _clave;
     final SorteoGuardado? g = estado.sorteoDe(widget.san.id);
     if (k == null) return;
@@ -488,6 +596,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _listo() {
+    if (modoReal) {
+      _guardarReal();
+      return;
+    }
     if (_a.eleccionAbierta) _a = _a.cerrarEleccion().armado;
     _terminado = true;
     sinTerminar.borrar(widget.san.id);
@@ -570,7 +682,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             children: <Widget>[
               Expanded(
                 child: FilledButton(
-                  onPressed: sin > 0 ? _acomodar : () => _abrirAgregar(),
+                  onPressed: _ocupado ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
                   child: Text(sin == 0
                       ? 'Agregar persona'
                       : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
@@ -592,8 +704,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                         child: const Text('Agregar persona'),
                       ),
                     ),
-                  if (sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
-                  if (a.eleccionAbierta || a.sinDueno > 0)
+                  if (!modoReal && sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
+                  if (!modoReal && (a.eleccionAbierta || a.sinDueno > 0))
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _abrirEleccion,
@@ -685,7 +797,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   Widget _lineaClave(ThemeData t) {
     final String? k = _clave;
-    if (k == null) return const SizedBox.shrink();
+    // En el modo real solo se enseña la clave del sorteo del servidor.
+    if (k == null || (modoReal && (!_seSortea || _sucio))) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
       child: Wrap(
@@ -1019,7 +1132,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     _vioPedido = false;
     final ThemeData t = Theme.of(context);
     final San s = widget.san;
-    final String? razon = _a.razonPendiente;
+    final String? razon = _razon;
     return Scaffold(
       appBar: AppBar(
         title: const TituloSeGuarda('Armar el san'),
@@ -1106,7 +1219,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     ),
                   ),
                 FilledButton(
-                  onPressed: razon == null ? _listo : null,
+                  onPressed: razon == null && !_ocupado ? _listo : null,
                   child: const Text('Listo'),
                 ),
               ],
@@ -1591,6 +1704,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                     child: Text('Agregar persona', style: t.textTheme.titleLarge),
                   ),
                 ),
+                if (!modoReal)
                 TextButton.icon(
                   onPressed: _contactos,
                   icon: const Icon(Icons.contacts_outlined, size: 18),

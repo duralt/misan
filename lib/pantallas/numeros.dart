@@ -11,6 +11,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
+import 'real/barra_san_real.dart';
 import 'dividir.dart';
 import 'salida.dart' show BandaSalida;
 import '../widgets/boton_volver.dart';
@@ -90,6 +91,8 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           Expanded(child: cuerpo),
         ],
       ),
+      // Modo real: armar, sortear y empezar (solo quien organiza, mientras se arma).
+      bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
     );
   }
 }
@@ -649,7 +652,9 @@ Widget _filaSorteo(San san) {
           titulo: 'Sorteo de las fechas',
           subtitulo: 'Clave $clave · cualquiera puede comprobarlo',
           flecha: true,
-          alTocar: () => mostrarComoSeComprueba(
+          alTocar: () => modoReal
+              ? comprobarSorteoDeSanReal(context, san.id)
+              : mostrarComoSeComprueba(
             context,
             clave: clave,
             cifras: g != null && g.clave == clave
