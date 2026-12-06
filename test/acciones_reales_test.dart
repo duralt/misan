@@ -23,6 +23,13 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
   }
 
+  /// Nuevo es una lista larga: se ve entera en una pantalla alta.
+  void alto(WidgetTester tester) {
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+  }
+
   int veces(ServidorFalso f, String funcion) => f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
 
   Map<String, Object?> datosDe(ServidorFalso f, String funcion) =>
@@ -172,7 +179,7 @@ void main() {
       final ServidorFalso f = servidorConSesion();
       creaElSan(f);
       prepararReal(f);
-      telefonoReal(tester);
+      alto(tester);
       await abrir(tester, '/nuevo');
       await llenarNuevo(tester);
       f.demora = const Duration(milliseconds: 20);
@@ -196,7 +203,7 @@ void main() {
     testWidgets('si crear_san se niega, se ve su mensaje y se sigue en Nuevo', (WidgetTester tester) async {
       final ServidorFalso f = servidorConSesion();
       prepararReal(f);
-      telefonoReal(tester);
+      alto(tester);
       await abrir(tester, '/nuevo');
       await llenarNuevo(tester);
       f.fallarCon(ErrorDeServidor('Ponle un nombre al san (hasta 60 letras)'));
@@ -210,7 +217,7 @@ void main() {
     testWidgets('sin red al crear: «Sin conexión…»', (WidgetTester tester) async {
       final ServidorFalso f = servidorConSesion();
       prepararReal(f);
-      telefonoReal(tester);
+      alto(tester);
       await abrir(tester, '/nuevo');
       await llenarNuevo(tester);
       f.fallarCon(ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true));
@@ -223,7 +230,7 @@ void main() {
     testWidgets('sesión vencida al crear: vuelve a Entrar', (WidgetTester tester) async {
       final ServidorFalso f = servidorConSesion();
       prepararReal(f);
-      telefonoReal(tester);
+      alto(tester);
       await abrir(tester, '/nuevo');
       await llenarNuevo(tester);
       f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
