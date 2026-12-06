@@ -49,14 +49,12 @@ def e1(nav, ana, beto, caro):
               const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
               const t = await (await fetch(n)).text();
               const sal = [];
-              for (const clave of ['.GP()', '"expires_at"']) {
-                let j = -1, k = 0;
-                while ((j = t.indexOf(clave, j + 1)) >= 0 && k < 3) { sal.push(clave + ' @' + j + ': ' + t.slice(Math.max(0, j - 250), j + 450).replace(/\\s+/g, ' ')); k++; }
-              }
+              let j = t.indexOf(' Dl(a){');
+              if (j >= 0) for (let o = 0; o < 2400; o += 600) sal.push('Dl+' + o + ': ' + t.slice(j + o, j + o + 600).replace(/\\s+/g, ' '));
               return sal;
             }""")
             for tr in trozos:
-                print("      js: " + tr[:720], flush=True)
+                print("      js: " + tr[:620], flush=True)
         except Exception as e:
             print("      js: no se pudo leer " + u.limpio(e), flush=True)
         print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
