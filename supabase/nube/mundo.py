@@ -16,12 +16,10 @@ import json
 import re
 import secrets
 import string
-import struct
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-import zlib
 from datetime import date, timedelta
 
 import pruebas_nube as pn
@@ -269,40 +267,61 @@ def armado_fechas(fechas):
     return [{"n": i + 1, "fecha": f.isoformat()} for i, f in enumerate(fechas)]
 
 
-# ---------------------------------------------------------------- comprobante (PNG pequeño generado)
-def png_comprobante():
-    ancho, alto = 180, 260
-    filas = []
-    marca = secrets.randbelow(60)
-    for y in range(alto):
-        fila = bytearray([0])
-        for x in range(ancho):
-            if y < 44:
-                px = (24, 128, 84)  # franja de arriba
-            elif 70 <= y < 74 or 200 <= y < 204:
-                px = (190, 190, 190)
-            elif y in range(90, 200) and (y - 90) % 18 < 7 and 16 <= x < ancho - 16 - ((y * 37 + marca) % 70):
-                px = (70, 70, 70)  # renglones de «texto»
-            elif 216 <= y < 244 and 30 <= x < 30 + 80 + marca:
-                px = (24, 128, 84)  # sello
-            else:
-                px = (248, 248, 246)
-            fila += bytes(px)
-        filas.append(bytes(fila))
-
-    def trozo(tipo, datos):
-        c = struct.pack(">I", len(datos)) + tipo + datos
-        return c + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
-
-    return (b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 2, 0, 0, 0))
-            + trozo(b"IDAT", zlib.compress(b"".join(filas), 9)) + trozo(b"IEND", b""))
+# ---------------------------------------------------------------- comprobante (JPEG pequeño; el almacén no admite PNG)
+# Comprobante de prueba (JPEG pequeño generado una vez: el almacén de capturas solo admite image/jpeg)
+COMPROBANTE_JPG = base64.b64decode(
+    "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"
+)
 
 
 def subir_comprobante(q):
     """Sube un comprobante como `q` al almacén de capturas. Devuelve la ruta o None (y anota un salto una sola vez)."""
-    ruta = f"{q.id}/mundo-{secrets.token_hex(5)}.png"
-    req = urllib.request.Request(pn.URL + "/storage/v1/object/capturas/" + ruta, data=png_comprobante(), method="POST",
-                                 headers={"apikey": pn.ANON, "Authorization": "Bearer " + q.jwt, "Content-Type": "image/png"})
+    ruta = f"{q.id}/mundo-{secrets.token_hex(5)}.jpg"
+    req = urllib.request.Request(pn.URL + "/storage/v1/object/capturas/" + ruta, data=COMPROBANTE_JPG, method="POST",
+                                 headers={"apikey": pn.ANON, "Authorization": "Bearer " + q.jwt, "Content-Type": "image/jpeg"})
     try:
         with urllib.request.urlopen(req, timeout=40) as r:
             return ruta if r.status < 300 else None
@@ -585,6 +604,19 @@ def resumen(sanes, alexis, alex, robots, por_id):
                     if x.get("estado") == "pendiente":
                         por_pagar += 1
                         atrasados += fd < hoy - timedelta(days=1)
+        for clave in ("N1", "N2", "N3"):
+            san = sanes.get(clave)
+            org = (sv(f"sanes?id=eq.{san}&select=organizadora_id") or [{}])[0].get("organizadora_id") if san else None
+            if org != q.id:
+                continue
+            tarde = set()
+            for f in fechas_de(san):
+                if date.fromisoformat(f["fecha"]) < hoy - timedelta(days=1):
+                    for e in sv(f"estado_cuotas?fecha_id=eq.{f['id']}&select=nombre,debe,confirmado,enviado") or []:
+                        if e["debe"] > 0 and e["confirmado"] + e["enviado"] < e["debe"]:
+                            tarde.add(e["nombre"])
+            if tarde:
+                info(f"{q.etiqueta}: en «{PREFIJO}{ {'N1': 'organizas tú', 'N2': 'organiza Ana', 'N3': 'por empezar'}[clave] }» tienen la cuota atrasada: " + ", ".join(sorted(tarde)))
         st, r = q.rpc("mis_avisos", p_limite=200)
         avisos = len([x for x in lista(r) if not x.get("leida")]) if st < 300 else None
         info(f"{q.etiqueta}: {por_confirmar} pago(s) por confirmar, {por_pagar} cuota(s) por pagar ({atrasados} atrasada[s]), "
@@ -746,7 +778,7 @@ def borrar_san(sid, nombre, organizadora_id, permitidos):
 
 
 def borrar_comprobantes(persona_id):
-    """Solo las imágenes que este guion subió (mundo-*.png) en la carpeta de esa cuenta."""
+    """Solo las imágenes que este guion subió (mundo-*.jpg) en la carpeta de esa cuenta."""
     st, r = http("POST", "/storage/v1/object/list/capturas", {"prefix": persona_id, "limit": 1000}, llave=pn.SERVICIO)
     if st >= 300 or not isinstance(r, list):
         return 0
