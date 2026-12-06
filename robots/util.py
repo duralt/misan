@@ -89,20 +89,28 @@ def limpiar(creadas):
 
 
 # ---------------------------------------------------------------- navegador
-def script_sesion(sesion):
-    """Inyecta la sesión antes de que arranque la app.
+# Formas de guardar la sesión que se prueban hasta dar con la que la app lee (VARIANTE_OK se fija sola).
+VARIANTES = (
+    ("flutter.", True),   # shared_preferences clásico en web: prefijo «flutter.» y valor codificado dos veces
+    ("", False),          # SharedPreferencesAsync: sin prefijo, JSON de la sesión
+    ("", True),
+    ("flutter.", False),
+)
+VARIANTE_OK = [0]
 
-    supabase_flutter 2.x la guarda con shared_preferences web: localStorage['flutter.sb-<ref>-auth-token']
-    con la sesión como cadena JSON, codificada otra vez como cadena JSON (doble json.dumps).
-    Se pone solo si no hay ya una (así una recarga no pisa la que la app renovó).
-    """
-    clave = f"sb-{REF}-auth-token"
-    valor = json.dumps(json.dumps(sesion))
+
+def script_sesion(sesion, variante=None):
+    """Inyecta la sesión antes de que arranque la app (solo si no hay ya una: una recarga no pisa la renovada)."""
+    prefijo, doble = VARIANTES[VARIANTE_OK[0] if variante is None else variante]
+    clave = f"{prefijo}sb-{REF}-auth-token"
+    valor = json.dumps(sesion)
+    if doble:
+        valor = json.dumps(valor)
     return ("(()=>{try{const k=%s,v=%s;if(!localStorage.getItem(k))localStorage.setItem(k,v);}catch(e){}})();"
-            % (json.dumps("flutter." + clave), json.dumps(valor)))
+            % (json.dumps(clave), json.dumps(valor)))
 
 
-def abrir_contexto(navegador, robot, con_sesion=True):
+def abrir_contexto(navegador, robot, con_sesion=True, variante=None):
     if robot.contexto:
         try:
             robot.contexto.close()
@@ -112,7 +120,7 @@ def abrir_contexto(navegador, robot, con_sesion=True):
                                 is_mobile=False)
     ctx.set_default_timeout(15000)
     if con_sesion and robot.sesion:
-        ctx.add_init_script(script_sesion(robot.sesion))
+        ctx.add_init_script(script_sesion(robot.sesion, variante))
     pagina = ctx.new_page()
     robot.errores = []
     pagina.on("console", lambda m: robot.errores.append(f"console: {m.text}") if m.type == "error" else None)
