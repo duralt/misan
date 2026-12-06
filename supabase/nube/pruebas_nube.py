@@ -980,6 +980,10 @@ def bloque_p(A, E):
     if st == 404:
         salto("P. administradores", "soy_admin todavía no está en la base de producción")
         return
+    st25, _ = E.rpc("resumen_admin")
+    if st25 == 404:
+        salto("P. administración aparte", "resumen_admin (DB25) todavía no está en la base de producción")
+        return
     chk("P. una cuenta común no es administradora", st == 200 and r is False, f"{st} {msg(r)}")
     st, r = E.rpc("reportes_para_revisar")
     chk("P. quien no administra no lee reportes", 400 <= st < 500, f"{st}")
@@ -1014,6 +1018,10 @@ def bloque_q(A, E):
     st, r = E.rpc("mi_ultima_opinion")
     if st == 404:
         salto("Q. opiniones", "opinar y compañía todavía no están en la base de producción")
+        return
+    st25, _ = E.rpc("resumen_admin")
+    if st25 == 404:
+        salto("Q. administración aparte", "resumen_admin (DB25) todavía no está en la base de producción")
         return
     chk("Q. sin opiniones, mi_ultima_opinion es nula", st == 200 and r is None, f"{st} {msg(r)}")
     st, r = E.rpc("opinar", p_puntaje=9)
