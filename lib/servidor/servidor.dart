@@ -5,7 +5,13 @@ import 'dart:typed_data';
 
 /// Error que se le enseña a la persona tal cual llega (ya viene en español).
 class ErrorDeServidor implements Exception {
-  ErrorDeServidor(this.mensaje, {this.sinRed = false, this.sesionVencida = false, this.funcionNoExiste = false});
+  ErrorDeServidor(this.mensaje,
+      {this.sinRed = false,
+      this.sesionVencida = false,
+      this.funcionNoExiste = false,
+      this.esRegla = true,
+      this.funcion,
+      this.codigo});
 
   final String mensaje;
 
@@ -17,6 +23,14 @@ class ErrorDeServidor implements Exception {
 
   /// Verdadero cuando la función pedida (o esa forma de llamarla) todavía no está en el servidor.
   final bool funcionNoExiste;
+
+  /// Verdadero si es una regla del san (los `raise exception` del servidor, código P0001) o un aviso que la
+  /// persona puede arreglar; falso si es un fallo (5xx, permisos, tipos, respuestas raras).
+  final bool esRegla;
+
+  /// Qué función del servidor falló y con qué código, si se sabe (para reportar el fallo).
+  String? funcion;
+  String? codigo;
 
   @override
   String toString() => 'ErrorDeServidor: $mensaje';

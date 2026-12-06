@@ -1,3 +1,4 @@
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -50,6 +51,8 @@ import 'servidor/modo.dart';
 import 'tema.dart';
 import 'version/aviso_version.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
+import 'widgets/franja_fallo.dart';
+import 'real/fallos.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,6 +82,23 @@ void main() {
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
+    // Los fallos se le ofrecen a la persona para reportarlos (sin quitar lo que ya hacía cada gancho).
+    fallos.activo = true;
+    fallos.pantalla = () => rutaVisible.value ?? '/';
+    final void Function(FlutterErrorDetails)? alErrorAnterior = FlutterError.onError;
+    FlutterError.onError = (FlutterErrorDetails d) {
+      fallos.alExcepcion(d.exception);
+      if (alErrorAnterior != null) {
+        alErrorAnterior(d);
+      } else {
+        FlutterError.presentError(d);
+      }
+    };
+    final bool Function(Object, StackTrace)? alErrorDePlataforma = PlatformDispatcher.instance.onError;
+    PlatformDispatcher.instance.onError = (Object e, StackTrace pila) {
+      fallos.alExcepcion(e);
+      return alErrorDePlataforma?.call(e, pila) ?? false;
+    };
     // El enlace con el que se abrió la página (p. ej. «/u/<código>») se lee ANTES del primer
     // runApp: mientras se conecta, la pantalla de espera le informa su ruta al navegador y el
     // motor web da por perdida la del enlace (la app abría en Inicio en vez de en la invitación).
@@ -514,11 +534,12 @@ class MisanApp extends StatelessWidget {
               ),
               child: _PintorFondo(
                 child: ColumnaCentrada(
-                  child: ConBandaDeVersion(child: hijo ?? const SizedBox.shrink()),
+                  child: ConBandaDeVersion(child: ConFranjaDeFallo(child: hijo ?? const SizedBox.shrink())),
                 ),
               ),
             );
           },
+          navigatorKey: claveNavegador,
           scaffoldMessengerKey: claveAvisos,
           navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta(), rastroDeRutas],
           onGenerateRoute: _generar,

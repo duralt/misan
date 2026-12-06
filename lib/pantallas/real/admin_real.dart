@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart' show cuandoTexto;
+import '../../real/opiniones.dart';
 import '../../servidor/servidor.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
@@ -20,9 +21,13 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
     ('abierto', 'Sin revisar'),
     ('visto', 'Vistos'),
     ('resuelto', 'Resueltos'),
+    ('opiniones', 'Opiniones'),
   ];
   String _estado = 'abierto';
   List<ReporteReal>? _lista;
+  List<OpinionDePersona>? _opiniones;
+  ResumenOpiniones? _resumen;
+  final Set<String> _conDetalle = <String>{};
   String? _error;
   final Set<String> _ocupados = <String>{};
 
@@ -36,8 +41,29 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
     final String estado = _estado;
     setState(() {
       _lista = null;
+      _opiniones = null;
       _error = null;
     });
+    if (estado == 'opiniones') {
+      try {
+        ResumenOpiniones? res;
+        try {
+          res = await resumenOpinionesReal();
+        } on ErrorDeServidor catch (e) {
+          if (e.sesionVencida) rethrow;
+        }
+        final List<OpinionDePersona> o = await opinionesParaRevisarReal();
+        if (mounted && estado == _estado) {
+          setState(() {
+            _resumen = res;
+            _opiniones = o;
+          });
+        }
+      } on ErrorDeServidor catch (e) {
+        if (mounted && estado == _estado && !e.sesionVencida) setState(() => _error = e.mensaje);
+      }
+      return;
+    }
     try {
       final List<ReporteReal> r = await reportesParaRevisar(estado);
       if (mounted && estado == _estado) setState(() => _lista = r);
@@ -81,7 +107,24 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (r.esDeLaApp)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('Error de la app', style: t.textTheme.labelLarge!.copyWith(color: t.colorScheme.error)),
+              ),
             Text(r.texto, style: t.textTheme.bodyLarge),
+            if (r.detalle != null) ...<Widget>[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() {
+                    if (!_conDetalle.remove(r.id)) _conDetalle.add(r.id);
+                  }),
+                  child: Text(_conDetalle.contains(r.id) ? 'Ocultar detalle' : 'Ver detalle'),
+                ),
+              ),
+              if (_conDetalle.contains(r.id)) SelectableText(r.detalle!, style: t.textTheme.bodySmall),
+            ],
             const SizedBox(height: 6),
             Text(_meta(r), style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
@@ -111,7 +154,73 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
     );
   }
 
+  Widget _tarjetaOpinion(BuildContext context, OpinionDePersona o) {
+    final ThemeData t = Theme.of(context);
+    final DateTime? c = o.creado;
+    final String? momento = textoDeMomento(o.momento);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text('${o.puntaje} de 5 · ${palabraDeNota(o.puntaje)}', style: t.textTheme.titleMedium),
+            if (o.comentario != null) ...<Widget>[const SizedBox(height: 4), Text(o.comentario!, style: t.textTheme.bodyLarge)],
+            const SizedBox(height: 6),
+            Text(
+              <String>[
+                o.deNombre ?? 'Alguien',
+                if (c != null) cuandoTexto(c, DateTime.now()),
+                if (momento != null) momento,
+                if (o.version != null) 'versión ${o.version}',
+              ].join(' · '),
+              style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cuerpoOpiniones(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final List<OpinionDePersona>? lista = _opiniones;
+    if (_error != null && lista == null) {
+      return ListView(padding: const EdgeInsets.all(16), children: <Widget>[
+        ErrorConIcono(_error!),
+        const SizedBox(height: 16),
+        Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _leer, child: const Text('Reintentar'))),
+      ]);
+    }
+    if (lista == null) return const Center(child: CircularProgressIndicator());
+    final ResumenOpiniones? r = _resumen;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: <Widget>[
+        if (r != null && r.cuantas > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+              Text(r.linea, style: t.textTheme.titleMedium),
+              Text(
+                <String>[for (int n = 5; n >= 1; n--) '$n: ${r.porNota[n - 1]}'].join(' · '),
+                style: t.textTheme.bodyMedium,
+              ),
+            ]),
+          ),
+        if (lista.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text('Todavía no hay opiniones.', textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
+          ),
+        for (final OpinionDePersona o in lista) _tarjetaOpinion(context, o),
+      ],
+    );
+  }
+
   Widget _cuerpo(BuildContext context) {
+    if (_estado == 'opiniones') return _cuerpoOpiniones(context);
     final ThemeData t = Theme.of(context);
     final List<ReporteReal>? lista = _lista;
     if (_error != null && lista == null) {
@@ -144,7 +253,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportes de problemas'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(_estado == 'opiniones' ? 'Opiniones' : 'Reportes de problemas'), leading: BotonVolver('/perfil')),
       body: Column(
         children: <Widget>[
           Padding(

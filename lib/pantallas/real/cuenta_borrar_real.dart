@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, TextInputFormatter;
 
 import '../../real/acciones_reales.dart';
+import '../../real/fallos.dart';
+import '../../widgets/franja_fallo.dart' show ArgumentosReportar;
 import '../../real/conectado.dart' show hojaProximaEntrega;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
@@ -103,10 +105,13 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
 
 /// «Reportar un problema» (ruta `/reportar`): texto de 10 a 1000 letras; un solo envío.
 class PantallaReportarReal extends StatefulWidget {
-  const PantallaReportarReal({super.key, this.pantalla = '/perfil'});
+  const PantallaReportarReal({super.key, this.pantalla = '/perfil', this.fallo});
 
   /// La ruta desde donde se abrió (va en el reporte).
   final String pantalla;
+
+  /// Si se abrió desde la franja de un fallo: el fallo (el texto de la persona es opcional).
+  final FalloApp? fallo;
 
   @override
   State<PantallaReportarReal> createState() => _EstadoReportarReal();
@@ -125,7 +130,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
     super.dispose();
   }
 
-  bool get _puede => !_enviando && _c.text.trim().length >= minimo;
+  bool get _puede => !_enviando && (widget.fallo != null || _c.text.trim().length >= minimo);
 
   Future<void> _enviar() async {
     if (!_puede) return;
@@ -135,7 +140,14 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
     });
     final NavigatorState nav = Navigator.of(context);
     try {
-      await reportarProblemaReal(_c.text.trim(), widget.pantalla, versionCompilada);
+      final FalloApp? fallo = widget.fallo;
+      final String texto = _c.text.trim();
+      await reportarProblemaReal(
+        fallo != null && texto.isEmpty ? 'Fallo de la app (la persona no escribió más).' : texto,
+        widget.pantalla,
+        versionCompilada,
+        detalle: fallo?.detalle(versionCompilada),
+      );
       if (!mounted) return;
       nav.pop();
       // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
@@ -163,6 +175,20 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
+          if (widget.fallo != null) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: t.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Lo que vamos a enviar: la pantalla (${widget.pantalla}), la versión ($versionCorta) y el mensaje del fallo.',
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _c,
             minLines: 4,
@@ -170,7 +196,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
             maxLength: maximo,
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(maximo)],
-            decoration: campo('¿Qué pasó?'),
+            decoration: campo(widget.fallo != null ? '¿Qué estabas haciendo?' : '¿Qué pasó?'),
             onChanged: (String _) => setState(() => _error = null),
           ),
           const SizedBox(height: 8),
@@ -178,7 +204,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
             'Cuéntalo con tus palabras: qué tocaste y qué esperabas que pasara.',
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
-          if (n > 0 && n < minimo) ...<Widget>[
+          if (widget.fallo == null && n > 0 && n < minimo) ...<Widget>[
             const SizedBox(height: 4),
             Text('Escribe al menos $minimo letras (llevas $n).',
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
@@ -192,7 +218,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
             onPressed: _puede ? _enviar : null,
             child: _enviando
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Enviar'),
+                : Text(widget.fallo != null ? 'Enviar reporte' : 'Enviar'),
           ),
         ],
       ),

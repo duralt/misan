@@ -15,6 +15,7 @@ import 'invitacion_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'admin_real.dart';
+import '../../widgets/franja_fallo.dart' show ArgumentosReportar;
 import 'texto_legal_real.dart';
 import '../../real/admin_real.dart';
 import 'celular_real.dart';
@@ -93,7 +94,9 @@ import 'vigila_sesion.dart';
       return (pantalla: con(const PantallaBorrarCuentaReal()), nombre: '/perfil/borrar');
     case '/reportar':
       return (
-        pantalla: con(PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
+        pantalla: con(argumentos is ArgumentosReportar
+            ? PantallaReportarReal(pantalla: argumentos.pantalla, fallo: argumentos.fallo)
+            : PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
         nombre: '/reportar'
       );
     case '/admin/reportes':

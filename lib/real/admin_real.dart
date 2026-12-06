@@ -13,6 +13,8 @@ class ReporteReal {
     this.pantalla,
     this.version,
     this.deNombre,
+    this.origen,
+    this.detalle,
   });
 
   final String id;
@@ -22,6 +24,14 @@ class ReporteReal {
   final String? pantalla;
   final String? version;
   final String? deNombre;
+
+  /// `error` si lo armó la app tras un fallo; nulo o `persona` si lo escribió la persona.
+  final String? origen;
+
+  /// Pantalla, función, código y mensaje del fallo (solo en los reportes de la app).
+  final String? detalle;
+
+  bool get esDeLaApp => origen == 'error';
 
   static ReporteReal? deFila(Map<String, Object?> f) {
     final Object? id = f['id'];
@@ -35,6 +45,8 @@ class ReporteReal {
       pantalla: ver(f['pantalla']),
       version: ver(f['version']),
       deNombre: ver(f['de_nombre']),
+      origen: ver(f['origen']),
+      detalle: ver(f['detalle']),
     );
   }
 }

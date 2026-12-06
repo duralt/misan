@@ -2,6 +2,7 @@ import '../datos.dart';
 import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
+import 'opiniones.dart';
 import 'sesion_real.dart';
 
 // Las acciones del modo real: cada una es UNA llamada a una función del servidor y después se
@@ -156,6 +157,7 @@ Future<String> sortearReal(String sanId) async {
 
 Future<void> activarSanReal(String sanId) async {
   await _llamarYLeer('activar_san', <String, Object?>{'p_san': sanId});
+  opiniones.momentoBueno('san_empezado');
 }
 
 /// «Cómo se comprueba» con lo que guarda el servidor: la clave, cuántos entraron y qué sale al
@@ -535,11 +537,21 @@ Future<void> cambiarSanReal(String sanId, {String? nombre, int? cuota}) => _llam
       if (cuota != null) 'p_cuota': cuota,
     });
 
-/// `reportar_problema`: el texto, la pantalla desde donde se abrió y la versión.
-Future<void> reportarProblemaReal(String texto, String pantalla, String version) async {
-  await vigilarSesion(() => servidor.rpc('reportar_problema', <String, Object?>{
-        'p_texto': texto,
-        'p_pantalla': pantalla,
-        'p_version': version,
-      }));
+/// `reportar_problema`: el texto, la pantalla desde donde se abrió y la versión. Con [detalle] (un fallo de la
+/// app) viaja también `p_detalle` y `p_origen = 'error'`; si el servidor todavía no acepta esos parámetros,
+/// el detalle va dentro del texto.
+Future<void> reportarProblemaReal(String texto, String pantalla, String version, {String? detalle}) async {
+  final Map<String, Object?> base = <String, Object?>{'p_texto': texto, 'p_pantalla': pantalla, 'p_version': version};
+  if (detalle == null) {
+    await vigilarSesion(() => servidor.rpc('reportar_problema', base));
+    return;
+  }
+  try {
+    await vigilarSesion(() => servidor.rpc(
+        'reportar_problema', <String, Object?>{...base, 'p_detalle': detalle, 'p_origen': 'error'}));
+  } on ErrorDeServidor catch (e) {
+    if (!e.funcionNoExiste) rethrow;
+    await vigilarSesion(
+        () => servidor.rpc('reportar_problema', <String, Object?>{...base, 'p_texto': '$texto\n\n$detalle'}));
+  }
 }

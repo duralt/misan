@@ -12,6 +12,7 @@ class PersonaReal {
     this.terminosVersion,
     this.terminosAceptadosEn,
     this.conTerminos = false,
+    this.creada,
   });
 
   final String id;
@@ -26,6 +27,9 @@ class PersonaReal {
 
   /// El servidor trae las columnas de términos (si no, no se pide aceptar nada).
   final bool conTerminos;
+
+  /// Cuándo se creó la cuenta (nulo si el servidor no lo trae).
+  final DateTime? creada;
 
   /// Hay que pedirle que acepte los términos [version]: el servidor los maneja y no aceptó esa versión.
   bool debeAceptar(String version) => conTerminos && terminosVersion != version;
@@ -72,6 +76,7 @@ Future<PersonaReal> miPersona() async {
     conTerminos: f.containsKey('terminos_version'),
     terminosVersion: f['terminos_version'] as String?,
     terminosAceptadosEn: DateTime.tryParse('${f['terminos_aceptados_en']}'),
+    creada: DateTime.tryParse('${f['creada']}')?.toLocal(),
   );
 }
 

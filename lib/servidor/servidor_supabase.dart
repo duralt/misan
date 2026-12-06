@@ -23,11 +23,13 @@ class ServidorSupabase implements Servidor {
   }
 
   /// Ejecuta [accion] y deja pasar solo [ErrorDeServidor] (ver [traducirError]).
-  Future<T> _proteger<T>(Future<T> Function() accion) async {
+  Future<T> _proteger<T>(Future<T> Function() accion, {String? funcion}) async {
     try {
       return await accion();
     } catch (e) {
-      throw traducirError(e);
+      final ErrorDeServidor r = traducirError(e);
+      r.funcion ??= funcion;
+      throw r;
     }
   }
 
@@ -60,7 +62,7 @@ class ServidorSupabase implements Servidor {
 
   @override
   Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]) =>
-      _proteger<Object?>(() async => await _cliente.rpc(funcion, params: datos));
+      _proteger<Object?>(() async => await _cliente.rpc(funcion, params: datos), funcion: funcion);
 
   @override
   Future<List<Map<String, Object?>>> leer(
@@ -138,7 +140,7 @@ ErrorDeServidor traducirError(Object e) {
     // Sin código de estado no hubo respuesta del servidor: es falta de red. Con código (502, 503...)
     // el servidor sí contestó y falló.
     if (e.statusCode == null) return ErrorDeServidor(_sinConexion, sinRed: true);
-    return ErrorDeServidor(_falloDelServidor);
+    return ErrorDeServidor(_falloDelServidor, esRegla: false);
   }
   if (e is AuthException) {
     final String? codigo = e.code;
@@ -160,11 +162,11 @@ ErrorDeServidor traducirError(Object e) {
         codigo == 'email_address_invalid') {
       return ErrorDeServidor('No pudimos enviar el código a ese correo.');
     }
-    if ((int.tryParse(estado ?? '') ?? 0) >= 500) return ErrorDeServidor(_falloDelServidor);
+    if ((int.tryParse(estado ?? '') ?? 0) >= 500) return ErrorDeServidor(_falloDelServidor, esRegla: false);
     if (estado == '401' || estado == '403') {
       return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
     }
-    return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
+    return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false, codigo: codigo);
   }
   if (e is PostgrestException) {
     // PGRST301 y PGRST303: JWT vencido o inválido; 401: la base no reconoce la sesión.
@@ -176,17 +178,17 @@ ErrorDeServidor traducirError(Object e) {
       return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', funcionNoExiste: true);
     }
     // Las funciones nuestras (P0001 y los demás) ya mandan su mensaje en español.
-    return ErrorDeServidor(e.message);
+    return ErrorDeServidor(e.message, esRegla: e.code == 'P0001', codigo: e.code);
   }
   if (e is StorageException) {
     final String estado = e.statusCode ?? '';
     if (estado == '401' || estado == '403') {
-      return ErrorDeServidor('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.');
+      return ErrorDeServidor('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.', esRegla: false, codigo: estado);
     }
     if (estado == '413' || e.message.toLowerCase().contains('size')) {
       return ErrorDeServidor('Ese comprobante pesa mucho. Prueba con otra foto.');
     }
-    return ErrorDeServidor('No se pudo subir el comprobante. Inténtalo otra vez.');
+    return ErrorDeServidor('No se pudo subir el comprobante. Inténtalo otra vez.', esRegla: false, codigo: estado);
   }
   if (e is TimeoutException) return ErrorDeServidor(_sinConexion, sinRed: true);
   // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.
@@ -196,5 +198,5 @@ ErrorDeServidor traducirError(Object e) {
   if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
     return ErrorDeServidor(_sinConexion, sinRed: true);
   }
-  return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.');
+  return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false, codigo: tipo);
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
+import 'opiniones.dart';
 import 'sesion_real.dart';
 
 // Los pagos del modo real. Todo sale del servidor: lo que cada quien debe, envió y tiene
@@ -516,6 +517,7 @@ Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? c
     'p_monto': monto,
     'p_captura_path': ruta,
   });
+  opiniones.momentoBueno('cuota_pagada');
 }
 
 /// «Me llegó» (confirmado) o «No llegó» (no_llego).
@@ -534,6 +536,7 @@ Future<void> revisarPagoReal(PagoReal pago, bool llego) async {
     rethrow;
   }
   await recargarTrasGuardar();
+  if (llego) opiniones.momentoBueno('pago_confirmado');
 }
 
 /// El monto escrito a mano: solo pesos enteros (dígitos). Nulo si trae punto, coma, letras o está vacío.

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../almacen/almacen_base.dart';
 import '../servidor/servidor.dart';
+import 'fallos.dart';
 
 /// Estado de la sesión del modo real. Las pantallas lo escuchan; las acciones van por aquí.
 class EstadoSesion extends ChangeNotifier {
@@ -175,6 +176,7 @@ Future<T> vigilarSesion<T>(Future<T> Function() llamada) async {
     return await llamada();
   } on ErrorDeServidor catch (e) {
     if (e.sesionVencida) sesionReal.vencida();
+    fallos.alErrorDelServidor(e);
     rethrow;
   }
 }

@@ -4,6 +4,8 @@ import 'package:misan/pantallas/real/datos_real.dart';
 import 'package:misan/real/admin_real.dart';
 import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/celular_propio.dart';
+import 'package:misan/real/fallos.dart';
+import 'package:misan/real/opiniones.dart';
 import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/real/sesion_real.dart';
 import 'package:misan/servidor/modo.dart';
@@ -21,11 +23,17 @@ void prepararReal(ServidorFalso falso) {
   avisosReales.limpiar();
   celularPropio.limpiar();
   adminReal.limpiar();
+  fallos.limpiar();
+  fallos.activo = false;
+  opiniones.limpiar();
   addTearDown(() {
     sanesReales.limpiar();
     avisosReales.limpiar();
     celularPropio.limpiar();
     adminReal.limpiar();
+    fallos.limpiar();
+    fallos.activo = false;
+    opiniones.limpiar();
     modoRealForzado = null;
     borradorDatos.borrar();
   });

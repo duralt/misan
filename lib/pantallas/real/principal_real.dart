@@ -8,6 +8,9 @@ import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
 import '../../paises.dart' show celularBonito;
+import '../../main.dart' show rutaVisible;
+import '../../real/fallos.dart';
+import '../../real/opiniones.dart';
 import '../../real/persona_real.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -22,6 +25,7 @@ import '../../widgets/iniciales.dart';
 import '../../widgets/marca.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
+import 'opinion_real.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
 import 'pagos_real.dart' show filasDePagosReal, filasMasAdelanteReal;
 
@@ -71,6 +75,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
     adminReal.addListener(_repintar);
+    opiniones.addListener(_quizaOpinar);
+    rutaVisible.addListener(_quizaOpinar);
     _cargar();
   }
 
@@ -80,11 +86,54 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
     adminReal.removeListener(_repintar);
+    opiniones.removeListener(_quizaOpinar);
+    rutaVisible.removeListener(_quizaOpinar);
     super.dispose();
   }
 
   void _repintar() {
     if (mounted) setState(() {});
+  }
+
+  bool _preguntandoOpinion = false;
+
+  /// Tras algo bueno (pago confirmado, cuota pagada, san empezado), al volver a una pantalla principal se
+  /// le pregunta una sola vez por sesión cómo le ha ido. Solo si la cuenta tiene 3 días o más, no opinó ni
+  /// dijo «Ahora no» en 30 días y no acaba de ver la franja de un fallo.
+  Future<void> _quizaOpinar() async {
+    final String? momento = opiniones.momentoPendiente;
+    final PersonaReal? p = _persona;
+    if (momento == null || p == null || _preguntandoOpinion || opiniones.preguntadaEnSesion || !mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (const <String>['/inicio', '/sanes', '/pagos', '/perfil'].contains(rutaVisible.value) == false) return;
+    if (fallos.franjaReciente()) return;
+    _preguntandoOpinion = true;
+    try {
+      final ({bool disponible, DateTime? cuando}) u = await miUltimaOpinionReal();
+      if (!mounted || !u.disponible || opiniones.momentoPendiente == null) return;
+      final DateTime ahora = DateTime.now();
+      if (!opinionToca(
+        cuentaCreada: p.creada,
+        ultimaOpinion: u.cuando,
+        ultimoAhoraNo: opiniones.ultimoAhoraNo,
+        ahora: ahora,
+        franjaReciente: fallos.franjaReciente(),
+      )) {
+        return;
+      }
+      opiniones.preguntadaEnSesion = true;
+      final String? m = opiniones.tomarMomento();
+      final bool mando = await mostrarHojaOpinion(context, momento: m);
+      if (!mando) {
+        opiniones.guardarAhoraNo(DateTime.now());
+      } else if (mounted) {
+        avisar(context, 'Gracias por tu opinión.');
+      }
+    } on ErrorDeServidor {
+      // Preguntar es un extra: si falla, no se le dice nada.
+    } finally {
+      _preguntandoOpinion = false;
+    }
   }
 
   bool _terminosPedidos = false;
@@ -600,6 +649,16 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     subtitulo: 'Cuéntanos qué pasó',
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/reportar', arguments: '/perfil'),
+                  ),
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.verificado),
+                    titulo: 'Opinar sobre MiSan',
+                    subtitulo: 'Pon una nota del 1 al 5',
+                    flecha: true,
+                    alTocar: () async {
+                      final bool mando = await mostrarHojaOpinion(context);
+                      if (mando && context.mounted) avisar(context, 'Gracias por tu opinión.');
+                    },
                   ),
                 ]),
                 ListenableBuilder(
