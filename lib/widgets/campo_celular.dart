@@ -20,10 +20,37 @@ class ControladorCelular extends TextEditingController {
 
   Pais get pais => _pais;
 
+  /// Lo que se dice debajo cuando el país cambió solo («Parece un número de Canadá…»).
+  String? aviso;
+
+  /// La persona eligió el país a mano: para este número ya no se cambia solo.
+  bool _aMano = false;
+
+  /// Cambia el país por lo que dice el código de área del +1 (no se recuerda como el de siempre).
+  void _cambiarSolo(Pais p) {
+    _pais = p;
+    aviso = 'Parece un número de ${p.nombre}. Cambiamos el país.';
+    notifyListeners();
+  }
+
+  /// Mira las tres primeras cifras: dentro del +1, el código de área decide el país.
+  void revisarArea() {
+    if (vacio) {
+      _aMano = false;
+      aviso = null;
+      return;
+    }
+    if (_aMano || _internacional(text) || _pais.codigo != '1') return;
+    final Pais? p = paisDelMasUno(text);
+    if (p != null && p != _pais) _cambiarSolo(p);
+  }
+
   /// Cambia el país (y se recuerda para la próxima vez), conservando los dígitos escritos.
   set pais(Pais p) {
     if (p == _pais) return;
     _pais = p;
+    _aMano = true;
+    aviso = null;
     estado.paisCelular = p;
     if (_internacional(text)) {
       // Un «+…» a medio escribir contradice el país elegido a mano: el campo se limpia.
@@ -47,6 +74,8 @@ class ControladorCelular extends TextEditingController {
       return;
     }
     _pais = paisDeE164(e)!;
+    aviso = null;
+    _aMano = false;
     text = nacionalBonito(_pais, e.substring(1 + _pais.codigo.length));
     notifyListeners();
   }
@@ -282,6 +311,8 @@ class CampoCelular extends StatelessWidget {
       if (e != null) {
         controlador.ponerCelular(e);
       }
+    } else {
+      controlador.revisarArea();
     }
     alCambiar?.call(controlador.text);
   }
@@ -294,7 +325,8 @@ class CampoCelular extends StatelessWidget {
       listenable: controlador,
       builder: (BuildContext context, Widget? _) {
         final Pais pais = controlador.pais;
-        return Row(
+        final String? aviso = controlador.aviso;
+        final Widget fila = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Semantics(
@@ -347,6 +379,20 @@ class CampoCelular extends StatelessWidget {
                 textInputAction: accion,
                 onSubmitted: alEnviar,
                 onChanged: _cambio,
+              ),
+            ),
+          ],
+        );
+        if (aviso == null) return fila;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            fila,
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(aviso, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
               ),
             ),
           ],

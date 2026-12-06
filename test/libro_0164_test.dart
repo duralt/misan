@@ -358,8 +358,9 @@ void main() {
           isFalse);
     });
 
-    test('un +1 con un área que no está en la lista es «Norteamérica», no Estados Unidos', () {
-      final Pais p = paisDeE164('+12995550123')!;
+    test('un +1 sin área posible es «Norteamérica»; con un área válida que no es de otro país, Estados Unidos', () {
+      expect(paisDeE164('+12995550123')!.nombre, 'Estados Unidos');
+      final Pais p = paisDeE164('+11115550123')!;
       expect(p.nombre, 'Norteamérica');
       expect(p.mas, '+1');
       expect(paisDeE164('+12015550123')!.nombre, 'Estados Unidos');

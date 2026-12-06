@@ -107,7 +107,7 @@ BT|Bután|975|7|8|
 CV|Cabo Verde|238|7|7|
 KH|Camboya|855|8|9|
 CM|Camerún|237|8|9|
-CA|Canadá|1|10|10|204 226 236 249 250 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942
+CA|Canadá|1|10|10|204 226 236 249 250 257 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942
 QA|Catar|974|8|8|
 TD|Chad|235|8|8|
 CZ|Chequia|420|9|9|
@@ -397,8 +397,31 @@ Pais _elegirPorArea(List<Pais> candidatos, String nacional) {
   for (final Pais p in candidatos) {
     if (p.areas.isEmpty) return p;
   }
-  // Un «+1» con un área que no es de ningún país de la lista: no se adivina el país.
-  return candidatos.first.codigo == '1' ? paisNorteamerica : candidatos.first;
+  // Dentro del +1 el código de área decide: un área válida que no es de otro país es Estados Unidos.
+  if (candidatos.first.codigo == '1') return paisDelMasUno(nacional) ?? paisNorteamerica;
+  return candidatos.first;
+}
+
+/// Los códigos de área del +1 que NO son de Estados Unidos, cada uno con su país: República
+/// Dominicana, Puerto Rico, Canadá, el Caribe y el Pacífico. Sale de la lista de países de arriba,
+/// que se comprobó contra «List of North American Numbering Plan area codes» (Wikipedia, NANPA).
+final Map<String, Pais> areasDelMasUno = <String, Pais>{
+  for (final Pais p in paises)
+    if (p.codigo == '1' && p.iso != 'US')
+      for (final String a in p.areas) a: p,
+};
+
+/// El país de un número del +1 por su código de área (las 3 primeras cifras de [digitos]): el de la
+/// tabla [areasDelMasUno]; si el área es válida (primera cifra de 2 a 9, no termina en 11) y no
+/// está en la tabla, Estados Unidos. Con menos de 3 cifras, o un área imposible, nulo.
+Pais? paisDelMasUno(String digitos) {
+  final String d = _soloDigitos(digitos);
+  if (d.length < 3) return null;
+  final String area = d.substring(0, 3);
+  final Pais? otro = areasDelMasUno[area];
+  if (otro != null) return otro;
+  if (!RegExp(r'^[2-9]').hasMatch(area) || area.endsWith('11')) return null;
+  return paisPorIso('US');
 }
 
 /// Lo que se muestra para un «+1» cuya área no está en la lista: «+1» y «Norteamérica». No sale
