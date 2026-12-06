@@ -109,6 +109,8 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     telefonoReal(tester);
+    // Más alto: con la fila del celular, la versión queda abajo.
+    tester.view.physicalSize = const Size(390, 1600);
     await abrir(tester, '/perfil');
     expect(find.text('AP'), findsOneWidget);
     expect(find.text('Ana Pérez'), findsWidgets);

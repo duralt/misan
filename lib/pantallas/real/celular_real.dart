@@ -49,8 +49,9 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
       setState(() => _guardando = false);
       return;
     }
-    avisar(context, e164.isEmpty ? 'Celular quitado.' : 'Celular guardado.');
     Navigator.of(context).pop();
+    // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
+    avisar(context, e164.isEmpty ? 'Celular quitado.' : 'Celular guardado.');
   }
 
   @override

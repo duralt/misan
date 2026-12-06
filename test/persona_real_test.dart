@@ -103,6 +103,10 @@ void main() {
       (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
+    // Más alto: con la fila del celular, «Cerrar sesión» queda abajo.
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await abrir(tester, '/perfil');
     expect(find.text('Ana Pérez'), findsWidgets);
     expect(find.text('ana@ejemplo.com'), findsWidgets);

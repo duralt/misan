@@ -80,19 +80,19 @@ void main() {
       await tester.pump();
       await tocar(tester, find.text('Guardar'));
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.textContaining('falta 1 teléfono'), findsNothing);
+      expect(find.text('Falta el teléfono'), findsNothing);
       await cerrar(tester);
     });
 
     testWidgets('con el repetido sin corregir, el armado sigue sin su teléfono', (WidgetTester tester) async {
       await abrir(tester, '/armar');
-      expect(find.textContaining('falta 1 teléfono'), findsWidgets);
+      expect(find.text('Falta el teléfono'), findsOneWidget);
       await tocar(tester, find.text('Domingo Báez'));
       await tester.enterText(campoDe('Teléfono'), '809-555-0101');
       await tester.pump();
       await tocar(tester, find.descendant(of: find.byType(BottomSheet), matching: find.byTooltip('Volver')));
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.textContaining('falta 1 teléfono'), findsWidgets);
+      expect(find.text('Falta el teléfono'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -156,7 +156,8 @@ void main() {
       prepararReal(f);
       await abrir(tester, '/san/s-1');
       await tocar(tester, find.text('Personas y fechas'));
-      await tocar(tester, find.text('Ana Pérez'));
+      // Quien organiza lleva la marca «Tú» junto al nombre.
+      await tocar(tester, find.textContaining('Ana Pérez'));
       expect(find.text('Tu celular se pone en Perfil.'), findsOneWidget);
       expect(campoDe('Teléfono'), findsNothing);
       await cerrar(tester);
