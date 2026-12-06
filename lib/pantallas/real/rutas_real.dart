@@ -1,17 +1,28 @@
 import 'package:flutter/widgets.dart';
 
+import '../../real/conectado.dart';
 import '../../real/sesion_real.dart';
 import 'datos_real.dart';
 import 'entrar_real.dart';
 import '../apariencia.dart';
 import '../../real/persona_real.dart';
 import 'principal_real.dart';
+import 'san_real.dart';
 import 'vigila_sesion.dart';
 
-/// Rutas del modo real (solo se usan si `modoReal`). Ninguna ruta lleva a una pantalla de la
-/// maqueta (ni siquiera «/invitacion» y «/u»: hasta la fase C2 se tratan como cualquier otra).
-/// Devuelve también el nombre de la ruta que de verdad se abre.
-({Widget pantalla, String nombre}) pantallaDelModoReal(String ruta, [Object? argumentos]) {
+/// Rutas del modo real (solo se usan si `modoReal`). Las pantallas de la maqueta solo se abren
+/// si su ruta está en la lista blanca ([rutaConectada]); las demás rutas de la maqueta abren la
+/// hoja «Esto llega en la próxima entrega» ([hoja] verdadero). Devuelve también el nombre de la
+/// ruta que de verdad se abre.
+({Widget pantalla, String nombre, bool hoja}) pantallaDelModoReal(String ruta,
+    [Object? argumentos, List<String> rutasDeLaMaqueta = const <String>[]]) {
+  final ({Widget pantalla, String nombre}) r = _pantalla(ruta, argumentos);
+  final bool esDeLaMaqueta = rutasDeLaMaqueta.contains(ruta) || ruta.startsWith('/u/') || ruta.startsWith('/recordatorios/');
+  final bool hoja = sesionReal.actual != null && esDeLaMaqueta && !rutaConectada(ruta);
+  return (pantalla: r.pantalla, nombre: hoja ? ruta : r.nombre, hoja: hoja);
+}
+
+({Widget pantalla, String nombre}) _pantalla(String ruta, Object? argumentos) {
   final bool haySesion = sesionReal.actual != null;
   if (!haySesion) {
     // Sin sesión, cualquier ruta lleva a Entrar (el código solo si ya se pidió uno).
@@ -36,6 +47,9 @@ import 'vigila_sesion.dart';
     case '/perfil':
       return (pantalla: con(const PantallaPrincipalReal(pestana: 3)), nombre: '/perfil');
     default:
+      if (ruta.startsWith('/san/') && ruta.length > 5) {
+        return (pantalla: con(PantallaSanReal(id: ruta.substring(5))), nombre: ruta);
+      }
       // Con sesión, todo lo demás es Inicio (las pantallas de muestra no existen en el modo real).
       return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
   }

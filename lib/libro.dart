@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'datos.dart';
 import 'salidas.dart';
+import 'servidor/modo.dart' show modoReal;
 import 'sin_terminar.dart' show sinTerminar;
 import 'xlsx/escribir_xlsx.dart';
 
@@ -408,6 +409,8 @@ List<(Miembro, Miembro, int)> transferenciasDeEntrega(San san, EntregaDelSan e, 
 /// (salvo [_atrasosDeDemostracion]); en la entrega en curso, lo que la demostración trae enviado
 /// o confirmado. Es lo que traería la base; lo que se escribe en la app va encima.
 RegistroPago? semillaDelLibro(San san, int k, Miembro de, Miembro para, DateTime fechaEntrega) {
+  // En el modo real no hay historia de muestra: los pagos llegarán del servidor.
+  if (modoReal) return null;
   RegistroPago reg(
     EstadoMovimiento e,
     DateTime cuando, {

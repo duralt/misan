@@ -27,7 +27,7 @@ class AvatarPersona extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // La persona de la sesión toma su avatar del estado, que puede cambiar en Perfil.
-    if (identical(miembro, Gente.yokasta)) {
+    if (identical(miembro, yo)) {
       return ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) =>

@@ -28,7 +28,7 @@ class FilaMiembro extends StatelessWidget {
     return Fila(
       inicio: AvatarPersona(miembro),
       titulo: miembro.nombre,
-      marca: miembro == Gente.yokasta ? 'Tú' : null,
+      marca: miembro == yo ? 'Tú' : null,
       subtitulo: subtitulo,
       flecha: alTocar != null,
       alTocar: alTocar,

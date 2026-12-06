@@ -184,7 +184,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       child: Row(
         children: <Widget>[
           Text(
-            'Hoy, ${fechaCorta(hoyMaqueta)}',
+            'Hoy, ${fechaCorta(hoy)}',
             style: Theme.of(context)
                 .textTheme
                 .labelMedium!
@@ -498,7 +498,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final int total = cuenta.total;
     final int nOtros = cuenta.pagos;
     final int falta = deben;
-    final bool yoRecibo = san.turnoProximo.miembro == Gente.yokasta;
+    final bool yoRecibo = san.turnoProximo.miembro == yo;
 
     List<CuotaMiembro> visibles;
     if (_filtro == 0) {

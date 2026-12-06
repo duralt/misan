@@ -87,7 +87,7 @@ class PantallaMiembro extends StatelessWidget {
   Widget _fila(BuildContext context, San san, CuotaHistorial q, int i) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final bool soyYo = miembro == Gente.yokasta;
+    final bool soyYo = miembro == yo;
     final String fecha = fechaConDia(q.fecha);
     Widget? pie;
     String? subtitulo;
@@ -180,7 +180,7 @@ class PantallaMiembro extends StatelessWidget {
               : turnos.firstWhere((Turno u) => u.miembro == miembro, orElse: () => turnos.first);
           final List<String> sinTurno = turno == null ? movimientosSinTurno(san, miembro) : <String>[];
           // Quien solo participa ve de otra persona su nombre, su turno y su fecha, nada más.
-          if (!puedeOrganizar(san) && miembro != Gente.yokasta) {
+          if (!puedeOrganizar(san) && miembro != yo) {
             return ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: <Widget>[
@@ -232,7 +232,7 @@ class PantallaMiembro extends StatelessWidget {
           final int aTiempo =
               filas.where((CuotaHistorial q) => q.confirmada && !q.conAtraso).length;
           final int conAtraso = filas.where((CuotaHistorial q) => q.conAtraso).length;
-          final CuentaCobro cuenta = miembro == Gente.yokasta ? estado.cuenta : miembro.cuenta;
+          final CuentaCobro cuenta = miembro == yo ? estado.cuenta : miembro.cuenta;
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[

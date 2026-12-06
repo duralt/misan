@@ -319,7 +319,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             hijos: <Widget>[
               Fila(
                 titulo: 'Aceptaste. ${org.corto} tiene que aprobarte.',
-                subtitulo: '${san.nombre} · ${fechaCorta(hoyMaqueta)}',
+                subtitulo: '${san.nombre} · ${fechaCorta(hoy)}',
               ),
             ],
           ),
@@ -846,7 +846,7 @@ class PantallaSanPrimas extends StatelessWidget {
                 Fila(
                   inicio: AvatarPersona(dentro[i]),
                   titulo: dentro[i].nombre,
-                  marca: dentro[i] == Gente.yokasta ? 'Tú' : null,
+                  marca: dentro[i] == yo ? 'Tú' : null,
                   subtitulo: dentro[i] == san.organiza ? 'Organiza' : null,
                 ),
             ],

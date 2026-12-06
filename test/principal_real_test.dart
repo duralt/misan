@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('con un san del servidor sale su fila', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
-    f.tablas['sanes']!.add(<String, Object?>{'id': 's-1', 'nombre': 'San de ejemplo', 'estado': 'activo'});
+    ponerSanDeEjemplo(f);
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
@@ -108,7 +108,7 @@ void main() {
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     expect(find.text('Tu cuenta'), findsOneWidget);
     expect(find.text('Apariencia'), findsWidgets);
-    expect(find.text('MiSan 0.17.6 · versión conectada de prueba'), findsOneWidget);
+    expect(find.text('MiSan 0.18.0 · versión conectada de prueba'), findsOneWidget);
     await tester.tap(find.text('Nombre'));
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);

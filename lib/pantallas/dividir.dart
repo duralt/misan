@@ -284,7 +284,7 @@ class PantallaDivision extends StatelessWidget {
       builder: (BuildContext context, Widget? _) {
         final DivisionDeNumero? d = estado.divisionPorId(id);
         if (d == null) return const _SinDivision();
-        if (d.contexto.de == Gente.yokasta) return _EstadoPropio(division: d);
+        if (d.contexto.de == yo) return _EstadoPropio(division: d);
         final San? san = sanDeDivision(d.contexto.sanId);
         if (san == null || !puedeOrganizar(san)) return const _SinDivision();
         return _ParaOrganizar(division: d);
@@ -314,7 +314,7 @@ class _SinDivision extends StatelessWidget {
 List<Widget> _cuentas(BuildContext context, DivisionDeNumero d) {
   final ThemeData t = Theme.of(context);
   return <Widget>[
-    Text(d.contexto.de == Gente.yokasta ? d.lineaTuya : d.lineaDeQuienDivide,
+    Text(d.contexto.de == yo ? d.lineaTuya : d.lineaDeQuienDivide,
         style: t.textTheme.bodyLarge),
     const SizedBox(height: 8),
     Text(d.lineaDeLaOtra, style: t.textTheme.bodyLarge),

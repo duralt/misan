@@ -44,6 +44,7 @@ import 'pantallas/unirme.dart';
 import 'pantallas/validar.dart';
 import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
+import 'real/conectado.dart';
 import 'servidor/modo.dart';
 import 'tema.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
@@ -62,9 +63,13 @@ void main() {
   // Lo guardado en el teléfono se lee antes del primer cuadro.
   final AlmacenLocal almacen = almacenDelNavegador();
   apariencia.usarAlmacen(almacen);
-  sinTerminar.usarAlmacen(almacen);
-  estado.usarAlmacen(almacen);
-  sinTerminar.revisar();
+  // En el modo real no se lee nada de la maqueta guardado en el navegador (mismo sitio): solo
+  // la apariencia es de las dos.
+  if (!modoReal) {
+    sinTerminar.usarAlmacen(almacen);
+    estado.usarAlmacen(almacen);
+    sinTerminar.revisar();
+  }
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
@@ -174,7 +179,10 @@ class MisanApp extends StatelessWidget {
     final String ruta = _normalizar(settings.name);
     // Modo real: pantallas propias (la maqueta no pasa por aquí).
     if (modoReal) {
-      final ({Widget pantalla, String nombre}) real = pantallaDelModoReal(ruta, settings.arguments);
+      final ({Widget pantalla, String nombre, bool hoja}) real =
+          pantallaDelModoReal(ruta, settings.arguments, rutasConNombre);
+      // Lo que aún no está conectado abre la hoja «Esto llega en la próxima entrega».
+      if (real.hoja) return rutaProximaEntrega(RouteSettings(name: real.nombre));
       final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
       return MaterialPageRoute<void>(
         settings: RouteSettings(name: real.nombre),
@@ -490,8 +498,14 @@ class MisanApp extends StatelessWidget {
           scaffoldMessengerKey: claveAvisos,
           navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta(), rastroDeRutas],
           onGenerateRoute: _generar,
-          onGenerateInitialRoutes: (String inicial) =>
-              <Route<dynamic>>[_generar(RouteSettings(name: rutaInicial ?? inicial))],
+          onGenerateInitialRoutes: (String inicial) {
+            final Route<dynamic> r = _generar(RouteSettings(name: rutaInicial ?? inicial));
+            // Una hoja no puede ser la primera pantalla: debajo va Inicio.
+            if (r is ModalBottomSheetRoute) {
+              return <Route<dynamic>>[_generar(const RouteSettings(name: '/inicio')), r];
+            }
+            return <Route<dynamic>>[r];
+          },
           onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
             settings: const RouteSettings(name: '/'),
             builder: (BuildContext context) => TemaMarca(child: const PantallaSplash()),

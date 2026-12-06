@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
 import 'datos.dart';
+import 'datos.dart' as d show hoy;
 import 'excel.dart';
 import 'paises.dart' show leerCelular;
 import 'pantallas/invitar.dart' show contactosMuestra;
@@ -199,7 +200,7 @@ SanNuevo _sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
         ],
       ),
       primerPago: _leerDia(j['primerPago']! as String),
-      organiza: Gente.yokasta,
+      organiza: yo,
       orden: OrdenSan.values.byName(j['orden']! as String),
       entranSolos: j['entranSolos']! as bool,
       gracia: j['gracia']! as int,
@@ -477,7 +478,7 @@ class GestorSinTerminar extends ChangeNotifier {
   String? get abierto => _abierto;
 
   /// «Hoy» para las cuentas de días: la fecha de la maqueta más el desfase de la demostración.
-  DateTime get hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day + _desfase);
+  DateTime get hoy => DateTime(d.hoy.year, d.hoy.month, d.hoy.day + _desfase);
 
   /// Los avisos de caducidad para la bandeja, del más nuevo al más viejo.
   List<(String, DateTime, String)> get avisos => List<(String, DateTime, String)>.unmodifiable(_avisos);
@@ -494,7 +495,7 @@ class GestorSinTerminar extends ChangeNotifier {
         id: sanPorId('cooperativa')!.id,
         origen: OrigenSinTerminar.demo,
         nombre: sanPorId('cooperativa')!.nombre,
-        tocado: DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day - 5),
+        tocado: DateTime(d.hoy.year, d.hoy.month, d.hoy.day - 5),
         armado: armadoCooperativa(),
       );
 

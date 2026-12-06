@@ -58,7 +58,7 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
     if (existe == null) return const PantallaSanNoExiste();
     final San san = existe;
     // Quien solo participa ve su propio estado de cuenta, no el de otras personas.
-    final Miembro quien = puedeOrganizar(san) ? (widget.miembro ?? Gente.yokasta) : Gente.yokasta;
+    final Miembro quien = puedeOrganizar(san) ? (widget.miembro ?? yo) : yo;
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -163,12 +163,12 @@ class _HojaA4 extends StatelessWidget {
   }
 
   String _estadoTexto(CuotaHistorial q) {
-    final bool yo = miembro == Gente.yokasta;
+    final bool esYo = miembro == yo;
     switch (q.estado) {
       case EstadoCuota.confirmado:
         return q.conAtraso ? 'Confirmada, con atraso' : 'Confirmada';
       case EstadoCuota.propia:
-        return yo ? 'Tu turno' : 'Su turno';
+        return esYo ? 'Tu turno' : 'Su turno';
       case EstadoCuota.porConfirmar:
         return 'Por confirmar';
       case EstadoCuota.pendiente:
@@ -183,7 +183,7 @@ class _HojaA4 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<CuotaHistorial> filas = estado.historialDe(san, miembro).reversed.toList();
-    final CuentaCobro cuenta = miembro == Gente.yokasta ? estado.cuenta : miembro.cuenta;
+    final CuentaCobro cuenta = miembro == yo ? estado.cuenta : miembro.cuenta;
     // Arranca con la primera cuota del san (la del primer turno).
     final String periodo = san.porNumeros
         ? '27 nov – 3 dic 2026'
@@ -246,7 +246,7 @@ class _HojaA4 extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text('Generado el ${fechaCorta(hoyMaqueta)} 2026', style: _e(13, color: _k.tintaSuave)),
+          Text('Generado el ${fechaCorta(hoy)} 2026', style: _e(13, color: _k.tintaSuave)),
           const SizedBox(height: 18),
           Divider(color: _k.tinta, height: 1, thickness: 1.5),
           const SizedBox(height: 16),
@@ -292,7 +292,7 @@ class _HojaA4 extends StatelessWidget {
                             children: <Widget>[
                               Text(
                                 filas[i].confirmo == 'tú'
-                                    ? Gente.yokasta.corto
+                                    ? yo.corto
                                     : filas[i].confirmo!,
                                 style: _e(13),
                               ),

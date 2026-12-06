@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../servidor/modo.dart';
 import 'cargando.dart';
 import 'grupo.dart';
 
@@ -21,10 +22,20 @@ class ResumenSanNumeros extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final San san = this.san ?? contabilidad;
-    final DateTime f = san.fechasCobro[san.proximaFecha];
-    final String quienes = <String>[
-      for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
-    ].join(' y ');
+    // Un san que se está armando todavía no tiene fechas.
+    final bool sinFechas = san.fechasCobro.isEmpty || san.cobros.length <= san.proximaFecha;
+    final DateTime? f = sinFechas ? null : san.fechasCobro[san.proximaFecha];
+    final String quienes = sinFechas
+        ? ''
+        : <String>[
+            for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
+          ].join(' y ');
+    final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
+    final String linea = f == null
+        ? '${rd(san.valorNumero)} el número · todavía sin fechas'
+        : (quienes.isEmpty
+            ? '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)}'
+            : '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · cobran $quienes');
     return Grupo(
       margen: margen,
       hijos: <Widget>[
@@ -32,11 +43,13 @@ class ResumenSanNumeros extends StatelessWidget {
           titulo: san.nombre,
           tituloFuerte: true,
           fin: Text(
-            'Por números · ${puedeOrganizar(san) ? 'administras' : 'participas'}',
+            san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
           flecha: true,
-          alTocar: () => abrirConEspera(context, '/san/contabilidad',
+          alTocar: () => modoReal
+              ? Navigator.of(context).pushNamed(rutaDeSan(san))
+              : abrirConEspera(context, '/san/contabilidad',
               mensaje: 'Armando quién le paga a quién…',
               duracion: const Duration(milliseconds: 900),
               soloLaPrimeraVez: true),
@@ -47,7 +60,7 @@ class ResumenSanNumeros extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               child: Text(
-                '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · cobran $quienes',
+                linea,
                 textAlign: TextAlign.start,
                 style: t.textTheme.bodyMedium,
               ),

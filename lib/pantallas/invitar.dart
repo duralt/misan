@@ -138,7 +138,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       return <String>[for (final Miembro m in _todos.take(_san.participantes)) m.iniciales];
     }
     return <String>[
-      Gente.yokasta.iniciales,
+      yo.iniciales,
       if (_demo) Gente.massiel.iniciales,
       for (final _Invitado i in _invitados)
         if (i.respuesta == 1) inicialesDe(i.nombre),
@@ -491,16 +491,16 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
               if (san.porNumeros)
                 ...<Widget>[
                   Fila(
-                    inicio: AvatarPersona(Gente.yokasta),
-                    titulo: '${Gente.yokasta.nombre} · ${cantidadTexto(_misNumeros, san.escala)}',
+                    inicio: AvatarPersona(yo),
+                    titulo: '${yo.nombre} · ${cantidadTexto(_misNumeros, san.escala)}',
                     marca: 'Tú',
-                    subtitulo: 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
+                    subtitulo: 'Organizas · entraste el ${fechaCorta(hoy)}',
                   ),
                   for (final _Invitado i in _invitados)
                     if (i.respuesta == 1)
                       Fila(
                         titulo: '${i.nombre} · ${cantidadTexto(i.numeros, san.escala)}',
-                        subtitulo: 'Entró el ${fechaCorta(hoyMaqueta)}',
+                        subtitulo: 'Entró el ${fechaCorta(hoy)}',
                       ),
                 ]
               else if (_lleno)
@@ -511,18 +511,18 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                       titulo: _todos[i].nombre,
                       marca: i == 0 ? 'Tú' : null,
                       subtitulo: i == 0
-                          ? 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}'
-                          : 'Entró el ${fechaCorta(hoyMaqueta.subtract(Duration(days: i % 5)))}',
+                          ? 'Organizas · entraste el ${fechaCorta(hoy)}'
+                          : 'Entró el ${fechaCorta(hoy.subtract(Duration(days: i % 5)))}',
                     ),
                 ]
               else
                 Fila(
-                  inicio: AvatarPersona(Gente.yokasta),
-                  titulo: Gente.yokasta.nombre,
+                  inicio: AvatarPersona(yo),
+                  titulo: yo.nombre,
                   marca: 'Tú',
                   subtitulo: _demo
                       ? 'Organizas · creaste el san el lun 30 nov'
-                      : 'Organizas · entraste el ${fechaCorta(hoyMaqueta)}',
+                      : 'Organizas · entraste el ${fechaCorta(hoy)}',
                 ),
               if (!_lleno && _demo)
                 Fila(
@@ -859,7 +859,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
     final ColorScheme c = t.colorScheme;
     final SanNuevo san = widget.san;
     if (_guardado) {
-      final int n = _orden.indexOf(Gente.yokasta.nombre) + 1;
+      final int n = _orden.indexOf(yo.nombre) + 1;
       return SafeArea(
         top: false,
         child: SingleChildScrollView(

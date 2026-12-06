@@ -35,8 +35,8 @@ class _HojaPedirSalir extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
-    final CuentaDeSalida c = cuentaDeSalida(san, Gente.yokasta);
-    final SalidaDeSan? abierta = estado.salidaAbiertaDe(san.id, Gente.yokasta);
+    final CuentaDeSalida c = cuentaDeSalida(san, yo);
+    final SalidaDeSan? abierta = estado.salidaAbiertaDe(san.id, yo);
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -55,7 +55,7 @@ class _HojaPedirSalir extends StatelessWidget {
             if (abierta == null && c.puedeSalir)
               FilledButton(
                 onPressed: () {
-                  estado.pedirSalir(san, Gente.yokasta);
+                  estado.pedirSalir(san, yo);
                   Navigator.of(context).pop();
                   avisar(context, 'Pediste salir. Falta quien organiza.');
                 },
@@ -97,7 +97,7 @@ class BandaSalida extends StatelessWidget {
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: s.id),
             ));
-          } else if (s.quien == Gente.yokasta) {
+          } else if (s.quien == yo) {
             filas.add(Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Column(
@@ -117,7 +117,7 @@ class BandaSalida extends StatelessWidget {
                           onPressed: () => estado.noLlegoSalida(s.id),
                           child: const Text('No me llegó'),
                         ),
-                      ] else if (s.inicia == Gente.yokasta)
+                      ] else if (s.inicia == yo)
                         TextButton(
                           onPressed: () => estado.cancelarSalida(s.id),
                           child: const Text('Cancelar'),
@@ -166,7 +166,7 @@ class BotonSacarDelSan extends StatelessWidget {
       );
       return;
     }
-    final SalidaDeSan? s = estado.pedirSalir(san, miembro, inicia: Gente.yokasta);
+    final SalidaDeSan? s = estado.pedirSalir(san, miembro, inicia: yo);
     if (s != null) Navigator.of(context).pushNamed('/salida', arguments: s.id);
   }
 
@@ -196,7 +196,7 @@ class PantallaSalida extends StatelessWidget {
 
   /// «Lo tomo yo»: si quien organiza va a cobrar en dos fechas, antes se le avisa.
   Future<void> _tomarYo(BuildContext context, SalidaDeSan s, San san) async {
-    final String? aviso = avisoDeDosFechas(san, Gente.yokasta, s.quien);
+    final String? aviso = avisoDeDosFechas(san, yo, s.quien);
     if (aviso != null) {
       final bool? si = await showDialog<bool>(
         context: context,
@@ -210,7 +210,7 @@ class PantallaSalida extends StatelessWidget {
       );
       if (si != true) return;
     }
-    estado.aceptarSalida(s.id, tomador: Gente.yokasta);
+    estado.aceptarSalida(s.id, tomador: yo);
   }
 
   void _otraPersona(BuildContext context, SalidaDeSan s, San san) {
@@ -250,7 +250,7 @@ class PantallaSalida extends StatelessWidget {
                     child: const Text('Lo toma otra persona'),
                   ),
                   const SizedBox(height: 8),
-                  if (noPuedeTomarElNumero(san, Gente.yokasta, s.quien) case final String razon)
+                  if (noPuedeTomarElNumero(san, yo, s.quien) case final String razon)
                     Text(razon, style: t.textTheme.bodyMedium)
                   else
                     OutlinedButton(
@@ -271,7 +271,7 @@ class PantallaSalida extends StatelessWidget {
                 ),
               ]);
             case EstadoSalida.aceptada:
-              final bool pagoYo = s.tomador == Gente.yokasta;
+              final bool pagoYo = s.tomador == yo;
               cuerpo.addAll(<Widget>[
                 Text(
                   '${s.tomador!.corto} toma el número de ${s.quien.corto} y le paga ${rd(s.monto)} '
@@ -308,7 +308,7 @@ class PantallaSalida extends StatelessWidget {
                       child: const Text('Enviar invitación'),
                     ),
                   ),
-                if (s.inicia == Gente.yokasta)
+                if (s.inicia == yo)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(

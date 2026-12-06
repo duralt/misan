@@ -32,7 +32,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
 
   San get _san => widget.san ?? contabilidad;
 
-  DateTime get _hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+  DateTime get _hoy => DateTime(hoy.year, hoy.month, hoy.day);
   DateTime get _ultima => ultimaFechaDe(_san);
   DateTime get _quince => _ultima.subtract(const Duration(days: 15));
   DateTime get _mes => DateTime(_ultima.year, _ultima.month - 1, _ultima.day);

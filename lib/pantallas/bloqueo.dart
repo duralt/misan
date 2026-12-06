@@ -73,7 +73,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
 
   bool get _sinIntentos => _errores >= _intentos;
 
-  Miembro get _yo => Gente.yokasta;
+  Miembro get _yo => yo;
 
   @override
   void initState() {

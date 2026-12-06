@@ -299,7 +299,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     for (final SalidaDeSan s in estado.salidas) {
       final San? san = sanPorId(s.sanId);
       if (san == null || !puedeOrganizar(san)) continue;
-      final bool porPagar = s.estado == EstadoSalida.aceptada && s.tomador == Gente.yokasta;
+      final bool porPagar = s.estado == EstadoSalida.aceptada && s.tomador == yo;
       if (s.estado != EstadoSalida.pedida && !porPagar) continue;
       tareas.add((
         null,

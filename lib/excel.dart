@@ -666,7 +666,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
       ? escala * tamanoDeFecha(total ~/ escala)
       : tamanoDeFecha(total);
   Calendario calendario = calendarioDeFrecuencia('mensual');
-  DateTime primera = hoyMaqueta;
+  DateTime primera = hoy;
   if (hayFechas) {
     final List<DateTime> distintas = <DateTime>{
       for (final FilaImportada f in filas)
@@ -716,11 +716,11 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
     fechaCuota: fechaCorta(primera).substring(4),
     proximo: 0,
     tuNumero: 0,
-    administradora: Gente.yokasta.corto,
+    administradora: yo.corto,
     gracia: 2,
     orden: OrdenSan.acuerdo,
     ordenFecha: '',
-    ordenPor: Gente.yokasta.corto,
+    ordenPor: yo.corto,
     clave: 'EXCEL-$total-$nFechas',
     turnos: const <Turno>[],
     cuotas: const <CuotaMiembro>[],

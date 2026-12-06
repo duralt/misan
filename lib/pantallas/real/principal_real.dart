@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show fechaLarga;
+import '../../datos.dart' show San, fechaLarga, sanesDelServidor;
 import '../../real/persona_real.dart';
+import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -12,6 +13,7 @@ import '../../widgets/iconos.dart';
 import '../../widgets/iniciales.dart';
 import '../../widgets/marca.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+import '../../widgets/resumen_san.dart';
 
 /// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
 String textoDeEstadoSan(String estado) {
@@ -68,14 +70,27 @@ class PantallaPrincipalReal extends StatefulWidget {
 class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   late int _actual = widget.pestana.clamp(0, 3).toInt();
   PersonaReal? _persona;
-  List<SanResumen> _sanes = const <SanResumen>[];
   String? _error;
   bool _cargando = true;
+
+  /// Los sanes ya armados con el modelo de la maqueta (los lee [sanesReales]).
+  List<San> get _sanes => sanesReales.cargado ? sanesDelServidor : const <San>[];
 
   @override
   void initState() {
     super.initState();
+    sanesReales.addListener(_repintar);
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    sanesReales.removeListener(_repintar);
+    super.dispose();
+  }
+
+  void _repintar() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _cargar() async {
@@ -91,11 +106,21 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         if (mounted) nav.pushReplacementNamed('/entrar/datos');
         return;
       }
-      final List<SanResumen> sanes = await misSanes();
+      final PersonaReal? leida = await sanesReales.cargar();
       if (!mounted) return;
+      if (leida == null) {
+        final String? e = sanesReales.error;
+        // Con la sesión vencida la app ya va a «Entrar».
+        if (e != null) {
+          setState(() {
+            _error = e;
+            _cargando = false;
+          });
+        }
+        return;
+      }
       setState(() {
-        _persona = p;
-        _sanes = sanes;
+        _persona = leida;
         _cargando = false;
       });
     } on ErrorDeServidor catch (e) {
@@ -171,14 +196,23 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     );
   }
 
-  Widget _filaSan(BuildContext context, SanResumen s) => Fila(
-        inicio: const CuadritoIcono(IconoMiSan.ronda),
-        titulo: s.nombre,
-        tituloFuerte: true,
-        subtitulo: textoDeEstadoSan(s.estado),
-        flecha: true,
-        alTocar: () => _hojaAviso(context, 'El detalle de cada san llega pronto'),
-      );
+  /// La tarjeta de la maqueta para cada san, con su estado del servidor debajo («Armándose»…).
+  Widget _tarjetaSan(BuildContext context, San s) {
+    final ThemeData t = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ResumenSanNumeros(san: s),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 6, 16, 0),
+          child: Text(
+            textoDeEstadoSan(sanesReales.estadoDe[s.id] ?? ''),
+            style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _inicio(BuildContext context) {
     final TextTheme tt = Theme.of(context).textTheme;
@@ -203,13 +237,21 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   _filaVacia(IconoMiSan.verificado, 'Nada pendiente',
                       'Cuando estés en un san, aquí verás lo que te toca pagar o cobrar.'),
                 ]),
-                Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
-                  if (_sanes.isEmpty)
+                if (_sanes.isEmpty)
+                  Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
                     _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
-                        'Crea uno o entra con una invitación.')
-                  else
-                    for (final SanResumen s in _sanes) _filaSan(context, s),
-                ]),
+                        'Crea uno o entra con una invitación.'),
+                  ])
+                else ...<Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                    child: Semantics(
+                      header: true,
+                      child: Text('Tus sanes', style: tt.titleMedium),
+                    ),
+                  ),
+                  for (final San s in _sanes) _tarjetaSan(context, s),
+                ],
                 // Un aviso discreto, al final.
                 Grupo(hijos: const <Widget>[
                   Fila(
@@ -230,12 +272,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
-                Grupo(sangria: 72, hijos: <Widget>[
-                  if (_sanes.isEmpty)
-                    _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.')
-                  else
-                    for (final SanResumen s in _sanes) _filaSan(context, s),
-                ]),
+                if (_sanes.isEmpty)
+                  Grupo(sangria: 72, hijos: <Widget>[
+                    _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                  ])
+                else
+                  for (final San s in _sanes) _tarjetaSan(context, s),
               ]),
         ),
       ],
@@ -358,7 +400,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.17.6 · versión conectada de prueba',
+                    'MiSan 0.18.0 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

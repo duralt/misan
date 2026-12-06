@@ -270,7 +270,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     final ArgumentosEntrega? ent = widget.entrega;
     final CuotaAtrasadaYo? vieja = widget.atrasada;
     final List<Transferencia> pagos = vieja != null
-        ? <Transferencia>[Transferencia(Gente.yokasta, vieja.para, vieja.monto)]
+        ? <Transferencia>[Transferencia(yo, vieja.para, vieja.monto)]
         : (ent != null ? <Transferencia>[ent.pago] : estado.pagosDeLaSesion(san));
     final DateTime fecha = vieja?.fecha ?? ent?.fecha ?? san.fechasCobro[san.proximaFecha];
     return Scaffold(

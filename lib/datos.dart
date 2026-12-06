@@ -16,6 +16,7 @@ import 'libro.dart'
         semillaDelLibro,
         transferenciasDeEntrega;
 import 'paises.dart';
+import 'servidor/modo.dart' show modoReal;
 import 'salidas.dart';
 import 'sin_terminar.dart' show armadoAJson, armadoDeJson, miembroAJson, miembroDeJson, sinTerminar;
 
@@ -53,6 +54,31 @@ const List<String> _mesesCortos = <String>[
 
 /// Hoy en la maqueta: jueves 3 de diciembre de 2026.
 final DateTime hoyMaqueta = DateTime(2026, 12, 3);
+
+/// Hoy para la app: en la maqueta, [hoyMaqueta]; en el modo real, el día de hoy (sin hora).
+DateTime get hoy {
+  if (!modoReal) return hoyMaqueta;
+  final DateTime n = DateTime.now();
+  return DateTime(n.year, n.month, n.day);
+}
+
+// ---------- La costura entre la maqueta y el modo real ----------
+
+/// La persona de la sesión en el modo real (la pone `lib/real/sanes_reales.dart`).
+Miembro? yoDelServidor;
+
+/// Los sanes leídos del servidor, ya armados con el modelo de la maqueta (modo real).
+List<San> sanesDelServidor = const <San>[];
+
+/// Mientras no se sabe quién es (antes de leer la persona) en el modo real.
+const Miembro _nadie = Miembro('', '', '',
+    cuenta: CuentaCobro(banco: '', tipo: '', numero: '', titular: '', documento: ''));
+
+/// Una cuenta vacía: en el modo real las cuentas de cobro no se leen todavía.
+const CuentaCobro cuentaVacia = CuentaCobro(banco: '', tipo: '', numero: '', titular: '', documento: '');
+
+/// La persona de la sesión: Yokasta en la maqueta; en el modo real, mi persona.
+Miembro get yo => modoReal ? (yoDelServidor ?? _nadie) : Gente.yokasta;
 
 /// DateTime(2026, 12, 5) -> «sáb 5 dic».
 String fechaCorta(DateTime d) =>
@@ -785,6 +811,8 @@ class San {
     this.cobrosFijos,
     this.pedidos = const <int, int>{},
     this.escala = 1,
+    this.quienOrganiza,
+    this.entregadas,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -863,6 +891,12 @@ class San {
   /// Cuántas unidades tiene un número: 1 normalmente; 2 si el san admite medio número (entonces
   /// `numeros`, `numerosPorFecha`, `topeNumeros` y los números de cada quien van en medios).
   final int escala;
+
+  /// Modo real: quién organiza (la misma persona que sale en [participaciones]).
+  final Miembro? quienOrganiza;
+
+  /// Modo real: si cada fecha de [fechasFijas] ya se entregó (lo dice el servidor).
+  final List<bool>? entregadas;
 
   bool get medios => escala == 2;
 
@@ -956,14 +990,15 @@ class San {
 
   /// Quién organiza este san: tú si lo administras; si no, la persona que dice [administradora].
   Miembro get organizadora {
-    if (rol == Rol.administras) return Gente.yokasta;
+    if (quienOrganiza != null) return quienOrganiza!;
+    if (rol == Rol.administras) return yo;
     for (final Participacion p in participaciones) {
       if (p.miembro.corto == administradora) return p.miembro;
     }
     for (final Turno t in turnos) {
       if (t.miembro.corto == administradora) return t.miembro;
     }
-    return Gente.yokasta;
+    return yo;
   }
 
   /// Las fechas de cobro (solo «por números»).
@@ -1001,7 +1036,7 @@ class San {
   /// «Tu ganancia: RD$9,000 en todo el san · llevas RD$4,000»; nulo si no hay.
   String? get lineaTuGanancia {
     final ({int total, int llevas})? g = gananciaDeQuienOrganiza;
-    if (g == null || organizadora != Gente.yokasta || !puedeOrganizar(this)) return null;
+    if (g == null || organizadora != yo || !puedeOrganizar(this)) return null;
     return 'Tu ganancia: ${rd(g.total)} en todo el san · llevas ${rd(g.llevas)}';
   }
 
@@ -1009,9 +1044,9 @@ class San {
   int get proximaFecha {
     final List<DateTime> f = fechasCobro;
     if (f.isEmpty) return 0;
-    final DateTime hoy = DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+    final DateTime h = hoy;
     for (int i = 0; i < f.length; i++) {
-      if (!f[i].isBefore(hoy)) return i;
+      if (!f[i].isBefore(h)) return i;
     }
     return f.length - 1;
   }
@@ -1290,7 +1325,7 @@ class PagoRevisable {
 /// que no se paga a sí misma): no es «números menos uno» cuando alguien lleva varios números.
 int pagadoresDe(San san) =>
     <Miembro>{for (final Participacion p in san.participaciones) p.miembro}
-        .where((Miembro m) => m != Gente.yokasta)
+        .where((Miembro m) => m != yo)
         .length;
 
 /// Cuánto de lo que te llega en una fecha ya está confirmado.
@@ -2343,10 +2378,10 @@ class ContextoDivision {
     required this.empezo,
     required this.organiza,
     required this.enlace,
-    this.de = Gente.yokasta,
+    Miembro? de,
     this.gananciaPct = 0,
     this.medios = true,
-  });
+  }) : _de = de;
 
   /// Si el san admite medio número. Si no, de un número no se divide y de dos o más solo
   /// pasan números enteros.
@@ -2374,7 +2409,10 @@ class ContextoDivision {
   final bool empezo;
   final Miembro organiza;
   final String enlace;
-  final Miembro de;
+  final Miembro? _de;
+
+  /// Quien divide: la persona de la sesión si no se dijo otra.
+  Miembro get de => _de ?? yo;
 
   /// Un número se divide en ½ y ½; dos o más, en números enteros (nadie queda con 1½); de ½ no
   /// se divide. Y la mitad de la cuota tiene que ser en pesos enteros.
@@ -2664,11 +2702,12 @@ DivisionDeNumero divisionDeJson(Map<String, Object?> j) => DivisionDeNumero(
 
 /// El contexto de dividir lo de [san] (por números o que se rifa) para [de], o nulo si no es
 /// de esos sanes o [de] no lleva números. En un san «igual» no hay división.
-ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
+ContextoDivision? contextoDeSan(San san, {Miembro? de}) {
+  de ??= yo;
   // En el san que se rifa no se divide ni se lleva medio número.
   if (!san.porNumeros) return null;
   // En un san que organizas no divides tu número: ahí repartes en Armar.
-  if (de == Gente.yokasta && puedeOrganizar(san)) return null;
+  if (de == yo && puedeOrganizar(san)) return null;
   // [san] ya trae las divisiones aceptadas (véase [sanConDivisiones]): no se restan otra vez.
   final int mitades = san.numerosDe(de) * 2 ~/ san.escala;
   if (mitades <= 0) return null;
@@ -2704,7 +2743,8 @@ ContextoDivision? contextoDeSan(San san, {Miembro de = Gente.yokasta}) {
 /// [san], todavía en formación. Nulo si el san no es por números. Lleva el `sanId` para que
 /// quien organiza lo vea y lo pueda aceptar.
 ContextoDivision? contextoDeInvitacion(SanNuevo san, PedidoPropio pedido,
-    {Miembro de = Gente.yokasta}) {
+    {Miembro? de}) {
+  de ??= yo;
   if (!san.porNumeros) return null;
   final int? f = pedido.puesto?.fecha ?? pedido.fecha;
   final List<DateTime> fechas = san.fechas;
@@ -3984,7 +4024,7 @@ final San cooperativa = San(
 San sanEnFormacion(SanNuevo n) => San(
       id: 'nuevo-${n.codigo}',
       nombre: n.nombre,
-      rol: n.organiza == Gente.yokasta ? Rol.administras : Rol.participas,
+      rol: n.organiza == yo ? Rol.administras : Rol.participas,
       cuota: n.cuota,
       frecuencia: n.calendario.frecuencia.name,
       numeros: n.cupo,
@@ -4085,7 +4125,9 @@ San get contabilidad => sanPorId('contabilidad')!;
 San get barrio => sanPorId('barrio')!;
 
 /// Los sanes de la persona, en el orden de Sanes, con las divisiones de número ya aceptadas.
-List<San> get sanesTodos => <San>[
+List<San> get sanesTodos => modoReal
+    ? sanesDelServidor
+    : <San>[
       for (final San s in (kDebugMode ? sanesDePrueba : null) ?? <San>[oficina, familiar, _contabilidadBase, _barrioBase])
         sanConSalidas(sanConDivisiones(s)),
     ];
@@ -4094,6 +4136,7 @@ List<San> get sanesTodos => <San>[
 /// Sanes pero sí se arma.
 San? sanDeDivision(String? id) {
   if (id == null) return null;
+  if (modoReal) return sanPorId(id);
   for (final San s in sanesTodos) {
     if (s.id == id) return s;
   }
@@ -4328,6 +4371,7 @@ List<San> get sanesQueAdministras => sanesTodos.where(puedeOrganizar).toList();
 
 /// La ruta de la pantalla propia de cada san.
 String rutaDeSan(San san) {
+  if (modoReal) return '/san/${san.id}';
   switch (san.id) {
     case 'familiar':
       return '/san/familiar';
@@ -4373,6 +4417,12 @@ String vistaPreviaRecordatorio(String id) {
 /// La única puerta para leer un san por su id, con las divisiones aceptadas. Nulo si ese san no
 /// existe (nunca se cae a otro).
 San? sanPorId(String id) {
+  if (modoReal) {
+    for (final San s in sanesDelServidor) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
   final San? base = switch (id) {
     'oficina' => oficina,
     'familiar' => familiar,
@@ -4656,7 +4706,7 @@ DateTime ultimaFechaDe(San s) {
     return fechasDePago(s.calendario!, s.primerPago!, s.nFechas).last;
   }
   if (s.turnos.isNotEmpty) return fechaDe(s.turnos.last.fecha);
-  return hoyMaqueta;
+  return hoy;
 }
 
 /// La siguiente fecha de la misma regla después de [ultima].
@@ -4884,7 +4934,7 @@ class EstadoApp extends ChangeNotifier {
   /// se rifa, la persona de la sesión en uno por números, quien cobra esa fecha en uno de turnos.
   Miembro _recibeEn(San san, int k) {
     if (san.seRifa) return san.organizadora;
-    if (san.porNumeros) return Gente.yokasta;
+    if (san.porNumeros) return yo;
     final List<EntregaDelSan> es = entregasDe(san);
     return k >= 0 && k < es.length && es[k].cobran.isNotEmpty
         ? es[k].cobran.first.$1
@@ -4903,10 +4953,10 @@ class EstadoApp extends ChangeNotifier {
       }
       return transferenciasDeEntrega(san, es[k], traspasosDe(san)).any(((Miembro, Miembro, int) t) =>
           t.$1 == de &&
-          (t.$2 == Gente.yokasta || (puedeOrganizar(san) && _vaPorQuienOrganiza(san, t.$2))));
+          (t.$2 == yo || (puedeOrganizar(san) && _vaPorQuienOrganiza(san, t.$2))));
     }
     // De turnos: quien recibe esa fecha es la persona de la sesión, y [de] le paga ahí.
-    return de != Gente.yokasta && es[k].cobran.any(((Miembro, int) c) => c.$1 == Gente.yokasta);
+    return de != yo && es[k].cobran.any(((Miembro, int) c) => c.$1 == yo);
   }
 
   /// La cuota que quien organiza le cubrió a [de] en la entrega [k] de [san], o nula. Desde que
@@ -5338,7 +5388,7 @@ class EstadoApp extends ChangeNotifier {
             salieron: const <Boleto>[Boleto(Gente.pedro, 1)],
             clave: '',
             conPapelito: true,
-            anotadaPor: Gente.yokasta,
+            anotadaPor: yo,
           ));
           continue;
         }
@@ -5588,7 +5638,7 @@ class EstadoApp extends ChangeNotifier {
       return CuotaMiembro(
           m,
           EstadoCuota.propia,
-          m == Gente.yokasta
+          m == yo
               ? 'Tu propia cuota · cuenta como pagada'
               : 'Cobra en esta fecha · su cuota se descuenta de lo que cobra');
     }
@@ -5770,8 +5820,9 @@ class EstadoApp extends ChangeNotifier {
   /// confirmar. Solo la paga quien la debe ([de], la persona de la sesión si no se dice;
   /// [comoQuienPaga] es para la demostración). Falso si no está atrasada o está cubierta.
   bool pagarCuotaAtrasada(San san, int k,
-      {Miembro de = Gente.yokasta, bool comoQuienPaga = false, bool comprobante = true}) {
-    if (de != Gente.yokasta && !comoQuienPaga) return false;
+      {Miembro? de, bool comoQuienPaga = false, bool comprobante = true}) {
+    de ??= yo;
+    if (de != yo && !comoQuienPaga) return false;
     if (_cubiertaEn(san, k, de) != null) return false;
     final List<DeudaDeCuota> deudas = <DeudaDeCuota>[
       for (final DeudaDeCuota d in deudasDe(san, de))
@@ -5828,7 +5879,7 @@ class EstadoApp extends ChangeNotifier {
     final List<CuotaAtrasadaYo> r = <CuotaAtrasadaYo>[];
     for (final San san in sanes ?? sanesTodos) {
       final int actual = _fechaActual(san);
-      for (final DeudaDeCuota d in deudasDe(san, Gente.yokasta)) {
+      for (final DeudaDeCuota d in deudasDe(san, yo)) {
         if (d.cubierta != null || d.entrega >= actual) continue;
         r.add(CuotaAtrasadaYo(
             san: san, entrega: d.entrega, fecha: d.fecha, para: d.para, monto: d.monto, enviada: false));
@@ -5836,7 +5887,7 @@ class EstadoApp extends ChangeNotifier {
       for (final EntregaDelSan e in entregasDe(san)) {
         if (e.indice >= actual) break;
         for (final (Miembro, Miembro, int) t in transferenciasDeEntrega(san, e, traspasosDe(san))) {
-          if (t.$1 != Gente.yokasta) continue;
+          if (t.$1 != yo) continue;
           final RegistroPago? p = pagoEn(san, e.indice, t.$1, t.$2, fecha: e.fecha);
           if (p == null || p.semilla || p.cubierta || p.estado != EstadoMovimiento.enviado) continue;
           r.add(CuotaAtrasadaYo(
@@ -5862,7 +5913,7 @@ class EstadoApp extends ChangeNotifier {
   int _montoDe(San san, Miembro m) {
     if (san.porNumeros) {
       return planDePagos(san: san, cobranEsaFecha: san.cobros[san.proximaFecha])
-          .where((Transferencia t) => t.de == m && t.para == Gente.yokasta)
+          .where((Transferencia t) => t.de == m && t.para == yo)
           .fold(0, (int a, Transferencia t) => a + t.monto);
     }
     return san.cuotaDe(m);
@@ -5878,7 +5929,7 @@ class EstadoApp extends ChangeNotifier {
       if (pagos.isEmpty) return null;
       // Con ganancia, lo que te llega es lo que pagan los demás menos lo que le pasas a quien organiza.
       final int ganancia = san.porNumeros
-          ? (desgloseDeCobro(san, Gente.yokasta, san.proximaFecha)?.ganancia ?? 0)
+          ? (desgloseDeCobro(san, yo, san.proximaFecha)?.ganancia ?? 0)
           : 0;
       int sinGanancia(int v) => v > ganancia ? v - ganancia : 0;
       return AvanceDeCobro(
@@ -6023,7 +6074,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Tu pago de la entrega en curso del San familiar, tal como está en el libro.
   PagoFamiliar get pagoFamiliar {
-    final RegistroPago? p = _pagoEnCurso(_familiar, Gente.yokasta);
+    final RegistroPago? p = _pagoEnCurso(_familiar, yo);
     if (p == null || p.cubierta) return PagoFamiliar.pendiente;
     return switch (p.estado) {
       EstadoMovimiento.confirmado => PagoFamiliar.confirmado,
@@ -6036,7 +6087,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Si ya adjuntaste el comprobante (antes de mandar el pago, o el que va con él).
   bool get capturaAdjunta =>
-      _captura || (_pagoEnCurso(_familiar, Gente.yokasta)?.comprobante ?? false);
+      _captura || (_pagoEnCurso(_familiar, yo)?.comprobante ?? false);
 
   void adjuntarCaptura() {
     _captura = true;
@@ -6046,7 +6097,7 @@ class EstadoApp extends ChangeNotifier {
   /// Mandas tu cuota: queda en el libro como enviada, con o sin comprobante.
   void enviarPagoFamiliar() {
     final San san = _familiar;
-    _anotar(san, _fechaActual(san), Gente.yokasta, _recibeEnCurso(san), EstadoMovimiento.enviado,
+    _anotar(san, _fechaActual(san), yo, _recibeEnCurso(san), EstadoMovimiento.enviado,
         comprobante: _captura);
     _guardarLibro();
     notifyListeners();
@@ -6054,7 +6105,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Simula que Carolina M. confirma tu pago (no hay servidor en esta maqueta).
   void simularConfirmacionFamiliar() {
-    _anotarEnCurso(_familiar, Gente.yokasta, EstadoMovimiento.confirmado);
+    _anotarEnCurso(_familiar, yo, EstadoMovimiento.confirmado);
     _guardarLibro();
     notifyListeners();
   }
@@ -6274,7 +6325,7 @@ class EstadoApp extends ChangeNotifier {
   /// La división abierta de Yokasta en ese san (una a la vez), o nula.
   DivisionDeNumero? divisionActiva(String clave) {
     for (final DivisionDeNumero d in _vistasDivisiones) {
-      if (d.contexto.clave == clave && d.contexto.de == Gente.yokasta && d.abierta) return d;
+      if (d.contexto.clave == clave && d.contexto.de == yo && d.abierta) return d;
     }
     return null;
   }
@@ -6284,7 +6335,7 @@ class EstadoApp extends ChangeNotifier {
     int n = 0;
     for (final DivisionDeNumero d in _vistasDivisiones) {
       if (d.contexto.clave == clave &&
-          d.contexto.de == Gente.yokasta &&
+          d.contexto.de == yo &&
           d.fase == EstadoDivision.aceptada) {
         n += d.mitadesPasa;
       }
@@ -6301,7 +6352,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// Yokasta puede aceptar [d]: el san es de los que organiza y no es ella quien divide.
   bool _laOrganizaYokasta(DivisionDeNumero d) {
-    if (d.contexto.de == Gente.yokasta) return false;
+    if (d.contexto.de == yo) return false;
     final San? san = sanDeDivision(d.contexto.sanId);
     return san != null && puedeOrganizar(san);
   }
@@ -6344,7 +6395,7 @@ class EstadoApp extends ChangeNotifier {
       if (san.proximo > 0) continue;
       for (final Participacion p in san.participaciones) {
         final ContextoDivision? c = contextoDeSan(san, de: p.miembro);
-        if (p.miembro == Gente.yokasta || c == null || !c.puedeDividir) continue;
+        if (p.miembro == yo || c == null || !c.puedeDividir) continue;
         if (_vistasDivisiones.any((DivisionDeNumero d) =>
             d.abierta && d.contexto.clave == c.clave && d.contexto.de == p.miembro)) {
           continue;
@@ -6369,7 +6420,7 @@ class EstadoApp extends ChangeNotifier {
       final ContextoDivision? c = contextoDeSan(san);
       if (c == null || !c.empezo) continue;
       for (final Participacion p in san.participaciones) {
-        if (p.miembro == Gente.yokasta) continue;
+        if (p.miembro == yo) continue;
         if (salidaAbiertaDe(san.id, p.miembro) != null) continue;
         if (!cuentaDeSalida(san, p.miembro).puedeSalir) continue;
         opciones.add((san, p.miembro));
@@ -6399,8 +6450,8 @@ class EstadoApp extends ChangeNotifier {
         enlace: 'misan.do/u/CUADRA2026',
         de: Gente.rafael,
       ),
-      nombre: Gente.yokasta.nombre,
-      celular: Gente.yokasta.telefono,
+      nombre: yo.nombre,
+      celular: yo.telefono,
       mitadesPasa: 1,
     );
     _cambiarDivision(d.id, (DivisionDeNumero x) => DivisionDeNumero(
@@ -6576,7 +6627,7 @@ class EstadoApp extends ChangeNotifier {
   bool confirmarPagoDivision(String id, {required bool llego, bool comoQuienDivide = false}) {
     final DivisionDeNumero? d = divisionPorId(id);
     if (d == null || d.pagoEstado != EstadoPagoDivision.enviado) return false;
-    if (d.contexto.de != Gente.yokasta && !comoQuienDivide) return false;
+    if (d.contexto.de != yo && !comoQuienDivide) return false;
     final San? san = sanPorId(d.contexto.clave);
     final String clave = RegistroPago.claveDeTramite(d.contexto.clave, d.id);
     if (llego && san != null) {
@@ -6737,7 +6788,7 @@ class EstadoApp extends ChangeNotifier {
     if (s == null || (s.estado != EstadoSalida.pedida && s.estado != EstadoSalida.aceptada)) {
       return false;
     }
-    if (s.inicia != (como ?? Gente.yokasta)) return false;
+    if (s.inicia != (como ?? yo)) return false;
     _cambiarSalida(id, (SalidaDeSan x) => x.copia(estado: EstadoSalida.cancelada));
     return true;
   }
@@ -6780,7 +6831,7 @@ class EstadoApp extends ChangeNotifier {
   bool adjuntarComprobanteSalida(String id, {bool comoQuienPaga = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.aceptada) return false;
-    if (s.tomador != Gente.yokasta && !comoQuienPaga) return false;
+    if (s.tomador != yo && !comoQuienPaga) return false;
     _cambiarSalida(id, (SalidaDeSan x) => x.copia(comprobante: true));
     return true;
   }
@@ -6790,7 +6841,7 @@ class EstadoApp extends ChangeNotifier {
   bool salidaPagada(String id, {bool comoQuienPaga = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.aceptada || !s.comprobante) return false;
-    if (s.tomador != Gente.yokasta && !comoQuienPaga) return false;
+    if (s.tomador != yo && !comoQuienPaga) return false;
     _anotarPagoSalida(s, EstadoMovimiento.enviado, comprobante: true);
     notifyListeners();
     return true;
@@ -6803,7 +6854,7 @@ class EstadoApp extends ChangeNotifier {
   bool confirmarSalida(String id, {bool comoQuienSale = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.pagoEnviado) return false;
-    if (s.quien != Gente.yokasta && !comoQuienSale) return false;
+    if (s.quien != yo && !comoQuienSale) return false;
     final San? san = sanPorId(s.sanId);
     if (san == null) return false;
     final ({int desde, int monto, int cuotas}) c = cierreDeSalida(san, s.quien, sinTerminar.hoy);
@@ -6839,7 +6890,7 @@ class EstadoApp extends ChangeNotifier {
   bool noLlegoSalida(String id, {bool comoQuienSale = false}) {
     final SalidaDeSan? s = salidaPorId(id);
     if (s == null || s.estado != EstadoSalida.pagoEnviado) return false;
-    if (s.quien != Gente.yokasta && !comoQuienSale) return false;
+    if (s.quien != yo && !comoQuienSale) return false;
     final String clave = RegistroPago.claveDeTramite(s.sanId, s.id);
     _anotarPagoSalida(s, EstadoMovimiento.noLlego,
         comprobante: _libro[clave]?.comprobante ?? s.comprobante);
@@ -6954,7 +7005,7 @@ class EstadoApp extends ChangeNotifier {
   bool cubiertaPagada(String id, {bool comoQuienCubrio = false}) {
     final RegistroPago? x = _libro[id];
     if (x == null || !x.cubierta || x.devuelta) return false;
-    if (x.cubrio != Gente.yokasta.clave && !comoQuienCubrio) return false;
+    if (x.cubrio != yo.clave && !comoQuienCubrio) return false;
     _libro[id] = x.copia(devuelta: true, devueltaCuando: _soloDia(sinTerminar.hoy));
     _guardarLibro();
     notifyListeners();
@@ -6966,7 +7017,7 @@ class EstadoApp extends ChangeNotifier {
   bool marcarDevolucionEnviada(String id, {bool comoQuienPaga = false}) {
     final RegistroPago? x = _libro[id];
     if (x == null || !x.cubierta || x.devuelta || x.devueltaEnviada) return false;
-    if (x.de != Gente.yokasta.clave && !comoQuienPaga) return false;
+    if (x.de != yo.clave && !comoQuienPaga) return false;
     _libro[id] = x.copia(devueltaEnviada: true);
     _guardarLibro();
     notifyListeners();
@@ -6978,7 +7029,7 @@ class EstadoApp extends ChangeNotifier {
   Cubierta? cubiertaDeLaSesion(San san) {
     final int k = _fechaActual(san);
     for (final Cubierta c in cubiertasDe(san.id, san: san)) {
-      if (c.entrega == k && c.deudor == Gente.yokasta && !c.pagada) return c;
+      if (c.entrega == k && c.deudor == yo && !c.pagada) return c;
     }
     return null;
   }
@@ -7073,11 +7124,11 @@ class EstadoApp extends ChangeNotifier {
       fechaCuota: fechaCorta(primera).substring(4),
       proximo: 0,
       tuNumero: 0,
-      administradora: Gente.yokasta.corto,
+      administradora: yo.corto,
       gracia: 2,
       orden: p.orden,
       ordenFecha: '',
-      ordenPor: Gente.yokasta.corto,
+      ordenPor: yo.corto,
       clave: generarClave(),
       turnos: const <Turno>[],
       cuotas: const <CuotaMiembro>[],
@@ -7105,7 +7156,7 @@ class EstadoApp extends ChangeNotifier {
         participantes: p.fechas,
         calendario: p.calendario,
         primerPago: primeraFecha ?? fechaSiguiente(p.calendario, p.ultimaFecha),
-        organiza: Gente.yokasta,
+        organiza: yo,
         orden: p.orden,
         codigo: generarClave(),
         modalidad: p.modalidad,
@@ -7139,9 +7190,9 @@ class EstadoApp extends ChangeNotifier {
 
   /// Hoy (el de la maqueta) ya se está en la ventana de aviso y el san no ha terminado.
   bool enVentanaDeRenovacion(San san) {
-    final DateTime hoy = DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+    final DateTime h = hoy;
     final DateTime desde = fechaDeRenovacion(san);
-    return !hoy.isBefore(desde) && !hoy.isAfter(ultimaFechaDe(san));
+    return !h.isBefore(desde) && !h.isAfter(ultimaFechaDe(san));
   }
 
   bool renovacionPreguntada(San san) => _preguntados.contains(san.id);
@@ -7333,14 +7384,14 @@ class EstadoApp extends ChangeNotifier {
   bool puedeConfirmar(San san) {
     if (san.seRifa) return puedeOrganizar(san);
     if (san.porNumeros) return transferenciasQueRecibe(san).isNotEmpty;
-    return san.turnoProximo.miembro == Gente.yokasta;
+    return san.turnoProximo.miembro == yo;
   }
 
   /// Las transferencias de la próxima fecha que le llegan a la persona de la sesión.
   List<Transferencia> transferenciasQueRecibe(San san) => <Transferencia>[
         for (final Transferencia t in planDePagos(
             san: san, cobranEsaFecha: san.cobros[san.proximaFecha]))
-          if (t.para == Gente.yokasta) t,
+          if (t.para == yo) t,
       ];
 
   /// Lo que le toca pagar a la persona de la sesión en la próxima fecha (vacío si ese día cobra).
@@ -7350,7 +7401,7 @@ class EstadoApp extends ChangeNotifier {
             san: san,
             cobranEsaFecha: san.cobros[san.proximaFecha],
             todosVia: PagoVia.directo))
-          if (t.de == Gente.yokasta) t,
+          if (t.de == yo) t,
       ];
 
   /// Lo que Yokasta paga en cada san, por fecha: la misma lista alimenta Inicio («Te toca») y
@@ -7374,7 +7425,7 @@ class EstadoApp extends ChangeNotifier {
       r.add(PagoDeYokasta(
         san: barrio,
         fecha: entrega,
-        monto: barrio.cuotaDe(Gente.yokasta),
+        monto: barrio.cuotaDe(yo),
         para: '',
         estado: EstadoPagoYo.propiaLaRecoges,
       ));
@@ -7396,7 +7447,7 @@ class EstadoApp extends ChangeNotifier {
             ? deConta.first.para.corto
             : deConta.map((Transferencia x) => '${x.para.corto} ${rd(x.monto)}').join(' y a '),
         // Cómo va tu pago: lo que diga el libro.
-        estado: switch (pagoEn(contabilidad, contabilidad.proximaFecha, Gente.yokasta, deConta.first.para)
+        estado: switch (pagoEn(contabilidad, contabilidad.proximaFecha, yo, deConta.first.para)
             ?.estado) {
           EstadoMovimiento.confirmado => EstadoPagoYo.confirmado,
           EstadoMovimiento.enviado => EstadoPagoYo.enviado,
@@ -7443,7 +7494,7 @@ class EstadoApp extends ChangeNotifier {
     final List<Transferencia> primera = <Transferencia>[
       for (final Transferencia t in planDePagos(
           san: contabilidad, cobranEsaFecha: contabilidad.cobros[0], todosVia: PagoVia.directo))
-        if (t.de == Gente.yokasta) t,
+        if (t.de == yo) t,
     ];
     if (primera.isNotEmpty) {
       r.add(PagoDeYokasta(
@@ -7684,7 +7735,7 @@ class EstadoApp extends ChangeNotifier {
       final Turno t = turnos[i];
       final bool ultima = i == turnos.length - 1;
       final Miembro recibe = t.miembro;
-      final String quien = recibe == Gente.yokasta ? 'tú' : recibe.corto;
+      final String quien = recibe == yo ? 'tú' : recibe.corto;
       if (recibe == m) {
         filas.add(CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.propia));
         continue;
@@ -7730,7 +7781,7 @@ class EstadoApp extends ChangeNotifier {
     return CuotaHistorial(
       fecha: fecha,
       estado: EstadoCuota.confirmado,
-      confirmo: recibe == Gente.yokasta ? 'tú' : recibe.corto,
+      confirmo: recibe == yo ? 'tú' : recibe.corto,
       confirmadoEn: '${fechaCorta(dia).substring(4)} 10:05 a. m.',
       conCaptura: true,
     );
@@ -7801,10 +7852,10 @@ class EstadoApp extends ChangeNotifier {
       final String d = c.detalle;
       final bool deMuestra = d.startsWith('Confirmado el ');
       // Lo confirmas tú en «Confirmar pagos»; tu propio pago lo confirma quien cobra.
-      final bool porTi = m != Gente.yokasta;
+      final bool porTi = m != yo;
       final String cuando = deMuestra
           ? '${d.substring(14)} ${_horas[(m.nombre.length + 3) % _horas.length]}'
-          : '${fechaCorta(hoyMaqueta).substring(4)} ${porTi ? '10:05 a. m.' : '10:20 a. m.'}';
+          : '${fechaCorta(hoy).substring(4)} ${porTi ? '10:05 a. m.' : '10:20 a. m.'}';
       return CuotaHistorial(
         fecha: t.fecha,
         estado: EstadoCuota.confirmado,

@@ -767,7 +767,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       child: Fila(
       inicio: AvatarPersona(persona.miembro),
       titulo: persona.nombre,
-      marca: persona.miembro == Gente.yokasta ? 'Tú' : null,
+      marca: persona.miembro == yo ? 'Tú' : null,
       subtitulo: subtitulo,
       fin: fin,
       pie: (p.pedido ||
@@ -2075,7 +2075,7 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
 
   DateTime get _primera => _a.fechas.first;
 
-  DateTime get _hoy => DateTime(hoyMaqueta.year, hoyMaqueta.month, hoyMaqueta.day);
+  DateTime get _hoy => DateTime(hoy.year, hoy.month, hoy.day);
 
   /// Siete días desde hoy, sin pasarse del día antes del primer pago.
   DateTime get _porDefecto {

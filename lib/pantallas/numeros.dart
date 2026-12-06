@@ -3,6 +3,8 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
+import '../real/conectado.dart';
+import '../servidor/modo.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
@@ -76,7 +78,14 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           SelectorSecciones(
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
             actual: _vista,
-            alElegir: (int v) => setState(() => _vista = v),
+            alElegir: (int v) {
+              // En el modo real los pagos todavía no están conectados.
+              if (modoReal && v == 1) {
+                hojaProximaEntrega(context);
+                return;
+              }
+              setState(() => _vista = v);
+            },
           ),
           Expanded(child: cuerpo),
         ],
@@ -120,7 +129,15 @@ class _PestanaCobros extends StatelessWidget {
       builder: (BuildContext context, Widget? _) => ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
-          for (int i = 0; i < fechas.length; i++)
+          if (fechas.isEmpty)
+            Grupo(hijos: const <Widget>[
+              Fila(
+                inicio: CuadritoIcono(IconoMiSan.programado),
+                titulo: 'Todavía no hay fechas',
+                subtitulo: 'Las fechas y quién cobra en cada una se ponen al armar el san.',
+              ),
+            ]),
+          for (int i = 0; i < fechas.length && i < cobros.length; i++)
             _FilaFecha(san: san, indice: i, fecha: fechas[i], cobran: cobros[i], proxima: i == prox),
         ],
       ),
@@ -152,12 +169,18 @@ class _FilaFecha extends StatelessWidget {
     // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
     // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
     // que te llega lo está.
-    final AvanceDeCobro? avance = proxima ? estado.avanceDe(san) : null;
+    final AvanceDeCobro? avance = proxima && !modoReal ? estado.avanceDe(san) : null;
     final DateTime hoy = sinTerminar.hoy;
     final bool paso = !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
-    final bool yoCobro = cobran.any((Cobro x) => x.miembro == Gente.yokasta);
+    final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
     final String etiqueta;
-    if (indice < san.proximaFecha) {
+    final List<bool>? entregadas = san.entregadas;
+    if (modoReal) {
+      // Modo real: solo lo que dice el servidor (los pagos llegan en la próxima entrega).
+      etiqueta = entregadas != null && indice < entregadas.length && entregadas[indice]
+          ? 'Entregada'
+          : (proxima ? 'Próxima' : '');
+    } else if (indice < san.proximaFecha) {
       etiqueta = 'Cobrada y confirmada';
     } else if (!paso) {
       etiqueta = proxima ? 'Próxima' : '';
@@ -240,9 +263,9 @@ class _FilaFecha extends StatelessWidget {
   Widget _lineaCobro(BuildContext context, Cobro x) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final bool yo = x.miembro == Gente.yokasta;
+    final bool esYo = x.miembro == yo;
     final int partes = _fechasQueCobra(san, x.miembro);
-    final DesgloseCobro? mio = yo ? desgloseDeCobro(san, x.miembro, indice) : null;
+    final DesgloseCobro? mio = esYo ? desgloseDeCobro(san, x.miembro, indice) : null;
     final List<String> notas = <String>[
       if (mio != null)
         'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
@@ -256,7 +279,7 @@ class _FilaFecha extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: yo ? context.col.primarioClaro : null,
+        color: esYo ? context.col.primarioClaro : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -271,8 +294,8 @@ class _FilaFecha extends StatelessWidget {
                 Text(
                   '${x.miembro.corto} · ${_numerosTexto(x.numeros, san.escala)}',
                   style: t.textTheme.bodyMedium!.copyWith(
-                    color: yo ? context.col.sobrePrimarioClaro : c.onSurface,
-                    fontWeight: yo ? FontWeight.w600 : null,
+                    color: esYo ? context.col.sobrePrimarioClaro : c.onSurface,
+                    fontWeight: esYo ? FontWeight.w600 : null,
                   ),
                 ),
                 if (nota.isNotEmpty)
@@ -287,7 +310,7 @@ class _FilaFecha extends StatelessWidget {
           Text(
             rd(san.cobroDeUnidades(x.numeros)),
             style: _cifras(t.textTheme.bodyMedium!,
-                peso: FontWeight.w600, color: yo ? context.col.sobrePrimarioClaro : c.onSurface),
+                peso: FontWeight.w600, color: esYo ? context.col.sobrePrimarioClaro : c.onSurface),
           ),
         ],
       ),
@@ -414,7 +437,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
 
   /// «RD$54,000 pasan por ti para Junior M., que cobra a través de quien organiza.»
   String _lineaPasan(San san, int pasan, List<Miembro> quienes) {
-    final String por = san.organizadora == Gente.yokasta ? 'ti' : san.organizadora.corto;
+    final String por = san.organizadora == yo ? 'ti' : san.organizadora.corto;
     final String para = quienes.isEmpty
         ? 'quien cobra por esa persona'
         : (quienes.length == 1
@@ -427,7 +450,6 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
   /// «Lo tuyo»: lo que recibe, lo que pasa y lo que paga quien usa la app en esta fecha.
   Widget _grupoLoTuyo(
       BuildContext context, San san, List<Transferencia> plan, List<Miembro> porOrgLista) {
-    final Miembro yo = Gente.yokasta;
     final List<Transferencia> recibe = plan.where((Transferencia x) => x.para == yo).toList();
     final List<Transferencia> paga = plan.where((Transferencia x) => x.de == yo).toList();
     final List<Widget> filas = <Widget>[];
@@ -471,7 +493,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
     return Grupo(
       titulo: pasaA.isEmpty
           ? 'Para ${para.corto} (${rd(suma)})'
-          : (para == Gente.yokasta
+          : (para == yo
               ? 'Para ti, que se lo pasas a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'
               : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'),
       hijos: <Widget>[
@@ -487,7 +509,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           Fila(
             inicio: AvatarPersona(x.de, tam: 32),
             titulo: x.de.nombre,
-            marca: x.de == Gente.yokasta ? 'Tú' : null,
+            marca: x.de == yo ? 'Tú' : null,
             fin: Text(rd(x.monto), style: _cifras(t.textTheme.bodyLarge!)),
           ),
       ],
@@ -522,7 +544,10 @@ class _PestanaMiembros extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final int prox = san.proximaFecha;
-    final Set<Miembro> cobranAhora = <Miembro>{for (final Cobro x in san.cobros[prox]) x.miembro};
+    final Set<Miembro> cobranAhora = <Miembro>{
+      if (prox < san.cobros.length)
+        for (final Cobro x in san.cobros[prox]) x.miembro,
+    };
     final List<Participacion> gente = List<Participacion>.of(san.participaciones)
       ..sort((Participacion a, Participacion b) {
         final int n = b.numeros.compareTo(a.numeros);
@@ -532,7 +557,8 @@ class _PestanaMiembros extends StatelessWidget {
     // Quien solo participa no ve quién ha pagado: eso es de quien organiza.
     String mes(int i, Participacion p) {
       if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
-      if (!organiza) return '';
+      // En el modo real no se inventa quién pagó: los pagos llegan en la próxima entrega.
+      if (!organiza || modoReal) return '';
       // Muestra: de los que pagan, a uno de cada cinco todavía le falta.
       return i % 5 == 4 ? 'Falta su pago' : 'Ya pagó';
     }
@@ -568,10 +594,10 @@ class _PestanaMiembros extends StatelessWidget {
               Fila(
                 inicio: AvatarPersona(gente[i].miembro),
                 titulo: gente[i].miembro.nombre,
-                marca: gente[i].miembro == Gente.yokasta ? 'Tú' : null,
+                marca: gente[i].miembro == yo ? 'Tú' : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
-                pie: gente[i].miembro == Gente.yokasta && contextoDeSan(san) != null
+                pie: !modoReal && gente[i].miembro == yo && contextoDeSan(san) != null
                     ? BotonDividir(contexto: contextoDeSan(san))
                     : (organiza &&
                             san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&

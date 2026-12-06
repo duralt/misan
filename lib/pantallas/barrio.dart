@@ -96,7 +96,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                             Fila(
                               inicio: AvatarPersona(b.miembro, tam: 32),
                               titulo: _boletoTexto(san, b),
-                              marca: b.miembro == Gente.yokasta ? 'Tú' : null,
+                              marca: b.miembro == yo ? 'Tú' : null,
                             ),
                       ],
                     ),
@@ -284,10 +284,10 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
         ? 'rifa con papelito, anotada por ${r.anotadaPor!.corto}'
         : 'rifa con la app';
     // Si te tocó a ti, lo que te llega es el pote menos tu propia cuota.
-    final bool tuya = r.salieron.any((Boleto x) => x.miembro == Gente.yokasta);
+    final bool tuya = r.salieron.any((Boleto x) => x.miembro == yo);
     final String nota = '${fechaCorta(r.fecha)} · $como';
     final String? tuTurno =
-        tuya ? 'Tu turno · te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}' : null;
+        tuya ? 'Tu turno · te llegan ${rd(san.netoDeCobro(monto, yo))}' : null;
     final Widget fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
@@ -518,8 +518,8 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  gano.miembro == Gente.yokasta
-                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(san.netoDeCobro(monto, Gente.yokasta))}, '
+                  gano.miembro == yo
+                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(san.netoDeCobro(monto, yo))}, '
                           'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.'
                       : 'Le toca ${rd(monto)}. Les avisamos a todos.',
                   style: _cifras(t.textTheme.bodyLarge!),

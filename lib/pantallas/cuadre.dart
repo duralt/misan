@@ -115,7 +115,7 @@ class PantallaCuadre extends StatelessWidget {
           final Cuadre c = cuadreDe(san);
           final List<FilaCuadre> filas = <FilaCuadre>[
             for (final FilaCuadre f in c.filas)
-              if (admin || f.miembro == Gente.yokasta) f,
+              if (admin || f.miembro == yo) f,
           ];
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),

@@ -78,7 +78,7 @@ void main() {
 
   testWidgets('con sanes los muestra por nombre', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
-    f.tablas['sanes']!.add(<String, Object?>{'id': 's-1', 'nombre': 'San de ejemplo', 'estado': 'formando'});
+    f.tablas['sanes']!.add(filaSan(estado: 'formando'));
     prepararReal(f);
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);

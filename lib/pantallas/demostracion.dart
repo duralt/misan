@@ -165,7 +165,7 @@ void _verPorOrganizar(BuildContext context) {
 void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
   final NavigatorState nav = Navigator.of(context);
   bool sirve(DivisionDeNumero x) =>
-      x.abierta && x.contexto.de == Gente.yokasta && (!conElSanAndando || x.contexto.empezo);
+      x.abierta && x.contexto.de == yo && (!conElSanAndando || x.contexto.empezo);
   DivisionDeNumero? d;
   for (final DivisionDeNumero x in estado.divisiones) {
     if (sirve(x)) {

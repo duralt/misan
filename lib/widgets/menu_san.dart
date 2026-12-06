@@ -1,3 +1,5 @@
+import '../real/conectado.dart';
+import '../servidor/modo.dart';
 import 'package:flutter/material.dart';
 
 import '../archivos/archivos.dart';
@@ -86,6 +88,11 @@ class MenuSan extends StatelessWidget {
       icon: const Icon(Icons.more_vert_rounded),
       tooltip: 'Más opciones',
       onSelected: (String v) {
+        // En el modo real nada de este menú está conectado todavía.
+        if (modoReal) {
+          hojaProximaEntrega(context);
+          return;
+        }
         switch (v) {
           case 'estado':
             abrirConEspera(

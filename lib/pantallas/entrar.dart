@@ -131,7 +131,7 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
         mensaje: 'Entrando…', duracion: const Duration(milliseconds: 800));
     if (!mounted) return;
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
-    avisar(context, 'Hola de nuevo, ${Gente.yokasta.nombre.split(' ').first}');
+    avisar(context, 'Hola de nuevo, ${yo.nombre.split(' ').first}');
   }
 
   @override

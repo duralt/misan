@@ -339,7 +339,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       (_porNumeros ? _cuentas.cuadra : _cuotaValor > 0);
 
   /// Las próximas fechas del calendario contando desde hoy.
-  List<DateTime> get _proximas => fechasDePago(_calendario, hoyMaqueta, 8);
+  List<DateTime> get _proximas => fechasDePago(_calendario, hoy, 8);
 
   DateTime get _primerPago => _proximas[_primero.clamp(0, 7)];
 
@@ -367,7 +367,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       participantes: _cantidad,
       calendario: _calendario,
       primerPago: _primerPago,
-      organiza: Gente.yokasta,
+      organiza: yo,
       orden: _ordenUsado,
       cuandoRifa: _cuando,
       diasAntesRifa: _diasAntes,
