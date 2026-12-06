@@ -161,7 +161,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Berta Luna'), findsOneWidget);
       expect(find.text('Carlos Ruiz'), findsOneWidget);
-      expect(find.text('Tú'), findsOneWidget);
+      expect(find.textContaining('Tú', findRichText: true), findsOneWidget);
       expect(find.textContaining('Ya pagó'), findsNothing);
       expect(find.textContaining('Falta su pago'), findsNothing);
       sinMuestra();

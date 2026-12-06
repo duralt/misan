@@ -17,6 +17,8 @@ const String columnasSanes =
 const String columnasMiembros = 'id,san_id,persona_id,nombre,numeros,rol,estado';
 const String columnasFechas = 'id,san_id,n,fecha,entregada';
 const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido';
+const String columnasContactos = 'miembro_id,telefono';
+const String columnasSorteos = 'san_id,fecha_id,semilla,hecho';
 
 /// «Ana Pérez» -> «Ana P.»; una sola palabra se queda igual.
 String cortoDe(String nombre) {
@@ -27,11 +29,12 @@ String cortoDe(String nombre) {
 }
 
 /// Una persona del modelo con el nombre que trae el servidor.
-Miembro miembroReal({required String id, required String nombre}) => Miembro(
+Miembro miembroReal({required String id, required String nombre, String telefono = ''}) => Miembro(
       nombre.trim(),
       cortoDe(nombre),
       inicialesDe(nombre.trim().isEmpty ? '?' : nombre.trim()),
       id: id,
+      telefono: telefono,
       cuenta: cuentaVacia,
     );
 
@@ -81,8 +84,16 @@ List<San> armarSanes({
   required List<Map<String, Object?>> cobros,
   required String personaId,
   required Miembro yoMismo,
+  List<Map<String, Object?>> contactos = const <Map<String, Object?>>[],
+  List<Map<String, Object?>> sorteos = const <Map<String, Object?>>[],
+  Map<String, Set<String>>? pedidos,
+  bool paraArmar = false,
 }) {
   final List<San> r = <San>[];
+  final Map<String, String> telefonos = <String, String>{
+    for (final Map<String, Object?> c in contactos)
+      if (c['telefono'] != null) '${c['miembro_id']}': '${c['telefono']}',
+  };
   for (final Map<String, Object?> s in sanes) {
     final String sanId = '${s['id']}';
     final int escala = s['medios'] == true ? 2 : 1;
@@ -100,7 +111,10 @@ List<San> armarSanes({
       final String? persona = m['persona_id'] as String?;
       porId['${m['id']}'] = persona != null && persona == personaId
           ? yoMismo
-          : miembroReal(id: persona ?? 'miembro:${m['id']}', nombre: '${m['nombre'] ?? ''}');
+          : miembroReal(
+              id: persona ?? 'miembro:${m['id']}',
+              nombre: '${m['nombre'] ?? ''}',
+              telefono: telefonos['${m['id']}'] ?? '');
     }
 
     // Las fechas, en su orden, y quién cobra en cada una.
@@ -108,6 +122,7 @@ List<San> armarSanes({
       ..sort((Map<String, Object?> a, Map<String, Object?> b) => _entero(a['n']).compareTo(_entero(b['n'])));
     final Map<String, PagoVia> viaDeMiembro = <String, PagoVia>{};
     final List<List<Cobro>> cobrosFijos = <List<Cobro>>[];
+    final Set<String> pedidosDelSan = <String>{};
     for (final Map<String, Object?> f in susFechas) {
       final List<Cobro> cobran = <Cobro>[];
       for (final Map<String, Object?> c in cobros) {
@@ -115,13 +130,27 @@ List<San> armarSanes({
         final Miembro? m = porId['${c['miembro_id']}'];
         if (m == null) continue;
         cobran.add(Cobro(m, unidadesDe(c['numeros'], escala)));
+        if (c['pedido'] == true) pedidosDelSan.add('${m.id}|${cobrosFijos.length}');
         viaDeMiembro['${c['miembro_id']}'] = viaDe(c['via'] as String?);
       }
       cobrosFijos.add(cobran);
     }
     final List<DateTime> fechasFijas = <DateTime>[for (final Map<String, Object?> f in susFechas) _dia(f['fecha'])];
     final List<bool> entregadas = <bool>[for (final Map<String, Object?> f in susFechas) f['entregada'] == true];
-
+    pedidos?[sanId] = pedidosDelSan;
+    // La clave del último sorteo del orden (el de las fechas, no el de una rifa).
+    String? claveSorteo;
+    String hechoSorteo = '';
+    for (final Map<String, Object?> o in sorteos) {
+      if ('${o['san_id']}' != sanId || o['fecha_id'] != null) continue;
+      final String hecho = '${o['hecho'] ?? ''}';
+      if (claveSorteo == null || hecho.compareTo(hechoSorteo) > 0) {
+        claveSorteo = '${o['semilla'] ?? ''}';
+        hechoSorteo = hecho;
+      }
+    }
+    // Para armar un san todavía sin fechas, las fechas salen del calendario (como en la maqueta).
+    final bool calcula = paraArmar && fechasFijas.isEmpty;
     // Quienes cuentan: invitados y activos (quien rechazó o salió ya no paga).
     final List<Participacion> gente = <Participacion>[
       for (final Map<String, Object?> m in filas)
@@ -172,6 +201,7 @@ List<San> armarSanes({
       orden: ordenDe(s['orden'] as String?),
       ordenFecha: '',
       ordenPor: '',
+      clave: claveSorteo == null || claveSorteo.isEmpty ? null : claveSorteo,
       modalidad: s['modalidad'] == 'por_numeros' ? ModalidadSan.porNumeros : ModalidadSan.igual,
       pagoVia: viaDe(s['pago_via'] as String?),
       valorNumero: cuota,
@@ -180,8 +210,8 @@ List<San> armarSanes({
       participaciones: gente,
       calendario: Calendario(frecuencia, dias.isEmpty ? <int>[primerPago.day] : dias),
       primerPago: primerPago,
-      fechasFijas: fechasFijas,
-      cobrosFijos: cobrosFijos,
+      fechasFijas: calcula ? null : fechasFijas,
+      cobrosFijos: calcula ? null : cobrosFijos,
       escala: escala,
       quienOrganiza: organiza,
       entregadas: entregadas,
@@ -203,6 +233,12 @@ class SanesReales extends ChangeNotifier {
   final Map<String, String> estadoDe = <String, String>{};
   final Map<String, String> claveDe = <String, String>{};
 
+  /// Por san, los turnos que quien organiza puso a mano: «idDePersona|posiciónDeFecha».
+  final Map<String, Set<String>> pedidos = <String, Set<String>>{};
+
+  /// Las filas de la última carga (para armar otra vez un san, p. ej. para /armar).
+  Map<String, List<Map<String, Object?>>> _filas = <String, List<Map<String, Object?>>>{};
+
   bool _vigilando = false;
 
   void _alCambiarSesion() {
@@ -217,6 +253,8 @@ class SanesReales extends ChangeNotifier {
     persona = null;
     estadoDe.clear();
     claveDe.clear();
+    pedidos.clear();
+    _filas = <String, List<Map<String, Object?>>>{};
     sanesDelServidor = const <San>[];
     yoDelServidor = null;
     notifyListeners();
@@ -241,9 +279,15 @@ class SanesReales extends ChangeNotifier {
           await vigilarSesion(() => servidor.leer('fechas', columnas: columnasFechas, orden: 'n'));
       final List<Map<String, Object?>> cobros =
           await vigilarSesion(() => servidor.leer('cobros', columnas: columnasCobros));
+      // Los teléfonos solo los ve quien organiza (a los demás la base no les devuelve filas).
+      final List<Map<String, Object?>> contactos =
+          await vigilarSesion(() => servidor.leer('miembros_contacto', columnas: columnasContactos));
+      final List<Map<String, Object?>> sorteos =
+          await vigilarSesion(() => servidor.leer('sorteos', columnas: columnasSorteos));
       // Mi persona en el modelo: una sola, la misma en todos los sanes.
       final Miembro mia = miembroReal(id: p.id, nombre: p.nombreCompleto);
       yoDelServidor = mia;
+      pedidos.clear();
       sanesDelServidor = List<San>.unmodifiable(armarSanes(
         sanes: sanes,
         miembros: miembros,
@@ -251,7 +295,18 @@ class SanesReales extends ChangeNotifier {
         cobros: cobros,
         personaId: p.id,
         yoMismo: mia,
+        contactos: contactos,
+        sorteos: sorteos,
+        pedidos: pedidos,
       ));
+      _filas = <String, List<Map<String, Object?>>>{
+        'sanes': sanes,
+        'miembros': miembros,
+        'fechas': fechas,
+        'cobros': cobros,
+        'miembros_contacto': contactos,
+        'sorteos': sorteos,
+      };
       estadoDe
         ..clear()
         ..addAll(<String, String>{for (final Map<String, Object?> s in sanes) '${s['id']}': '${s['estado'] ?? ''}'});
@@ -272,5 +327,49 @@ class SanesReales extends ChangeNotifier {
     }
   }
 }
+
+extension ParaArmar on SanesReales {
+  /// El san [id] listo para /armar: si todavía no tiene fechas, las fechas salen del calendario.
+  San? sanParaArmar(String id) {
+    final PersonaReal? p = persona;
+    final Miembro? mia = yoDelServidor;
+    if (p == null || mia == null) return null;
+    final List<San> r = armarSanes(
+      sanes: <Map<String, Object?>>[
+        for (final Map<String, Object?> s in _filas['sanes'] ?? const <Map<String, Object?>>[])
+          if ('${s['id']}' == id) s,
+      ],
+      miembros: _filas['miembros'] ?? const <Map<String, Object?>>[],
+      fechas: _filas['fechas'] ?? const <Map<String, Object?>>[],
+      cobros: _filas['cobros'] ?? const <Map<String, Object?>>[],
+      contactos: _filas['miembros_contacto'] ?? const <Map<String, Object?>>[],
+      sorteos: _filas['sorteos'] ?? const <Map<String, Object?>>[],
+      personaId: p.id,
+      yoMismo: mia,
+      paraArmar: true,
+    );
+    return r.isEmpty ? null : r.first;
+  }
+}
+
+/// [a] con la marca «turno pedido» como la tiene el servidor (al leer, todos los cobros vienen
+/// fijos; solo los que quien organiza puso a mano son pedidos).
+Armado conPedidosDelServidor(Armado a, Set<String> pedidos) => Armado(
+      fechas: a.fechas,
+      personas: a.personas,
+      puestos: <Puesto>[
+        for (final Puesto x in a.puestos)
+          x.fecha == null
+              ? x
+              : Puesto(x.personaId, x.numeros, x.fecha, pedidos.contains('${a.persona(x.personaId).miembro.id}|${x.fecha}')),
+      ],
+      cupo: a.cupo,
+      porFecha: a.porFecha,
+      tope: a.tope,
+      cuota: a.cuota,
+      escala: a.escala,
+      gananciaPct: a.gananciaPct,
+      organizaId: a.organizaId,
+    );
 
 final SanesReales sanesReales = SanesReales();
