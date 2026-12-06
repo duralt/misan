@@ -16,7 +16,7 @@ import 'sesion_real.dart';
 const String columnasSanes =
     'id,nombre,modalidad,frecuencia,dias,cuota,cupo,numeros_por_fecha,tope_por_persona,pago_via,'
     'gracia_dias,orden,primer_pago,estado,clave,organizadora_id,medios,ganancia_pct,creado';
-const String columnasMiembros = 'id,san_id,persona_id,nombre,numeros,rol,estado';
+const String columnasMiembros = 'id,san_id,persona_id,nombre,numeros,rol,estado,sin_app';
 const String columnasFechas = 'id,san_id,n,fecha,entregada';
 const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido,tomado_de';
 const String columnasContactos = 'miembro_id,telefono';
@@ -256,6 +256,9 @@ class SanesReales extends ChangeNotifier {
   /// Por san, la fila de miembro de cada persona (por `Miembro.id`): para responder o retirar.
   final Map<String, Map<String, String>> filaDe = <String, Map<String, String>>{};
 
+  /// Las personas «sin la app» de cada san (por su clave en el modelo), según `miembros.sin_app`.
+  final Map<String, Set<String>> sinApp = <String, Set<String>>{};
+
   /// Por san, las personas que todavía no aceptaron la invitación (por `Miembro.id`).
   final Map<String, Set<String>> invitados = <String, Set<String>>{};
 
@@ -263,6 +266,12 @@ class SanesReales extends ChangeNotifier {
   final Map<String, String> misInvitaciones = <String, String>{};
 
   bool esInvitado(String sanId, Miembro m) => invitados[sanId]?.contains(m.id) ?? false;
+
+  /// Si [m] no usa la app en [sanId] (la lleva quien organiza).
+  bool esSinAppReal(String sanId, Miembro m) => sinApp[sanId]?.contains(m.id) ?? false;
+
+  /// La fila del servidor de [m] en [sanId], o nula.
+  String? filaDeMiembro(String sanId, Miembro m) => filaDe[sanId]?[m.id];
 
   /// Por san, los turnos que quien organiza puso a mano: «idDePersona|posiciónDeFecha».
   final Map<String, Set<String>> pedidos = <String, Set<String>>{};
@@ -293,6 +302,7 @@ class SanesReales extends ChangeNotifier {
     borradorDeSan.clear();
     armadoPendiente.clear();
     filaDe.clear();
+    sinApp.clear();
     invitados.clear();
     misInvitaciones.clear();
     _filas = <String, List<Map<String, Object?>>>{};
@@ -328,6 +338,7 @@ class SanesReales extends ChangeNotifier {
       // Mi persona en el modelo: una sola, la misma en todos los sanes.
       final Miembro mia = miembroReal(id: p.id, nombre: p.nombreCompleto);
       yoDelServidor = mia;
+      sinAppDelServidor = esSinAppReal;
       pedidos.clear();
       sanesDelServidor = List<San>.unmodifiable(armarSanes(
         sanes: sanes,
@@ -361,12 +372,14 @@ class SanesReales extends ChangeNotifier {
           salidas: l.salidas);
       filaDe.clear();
       invitados.clear();
+      sinApp.clear();
       misInvitaciones.clear();
       for (final Map<String, Object?> m in miembros) {
         final String san = '${m['san_id']}';
         final String? persona = m['persona_id'] as String?;
         final String clave = persona ?? 'miembro:${m['id']}';
         filaDe.putIfAbsent(san, () => <String, String>{})[clave] = '${m['id']}';
+        if (m['sin_app'] == true) sinApp.putIfAbsent(san, () => <String>{}).add(clave);
         if (m['estado'] == 'invitado') {
           invitados.putIfAbsent(san, () => <String>{}).add(clave);
           if (persona == p.id) misInvitaciones[san] = '${m['id']}';
@@ -395,9 +408,12 @@ class SanesReales extends ChangeNotifier {
 
 /// Un san sin terminar guardado en el servidor (`mis_borradores`).
 class BorradorReal {
-  const BorradorReal({required this.id, required this.nombre, this.tocado, this.seBorra});
+  const BorradorReal({required this.id, required this.nombre, this.tocado, this.seBorra, this.sanId});
 
   final String id;
+
+  /// El san al que pertenece (de `mis_borradores`), si se vinculó.
+  final String? sanId;
   final String nombre;
   final DateTime? tocado;
   final DateTime? seBorra;
@@ -420,6 +436,7 @@ Future<List<BorradorReal>> _leerBorradores() async {
             nombre: '${x['nombre'] ?? ''}',
             tocado: DateTime.tryParse('${x['tocado']}'),
             seBorra: DateTime.tryParse('${x['se_borra']}'),
+            sanId: x['san_id'] is String ? x['san_id']! as String : null,
           ),
     ];
   } on ErrorDeServidor catch (e) {

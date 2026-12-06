@@ -579,6 +579,9 @@ class CuotasDeFechaReal extends StatelessWidget {
                 if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
                 if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
                 if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
+                for (final PagoReal p in l.pagos)
+                  if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
+                    'Anotado por ${l.nombreDeQuienAnoto(p)}',
               ].join(' · '),
               fin: Text(
                 c.alDia ? 'Al día' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'),

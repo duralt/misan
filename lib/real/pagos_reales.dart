@@ -15,7 +15,7 @@ const String columnasCubiertas =
     'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
 const String columnasSalidas = 'id,san_id,miembro_id,pedida_por,toma_miembro_id,estado';
 const String columnasPagos =
-    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id';
+    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,anotado_por';
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
@@ -103,6 +103,7 @@ class PagoReal {
     this.enviadoTexto,
     this.cubiertaId,
     this.salidaId,
+    this.anotadoPor,
   });
 
   factory PagoReal.deFila(Map<String, Object?> f) => PagoReal(
@@ -118,6 +119,7 @@ class PagoReal {
         enviadoTexto: f['enviado'] == null ? null : '${f['enviado']}',
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,
+        anotadoPor: f['anotado_por'] as String?,
       );
 
   final String id;
@@ -138,6 +140,9 @@ class PagoReal {
   final String? enviadoTexto;
   final String? cubiertaId;
   final String? salidaId;
+
+  /// La persona (cuenta) de quien organiza si anotó este pago por alguien sin la app.
+  final String? anotadoPor;
 }
 
 /// Un pedido de salida a mitad del san (tabla `salidas`).
@@ -302,6 +307,17 @@ class LibroReal {
       if (p.cubiertaId == c.id && p.de == c.deudor && p.para == c.cubre) return p;
     }
     return null;
+  }
+
+  /// El nombre de quien anotó [p] (quien organiza en ese san), o nulo si no lo anotó nadie.
+  String? nombreDeQuienAnoto(PagoReal p) {
+    final String? persona = p.anotadoPor;
+    if (persona == null) return null;
+    final String? san = sanDeFecha(p.fechaId);
+    for (final Map<String, Object?> m in miembros) {
+      if (m['persona_id'] == persona && '${m['san_id']}' == san) return '${m['nombre']}';
+    }
+    return '';
   }
 
   /// Mi fila de miembro en [sanId] (la de la persona de la sesión), o nula.

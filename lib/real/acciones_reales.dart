@@ -78,7 +78,13 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     gente.add(<String, Object?>{
       'nombre': p.nombre,
       'numeros': numerosDelServidor(suyos, a.escala),
-      if (esQuienOrganiza) 'yo': true else 'telefono': p.telefono,
+      if (esQuienOrganiza)
+        'yo': true
+      else if (p.sinApp) ...<String, Object?>{
+        'sin_app': true,
+        if (p.telefono.trim().isNotEmpty) 'telefono': p.telefono,
+      } else
+        'telefono': p.telefono,
       'cobros': <Map<String, Object?>>[
         for (final Puesto x in a.puestos)
           if (x.personaId == p.id && x.fecha != null && (!soloPedidos || x.pedido))
@@ -330,7 +336,7 @@ Armado conYo(Armado a) => Armado(
       fechas: a.fechas,
       personas: <PersonaArmada>[
         for (final PersonaArmada p in a.personas)
-          p.miembro.clave == yo.clave ? PersonaArmada(p.id, yo, excepcion: p.excepcion) : p,
+          p.miembro.clave == yo.clave ? PersonaArmada(p.id, yo, excepcion: p.excepcion, sinApp: p.sinApp) : p,
       ],
       puestos: a.puestos,
       cupo: a.cupo,
@@ -354,6 +360,16 @@ Future<String> guardarBorradorArmar(San san, Armado a) async {
         'p_datos': datosDeBorrador(san.id, a),
       }));
   final String id = '$r';
+  // Un borrador nuevo queda unido a su san (`vincular_borrador`): luego se encuentra por el san.
+  if (sanesReales.borradorDeSan[san.id] != id) {
+    try {
+      await vigilarSesion(
+          () => servidor.rpc('vincular_borrador', <String, Object?>{'p_borrador': id, 'p_san': san.id}));
+    } on ErrorDeServidor catch (e) {
+      // Si el servidor aún no tiene `vincular_borrador`, se sigue encontrando por el nombre.
+      if (!e.funcionNoExiste) rethrow;
+    }
+  }
   sanesReales.borradorDeSan[san.id] = id;
   return id;
 }
@@ -372,10 +388,13 @@ Future<String?> leerBorradorArmar(String borradorId) async {
 /// Busca el borrador de /armar de [san] (los que llevan su nombre) y lo deja listo para abrir.
 Future<bool> buscarBorradorArmar(San san) async {
   final String? ya = sanesReales.borradorDeSan[san.id];
+  // Primero el que el servidor dice que es de este san (`san_id`); los viejos sin san, por el nombre.
   final List<String> candidatos = <String>[
     if (ya != null) ya,
     for (final BorradorReal b in sanesReales.borradores)
-      if (b.nombre == san.nombre && b.id != ya) b.id,
+      if (b.sanId == san.id && b.id != ya) b.id,
+    for (final BorradorReal b in sanesReales.borradores)
+      if (b.sanId == null && b.nombre == san.nombre && b.id != ya) b.id,
   ];
   for (final String id in candidatos) {
     if (await leerBorradorArmar(id) == san.id) return true;
@@ -430,4 +449,22 @@ Future<Map<String, String>> codigosDelSan(String sanId) async {
       for (final Object? x in r)
         if (x is Map && x['codigo'] != null) '${x['miembro_id']}': '${x['codigo']}',
   };
+}
+
+// ---------- Personas «sin la app» ----------
+
+/// «Ahora tiene la app» ([si] falso) o «La llevo yo» ([si] verdadero), con el san sin empezar.
+Future<void> llevarSinAppReal(String miembroId, bool si) async {
+  await _llamarYLeer('llevar_sin_app', <String, Object?>{'p_miembro': miembroId, 'p_si': si});
+}
+
+/// «Pasarla a la app»: el servidor da su código personal; devuelve el enlace para compartir.
+Future<String?> invitarALaAppReal(String miembroId) async {
+  final Object? r = await _llamarYLeer('invitar_a_la_app', <String, Object?>{'p_miembro': miembroId});
+  return r is String && r.isNotEmpty ? enlacePersonal(r) : null;
+}
+
+/// Quien organiza anota que una persona sin la app ya pagó su cuota de [fechaId].
+Future<void> anotarPagoPorReal(String fechaId, String miembroId) async {
+  await _llamarYLeer('anotar_pago_por', <String, Object?>{'p_fecha': fechaId, 'p_miembro': miembroId});
 }

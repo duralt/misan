@@ -14,6 +14,7 @@ import 'real/barra_san_real.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
+import 'sin_app.dart';
 import '../real/sanes_reales.dart';
 import 'dividir.dart';
 import 'salida.dart' show BandaSalida;
@@ -283,7 +284,9 @@ class _FilaFecha extends StatelessWidget {
       if (mio != null)
         'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (partes > 1) 'cobra en $partes fechas',
-      if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
+      if (esSinApp(san, x.miembro))
+        cobraPorTexto(san)
+      else if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
           x.miembro != san.organizadora)
         'cobra a través de quien organiza',
     ];
@@ -569,6 +572,16 @@ class _PestanaMiembros extends StatelessWidget {
     final bool organiza = puedeOrganizar(san);
     // Quien solo participa no ve quién ha pagado: eso es de quien organiza.
     String mes(int i, Participacion p) {
+      // La persona sin la app: su etiqueta y quién anotó su pago (lo ve todo el san).
+      final String? sinApp = etiquetaSinApp(san, p.miembro);
+      if (sinApp != null) {
+        final String? anoto = anotadoPorEnCurso(san, p.miembro);
+        return <String>[
+          sinApp,
+          if (cobranAhora.contains(p.miembro)) 'Cobra este mes',
+          if (anoto != null) 'Anotado por $anoto',
+        ].join(' · ');
+      }
       if (modoReal && sanesReales.esInvitado(san.id, p.miembro)) return 'Falta que acepte';
       if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
       // En el modo real no se inventa quién pagó: los pagos llegan en la próxima entrega.
@@ -611,16 +624,23 @@ class _PestanaMiembros extends StatelessWidget {
                 marca: gente[i].miembro == yo ? 'Tú' : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${modoReal ? rdReal(cuotaPorFechaReal(san, gente[i].miembro)) : rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
-                pie: modoReal
+                pie: accionesSinApp(context, san, gente[i].miembro) ??
+                    (modoReal
                     ? (organiza &&
                             sanesReales.estadoDe[san.id] == 'formando' &&
                             sanesReales.esInvitado(san.id, gente[i].miembro)
-                        ? Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              onPressed: () => quitarInvitacionReal(context, san, gente[i].miembro),
-                              child: const Text('Quitar la invitación'),
-                            ),
+                        ? Wrap(
+                            spacing: 4,
+                            children: <Widget>[
+                              TextButton(
+                                onPressed: () => quitarInvitacionReal(context, san, gente[i].miembro),
+                                child: const Text('Quitar la invitación'),
+                              ),
+                              TextButton(
+                                onPressed: () => cambiarSinApp(context, san, gente[i].miembro, true),
+                                child: const Text('La llevo yo'),
+                              ),
+                            ],
                           )
                         : organiza &&
                                 sanesReales.estadoDe[san.id] == 'activo' &&
@@ -647,7 +667,7 @@ class _PestanaMiembros extends StatelessWidget {
                                     san.recibeViaDe(g.miembro) == PagoVia.organizadora &&
                                     g.miembro != san.organizadora),
                           )
-                        : null),
+                        : null)),
               ),
           ],
         ),

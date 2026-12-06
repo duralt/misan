@@ -73,6 +73,7 @@ class RegistroPago {
     this.tramite = '',
     this.monto = 0,
     this.semilla = false,
+    this.anotadoPor = '',
   });
 
   /// [para] cuando vale para cualquiera a quien [de] le pague en esa entrega.
@@ -115,6 +116,9 @@ class RegistroPago {
   /// De la historia de muestra, no escrito en la app.
   final bool semilla;
 
+  /// Identificador de quien organiza si anotó este pago por una persona sin la app (vacío si no).
+  final String anotadoPor;
+
   bool get cubierta => cubrio.isNotEmpty;
 
   String get clave =>
@@ -154,6 +158,7 @@ class RegistroPago {
         devueltaEnviada: devueltaEnviada ?? this.devueltaEnviada,
         tramite: tramite,
         monto: monto ?? this.monto,
+        anotadoPor: anotadoPor,
       );
 
   Map<String, Object?> aJson() => <String, Object?>{
@@ -174,6 +179,7 @@ class RegistroPago {
         if (devueltaEnviada) 'deve': true,
         if (tramite.isNotEmpty) 't': tramite,
         if (monto != 0) 'm': monto,
+        if (anotadoPor.isNotEmpty) 'ap': anotadoPor,
       };
 
   /// Nulo si el renglón guardado no se entiende.
@@ -206,6 +212,7 @@ class RegistroPago {
       devueltaEnviada: j['deve'] == true,
       tramite: texto('t'),
       monto: j['m'] is int ? j['m']! as int : 0,
+      anotadoPor: texto('ap'),
     );
   }
 }

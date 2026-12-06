@@ -280,7 +280,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         for (int i = 0; i < a.fechas.length; i++) ...a.puestosEn(i),
       ];
       for (final Puesto p in orden) {
-        if (a.persona(p.personaId).telefono.trim().isEmpty) {
+        if (a.persona(p.personaId).telefono.trim().isEmpty && !a.persona(p.personaId).sinApp) {
           if (p.fecha != null) setState(() => _abiertas.add(p.fecha!));
           destino = _claveDePuesto(p);
           break;
@@ -631,8 +631,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       builder: (BuildContext hoja) => _HojaAgregar(
         armado: () => _a,
         fechaInicial: fecha,
-        alAgregar: (Miembro m, int numeros, int? f) {
-          _poner(_a.agregar(m, numeros, fecha: f).$1);
+        alAgregar: (Miembro m, int numeros, int? f, bool sinApp) {
+          _poner(_a.agregar(m, numeros, fecha: f, sinApp: sinApp).$1);
         },
       ),
     );
@@ -956,6 +956,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       pie: (p.pedido ||
               p.eligio ||
               persona.excepcion ||
+              persona.sinApp ||
               persona.telefono.trim().isEmpty ||
               _a.marcas[p.personaId] == Armado.marcaCambiado ||
               (p.fecha == null && _a.notaSinFecha(p.personaId) != null))
@@ -990,7 +991,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                   _marcaConAyuda(t, 'Con excepción', Ayudas.conExcepcion, primera: ayudaExcepcion),
                 if (p.pedido)
                   _marcaConAyuda(t, 'Turno pedido', Ayudas.turnoPedido, primera: ayudaPedido),
-                if (persona.telefono.trim().isEmpty)
+                if (persona.sinApp)
+                  Text(
+                    'Sin la app · la llevas tú',
+                    style: t.textTheme.labelMedium!
+                        .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
+                  ),
+                if (persona.telefono.trim().isEmpty && !persona.sinApp)
                   Text(
                     'Falta el teléfono',
                     style: t.textTheme.labelMedium!
@@ -1120,7 +1127,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final bool abierta = _abiertas.contains(i) ||
         (completa &&
             gente.any((Puesto p) =>
-                a.persona(p.personaId).telefono.trim().isEmpty ||
+                (a.persona(p.personaId).telefono.trim().isEmpty && !a.persona(p.personaId).sinApp) ||
                 a.marcas[p.personaId] == Armado.marcaCambiado));
     // Una fecha completa y plegada es un bloque corto: el número, la fecha y «Completa», y debajo
     // los nombres. La tira y el lápiz aparecen al abrirla.
@@ -1598,7 +1605,7 @@ class _HojaAgregar extends StatefulWidget {
 
   final ValueGetter<Armado> armado;
   final int? fechaInicial;
-  final void Function(Miembro miembro, int numeros, int? fecha) alAgregar;
+  final void Function(Miembro miembro, int numeros, int? fecha, bool sinApp) alAgregar;
 
   @override
   State<_HojaAgregar> createState() => _EstadoHojaAgregar();
@@ -1611,6 +1618,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   Miembro? _contacto;
   late int _numeros = _a.escala;
   late int? _fecha = widget.fechaInicial;
+
+  /// «La llevo yo»: no usa la app (el celular es opcional y quien organiza anota por ella).
+  bool _sinApp = false;
 
   /// «Va a medias con otra persona»: dos personas con medio número cada una (solo con medios).
   bool _medias = false;
@@ -1671,10 +1681,10 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
         setState(() => _errorMedias = 'En la fecha ${f + 1} solo cabe medio número.');
         return;
       }
-      widget.alAgregar(_miembro(), 1, f);
-      widget.alAgregar(_miembro2(), 1, f);
+      widget.alAgregar(_miembro(), 1, f, _sinApp);
+      widget.alAgregar(_miembro2(), 1, f, _sinApp);
     } else {
-      widget.alAgregar(_miembro(), _numeros, _fecha);
+      widget.alAgregar(_miembro(), _numeros, _fecha, _sinApp);
     }
     if (!otra) {
       Navigator.of(context).pop();
@@ -1783,6 +1793,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            EleccionSinApp(sinApp: _sinApp, alCambiar: (bool v) => setState(() => _sinApp = v)),
             const SizedBox(height: 8),
             TextField(
               controller: _nombre,
@@ -1797,8 +1809,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               controlador: _telefono,
               decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : null)
                   .copyWith(
-                helperText:
-                    'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                helperText: _sinApp
+                    ? 'Opcional: con su celular le avisas por WhatsApp.'
+                    : 'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
                 helperMaxLines: 3,
               ),
               alCambiar: (String _) => setState(() {}),
@@ -2441,4 +2454,38 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
       ),
     );
   }
+}
+
+/// La elección al agregar a alguien: «Tiene la app» (por defecto) o «La llevo yo».
+class EleccionSinApp extends StatelessWidget {
+  const EleccionSinApp({super.key, required this.sinApp, required this.alCambiar});
+
+  final bool sinApp;
+  final ValueChanged<bool> alCambiar;
+
+  Widget _opcion(BuildContext context, {required bool valor, required String titulo, required String linea}) {
+    final bool elegida = sinApp == valor;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: elegida,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(elegida ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+            color: elegida ? Theme.of(context).colorScheme.primary : null),
+        title: Text(titulo),
+        subtitle: Text(linea),
+        onTap: () => alCambiar(valor),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _opcion(context, valor: false, titulo: 'Tiene la app', linea: 'Le mandas su enlace y ella acepta'),
+          _opcion(context, valor: true, titulo: 'La llevo yo', linea: 'No usa la app: tú anotas por ella'),
+        ],
+      );
 }

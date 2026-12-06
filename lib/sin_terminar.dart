@@ -61,7 +61,7 @@ Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
       'fechas': <String>[for (final DateTime f in a.fechas) _dia(f)],
       'personas': <Map<String, Object?>>[
         for (final PersonaArmada p in a.personas)
-          <String, Object?>{'id': p.id, 'ex': p.excepcion, ...miembroAJson(p.miembro)},
+          <String, Object?>{'id': p.id, 'ex': p.excepcion, if (p.sinApp) 'sa': true, ...miembroAJson(p.miembro)},
       ],
       'puestos': <Map<String, Object?>>[
         for (final Puesto p in a.puestos)
@@ -99,7 +99,7 @@ Armado _armadoCrudo(Map<String, Object?> j) => Armado(
       personas: <PersonaArmada>[
         for (final Object? p in j['personas']! as List<Object?>)
           PersonaArmada(_m(p)['id']! as String, miembroDeJson(_m(p)),
-              excepcion: (_m(p)['ex'] as bool?) ?? false),
+              excepcion: (_m(p)['ex'] as bool?) ?? false, sinApp: _m(p)['sa'] == true),
       ],
       puestos: <Puesto>[
         for (final Object? p in j['puestos']! as List<Object?>)

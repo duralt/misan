@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'sin_app.dart' show cobraPorTexto, etiquetaSinApp;
+
 import '../widgets/boton_volver.dart';
 import '../widgets/cargando.dart';
 import '../acciones.dart';
@@ -694,9 +696,12 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             for (final Turno t in turnos)
               FilaMiembro(
                 miembro: t.miembro,
-                subtitulo: admin
-                    ? 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}'
-                    : 'Turno ${t.numero} · cobra el ${t.fecha}',
+                subtitulo: (admin
+                        ? 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}'
+                        : 'Turno ${t.numero} · cobra el ${t.fecha}') +
+                    (esSinApp(san, t.miembro)
+                        ? ' · ${etiquetaSinApp(san, t.miembro)} · ${cobraPorTexto(san)}'
+                        : ''),
                 alTocar: () => _verHistorial(t.miembro),
               ),
           ],

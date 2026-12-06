@@ -64,6 +64,13 @@ DateTime get hoy {
 
 // ---------- La costura entre la maqueta y el modo real ----------
 
+/// En el modo real: si [m] no usa la app en el san [sanId] (lo pone `lib/real/sanes_reales.dart`).
+bool Function(String sanId, Miembro m)? sinAppDelServidor;
+
+/// Si [m] no usa la app en [san] («La llevo yo»): en el modo real lo dice el servidor.
+bool esSinApp(San san, Miembro m) =>
+    modoReal ? (sinAppDelServidor?.call(san.id, m) ?? false) : estado.esSinApp(san.id, m);
+
 /// La persona de la sesión en el modo real (la pone `lib/real/sanes_reales.dart`).
 Miembro? yoDelServidor;
 
@@ -2243,7 +2250,7 @@ String cantidadParaLector(int unidades, [int escala = 1]) {
 
 /// Una persona del san que se arma: su contacto. Puede tener más de un puesto.
 class PersonaArmada {
-  const PersonaArmada(this.id, this.miembro, {this.excepcion = false});
+  const PersonaArmada(this.id, this.miembro, {this.excepcion = false, this.sinApp = false});
 
   final String id;
   final Miembro miembro;
@@ -2251,13 +2258,17 @@ class PersonaArmada {
   /// Verdadero si quien organiza le dejó llevar más del máximo por persona («Con excepción»).
   final bool excepcion;
 
+  /// «La llevo yo»: no usa la app; quien organiza anota por ella.
+  final bool sinApp;
+
   String get nombre => miembro.nombre;
 
   /// Puede ir vacío.
   String get telefono => miembro.telefono;
 
-  PersonaArmada copiar({Miembro? miembro, bool? excepcion}) =>
-      PersonaArmada(id, miembro ?? this.miembro, excepcion: excepcion ?? this.excepcion);
+  PersonaArmada copiar({Miembro? miembro, bool? excepcion, bool? sinApp}) => PersonaArmada(
+      id, miembro ?? this.miembro,
+      excepcion: excepcion ?? this.excepcion, sinApp: sinApp ?? this.sinApp);
 }
 
 /// Un puesto: una persona cobrando [numeros] en la fecha número [fecha] (posición en
@@ -3276,7 +3287,8 @@ class Armado {
   }
 
   /// Cuántas personas no tienen teléfono: se puede armar sin él, pero no terminar.
-  int get sinTelefono => personas.where((PersonaArmada p) => p.telefono.trim().isEmpty).length;
+  int get sinTelefono =>
+      personas.where((PersonaArmada p) => p.telefono.trim().isEmpty && !p.sinApp).length;
 
   /// Lo que se cobra en una fecha (todos los números de la fecha × lo que cobra cada uno).
   int get repartePorFecha => cuota * cupo ~/ escala;
@@ -3357,11 +3369,11 @@ class Armado {
   /// Agrega a [miembro] con [numeros] en la fecha [fecha] (o sin fecha) y devuelve el armado nuevo.
   /// [id] queda en la persona nueva.
   (Armado, String) agregar(Miembro miembro, int numeros,
-      {int? fecha}) {
+      {int? fecha, bool sinApp = false}) {
     final String id = _idNuevo();
     return (
       _con(
-        personas: <PersonaArmada>[...personas, PersonaArmada(id, miembro)],
+        personas: <PersonaArmada>[...personas, PersonaArmada(id, miembro, sinApp: sinApp)],
         puestos: <Puesto>[...puestos, Puesto(id, numeros, fecha, fecha != null)],
       ),
       id,
@@ -3845,7 +3857,8 @@ Armado armadoInicial(San san, {bool sinFechas = false}) {
     final String id = 'p${++n}';
     final int? pide = sinFechas ? null : san.pedidos[pi];
     if (pide != null) pidenPorId[id] = pide;
-    personas.add(PersonaArmada(id, p.miembro, excepcion: p.numeros > san.topeNumeros));
+    personas.add(PersonaArmada(id, p.miembro,
+        excepcion: p.numeros > san.topeNumeros, sinApp: esSinApp(san, p.miembro)));
     int puestoEn = 0;
     if (cobros != null) {
       for (int f = 0; f < cobros.length && f < fechas.length; f++) {
@@ -5330,6 +5343,7 @@ class EstadoApp extends ChangeNotifier {
   /// Usa [almacen] para que lo confirmado sobreviva a recargar la página, y lee lo ya guardado.
   void usarAlmacen(AlmacenLocal almacen) {
     _almacen = almacen;
+    _sinApp = null;
     _leerSorteos();
     _leerDivisiones();
     _leerSalidas();
@@ -5345,6 +5359,7 @@ class EstadoApp extends ChangeNotifier {
     _salidas.clear();
     _paisCelular = null;
     _sorteos.clear();
+    _sinApp = null;
   }
 
   /// El día («3 dic») en que se escribió en el libro el pago de [m] en la entrega en curso de [san];
@@ -6122,6 +6137,83 @@ class EstadoApp extends ChangeNotifier {
   void cancelarPedidoCambio() {
     _pidioCambio = false;
     notifyListeners();
+  }
+
+  // ---------- 0.20: personas «sin la app» ----------
+
+  static const String claveSinApp = 'misan.sinapp.v1';
+
+  /// Lo que quien organiza cambió a mano («Ahora tiene la app» / «La llevo yo»), por «san|persona».
+  Map<String, bool>? _sinApp;
+
+  Map<String, bool> get _sinAppLeido {
+    final Map<String, bool>? ya = _sinApp;
+    if (ya != null) return ya;
+    final Map<String, bool> m = <String, bool>{};
+    try {
+      final Object? j = jsonDecode(_almacen.leer(claveSinApp) ?? 'null');
+      if (j is Map) {
+        for (final MapEntry<Object?, Object?> e in j.entries) {
+          if (e.key is String && e.value is bool) m[e.key! as String] = e.value! as bool;
+        }
+      }
+    } on FormatException {
+      // Un guardado que no se entiende se ignora.
+    }
+    return _sinApp = m;
+  }
+
+  /// La muestra: en el San familiar, Nena no usa la app (la lleva quien organiza).
+  static const Set<String> _sinAppDeMuestra = <String>{'familiar|g-nena'};
+
+  /// Si [m] no usa la app en el san [sanId]: lo cambiado a mano, lo puesto al armar o la muestra.
+  bool esSinApp(String sanId, Miembro m) {
+    final bool? aMano = _sinAppLeido['$sanId|${m.clave}'];
+    if (aMano != null) return aMano;
+    final Armado? a = _armados[sanId];
+    if (a != null) {
+      for (final PersonaArmada p in a.personas) {
+        if (p.miembro.clave == m.clave) return p.sinApp;
+      }
+    }
+    return _sinAppDeMuestra.contains('$sanId|${m.clave}');
+  }
+
+  /// «Ahora tiene la app» (falso) o «La llevo yo» (verdadero).
+  void ponerSinApp(String sanId, Miembro m, bool si) {
+    _sinAppLeido['$sanId|${m.clave}'] = si;
+    _almacen.guardar(claveSinApp, jsonEncode(_sinAppLeido));
+    notifyListeners();
+  }
+
+  /// Quien organiza anota que [m] (sin la app) ya le pagó la cuota de la fecha en curso.
+  void anotarPagoPor(San san, Miembro m) {
+    final int k = _fechaActual(san);
+    final RegistroPago r = RegistroPago(
+      sanId: san.id,
+      entrega: k,
+      de: m.clave,
+      para: RegistroPago.todos,
+      estado: EstadoMovimiento.confirmado,
+      cuando: _soloDia(sinTerminar.hoy),
+      anotadoPor: yo.clave,
+    );
+    _libro[r.clave] = r;
+    _conocer(m);
+    _guardarLibro();
+    notifyListeners();
+  }
+
+  /// Quién anotó el pago de [m] en la fecha en curso de [san] (su nombre corto), o nulo.
+  String? anotadoPorEnCurso(San san, Miembro m) {
+    final int k = _fechaActual(san);
+    for (final RegistroPago r in _libro.values) {
+      if (r.sanId == san.id && r.entrega == k && r.de == m.clave && r.anotadoPor.isNotEmpty) {
+        if (r.anotadoPor == yo.clave) return yo.corto;
+        return miembroDelLibro(san, r.anotadoPor)?.corto ?? '';
+      }
+    }
+    return null;
   }
 
   // ---------- 0.10: lo que se arma en /armar ----------
