@@ -191,7 +191,7 @@ Future<void> hojaQuitarDelSanReal(BuildContext context, San san, Miembro m, Stri
   _ocupado = true;
   try {
     final bool ok = await _correr(context, () => quitarMiembroReal(fila));
-    if (ok && context.mounted) avisar(context, 'Quitaste a ${m.corto}.');
+    if (ok && context.mounted) avisar(context, conPunto('Quitaste a ${m.corto}'));
   } finally {
     _ocupado = false;
   }
