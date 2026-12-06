@@ -347,4 +347,6 @@ begin
 end;
 $function$;
 
+-- armar_san se crea de nuevo (firma con p_cupo): sin esto quedaría ejecutable por anon y public.
+revoke execute on function public.armar_san(uuid, jsonb, jsonb, numeric) from public, anon;
 grant execute on function public.armar_san(uuid, jsonb, jsonb, numeric), public.invitar(uuid, text, text, numeric, boolean), public.poner_telefono(uuid, text) to authenticated;
