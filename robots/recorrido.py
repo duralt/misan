@@ -47,15 +47,11 @@ def e1(nav, ana, beto, caro):
     paso(ana, "2a. abre «Nuevo san» con el «+»", p2a)
 
     def p2b():
-        print("      [form] " + u.botones(pa), flush=True)
         escribir(pa, r"Nombre del san", nombre_san)
-        print("      [nombre] " + u.botones(pa), flush=True)
         escribir(pa, r"Cuota en RD", "1000")
-        print("      [cuota] " + u.botones(pa), flush=True)
         for i in range(7):
             tocar(pa, r"^Menos$")
             pa.wait_for_timeout(250)
-        print("      [menos] " + u.botones(pa), flush=True)
         pa.wait_for_timeout(1500)
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
@@ -69,7 +65,6 @@ def e1(nav, ana, beto, caro):
             except AssertionError:
                 pass
             pa.wait_for_timeout(1200)
-            print("      [asistente] " + u.botones(pa), flush=True)
             u.foto(ana, "asistente")
         tocar(pa, r"^Crear san$")
         esperar(pa, r"Armar el san|Invita a tu gente|" + re.escape(nombre_san), espera=25)
@@ -101,6 +96,7 @@ def e1(nav, ana, beto, caro):
         tocar(pa, r"^Invitar$", espera=20)
         esperar(pa, r"Invitar a ")
         esperar(pa, r"Compartir enlace")
+        print("      [hoja] " + u.volcado(pa, 500), flush=True)
     try:
         paso(ana, "2d. abre «Invitar» en la pantalla del san", p2d)
         visto = [t for t in u.leidos(pa) if clave_db in re.sub(r"[^A-Z0-9]", "", t.upper()) and len(t) < 60]

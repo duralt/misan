@@ -225,6 +225,7 @@ def tocar(pagina, patron, espera=15, indice=0):
 
 
 def escribir(pagina, etiqueta, texto, espera=15):
+    """Toca el campo y escribe; comprueba en el campo de verdad (el que Flutter pone al enfocar) y reintenta."""
     rx = re.compile(etiqueta)
     fin = time.time() + espera
     while True:
@@ -232,15 +233,18 @@ def escribir(pagina, etiqueta, texto, espera=15):
             try:
                 if loc.count() > 0:
                     loc.first.click(timeout=2500, force=True)
-                    pagina.wait_for_timeout(300)
+                    pagina.wait_for_timeout(400)
                     pagina.keyboard.press("Control+A")
                     pagina.keyboard.type(texto, delay=15)
-                    return
+                    pagina.wait_for_timeout(300)
+                    valor = pagina.evaluate("() => { const e = document.activeElement; return e && 'value' in e ? e.value : null; }")
+                    if valor == texto:
+                        return
             except Exception:
                 pass
         if time.time() > fin:
-            raise AssertionError(f"no hay campo «{etiqueta}». Se lee: {volcado(pagina)}")
-        pagina.wait_for_timeout(400)
+            raise AssertionError(f"no se pudo escribir en «{etiqueta}». Se lee: {volcado(pagina)}")
+        pagina.wait_for_timeout(500)
 
 
 def listo(pagina, espera=45):
