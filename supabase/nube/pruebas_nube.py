@@ -692,6 +692,36 @@ def bloque_k(A, D):
     chk("K. tras marcar_leidas, todo queda leído", st < 300 and lista(r) and all(x["leida"] for x in lista(r)), f"{st}")
 
 
+def bloque_l(A, E):
+    """Mi celular y «ese es tu propio número» (DB16): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("mi_celular")
+    if st == 404:
+        salto("L. mi celular", "mi_celular / guardar_mi_telefono todavía no están en la base de producción")
+        return
+    fila = lista(r)[0] if lista(r) else {}
+    chk("L. mi_celular trae mi celular ya validado", st == 200 and fila.get("telefono") == E.telefono and fila.get("validado") is True, f"{st}")
+    st, r = E.rpc("guardar_mi_telefono", p_telefono="+18095550999")
+    chk("L. con el celular validado no se cambia", st >= 400, f"{st} {msg(r)}")
+    st, r = E.rpc("guardar_mi_telefono", p_telefono=None)
+    chk("L. ni se borra", st >= 400, f"{st} {msg(r)}")
+    st, r = E.rpc("guardar_mi_telefono", p_telefono=E.telefono)
+    chk("L. mandar el mismo número no falla", st == 200 and r == E.telefono, f"{st}")
+    st, r = http("POST", "/rest/v1/rpc/guardar_mi_telefono", {"p_telefono": "+18095550998"}, llave=ANON)
+    chk("L. sin sesión no se guarda ningún celular", st in (401, 403), f"{st}")
+    san = llamar("L. crear_san", A, "crear_san", p={
+        "nombre": f"Celular {CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1], "cuota": 1000, "cupo": 2,
+        "numeros_por_fecha": 1, "tope_por_persona": 1, "orden": "a_mano", "primer_pago": fecha_en(7), "mis_numeros": 1})
+    st, r = A.rpc("invitar", p_san=san, p_nombre="Yo misma", p_telefono=A.telefono, p_numeros=1)
+    chk("L. invitar rechaza mi propio número", st >= 400 and "tuyo" in msg(r), f"{st} {msg(r)}")
+    st, r = A.rpc("armar_san", p_san=san, p_fechas=[], p_gente=[], p_cupo=3)
+    if st == 404:
+        salto("L. armar_san con cupo", "armar_san todavía no tiene p_cupo en la base de producción")
+        return
+    chk("L. armar_san con p_cupo y un armado malo falla", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = A.get(f"sanes?id=eq.{san}&select=cupo")
+    chk("L. y el cupo no cambió", lista(r) and lista(r)[0]["cupo"] == 2, f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -771,6 +801,12 @@ def main():
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
             fallo("bloque E", f"{type(e).__name__} {e}")
+        try:
+            bloque_l(A, E)
+        except Corte:
+            print("      (se corta el bloque L)", flush=True)
+        except Exception as e:
+            fallo("bloque L", f"{type(e).__name__} {e}")
         if os.environ.get("ROBOTS", "1") != "0":
             try:
                 import robots
