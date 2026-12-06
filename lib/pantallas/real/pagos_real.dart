@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../archivos/archivos.dart' show ArchivoElegido, abrirEnlace;
 import '../../datos.dart';
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -14,6 +13,7 @@ import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
 import 'salida_real.dart' show CuentaParaDevolver, filasDeSalidasReal;
+import 'comprobante_real.dart';
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -165,6 +165,9 @@ class PantallaPagarReal extends StatefulWidget {
 
 class _EstadoPagarReal extends State<PantallaPagarReal> {
   final Map<String, Uint8List> _comprobantes = <String, Uint8List>{};
+
+  /// Lo que se mandó junto con «Ya pagué» (para poder verlo después, mientras espera la confirmación).
+  final Map<String, Uint8List> _enviados = <String, Uint8List>{};
   final Map<String, Map<String, Object?>> _cuentas = <String, Map<String, Object?>>{};
   String? _ocupadoCon;
   String? _error;
@@ -212,24 +215,35 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     }
   }
 
-  Future<void> _adjuntar(String para) async {
-    final ArchivoElegido? a = await elegirComprobanteReal();
-    if (a == null || !mounted) return;
-    setState(() => _comprobantes[para] = a.bytes);
-  }
-
   /// «Ya pagué»: `enviar_pago` con esa persona y el monto que dio el servidor, nada más.
   Future<void> _pagar(MiPagoDeFecha x) async {
     if (_ocupadoCon != null) return;
+    // Sin comprobante se pregunta antes: quien recibe tendrá que confirmar sin verlo.
+    if (!_comprobantes.containsKey(x.para)) {
+      final bool? asi = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: const Text('¿Enviar sin comprobante?'),
+          content: Text('${x.nombre} tendrá que confirmar sin verlo.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Adjuntar comprobante')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Enviar así')),
+          ],
+        ),
+      );
+      if (asi != true || !mounted) return;
+    }
     setState(() {
       _ocupadoCon = x.para;
       _error = null;
     });
     try {
-      await enviarPagoReal(widget.args.fechaId, x.para, x.monto, _comprobantes[x.para]);
+      final Uint8List? foto = _comprobantes[x.para];
+      await enviarPagoReal(widget.args.fechaId, x.para, x.monto, foto);
       if (!mounted) return;
       _comprobantes.remove(x.para);
-      avisar(context, 'Enviado. Falta que lo confirme ${x.nombre}.');
+      if (foto != null) _enviados[x.para] = foto;
+      avisar(context, 'Listo: le avisamos a ${x.nombre}. Falta que confirme.');
       await _leerFilas();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
@@ -338,42 +352,58 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     ? '${rd(x.monto)} · ${textoEstadoPago(x.estado)}'
                     : 'Le mandas ${rd(x.monto)}';
     final Map<String, Object?>? cuenta = _cuentas[x.para];
-    final bool tieneComprobante = _comprobantes.containsKey(x.para);
     return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.persona),
         titulo: 'Para ${x.nombre}',
         subtitulo: linea,
-        pie: cubre != null || listo || esperando
+        pie: cubre != null || listo
             ? null
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (cuenta != null)
-                    _cuenta(t, cuenta)
-                  else
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(onPressed: () => _verCuenta(x.para), child: const Text('Ver su cuenta')),
-                    ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+            : esperando
+                ? (_enviados.containsKey(x.para)
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => verComprobanteReal(context, nombre: 'a ${x.nombre}', bytes: _enviados[x.para]),
+                          child: const Text('Ver comprobante'),
+                        ),
+                      )
+                    : null)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      OutlinedButton.icon(
-                        onPressed: () => _adjuntar(x.para),
-                        icon: Icon(tieneComprobante ? Icons.check_rounded : Icons.photo_outlined),
-                        label: Text(tieneComprobante ? 'Comprobante listo' : 'Adjuntar comprobante'),
+                      if (cuenta != null)
+                        _cuenta(t, cuenta)
+                      else
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(onPressed: () => _verCuenta(x.para), child: const Text('Ver su cuenta')),
+                        ),
+                      const SizedBox(height: 8),
+                      AdjuntoComprobante(
+                        nombre: x.nombre,
+                        bytes: _comprobantes[x.para],
+                        habilitado: _ocupadoCon == null,
+                        alCambiar: (Uint8List? b) => setState(() {
+                          if (b == null) {
+                            _comprobantes.remove(x.para);
+                          } else {
+                            _comprobantes[x.para] = b;
+                          }
+                        }),
                       ),
-                      FilledButton(
-                        onPressed: _ocupadoCon != null ? null : () => _pagar(x),
-                        child: Text(otraVez ? 'Enviar otra vez' : 'Ya pagué'),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton(
+                          onPressed: _ocupadoCon != null ? null : () => _pagar(x),
+                          child: _ocupadoCon == x.para
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Text(otraVez ? 'Enviar otra vez' : 'Ya pagué'),
+                        ),
                       ),
                     ],
                   ),
-                ],
-              ),
       ),
     ]);
   }
@@ -389,7 +419,8 @@ class PantallaConfirmarReal extends StatefulWidget {
 }
 
 class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
-  String? _ocupadoCon;
+  /// Los pagos que se están revisando: solo SU tarjeta queda ocupada; las demás siguen normales.
+  final Set<String> _ocupados = <String>{};
 
   @override
   void initState() {
@@ -398,26 +429,34 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
   }
 
 
-  Future<void> _revisar(PagoReal p, bool llego) async {
-    if (_ocupadoCon != null) return;
-    setState(() => _ocupadoCon = p.id);
+  Future<void> _revisar(PagoReal p, bool llego, String nombre) async {
+    if (_ocupados.contains(p.id)) return;
+    if (!llego) {
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: Text('¿No te llegó el pago de $nombre?'),
+          content: const Text('Le avisamos para que lo revise.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('No llegó')),
+          ],
+        ),
+      );
+      if (si != true || !mounted || _ocupados.contains(p.id)) return;
+    }
+    setState(() => _ocupados.add(p.id));
     try {
       await revisarPagoReal(p, llego);
-      if (mounted) avisar(context, llego ? 'Confirmado' : 'Le avisamos que no te llegó');
+      if (mounted) avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
-      if (mounted) setState(() => _ocupadoCon = null);
+      if (mounted) setState(() => _ocupados.remove(p.id));
     }
   }
 
-  Future<void> _verComprobante(String ruta) async {
-    try {
-      abrirEnlace(await enlaceDeComprobante(ruta));
-    } on ErrorDeServidor catch (e) {
-      if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
-    }
-  }
+  void _verComprobante(String ruta, String nombre) => verComprobanteReal(context, nombre: nombre, ruta: ruta);
 
   @override
   Widget build(BuildContext context) {
@@ -455,15 +494,24 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                         runSpacing: 8,
                         children: <Widget>[
                           if (p.comprobante != null)
-                            TextButton(onPressed: () => _verComprobante(p.comprobante!), child: const Text('Ver comprobante')),
-                          FilledButton.tonal(
-                            onPressed: _ocupadoCon != null ? null : () => _revisar(p, true),
-                            child: const Text('Me llegó'),
-                          ),
-                          TextButton(
-                            onPressed: _ocupadoCon != null ? null : () => _revisar(p, false),
-                            child: const Text('No llegó'),
-                          ),
+                            TextButton(
+                                onPressed: () => _verComprobante(p.comprobante!, l.nombreDe(p.de)),
+                                child: const Text('Ver comprobante')),
+                          if (_ocupados.contains(p.id))
+                            const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                            )
+                          else ...<Widget>[
+                            FilledButton.tonal(
+                              onPressed: () => _revisar(p, true, l.nombreDe(p.de)),
+                              child: const Text('Me llegó'),
+                            ),
+                            TextButton(
+                              onPressed: () => _revisar(p, false, l.nombreDe(p.de)),
+                              child: const Text('No llegó'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -674,12 +722,6 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
   bool _ocupado = false;
   Uint8List? _comprobante;
 
-  Future<void> _adjuntar() async {
-    final ArchivoElegido? a = await elegirComprobanteReal();
-    if (a == null || !mounted) return;
-    setState(() => _comprobante = a.bytes);
-  }
-
   Future<void> _devolver() async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
@@ -707,10 +749,11 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
         spacing: 8,
         runSpacing: 8,
         children: <Widget>[
-          OutlinedButton.icon(
-            onPressed: _ocupado ? null : _adjuntar,
-            icon: Icon(_comprobante != null ? Icons.check_rounded : Icons.photo_outlined),
-            label: Text(_comprobante != null ? 'Comprobante listo' : 'Adjuntar comprobante'),
+          AdjuntoComprobante(
+            nombre: sanesReales.libro.nombreDe(widget.cubierta.cubre),
+            bytes: _comprobante,
+            habilitado: !_ocupado,
+            alCambiar: (Uint8List? b) => setState(() => _comprobante = b),
           ),
           FilledButton.tonal(
             onPressed: _ocupado ? null : _devolver,

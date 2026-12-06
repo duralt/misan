@@ -19,3 +19,11 @@ class ArchivoElegido {
   /// Es un Excel antiguo (.xls).
   bool get esXlsAntiguo => nombre.toLowerCase().endsWith('.xls');
 }
+
+/// La persona eligió una foto pero no se pudo leer o comprimir (distinto de cancelar).
+class NoSePudoLeerArchivo implements Exception {
+  const NoSePudoLeerArchivo();
+
+  @override
+  String toString() => 'NoSePudoLeerArchivo';
+}

@@ -169,9 +169,15 @@ void main() {
     f.fallarCon(ErrorDeServidor('El monto pasa lo que te falta por pagar (RD\$1000)'));
     await tester.tap(find.text('Ya pagué'));
     await tester.pumpAndSettle();
+    // Sin comprobante pregunta antes.
+    expect(find.text('¿Enviar sin comprobante?'), findsOneWidget);
+    await tester.tap(find.text('Enviar así'));
+    await tester.pumpAndSettle();
     expect(find.text('El monto pasa lo que te falta por pagar (RD\$1000)'), findsOneWidget);
     f.fallarCon(ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true));
     await tester.tap(find.text('Ya pagué'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar así'));
     await tester.pumpAndSettle();
     expect(find.text('Sin conexión. Inténtalo otra vez.'), findsOneWidget);
     await cerrar(tester);
@@ -187,6 +193,8 @@ void main() {
     f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
     await tester.tap(find.text('Ya pagué'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar así'));
+    await tester.pumpAndSettle();
     expect(find.text('Tu correo'), findsOneWidget);
     await cerrar(tester);
   });
@@ -199,7 +207,12 @@ void main() {
     expect(find.text('Dora Sosa · RD\$500'), findsOneWidget);
     await tester.tap(find.text('Ver comprobante'));
     await tester.pumpAndSettle();
+    // El comprobante se ve dentro de la app, en una hoja con su título.
     expect(f.llamadas, contains('enlaceCaptura:p-4/comprobante.jpg'));
+    expect(find.text('Comprobante de Dora Sosa'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byTooltip('Volver')));
+    await tester.pumpAndSettle();
+    expect(find.text('Comprobante de Dora Sosa'), findsNothing);
     f.demora = const Duration(milliseconds: 30);
     await tester.tap(find.text('Me llegó'));
     await tester.pump();
@@ -217,6 +230,12 @@ void main() {
     await abrir(tester, '/validar');
     await tester.tap(find.text('No llegó'));
     await tester.pumpAndSettle();
+    // Antes pregunta.
+    expect(find.text('¿No te llegó el pago de Dora Sosa?'), findsOneWidget);
+    expect(veces(f, 'revisar_pago'), 0);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('No llegó')));
+    await tester.pumpAndSettle();
+    expect(find.text('Listo: le avisamos a Dora Sosa.'), findsOneWidget);
     expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'no_llego', 'p_visto': '2030-02-14T10:00:00Z'});
     await cerrar(tester);
   });

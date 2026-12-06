@@ -1,0 +1,246 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
+import '../../real/pagos_reales.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+
+// El comprobante de un pago se ve DENTRO de la app (nunca en otra pestaña: Safari de iPhone bloquea
+// las pestañas que se abren después de un `await`) y se adjunta con una miniatura que se puede ver.
+
+/// Para las pruebas: cómo se pide el enlace firmado de un comprobante.
+Future<String> Function(String ruta) enlaceDeComprobanteVer = enlaceDeComprobante;
+
+/// Abre el visor: una hoja casi a pantalla completa con «Comprobante de [nombre]». Con [bytes] se ve
+/// una foto que todavía no se mandó; con [ruta], la que ya está en el servidor.
+Future<void> verComprobanteReal(BuildContext context, {required String nombre, String? ruta, Uint8List? bytes}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (BuildContext hoja) => SizedBox(
+      height: MediaQuery.of(hoja).size.height * 0.92,
+      child: _VisorComprobante(nombre: nombre, ruta: ruta, bytes: bytes),
+    ),
+  );
+}
+
+class _VisorComprobante extends StatefulWidget {
+  const _VisorComprobante({required this.nombre, this.ruta, this.bytes});
+
+  final String nombre;
+  final String? ruta;
+  final Uint8List? bytes;
+
+  @override
+  State<_VisorComprobante> createState() => _EstadoVisorComprobante();
+}
+
+class _EstadoVisorComprobante extends State<_VisorComprobante> {
+  String? _url;
+  bool _cargando = false;
+  bool _fallo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.bytes == null && widget.ruta != null) _leer();
+  }
+
+  Future<void> _leer() async {
+    setState(() {
+      _cargando = true;
+      _fallo = false;
+      _url = null;
+    });
+    try {
+      final String u = await enlaceDeComprobanteVer(widget.ruta!);
+      if (mounted) setState(() => _url = u);
+    } on ErrorDeServidor {
+      if (mounted) setState(() => _fallo = true);
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
+
+  Widget _falla() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('No pudimos abrir el comprobante.', style: Theme.of(context).textTheme.bodyLarge),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _cargando ? null : _leer, child: const Text('Reintentar')),
+            ],
+          ),
+        ),
+      );
+
+  Widget _imagen() {
+    final Uint8List? b = widget.bytes;
+    final Widget foto;
+    if (b != null) {
+      foto = Image.memory(b, fit: BoxFit.contain);
+    } else if (_url != null) {
+      foto = Image.network(
+        _url!,
+        fit: BoxFit.contain,
+        loadingBuilder: (BuildContext _, Widget hijo, ImageChunkEvent? p) =>
+            p == null ? hijo : const Center(child: CircularProgressIndicator()),
+        errorBuilder: (BuildContext _, Object __, StackTrace? ___) => _falla(),
+      );
+    } else if (_fallo) {
+      return _falla();
+    } else {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return InteractiveViewer(minScale: 1, maxScale: 5, child: Center(child: foto));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Volver',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('Comprobante de ${widget.nombre}', style: t.textTheme.titleLarge),
+              ),
+            ),
+          ],
+        ),
+        Expanded(child: _imagen()),
+      ],
+    );
+  }
+}
+
+/// El adjunto de un pago: el botón «Adjuntar comprobante» y, ya elegida la foto, su miniatura con
+/// «Comprobante listo», «Cambiar» y «Quitar». El dueño guarda los [bytes].
+class AdjuntoComprobante extends StatefulWidget {
+  const AdjuntoComprobante({
+    super.key,
+    required this.nombre,
+    required this.bytes,
+    required this.alCambiar,
+    this.habilitado = true,
+  });
+
+  /// De quién es el pago (sale en el título del visor).
+  final String nombre;
+  final Uint8List? bytes;
+  final ValueChanged<Uint8List?> alCambiar;
+  final bool habilitado;
+
+  @override
+  State<AdjuntoComprobante> createState() => _EstadoAdjunto();
+}
+
+class _EstadoAdjunto extends State<AdjuntoComprobante> {
+  bool _leyendo = false;
+  String? _error;
+
+  Future<void> _elegir() async {
+    if (_leyendo) return;
+    setState(() {
+      _leyendo = true;
+      _error = null;
+    });
+    try {
+      final ArchivoElegido? a = await elegirComprobanteReal();
+      if (!mounted) return;
+      // Cancelar no dice nada.
+      if (a != null) widget.alCambiar(a.bytes);
+    } on NoSePudoLeerArchivo {
+      if (!mounted) return;
+      setState(() => _error = 'No pudimos leer esa foto. Prueba con otra.');
+      avisar(context, 'No pudimos leer esa foto. Prueba con otra.');
+    } finally {
+      if (mounted) setState(() => _leyendo = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final Uint8List? b = widget.bytes;
+    final Widget cuerpo;
+    if (_leyendo) {
+      cuerpo = const OutlinedButton(
+        onPressed: null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 8),
+            Text('Leyendo la foto…'),
+          ],
+        ),
+      );
+    } else if (b == null) {
+      cuerpo = OutlinedButton.icon(
+        onPressed: widget.habilitado ? _elegir : null,
+        icon: const Icon(Icons.photo_outlined),
+        label: const Text('Adjuntar comprobante'),
+      );
+    } else {
+      cuerpo = Row(
+        children: <Widget>[
+          Semantics(
+            button: true,
+            label: 'Ver el comprobante',
+            child: InkWell(
+              onTap: () => verComprobanteReal(context, nombre: widget.nombre, bytes: b),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(b, width: 56, height: 56, fit: BoxFit.cover),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Comprobante listo', style: t.textTheme.bodyLarge),
+                Wrap(
+                  children: <Widget>[
+                    TextButton(onPressed: widget.habilitado ? _elegir : null, child: const Text('Cambiar')),
+                    TextButton(
+                      onPressed: widget.habilitado ? () => widget.alCambiar(null) : null,
+                      child: const Text('Quitar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        cuerpo,
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_error!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
+          ),
+      ],
+    );
+  }
+}

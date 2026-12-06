@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../archivos/archivos.dart' show ArchivoElegido;
+import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../datos.dart';
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -217,9 +217,13 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
   }
 
   Future<void> _adjuntar() async {
-    final ArchivoElegido? a = await elegirComprobanteReal();
-    if (a == null || !mounted) return;
-    setState(() => _comprobante = a.bytes);
+    try {
+      final ArchivoElegido? a = await elegirComprobanteReal();
+      if (a == null || !mounted) return;
+      setState(() => _comprobante = a.bytes);
+    } on NoSePudoLeerArchivo {
+      if (mounted) avisar(context, 'No pudimos leer esa foto. Prueba con otra.');
+    }
   }
 
   @override

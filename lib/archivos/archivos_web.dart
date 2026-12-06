@@ -36,6 +36,7 @@ extension type _Elemento._(JSObject _) implements JSObject {
   external set download(String valor);
   external set type(String valor);
   external set accept(String valor);
+  external set hidden(bool valor);
   external set onchange(JSFunction? f);
   external set oncancel(JSFunction? f);
   external _ListaArchivos? get files;
@@ -52,6 +53,17 @@ extension type _ListaArchivos._(JSObject _) implements JSObject {
 extension type _Archivo._(JSObject _) implements JSObject {
   external String get name;
   external JSPromise<JSArrayBuffer> arrayBuffer();
+}
+
+/// El `<input type="file">` tiene que estar dentro del documento: en Safari de iPhone uno suelto no
+/// avisa cuando se elige una foto. Va oculto y se quita al terminar.
+void _montar(_Elemento entrada) {
+  entrada.hidden = true;
+  _documento.body.append(entrada);
+}
+
+void _desmontarAlTerminar(_Elemento entrada, Future<Object?> hecho) {
+  hecho.then((Object? _) => entrada.remove(), onError: (Object _) => entrada.remove());
 }
 
 /// Descarga [contenido] como un archivo llamado [nombre].
@@ -82,6 +94,7 @@ Future<ArchivoElegido?> elegirArchivo() {
   final Completer<ArchivoElegido?> listo = Completer<ArchivoElegido?>();
   final _Elemento entrada = _documento.createElement('input');
   entrada.type = 'file';
+  _montar(entrada);
   entrada.accept = '.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   entrada.onchange = (JSAny? _) {
     final _ListaArchivos? lista = entrada.files;
@@ -102,6 +115,7 @@ Future<ArchivoElegido?> elegirArchivo() {
     if (!listo.isCompleted) listo.complete(null);
   }.toJS;
   entrada.click();
+  _desmontarAlTerminar(entrada, listo.future);
   return listo.future;
 }
 
@@ -111,6 +125,7 @@ Future<String?> elegirImagen() {
   final Completer<String?> listo = Completer<String?>();
   final _Elemento entrada = _documento.createElement('input');
   entrada.type = 'file';
+  _montar(entrada);
   entrada.accept = 'image/*';
   entrada.onchange = (JSAny? _) {
     final _ListaArchivos? lista = entrada.files;
@@ -121,6 +136,7 @@ Future<String?> elegirImagen() {
     if (!listo.isCompleted) listo.complete(null);
   }.toJS;
   entrada.click();
+  _desmontarAlTerminar(entrada, listo.future);
   return listo.future;
 }
 
@@ -166,6 +182,7 @@ Future<ArchivoElegido?> elegirComprobante() {
   final Completer<ArchivoElegido?> listo = Completer<ArchivoElegido?>();
   final _Elemento entrada = _documento.createElement('input');
   entrada.type = 'file';
+  _montar(entrada);
   entrada.accept = 'image/*';
   entrada.onchange = (JSAny? _) {
     final _ListaArchivos? lista = entrada.files;
@@ -178,16 +195,20 @@ Future<ArchivoElegido?> elegirComprobante() {
     final _Imagen imagen = _Imagen();
     imagen.onerror = (JSAny? _) {
       _liberarUrl(url);
-      if (!listo.isCompleted) listo.complete(null);
+      if (!listo.isCompleted) listo.completeError(const NoSePudoLeerArchivo());
     }.toJS;
     imagen.onload = (JSAny? _) {
       _liberarUrl(url);
       _comprimir(imagen, 1600, 0.85).then((Uint8List? bytes) {
         if (!listo.isCompleted) {
-          listo.complete(bytes == null ? null : ArchivoElegido('comprobante.jpg', bytes));
+          if (bytes == null) {
+            listo.completeError(const NoSePudoLeerArchivo());
+          } else {
+            listo.complete(ArchivoElegido('comprobante.jpg', bytes));
+          }
         }
       }, onError: (Object _) {
-        if (!listo.isCompleted) listo.complete(null);
+        if (!listo.isCompleted) listo.completeError(const NoSePudoLeerArchivo());
       });
     }.toJS;
     imagen.src = url;
@@ -196,6 +217,7 @@ Future<ArchivoElegido?> elegirComprobante() {
     if (!listo.isCompleted) listo.complete(null);
   }.toJS;
   entrada.click();
+  _desmontarAlTerminar(entrada, listo.future);
   return listo.future;
 }
 

@@ -76,6 +76,8 @@ void main() {
     expect(find.text('Ya pagué'), findsOneWidget);
     await tester.tap(find.text('Ya pagué'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar así'));
+    await tester.pumpAndSettle();
     expect(datosDe(f, 'enviar_pago'),
         <String, Object?>{'p_fecha': 'f-1', 'p_para_miembro': 'm-1', 'p_monto': 700, 'p_captura_path': null});
     expect(veces(f, 'enviar_pago'), 1);
