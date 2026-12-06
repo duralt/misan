@@ -147,3 +147,94 @@ Future<({String clave, int entraron, int fuera, RepeticionSorteo repeticion})> c
     repeticion: RepeticionSorteo(total, igual ? total : (total > movidos.length ? total - movidos.length : 0), movidos),
   );
 }
+
+// ---------- Invitación ----------
+
+/// La clave de un san como la guarda el servidor: «K7M2-QX9P» (el enlace la trae sin guion).
+String claveNormal(String texto) {
+  final String l = texto.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  return l.length == 8 ? '${l.substring(0, 4)}-${l.substring(4)}' : l;
+}
+
+/// El enlace de invitación de la versión conectada.
+String enlaceDeInvitacion(String clave) =>
+    'https://duralt.github.io/misan/beta/#/u/${claveNormal(clave).replaceAll('-', '')}';
+
+/// Lo que enseña la página de invitación (`ver_invitacion`, que se ve sin sesión).
+class InvitacionReal {
+  const InvitacionReal({
+    required this.clave,
+    required this.nombre,
+    required this.porNumeros,
+    required this.frecuencia,
+    required this.cuota,
+    required this.cupo,
+    required this.organiza,
+    required this.libres,
+    required this.medios,
+    required this.gananciaPct,
+  });
+
+  final String clave;
+  final String nombre;
+  final bool porNumeros;
+  final String frecuencia;
+  final int cuota;
+  final int cupo;
+  final String organiza;
+
+  /// Lugares libres en unidades del modelo (medios si [medios]).
+  final int libres;
+  final bool medios;
+  final int gananciaPct;
+
+  int get escala => medios ? 2 : 1;
+
+  factory InvitacionReal.deFila(String clave, Map<String, Object?> f) {
+    final bool medios = f['medios'] == true;
+    final int escala = medios ? 2 : 1;
+    int entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
+    return InvitacionReal(
+      clave: clave,
+      nombre: '${f['nombre'] ?? ''}',
+      porNumeros: f['modalidad'] == 'por_numeros',
+      frecuencia: '${f['frecuencia'] ?? ''}',
+      cuota: entero(f['cuota']),
+      cupo: entero(f['cupo']),
+      organiza: '${f['organizadora'] ?? ''}',
+      libres: unidadesDe(f['lugares_libres'], escala),
+      medios: medios,
+      gananciaPct: entero(f['ganancia_pct']),
+    );
+  }
+}
+
+/// Lee la invitación; null si la clave no existe o el san ya empezó.
+Future<InvitacionReal?> verInvitacionReal(String clave) async {
+  final String c = claveNormal(clave);
+  final Object? r = await servidor.rpc('ver_invitacion', <String, Object?>{'p_clave': c});
+  final List<Object?> filas = r is List ? r : (r is Map ? <Object?>[r] : const <Object?>[]);
+  if (filas.isEmpty || filas.first is! Map) return null;
+  return InvitacionReal.deFila(c, Map<String, Object?>.from(filas.first! as Map));
+}
+
+/// Entra al san con la clave y [unidades] números; devuelve el id del san (o null si no se halla).
+Future<String?> unirseReal(String clave, int unidades, int escala) async {
+  final String c = claveNormal(clave);
+  await _llamarYLeer('unirse_con_clave', <String, Object?>{
+    'p_clave': c,
+    'p_numeros': numerosDelServidor(unidades, escala),
+  });
+  for (final MapEntry<String, String> e in sanesReales.claveDe.entries) {
+    if (e.value == c) return e.key;
+  }
+  return null;
+}
+
+Future<void> responderInvitacionReal(String miembroId, bool acepta) async {
+  await _llamarYLeer('responder_invitacion', <String, Object?>{'p_miembro': miembroId, 'p_acepta': acepta});
+}
+
+Future<void> retirarInvitacionReal(String sanId, String miembroId) async {
+  await _llamarYLeer('retirar_invitacion', <String, Object?>{'p_san': sanId, 'p_miembro': miembroId});
+}

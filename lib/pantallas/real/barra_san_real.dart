@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
@@ -72,6 +73,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              TextButton.icon(
+                onPressed: () => mostrarEnlaceReal(context, san),
+                icon: const Icon(Icons.link_rounded),
+                label: const Text('Invitar con el enlace'),
+              ),
               if (armar || sortear)
                 Row(
                   children: <Widget>[
@@ -121,6 +127,68 @@ Future<void> comprobarSorteoDeSanReal(BuildContext context, String sanId) async 
       cifras: cifrasDelSorteo(c.entraron, c.fuera),
       repetir: () => c.repeticion,
     );
+  } on ErrorDeServidor catch (e) {
+    if (context.mounted) avisar(context, e.mensaje);
+  }
+}
+
+/// La hoja con el enlace de invitación de la versión conectada y «Copiar enlace».
+Future<void> mostrarEnlaceReal(BuildContext context, San san) {
+  final String enlace = enlaceDeInvitacion(sanesReales.claveDe[san.id] ?? '');
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext hoja) {
+      final ThemeData t = Theme.of(hoja);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text('Mándale este enlace a cada persona. Con él ve el san y se une.',
+                  style: t.textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              Text(enlace, style: t.textTheme.bodyLarge),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: enlace));
+                  Navigator.of(hoja).pop();
+                  avisar(context, 'Copiamos el enlace');
+                },
+                child: const Text('Copiar enlace'),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Quien organiza quita a alguien que todavía no aceptó (`retirar_invitacion`).
+Future<void> quitarInvitacionReal(BuildContext context, San san, Miembro m) async {
+  final String? fila = sanesReales.filaDe[san.id]?[m.id];
+  if (fila == null) return;
+  final bool? si = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext ctx) => AlertDialog(
+      title: Text('¿Quitar a ${m.corto} del san?'),
+      content: const Text('Todavía no aceptó la invitación.'),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Quitar')),
+      ],
+    ),
+  );
+  if (si != true) return;
+  try {
+    await retirarInvitacionReal(san.id, fila);
+    if (context.mounted) avisar(context, 'Quitamos a ${m.corto}');
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }

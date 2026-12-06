@@ -17,10 +17,12 @@ const Set<String> rutasConectadas = <String>{
   '/nuevo',
   '/armar',
   '/asignar',
+  '/invitacion',
 };
 
-/// Verdadero si [ruta] ya está conectada (incluye «/san/<id>», la pantalla de cada san).
-bool rutaConectada(String ruta) => rutasConectadas.contains(ruta) || ruta.startsWith('/san/');
+/// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
+bool rutaConectada(String ruta) =>
+    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/');
 
 const String textoProximaEntrega = 'Esto llega en la próxima entrega';
 

@@ -1,0 +1,286 @@
+import 'package:flutter/material.dart';
+
+import '../../datos.dart';
+import '../../real/acciones_reales.dart';
+import '../../real/sanes_reales.dart';
+import '../../real/sesion_real.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/boton_volver.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+
+String _frecuenciaTexto(String f) {
+  switch (f) {
+    case 'semanal':
+      return 'semanal';
+    case 'quincenal':
+      return 'quincenal';
+    default:
+      return 'mensual';
+  }
+}
+
+/// La página del enlace de invitación (/u/<clave>) en el modo real. Se ve sin sesión (con
+/// `ver_invitacion`); para unirse hay que entrar, y después de entrar se vuelve aquí.
+class PantallaInvitacionReal extends StatefulWidget {
+  const PantallaInvitacionReal({super.key, required this.clave});
+
+  final String clave;
+
+  @override
+  State<PantallaInvitacionReal> createState() => _EstadoInvitacionReal();
+}
+
+class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
+  bool _cargando = true;
+  bool _uniendo = false;
+  String? _error;
+  InvitacionReal? _inv;
+  int _unidades = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final InvitacionReal? inv = await verInvitacionReal(widget.clave);
+      if (!mounted) return;
+      setState(() {
+        _inv = inv;
+        if (inv != null) _unidades = inv.escala;
+        _cargando = false;
+      });
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.mensaje;
+        _cargando = false;
+      });
+    }
+  }
+
+  Future<void> _unirme() async {
+    final InvitacionReal? inv = _inv;
+    if (inv == null || _uniendo) return;
+    final NavigatorState nav = Navigator.of(context);
+    if (sesionReal.actual == null) {
+      // Al entrar, la app vuelve a esta invitación.
+      invitacionPendiente = inv.clave;
+      nav.pushNamed('/entrar');
+      return;
+    }
+    setState(() {
+      _uniendo = true;
+      _error = null;
+    });
+    try {
+      final String? id = await unirseReal(inv.clave, inv.porNumeros ? _unidades : 1, inv.porNumeros ? inv.escala : 1);
+      if (!mounted) return;
+      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+      if (id != null) nav.pushNamed('/san/$id');
+      avisar(context, 'Ya estás en ${inv.nombre}.');
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uniendo = false;
+        _error = e.sesionVencida ? null : e.mensaje;
+      });
+    }
+  }
+
+  List<Widget> _detalle(BuildContext context, InvitacionReal inv) {
+    final ThemeData t = Theme.of(context);
+    final int maximo = inv.libres < 1 ? 1 : inv.libres;
+    return <Widget>[
+      Text(
+        inv.organiza.isEmpty ? 'Te invitaron a' : '${inv.organiza} te invitó a',
+        style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 4),
+      Semantics(header: true, child: Text(inv.nombre, style: t.textTheme.headlineSmall)),
+      Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.cuota),
+          titulo: inv.porNumeros ? '${rd(inv.cuota)} el número' : '${rd(inv.cuota)} cada quien',
+          subtitulo: 'Se paga ${_frecuenciaTexto(inv.frecuencia)}',
+        ),
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.gente),
+          titulo: inv.porNumeros ? '${inv.cupo} números' : '${inv.cupo} personas',
+          subtitulo: inv.libres <= 0
+              ? 'Ya no quedan lugares'
+              : 'Quedan ${cantidadTexto(inv.libres, inv.escala)}',
+        ),
+        if (inv.gananciaPct > 0)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: 'Quien organiza gana el ${inv.gananciaPct} %',
+            subtitulo: 'De cada entrega que cobra otra persona.',
+          ),
+      ]),
+      if (inv.porNumeros && inv.libres > 0)
+        Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
+          Fila(
+            titulo: 'Cuántos números llevas',
+            subtitulo: cantidadTexto(_unidades, inv.escala),
+            fin: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Uno menos',
+                  icon: const Icon(Icons.remove_rounded),
+                  onPressed: anteriorCantidad(_unidades, inv.escala) >= 1
+                      ? () => setState(() => _unidades = anteriorCantidad(_unidades, inv.escala))
+                      : null,
+                ),
+                IconButton(
+                  tooltip: 'Uno más',
+                  icon: const Icon(Icons.add_rounded),
+                  onPressed: siguienteCantidad(_unidades, inv.escala) <= maximo
+                      ? () => setState(() => _unidades = siguienteCantidad(_unidades, inv.escala))
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ]),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final InvitacionReal? inv = _inv;
+    final bool haySesion = sesionReal.actual != null;
+    final List<Widget> hijos = <Widget>[];
+    if (_cargando) {
+      hijos.add(const Padding(
+        padding: EdgeInsets.only(top: 48),
+        child: Center(child: CircularProgressIndicator()),
+      ));
+    } else if (inv == null && _error != null) {
+      hijos.addAll(<Widget>[
+        ErrorConIcono(_error!),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(onPressed: _leer, child: const Text('Reintentar')),
+        ),
+      ]);
+    } else if (inv == null) {
+      hijos.add(Text('Esta invitación ya no está abierta.', style: Theme.of(context).textTheme.bodyLarge));
+    } else {
+      hijos.addAll(_detalle(context, inv));
+      if (_error != null) hijos.add(ErrorConIcono(_error!));
+    }
+    final bool puede = inv != null && inv.libres > 0 && !_uniendo;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
+      bottomNavigationBar: inv == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton(
+                  onPressed: puede ? _unirme : null,
+                  child: Text(haySesion ? 'Unirme' : 'Entrar para unirme'),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// «Te invitaron» (/invitacion): los sanes donde quien organiza te puso y falta tu respuesta.
+class PantallaInvitacionesReal extends StatefulWidget {
+  const PantallaInvitacionesReal({super.key});
+
+  @override
+  State<PantallaInvitacionesReal> createState() => _EstadoInvitacionesReal();
+}
+
+class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
+  bool _ocupado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!sanesReales.cargado && !sanesReales.cargando) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted) sanesReales.cargar();
+      });
+    }
+  }
+
+  Future<void> _responder(String sanId, String miembroId, bool acepta) async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    try {
+      await responderInvitacionReal(miembroId, acepta);
+      if (mounted) avisar(context, acepta ? 'Ya estás dentro.' : 'Le avisamos que no entras.');
+    } on ErrorDeServidor catch (e) {
+      if (mounted) avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: sanesReales,
+      builder: (BuildContext context, Widget? _) {
+        final List<MapEntry<String, String>> lista = sanesReales.misInvitaciones.entries.toList();
+        return Scaffold(
+          appBar: AppBar(title: const Text('Te invitaron'), leading: BotonVolver('/inicio')),
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: <Widget>[
+              if (!sanesReales.cargado)
+                const Padding(
+                  padding: EdgeInsets.only(top: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (lista.isEmpty)
+                Grupo(hijos: const <Widget>[
+                  Fila(titulo: 'No tienes invitaciones', subtitulo: 'Cuando te inviten a un san, sale aquí.'),
+                ])
+              else
+                for (final MapEntry<String, String> e in lista)
+                  if (sanPorId(e.key) case final San s)
+                    Grupo(hijos: <Widget>[
+                      Fila(
+                        titulo: s.nombre,
+                        tituloFuerte: true,
+                        subtitulo: 'Organiza ${s.organizadora.nombre} · llevas ${cantidadTexto(s.numerosDe(yo), s.escala)}',
+                        pie: Row(
+                          children: <Widget>[
+                            FilledButton.tonal(
+                              onPressed: _ocupado ? null : () => _responder(s.id, e.value, true),
+                              child: const Text('Aceptar'),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: _ocupado ? null : () => _responder(s.id, e.value, false),
+                              child: const Text('No entro'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ]),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

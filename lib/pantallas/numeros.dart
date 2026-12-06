@@ -12,6 +12,7 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
+import '../real/sanes_reales.dart';
 import 'dividir.dart';
 import 'salida.dart' show BandaSalida;
 import '../widgets/boton_volver.dart';
@@ -559,6 +560,7 @@ class _PestanaMiembros extends StatelessWidget {
     final bool organiza = puedeOrganizar(san);
     // Quien solo participa no ve quién ha pagado: eso es de quien organiza.
     String mes(int i, Participacion p) {
+      if (modoReal && sanesReales.esInvitado(san.id, p.miembro)) return 'Falta que acepte';
       if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
       // En el modo real no se inventa quién pagó: los pagos llegan en la próxima entrega.
       if (!organiza || modoReal) return '';
@@ -600,7 +602,19 @@ class _PestanaMiembros extends StatelessWidget {
                 marca: gente[i].miembro == yo ? 'Tú' : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
-                pie: !modoReal && gente[i].miembro == yo && contextoDeSan(san) != null
+                pie: modoReal
+                    ? (organiza &&
+                            sanesReales.estadoDe[san.id] == 'formando' &&
+                            sanesReales.esInvitado(san.id, gente[i].miembro)
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => quitarInvitacionReal(context, san, gente[i].miembro),
+                              child: const Text('Quitar la invitación'),
+                            ),
+                          )
+                        : null)
+                    : gente[i].miembro == yo && contextoDeSan(san) != null
                     ? BotonDividir(contexto: contextoDeSan(san))
                     : (organiza &&
                             san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&

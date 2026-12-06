@@ -36,7 +36,14 @@ class _EstadoVigilaSesion extends State<VigilaSesion> {
     if (!haySesion && !widget.sinSesion) {
       Navigator.of(context).pushNamedAndRemoveUntil('/entrar', (Route<dynamic> _) => false);
     } else if (haySesion && widget.sinSesion) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+      final NavigatorState nav = Navigator.of(context);
+      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+      // Venía de una invitación: vuelve a ella.
+      final String? clave = invitacionPendiente;
+      if (clave != null) {
+        invitacionPendiente = null;
+        nav.pushNamed('/u/${clave.replaceAll('-', '')}');
+      }
     }
   }
 

@@ -11,6 +11,7 @@ import 'datos_real.dart';
 import 'entrar_real.dart';
 import '../apariencia.dart';
 import '../../real/persona_real.dart';
+import 'invitacion_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -29,6 +30,11 @@ import 'vigila_sesion.dart';
 
 ({Widget pantalla, String nombre}) _pantalla(String ruta, Object? argumentos) {
   final bool haySesion = sesionReal.actual != null;
+  // El enlace de invitación se ve con o sin sesión.
+  if (ruta.startsWith('/u/') && ruta.length > 3) {
+    final Widget w = PantallaInvitacionReal(clave: ruta.substring(3));
+    return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
+  }
   if (!haySesion) {
     // Sin sesión, cualquier ruta lleva a Entrar (el código solo si ya se pidió uno).
     if (ruta == '/entrar/codigo' && sesionReal.correoPedido != null) {
@@ -43,6 +49,8 @@ import 'vigila_sesion.dart';
         pantalla: con(PantallaDatosReal(persona: argumentos is PersonaReal ? argumentos : null)),
         nombre: '/entrar/datos'
       );
+    case '/invitacion':
+      return (pantalla: con(const PantallaInvitacionesReal()), nombre: '/invitacion');
     case '/nuevo':
       return (pantalla: con(const PantallaNuevoSan()), nombre: '/nuevo');
     case '/armar':

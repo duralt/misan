@@ -233,6 +233,17 @@ class SanesReales extends ChangeNotifier {
   final Map<String, String> estadoDe = <String, String>{};
   final Map<String, String> claveDe = <String, String>{};
 
+  /// Por san, la fila de miembro de cada persona (por `Miembro.id`): para responder o retirar.
+  final Map<String, Map<String, String>> filaDe = <String, Map<String, String>>{};
+
+  /// Por san, las personas que todavía no aceptaron la invitación (por `Miembro.id`).
+  final Map<String, Set<String>> invitados = <String, Set<String>>{};
+
+  /// Los sanes donde me invitaron y no he respondido: san -> mi fila de miembro.
+  final Map<String, String> misInvitaciones = <String, String>{};
+
+  bool esInvitado(String sanId, Miembro m) => invitados[sanId]?.contains(m.id) ?? false;
+
   /// Por san, los turnos que quien organiza puso a mano: «idDePersona|posiciónDeFecha».
   final Map<String, Set<String>> pedidos = <String, Set<String>>{};
 
@@ -254,6 +265,9 @@ class SanesReales extends ChangeNotifier {
     estadoDe.clear();
     claveDe.clear();
     pedidos.clear();
+    filaDe.clear();
+    invitados.clear();
+    misInvitaciones.clear();
     _filas = <String, List<Map<String, Object?>>>{};
     sanesDelServidor = const <San>[];
     yoDelServidor = null;
@@ -307,6 +321,19 @@ class SanesReales extends ChangeNotifier {
         'miembros_contacto': contactos,
         'sorteos': sorteos,
       };
+      filaDe.clear();
+      invitados.clear();
+      misInvitaciones.clear();
+      for (final Map<String, Object?> m in miembros) {
+        final String san = '${m['san_id']}';
+        final String? persona = m['persona_id'] as String?;
+        final String clave = persona ?? 'miembro:${m['id']}';
+        filaDe.putIfAbsent(san, () => <String, String>{})[clave] = '${m['id']}';
+        if (m['estado'] == 'invitado') {
+          invitados.putIfAbsent(san, () => <String>{}).add(clave);
+          if (persona == p.id) misInvitaciones[san] = '${m['id']}';
+        }
+      }
       estadoDe
         ..clear()
         ..addAll(<String, String>{for (final Map<String, Object?> s in sanes) '${s['id']}': '${s['estado'] ?? ''}'});

@@ -131,6 +131,9 @@ class EstadoSesion extends ChangeNotifier {
   }
 }
 
+/// La clave de la invitación que se estaba viendo sin sesión: al entrar se vuelve a ella.
+String? invitacionPendiente;
+
 /// La sesión del modo real (global, como `estado` en la maqueta).
 final EstadoSesion sesionReal = EstadoSesion();
 

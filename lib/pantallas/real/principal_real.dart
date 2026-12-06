@@ -237,6 +237,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   _filaVacia(IconoMiSan.verificado, 'Nada pendiente',
                       'Cuando estés en un san, aquí verás lo que te toca pagar o cobrar.'),
                 ]),
+                if (sanesReales.misInvitaciones.isNotEmpty)
+                  Grupo(titulo: 'Te invitaron', sangria: 72, hijos: <Widget>[
+                    Fila(
+                      inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                      titulo: sanesReales.misInvitaciones.length == 1
+                          ? '1 invitación sin responder'
+                          : '${sanesReales.misInvitaciones.length} invitaciones sin responder',
+                      flecha: true,
+                      alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
+                    ),
+                  ]),
                 if (_sanes.isEmpty)
                   Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
                     _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
@@ -408,7 +419,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.18.1 · versión conectada de prueba',
+                    'MiSan 0.18.2 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
