@@ -472,9 +472,10 @@ def e3(nav, ana, beto, caro, est):
         abrir_asistente(largo)
         pa.wait_for_timeout(2500)
         u.foto(ana, "nombre-80-error")
-        esperar(pa, r"60", espera=15)
+        esperar(pa, r"hasta 60|60 letras|60 caracteres", espera=15)
+        ana.errores = []   # el 400 del servidor era lo esperado
     paso(ana, "14a. nombre de 80 caracteres: el servidor lo rechaza y la app dice el límite (60)", p14a, corta=False)
-    ana.errores = []   # el 400 del servidor era lo esperado
+    ana.errores = []
     print("      HALLAZGO (baja): el campo «Nombre del san» deja escribir más de 60 letras; solo al «Crear san» el servidor lo rechaza", flush=True)
     pa = u.abrir_contexto(nav, ana)
 
