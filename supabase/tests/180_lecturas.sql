@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(55);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -85,6 +85,23 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select results_eq($$ select bruto, cuota_propia, neto from public.lo_que_te_llega(current_setting('t.a1')::uuid, current_setting('t.org')::uuid) $$,
   $$ values (3600, 1800, 1800) $$, 'Marisol (2 números) en la fecha 1: bruto 3,600, cuota 1,800, neto 1,800');
 
+-- cuenta_para_pagar: la cuenta completa solo para quien de verdad tiene que pagarle a esa persona en esa fecha
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select * from public.cuenta_para_pagar(current_setting('t.a2')::uuid, (select id from public.miembros where san_id = current_setting('t.a')::uuid and nombre = 'Junior')) $$,
+  'Marisol, que debe en la fecha 2, recibe la cuenta de Junior');
+select pg_temp.como('a0000000-0000-4000-8000-000000000004');
+select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.a2')::uuid, (select id from public.miembros where san_id = current_setting('t.a')::uuid and nombre = 'Junior')) $$,
+  'P0001', 'No te toca pagarle a esa persona en esa fecha', 'Ana cobra esa fecha y no debe nada: no recibe la cuenta');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.a2')::uuid, (select id from public.miembros where san_id = current_setting('t.a')::uuid and nombre = 'Junior')) $$,
+  'P0001', 'No eres miembro de este san', 'Quien no es del san, tampoco');
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.a1')::uuid, (select id from public.miembros where san_id = current_setting('t.a')::uuid and nombre = 'Ana')) $$,
+  'P0001', 'A esa persona no le toca cobrar en esa fecha', 'Ni la de alguien a quien no le toca cobrar esa fecha');
+select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.a1')::uuid, (select id from public.miembros where san_id = current_setting('t.a')::uuid and nombre = 'Darío')) $$,
+  'P0001', 'Ese pago ya está confirmado', 'Con ese pago ya confirmado, ya no');
+
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 -- con medios: un número vale 4 × 1000 / 2 = 2,000
 select set_config('t.b', public.crear_san('{"nombre":"Lecturas B","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":1,"orden":"a_mano","medios":true,"primer_pago":"2027-12-06","mis_numeros":1}'::jsonb)::text, true);
 select public.armar_san(current_setting('t.b')::uuid, '[{"n":1,"fecha":"2027-12-06"},{"n":2,"fecha":"2027-12-13"}]'::jsonb,
@@ -214,6 +231,24 @@ select results_eq($$ select estado::text, persona_id from public.miembros where 
   $$ values ('invitado', 'a0000000-0000-4000-8000-000000000005'::uuid) $$, 'La fila sigue invitada, ya con la cuenta de Eddy');
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select throws_ok($$ select public.aceptar_invitacion(current_setting('t.cod3')) $$, 'P0001', null, 'El código no sirve dos veces');
+
+-- revisar_pago con lo que vio quien cobra: si quien paga reenvía, el pago cambió
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select public.enviar_pago(current_setting('t.a1')::uuid, current_setting('t.org')::uuid, 600);
+select set_config('t.pg', (select id::text from public.pagos where fecha_id = current_setting('t.a1')::uuid and monto = 600), true);
+select set_config('t.t1', (select enviado::text from public.pagos where id = current_setting('t.pg')::uuid), true);
+select public.enviar_pago(current_setting('t.a1')::uuid, current_setting('t.org')::uuid, 600);
+select isnt((select enviado::text from public.pagos where id = current_setting('t.pg')::uuid), current_setting('t.t1'), 'Al reenviar se actualiza la hora de envío');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.revisar_pago(current_setting('t.pg')::uuid, 'confirmado', current_setting('t.t1')::timestamptz) $$, 'P0001', 'Ese pago cambió: míralo otra vez.', 'Con lo que vio antes del reenvío, se niega');
+select is((select estado::text from public.pagos where id = current_setting('t.pg')::uuid), 'enviado', 'y el pago sigue enviado');
+select lives_ok($$ select public.revisar_pago(current_setting('t.pg')::uuid, 'confirmado', (select enviado from public.pagos where id = current_setting('t.pg')::uuid)) $$, 'Con lo que ve ahora, confirma');
+select is((select estado::text from public.pagos where id = current_setting('t.pg')::uuid), 'confirmado', 'Queda confirmado');
+select pg_temp.como('a0000000-0000-4000-8000-000000000004');
+select public.enviar_pago((select id from public.fechas where san_id = current_setting('t.d')::uuid and n = 1), (select id from public.miembros where san_id = current_setting('t.d')::uuid and nombre = 'Darío'), 500);
+select pg_temp.como('a0000000-0000-4000-8000-000000000002');
+select lives_ok($$ select public.revisar_pago((select id from public.pagos where fecha_id = (select id from public.fechas where san_id = current_setting('t.d')::uuid and n = 1) and monto = 500 and estado = 'enviado' and de_miembro_id = (select id from public.miembros where san_id = current_setting('t.d')::uuid and nombre = 'Ana')), 'confirmado') $$, 'Sin lo que vio, funciona como siempre');
+select is((select count(*)::int from pg_proc where proname = 'revisar_pago' and pronamespace = 'public'::regnamespace), 1, 'Solo queda una revisar_pago');
 
 select * from finish();
 rollback;

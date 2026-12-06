@@ -284,9 +284,199 @@ begin
 end;
 $$;
 
+
+-- =====================================================================
+-- 5. revisar_pago con «lo que vio»; enviar_pago marca el reenvío con la hora real
+-- =====================================================================
+drop function public.revisar_pago(uuid, public.estado_pago);
+create or replace function public.revisar_pago(p_pago uuid, p_estado public.estado_pago, p_visto timestamptz default null)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  g public.pagos;
+  v_san uuid;
+  v_para_persona uuid;
+  v_de_persona uuid;
+begin
+  perform public.quien();
+  if p_estado not in ('confirmado', 'rechazado', 'no_llego') then
+    raise exception 'Estado de pago no válido';
+  end if;
+  select * into g from public.pagos where id = p_pago;
+  if not found then raise exception 'Ese pago no existe'; end if;
+  perform public.bloquear_miembros(array[g.de_miembro_id, g.para_miembro_id]);
+  -- se vuelve a leer con las filas bloqueadas: si quien paga reenvía con otro comprobante, cambia `enviado`
+  select * into g from public.pagos where id = p_pago;
+  if p_visto is not null and g.enviado is distinct from p_visto then
+    raise exception 'Ese pago cambió: míralo otra vez.';
+  end if;
+  select f.san_id into v_san from public.fechas f where f.id = g.fecha_id;
+  -- Revisa quien recibe: el que cobra (directo) o la organizadora (cuando cobra por ella).
+  select m.persona_id into v_para_persona from public.miembros m where m.id = g.para_miembro_id;
+  if v_para_persona is distinct from auth.uid()
+     and not (v_para_persona is null and public.es_organizadora(v_san)
+              and exists (select 1 from public.miembros ms where ms.id = g.para_miembro_id and ms.sin_app)) then
+    raise exception 'Solo quien recibe el pago lo puede revisar';
+  end if;
+  if g.estado = 'confirmado' then raise exception 'Ese pago ya está confirmado'; end if;
+  update public.pagos
+     set estado = p_estado, revisado_por = auth.uid(), revisado = now(),
+         anotado_por = case when v_para_persona is null and exists (select 1 from public.miembros ms where ms.id = g.para_miembro_id and ms.sin_app) then auth.uid() else anotado_por end
+   where id = p_pago;
+  select m.persona_id into v_de_persona from public.miembros m where m.id = g.de_miembro_id;
+  perform public.aviso(v_de_persona, 'pago_revisado',
+    case p_estado
+      when 'confirmado' then format('Confirmaron tu pago de RD$%s', g.monto)
+      when 'rechazado' then format('Rechazaron tu pago de RD$%s', g.monto)
+      else format('No les llegó tu pago de RD$%s', g.monto)
+    end,
+    jsonb_build_object('pago_id', p_pago, 'san_id', v_san, 'estado', p_estado));
+  perform public.evaluar_pagos_san(v_san);
+end;
+$function$;
+
+create or replace function public.enviar_pago(p_fecha uuid, p_para_miembro uuid, p_monto integer, p_captura_path text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_yo uuid;
+  v_san uuid;
+  s public.sanes;
+  m public.miembros;
+  v_debe integer;
+  v_ya integer;
+  v_falta integer;
+  v_pago uuid;
+  v_estado public.estado_pago;
+  v_para_persona uuid;
+  cu public.cubiertas;
+  v_nom text;
+begin
+  perform public.quien();
+  v_yo := public.pagar_a(p_fecha, p_para_miembro);
+  if p_captura_path is not null and (
+    left(p_captura_path, length(auth.uid()::text) + 1) <> auth.uid()::text || '/'
+    or not exists (select 1 from storage.objects o
+                    where o.bucket_id = 'capturas' and o.name = p_captura_path)
+  ) then
+    raise exception 'Esa captura no es tuya';
+  end if;
+  select f.san_id into v_san from public.fechas f where f.id = p_fecha;
+  select u.* into cu from public.cubiertas u where u.fecha_id = p_fecha and u.deudor_miembro_id = v_yo limit 1;
+  if cu.id is not null then
+    select mm.nombre into v_nom from public.miembros mm where mm.id = cu.cubre_miembro_id;
+    raise exception '% cubrió esa cuota: págale a %.', v_nom, v_nom;
+  end if;
+  perform public.bloquear_miembros(array[v_yo, p_para_miembro]);
+  if exists (select 1 from public.salidas sx join public.fechas ff on ff.id = p_fecha
+              where sx.miembro_id = p_para_miembro and sx.estado in ('buscando', 'esperando_persona', 'por_devolver')
+                and p_fecha = public.fecha_de_cobro(p_para_miembro)) then
+    select mm.nombre into v_nom from public.miembros mm where mm.id = p_para_miembro;
+    raise exception '% está saliendo del san: espera a que se resuelva.', v_nom;
+  end if;
+  select * into s from public.sanes where id = v_san;
+  if s.estado <> 'activo' then raise exception 'El san todavía no está activo'; end if;
+  select * into m from public.miembros where id = v_yo;
+  if p_monto is null or p_monto <= 0 then raise exception 'El monto tiene que ser mayor que cero'; end if;
+  -- Debe sus números por la cuota, menos lo que cobra en esa fecha (cobro por número = cupo × cuota / números por fecha).
+  v_debe := public.a_pesos(greatest(
+    s.cuota * m.numeros
+      - coalesce((select sum(c.numeros) from public.cobros c
+                   where c.fecha_id = p_fecha and c.miembro_id = v_yo), 0)
+        * (s.cupo * s.cuota / s.numeros_por_fecha),
+    0));
+  v_ya := coalesce((
+    select sum(p.monto) from public.pagos p
+    where p.fecha_id = p_fecha and p.de_miembro_id = v_yo and p.tipo = 'cuota'
+      and p.estado in ('pendiente', 'enviado', 'confirmado') and p.para_miembro_id <> p_para_miembro and p.cubierta_id is null
+  ), 0);
+  v_falta := v_debe - v_ya;
+  if v_falta <= 0 then raise exception 'Ya no te falta nada por pagar en esa fecha'; end if;
+  if p_monto > v_falta then
+    raise exception 'El monto pasa lo que te falta por pagar (RD$%)', v_falta;
+  end if;
+  select p.id, p.estado into v_pago, v_estado from public.pagos p
+   where p.fecha_id = p_fecha and p.de_miembro_id = v_yo and p.para_miembro_id = p_para_miembro
+     and p.tipo = 'cuota' and p.cubierta_id is null;
+  if v_pago is not null then
+    if v_estado = 'confirmado' then raise exception 'Ese pago ya está confirmado'; end if;
+    update public.pagos
+       set monto = p_monto, estado = 'enviado', enviado = clock_timestamp(),
+           captura_path = coalesce(p_captura_path, captura_path),
+           revisado_por = null, revisado = null
+     where id = v_pago;
+  else
+    insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado, captura_path)
+    values (p_fecha, v_yo, p_para_miembro, 'cuota', p_monto, 'enviado', p_captura_path)
+    returning id into v_pago;
+  end if;
+  select pe.persona_id into v_para_persona from public.miembros pe where pe.id = p_para_miembro;
+  perform public.aviso(v_para_persona, 'pago_enviado',
+    format('%s te envió RD$%s', m.nombre, p_monto),
+    jsonb_build_object('pago_id', v_pago, 'san_id', v_san));
+  return v_pago;
+end;
+$function$;
+
+create or replace function public.cuenta_para_pagar(p_fecha uuid, p_para_miembro uuid)
+ RETURNS TABLE(banco text, tipo text, numero text, titular text, documento text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+#variable_conflict use_column
+declare
+  v_yo uuid;
+  v_debe integer;
+  v_conf integer;
+  v_nom text;
+  v_san uuid;
+begin
+  perform public.quien();
+  v_yo := public.pagar_a(p_fecha, p_para_miembro);
+  if exists (
+    select 1 from public.pagos p
+    where p.fecha_id = p_fecha and p.de_miembro_id = v_yo and p.para_miembro_id = p_para_miembro
+      and p.tipo = 'cuota' and p.estado = 'confirmado'
+  ) then
+    raise exception 'Ese pago ya está confirmado';
+  end if;
+  -- solo quien de verdad tiene que pagarle a esa persona en esa fecha: el san activo, que deba algo y no lo haya pagado ya,
+  -- y que no se lo haya cubierto quien organiza
+  select f.san_id into v_san from public.fechas f where f.id = p_fecha;
+  if not exists (select 1 from public.sanes s where s.id = v_san and s.estado = 'activo') then
+    raise exception 'El san todavía no está activo';
+  end if;
+  select e.debe, e.confirmado into v_debe, v_conf from public.estado_cuotas e where e.fecha_id = p_fecha and e.miembro_id = v_yo;
+  if v_debe is null or v_debe <= 0 then raise exception 'No te toca pagarle a esa persona en esa fecha'; end if;
+  if v_conf >= v_debe then raise exception 'Ya no te falta nada por pagar en esa fecha'; end if;
+  select mm.nombre into v_nom from public.cubiertas u join public.miembros mm on mm.id = u.cubre_miembro_id
+   where u.fecha_id = p_fecha and u.deudor_miembro_id = v_yo limit 1;
+  if v_nom is not null then raise exception '% cubrió esa cuota: págale a %.', v_nom, v_nom; end if;
+  if not exists (select 1 from public.miembros pm where pm.id = p_para_miembro and pm.estado = 'activo') then
+    raise exception 'A esa persona no le toca cobrar en esa fecha';
+  end if;
+  return query
+    select cc.banco, cc.tipo, cc.numero, cc.titular, public.enmascarar_documento(cc.documento)
+    from public.miembros m
+    join public.cuentas_cobro cc on cc.persona_id = m.persona_id
+    where m.id = p_para_miembro;
+  if not found then
+    raise exception 'Todavía no puso su cuenta de cobro';
+  end if;
+end;
+$function$;
+
+
 revoke execute on function public.mis_pagos_de_fecha(uuid), public.ver_salidas(uuid), public.salida_que_espera(uuid),
   public.ver_invitacion(text), public.lo_que_te_llega(uuid, uuid), public.responder_invitacion(uuid, boolean),
-  public.aceptar_invitacion(text), public.rechazar_invitacion(text) from public, anon, authenticated;
+  public.aceptar_invitacion(text), public.rechazar_invitacion(text), public.revisar_pago(uuid, public.estado_pago, timestamptz) from public, anon, authenticated;
 grant execute on function public.mis_pagos_de_fecha(uuid), public.ver_salidas(uuid), public.lo_que_te_llega(uuid, uuid),
-  public.responder_invitacion(uuid, boolean), public.aceptar_invitacion(text), public.rechazar_invitacion(text) to authenticated;
+  public.responder_invitacion(uuid, boolean), public.aceptar_invitacion(text), public.rechazar_invitacion(text), public.revisar_pago(uuid, public.estado_pago, timestamptz) to authenticated;
 grant execute on function public.ver_invitacion(text) to anon, authenticated;
