@@ -4006,6 +4006,22 @@ San sanArmado(San base, Armado a, {String? fechaCuota, String? clave}) {
   );
 }
 
+/// La persona del armado, distinta de [personaId], que ya tiene el teléfono [e164] (se comparan
+/// en E.164: «809-555-0101» y «+1 809 555 0101» son el mismo). Nulo si nadie lo tiene.
+PersonaArmada? personaConTelefono(Armado a, String personaId, String e164) {
+  final String? buscado = leerCelular(e164);
+  if (buscado == null) return null;
+  for (final PersonaArmada p in a.personas) {
+    if (p.id == personaId || p.telefono.trim().isEmpty) continue;
+    if ((leerCelular(p.telefono) ?? p.telefono.trim()) == buscado) return p;
+  }
+  return null;
+}
+
+/// El nombre de quien ya tiene el teléfono [e164] en el armado (sin contar a [personaId]), o nulo.
+String? telefonoRepetido(Armado a, String personaId, String e164) =>
+    personaConTelefono(a, personaId, e164)?.nombre;
+
 /// La misma persona con otro teléfono (o sin él).
 Miembro miembroConTelefono(Miembro m, String telefono) => Miembro(
       m.nombre,

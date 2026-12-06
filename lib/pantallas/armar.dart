@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../ayudas.dart';
 import '../datos.dart';
 import '../real/acciones_reales.dart';
+import '../real/celular_propio.dart';
 import '../real/sanes_reales.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
@@ -23,6 +24,7 @@ import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
+import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/iconos.dart';
 import 'comprobar.dart';
 import 'invitar.dart' show HojaWhatsApp, contactosMuestra;
@@ -66,6 +68,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   /// Una llamada en curso: un segundo toque no hace nada.
   bool _ocupado = false;
+
+  /// Lo que el servidor dijo al fallar «Listo» o «Sortear»: se queda a la vista sobre los botones.
+  String? _errorGuardado;
 
   /// Lo que se ve ya está guardado como borrador en el servidor (solo entonces se dice
   /// «Quedó guardado»).
@@ -129,11 +134,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// `sortear_reparto`. Si el servidor se niega, se enseña su mensaje.
   Future<void> _sortearEnServidor() async {
     if (_ocupado) return;
-    setState(() => _ocupado = true);
+    setState(() {
+      _ocupado = true;
+      _errorGuardado = null;
+    });
     try {
       if (_sucio || !_guardado) {
-        await _cambiarCupoSiHaceFalta();
-        await armarSanReal(widget.san.id, _a, soloPedidos: true);
+        await armarSanReal(widget.san.id, _a, soloPedidos: true, cupoAnterior: _cupoEnElServidor);
         await _borrarBorrador();
       }
       _recargarDelServidor();
@@ -141,27 +148,27 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       _recargarDelServidor();
       if (mounted) avisar(context, 'Listo: se sortearon las fechas · clave $clave');
     } on ErrorDeServidor catch (e) {
-      if (mounted) avisar(context, e.mensaje);
+      if (mounted) setState(() => _errorGuardado = e.mensaje);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
   }
 
-  /// Si se agregaron lugares, primero `cambiar_cupo` (si el servidor se niega, su mensaje y no se arma).
-  Future<void> _cambiarCupoSiHaceFalta() async {
-    final int enElServidor = sanPorId(widget.san.id)?.numeros ?? widget.san.numeros;
-    if (_a.cupo != enElServidor) await cambiarCupoReal(widget.san.id, _a.cupo, _a.escala);
-  }
+  /// El cupo que tiene el servidor ahora (en unidades de lo armado). Si lo armado trae otro, `armar_san`
+  /// lo cambia en la misma llamada (`p_cupo`): o se guarda todo o no cambia nada.
+  int get _cupoEnElServidor => sanPorId(widget.san.id)?.numeros ?? widget.san.numeros;
 
   /// «Listo» en el modo real: guarda con `armar_san` (si hay algo que guardar) y abre el san.
   Future<void> _guardarReal() async {
     if (_ocupado) return;
-    setState(() => _ocupado = true);
+    setState(() {
+      _ocupado = true;
+      _errorGuardado = null;
+    });
     final NavigatorState nav = Navigator.of(context);
     try {
       if (_sucio || !_guardado) {
-        await _cambiarCupoSiHaceFalta();
-        await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea);
+        await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea, cupoAnterior: _cupoEnElServidor);
       }
       await _borrarBorrador();
       _terminado = true;
@@ -170,8 +177,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
     } on ErrorDeServidor catch (e) {
       if (mounted) {
-        setState(() => _ocupado = false);
-        avisar(context, e.mensaje);
+        setState(() {
+          _ocupado = false;
+          _errorGuardado = e.mensaje;
+        });
       }
     }
   }
@@ -313,6 +322,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     setState(() {
       _a = nuevo;
       _sucio = true;
+      _errorGuardado = null;
     });
     if (modoReal) _programarBorrador();
     estado.guardarArmado(widget.san.id, nuevo);
@@ -1293,6 +1303,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                if (_errorGuardado != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ErrorConIcono(_errorGuardado!),
+                  ),
                 if (razon != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -1623,6 +1638,17 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 
 // ---------- Hoja «Agregar persona» ----------
 
+/// Lo que está mal con un teléfono válido [e164] puesto a [personaId] (vacío: una persona nueva):
+/// es el propio celular de quien organiza o ya lo tiene otra persona del san. Nulo si se puede usar.
+String? _errorDeTelefonoArmado(Armado a, String personaId, String e164) {
+  final String? propio = modoReal ? celularPropio.telefono : null;
+  if (propio != null && (leerCelular(propio) ?? propio) == e164) return 'Ese es tu propio número.';
+  final PersonaArmada? otra = personaConTelefono(a, personaId, e164);
+  if (otra == null) return null;
+  if (otra.id == a.organizaId) return 'Ese es tu propio número.';
+  return 'Ese número ya lo tiene ${otra.nombre} en este san.';
+}
+
 class _HojaAgregar extends StatefulWidget {
   const _HojaAgregar({required this.armado, required this.alAgregar, this.fechaInicial});
 
@@ -1675,9 +1701,24 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   bool get _telefono2Mal => _telefono2.malo;
 
+  /// El teléfono repetido o propio (nulo si se puede usar o no hay).
+  String? get _errorTelefono {
+    final String? e = _telefono.e164;
+    return e == null ? null : _errorDeTelefonoArmado(_a, '', e);
+  }
+
+  String? get _errorTelefono2 {
+    final String? e = _telefono2.e164;
+    if (e == null) return null;
+    if (e == _telefono.e164) return 'Ese número ya lo tiene ${_nombre.text.trim()} en este san.';
+    return _errorDeTelefonoArmado(_a, '', e);
+  }
+
   bool get _puede =>
       _nombre.text.trim().isNotEmpty &&
       !_telefonoMal &&
+      _errorTelefono == null &&
+      (!_medias || _errorTelefono2 == null) &&
       _maximo >= 1 &&
       _numeros >= 1 &&
       (!_medias ||
@@ -1830,7 +1871,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _telefono,
-              decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : null)
+              decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : _errorTelefono)
                   .copyWith(
                 helperText: _sinApp
                     ? 'Opcional: con su celular le avisas por WhatsApp.'
@@ -1861,7 +1902,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               const SizedBox(height: 12),
               CampoCelular(
                 controlador: _telefono2,
-                decoracion: campo('Teléfono', errorText: _telefono2Mal ? _telefono2.textoDeError : null)
+                decoracion: campo('Teléfono', errorText: _telefono2Mal ? _telefono2.textoDeError : _errorTelefono2)
                     .copyWith(
                   helperText:
                       'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
@@ -1954,11 +1995,16 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
   late int? _fecha = widget.fecha;
   String? _errorExcepcion;
 
+  /// El teléfono escrito es válido pero repetido (o el propio): no se aplica.
+  String? _errorTel;
+  final FocusNode _focoTel = FocusNode();
+
   Armado get _a => widget.armado();
 
   @override
   void dispose() {
     _telefono.dispose();
+    _focoTel.dispose();
     super.dispose();
   }
 
@@ -1971,6 +2017,19 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
   }
 
   String? _llegan(Armado a) => a.lineaLleganDe(widget.personaId);
+
+  /// «Guardar»: lo demás ya se aplicó en vivo. Con el teléfono mal escrito o repetido no cierra:
+  /// deja el error a la vista y lleva el foco al campo.
+  void _guardar() {
+    final String? ok = _telefono.e164;
+    final String? repetido = ok == null ? null : _errorDeTelefonoArmado(_a, widget.personaId, ok);
+    if (_telefono.malo || repetido != null) {
+      setState(() => _errorTel = repetido);
+      _focoTel.requestFocus();
+      return;
+    }
+    Navigator.of(context).pop();
+  }
 
   String _resumen(Armado a) {
     final List<Puesto> suyos = <Puesto>[
@@ -2018,7 +2077,18 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Semantics(header: true, child: Text(persona.nombre, style: t.textTheme.titleLarge)),
+            Row(
+              children: <Widget>[
+                IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  tooltip: 'Volver',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                Expanded(
+                  child: Semantics(header: true, child: Text(persona.nombre, style: t.textTheme.titleLarge)),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               _resumen(a),
@@ -2066,24 +2136,39 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               },
             ),
             const SizedBox(height: 16),
-            CampoCelular(
-              controlador: _telefono,
-              decoracion: campo('Teléfono', errorText: telMal ? _telefono.textoDeError : null).copyWith(
-                helperText:
-                    'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
-                helperMaxLines: 3,
+            if (widget.personaId == a.organizaId)
+              Text(
+                'Tu celular se pone en Perfil.',
+                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+              )
+            else
+              CampoCelular(
+                controlador: _telefono,
+                foco: _focoTel,
+                decoracion: campo('Teléfono', errorText: telMal ? _telefono.textoDeError : _errorTel).copyWith(
+                  helperText:
+                      'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                  helperMaxLines: 3,
+                ),
+                alCambiar: (String v) {
+                  final String? ok = _telefono.e164;
+                  if (v.trim().isEmpty) {
+                    _errorTel = null;
+                    _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ''))));
+                  } else if (ok != null) {
+                    final String? repetido = _errorDeTelefonoArmado(a, widget.personaId, ok);
+                    if (repetido != null) {
+                      // Repetido: no se aplica; el error sale bajo el campo.
+                      setState(() => _errorTel = repetido);
+                    } else {
+                      _errorTel = null;
+                      _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ok))));
+                    }
+                  } else {
+                    setState(() => _errorTel = null);
+                  }
+                },
               ),
-              alCambiar: (String v) {
-                final String? ok = _telefono.e164;
-                if (v.trim().isEmpty) {
-                  _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ''))));
-                } else if (ok != null) {
-                  _cambiar(a.conPersona(persona.copiar(miembro: miembroConTelefono(persona.miembro, ok))));
-                } else {
-                  setState(() {});
-                }
-              },
-            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Dejar que lleve más del máximo'),
@@ -2103,6 +2188,8 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               Text(_errorExcepcion!,
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
             const SizedBox(height: 8),
+            FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+            const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(

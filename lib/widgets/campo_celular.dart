@@ -283,6 +283,7 @@ class CampoCelular extends StatelessWidget {
     this.alCambiar,
     this.alEnviar,
     this.autofocus = false,
+    this.foco,
     this.accion = TextInputAction.done,
   });
 
@@ -295,6 +296,9 @@ class CampoCelular extends StatelessWidget {
   final ValueChanged<String>? alCambiar;
   final ValueChanged<String>? alEnviar;
   final bool autofocus;
+
+  /// Para llevar el foco al campo (p. ej. cuando «Guardar» encuentra un error).
+  final FocusNode? foco;
   final TextInputAction accion;
 
   Future<void> _elegir(BuildContext context) async {
@@ -367,6 +371,7 @@ class CampoCelular extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controlador,
+                focusNode: foco,
                 autofocus: autofocus,
                 keyboardType: TextInputType.phone,
                 autofillHints: const <String>[AutofillHints.telephoneNumberNational],

@@ -76,7 +76,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${contar(san.nFechas, 'fecha', 'fechas')}'
+              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, 'fecha', 'fechas')}'
               '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
@@ -644,7 +644,12 @@ class _PestanaMiembros extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
-            '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}',
+            modoReal && san.numeros > san.totalNumeros && sanesReales.estadoDe[san.id] == 'formando'
+                // Faltan personas para el cupo del servidor: «2 de 3 participantes» / «2 de 3 números».
+                ? (san.porNumeros
+                    ? '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadSola(san.totalNumeros, san.escala)} de ${cantidadTexto(san.numeros, san.escala)}'
+                    : '${san.participaciones.length} de ${cantidadSola(san.numeros, san.escala)} participantes')
+                : '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),

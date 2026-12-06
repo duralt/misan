@@ -1,0 +1,87 @@
+import 'package:flutter/foundation.dart';
+
+import '../servidor/servidor.dart';
+import 'sesion_real.dart';
+
+// El celular de la persona de la sesión (versión conectada): se lee una vez al cargar Inicio y
+// al guardar. Armar lo usa para no dejar que se ponga el mismo número a otra persona.
+
+class CelularPropio extends ChangeNotifier {
+  /// El celular en E.164, o nulo si no hay (o todavía no se leyó).
+  String? telefono;
+  bool validado = false;
+
+  /// Ya se leyó del servidor (con o sin celular).
+  bool leido = false;
+
+  /// El servidor todavía no tiene las funciones del celular: se enseña «Esto llega en la próxima entrega».
+  bool noDisponible = false;
+
+  Future<void>? _enCurso;
+  bool _vigilando = false;
+
+  void _alCambiarSesion() {
+    if (sesionReal.actual == null) limpiar();
+  }
+
+  /// Lee el celular. Sin llamadas dobles; los errores no se enseñan (Perfil sigue sin celular).
+  Future<void> cargar() => _enCurso ??= _leer().whenComplete(() => _enCurso = null);
+
+  Future<void> _leer() async {
+    if (!_vigilando) {
+      _vigilando = true;
+      sesionReal.addListener(_alCambiarSesion);
+    }
+    try {
+      final Object? r = await vigilarSesion(() => servidor.rpc('mi_celular'));
+      final List<Object?> filas = r is List ? r : const <Object?>[];
+      final Object? f = filas.isEmpty ? null : filas.first;
+      if (f is Map && f['telefono'] != null && '${f['telefono']}'.isNotEmpty) {
+        telefono = '${f['telefono']}';
+        validado = f['validado'] == true;
+      } else {
+        telefono = null;
+        validado = false;
+      }
+      noDisponible = false;
+      leido = true;
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) noDisponible = true;
+    }
+    notifyListeners();
+  }
+
+  /// Guarda [e164] (vacío lo borra). Devuelve el error para enseñar, o nulo si salió bien.
+  /// Con `funcionNoExiste` deja `noDisponible` y devuelve nulo (la pantalla enseña la hoja).
+  Future<String?> guardar(String e164) async {
+    try {
+      final Object? r = await vigilarSesion(
+          () => servidor.rpc('guardar_mi_telefono', <String, Object?>{'p_telefono': e164}));
+      final String guardado = r == null ? '' : '$r';
+      telefono = guardado.isEmpty ? null : guardado;
+      validado = false;
+      leido = true;
+      noDisponible = false;
+      notifyListeners();
+      return null;
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) {
+        noDisponible = true;
+        notifyListeners();
+        return null;
+      }
+      return e.sesionVencida ? null : e.mensaje;
+    }
+  }
+
+  void limpiar() {
+    telefono = null;
+    validado = false;
+    leido = false;
+    noDisponible = false;
+    notifyListeners();
+  }
+}
+
+/// El celular propio del modo real (global, como `sanesReales`).
+final CelularPropio celularPropio = CelularPropio();

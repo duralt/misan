@@ -19,6 +19,18 @@ Widget? barraDeSanReal(San san) {
   return _BarraSanReal(san: san);
 }
 
+/// «Falta 1 persona: hay 2 y el san es de 3.» (por números: «Faltan 2 números: …»).
+String textoFaltaGente(San san) {
+  final int faltan = san.numeros - san.totalNumeros;
+  final String hay = cantidadSola(san.totalNumeros, san.escala);
+  final String de = cantidadSola(san.numeros, san.escala);
+  final String verbo = faltan == san.escala ? 'Falta' : 'Faltan';
+  final String cuanto = san.porNumeros
+      ? cantidadTexto(faltan, san.escala)
+      : contar(faltan ~/ san.escala, 'persona', 'personas');
+  return '$verbo $cuanto: hay $hay y el san es de $de.';
+}
+
 class _BarraSanReal extends StatefulWidget {
   const _BarraSanReal({required this.san});
 
@@ -63,6 +75,29 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     });
   }
 
+  /// «Dejarlo en N»: tras confirmar, el cupo baja a lo que ya está ocupado (`cambiar_cupo`).
+  Future<void> _dejarloEn(San san) async {
+    final int n = san.totalNumeros;
+    final String que = san.porNumeros ? cantidadTexto(n, san.escala) : '${cantidadSola(n, san.escala)} participantes';
+    final int fechas = n ~/ san.numerosPorFecha;
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text('¿Dejar el san en $que?'),
+        content: Text('Tendrá ${contar(fechas, 'fecha', 'fechas')}.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Dejarlo')),
+        ],
+      ),
+    );
+    if (si != true) return;
+    await _hacer(() async {
+      await cambiarCupoReal(san.id, n, san.escala);
+      return 'Listo: el san quedó en $que.';
+    });
+  }
+
   /// Abre «Personas y fechas» (`/armar`); si quedó un armado a medias en el servidor, sigue desde ahí.
   void _armar() => _hacer(() async {
         await buscarBorradorArmar(widget.san);
@@ -91,9 +126,22 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     final bool faltanFechas =
         !san.seRifa && (cobros == null || cobros.isEmpty || cobros.any((List<Cobro> c) => c.isEmpty));
     // Por qué no se puede sortear / empezar todavía (nulo si se puede).
+    // Si hay menos gente que el cupo del servidor, ni se sortea ni se empieza (se dice por qué).
+    final int faltan = san.numeros - san.totalNumeros;
+    final bool faltaGente = faltan > 0;
     final String? noSortear = solo
         ? 'Agrega al menos otra persona.'
-        : (faltanAceptar.isNotEmpty ? 'Falta que acepten: ${faltanAceptar.join(', ')}.' : null);
+        : (faltaGente
+            ? textoFaltaGente(san)
+            : (faltanAceptar.isNotEmpty ? 'Falta que acepten: ${faltanAceptar.join(', ')}.' : null));
+    // «Dejarlo en N»: el san se queda con la gente que ya tiene (mínimo 2, y que salga en fechas exactas).
+    final int ocupados = san.totalNumeros;
+    final bool sePuedeDejar = faltaGente &&
+        !solo &&
+        ocupados >= 2 * san.escala &&
+        ocupados % san.escala == 0 &&
+        san.numerosPorFecha > 0 &&
+        ocupados % san.numerosPorFecha == 0;
     final String? noEmpezar = noSortear ?? (faltanFechas ? 'Falta poner quién cobra en cada fecha.' : null);
     return BarraInferior(
       hijos: <Widget>[
@@ -102,7 +150,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (armar && solo)
+              if (armar && (solo || faltaGente))
                 FilledButton.icon(
                   onPressed: _ocupado ? null : _armar,
                   icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -158,6 +206,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                     noEmpezar,
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
+                ),
+              if (sePuedeDejar)
+                TextButton(
+                  onPressed: _ocupado ? null : () => _dejarloEn(san),
+                  child: Text('Dejarlo en ${cantidadSola(ocupados, san.escala)}'),
                 ),
             ],
           ),

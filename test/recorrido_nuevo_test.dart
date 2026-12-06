@@ -63,6 +63,10 @@ void main() {
           f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'cupo': d['p_cupo']};
           break;
         case 'armar_san':
+          // El cupo viaja en la misma llamada (`p_cupo`).
+          if (d.containsKey('p_cupo')) {
+            f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'cupo': d['p_cupo']};
+          }
           final List<Object?> fechas = d['p_fechas']! as List<Object?>;
           f.tablas['fechas'] = <Map<String, Object?>>[
             for (final Object? x in fechas)
@@ -135,9 +139,9 @@ void main() {
     await agregar(tester, 'Elsa Mora', celular: '8095550101');
     await agregar(tester, 'Gil Soto', sinApp: true);
     await seguir(tester, 'Listo', paso: 'guardar la gente');
-    expect(datosDe(f, 'cambiar_cupo'), <String, Object?>{'p_san': 's-9', 'p_cupo': 3});
-    expect(posicion(f, 'cambiar_cupo'), lessThan(posicion(f, 'armar_san')));
-    expect(veces(f, 'cambiar_cupo'), 1);
+    // El cupo va dentro de `armar_san`: ya no hay una llamada aparte.
+    expect(veces(f, 'cambiar_cupo'), 0);
+    expect(datosDe(f, 'armar_san')['p_cupo'], 3);
     expect(veces(f, 'armar_san'), 1);
     // Antes de sortear, las fechas no tienen quién cobra: «Sin turno todavía», sin «Total RD$0».
     expect(find.text('Sin turno todavía'), findsWidgets);
@@ -174,7 +178,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('san igual con cupo 1: «Agregar personas» → tres personas → cambiar_cupo 4 y luego armar_san',
+  testWidgets('san igual con cupo 1: «Agregar personas» → tres personas → armar_san con p_cupo 4',
       (WidgetTester tester) async {
     final ServidorFalso f = servidorQueArma();
     prepararReal(f);
@@ -191,16 +195,16 @@ void main() {
     await agregar(tester, 'Gil Soto', celular: '8095550102');
     await agregar(tester, 'Ivo Paz', sinApp: true);
     await seguir(tester, 'Listo');
-    expect(veces(f, 'cambiar_cupo'), 1);
+    expect(veces(f, 'cambiar_cupo'), 0);
     expect(veces(f, 'armar_san'), 1);
-    expect(datosDe(f, 'cambiar_cupo'), <String, Object?>{'p_san': 's-9', 'p_cupo': 4});
-    expect(posicion(f, 'cambiar_cupo'), lessThan(posicion(f, 'armar_san')));
+    expect(datosDe(f, 'armar_san')['p_cupo'], 4);
     expect(find.textContaining('· 4 fechas'), findsOneWidget);
     expect(find.text('Personas y fechas'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('si cambiar_cupo se niega, se ve su mensaje y no se llama a armar_san', (WidgetTester tester) async {
+  testWidgets('si el guardado se niega, su mensaje queda fijo en pantalla y no se llamó a cambiar_cupo',
+      (WidgetTester tester) async {
     final ServidorFalso f = servidorQueArma();
     prepararReal(f);
     f.alLlamar!('crear_san', const <String, Object?>{});
@@ -210,7 +214,38 @@ void main() {
     f.fallarCon(ErrorDeServidor('El san ya empezó'));
     await seguir(tester, 'Listo');
     expect(find.text('El san ya empezó'), findsOneWidget);
-    expect(veces(f, 'armar_san'), 0);
+    expect(veces(f, 'cambiar_cupo'), 0);
+    // Sigue en «Personas y fechas» con lo que se armó.
+    expect(find.byType(PantallaArmar), findsOneWidget);
+    expect(find.text('Elsa Mora'), findsWidgets);
+    await cerrar(tester);
+  });
+
+  testWidgets('servidor viejo (sin p_cupo): cambiar_cupo y armar_san, y si el armado falla se devuelve el cupo',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorQueArma();
+    prepararReal(f);
+    f.alLlamar!('crear_san', const <String, Object?>{});
+    final void Function(String, Map<String, Object?>) normal = f.alLlamar!;
+    f.alLlamar = (String funcion, Map<String, Object?> d) {
+      if (funcion == 'armar_san' && d.containsKey('p_cupo')) {
+        throw ErrorDeServidor('Algo salió mal.', funcionNoExiste: true);
+      }
+      if (funcion == 'armar_san') throw ErrorDeServidor('Hay un teléfono repetido');
+      normal(funcion, d);
+    };
+    await abrir(tester, '/san/s-9');
+    await seguir(tester, 'Agregar personas');
+    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    await seguir(tester, 'Listo');
+    // Primero subió el cupo a 2 y, como el armado falló, volvió a 1.
+    final List<Object?> cupos = <Object?>[
+      for (final (String, Map<String, Object?>) d in f.datosRpc)
+        if (d.$1 == 'cambiar_cupo') d.$2['p_cupo'],
+    ];
+    expect(cupos, <Object?>[2, 1]);
+    expect(find.text('Hay un teléfono repetido'), findsOneWidget);
+    expect(find.byType(PantallaArmar), findsOneWidget);
     await cerrar(tester);
   });
 

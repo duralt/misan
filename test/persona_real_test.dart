@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Hola, Ana'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
     expect(find.text('Versión de prueba'), findsOneWidget);
-    expect(find.text('Dividir un número, cambios de turno y avisos llegan después.'), findsOneWidget);
+    expect(find.text('Dividir un número y cambios de turno llegan después.'), findsOneWidget);
     await cerrar(tester);
   });
 

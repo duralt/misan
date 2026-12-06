@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/avisos_reales.dart';
+import '../../real/celular_propio.dart';
+import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
+import '../../paises.dart' show celularBonito;
 import '../../real/persona_real.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -64,6 +67,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     super.initState();
     sanesReales.addListener(_repintar);
     avisosReales.addListener(_repintar);
+    celularPropio.addListener(_repintar);
     _cargar();
   }
 
@@ -71,6 +75,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   void dispose() {
     sanesReales.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
+    celularPropio.removeListener(_repintar);
     super.dispose();
   }
 
@@ -110,6 +115,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       });
       // Los avisos se leen aparte: no frenan Inicio ni enseñan error aquí.
       avisosReales.cargar();
+      celularPropio.cargar();
       // Venía de una invitación sin sesión: vuelve a ella (ya con nombre y sesión).
       final String? pendiente = invitacionPendiente;
       if (pendiente != null) {
@@ -310,7 +316,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Fila(
                     inicio: Icon(Icons.info_outline_rounded),
                     titulo: 'Versión de prueba',
-                    subtitulo: 'Dividir un número, cambios de turno y avisos llegan después.',
+                    subtitulo: 'Dividir un número y cambios de turno llegan después.',
                   ),
                 ]),
               ]),
@@ -449,6 +455,27 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     if (cambio == true && mounted) _cargar();
   }
 
+  /// «Celular» de Perfil: el número y «Sin validar todavía», o «Agregar tu celular».
+  Widget _filaCelular(BuildContext context, ThemeData t) {
+    if (celularPropio.noDisponible) {
+      return Fila(
+        inicio: const CuadritoIcono(IconoMiSan.persona),
+        titulo: 'Celular',
+        subtitulo: textoProximaEntrega,
+        alTocar: () => hojaProximaEntrega(context),
+      );
+    }
+    final String? tel = celularPropio.telefono;
+    return Fila(
+      inicio: const CuadritoIcono(IconoMiSan.persona),
+      titulo: tel == null ? 'Agregar tu celular' : 'Celular',
+      subtitulo: tel == null ? null : (celularPropio.validado ? 'Validado' : 'Sin validar todavía'),
+      fin: tel == null ? null : _valor(t, celularBonito(tel)),
+      flecha: tel == null,
+      alTocar: () => Navigator.of(context).pushNamed('/perfil/celular'),
+    );
+  }
+
   Widget _pestanaPerfil(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final PersonaReal? p = _persona;
@@ -493,6 +520,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     titulo: 'Correo',
                     fin: _valor(t, correo),
                   ),
+                  _filaCelular(context, t),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.cuenta),
                     titulo: 'Cuenta de cobro',

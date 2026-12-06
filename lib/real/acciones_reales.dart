@@ -112,10 +112,36 @@ Future<String> crearSanReal(SanNuevo n) async {
   return '$id';
 }
 
-Future<void> armarSanReal(String sanId, Armado a, {required bool soloPedidos}) async {
+/// Guarda lo armado con `armar_san`. Si el cupo armado ([a].cupo) no es el que tiene el servidor
+/// ([cupoAnterior], en las mismas unidades), el cupo viaja en la MISMA llamada (`p_cupo`): o se guarda
+/// todo o no cambia nada. Si el servidor aún no acepta `p_cupo`, se hace como antes (`cambiar_cupo` y
+/// luego `armar_san`) y, si el armado falla, se devuelve el cupo al valor anterior (mejor esfuerzo).
+Future<void> armarSanReal(String sanId, Armado a, {required bool soloPedidos, int? cupoAnterior}) async {
   final ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) d =
       datosDeArmar(a, soloPedidos: soloPedidos);
-  await _llamarYLeer('armar_san', <String, Object?>{'p_san': sanId, 'p_fechas': d.fechas, 'p_gente': d.gente});
+  final Map<String, Object?> datos = <String, Object?>{'p_san': sanId, 'p_fechas': d.fechas, 'p_gente': d.gente};
+  if (cupoAnterior == null || a.cupo == cupoAnterior) {
+    await _llamarYLeer('armar_san', datos);
+    return;
+  }
+  try {
+    await _llamarYLeer('armar_san', <String, Object?>{...datos, 'p_cupo': numerosDelServidor(a.cupo, a.escala)});
+    return;
+  } on ErrorDeServidor catch (e) {
+    if (!e.funcionNoExiste) rethrow;
+  }
+  // Servidor viejo: el camino de antes.
+  await cambiarCupoReal(sanId, a.cupo, a.escala);
+  try {
+    await _llamarYLeer('armar_san', datos);
+  } on ErrorDeServidor {
+    try {
+      await cambiarCupoReal(sanId, cupoAnterior, a.escala);
+    } on ErrorDeServidor {
+      // Mejor esfuerzo: se enseña el error del armado, no este.
+    }
+    rethrow;
+  }
 }
 
 /// El sorteo del servidor. Devuelve la clave; si no hubo reparto, lanza el mensaje del servidor.
