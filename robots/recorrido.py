@@ -272,13 +272,12 @@ def e2(nav, ana, beto, caro, est):
     chk(f"{pagador.nombre}: su pago quedó «confirmado» (según la base)", len(suyos) == 1 and suyos[0]["estado"] == "confirmado", str(suyos))
 
     def p9b():
+        # La cuota ya confirmada sale de «por pagar»: se ve en la campana (aviso de pago revisado)
         abrir_app(pagador)
         esperar(pp, rf"Hola, {pagador.nombre}")
-        tocar(pp, r"^Pagos$")
-        pp.wait_for_timeout(1200)
-        tocar(pp, re.escape(nombre), espera=20)
-        esperar(pp, r"[Cc]onfirmado", espera=20)
-    paso(pagador, "9b. ve su pago confirmado", p9b, corta=False)
+        tocar(pp, r"^Avisos")
+        esperar(pp, r"[Cc]onfirm|revis|Me llegó|llegó", espera=20)
+    paso(pagador, "9b. ve en Avisos que su pago se confirmó", p9b, corta=False)
     tp, tc = avisos_de(pagador), avisos_de(cobrador)
     print(f"      tipos de aviso de {cobrador.nombre}: {sorted(set(tc))}; de {pagador.nombre}: {sorted(set(tp))}", flush=True)
     chk(f"{cobrador.nombre} recibió el aviso de pago enviado", any("pago" in t and "env" in t for t in tc) or any("pago" in t for t in tc), str(sorted(set(tc))))
@@ -339,9 +338,9 @@ def e3(nav, ana, beto, caro, est):
     paso(beto, "11a. doble clic en «Aceptar invitación»", p11a, corta=False)
     filas = sdb(f"miembros?san_id=eq.{secreto}&persona_id=eq.{beto.id}&select=id,estado")
     chk("Beto: una sola fila de miembro tras el doble clic (según la base)", len(filas) <= 1, f"{len(filas)} filas")
-    if len(filas) == 1:
-        print("      HALLAZGO posible: el doble clic en «Aceptar invitación» lo dejó dentro SIN pasar por «¿Estás de acuerdo?» "
-              "(el segundo clic cae en «Sí, entrar»)", flush=True)
+    chk("Beto: el doble clic en «Aceptar invitación» NO lo mete al san sin pasar por «¿Estás de acuerdo?»",
+        not (len(filas) == 1 and filas[0].get("estado") == "activo"),
+        "quedó dentro del san con un doble clic: el segundo clic cae en «Sí, entrar» y se salta la confirmación")
     # 11b. «Sí, entrar» con doble clic (Caro)
     pcaro = u.abrir_contexto(nav, caro)
 
@@ -441,17 +440,17 @@ def e3(nav, ana, beto, caro, est):
     paso(caro, "13b. enlace de un san ya empezado: mensaje claro", p13b, corta=False)
     print("      se lee: " + u.volcado(pn_, 200), flush=True)
 
-    # 14. Nombre con emojis y 80 caracteres
-    largo = ("🎉 San de la familia Robot 🏠 con un nombre larguísimo para ver si algo se desborda ñandú 💸💸💸 fin " * 2)[:80]
-    pa = u.abrir_contexto(nav, ana)
+    # 14. Nombre con emojis: el servidor admite hasta 60 letras; se prueba con 80 (debe decir por qué no) y con 60 (debe crearse)
+    base = "🎉 San de la familia Robot 🏠 con un nombre larguísimo para ver si algo se desborda ñandú 💸💸💸 fin " * 2
+    largo, justo = base[:80], base[:60]
 
-    def p14():
+    def abrir_asistente(nom):
         abrir_app(ana)
         esperar(pa, r"Hola, Ana")
         tocar(pa, r"^Nuevo san$")
         tocar(pa, r"Crear un san")
         pa.wait_for_timeout(1500)
-        escribir(pa, r"Nombre del san", largo)
+        escribir(pa, r"Nombre del san", nom)
         escribir(pa, r"Cuota en RD", "1000")
         for _ in range(8):
             tocar(pa, r"^Menos$")
@@ -466,15 +465,31 @@ def e3(nav, ana, beto, caro, est):
                 pass
             pa.wait_for_timeout(1200)
         tocar(pa, r"^Crear san$")
+
+    pa = u.abrir_contexto(nav, ana)
+
+    def p14a():
+        abrir_asistente(largo)
+        pa.wait_for_timeout(2500)
+        u.foto(ana, "nombre-80-error")
+        esperar(pa, r"60", espera=15)
+    paso(ana, "14a. nombre de 80 caracteres: el servidor lo rechaza y la app dice el límite (60)", p14a, corta=False)
+    ana.errores = []   # el 400 del servidor era lo esperado
+    print("      HALLAZGO (baja): el campo «Nombre del san» deja escribir más de 60 letras; solo al «Crear san» el servidor lo rechaza", flush=True)
+    pa = u.abrir_contexto(nav, ana)
+
+    def p14b():
+        abrir_asistente(justo)
         esperar(pa, r"Armar el san", espera=25)
         pa.wait_for_timeout(1500)
-        u.foto(ana, "nombre-largo-armar")
+        u.foto(ana, "nombre-60-armar")
         tocar(pa, r"^Volver$")
         pa.wait_for_timeout(2500)
-    paso(ana, "14. crea un san con nombre de 80 caracteres con emojis", p14, corta=False)
-    filas = sdb(f"sanes?organizadora_id=eq.{ana.id}&select=nombre&nombre=like.*Robot*ñandú*")
-    chk("El nombre largo con emojis se guardó entero (según la base)", any(f.get("nombre") == largo for f in filas),
-        f"{len(filas)} coincidencias; largo={len(largo)}")
+        u.foto(ana, "nombre-60-inicio")
+    paso(ana, "14b. nombre de 60 caracteres con emojis: se crea", p14b, corta=False)
+    filas = sdb(f"sanes?organizadora_id=eq.{ana.id}&select=nombre")
+    chk("El nombre de 60 caracteres con emojis se guardó entero (según la base)", any(f.get("nombre") == justo for f in filas),
+        f"{len(filas)} sanes; largo={len(justo)}")
 
 
 def main():
