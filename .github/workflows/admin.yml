@@ -1,0 +1,43 @@
+# Marca como administradora (puede leer los reportes y las opiniones) a la cuenta principal del dueño.
+# Aprobado por el dueño el 6 dic 2026. La cuenta se reconoce por la huella de su correo; no se escribe
+# ni se imprime ningún correo. Solo se corre a mano. No quita ni lista administradores.
+name: Administradora de MiSan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Marcar a la administradora
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+        run: |
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
+            echo "::error::ADMIN: falta la llave de servicio."
+            exit 1
+          fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          set -o pipefail
+          python3 supabase/nube/admin.py 2>&1 | tee admin.log
+          echo "::notice::$(grep -E '^ADMIN' admin.log | tail -n 1)"
+      - name: Borrar las llaves
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/llaves"
