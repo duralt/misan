@@ -673,6 +673,25 @@ def bloque_j(A, B, C, E):
     chk("J. con el san activo ya no se cambian los lugares", st >= 400 and "ya empezó" in msg(r), f"{st} {msg(r)}")
 
 
+def bloque_k(A, D):
+    """Aviso «se unió» y mis_avisos (DB15): se salta mientras la migración no esté subida."""
+    st, r = A.rpc("mis_avisos", p_limite=1)
+    if st == 404:
+        salto("K. mis_avisos", "mis_avisos todavía no está en la base de producción")
+        return
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    filas = lista(r)
+    se_unio = [x for x in filas if x.get("tipo") == "se_unio"]
+    # D se unió con la clave en el bloque B; si el servidor aún no avisaba (migración nueva sin esa parte), no se puede comprobar
+    mio = [x for x in se_unio if D.nombre in x.get("texto", "") and "se unió a" in x.get("texto", "")]
+    chk("K. A recibió el aviso «se unió» con el nombre de D", st < 300 and len(mio) >= 1 and "san_id" in (mio[0].get("datos") or {}), f"{st} {len(se_unio)}")
+    st, r = D.rpc("mis_avisos", p_limite=200)
+    chk("K. D no recibió ese aviso", st < 300 and not [x for x in lista(r) if x.get("tipo") == "se_unio"], f"{st}")
+    llamar("K. marcar_leidas", A, "marcar_leidas")
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    chk("K. tras marcar_leidas, todo queda leído", st < 300 and lista(r) and all(x["leida"] for x in lista(r)), f"{st}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -742,6 +761,12 @@ def main():
             print("      (se corta el bloque J)", flush=True)
         except Exception as e:
             fallo("bloque J", f"{type(e).__name__} {e}")
+        try:
+            bloque_k(A, D)
+        except Corte:
+            print("      (se corta el bloque K)", flush=True)
+        except Exception as e:
+            fallo("bloque K", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
