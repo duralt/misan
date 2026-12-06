@@ -290,3 +290,15 @@ def paso(robot, que, fn, corta=True):
         if corta:
             raise Corte(que)
         return None
+
+
+def claves_guardadas(pagina):
+    """Nombres de las claves de localStorage y la forma (no el valor) de las de sesión; para averiguar el formato."""
+    try:
+        v = pagina.evaluate("""() => Object.keys(localStorage).map(k => {
+          const x = localStorage.getItem(k) || '';
+          return k + ' [' + x.length + ' ' + x.slice(0, 3).replace(/[A-Za-z0-9]/g, 'a') + ']';
+        })""")
+    except Exception as e:
+        return f"(no se pudo leer: {e})"
+    return limpio("; ".join(v))

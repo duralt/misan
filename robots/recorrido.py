@@ -32,7 +32,11 @@ def e1(nav, ana, beto, caro):
 
     def p1():
         abrir_app(ana)
-        esperar(pa, r"Hola, Ana")
+        try:
+            esperar(pa, r"Hola, Ana")
+        except AssertionError:
+            print("      localStorage: " + u.claves_guardadas(pa), flush=True)
+            raise
     paso(ana, "1. ve Inicio («Hola, Ana»)", p1)
 
     # 2. Ana crea un san de cuota igual (RD$1,000, 3 personas)
