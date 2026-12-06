@@ -44,6 +44,21 @@ def e1(nav, ana, beto, caro):
                 print(f"      forma {v}: no entró. localStorage: " + u.claves_guardadas(pa), flush=True)
         for linea in ana.red[-30:]:
             print("      red: " + u.limpio(linea).replace("[número]", "#"), flush=True)
+        try:
+            trozos = pa.evaluate("""async () => {
+              const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
+              const t = await (await fetch(n)).text();
+              const sal = [];
+              for (const clave of ['-auth-token', 'flutter.', 'sb-']) {
+                let i = -1, k = 0;
+                while ((i = t.indexOf(clave, i + 1)) >= 0 && k < 3) { sal.push(clave + ' @' + i + ': ' + t.slice(Math.max(0, i - 160), i + 160).replace(/\\s+/g, ' ')); k++; }
+              }
+              return sal;
+            }""")
+            for tr in trozos:
+                print("      js: " + tr[:340], flush=True)
+        except Exception as e:
+            print("      js: no se pudo leer " + u.limpio(e), flush=True)
         print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
         print("      pantalla: " + u.volcado(pa, 500), flush=True)
         raise AssertionError("ninguna forma de guardar la sesión sirvió")
