@@ -556,6 +556,7 @@ def robot_abuso(A, B, C, D, E):
                                      headers={"apikey": pn.ANON, "Authorization": "Bearer " + B.jwt, "Content-Type": "image/jpeg"})
         with urllib.request.urlopen(req, timeout=40) as r:
             subida = r.status
+            CTX["subida_cuerpo"] = pn.limpio(r.read().decode(errors="replace"))[:100]
     except urllib.error.HTTPError as e:
         subida = e.code
         CTX["subida_error"] = pn.limpio(e.read().decode(errors="replace"))[:120]
@@ -745,7 +746,9 @@ def robot_abuso(A, B, C, D, E):
             casos.append((f"E {mt} {rt.split('/')[4]}", (400 <= st < 500, f"{st}")))
         lote("E no lee ni firma la captura del pago de B", casos)
         st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
-        pn.chk("abuso. (control) B sí puede leer su propia captura", st < 300, f"{st} {pn.limpio(mj(r))}")
+        st_s, r_s = pn.http("GET", "/storage/v1/object/capturas/" + ruta, llave=pn.SERVICIO)
+        pn.chk("abuso. (control) B sí puede leer su propia captura", st < 300,
+               f"{st} {pn.limpio(mj(r))}; con la llave de servicio {st_s}; subida {subida} {CTX.get('subida_cuerpo', '')}")
         st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
         pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
     else:
