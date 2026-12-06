@@ -168,6 +168,8 @@ def borrar_sanes_de(persona_id, correo, codigo):
         st, fechas = http("GET", f"/rest/v1/fechas?san_id=eq.{sid}&select=id", llave=SERVICIO)
         ids = ",".join(f["id"] for f in fechas) if isinstance(fechas, list) else ""
         if ids:
+            # cubiertas.pago_id y pagos.cubierta_id se apuntan entre sí: se suelta uno antes de borrar
+            http("PATCH", f"/rest/v1/cubiertas?san_id=eq.{sid}", {"pago_id": None}, llave=SERVICIO)
             st, r = http("DELETE", f"/rest/v1/pagos?fecha_id=in.({ids})", llave=SERVICIO)
             if st >= 300:
                 limpieza_sucia = True
@@ -282,9 +284,10 @@ def bloque_b_c(A, B, C, D, E):
         str({k[:4]: len(v) for k, v in por_miembro.items()}))
     st, r = E.get(f"sanes?id=eq.{san}&select=id")
     chk("B. una quinta persona no ve el san", st < 300 and lista(r) == [], f"{st}")
-    st, r = B.get("miembros_contacto?select=telefono")
-    chk("B. los teléfonos no salen para los miembros",
-        st >= 400 or all(not x.get("telefono") for x in lista(r)), f"{st} {len(lista(r))} filas")
+    suyo = mi_miembro(B, san)
+    st, r = B.get("miembros_contacto?select=miembro_id,telefono")
+    chk("B. los teléfonos de los demás no salen para los miembros",
+        st >= 400 or all(x.get("miembro_id") == (suyo or {}).get("id") for x in lista(r)), f"{st} {len(lista(r))} filas")
     st, r = D.get("personas_privado?select=telefono")
     chk("B. ni por personas_privado", st >= 400 or all(x.get("telefono") is None or True for x in lista(r)) and len(lista(r)) <= 1,
         f"{st} {len(lista(r))} filas")
