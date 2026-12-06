@@ -555,8 +555,14 @@ class _PestanaMiembros extends StatelessWidget {
 
   final San san;
 
+  /// Se vuelve a pintar cuando cambia el estado (un pago anotado, alguien que pasa a la app).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: modoReal ? sanesReales : estado,
+        builder: (BuildContext context, Widget? _) => _construir(context),
+      );
+
+  Widget _construir(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final int prox = san.proximaFecha;
