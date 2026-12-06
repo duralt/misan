@@ -763,7 +763,7 @@ def robot_abuso(A, B, C, D, E):  # noqa: C901
 
     # --- capturas: E no las lee ni las firma (solo vale si el dueño sí puede leerla: si no, la prueba no dice nada)
     if subida and subida < 300:
-        st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
+        st, r = pn.http("GET", "/storage/v1/object/info/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
         politica_capturas(B, C, E, k, ruta)
         if st >= 300:
             sondeo = []
@@ -778,7 +778,7 @@ def robot_abuso(A, B, C, D, E):  # noqa: C901
             pn.salto("abuso. leer el contenido de la captura", f"el almacén no devuelve ni al dueño ni a la llave de servicio ({st} {pn.limpio(mj(r))})")
         else:
             casos = []
-            rutas = (("GET", "/storage/v1/object/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
+            rutas = (("GET", "/storage/v1/object/info/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
                      ("GET", "/storage/v1/object/public/capturas/" + ruta, None))
             for mt, rt, cu in rutas:
                 st, r = pn.http(mt, rt, cu, llave=pn.ANON, jwt=E.jwt)
