@@ -49,9 +49,8 @@ def e1(nav, ana, beto, caro):
               const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
               const t = await (await fetch(n)).text();
               const sal = [];
-              const m = /[ ,{]Dl\\(a(,b)?\\)\\{/.exec(t);
-              if (m) for (let o = 0; o < 3000; o += 600) sal.push('Dl@' + m.index + '+' + o + ': ' + t.slice(m.index + o, m.index + o + 600).replace(/\\s+/g, ' '));
-              else sal.push('no hay Dl');
+              let j = -1, k = 0;
+              while ((j = t.indexOf(' Dl(', j + 1)) >= 0 && k < 2) { for (let o = 0; o < 1800; o += 600) sal.push('Dl@' + j + '+' + o + ': ' + t.slice(j + o, j + o + 600)); k++; }
               return sal;
             }""")
             for tr in trozos:
