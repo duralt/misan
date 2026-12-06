@@ -127,6 +127,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         _persona = leida;
         _cargando = false;
       });
+      // Venía de una invitación sin sesión: vuelve a ella (ya con nombre y sesión).
+      final String? pendiente = invitacionPendiente;
+      if (pendiente != null) {
+        invitacionPendiente = null;
+        nav.pushNamed('/u/$pendiente');
+      }
     } on ErrorDeServidor catch (e) {
       // Con la sesión vencida la app ya va a «Entrar»: no se enseña un error aquí.
       if (mounted && !e.sesionVencida) {
@@ -169,6 +175,47 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   Widget _filaVacia(IconoMiSan icono, String titulo, String linea) =>
       Fila(inicio: CuadritoIcono(icono), titulo: titulo, subtitulo: linea);
 
+  /// La hoja del «+»: crear un san o unirme con un código.
+  void _hojaNuevo(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Grupo(
+          borde: true,
+          sangria: 72,
+          margen: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          hijos: <Widget>[
+            Fila(
+              inicio: const CuadritoIcono(IconoMiSan.ronda),
+              titulo: 'Crear un san',
+              flecha: true,
+              alTocar: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).pushNamed('/nuevo');
+              },
+            ),
+            Fila(
+              inicio: const CuadritoIcono(IconoMiSan.invitacion),
+              titulo: 'Unirme con un código',
+              flecha: true,
+              alTocar: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).pushNamed('/unirme');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _botonUnirme(BuildContext context) => OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+        icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
+        label: const Text('Unirme con un código'),
+      );
+
   Widget _acciones(BuildContext context) {
     final ColoresMiSan k = context.col;
     return Row(
@@ -177,7 +224,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         IconButton(
           icon: Icon(Icons.add_rounded, color: k.sobreBanda),
           tooltip: 'Nuevo san',
-          onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
+          onPressed: () => _hojaNuevo(context),
         ),
         Semantics(
           label: 'Avisos',
@@ -242,7 +289,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
                     _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
                         'Crea uno o entra con una invitación.'),
-                  ])
+                  ]),
+                if (_sanes.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _botonUnirme(context),
+                  )
                 else ...<Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -287,6 +339,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Nuevo san'),
                   ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: _botonUnirme(context),
                 ),
               ]),
         ),

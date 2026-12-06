@@ -164,7 +164,29 @@ Future<({String clave, int entraron, int fuera, RepeticionSorteo repeticion})> c
 /// La clave de un san como la guarda el servidor: «K7M2-QX9P» (el enlace la trae sin guion).
 String claveNormal(String texto) {
   final String l = texto.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-  return l.length == 8 ? '${l.substring(0, 4)}-${l.substring(4)}' : l;
+  if (l.length == 8) return '${l.substring(0, 4)}-${l.substring(4)}';
+  if (l.length == 12) return '${l.substring(0, 4)}-${l.substring(4, 8)}-${l.substring(8)}';
+  return l;
+}
+
+/// Lo que se pegó en «Unirme con un código» convertido en lo que va después de «/u/»: el código
+/// personal tal cual (distingue mayúsculas), o la clave del san sin guiones y en mayúsculas.
+/// Acepta el código solo, con o sin guiones, o un enlace completo (lo que sigue a «#/u/»).
+/// Nulo si no hay nada que buscar.
+String? codigoDeTexto(String texto) {
+  String t = texto.trim();
+  if (t.isEmpty) return null;
+  final int marca = t.contains('#/u/') ? t.indexOf('#/u/') + 4 : (t.contains('/u/') ? t.indexOf('/u/') + 3 : -1);
+  if (marca >= 0) {
+    t = t.substring(marca);
+    final int corte = t.indexOf(RegExp(r'[?#/\s]'));
+    if (corte >= 0) t = t.substring(0, corte);
+    t = t.trim();
+  }
+  if (t.isEmpty) return null;
+  if (esCodigoPersonal(t)) return t;
+  final String clave = claveNormal(t).replaceAll('-', '');
+  return clave.isEmpty ? null : clave;
 }
 
 /// El enlace de invitación de la versión conectada.
@@ -384,6 +406,19 @@ Future<String?> aceptarInvitacionReal(String codigo) async {
 
 Future<void> rechazarInvitacionReal(String codigo) async {
   await _llamarYLeer('rechazar_invitacion', <String, Object?>{'p_codigo': codigo.trim()});
+}
+
+/// Enciende o apaga que cualquiera con el código del san entre solo (`cambiar_entran_solos`).
+Future<void> cambiarEntranSolosReal(String sanId, bool si) async {
+  await vigilarSesion(
+      () => servidor.rpc('cambiar_entran_solos', <String, Object?>{'p_san': sanId, 'p_si': si}));
+}
+
+/// Si el san deja entrar con el código del san (`sanes.entran_solos`); falso si no se sabe.
+Future<bool> entranSolosDeReal(String sanId) async {
+  final List<Map<String, Object?>> filas = await vigilarSesion(
+      () => servidor.leer('sanes', columnas: 'entran_solos', iguales: <String, Object?>{'id': sanId}));
+  return filas.isNotEmpty && filas.first['entran_solos'] == true;
 }
 
 /// Los códigos personales de quienes no han respondido (`invitaciones_del_san`), por fila de miembro.

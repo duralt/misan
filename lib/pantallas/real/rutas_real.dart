@@ -12,6 +12,7 @@ import 'entrar_real.dart';
 import '../apariencia.dart';
 import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
+import 'unirme_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -51,6 +52,8 @@ import 'vigila_sesion.dart';
       );
     case '/invitacion':
       return (pantalla: con(const PantallaInvitacionesReal()), nombre: '/invitacion');
+    case '/unirme':
+      return (pantalla: con(const PantallaUnirmeReal()), nombre: '/unirme');
     case '/nuevo':
       return (pantalla: con(const PantallaNuevoSan()), nombre: '/nuevo');
     case '/armar':

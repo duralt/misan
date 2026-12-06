@@ -191,10 +191,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ]),
       if (_cerrado(inv))
         Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text(
-            'Este san es por invitación: pídele tu enlace a quien organiza.',
-            style: t.textTheme.bodyLarge,
+          padding: const EdgeInsets.only(top: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text('Este san es por invitación', style: t.textTheme.titleLarge),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Pídele a ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} tu enlace personal o que encienda la entrada con el código del san.',
+                style: t.textTheme.bodyLarge,
+              ),
+            ],
           ),
         ),
       if (inv.porNumeros && inv.libres > 0 && !inv.personal && !_cerrado(inv))

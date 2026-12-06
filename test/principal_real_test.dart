@@ -62,11 +62,15 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('«+» abre «Nuevo san» y la campana una hoja con «Entendido»', (WidgetTester tester) async {
+  testWidgets('«+» ofrece «Crear un san» y «Unirme con un código»; la campana, una hoja con «Entendido»',
+      (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
     await abrir(tester);
     await tester.tap(find.byTooltip('Nuevo san'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
+    await tester.tap(find.text('Crear un san'));
     await tester.pumpAndSettle();
     expect(find.byType(PantallaNuevoSan), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));
