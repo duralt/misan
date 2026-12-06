@@ -232,7 +232,8 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select results_eq($$ select para_nombre, monto, via from public.mis_pagos_de_fecha(current_setting('t.g2')::uuid) $$, $$ values ('Marisol Cruz', 1000, 'organizadora') $$,
   'Cuando cobra una persona sin la app, una sola fila a quien organiza');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select is((select count(*)::int from public.mis_pagos_de_fecha(current_setting('t.g2')::uuid)), 0, 'Y a quien organiza no le sale lo que sería para ella misma');
+select results_eq($$ select via, propio, monto from public.mis_pagos_de_fecha(current_setting('t.g2')::uuid) $$, $$ values ('organizadora'::text, true, 1000) $$,
+  'Y a quien organiza le sale su cuota para la persona que lleva, marcada como propio (DB18)');
 reset role;
 insert into public.cuentas_cobro (persona_id, banco, tipo, numero, titular, documento)
   values ('a0000000-0000-4000-8000-000000000006', 'Banco Prueba', 'ahorro', '123456789', 'Marisol Cruz', '00100000001');

@@ -740,7 +740,16 @@ def robot_abuso(A, B, C, D, E):
     if subida and subida < 300:
         st, r = pn.http("GET", "/storage/v1/object/authenticated/capturas/" + ruta, llave=pn.ANON, jwt=B.jwt)
         if st >= 300:
-            pn.salto("abuso. capturas", f"ni quien la subió puede leerla ({st} {pn.limpio(mj(r))}): prueba no concluyente, pendiente de revisar la ruta de storage")
+            sondeo = []
+            for etiqueta, mt, rt, cu, quien in (
+                    ("lista con servicio", "POST", "/storage/v1/object/list/capturas", {"prefix": str(B.id), "limit": 10}, None),
+                    ("sign B", "POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}, B.jwt),
+                    ("info B", "GET", "/storage/v1/object/info/authenticated/capturas/" + ruta, None, B.jwt),
+                    ("GET B sin /authenticated", "GET", "/storage/v1/object/capturas/" + ruta, None, B.jwt)):
+                st2, r2 = pn.http(mt, rt, cu, llave=pn.ANON if quien else pn.SERVICIO, jwt=quien)
+                sondeo.append(f"{etiqueta}: {st2} {pn.limpio(json.dumps(r2, ensure_ascii=False))[:90]}")
+            print("      (sondeo de storage) " + " | ".join(sondeo), flush=True)
+            pn.salto("abuso. capturas", f"ni quien la subió puede leerla ({st} {pn.limpio(mj(r))}): prueba no concluyente")
         else:
             casos = []
             rutas = (("GET", "/storage/v1/object/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
@@ -1119,10 +1128,52 @@ def ciclo_numeros(A, B):
     pn.chk("ciclo por números. B recibió «pago revisado»", b.get("pago_revisado", 0) >= 1, str(b))
 
 
+def ciclo_llevados(A):
+    """DB18: quien organiza lleva a las otras 4 personas (sin la app); su cuota en las fechas que ellas cobran es «propio»."""
+    primer = date.today() - timedelta(days=35)
+    san = crear(A, 5, "Ciclo llevados", primer=primer)
+    for i in range(4):
+        paso(A, "invitar", "invitar sin la app", p_san=san, p_nombre=f"Llevada {i + 1}", p_telefono=None, p_numeros=1, p_sin_app=True)
+    paso(A, "sortear_reparto", "sortear", p_san=san)
+    paso(A, "activar_san", "activar", p_san=san)
+    fe = L(sv(f"fechas?san_id=eq.{san}&select=id,n&order=n"))
+    mi = L(sv(f"miembros?san_id=eq.{san}&select=id,persona_id,sin_app"))
+    mA = next(m["id"] for m in mi if m["persona_id"] == A.id)
+    co = {c["fecha_id"]: c["miembro_id"] for c in L(sv("cobros?fecha_id=in.(" + ",".join(f["id"] for f in fe) + ")&select=fecha_id,miembro_id"))}
+    if len(fe) != 5 or len(mi) != 5 or len(co) != 5:
+        raise Prep(f"armado raro: {len(fe)} fechas, {len(mi)} miembros, {len(co)} cobros")
+    st, r = A.rpc("mis_pagos_de_fecha", p_fecha=next(f["id"] for f in fe if co[f["id"]] != mA))
+    if st < 300 and not L(r):
+        raise Prep("DB18 todavía no está en la base de producción (mis_pagos_de_fecha no trae la cuota propia)")
+    n_propios = 0
+    for f in fe:
+        fid, cm = f["id"], co[f["id"]]
+        for m in mi:
+            if m["sin_app"] and m["id"] != cm:
+                paso(A, "anotar_pago_por", "anotar", p_fecha=fid, p_miembro=m["id"])
+        if cm == mA:
+            continue
+        st, r = A.rpc("mis_pagos_de_fecha", p_fecha=fid)
+        filas = L(r)
+        if st >= 300 or len(filas) != 1 or filas[0].get("propio") is not True or filas[0]["para_miembro_id"] != cm or filas[0]["monto"] != 1000:
+            pn.fallo("ciclo llevados. en la fecha que cobra una persona que lleva A, mis_pagos_de_fecha trae su cuota como propio", f"{st} {pn.limpio(str(filas))}")
+            raise Prep("sin cuota propia")
+        pago = paso(A, "enviar_pago", "cuota propia", p_fecha=fid, p_para_miembro=cm, p_monto=1000)
+        g = L(sv(f"pagos?id=eq.{pago}&select=estado,revisado_por"))
+        pn.chk("ciclo llevados. la cuota propia queda confirmada de una vez", bool(g) and g[0]["estado"] == "confirmado" and g[0]["revisado_por"] == A.id, str(g))
+        tr = paso(A, "registrar_traspaso", "traspaso", p_fecha=fid, p_para_miembro=cm, p_monto=3000)
+        paso(A, "revisar_pago", "confirmar el traspaso", p_pago=tr, p_estado="confirmado")
+        n_propios += 1
+    pn.ok(f"ciclo llevados. las {n_propios} cuotas propias y los traspasos se registran")
+    cierre_ciclo("llevados", A, san, [f["id"] for f in fe], [m["id"] for m in mi], 1000, 5)
+    pen = L(sv(f"estado_cuotas?san_id=eq.{san}&miembro_id=eq.{mA}&select=debe,al_dia"))
+    pn.chk("ciclo llevados. ninguna cuota de A queda por pagar", bool(pen) and all(x["al_dia"] for x in pen if x["debe"] > 0), str(pen))
+
+
 def robot_ciclo(A, B, C):
     t0 = time.time()
     print("--- robot del ciclo completo", flush=True)
-    for nombre, f in (("igual", lambda: ciclo_igual(A, B, C)), ("por números", lambda: ciclo_numeros(A, B))):
+    for nombre, f in (("igual", lambda: ciclo_igual(A, B, C)), ("por números", lambda: ciclo_numeros(A, B)), ("llevados", lambda: ciclo_llevados(A))):
         try:
             f()
         except Prep as e:
