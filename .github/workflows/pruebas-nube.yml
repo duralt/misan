@@ -1,0 +1,53 @@
+# Pruebas de punta a punta contra el proyecto de Supabase, desde GitHub (no desde ninguna computadora).
+# Crea personas de prueba (correos @misan.test), hace el recorrido real por la API y las borra al final.
+# Mientras no haya gente real, este proyecto es el de pruebas. Cuando la haya, esto apuntará a un proyecto aparte.
+name: Pruebas en la nube
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/nube/**'
+      - '.github/workflows/pruebas-nube.yml'
+      - '.github/scripts/llaves_nube.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+
+jobs:
+  nube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Correr las pruebas
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+        run: |
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
+            echo "::error::NUBE: falta la llave de servicio (el token no la entrega). Hace falta el secreto SUPABASE_SERVICE_ROLE_KEY."
+            exit 1
+          fi
+          if [ ! -f supabase/nube/pruebas_nube.py ]; then
+            echo "::notice::NUBE: llaves listas; todavía no hay pruebas (supabase/nube/pruebas_nube.py)."
+            exit 0
+          fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          set -o pipefail
+          python3 supabase/nube/pruebas_nube.py 2>&1 | tee nube.log
+          echo "::notice::RESULTADO NUBE: $(grep -E '^RESULTADO' nube.log | tail -n 1)"
+      - name: Borrar las llaves
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/llaves"
