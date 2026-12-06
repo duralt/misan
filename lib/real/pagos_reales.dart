@@ -11,6 +11,8 @@ import 'sesion_real.dart';
 
 const String columnasCuotas = 'san_id,fecha_id,n,fecha,miembro_id,nombre,debe,enviado,confirmado,al_dia,'
     'bruto,cuota_propia,ganancia,neto,cubierto,debe_a_quien_cubrio';
+const String columnasCubiertas =
+    'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
 const String columnasPagos =
     'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id';
 
@@ -95,7 +97,7 @@ class PagoReal {
     required this.tipo,
     required this.monto,
     required this.estado,
-    this.captura,
+    this.comprobante,
     this.enviado,
     this.cubiertaId,
     this.salidaId,
@@ -109,7 +111,7 @@ class PagoReal {
         tipo: '${f['tipo'] ?? 'cuota'}',
         monto: _entero(f['monto']),
         estado: '${f['estado'] ?? ''}',
-        captura: f['captura_path'] as String?,
+        comprobante: f['captura_path'] as String?,
         enviado: DateTime.tryParse('${f['enviado']}'),
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,
@@ -126,10 +128,43 @@ class PagoReal {
 
   /// enviado, confirmado, no_llego, rechazado, pendiente.
   final String estado;
-  final String? captura;
+  final String? comprobante;
   final DateTime? enviado;
   final String? cubiertaId;
   final String? salidaId;
+}
+
+/// Una cuota que cubrió quien organiza («La cubro yo»): quien debía le paga a quien cubrió.
+class CubiertaReal {
+  const CubiertaReal({
+    required this.id,
+    required this.sanId,
+    required this.fechaId,
+    required this.deudor,
+    required this.cubre,
+    required this.monto,
+    required this.estado,
+  });
+
+  factory CubiertaReal.deFila(Map<String, Object?> f) => CubiertaReal(
+        id: '${f['id']}',
+        sanId: '${f['san_id']}',
+        fechaId: '${f['fecha_id']}',
+        deudor: '${f['deudor_miembro_id']}',
+        cubre: '${f['cubre_miembro_id']}',
+        monto: _entero(f['monto']),
+        estado: '${f['estado'] ?? 'abierta'}',
+      );
+
+  final String id;
+  final String sanId;
+  final String fechaId;
+  final String deudor;
+  final String cubre;
+  final int monto;
+
+  /// abierta o saldada.
+  final String estado;
 }
 
 /// «Enviado, falta que confirme», «Confirmado», «No llegó»…
@@ -156,6 +191,7 @@ class LibroReal {
     required this.miembros,
     required this.cobros,
     required this.fechas,
+    this.cubiertas = const <CubiertaReal>[],
   });
 
   static final LibroReal vacio = LibroReal(
@@ -171,6 +207,24 @@ class LibroReal {
   final List<Map<String, Object?>> miembros;
   final List<Map<String, Object?>> cobros;
   final List<Map<String, Object?>> fechas;
+  final List<CubiertaReal> cubiertas;
+
+  /// Las cuotas mías que cubrió quien organiza y todavía no le devuelvo.
+  List<CubiertaReal> misCubiertasAbiertas() {
+    final Set<String> mias = misFilas;
+    return <CubiertaReal>[
+      for (final CubiertaReal c in cubiertas)
+        if (mias.contains(c.deudor) && c.estado == 'abierta') c,
+    ];
+  }
+
+  /// La devolución que ya mandé de [c] (pago de mí a quien cubrió, enviado o confirmado), o nula.
+  PagoReal? devolucionDe(CubiertaReal c) {
+    for (final PagoReal p in pagos) {
+      if (p.cubiertaId == c.id && p.de == c.deudor && p.para == c.cubre) return p;
+    }
+    return null;
+  }
 
   /// Mi fila de miembro en [sanId] (la de la persona de la sesión), o nula.
   String? miFila(String sanId) {
@@ -269,13 +323,16 @@ class LibroReal {
 }
 
 /// Lee cuotas y pagos (se llama dentro de la carga de los sanes).
-Future<({List<CuotaReal> cuotas, List<PagoReal> pagos})> leerLibroReal() async {
+Future<({List<CuotaReal> cuotas, List<PagoReal> pagos, List<CubiertaReal> cubiertas})> leerLibroReal() async {
   final List<Map<String, Object?>> c =
       await vigilarSesion(() => servidor.leer('estado_cuotas', columnas: columnasCuotas));
   final List<Map<String, Object?>> p = await vigilarSesion(() => servidor.leer('pagos', columnas: columnasPagos));
+  final List<Map<String, Object?>> u =
+      await vigilarSesion(() => servidor.leer('cubiertas', columnas: columnasCubiertas));
   return (
     cuotas: <CuotaReal>[for (final Map<String, Object?> f in c) CuotaReal.deFila(f)],
     pagos: <PagoReal>[for (final Map<String, Object?> f in p) PagoReal.deFila(f)],
+    cubiertas: <CubiertaReal>[for (final Map<String, Object?> f in u) CubiertaReal.deFila(f)],
   );
 }
 
@@ -340,3 +397,60 @@ Future<void> guardarMiCuentaReal(Map<String, Object?> fila) async {
 }
 
 Future<String> enlaceDeComprobante(String ruta) => vigilarSesion(() => servidor.enlaceCaptura(ruta));
+
+// ---------- «La cubro yo» y cuadre ----------
+
+/// Quien organiza cubre la cuota de [miembro] en [fechaId] (`cubrir_cuota`).
+Future<void> cubrirCuotaReal(String fechaId, String miembro) async {
+  await _llamar('cubrir_cuota', <String, Object?>{'p_fecha': fechaId, 'p_miembro': miembro});
+}
+
+/// Quien debía le devuelve a quien cubrió (`devolver_cubierta`).
+Future<void> devolverCubiertaReal(String cubiertaId, Uint8List? comprobante) async {
+  final String? ruta = await subirComprobante(comprobante);
+  await _llamar('devolver_cubierta', <String, Object?>{'p_cubierta': cubiertaId, 'p_captura_path': ruta});
+}
+
+/// Una fila del cuadre tal como la da el servidor.
+class FilaCuadreReal {
+  const FilaCuadreReal({
+    required this.miembro,
+    required this.nombre,
+    required this.pagado,
+    required this.cobrado,
+    required this.debiaPagar,
+    required this.debiaCobrar,
+    required this.saldo,
+  });
+
+  factory FilaCuadreReal.deFila(Map<String, Object?> f) => FilaCuadreReal(
+        miembro: '${f['miembro_id']}',
+        nombre: '${f['nombre'] ?? ''}',
+        pagado: _entero(f['pagado']),
+        cobrado: _entero(f['cobrado']),
+        debiaPagar: _entero(f['debia_pagar']),
+        debiaCobrar: _entero(f['debia_cobrar']),
+        saldo: _entero(f['saldo']),
+      );
+
+  final String miembro;
+  final String nombre;
+  final int pagado;
+  final int cobrado;
+  final int debiaPagar;
+  final int debiaCobrar;
+
+  /// Positivo: debe; negativo: le deben; cero: al día.
+  final int saldo;
+}
+
+/// El cuadre del san: entero (`cuadre_san`, quien organiza) o el mío (`mi_cuadre`).
+Future<List<FilaCuadreReal>> cuadreReal(String sanId, {required bool completo}) async {
+  final Object? r = await vigilarSesion(
+      () => servidor.rpc(completo ? 'cuadre_san' : 'mi_cuadre', <String, Object?>{'p_san': sanId}));
+  return <FilaCuadreReal>[
+    if (r is List)
+      for (final Object? x in r)
+        if (x is Map) FilaCuadreReal.deFila(Map<String, Object?>.from(x)),
+  ];
+}

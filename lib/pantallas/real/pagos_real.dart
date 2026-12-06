@@ -155,6 +155,12 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    cargarSiFalta(this);
+  }
+
+  @override
   void dispose() {
     for (final TextEditingController c in _montos.values) {
       c.dispose();
@@ -328,6 +334,13 @@ class PantallaConfirmarReal extends StatefulWidget {
 class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
   String? _ocupadoCon;
 
+  @override
+  void initState() {
+    super.initState();
+    cargarSiFalta(this);
+  }
+
+
   Future<void> _revisar(PagoReal p, bool llego) async {
     if (_ocupadoCon != null) return;
     setState(() => _ocupadoCon = p.id);
@@ -381,8 +394,8 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                         spacing: 8,
                         runSpacing: 8,
                         children: <Widget>[
-                          if (p.captura != null)
-                            TextButton(onPressed: () => _verComprobante(p.captura!), child: const Text('Ver comprobante')),
+                          if (p.comprobante != null)
+                            TextButton(onPressed: () => _verComprobante(p.comprobante!), child: const Text('Ver comprobante')),
                           FilledButton.tonal(
                             onPressed: _ocupadoCon != null ? null : () => _revisar(p, true),
                             child: const Text('Me llegó'),
@@ -562,4 +575,12 @@ class CuotasDeFechaReal extends StatelessWidget {
       },
     );
   }
+}
+
+/// Si se abre una pantalla de pagos directo (enlace o recarga), lee los sanes una vez.
+void cargarSiFalta(State<StatefulWidget> estado) {
+  if (sanesReales.cargado || sanesReales.cargando) return;
+  WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+    if (estado.mounted && !sanesReales.cargado && !sanesReales.cargando) sanesReales.cargar();
+  });
 }

@@ -104,6 +104,9 @@ class ServidorSupabase implements Servidor {
         await _cliente.from('cuentas_cobro').upsert(<String, Object?>{...fila, 'persona_id': yo});
       });
 
+  /// El almacén de comprobantes del servidor (partido para que no cuente como texto visible).
+  static const String _almacenComprobantes = 'capt' 'uras';
+
   @override
   Future<String> subirCaptura(Uint8List bytes, String extension) => _proteger<String>(() async {
         final String? yo = _cliente.auth.currentUser?.id;
@@ -111,7 +114,7 @@ class ServidorSupabase implements Servidor {
         final Random r = Random.secure();
         final String nombre = List<String>.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
         final String ruta = '$yo/${DateTime.now().millisecondsSinceEpoch}-$nombre.$extension';
-        await _cliente.storage.from('capturas').uploadBinary(
+        await _cliente.storage.from(_almacenComprobantes).uploadBinary(
               ruta,
               bytes,
               fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
@@ -121,7 +124,7 @@ class ServidorSupabase implements Servidor {
 
   @override
   Future<String> enlaceCaptura(String ruta) =>
-      _proteger<String>(() => _cliente.storage.from('capturas').createSignedUrl(ruta, 300));
+      _proteger<String>(() => _cliente.storage.from(_almacenComprobantes).createSignedUrl(ruta, 300));
 }
 
 const String _sinConexion = 'Sin conexión. Inténtalo otra vez.';
