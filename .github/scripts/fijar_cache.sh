@@ -40,4 +40,10 @@ grep -q "main.$sha.dart.js" flutter_bootstrap.js
 grep -q "flutter_bootstrap.js?v=$sha" index.html
 sed -i "s/__SHA__/$sha/" index.html
 ! grep -q "__SHA__" index.html
-echo "::notice::caché fijada con $sha ($dir)"
+# ahora.json: la versión publicada, para que la app abierta sepa cuándo hay una más nueva y ofrezca actualizar.
+# Se lee siempre fresca (la app le añade ?t=…), por eso no lleva sha en el nombre.
+raiz="$(git rev-parse --show-toplevel)"
+ver=$(grep -m1 '^version:' "$raiz/pubspec.yaml" | sed 's/^version:[[:space:]]*//')
+printf '{"version":"%s","sha":"%s"}\n' "$ver" "$sha" > ahora.json
+grep -q "\"version\":\"$ver\"" ahora.json
+echo "::notice::caché fijada con $sha ($dir) · ahora.json $ver"
