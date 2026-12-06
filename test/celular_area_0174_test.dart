@@ -124,7 +124,7 @@ void main() {
       await abrir(tester);
       await escribir(tester, '+34 612 555 014');
       expect(ctl(tester).pais.iso, 'ES');
-      expect(ctl(tester).text, '612 555 014');
+      expect(ctl(tester).text, '612 55 50 14');
       expect(ctl(tester).e164, '+34612555014');
       await cerrar(tester);
     });

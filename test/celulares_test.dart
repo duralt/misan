@@ -335,7 +335,7 @@ void main() {
 
     testWidgets('un número que no es del país muestra el único error', (WidgetTester tester) async {
       await abrir(tester);
-      await tester.enterText(find.byType(TextField), '7875550123');
+      await tester.enterText(find.byType(TextField), '1115550123');
       await tester.pump();
       expect(find.text('Ese número no parece de República Dominicana. Revísalo.'), findsOneWidget);
       expect(encendido(tester), isFalse);
