@@ -49,14 +49,14 @@ def e1(nav, ana, beto, caro):
               const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
               const t = await (await fetch(n)).text();
               const sal = [];
-              const i0 = t.indexOf('$.aiX().getItem(p.b)!=null');
-              for (let o = -900; o < 1500; o += 300) sal.push('IK+' + o + ': ' + t.slice(i0 + o, i0 + o + 300).replace(/\\s+/g, ' '));
-              let j = -1, k = 0;
-              while ((j = t.indexOf('recoverSession', j + 1)) >= 0 && k < 4) { sal.push('rec @' + j + ': ' + t.slice(Math.max(0, j - 200), j + 300).replace(/\\s+/g, ' ')); k++; }
+              for (const clave of ['.GP()', '"expires_at"']) {
+                let j = -1, k = 0;
+                while ((j = t.indexOf(clave, j + 1)) >= 0 && k < 3) { sal.push(clave + ' @' + j + ': ' + t.slice(Math.max(0, j - 250), j + 450).replace(/\\s+/g, ' ')); k++; }
+              }
               return sal;
             }""")
             for tr in trozos:
-                print("      js: " + tr[:420], flush=True)
+                print("      js: " + tr[:720], flush=True)
         except Exception as e:
             print("      js: no se pudo leer " + u.limpio(e), flush=True)
         print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
