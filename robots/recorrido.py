@@ -32,7 +32,7 @@ def e1(nav, ana, beto, caro):
 
     def p1():
         nonlocal pa
-        for v in range(len(u.VARIANTES)):
+        for v in (4, 1):
             pa = u.abrir_contexto(nav, ana, variante=v)
             abrir_app(ana)
             try:
@@ -42,21 +42,9 @@ def e1(nav, ana, beto, caro):
                 return
             except AssertionError:
                 print(f"      forma {v}: no entró. localStorage: " + u.claves_guardadas(pa), flush=True)
-        for linea in ana.red[-30:]:
+        print("      " + u.claves_guardadas(pa), flush=True)
+        for linea in ana.red[14:40]:
             print("      red: " + u.limpio(linea).replace("[número]", "#"), flush=True)
-        try:
-            trozos = pa.evaluate("""async () => {
-              const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
-              const t = await (await fetch(n)).text();
-              const sal = [];
-              let j = -1, k = 0;
-              while ((j = t.indexOf('Dl(a){', j + 1)) >= 0 && k < 2) { for (let o = 0; o < 2400; o += 600) sal.push('Dl@' + j + '+' + o + ': ' + t.slice(j + o, j + o + 600)); k++; }
-              return sal;
-            }""")
-            for tr in trozos:
-                print("      js: " + tr[:620], flush=True)
-        except Exception as e:
-            print("      js: no se pudo leer " + u.limpio(e), flush=True)
         print("      consola: " + u.limpio(" ; ".join(ana.consola[-12:])), flush=True)
         print("      pantalla: " + u.volcado(pa, 500), flush=True)
         raise AssertionError("ninguna forma de guardar la sesión sirvió")

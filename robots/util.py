@@ -95,13 +95,16 @@ VARIANTES = (
     ("", False),          # SharedPreferencesAsync: sin prefijo, JSON de la sesión
     ("", True),
     ("flutter.", False),
+    ("", False, "caducada"),
 )
 VARIANTE_OK = [0]
 
 
 def script_sesion(sesion, variante=None):
     """Inyecta la sesión antes de que arranque la app (solo si no hay ya una: una recarga no pisa la renovada)."""
-    prefijo, doble = VARIANTES[VARIANTE_OK[0] if variante is None else variante]
+    prefijo, doble = VARIANTES[VARIANTE_OK[0] if variante is None else variante][:2]
+    if len(VARIANTES[VARIANTE_OK[0] if variante is None else variante]) > 2:
+        sesion = dict(sesion, expires_at=int(time.time()) - 100)   # caducada: la app tiene que renovarla sola
     clave = f"{prefijo}sb-{REF}-auth-token"
     valor = json.dumps(sesion)
     if doble:
