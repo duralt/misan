@@ -464,9 +464,9 @@ def r_tomar_doble(A):
         CTX["salidas"].append(sal)
         tel = tel_azar()
         res = carrera(lambda: A.rpc("tomar_numero", p_salida=sal),
-                      lambda: A.rpc("tomar_numero", p_salida=sal, p_nombre="Relevo Robot", p_telefono=tel))
+                      lambda: A.rpc("tomar_numero", p_salida=sal, p_nombre=f"Relevo {i}", p_telefono=tel))
         fila = L(sv(f"salidas?id=eq.{sal}&select=estado,toma_miembro_id"))
-        nuevos = L(sv(f"miembros?san_id=eq.{s['san']}&nombre=eq.Relevo%20Robot&select=id"))
+        nuevos = L(sv(f"miembros?san_id=eq.{s['san']}&nombre=eq.Relevo%20{i}&select=id"))
         c.anotar(sum(exito(x) for x in res) == 1 and fila and fila[0]["toma_miembro_id"] and fila[0]["estado"] != "buscando"
                  and len(nuevos) <= 1 and sin_5xx(res),
                  f"rep {i}: estados {[x[0] for x in res]}, salida {fila}, relevos {len(nuevos)}")
@@ -555,6 +555,7 @@ def robot_abuso(A, B, C, D, E):
             subida = r.status
     except urllib.error.HTTPError as e:
         subida = e.code
+        CTX["subida_error"] = pn.limpio(e.read().decode(errors="replace"))[:120]
     except Exception:  # noqa: BLE001
         subida = 0
     global llamadas
@@ -737,7 +738,7 @@ def robot_abuso(A, B, C, D, E):
         st, r = E.rpc("enviar_pago", p_fecha=fecha_p, p_para_miembro=cm_p, p_monto=1000, p_captura_path=ruta)
         pn.chk("abuso. E no usa la captura de B en un pago", 400 <= st < 500, f"{st} {pn.limpio(mj(r))}")
     else:
-        pn.salto("abuso. capturas", f"no se pudo subir la captura de prueba (estado {subida})")
+        pn.salto("abuso. capturas", f"no se pudo subir la captura de prueba (estado {subida}: {CTX.get('subida_error', '')})")
 
     # --- valores raros en los parámetros
     valores_raros(A, B, E, X, S, pago)
