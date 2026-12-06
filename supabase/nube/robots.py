@@ -769,7 +769,15 @@ def relevo_ajeno(A, B, E, S):
         pn.salto("abuso. responder_salida de un relevo ajeno", str(e))
         return
     est = (L(sv(f"salidas?id=eq.{sal}&select=estado")) or [{}])[0].get("estado")
-    casos = [(P.letra, debe_fallar("responder_salida", P, "responder_salida", p_salida=sal, p_acepta=True)) for P in (E, B)]
+    try:
+        toma = L(sv(f"salidas?id=eq.{sal}&select=toma_miembro_id"))[0]["toma_miembro_id"]
+        ct = L(sv(f"miembros_contacto?miembro_id=eq.{toma}&select=telefono"))
+        st_, mt = E.rpc("mi_telefono")
+        print(f"      (diagnóstico del relevo: contacto {len(ct)} fila(s), teléfono nulo {bool(ct) and ct[0]['telefono'] is None}, "
+              f"mi_telefono de E {st_} nulo {mt is None}, iguales {bool(ct) and ct[0]['telefono'] == mt}, largo {len(ct[0]['telefono']) if ct and ct[0]['telefono'] else 0})", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"      (sin diagnóstico del relevo: {type(e).__name__})", flush=True)
+    casos = [(P.letra, debe_fallar("responder_salida", P, "responder_salida", p_salida=sal, p_acepta=True)) for P in (B, E)]
     casos.append(("E rechaza", debe_fallar("responder_salida", E, "responder_salida", p_salida=sal, p_acepta=False)))
     lote(f"nadie más responde por un relevo que espera su respuesta (salida «{est}»)", casos)
     tm = L(sv(f"miembros?san_id=eq.{S['san']}&nombre=eq.Relevo%20ajeno&select=persona_id,estado"))
