@@ -381,7 +381,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/san/${s.id}'),
           ),
+      // Un borrador de un san que ya está en la lista no sale aparte (ya sale arriba).
       for (final BorradorReal b in sanesReales.borradores)
+        if (b.sanId == null || !_sanes.any((San s) => s.id == b.sanId))
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.libreta),
           titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,

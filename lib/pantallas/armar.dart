@@ -3,7 +3,7 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, LengthLimitingTextInputFormatter, TextInputFormatter;
 
 import '../ayudas.dart';
 import '../datos.dart';
@@ -1866,6 +1866,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               decoration: campo('Nombre'),
+              inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
               onChanged: (String _) => setState(() {}),
             ),
             const SizedBox(height: 12),
@@ -1897,6 +1898,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 controller: _nombre2,
                 textCapitalization: TextCapitalization.words,
                 decoration: campo('Nombre de la otra persona'),
+                inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)],
                 onChanged: (String _) => setState(() => _errorMedias = null),
               ),
               const SizedBox(height: 12),

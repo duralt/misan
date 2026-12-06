@@ -216,7 +216,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Buscar invitación'));
     await tester.pumpAndSettle();
-    expect(find.text('Esta invitación ya no está abierta.'), findsOneWidget);
+    expect(find.text('Ese enlace o código no existe. Revisa que esté completo.'), findsOneWidget);
     await cerrar(tester);
   });
 

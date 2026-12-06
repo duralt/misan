@@ -162,6 +162,7 @@ void main() {
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
     f.demora = const Duration(milliseconds: 30);
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pump();
     await tester.tap(find.text('Sí, entrar'), warnIfMissed: false);

@@ -122,6 +122,7 @@ void main() {
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
     expect(find.text('Berta L. te invitó al san San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(veces(f, 'unirse_con_clave'), 1);
@@ -149,6 +150,7 @@ void main() {
     }
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_rounded)).onPressed, isNull);
     expect(find.textContaining('2 números · Pagas RD\$2,000 cada quincena'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(datosDe(f, 'unirse_con_clave'), <String, Object?>{'p_clave': 'ABCD-EFGH', 'p_numeros': 2});

@@ -95,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Berta Luna te invitó al san San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
     expect(find.text('Llevas 1 número: RD\$1,000 cada quincena.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(veces(f, 'unirse_con_clave'), 1);
@@ -121,10 +122,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Pagas RD\$500 cada quincena'), findsOneWidget);
     f.fallarCon(ErrorDeServidor('Solo quedan 2 números'));
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(find.text('Solo quedan 2 números'), findsOneWidget);
     expect(datosDe(f, 'unirse_con_clave'), <String, Object?>{'p_clave': 'ABCD-EFGH', 'p_numeros': 0.5});
+    await cerrar(tester);
+  });
+
+  testWidgets('«Sí, entrar» no entra con un segundo toque rápido; tras esperar, entra una sola vez',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[filaInvitacion()];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/ABCDEFGH');
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pump();
+    await tester.tap(find.text('Sí, entrar'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Sí, entrar'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(veces(f, 'unirse_con_clave'), 0);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.text('Sí, entrar'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'unirse_con_clave'), 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('un san que ya empezó lo dice distinto a un código que no existe', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[<String, Object?>{...filaInvitacion(), 'estado': 'activo'}];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/ABCDEFGH');
+    expect(find.text('Este san ya empezó: ya no se puede entrar con el enlace.'), findsOneWidget);
+    expect(find.text('Aceptar invitación'), findsNothing);
     await cerrar(tester);
   });
 
@@ -134,7 +168,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ZZZZ9999');
-    expect(find.text('Esta invitación ya no está abierta.'), findsOneWidget);
+    expect(find.text('Ese enlace o código no existe. Revisa que esté completo.'), findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
     await cerrar(tester);
   });

@@ -33,7 +33,9 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   final LibroReal l = sanesReales.libro;
   final DateTime h = hoy;
   // Solo lo «para ahora» cuenta como por pagar; lo demás sale en «Más adelante» (en Pagos).
-  final List<CuotaReal> pagar = l.misCuotasParaAhora(_anda, h).ahora;
+  final List<CuotaReal> paraAhora = l.misCuotasParaAhora(_anda, h).ahora;
+  // Lo ya enviado (esperando confirmación) sigue en Pagos, pero no cuenta como «por pagar».
+  final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in paraAhora) if (c.porMandar > 0) c];
   final List<PagoReal> confirmar = l.porConfirmar();
   final List<Widget> filas = <Widget>[...filasDeSalidasReal(context)];
   // «La cubro yo»: quien organiza cubrió mi cuota; ahora le pago a esa persona.
@@ -71,7 +73,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     }
     return filas;
   }
-  for (final CuotaReal c in pagar) {
+  for (final CuotaReal c in paraAhora) {
     filas.add(_filaCuota(context, c, h));
   }
   if (confirmar.isNotEmpty) {
@@ -103,15 +105,33 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   return filas;
 }
 
+/// «falta que confirme Berta» (o «falta que confirmen» si no se sabe quién cobra).
+String _faltaQueConfirme(CuotaReal c) {
+  final LibroReal l = sanesReales.libro;
+  for (final PagoReal p in l.pagos) {
+    if (p.fechaId == c.fechaId && p.de == c.miembroId && p.tipo == 'cuota' && p.estado == 'enviado') {
+      final String n = l.nombreDe(p.para);
+      if (n.isNotEmpty) return 'falta que confirme $n';
+    }
+  }
+  return 'falta que confirmen';
+}
+
 /// Una cuota por pagar: el san, su fecha y lo que debo («Atrasada» si ya pasó la fecha).
 Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   final San? s = sanPorId(c.sanId);
-  final List<String> linea = <String>[
-    if (c.fecha.isBefore(h)) 'Atrasada',
-    'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
-    if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
-    if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
-  ];
+  final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
+  final List<String> linea = soloFaltaConfirmar
+      ? <String>[
+          'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
+          'Enviado · ${_faltaQueConfirme(c)}',
+        ]
+      : <String>[
+          if (c.fecha.isBefore(h)) 'Atrasada',
+          'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
+          if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
+          if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
+        ];
   return Fila(
     inicio: const CuadritoIcono(IconoMiSan.cuota),
     titulo: s?.nombre ?? '',
@@ -337,8 +357,16 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             Text('${san.nombre} · ${_fecha(c.fecha)}',
                 style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 4),
-            Text('Te toca pagar ${rd(c.debe)}', style: t.textTheme.headlineSmall),
-            if (c.enviado > 0 || c.confirmado > 0)
+            Text(
+              // Ya confirmada: no «te toca»; solo enviada: falta que confirmen.
+              c.alDia
+                  ? 'Cuota pagada · ${rd(c.debe)}'
+                  : (c.porMandar == 0 && c.enviado > 0
+                      ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
+                      : 'Te toca pagar ${rd(c.debe)}'),
+              style: t.textTheme.headlineSmall,
+            ),
+            if ((c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0))
               Text(
                 <String>[
                   if (c.confirmado > 0) 'Confirmado ${rd(c.confirmado)}',
@@ -379,6 +407,16 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     );
   }
 
+  /// La captura guardada del pago que ya envié a [para] en esta fecha (o null si no la tiene).
+  String? _rutaDelEnviado(String para) {
+    final LibroReal l = sanesReales.libro;
+    final String? yo = l.miFila(widget.args.sanId);
+    if (yo == null) return null;
+    final PagoReal? p = l.miPago(widget.args.fechaId, yo, para);
+    final String? r = p?.comprobante;
+    return r == null || r.isEmpty ? null : r;
+  }
+
   /// Una tarjeta por cada pago que da el servidor, con SU monto (no se edita) y su estado.
   Widget _bloqueDelServidor(ThemeData t, MiPagoDeFecha x) {
     final String? cubre = x.cubiertaPor;
@@ -416,11 +454,15 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     ),
                   )
             : esperando
-                ? (_enviados.containsKey(x.para)
+                ? (_enviados.containsKey(x.para) || _rutaDelEnviado(x.para) != null
                     ? Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton(
-                          onPressed: () => verComprobanteReal(context, nombre: 'a ${x.nombre}', bytes: _enviados[x.para]),
+                          // Los bytes si se acaba de mandar; si se volvió a entrar, la captura guardada.
+                          onPressed: () => verComprobanteReal(context,
+                              nombre: 'a ${x.nombre}',
+                              bytes: _enviados[x.para],
+                              ruta: _enviados.containsKey(x.para) ? null : _rutaDelEnviado(x.para)),
                           child: const Text('Ver comprobante'),
                         ),
                       )

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
@@ -46,6 +48,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   /// Con sesión, después de «Aceptar invitación»: «¿Estás de acuerdo?» (y cuántos números).
   bool _confirmando = false;
 
+  /// «Sí, entrar» queda apagado ~600 ms: un segundo toque rápido no entra sin leer.
+  bool _sePuedeEntrar = false;
+  Timer? _espera;
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,9 +101,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       return;
     }
     if (!_confirmando) {
-      setState(() => _confirmando = true);
+      setState(() {
+        _confirmando = true;
+        _sePuedeEntrar = false;
+      });
+      _espera?.cancel();
+      _espera = Timer(const Duration(milliseconds: 600), () {
+        if (mounted) setState(() => _sePuedeEntrar = true);
+      });
       return;
     }
+    if (!_sePuedeEntrar) return;
     setState(() {
       _uniendo = true;
       _error = null;
@@ -306,7 +326,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         ),
       ]);
     } else if (inv == null) {
-      hijos.add(Text('Esta invitación ya no está abierta.', style: Theme.of(context).textTheme.bodyLarge));
+      hijos.add(Text('Ese enlace o código no existe. Revisa que esté completo.', style: Theme.of(context).textTheme.bodyLarge));
+    } else if (inv.yaEmpezo) {
+      hijos.add(Text('Este san ya empezó: ya no se puede entrar con el enlace.', style: Theme.of(context).textTheme.bodyLarge));
     } else {
       hijos.addAll(_detalle(context, inv));
       if (_error != null) hijos.add(ErrorConIcono(_error!));
@@ -353,7 +375,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                             children: <Widget>[
                               Expanded(
                                 child: FilledButton(
-                                  onPressed: puede ? _unirme : null,
+                                  onPressed: puede && (!_confirmando || _sePuedeEntrar) ? _unirme : null,
                                   child: Text(_confirmando ? 'Sí, entrar' : 'Aceptar invitación'),
                                 ),
                               ),

@@ -682,6 +682,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         controller: _nombre,
         textCapitalization: TextCapitalization.sentences,
         decoration: campo('Nombre del san'),
+        inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
         textInputAction: TextInputAction.done,
         // Enter hace lo mismo que el botón de seguir.
         onSubmitted: (String _) {

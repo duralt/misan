@@ -258,6 +258,7 @@ class InvitacionReal {
     this.numeros,
     this.porSalida = false,
     this.saleNombre,
+    this.estado,
   });
 
   final String clave;
@@ -283,6 +284,10 @@ class InvitacionReal {
   /// equivale a responder la salida.
   final bool porSalida;
   final String? saleNombre;
+
+  /// Estado del san si el servidor lo manda; null o «formando» = todavía se puede entrar.
+  final String? estado;
+  bool get yaEmpezo => estado != null && estado != 'formando';
   final String nombre;
   final bool porNumeros;
   final String frecuencia;
@@ -326,6 +331,7 @@ class InvitacionReal {
       numeros: f['numeros'] == null ? null : unidadesDe(f['numeros'], escala),
       porSalida: f['por_salida'] == true,
       saleNombre: f['sale_nombre'] as String?,
+      estado: f['estado'] as String?,
     );
   }
 }
