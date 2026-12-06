@@ -132,6 +132,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     setState(() => _ocupado = true);
     try {
       if (_sucio || !_guardado) {
+        await _cambiarCupoSiHaceFalta();
         await armarSanReal(widget.san.id, _a, soloPedidos: true);
         await _borrarBorrador();
       }
@@ -146,13 +147,22 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     }
   }
 
+  /// Si se agregaron lugares, primero `cambiar_cupo` (si el servidor se niega, su mensaje y no se arma).
+  Future<void> _cambiarCupoSiHaceFalta() async {
+    final int enElServidor = sanPorId(widget.san.id)?.numeros ?? widget.san.numeros;
+    if (_a.cupo != enElServidor) await cambiarCupoReal(widget.san.id, _a.cupo, _a.escala);
+  }
+
   /// «Listo» en el modo real: guarda con `armar_san` (si hay algo que guardar) y abre el san.
   Future<void> _guardarReal() async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     final NavigatorState nav = Navigator.of(context);
     try {
-      if (_sucio || !_guardado) await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea);
+      if (_sucio || !_guardado) {
+        await _cambiarCupoSiHaceFalta();
+        await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea);
+      }
       await _borrarBorrador();
       _terminado = true;
       if (!mounted) return;
@@ -619,6 +629,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   void _abrirAgregar({int? fecha}) {
+    // Conectado: si ya no queda lugar, se agrega una fecha (y sus lugares) para que quepa alguien más;
+    // al guardar, el servidor cambia el cupo (`cambiar_cupo`) antes de `armar_san`.
+    if (modoReal && _a.sinDueno <= 0 && widget.san.calendario != null && _a.fechas.isNotEmpty) {
+      final DateTime siguiente =
+          fechasDePago(widget.san.calendario!, _a.fechas.last.add(const Duration(days: 1)), 1).first;
+      _poner(_a.conOtraFecha(siguiente));
+    }
     if (_a.sinDueno <= 0) {
       avisar(context, 'Ya están los ${cantidadSola(_a.cupo, _a.escala)} números repartidos.');
       return;
@@ -684,7 +701,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     );
     avisar(
       context,
-      'Listo: armaste las ${_a.fechas.length} fechas.',
+      _a.fechas.length == 1 ? 'Listo: armaste la fecha.' : 'Listo: armaste las ${_a.fechas.length} fechas.',
       accion: 'Invitar',
       alTocar: () => nav.pushNamed(
         '/invitar',
@@ -703,8 +720,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final int sin = a.personasSinFecha;
     final int tel = a.sinTelefono;
     final String segunda = (cuadra
-            ? 'Las ${a.fechas.length} fechas reparten ${rd(a.repartePorFecha)} cada una'
-            : '${a.fechasCompletas} de ${a.fechas.length} fechas completas'
+            ? (a.fechas.length == 1
+                ? 'La fecha reparte ${rd(a.repartePorFecha)}'
+                : 'Las ${a.fechas.length} fechas reparten ${rd(a.repartePorFecha)} cada una')
+            : '${a.fechasCompletas} de ${contar(a.fechas.length, 'fecha completa', 'fechas completas')}'
                 '${sin > 0 ? ' · $sin ${sin == 1 ? 'persona sin fecha' : 'personas sin fecha'}' : ''}') +
         (tel > 0 ? ' · ${tel == 1 ? 'falta 1 teléfono' : 'faltan $tel teléfonos'}' : '');
     return Padding(
@@ -1236,7 +1255,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${s.nombre} · ${rd(_a.cuota)} por número · ${_a.fechas.length} fechas de ${rd(_a.repartePorFecha)}',
+              '${s.nombre} · ${rd(_a.cuota)} por número · ${contar(_a.fechas.length, 'fecha', 'fechas')} de ${rd(_a.repartePorFecha)}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),

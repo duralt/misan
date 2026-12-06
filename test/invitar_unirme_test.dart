@@ -89,7 +89,7 @@ void main() {
     telefonoReal(tester);
     final List<String> copiado = portapapeles(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Invitar con el enlace'));
+    await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     // Apagado: ni código ni enlace general.
     expect(find.text('Enlace de cada persona'), findsOneWidget);
@@ -122,7 +122,7 @@ void main() {
     telefonoReal(tester);
     final List<String> copiado = portapapeles(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Invitar con el enlace'));
+    await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copiar su código'));
     await tester.pumpAndSettle();
@@ -137,7 +137,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Invitar con el enlace'));
+    await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     f.fallarCon(ErrorDeServidor('No se pudo cambiar la entrada del san.'));
     await tester.tap(find.byType(Switch));

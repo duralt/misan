@@ -179,7 +179,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           ),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.gente),
-          titulo: inv.porNumeros ? '${inv.cupo} números' : '${inv.cupo} personas',
+          titulo: inv.porNumeros ? contar(inv.cupo, 'número', 'números') : contar(inv.cupo, 'persona', 'personas'),
           subtitulo: inv.libres <= 0
               ? 'Ya no quedan lugares'
               : 'Quedan ${cantidadTexto(inv.libres, inv.escala)}',

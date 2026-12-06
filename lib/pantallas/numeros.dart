@@ -76,7 +76,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${san.nFechas} fechas'
+              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${contar(san.nFechas, 'fecha', 'fechas')}'
               '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
@@ -134,11 +134,15 @@ class _PestanaCobros extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           if (fechas.isEmpty)
-            Grupo(hijos: const <Widget>[
+            Grupo(hijos: <Widget>[
               Fila(
-                inicio: CuadritoIcono(IconoMiSan.programado),
+                inicio: const CuadritoIcono(IconoMiSan.programado),
                 titulo: 'Todavía no hay fechas',
-                subtitulo: 'Las fechas y quién cobra en cada una se ponen al armar el san.',
+                subtitulo: modoReal
+                    ? (puedeOrganizar(san)
+                        ? 'Toca «Agregar personas» para poner la gente y las fechas.'
+                        : 'Quien organiza pone la gente y las fechas.')
+                    : 'Las fechas y quién cobra en cada una se ponen al armar el san.',
               ),
             ]),
           for (int i = 0; i < fechas.length && i < cobros.length; i++)
@@ -612,7 +616,7 @@ class _PestanaMiembros extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
-            '${san.participaciones.length} participantes · ${cantidadSola(san.totalNumeros, san.escala)} números',
+            '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}',
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),

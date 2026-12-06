@@ -172,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'retirar_invitacion'), 1);
     expect(datosDe(f, 'retirar_invitacion'), <String, Object?>{'p_san': 's-1', 'p_miembro': 'm-3'});
-    await tester.tap(find.text('Invitar con el enlace'));
+    await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     // El enlace general ya no se ofrece con el san cerrado.
     expect(find.text('Código del san'), findsOneWidget);

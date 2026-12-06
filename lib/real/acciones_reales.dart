@@ -477,3 +477,8 @@ Future<String?> invitarALaAppReal(String miembroId) async {
 Future<void> anotarPagoPorReal(String fechaId, String miembroId) async {
   await _llamarYLeer('anotar_pago_por', <String, Object?>{'p_fecha': fechaId, 'p_miembro': miembroId});
 }
+
+/// Agranda (o achica) el cupo del san en formación (`cambiar_cupo`), en números del servidor.
+Future<void> cambiarCupoReal(String sanId, int unidades, int escala) async {
+  await _llamarYLeer('cambiar_cupo', <String, Object?>{'p_san': sanId, 'p_cupo': numerosDelServidor(unidades, escala)});
+}

@@ -138,10 +138,12 @@ class MenuSan extends StatelessWidget {
             value: 'estado',
             child: Text('Estado de cuenta (PDF)'),
           ),
-        PopupMenuItem<String>(
-          value: 'cuadre',
-          child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
-        ),
+        // En el modo real, el cuadre solo con el san andando (antes no hay nada que cuadrar).
+        if (!modoReal || sanesReales.estadoDe[san.id] != 'formando')
+          PopupMenuItem<String>(
+            value: 'cuadre',
+            child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+          ),
         if (!admin && (modoReal ? sanesReales.estadoDe[san.id] == 'activo' : _yaAnda(san)))
           const PopupMenuItem<String>(
             value: 'salir',

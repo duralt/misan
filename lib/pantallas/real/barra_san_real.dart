@@ -63,11 +63,38 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     });
   }
 
+  /// Abre «Personas y fechas» (`/armar`); si quedó un armado a medias en el servidor, sigue desde ahí.
+  void _armar() => _hacer(() async {
+        await buscarBorradorArmar(widget.san);
+        if (mounted) await Navigator.of(context).pushNamed('/armar', arguments: widget.san);
+        return null;
+      });
+
   @override
   Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
     final San san = widget.san;
-    final bool armar = san.porNumeros && !san.seRifa;
+    // Todo san que no se rifa tiene cómo poner la gente y las fechas (también el de cuota igual).
+    final bool armar = !san.seRifa;
     final bool sortear = san.orden == OrdenSan.sorteo;
+    final List<({String fila, String nombre, String estado})> gente = <({String fila, String nombre, String estado})>[
+      for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(san.id))
+        if (g.estado == 'activo' || g.estado == 'invitado') g,
+    ];
+    final bool solo = gente.isEmpty;
+    final List<String> faltanAceptar = <String>[
+      for (final ({String fila, String nombre, String estado}) g in gente)
+        if (g.estado == 'invitado') g.nombre,
+    ];
+    final List<List<Cobro>>? cobros = san.cobrosFijos;
+    // En un san que se rifa, quién cobra sale en cada rifa: no hace falta para empezar.
+    final bool faltanFechas =
+        !san.seRifa && (cobros == null || cobros.isEmpty || cobros.any((List<Cobro> c) => c.isEmpty));
+    // Por qué no se puede sortear / empezar todavía (nulo si se puede).
+    final String? noSortear = solo
+        ? 'Agrega al menos otra persona.'
+        : (faltanAceptar.isNotEmpty ? 'Falta que acepten: ${faltanAceptar.join(', ')}.' : null);
+    final String? noEmpezar = noSortear ?? (faltanFechas ? 'Falta poner quién cobra en cada fecha.' : null);
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
@@ -75,48 +102,62 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              TextButton.icon(
-                onPressed: () => mostrarEnlaceReal(context, san),
-                icon: const Icon(Icons.link_rounded),
-                label: const Text('Invitar con el enlace'),
-              ),
-              if (armar || sortear)
-                Row(
-                  children: <Widget>[
-                    if (armar)
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _ocupado
-                              ? null
-                              : () => _hacer(() async {
-                                    // Si quedó un armado a medias en el servidor, se sigue desde ahí.
-                                    await buscarBorradorArmar(san);
-                                    if (mounted) await Navigator.of(context).pushNamed('/armar', arguments: san);
-                                    return null;
-                                  }),
-                          child: const Text('Armar'),
-                        ),
-                      ),
-                    if (armar && sortear) const SizedBox(width: 8),
-                    if (sortear)
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _ocupado
-                              ? null
-                              : () => _hacer(() async {
-                                    final String clave = await sortearReal(san.id);
-                                    return 'Listo: se sortearon las fechas · clave $clave';
-                                  }),
-                          child: const Text('Sortear'),
-                        ),
-                      ),
-                  ],
+              if (armar && solo)
+                FilledButton.icon(
+                  onPressed: _ocupado ? null : _armar,
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  label: const Text('Agregar personas'),
                 ),
-              if (armar || sortear) const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _ocupado ? null : _empezar,
-                child: const Text('Empezar el san'),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => mostrarEnlaceReal(context, san),
+                      icon: const Icon(Icons.link_rounded),
+                      label: const Text('Invitar'),
+                    ),
+                  ),
+                  if (armar && !solo)
+                    Expanded(
+                      child: TextButton(
+                        onPressed: _ocupado ? null : _armar,
+                        child: const Text('Personas y fechas'),
+                      ),
+                    ),
+                ],
               ),
+              Row(
+                children: <Widget>[
+                  if (sortear) ...<Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _ocupado || noSortear != null
+                            ? null
+                            : () => _hacer(() async {
+                                  final String clave = await sortearReal(san.id);
+                                  return 'Listo: se sortearon las fechas · clave $clave';
+                                }),
+                        child: const Text('Sortear'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _ocupado || noEmpezar != null ? null : _empezar,
+                      child: const Text('Empezar el san'),
+                    ),
+                  ),
+                ],
+              ),
+              if (noEmpezar != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    noEmpezar,
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
             ],
           ),
         ),
@@ -243,6 +284,8 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     final String clave = claveNormal(sanesReales.claveDe[san.id] ?? '');
     final String general = enlaceDeInvitacion(clave);
     final bool abierto = _entranSolos == true;
+    // Ya no quedan lugares: los números de quienes están (o están invitados) llenan el cupo.
+    final bool lleno = san.participaciones.fold<int>(0, (int a, Participacion p) => a + p.numeros) >= san.numeros;
     return SafeArea(
       child: ListView(
         shrinkWrap: true,
@@ -257,7 +300,19 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
             ),
           Grupo(titulo: 'Enlace de cada persona', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
             if (gente.isEmpty)
-              const Fila(titulo: 'Todavía no hay nadie invitado', subtitulo: 'Agrega a la gente en «Armar».'),
+              Fila(
+                titulo: 'Todavía no has agregado a nadie',
+                pie: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonal(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
+                    },
+                    child: const Text('Agregar personas'),
+                  ),
+                ),
+              ),
             for (final ({String fila, String nombre, String estado}) g in gente)
               Fila(
                 titulo: g.nombre,
@@ -345,6 +400,14 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
               ],
             ),
           ],
+          if (abierto && lleno)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'El san está lleno: para que entre alguien más, agrega lugares en «Personas y fechas».',
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(

@@ -123,7 +123,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Invitar con el enlace'));
+    await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     expect(datosDe(f, 'invitaciones_del_san'), <String, Object?>{'p_san': 's-1'});
     expect(find.text('Aceptó'), findsOneWidget);

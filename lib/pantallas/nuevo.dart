@@ -115,9 +115,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final String id = await crearSanReal(san);
       _terminado = true;
       if (!mounted) return;
-      if (san.porNumeros &&
-          san.asignaNumeros == AsignaNumeros.organizadora &&
-          san.orden != OrdenSan.rifaCadaEntrega) {
+      // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.
+      if (san.orden != OrdenSan.rifaCadaEntrega &&
+          (!san.porNumeros || san.asignaNumeros == AsignaNumeros.organizadora)) {
         nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
       } else {
         nav.pushReplacementNamed('/san/$id');

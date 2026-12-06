@@ -2206,6 +2206,9 @@ String cantidadSola(int unidades, [int escala = 1]) {
 String cantidadCorta(int unidades, [int escala = 1]) => cantidadSola(unidades, escala);
 
 /// «medio número», «1 número», «1½ números», «2 números».
+/// «1 fecha», «2 fechas»: [n] con la palabra en singular o plural.
+String contar(int n, String uno, String varios) => '$n ${n == 1 ? uno : varios}';
+
 String cantidadTexto(int unidades, [int escala = 1]) {
   final (int e, bool medio) = _partesDe(unidades, escala);
   if (medio && e == 0) return 'medio número';
@@ -3360,6 +3363,24 @@ class Armado {
         abiertas: sinEleccion ? const <int>{} : (abiertas ?? this.abiertas),
         eligenHasta: sinEleccion ? null : (eligenHasta ?? this.eligenHasta),
         porAceptar: porAceptar ?? this.porAceptar,
+      );
+
+  /// Con una fecha más ([fecha]) y [porFecha] lugares más en el cupo (para que quepa más gente).
+  Armado conOtraFecha(DateTime fecha) => Armado(
+        marcas: marcas,
+        gananciaPct: gananciaPct,
+        organizaId: organizaId,
+        fechas: <DateTime>[...fechas, fecha],
+        personas: personas,
+        puestos: puestos,
+        cupo: cupo + porFecha,
+        porFecha: porFecha,
+        tope: tope,
+        cuota: cuota,
+        escala: escala,
+        abiertas: abiertas,
+        eligenHasta: eligenHasta,
+        porAceptar: porAceptar,
       );
 
   String _idNuevo() {

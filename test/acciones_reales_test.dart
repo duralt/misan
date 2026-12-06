@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/armar.dart';
-import 'package:misan/pantallas/numeros.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/servidor/modo.dart';
@@ -193,11 +192,8 @@ void main() {
       expect(p['nombre'], 'San de prueba');
       expect(p['cuota'], 1000);
       expect(p['modalidad'], 'igual');
-      // Abre la pantalla del san con lo del servidor y la barra de quien organiza.
-      expect(find.byType(PantallaSanNumeros), findsOneWidget);
-      expect(find.text('Empezar el san'), findsOneWidget);
-      expect(find.text('Sortear'), findsOneWidget);
-      expect(find.text('Armar'), findsNothing);
+      // Un san de cuota igual también va a poner la gente y las fechas.
+      expect(find.byType(PantallaArmar), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -249,7 +245,16 @@ void main() {
           estado: 'formando', organizadoraId: 'p-1'));
       f.tablas['miembros'] = <Map<String, Object?>>[
         filaMiembro('m-9', 's-9', 'p-1', 'Ana Pérez', 1, rol: 'organizadora'),
-        filaMiembro('m-8', 's-9', null, 'Elsa Mora', 1, estado: 'invitado'),
+        filaMiembro('m-8', 's-9', 'p-5', 'Elsa Mora', 1),
+      ];
+      // Ya están las dos fechas con quién cobra: se puede sortear y empezar.
+      f.tablas['fechas'] = <Map<String, Object?>>[
+        filaFecha('f-1', 's-9', 1, '2030-01-15'),
+        filaFecha('f-2', 's-9', 2, '2030-02-15'),
+      ];
+      f.tablas['cobros'] = <Map<String, Object?>>[
+        filaCobro('c-1', 'f-1', 'm-9', 1),
+        filaCobro('c-2', 'f-2', 'm-8', 1),
       ];
       prepararReal(f);
       telefonoReal(tester);
@@ -289,7 +294,7 @@ void main() {
       prepararReal(f);
       telefonoReal(tester);
       await abrir(tester, '/san/s-1');
-      await tester.tap(find.text('Armar'));
+      await tester.tap(find.text('Agregar personas'));
       await tester.pumpAndSettle();
       expect(find.byType(PantallaArmar), findsOneWidget);
       // Cupo 4, 2 por fecha: 2 fechas desde el 15 de enero de 2030.

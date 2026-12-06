@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/main.dart';
+import 'package:misan/pantallas/armar.dart';
+import 'package:misan/real/sanes_reales.dart';
+import 'package:misan/servidor/servidor.dart';
+
+import 'real_ayuda.dart';
+import 'servidor_falso.dart';
+
+/// 0.20.3: una persona nueva crea un san de cuota igual y puede seguir en cada paso: agregar gente
+/// (el cupo crece con `cambiar_cupo`), invitar, sortear y empezar. Modo real con el servidor falso.
+void main() {
+  Future<void> abrir(WidgetTester tester, String ruta) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> cerrar(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
+  }
+
+  /// Toca el botón con [texto]; si no está (calle sin salida) la prueba falla con ese paso.
+  Future<void> seguir(WidgetTester tester, String texto, {String paso = ''}) async {
+    final Finder f = find.text(texto);
+    expect(f, findsWidgets, reason: 'No hay «$texto» para seguir${paso.isEmpty ? '' : ' ($paso)'}');
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle();
+    await tester.tap(f.first);
+    await tester.pumpAndSettle();
+  }
+
+  int veces(ServidorFalso f, String funcion) =>
+      f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
+
+  Map<String, Object?> datosDe(ServidorFalso f, String funcion) =>
+      f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == funcion).$2;
+
+  int posicion(ServidorFalso f, String funcion) =>
+      f.datosRpc.indexWhere(((String, Map<String, Object?>) d) => d.$1 == funcion);
+
+  /// Un servidor falso que hace lo justo: crea el san igual (cupo 1, solo quien organiza), cambia el
+  /// cupo, arma la gente y las fechas, sortea y empieza.
+  ServidorFalso servidorQueArma() {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['crear_san'] = 's-9';
+    f.respuestasRpc['sortear_reparto'] = <String, Object?>{'ok': true, 'clave': 'K7M2-Q9XA'};
+    f.alLlamar = (String funcion, Map<String, Object?> d) {
+      switch (funcion) {
+        case 'crear_san':
+          f.tablas['sanes']!.add(filaSan(
+            id: 's-9', nombre: 'San de prueba', modalidad: 'igual', cupo: 1, numerosPorFecha: 1, tope: null,
+            medios: false, estado: 'formando', organizadoraId: 'p-1'));
+          f.tablas['miembros'] = <Map<String, Object?>>[
+            filaMiembro('m-9', 's-9', 'p-1', 'Ana Pérez', 1, rol: 'organizadora'),
+          ];
+          break;
+        case 'cambiar_cupo':
+          f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'cupo': d['p_cupo']};
+          break;
+        case 'armar_san':
+          final List<Object?> fechas = d['p_fechas']! as List<Object?>;
+          f.tablas['fechas'] = <Map<String, Object?>>[
+            for (final Object? x in fechas)
+              filaFecha('f-${(x! as Map)['n']}', 's-9', (x as Map)['n']! as int, x['fecha']! as String),
+          ];
+          int k = 10;
+          f.tablas['miembros'] = <Map<String, Object?>>[
+            f.tablas['miembros']!.first,
+            for (final Object? g in d['p_gente']! as List<Object?>)
+              if ((g! as Map)['yo'] != true)
+                <String, Object?>{
+                  ...filaMiembro('m-${k++}', 's-9', null, '${g['nombre']}', 1,
+                      estado: g['sin_app'] == true ? 'activo' : 'invitado'),
+                  'sin_app': g['sin_app'] == true,
+                },
+          ];
+          break;
+        case 'sortear_reparto':
+          final List<Map<String, Object?>> gente = f.tablas['miembros']!;
+          f.tablas['cobros'] = <Map<String, Object?>>[
+            for (int i = 0; i < gente.length && i < f.tablas['fechas']!.length; i++)
+              filaCobro('c-$i', 'f-${i + 1}', '${gente[i]['id']}', 1,
+                  via: gente[i]['sin_app'] == true ? 'organizadora' : 'directo'),
+          ];
+          break;
+        case 'activar_san':
+          f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'estado': 'activo'};
+          break;
+      }
+    };
+    return f;
+  }
+
+  Future<void> crearSanIgual(WidgetTester tester) async {
+    await abrir(tester, '/nuevo');
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
+    await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '500');
+    await tester.pump();
+    await seguir(tester, 'Seguir', paso: 'nuevo 1');
+    await seguir(tester, 'Seguir', paso: 'nuevo 2');
+    await seguir(tester, 'Crear san', paso: 'crear');
+  }
+
+  Future<void> agregar(WidgetTester tester, String nombre, {String? celular, bool sinApp = false}) async {
+    await seguir(tester, 'Agregar persona', paso: 'agregar $nombre');
+    if (sinApp) {
+      await tester.tap(find.text('La llevo yo'));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), nombre);
+    if (celular != null) await tester.enterText(find.widgetWithText(TextField, 'Teléfono'), celular);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('recorrido completo: crear san igual → agregar gente → invitar → sortear → empezar',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorQueArma();
+    f.respuestasRpc['invitaciones_del_san'] = <Object?>[
+      <String, Object?>{'miembro_id': 'm-10', 'codigo': 'aB3-dE5_gH7jK9mN'},
+    ];
+    prepararReal(f);
+    await crearSanIgual(tester);
+    // Un san de cuota igual también va a poner la gente y las fechas.
+    expect(find.byType(PantallaArmar), findsOneWidget, reason: 'Después de crear no se abrió «Personas y fechas»');
+    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    await agregar(tester, 'Gil Soto', sinApp: true);
+    await seguir(tester, 'Listo', paso: 'guardar la gente');
+    expect(datosDe(f, 'cambiar_cupo'), <String, Object?>{'p_san': 's-9', 'p_cupo': 3});
+    expect(posicion(f, 'cambiar_cupo'), lessThan(posicion(f, 'armar_san')));
+    expect(veces(f, 'cambiar_cupo'), 1);
+    expect(veces(f, 'armar_san'), 1);
+    // Invitar enseña el enlace de quien tiene la app.
+    await seguir(tester, 'Invitar', paso: 'invitar');
+    expect(find.text('Elsa Mora'), findsWidgets);
+    await seguir(tester, 'Compartir su enlace', paso: 'enlace de Elsa');
+    // Mientras Elsa no acepte no se sortea, y se dice por qué.
+    expect(find.text('Falta que acepten: Elsa Mora.'), findsOneWidget);
+    // Elsa acepta (en el servidor) y la app vuelve a leer.
+    f.tablas['miembros'] = <Map<String, Object?>>[
+      for (final Map<String, Object?> m in f.tablas['miembros']!)
+        m['id'] == 'm-10' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
+    ];
+    await sanesReales.cargar();
+    await tester.pumpAndSettle();
+    await seguir(tester, 'Sortear', paso: 'sortear');
+    expect(veces(f, 'sortear_reparto'), 1);
+    await seguir(tester, 'Empezar el san', paso: 'empezar');
+    await seguir(tester, 'Empezar', paso: 'confirmar empezar');
+    expect(veces(f, 'activar_san'), 1);
+    expect(datosDe(f, 'activar_san'), <String, Object?>{'p_san': 's-9'});
+    await cerrar(tester);
+  });
+
+  testWidgets('san igual con cupo 1: «Agregar personas» → tres personas → cambiar_cupo 4 y luego armar_san',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorQueArma();
+    prepararReal(f);
+    f.alLlamar!('crear_san', const <String, Object?>{});
+    f.datosRpc.clear();
+    await abrir(tester, '/san/s-9');
+    expect(find.text('Agrega al menos otra persona.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Empezar el san')).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Sortear')).onPressed, isNull);
+    expect(find.textContaining('· 1 fecha'), findsOneWidget);
+    await seguir(tester, 'Agregar personas', paso: 'barra');
+    expect(find.byType(PantallaArmar), findsOneWidget);
+    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    await agregar(tester, 'Gil Soto', celular: '8095550102');
+    await agregar(tester, 'Ivo Paz', sinApp: true);
+    await seguir(tester, 'Listo');
+    expect(veces(f, 'cambiar_cupo'), 1);
+    expect(veces(f, 'armar_san'), 1);
+    expect(datosDe(f, 'cambiar_cupo'), <String, Object?>{'p_san': 's-9', 'p_cupo': 4});
+    expect(posicion(f, 'cambiar_cupo'), lessThan(posicion(f, 'armar_san')));
+    expect(find.textContaining('· 4 fechas'), findsOneWidget);
+    expect(find.text('Personas y fechas'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('si cambiar_cupo se niega, se ve su mensaje y no se llama a armar_san', (WidgetTester tester) async {
+    final ServidorFalso f = servidorQueArma();
+    prepararReal(f);
+    f.alLlamar!('crear_san', const <String, Object?>{});
+    await abrir(tester, '/san/s-9');
+    await seguir(tester, 'Agregar personas');
+    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    f.fallarCon(ErrorDeServidor('El san ya empezó'));
+    await seguir(tester, 'Listo');
+    expect(find.text('El san ya empezó'), findsOneWidget);
+    expect(veces(f, 'armar_san'), 0);
+    await cerrar(tester);
+  });
+
+  testWidgets('«Invitar» sin nadie: el vacío con «Agregar personas» y el código del san se enciende ahí mismo',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorQueArma();
+    prepararReal(f);
+    f.alLlamar!('crear_san', const <String, Object?>{});
+    await abrir(tester, '/san/s-9');
+    await seguir(tester, 'Invitar');
+    expect(find.text('Todavía no has agregado a nadie'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Agregar personas'), findsWidgets);
+    expect(find.text('Código del san'), findsWidgets);
+    expect(find.text('Copiar código'), findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-9', 'p_si': true});
+    // La hoja sigue abierta y ya enseña el código.
+    expect(find.text('Copiar código'), findsOneWidget);
+    expect(find.textContaining('ABCD'), findsWidgets);
+    // Solo cabe quien organiza: el san está lleno.
+    expect(find.textContaining('El san está lleno'), findsOneWidget);
+    await cerrar(tester);
+  });
+}
