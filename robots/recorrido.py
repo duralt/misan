@@ -50,7 +50,7 @@ def e1(nav, ana, beto, caro):
               const t = await (await fetch(n)).text();
               const sal = [];
               let j = -1, k = 0;
-              while ((j = t.indexOf(' Dl(', j + 1)) >= 0 && k < 2) { for (let o = 0; o < 1800; o += 600) sal.push('Dl@' + j + '+' + o + ': ' + t.slice(j + o, j + o + 600)); k++; }
+              while ((j = t.indexOf('Dl(a){', j + 1)) >= 0 && k < 2) { for (let o = 0; o < 2400; o += 600) sal.push('Dl@' + j + '+' + o + ': ' + t.slice(j + o, j + o + 600)); k++; }
               return sal;
             }""")
             for tr in trozos:
