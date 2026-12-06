@@ -204,7 +204,11 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
 
   Future<void> _pagar(String para) async {
     if (_ocupadoCon != null) return;
-    final int monto = int.tryParse(_montos[para]?.text.replaceAll(RegExp(r'[^0-9]'), '') ?? '') ?? 0;
+    final int? monto = montoEnPesos(_montos[para]?.text ?? '');
+    if (monto == null) {
+      setState(() => _error = textoMontoEntero);
+      return;
+    }
     setState(() {
       _ocupadoCon = para;
       _error = null;
@@ -246,7 +250,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         final CuotaReal? c = yo == null ? null : l.cuota(widget.args.fechaId, yo);
         final List<String> aQuien = l.aQuienPagar(widget.args.fechaId, yo);
         final List<Widget> hijos = <Widget>[];
-        if (san == null || c == null || yo == null) {
+        final Widget? espera = esperaDeCarga();
+        if (espera != null) {
+          hijos.add(espera);
+        } else if (san == null || c == null || yo == null) {
           hijos.add(Text('No encontramos esa cuota.', style: t.textTheme.bodyLarge));
         } else {
           hijos.addAll(<Widget>[
@@ -290,14 +297,20 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     final LibroReal l = sanesReales.libro;
     final PagoReal? ya = l.miPago(c.fechaId, yo, para);
     final bool confirmado = ya?.estado == 'confirmado';
+    // Con el pago enviado (o pendiente) no se vuelve a mandar: falta que quien recibe lo confirme.
+    final bool esperando = ya != null && (ya.estado == 'enviado' || ya.estado == 'pendiente');
     final Map<String, Object?>? cuenta = _cuentas[para];
     final bool tieneComprobante = _comprobantes.containsKey(para);
     return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.persona),
         titulo: 'Para ${l.nombreDe(para)}',
-        subtitulo: ya == null ? null : '${rd(ya.monto)} · ${textoEstadoPago(ya.estado)}',
-        pie: confirmado
+        subtitulo: ya == null
+            ? null
+            : esperando
+                ? '${rd(ya.monto)} · Enviado · falta que ${l.nombreDe(para)} confirme'
+                : '${rd(ya.monto)} · ${textoEstadoPago(ya.estado)}',
+        pie: confirmado || esperando
             ? null
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,7 +374,7 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
     if (_ocupadoCon != null) return;
     setState(() => _ocupadoCon = p.id);
     try {
-      await revisarPagoReal(p.id, llego);
+      await revisarPagoReal(p, llego);
       if (mounted) avisar(context, llego ? 'Confirmado' : 'Le avisamos que no te llegó');
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
@@ -385,12 +398,15 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
       builder: (BuildContext context, Widget? _) {
         final LibroReal l = sanesReales.libro;
         final List<PagoReal> lista = l.porConfirmar();
+        final Widget? espera = esperaDeCarga();
         return Scaffold(
           appBar: AppBar(title: const Text('Confirmar pagos'), leading: BotonVolver('/pagos')),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[
-              if (lista.isEmpty)
+              if (espera != null)
+                espera
+              else if (lista.isEmpty)
                 Grupo(hijos: const <Widget>[
                   Fila(titulo: 'No tienes pagos por confirmar', subtitulo: 'Cuando alguien te pague, sale aquí.'),
                 ])
@@ -528,6 +544,8 @@ class CuotasDeFechaReal extends StatelessWidget {
     return ListenableBuilder(
       listenable: sanesReales,
       builder: (BuildContext context, Widget? _) {
+        final Widget? espera = esperaDeCarga();
+        if (espera != null) return ListView(children: <Widget>[espera]);
         final LibroReal l = sanesReales.libro;
         final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
           for (final Map<String, Object?> f in l.fechas)
@@ -710,3 +728,58 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
         child: TextButton(onPressed: _ocupado ? null : _cubrir, child: const Text('La cubro yo')),
       );
 }
+
+/// Mientras los sanes no se han leído: el indicador de carga (o el error con «Reintentar»), nunca un
+/// «no hay nada» falso. Nulo si ya se leyeron.
+Widget? esperaDeCarga() {
+  if (sanesReales.cargado) return null;
+  final String? e = sanesReales.error;
+  if (e != null && !sanesReales.cargando) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ErrorConIcono(e),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => sanesReales.cargar(), child: const Text('Reintentar')),
+        ],
+      ),
+    );
+  }
+  return const Padding(
+    padding: EdgeInsets.all(32),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+/// El id de la fecha número [indice] (desde 0) de [sanId], en el orden del servidor.
+String? fechaIdReal(String sanId, int indice) {
+  final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
+    for (final Map<String, Object?> f in sanesReales.libro.fechas)
+      if ('${f['san_id']}' == sanId) f,
+  ]..sort((Map<String, Object?> a, Map<String, Object?> b) =>
+      ((a['n'] as num?) ?? 0).compareTo((b['n'] as num?) ?? 0));
+  return indice >= 0 && indice < fechas.length ? '${fechas[indice]['id']}' : null;
+}
+
+/// La fila de `estado_cuotas` de [m] en la fecha [indice] de [san], o nula si el servidor no la da.
+CuotaReal? cuotaRealDe(San san, int indice, Miembro m) {
+  final String? fila = sanesReales.filaDe[san.id]?[m.id];
+  final String? fecha = fechaIdReal(san.id, indice);
+  if (fila == null || fecha == null) return null;
+  return sanesReales.libro.cuota(fecha, fila);
+}
+
+/// Lo que [m] pone por fecha según el servidor (`cuota_propia`), o nulo si no lo da.
+int? cuotaPorFechaReal(San san, Miembro m) {
+  final String? fila = sanesReales.filaDe[san.id]?[m.id];
+  if (fila == null) return null;
+  for (final CuotaReal c in sanesReales.libro.cuotas) {
+    if (c.miembroId == fila && c.sanId == san.id) return c.cuotaPropia;
+  }
+  return null;
+}
+
+/// Una cifra del servidor, o «—» si no la da.
+String rdReal(int? v) => v == null ? '—' : rd(v);

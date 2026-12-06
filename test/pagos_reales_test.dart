@@ -193,7 +193,7 @@ void main() {
     await tester.tap(find.text('Me llegó'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(veces(f, 'revisar_pago'), 1);
-    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'confirmado'});
+    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'confirmado', 'p_visto': '2030-02-14T10:00:00Z'});
     await cerrar(tester);
   });
 
@@ -204,7 +204,7 @@ void main() {
     await abrir(tester, '/validar');
     await tester.tap(find.text('No llegó'));
     await tester.pumpAndSettle();
-    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'no_llego'});
+    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-1', 'p_estado': 'no_llego', 'p_visto': '2030-02-14T10:00:00Z'});
     await cerrar(tester);
   });
 

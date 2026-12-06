@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 /// Error que se le enseña a la persona tal cual llega (ya viene en español).
 class ErrorDeServidor implements Exception {
-  ErrorDeServidor(this.mensaje, {this.sinRed = false, this.sesionVencida = false});
+  ErrorDeServidor(this.mensaje, {this.sinRed = false, this.sesionVencida = false, this.funcionNoExiste = false});
 
   final String mensaje;
 
@@ -14,6 +14,9 @@ class ErrorDeServidor implements Exception {
 
   /// Verdadero cuando no hubo conexión con el servidor.
   final bool sinRed;
+
+  /// Verdadero cuando la función pedida (o esa forma de llamarla) todavía no está en el servidor.
+  final bool funcionNoExiste;
 
   @override
   String toString() => 'ErrorDeServidor: $mensaje';

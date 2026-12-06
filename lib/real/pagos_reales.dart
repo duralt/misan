@@ -100,6 +100,7 @@ class PagoReal {
     required this.estado,
     this.comprobante,
     this.enviado,
+    this.enviadoTexto,
     this.cubiertaId,
     this.salidaId,
   });
@@ -114,6 +115,7 @@ class PagoReal {
         estado: '${f['estado'] ?? ''}',
         comprobante: f['captura_path'] as String?,
         enviado: DateTime.tryParse('${f['enviado']}'),
+        enviadoTexto: f['enviado'] == null ? null : '${f['enviado']}',
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,
       );
@@ -131,6 +133,9 @@ class PagoReal {
   final String estado;
   final String? comprobante;
   final DateTime? enviado;
+
+  /// El momento del envío tal como lo da el servidor (lo que se vio al confirmar).
+  final String? enviadoTexto;
   final String? cubiertaId;
   final String? salidaId;
 }
@@ -419,7 +424,7 @@ Future<ArchivoElegido?> Function() elegirComprobanteReal = elegirComprobante;
 
 Future<Object?> _llamar(String funcion, Map<String, Object?> datos) async {
   final Object? r = await vigilarSesion(() => servidor.rpc(funcion, datos));
-  await sanesReales.cargar();
+  await recargarTrasGuardar();
   return r;
 }
 
@@ -450,9 +455,38 @@ Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? c
 }
 
 /// «Me llegó» (confirmado) o «No llegó» (no_llego).
-Future<void> revisarPagoReal(String pagoId, bool llego) async {
-  await _llamar('revisar_pago', <String, Object?>{'p_pago': pagoId, 'p_estado': llego ? 'confirmado' : 'no_llego'});
+/// Confirmar o decir que no llegó (`revisar_pago`), con el envío que se vio en pantalla (`p_visto`):
+/// si el pago cambió, el servidor lo dice y se vuelve a leer. Si el servidor todavía no tiene la forma
+/// con `p_visto`, se llama la de dos datos.
+Future<void> revisarPagoReal(PagoReal pago, bool llego) async {
+  final String estado = llego ? 'confirmado' : 'no_llego';
+  try {
+    await vigilarSesion(() => servidor.rpc('revisar_pago', <String, Object?>{
+          'p_pago': pago.id,
+          'p_estado': estado,
+          'p_visto': pago.enviadoTexto,
+        }));
+  } on ErrorDeServidor catch (e) {
+    if (e.funcionNoExiste) {
+      await vigilarSesion(
+          () => servidor.rpc('revisar_pago', <String, Object?>{'p_pago': pago.id, 'p_estado': estado}));
+    } else {
+      // «Ese pago cambió: míralo otra vez.»: se lee de nuevo lo que hay y se enseña el mensaje.
+      if (!e.sesionVencida && e.mensaje.startsWith('Ese pago cambió')) await recargarTrasGuardar();
+      rethrow;
+    }
+  }
+  await recargarTrasGuardar();
 }
+
+/// El monto escrito a mano: solo pesos enteros (dígitos). Nulo si trae punto, coma, letras o está vacío.
+int? montoEnPesos(String texto) {
+  final String t = texto.trim();
+  if (!RegExp(r'^[0-9]+$').hasMatch(t)) return null;
+  return int.tryParse(t);
+}
+
+const String textoMontoEntero = 'Escribe el monto en pesos enteros, sin centavos.';
 
 Future<void> enviarGananciaReal(String fechaId, Uint8List? comprobante) async {
   final String? ruta = await subirComprobante(comprobante);

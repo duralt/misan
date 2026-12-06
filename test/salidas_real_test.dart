@@ -260,7 +260,7 @@ void main() {
     await tester.tap(find.text('Me llegó'));
     await tester.pumpAndSettle();
     expect(veces(f, 'revisar_pago'), 1);
-    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-7', 'p_estado': 'confirmado'});
+    expect(datosDe(f, 'revisar_pago'), <String, Object?>{'p_pago': 'g-7', 'p_estado': 'confirmado', 'p_visto': '2030-01-20T10:00:00Z'});
     await tester.ensureVisible(find.text('Cancelar la salida'));
     await tester.tap(find.text('Cancelar la salida'));
     await tester.pumpAndSettle();

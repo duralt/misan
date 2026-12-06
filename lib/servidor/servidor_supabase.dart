@@ -171,6 +171,10 @@ ErrorDeServidor traducirError(Object e) {
     if (e.code == 'PGRST301' || e.code == 'PGRST303' || e.code == '401') {
       return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
     }
+    // PGRST202 y 42883: la función (o esa forma de llamarla) no existe todavía en el servidor.
+    if (e.code == 'PGRST202' || e.code == '42883') {
+      return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', funcionNoExiste: true);
+    }
     // Las funciones nuestras (P0001 y los demás) ya mandan su mensaje en español.
     return ErrorDeServidor(e.message);
   }

@@ -11,7 +11,8 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal;
+import 'real/pagos_real.dart' show CuotasDeFechaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import '../real/sanes_reales.dart';
 import 'dividir.dart';
@@ -165,7 +166,13 @@ class _FilaFecha extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final int total = cobran.fold(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
+    // En el modo real las cifras son las del servidor (`bruto` de `estado_cuotas`); si falta una, «—».
+    final List<int?> brutos = modoReal
+        ? <int?>[for (final Cobro x in cobran) cuotaRealDe(san, indice, x.miembro)?.bruto]
+        : const <int?>[];
+    final int? total = modoReal
+        ? (brutos.contains(null) ? null : brutos.fold<int>(0, (int a, int? b) => a + b!))
+        : cobran.fold<int>(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
     // La etiqueta sale de lo confirmado, no solo de la fecha, también en fechas pasadas: las
     // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
     // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
@@ -251,7 +258,7 @@ class _FilaFecha extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   Expanded(child: Text('Total', style: t.textTheme.bodyMedium)),
-                  Text(rd(total), style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600)),
+                  Text(rdReal(total), style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600)),
                 ],
               ),
             ),
@@ -266,8 +273,13 @@ class _FilaFecha extends StatelessWidget {
     final ColorScheme c = t.colorScheme;
     final bool esYo = x.miembro == yo;
     final int partes = _fechasQueCobra(san, x.miembro);
-    final DesgloseCobro? mio = esYo ? desgloseDeCobro(san, x.miembro, indice) : null;
+    final DesgloseCobro? mio = esYo && !modoReal ? desgloseDeCobro(san, x.miembro, indice) : null;
+    final CuotaReal? real = modoReal ? cuotaRealDe(san, indice, x.miembro) : null;
     final List<String> notas = <String>[
+      if (modoReal && esYo)
+        real == null
+            ? 'Tu turno · te llegan —'
+            : 'Tu turno · te llegan ${rd(real.neto)} (menos tu cuota${real.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (mio != null)
         'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (partes > 1) 'cobra en $partes fechas',
@@ -309,7 +321,7 @@ class _FilaFecha extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            rd(san.cobroDeUnidades(x.numeros)),
+            modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros)),
             style: _cifras(t.textTheme.bodyMedium!,
                 peso: FontWeight.w600, color: esYo ? context.col.sobrePrimarioClaro : c.onSurface),
           ),
@@ -598,7 +610,7 @@ class _PestanaMiembros extends StatelessWidget {
                 titulo: gente[i].miembro.nombre,
                 marca: gente[i].miembro == yo ? 'Tú' : null,
                 subtitulo:
-                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
+                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${modoReal ? rdReal(cuotaPorFechaReal(san, gente[i].miembro)) : rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: modoReal
                     ? (organiza &&
                             sanesReales.estadoDe[san.id] == 'formando' &&

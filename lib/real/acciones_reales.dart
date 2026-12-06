@@ -96,7 +96,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
 /// Llama a [funcion] una sola vez y vuelve a leer los sanes.
 Future<Object?> _llamarYLeer(String funcion, Map<String, Object?> datos) async {
   final Object? r = await vigilarSesion(() => servidor.rpc(funcion, datos));
-  await sanesReales.cargar();
+  await recargarTrasGuardar();
   return r;
 }
 

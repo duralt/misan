@@ -313,11 +313,14 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                   cuerpo.add(FilledButton(
                     onPressed: _ocupado
                         ? null
-                        : () => _hacer(() => pagarDevolucionReal(
-                              x.id,
-                              int.tryParse(_monto.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
-                              _comprobante,
-                            ), listo: 'Le avisamos a $quien'),
+                        : () {
+                            final int? monto = montoEnPesos(_monto.text);
+                            if (monto == null) {
+                              setState(() => _error = textoMontoEntero);
+                              return;
+                            }
+                            _hacer(() => pagarDevolucionReal(x.id, monto, _comprobante), listo: 'Le avisamos a $quien');
+                          },
                     child: const Text('Ya pagué'),
                   ));
                 }
@@ -330,11 +333,11 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                 cuerpo.add(Text('${l.nombreDe(p.de)} dice que pagó ${rd(p.monto)}.', style: t.textTheme.bodyLarge));
                 if (soyQuienSale) {
                   cuerpo.add(FilledButton(
-                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p.id, true)),
+                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p, true)),
                     child: const Text('Me llegó'),
                   ));
                   cuerpo.add(OutlinedButton(
-                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p.id, false)),
+                    onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p, false)),
                     child: const Text('No llegó'),
                   ));
                 }

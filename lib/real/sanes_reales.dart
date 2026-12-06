@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../servidor/servidor.dart';
+import '../tema.dart' show avisar, claveAvisos;
 import 'pagos_reales.dart';
 import 'persona_real.dart';
 import 'sesion_real.dart';
@@ -479,3 +480,20 @@ Armado conPedidosDelServidor(Armado a, Set<String> pedidos) => Armado(
     );
 
 final SanesReales sanesReales = SanesReales();
+
+/// Vuelve a leer los sanes después de guardar algo. Si lo guardado salió bien pero la lectura falla,
+/// lo dice («Se guardó, pero no pudimos actualizar la pantalla.») con «Reintentar»: nunca queda la
+/// pantalla vieja sin avisar.
+Future<void> recargarTrasGuardar() async {
+  final PersonaReal? p = await sanesReales.cargar();
+  if (p != null || sanesReales.error == null) return;
+  // Después del cuadro: así el aviso de «guardado» de la pantalla no lo tapa.
+  WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+    final BuildContext? c = claveAvisos.currentContext;
+    if (c == null) return;
+    avisar(c, textoNoSeActualizo, accion: 'Reintentar', alTocar: () => recargarTrasGuardar());
+  });
+  WidgetsBinding.instance.scheduleFrame();
+}
+
+const String textoNoSeActualizo = 'Se guardó, pero no pudimos actualizar la pantalla.';
