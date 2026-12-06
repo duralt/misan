@@ -140,11 +140,7 @@ void main() {
     for (final Size tam in const <Size>[Size(360, 640), Size(1280, 800)]) {
       testWidgets('sin desbordes en $modo a ${tam.width.toInt()}×${tam.height.toInt()}', (WidgetTester tester) async {
         final ServidorFalso f = servidorConSesion();
-        f.tablas['sanes']!.add(<String, Object?>{
-          'id': 's-1',
-          'nombre': 'San de ejemplo con un nombre bastante largo para probar el ancho',
-          'estado': 'formando'
-        });
+        ponerSanDeEjemplo(f, nombre: 'San de ejemplo con un nombre bastante largo para probar el ancho');
         prepararReal(f);
         apariencia.elegirModo(modo);
         tester.view.physicalSize = tam;

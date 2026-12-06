@@ -42,10 +42,14 @@ class ResumenSanNumeros extends StatelessWidget {
         Fila(
           titulo: san.nombre,
           tituloFuerte: true,
-          fin: Text(
-            san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
-            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-          ),
+          // En el modo real la etiqueta va debajo del nombre: los nombres reales pueden ser largos.
+          subtitulo: modoReal ? (san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas')) : null,
+          fin: modoReal
+              ? null
+              : Text(
+                  'Por números · $rol',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
           flecha: true,
           alTocar: () => modoReal
               ? Navigator.of(context).pushNamed(rutaDeSan(san))

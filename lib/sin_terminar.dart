@@ -492,9 +492,9 @@ class GestorSinTerminar extends ChangeNotifier {
 
   /// El demo: el «San de la cooperativa» tocado hace 5 días.
   SinTerminar _demo() => SinTerminar(
-        id: sanPorId('cooperativa')!.id,
+        id: cooperativa.id,
         origen: OrigenSinTerminar.demo,
-        nombre: sanPorId('cooperativa')!.nombre,
+        nombre: cooperativa.nombre,
         tocado: DateTime(d.hoy.year, d.hoy.month, d.hoy.day - 5),
         armado: armadoCooperativa(),
       );
