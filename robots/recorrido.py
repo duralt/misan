@@ -129,8 +129,8 @@ def e1(nav, ana, beto, caro, est):
         tocar(pb, r"^Sí, entrar$")
         esperar(pb, r"Ya estás en|" + re.escape(nombre_san), espera=25)
     paso(beto, "3b. acepta, confirma y queda dentro", p3b)
-    st, r = http("GET", f"/rest/v1/miembros?san_id=eq.{est['san']}&persona_id=eq.{beto.id}&select=estado", llave=u.SERVICIO)
-    chk("Beto: queda activo en el san (según la base)", lista(r) and lista(r)[0].get("estado") == "activo", f"{st} {msg(r)}")
+    r = filas_de(f"miembros?san_id=eq.{est['san']}&persona_id=eq.{beto.id}&select=estado")
+    chk("Beto: queda activo en el san (según la base)", bool(r) and r[0].get("estado") == "activo", str(r))
 
     # 4. Caro sin sesión: ve la invitación y «Aceptar invitación» la lleva a Entrar
     pc = u.abrir_contexto(nav, caro, con_sesion=False)
@@ -193,6 +193,17 @@ def entrar(nav, robot, esperado=None):
     abrir_app(robot)
     esperar(p, rf"Hola, {esperado or robot.nombre}")
     return p
+
+
+def filas_de(ruta, cuantas=1, espera=10):
+    """Lee de la base hasta que haya al menos `cuantas` filas (el servidor tarda un instante tras el último toque)."""
+    import time
+    fin = time.time() + espera
+    while True:
+        f = sdb(ruta)
+        if len(f) >= cuantas or time.time() > fin:
+            return f
+        time.sleep(1)
 
 
 def avisos_de(robot):
@@ -354,7 +365,7 @@ def e3(nav, ana, beto, caro, est):
         tocar(pcaro, r"^Sí, entrar$", doble=True)
         pcaro.wait_for_timeout(3000)
     paso(caro, "11b. doble clic en «Sí, entrar»", p11b, corta=False)
-    filas = sdb(f"miembros?san_id=eq.{secreto}&persona_id=eq.{caro.id}&select=id,estado")
+    filas = filas_de(f"miembros?san_id=eq.{secreto}&persona_id=eq.{caro.id}&select=id,estado")
     chk("Caro: una sola fila de miembro tras el doble clic (según la base)", len(filas) == 1, f"{len(filas)} filas")
     # 11c. «Ya pagué» (y «Enviar así») con doble clic: el segundo pagador de la primera fecha del san empezado
     if est.get("pagan"):
