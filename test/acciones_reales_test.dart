@@ -70,6 +70,7 @@ void main() {
         'mis_numeros': 1,
         'medios': true,
         'ganancia_pct': 5,
+        'entran_solos': true,
       });
     });
 
