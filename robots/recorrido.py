@@ -47,11 +47,16 @@ def e1(nav, ana, beto, caro):
     paso(ana, "2a. abre «Nuevo san» con el «+»", p2a)
 
     def p2b():
+        print("      [form] " + u.volcado(pa, 250), flush=True)
         escribir(pa, r"Nombre del san", nombre_san)
+        print("      [nombre] " + u.volcado(pa, 250), flush=True)
         escribir(pa, r"Cuota en RD", "1000")
-        for _ in range(7):
+        print("      [cuota] " + u.volcado(pa, 250), flush=True)
+        for i in range(7):
             tocar(pa, r"^Menos$")
-            pa.wait_for_timeout(150)
+            pa.wait_for_timeout(250)
+            if i in (0, 6):
+                print(f"      [menos {i}] " + u.volcado(pa, 250), flush=True)
         esperar(pa, r"3 participantes|Cada turno recibe")
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
