@@ -1057,6 +1057,44 @@ def bloque_q(A, E):
         http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": False}, llave=SERVICIO)
 
 
+def bloque_r(A, B, E):
+    """Recordar un pago (DB26): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("recordar_pago", p_fecha=CERO, p_de_miembro=CERO)
+    if st == 404:
+        salto("R. recordar_pago", "recordar_pago todavía no está en la base de producción")
+        return
+    chk("R. una fecha que no existe se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    san = nuevo_san(A, "Recuerdo", cupo=2)
+    llamar("R. B entra", B, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    llamar("R. sortear", A, "sortear_reparto", p_san=san)
+    llamar("R. activar", A, "activar_san", p_san=san)
+    st, f = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    mA, mB = mi_miembro(A, san), mi_miembro(B, san)
+    fa = None
+    for fe in lista(f):
+        st, c = A.get(f"cobros?fecha_id=eq.{fe['id']}&miembro_id=eq.{mA['id']}&select=id")
+        if lista(c):
+            fa = fe["id"]
+    if not fa:
+        salto("R. recordar_pago", "A no cobra en ninguna fecha")
+        return
+    st, r = A.rpc("detalle_de_cobro", p_fecha=fa)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("R. detalle_de_cobro trae las columnas nuevas", st == 200 and all(k in fila for k in (
+        "pago_id", "captura_path", "repetido", "repetido_donde", "puedo_revisar", "enviado", "puede_recordar", "porque_no", "ultimo_recordatorio", "telefono")), f"{st} {msg(r)}")
+    chk("R. antes de la fecha no se puede recordar y dice por qué", fila.get("puede_recordar") is False and "Todavía no le toca pagar" in str(fila.get("porque_no")), f"{fila.get('porque_no')}")
+    st, r = A.rpc("recordar_pago", p_fecha=fa, p_de_miembro=mB["id"])
+    chk("R. recordar antes de la fecha se niega con ese mensaje", 400 <= st < 500 and "Todavía no le toca pagar" in msg(r), f"{st} {msg(r)}")
+    st, r = B.rpc("recordar_pago", p_fecha=fa, p_de_miembro=mB["id"])
+    chk("R. quien no cobra no recuerda", 400 <= st < 500 and "Ese cobro no es tuyo" in msg(r), f"{st} {msg(r)}")
+    st, r = E.rpc("recordar_pago", p_fecha=fa, p_de_miembro=mB["id"])
+    chk("R. una ajena tampoco", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.rpc("detalle_de_cobro", p_fecha=fa)
+    chk("R. ni ve el detalle", 400 <= st < 500, f"{st}")
+    st, r = E.get("recordatorios_pago?select=*")
+    chk("R. la tabla de recordatorios no se lee directo", st >= 400 or lista(r) == [], f"{st}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1143,7 +1181,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E))):
             try:
                 f()
             except Corte:

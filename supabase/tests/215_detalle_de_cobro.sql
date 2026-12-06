@@ -86,7 +86,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select public.cubrir_cuota(e.fecha_id, e.miembro_id) from public.estado_cuotas e join public.miembros m on m.id = e.miembro_id
  where e.san_id = (select id from sn where k = 'igual') and e.debe > 0 and m.persona_id = 'a0000000-0000-4000-8000-000000000003' order by e.n limit 1;
 select public.cubrir_cuota(e.fecha_id, e.miembro_id) from public.estado_cuotas e join public.miembros m on m.id = e.miembro_id
- where e.san_id = (select id from sn where k = 'igual') and e.debe > 0 and m.persona_id = 'a0000000-0000-4000-8000-000000000004' and e.n = 4 limit 1;
+ where e.san_id = (select id from sn where k = 'igual') and e.debe > 0 and m.persona_id = 'a0000000-0000-4000-8000-000000000004' order by e.n desc limit 1;
 select ok((select count(*) from public.cubiertas where san_id = (select id from sn where k = 'igual')) >= 2, 'igual: hay cuotas cubiertas');
 select pg_temp.pagar((select id from sn where k = 'igual'));
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
