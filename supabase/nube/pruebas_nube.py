@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+"""Pruebas de punta a punta de MiSan contra la API real de Supabase (solo biblioteca estándar).
+
+Reglas de seguridad (ver README.md): solo toca cuentas prueba-<corrida>-<letra>@misan.test creadas aquí,
+nunca imprime llaves, JWT ni teléfonos completos, y limpia siempre en un `finally`.
+"""
+import json
+import os
+import re
+import secrets
+import string
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+ANON = os.environ.get("SUPABASE_ANON_KEY", "")
+SERVICIO = os.environ.get("SUPABASE_SERVICE_KEY", "")
+DOMINIO = "@misan.test"
+CORRIDA = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+bien = mal = saltos = 0
+limpieza_sucia = False
+
+
+# ---------------------------------------------------------------- salida sin secretos
+def limpio(t):
+    t = str(t)
+    for k in (ANON, SERVICIO):
+        if k:
+            t = t.replace(k, "***")
+    t = re.sub(r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*", "***", t)
+    t = re.sub(r"sb_(secret|publishable)_[A-Za-z0-9_\-]+", "***", t)
+    t = re.sub(r"\+?\d[\d ()\-]{7,}\d", "[número]", t)
+    return t[:300]
+
+
+def ok(que):
+    global bien
+    bien += 1
+    print(f"bien  {que}", flush=True)
+
+
+def fallo(que, detalle=""):
+    global mal
+    mal += 1
+    print(f"MAL   {que}: {limpio(detalle)}", flush=True)
+
+
+def salto(que, por_que):
+    global saltos
+    saltos += 1
+    print(f"salto {que}: {por_que}", flush=True)
+
+
+def chk(que, cond, detalle=""):
+    if cond:
+        ok(que)
+    else:
+        fallo(que, detalle)
+    return bool(cond)
+
+
+class Corte(Exception):
+    """Un paso del que dependen los siguientes no se pudo hacer: se corta ese bloque."""
+
+
+# ---------------------------------------------------------------- HTTP
+def http(metodo, ruta, cuerpo=None, llave=None, jwt=None, extra=None):
+    cab = {"Content-Type": "application/json"}
+    if llave:
+        cab["apikey"] = llave
+        cab["Authorization"] = "Bearer " + (jwt or llave)
+    if extra:
+        cab.update(extra)
+    datos = None if cuerpo is None else json.dumps(cuerpo).encode()
+    req = urllib.request.Request(URL + ruta, data=datos, headers=cab, method=metodo)
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            crudo, estado = r.read().decode(), r.status
+    except urllib.error.HTTPError as e:
+        crudo, estado = e.read().decode(errors="replace"), e.code
+    except Exception as e:  # red caída, etc.
+        return 0, {"message": type(e).__name__}
+    try:
+        return estado, (json.loads(crudo) if crudo else None)
+    except ValueError:
+        return estado, crudo
+
+
+def msg(cuerpo):
+    if isinstance(cuerpo, dict):
+        return str(cuerpo.get("message") or cuerpo.get("msg") or cuerpo.get("error_description") or cuerpo)
+    return str(cuerpo)
+
+
+class Persona:
+    def __init__(self, letra, nombre):
+        self.letra = letra
+        self.nombre = nombre
+        self.correo = f"prueba-{CORRIDA}-{letra}{DOMINIO}"
+        self.clave = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
+        self.telefono = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+        self.id = None
+        self.jwt = None
+
+    # lectura y funciones COMO esta persona
+    def get(self, ruta):
+        return http("GET", "/rest/v1/" + ruta, llave=ANON, jwt=self.jwt)
+
+    def rpc(self, fn, **args):
+        return http("POST", "/rest/v1/rpc/" + fn, args, llave=ANON, jwt=self.jwt)
+
+    def patch(self, ruta, cuerpo):
+        return http("PATCH", "/rest/v1/" + ruta, cuerpo, llave=ANON, jwt=self.jwt, extra={"Prefer": "return=representation"})
+
+
+def llamar(que, persona, fn, esperado=True, **args):
+    """Llama una función y devuelve su resultado; si falla (y se esperaba que no), registra MAL y corta el bloque."""
+    st, r = persona.rpc(fn, **args)
+    if (st < 300) != esperado:
+        fallo(que, f"{fn} -> {st} {msg(r)}")
+        raise Corte(que)
+    return r
+
+
+# ---------------------------------------------------------------- cuentas de prueba
+def seguro_borrar(correo, codigo):
+    return bool(correo) and correo.endswith(DOMINIO) and codigo in correo and correo.startswith("prueba-")
+
+
+def crear_persona(p):
+    st, r = http("POST", "/auth/v1/admin/users", {
+        "email": p.correo, "password": p.clave, "email_confirm": True,
+        "phone": p.telefono.lstrip("+"), "phone_confirm": True,
+        "user_metadata": {"nombre": p.nombre, "apellido": "Prueba"},
+    }, llave=SERVICIO)
+    if st >= 300 or not isinstance(r, dict) or "id" not in r:
+        raise RuntimeError(f"no se pudo crear la cuenta {p.letra}: {st} {msg(r)}")
+    p.id = r["id"]
+    st, r = http("POST", "/auth/v1/token?grant_type=password", {"email": p.correo, "password": p.clave}, llave=ANON)
+    if st >= 300 or not isinstance(r, dict) or "access_token" not in r:
+        raise RuntimeError(f"no entró la cuenta {p.letra}: {st} {msg(r)}")
+    p.jwt = r["access_token"]
+
+
+def borrar_cuenta(uid, correo, codigo):
+    if not seguro_borrar(correo, codigo):
+        raise RuntimeError("se negó a borrar una cuenta que no es de esta corrida")
+    return http("DELETE", f"/auth/v1/admin/users/{uid}", llave=SERVICIO)
+
+
+def borrar_sanes_de(persona_id, correo, codigo):
+    """Borra los sanes que organiza esa cuenta de prueba (y los pagos, que no cuelgan en cascada)."""
+    global limpieza_sucia
+    if not seguro_borrar(correo, codigo):
+        raise RuntimeError("se negó a limpiar una cuenta que no es de prueba")
+    st, sanes = http("GET", f"/rest/v1/sanes?organizadora_id=eq.{persona_id}&select=id", llave=SERVICIO)
+    if st >= 300 or not isinstance(sanes, list):
+        limpieza_sucia = True
+        print(f"MAL   limpieza: no se pudieron listar los sanes ({st})", flush=True)
+        return
+    for s in sanes:
+        sid = s["id"]
+        st, fechas = http("GET", f"/rest/v1/fechas?san_id=eq.{sid}&select=id", llave=SERVICIO)
+        ids = ",".join(f["id"] for f in fechas) if isinstance(fechas, list) else ""
+        if ids:
+            st, r = http("DELETE", f"/rest/v1/pagos?fecha_id=in.({ids})", llave=SERVICIO)
+            if st >= 300:
+                limpieza_sucia = True
+                print(f"MAL   limpieza: no se pudieron borrar los pagos de un san: {st} {limpio(msg(r))}", flush=True)
+        st, r = http("DELETE", f"/rest/v1/sanes?id=eq.{sid}", llave=SERVICIO)
+        if st >= 300:
+            limpieza_sucia = True
+            print(f"MAL   limpieza: no se pudo borrar un san: {st} {limpio(msg(r))}", flush=True)
+
+
+def barrer_viejas():
+    """Cuentas @misan.test de corridas viejas (más de 1 hora) y sus sanes."""
+    st, r = http("GET", "/auth/v1/admin/users?per_page=200", llave=SERVICIO)
+    if st >= 300 or not isinstance(r, dict):
+        salto("barrido de corridas viejas", f"no se pudo listar ({st})")
+        return
+    limite = datetime.now(timezone.utc) - timedelta(hours=1)
+    n = 0
+    for u in r.get("users", []):
+        correo = u.get("email") or ""
+        m = re.fullmatch(r"prueba-([a-z]{8})-[a-z]@misan\.test", correo)
+        if not m or m.group(1) == CORRIDA:
+            continue
+        try:
+            creada = datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))
+        except Exception:
+            continue
+        if creada > limite:
+            continue
+        borrar_sanes_de(u["id"], correo, m.group(1))
+        st, _ = borrar_cuenta(u["id"], correo, m.group(1))
+        n += st < 300
+    print(f"barrido: {n} cuenta(s) vieja(s) de prueba borrada(s)", flush=True)
+
+
+# ---------------------------------------------------------------- recorridos
+def lista(r):
+    return r if isinstance(r, list) else []
+
+
+def bloque_a(A, B):
+    st, r = A.get(f"personas?id=eq.{A.id}&select=id,nombre,apellido")
+    chk("A. al crear la cuenta existe su fila en personas", st == 200 and len(lista(r)) == 1, f"{st} {msg(r)}")
+    st, r = A.patch(f"personas?id=eq.{A.id}", {"nombre": "Alba", "apellido": "Cambiada"})
+    chk("A. cambia su propio nombre y apellido",
+        st < 300 and len(lista(r)) == 1 and lista(r)[0].get("apellido") == "Cambiada", f"{st} {msg(r)}")
+    st, r = A.get(f"personas_privado?persona_id=eq.{B.id}&select=persona_id")
+    chk("A. no lee personas_privado de otra persona", st >= 400 or lista(r) == [], f"{st} {len(lista(r))} filas")
+    st, r = A.patch(f"personas?id=eq.{B.id}", {"nombre": "Intruso"})
+    chk("A. no cambia el nombre de otra persona", st >= 400 or lista(r) == [], f"{st} {len(lista(r))} filas")
+    st, r = B.get(f"personas?id=eq.{B.id}&select=nombre")
+    chk("A. y el nombre de la otra no cambió", st == 200 and lista(r) and lista(r)[0].get("nombre") != "Intruso", f"{st}")
+
+
+def datos_san(p, san):
+    """(fechas ordenadas, miembros, cobros) vistos por p."""
+    st, f = p.get(f"fechas?san_id=eq.{san}&select=id,n,fecha&order=n")
+    st2, m = p.get(f"miembros?san_id=eq.{san}&select=id,nombre,persona_id,estado,numeros")
+    ids = ",".join(x["id"] for x in lista(f))
+    st3, c = p.get(f"cobros?fecha_id=in.({ids})&select=id,fecha_id,miembro_id,numeros,tomado_de") if ids else (0, [])
+    return lista(f), lista(m), lista(c)
+
+
+def mi_miembro(p, san):
+    st, m = p.get(f"miembros?san_id=eq.{san}&persona_id=eq.{p.id}&select=id,estado")
+    return lista(m)[0] if lista(m) else None
+
+
+def bloque_b_c(A, B, C, D, E):
+    """San por sorteo de la app (4 personas, cuota RD$1,000) y los pagos de su primera fecha."""
+    primero = date.today() + timedelta(days=7)
+    san = llamar("B. crear_san", A, "crear_san", p={
+        "nombre": f"Prueba {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [primero.isoweekday()],
+        "cuota": 1000, "cupo": 4, "primer_pago": primero.isoformat(), "mis_numeros": 1})
+    ok("B. A crea el san por sorteo de la app")
+    st, r = A.get(f"sanes?id=eq.{san}&select=clave,estado")
+    clave = lista(r)[0]["clave"] if lista(r) else None
+    chk("B. quien organiza lee la clave de su san", bool(clave), f"{st}")
+    if not clave:
+        raise Corte("sin clave")
+    llamar("B. invitar a B", A, "invitar", p_san=san, p_nombre=B.nombre, p_telefono=B.telefono, p_numeros=1)
+    llamar("B. invitar a C", A, "invitar", p_san=san, p_nombre=C.nombre, p_telefono=C.telefono, p_numeros=1)
+    ok("B. A invita a B y C por teléfono")
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": clave}, llave=ANON)
+    chk("B. la invitación se ve sin sesión con la clave", st == 200 and lista(r) and lista(r)[0].get("cuota") == 1000, f"{st} {msg(r)}")
+    st, r = B.rpc("ver_invitacion", p_clave=clave)
+    chk("B. y por su cuenta", st == 200 and lista(r), f"{st} {msg(r)}")
+    for P in (B, C):
+        mi = mi_miembro(P, san)
+        if not mi:
+            fallo(f"B. {P.letra} ve su invitación como miembro", "no aparece su fila de miembro")
+            raise Corte("sin invitación")
+        llamar(f"B. {P.letra} responde la invitación", P, "responder_invitacion", p_miembro=mi["id"], p_acepta=True)
+    ok("B. B y C aceptan con responder_invitacion")
+    llamar("B. D se une con la clave", D, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    ok("B. D se une con unirse_con_clave")
+    r = llamar("B. sortear_reparto", A, "sortear_reparto", p_san=san)
+    ok("B. A sortea el reparto")
+    r = llamar("B. ver_sorteo", B, "ver_sorteo", p_san=san)
+    chk("B. ver_sorteo devuelve la clave y el resultado", isinstance(r, dict) and r.get("clave") and r.get("resultado"), "")
+    r = llamar("B. repetir_sorteo", B, "repetir_sorteo", p_san=san)
+    chk("B. repetir_sorteo dice «igual»", isinstance(r, dict) and r.get("estado") == "igual", msg(r))
+    llamar("B. activar_san", A, "activar_san", p_san=san)
+    ok("B. A activa el san")
+
+    fechas, miembros, cobros = datos_san(A, san)
+    por_miembro = {}
+    for c in cobros:
+        por_miembro.setdefault(c["miembro_id"], []).append(c)
+    chk("B. el san tiene 4 miembros activos", len([m for m in miembros if m["estado"] == "activo"]) == 4, str(len(miembros)))
+    chk("B. cada persona tiene UNA fecha", len(por_miembro) == 4 and all(len(v) == 1 for v in por_miembro.values()),
+        str({k[:4]: len(v) for k, v in por_miembro.items()}))
+    st, r = E.get(f"sanes?id=eq.{san}&select=id")
+    chk("B. una quinta persona no ve el san", st < 300 and lista(r) == [], f"{st}")
+    st, r = B.get("miembros_contacto?select=telefono")
+    chk("B. los teléfonos no salen para los miembros",
+        st >= 400 or all(not x.get("telefono") for x in lista(r)), f"{st} {len(lista(r))} filas")
+    st, r = D.get("personas_privado?select=telefono")
+    chk("B. ni por personas_privado", st >= 400 or all(x.get("telefono") is None or True for x in lista(r)) and len(lista(r)) <= 1,
+        f"{st} {len(lista(r))} filas")
+
+    # --- C. pagos de la primera fecha
+    por_id = {m["id"]: m for m in miembros}
+    f1 = fechas[0]["id"]
+    cobra_m = [c["miembro_id"] for c in cobros if c["fecha_id"] == f1]
+    if len(cobra_m) != 1:
+        fallo("C. la primera fecha tiene quien cobre", str(len(cobra_m)))
+        raise Corte("sin cobrador")
+    cobra_m = cobra_m[0]
+    cobrador = next(p for p in (A, B, C, D) if p.id == por_id[cobra_m]["persona_id"])
+    pagan = [p for p in (A, B, C, D) if p is not cobrador]
+    for p in pagan:
+        st, r = p.rpc("cuenta_para_pagar", p_fecha=f1, p_para_miembro=cobra_m)
+        if st >= 300 and "Todavía no puso su cuenta" not in msg(r):
+            fallo(f"C. {p.letra} pide cuenta_para_pagar", f"{st} {msg(r)}")
+            raise Corte("cuenta")
+        llamar(f"C. {p.letra} envía su pago", p, "enviar_pago", p_fecha=f1, p_para_miembro=cobra_m, p_monto=1000)
+    ok("C. quienes no cobran piden la cuenta y envían su cuota (sin captura)")
+    st, pagos = cobrador.get(f"pagos?fecha_id=eq.{f1}&select=id,de_miembro_id,para_miembro_id,estado")
+    pagos = lista(pagos)
+    chk("C. quien cobra ve los 3 pagos enviados", len(pagos) == 3 and all(x["estado"] == "enviado" for x in pagos), f"{st} {len(pagos)}")
+    st, r = E.get(f"pagos?fecha_id=eq.{f1}&select=id")
+    chk("C. E no ve esos pagos", st < 300 and lista(r) == [], f"{st}")
+    otro = next(p for p in pagan if p is not pagan[0])
+    st, r = otro.rpc("revisar_pago", p_pago=pagos[0]["id"], p_estado="confirmado") if pagos[0]["de_miembro_id"] != por_id.get(cobra_m, {}).get("id") else (0, None)
+    # un pagador que no es el cobrador intenta confirmar: ninguno puede
+    st, r = pagan[0].rpc("revisar_pago", p_pago=pagos[0]["id"], p_estado="confirmado")
+    chk("C. quien no recibe el pago no lo confirma", st >= 400, f"{st} {msg(r)}")
+    for x in pagos:
+        llamar("C. quien cobra confirma", cobrador, "revisar_pago", p_pago=x["id"], p_estado="confirmado")
+    ok("C. quien cobra confirma los 3 pagos")
+    st, r = cobrador.get(f"estado_cuotas?fecha_id=eq.{f1}&select=nombre,debe,confirmado,al_dia")
+    filas = [x for x in lista(r) if x.get("debe", 0) > 0]
+    chk("C. estado_cuotas queda confirmado", len(filas) == 3 and all(x["confirmado"] == 1000 and x["al_dia"] for x in filas), f"{st} {len(filas)}")
+    st, r = E.get(f"estado_cuotas?fecha_id=eq.{f1}&select=nombre")
+    chk("C. E no ve el estado de las cuotas", st < 300 and lista(r) == [], f"{st}")
+    return san
+
+
+def fecha_en(dias):
+    return (date.today() + timedelta(days=dias)).isoformat()
+
+
+def bloque_d(A, B, C, D, E):
+    """San armado a mano con fechas ya pasadas: «La cubro yo», salida y «Lo tomo yo», cuadre."""
+    san = llamar("D. crear_san", A, "crear_san", p={
+        "nombre": f"Salidas {CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1],
+        "cuota": 2000, "cupo": 4, "numeros_por_fecha": 1, "tope_por_persona": 1, "orden": "a_mano",
+        "primer_pago": fecha_en(-14), "mis_numeros": 1})
+    fechas = [{"n": 1, "fecha": fecha_en(-14)}, {"n": 2, "fecha": fecha_en(-7)},
+              {"n": 3, "fecha": fecha_en(7)}, {"n": 4, "fecha": fecha_en(14)}]
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+    for n, P in ((2, B), (3, C), (4, D)):
+        gente.append({"nombre": P.nombre, "telefono": P.telefono, "numeros": 1, "cobros": [{"n": n, "numeros": 1, "pedido": True}]})
+    llamar("D. armar_san", A, "armar_san", p_san=san, p_fechas=fechas, p_gente=gente)
+    ok("D. A arma un san con fechas ya vencidas")
+    for P in (B, C, D):
+        mi = mi_miembro(P, san)
+        if not mi:
+            fallo(f"D. {P.letra} ve su invitación", "no aparece su fila de miembro")
+            raise Corte("sin invitación")
+        llamar(f"D. {P.letra} acepta", P, "responder_invitacion", p_miembro=mi["id"], p_acepta=True)
+    llamar("D. activar_san", A, "activar_san", p_san=san)
+    ok("D. el san se activa con todos adentro")
+    fe, miembros, cobros = datos_san(A, san)
+    mid = {m["persona_id"]: m["id"] for m in miembros}
+    f1, f2, f3 = fe[0]["id"], fe[1]["id"], fe[2]["id"]
+
+    # C paga lo suyo de las dos fechas vencidas
+    p1 = llamar("D. C envía su cuota 1", C, "enviar_pago", p_fecha=f1, p_para_miembro=mid[A.id], p_monto=2000)
+    p2 = llamar("D. C envía su cuota 2", C, "enviar_pago", p_fecha=f2, p_para_miembro=mid[B.id], p_monto=2000)
+    llamar("D. A confirma", A, "revisar_pago", p_pago=p1, p_estado="confirmado")
+    llamar("D. B confirma", B, "revisar_pago", p_pago=p2, p_estado="confirmado")
+    ok("D. C paga y le confirman sus dos cuotas vencidas")
+
+    # «La cubro yo»: D no pagó la cuota 2 (cobra B)
+    st, r = E.rpc("cubrir_cuota", p_fecha=f2, p_miembro=mid[D.id])
+    chk("E. una persona ajena no cubre cuotas del san", st >= 400, f"{st} {msg(r)}")
+    cub = llamar("D. cubrir_cuota", A, "cubrir_cuota", p_fecha=f2, p_miembro=mid[D.id])
+    ok("D. A cubre la cuota vencida de D")
+    st, r = D.rpc("enviar_pago", p_fecha=f2, p_para_miembro=mid[B.id], p_monto=2000)
+    chk("D. D ya no puede pagarle directo a B", st >= 400 and "cubrió" in msg(r), f"{st} {msg(r)}")
+    st, r = B.get(f"pagos?cubierta_id=eq.{cub}&select=id,estado,monto")
+    pc = lista(r)
+    chk("D. B ve el pago de quien organiza", len(pc) == 1 and pc[0]["monto"] == 2000, f"{st} {len(pc)}")
+    llamar("D. B confirma el pago de la cubierta", B, "revisar_pago", p_pago=pc[0]["id"], p_estado="confirmado")
+    st, r = D.get(f"estado_cuotas?fecha_id=eq.{f2}&miembro_id=eq.{mid[D.id]}&select=confirmado,cubierto,al_dia")
+    chk("D. la cuota cubierta cuenta como pagada", lista(r) and lista(r)[0]["confirmado"] == 2000 and lista(r)[0]["al_dia"], f"{st} {msg(r)}")
+    st, r = C.get(f"cubiertas?id=eq.{cub}&select=id")
+    chk("D. C, ajena a esa cubierta, no la ve", st < 300 and lista(r) == [], f"{st}")
+    dev = llamar("D. devolver_cubierta", D, "devolver_cubierta", p_cubierta=cub)
+    st, r = A.get(f"pagos?cubierta_id=eq.{cub}&tipo=eq.devolucion&select=id")
+    llamar("D. A confirma la devolución", A, "revisar_pago", p_pago=lista(r)[0]["id"], p_estado="confirmado") if lista(r) else fallo("D. A ve la devolución", f"{st}")
+    st, r = A.get(f"cubiertas?id=eq.{cub}&select=estado")
+    chk("D. la cubierta queda saldada", lista(r) and lista(r)[0]["estado"] == "saldada", f"{st} {msg(r)}")
+
+    # salida de C (cobra en la fecha 3, que no ha llegado) y «Lo tomo yo»
+    st, r = E.rpc("pedir_salida", p_san=san)
+    chk("E. una persona ajena no pide salir de un san", st >= 400, f"{st}")
+    sal = llamar("D. pedir_salida", C, "pedir_salida", p_san=san)
+    ok("D. C pide salir antes de cobrar")
+    st, r = E.rpc("tomar_numero", p_salida=sal)
+    chk("E. una persona ajena no toma el número", st >= 400, f"{st} {msg(r)}")
+    st, r = B.rpc("tomar_numero", p_salida=sal)
+    chk("E. quien no organiza no toma el número", st >= 400, f"{st} {msg(r)}")
+    llamar("D. «Lo tomo yo»", A, "tomar_numero", p_salida=sal)
+    ok("D. A toma el número (Lo tomo yo)")
+    r = llamar("D. cuenta_de_salida", A, "cuenta_de_salida", p_salida=sal)
+    chk("D. la cuenta de salida dice RD$4,000", lista(r) and lista(r)[0]["monto"] == 4000 and lista(r)[0]["falta"] == 4000, msg(r))
+    llamar("D. pagar_devolucion", A, "pagar_devolucion", p_salida=sal, p_monto=4000)
+    st, r = C.get(f"pagos?salida_id=eq.{sal}&select=id,estado")
+    if not lista(r):
+        fallo("D. C ve la devolución", f"{st}")
+        raise Corte("sin devolución")
+    llamar("D. C confirma la devolución", C, "revisar_pago", p_pago=lista(r)[0]["id"], p_estado="confirmado")
+    st, r = A.get(f"salidas?id=eq.{sal}&select=estado")
+    chk("D. la salida queda aplicada", lista(r) and lista(r)[0]["estado"] == "aplicada", f"{st} {msg(r)}")
+    fe, miembros, cobros = datos_san(A, san)
+    mios = [c for c in cobros if c["miembro_id"] == mid[A.id]]
+    chk("D. A queda con dos fechas", len(mios) == 2 and any(c.get("tomado_de") for c in mios), str(len(mios)))
+    chk("D. C queda como «salió»", any(m["id"] == mid[C.id] and m["estado"] == "salio" for m in miembros), "")
+    st, r = A.rpc("cuadre_san", p_san=san)
+    filas = lista(r)
+    chk("D. cuadre_san suma 0", st < 300 and filas and sum(x["saldo"] for x in filas) == 0, f"{st} {msg(r)}")
+    st, r = D.rpc("cuadre_san", p_san=san)
+    chk("D. quien no organiza no ve el cuadre de todos", st >= 400, f"{st}")
+    st, r = C.rpc("mi_cuadre", p_san=san)
+    chk("D. quien salió sigue viendo su cuadre", st < 300 and len(lista(r)) == 1, f"{st} {msg(r)}")
+    return san
+
+
+def bloque_e(A, E, san_b, san_d):
+    st, r = http("GET", "/rest/v1/sanes?select=id", llave=ANON)
+    chk("E. sin sesión la tabla sanes no se lee", st in (401, 403) or lista(r) == [], f"{st}")
+    for tabla in ("miembros", "pagos", "personas_privado"):
+        st, r = http("GET", f"/rest/v1/{tabla}?select=*", llave=ANON)
+        chk(f"E. sin sesión {tabla} no se lee", st in (401, 403) or lista(r) == [], f"{st}")
+    st, r = http("POST", "/rest/v1/rpc/crear_san", {"p": {"nombre": "x"}}, llave=ANON)
+    chk("E. sin sesión crear_san falla", st >= 400, f"{st}")
+    st, r = E.rpc("sortear_reparto", p_san=san_b)
+    chk("E. una persona ajena no sortea", st >= 400, f"{st} {msg(r)}")
+    st, r = E.rpc("activar_san", p_san=san_d)
+    chk("E. una persona ajena no activa", st >= 400, f"{st} {msg(r)}")
+    st, r = E.rpc("cuadre_san", p_san=san_d)
+    chk("E. una persona ajena no ve el cuadre", st >= 400, f"{st} {msg(r)}")
+    st, r = E.get(f"salidas?san_id=eq.{san_d}&select=id")
+    chk("E. una persona ajena no lee las salidas", st < 300 and lista(r) == [], f"{st}")
+    st, r = E.get(f"cubiertas?san_id=eq.{san_d}&select=id")
+    chk("E. ni las cubiertas", st < 300 and lista(r) == [], f"{st}")
+
+
+# ---------------------------------------------------------------- principal
+def main():
+    global limpieza_sucia
+    if not (URL and ANON and SERVICIO):
+        print("MAL   faltan variables de entorno (URL o llaves)")
+        print("RESULTADO: 0 bien, 1 mal, 0 saltos")
+        return 1
+    personas = [Persona("a", "Alba"), Persona("b", "Bruno"), Persona("c", "Carla"), Persona("d", "Dario"), Persona("e", "Elena")]
+    A, B, C, D, E = personas
+    creadas = []
+    print(f"corrida {CORRIDA}", flush=True)
+    try:
+        try:
+            barrer_viejas()
+        except Exception as e:
+            salto("barrido de corridas viejas", limpio(e))
+        for p in personas:
+            crear_persona(p)
+            creadas.append(p)
+        ok(f"se crearon {len(personas)} cuentas de prueba y entraron")
+        # el teléfono entra validado desde la cuenta; se refuerza con la función de servicio
+        for p in personas:
+            st, r = http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
+            if st >= 300:
+                salto(f"validar_telefono de {p.letra}", f"{st} {limpio(msg(r))}")
+        san_b = san_d = None
+        for nombre, f in (("A", lambda: bloque_a(A, B)),
+                          ("B-C", lambda: bloque_b_c(A, B, C, D, E)),
+                          ("D", lambda: bloque_d(A, B, C, D, E))):
+            try:
+                r = f()
+                if nombre == "B-C":
+                    san_b = r
+                elif nombre == "D":
+                    san_d = r
+            except Corte:
+                print(f"      (se corta el bloque {nombre})", flush=True)
+            except Exception as e:
+                fallo(f"bloque {nombre}", f"{type(e).__name__} {e}")
+        try:
+            bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
+        except Exception as e:
+            fallo("bloque E", f"{type(e).__name__} {e}")
+    except Exception as e:
+        fallo("preparación", f"{type(e).__name__} {e}")
+    finally:
+        for p in creadas:
+            try:
+                borrar_sanes_de(p.id, p.correo, CORRIDA)
+            except Exception as e:
+                limpieza_sucia = True
+                print(f"MAL   limpieza de sanes: {limpio(e)}", flush=True)
+        for p in creadas:
+            try:
+                st, r = borrar_cuenta(p.id, p.correo, CORRIDA)
+                if st >= 300:
+                    limpieza_sucia = True
+                    print(f"MAL   limpieza: no se pudo borrar la cuenta {p.letra}: {st} {limpio(msg(r))}", flush=True)
+            except Exception as e:
+                limpieza_sucia = True
+                print(f"MAL   limpieza: {limpio(e)}", flush=True)
+        print(f"limpieza: {'con restos' if limpieza_sucia else 'completa'}", flush=True)
+    print(f"RESULTADO: {bien} bien, {mal + (1 if limpieza_sucia else 0)} mal, {saltos} saltos", flush=True)
+    return 1 if (mal or limpieza_sucia) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

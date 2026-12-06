@@ -1,0 +1,15 @@
+# Pruebas de punta a punta en la nube
+
+`pruebas_nube.py` hace el recorrido real por la API de Supabase (solo biblioteca estándar de Python). Corre en GitHub con el flujo `pruebas-nube.yml` en cada push que toque `supabase/nube/**`; no se corre desde ninguna computadora.
+
+## Seguridad
+- Solo crea y borra cuentas `prueba-<corrida>-<letra>@misan.test` (corrida = 8 letras al azar). Antes de borrar comprueba dominio, prefijo y código de la corrida; la cuenta real del dueño nunca se toca.
+- Todo se hace COMO las personas de prueba (su JWT y la llave pública). La llave de servicio solo crea y borra esas cuentas, valida su teléfono y limpia (pagos y sanes de esta corrida, que no cuelgan en cascada).
+- Limpieza en un `finally`; al empezar barre cuentas de prueba de corridas viejas (más de 1 hora).
+- Nada de llaves, JWT ni teléfonos completos en la salida. Teléfonos de prueba `+1809555` + 4 cifras al azar.
+
+## Qué recorre
+A. Cuenta y persona (editar lo propio, no lo ajeno). B. San por sorteo de la app con 4 personas (invitar, aceptar, unirse con clave, sortear, `ver_sorteo`, `repetir_sorteo`, activar; una fecha por persona; una ajena no lo ve; sin teléfonos). C. Pagos de la primera fecha (`enviar_pago`, `revisar_pago`, `estado_cuotas`). D. En un san armado a mano con fechas ya vencidas: «La cubro yo», `devolver_cubierta`, salida con «Lo tomo yo», devolución, `cuadre_san`. E. Negativos: sin sesión y personas ajenas.
+
+## Cómo leer el resultado
+Cada paso imprime `bien  <qué>`, `MAL   <qué>: <detalle>` o `salto <qué>: <por qué>`. La última línea es `RESULTADO: <n> bien, <m> mal, <k> saltos`; el código de salida es 1 si hay algún `MAL` o la limpieza dejó restos.
