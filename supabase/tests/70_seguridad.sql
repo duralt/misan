@@ -38,8 +38,8 @@ select is((select count(*)::int from storage.objects where name = 'a0000000-0000
 
 -- 3. Sorteo con semilla.
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.a', public.crear_san('{"nombre":"A","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
-select set_config('t.b', public.crear_san('{"nombre":"B","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.a', public.crear_san('{"entran_solos":true,"nombre":"A","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.b', public.crear_san('{"entran_solos":true,"nombre":"B","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.ca', (select clave from public.sanes where id = current_setting('t.a')::uuid), true);
 select set_config('t.cb', (select clave from public.sanes where id = current_setting('t.b')::uuid), true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');

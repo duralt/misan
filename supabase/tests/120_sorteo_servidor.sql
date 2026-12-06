@@ -293,7 +293,7 @@ select throws_ok($$ select public.sortear_reparto(current_setting('t.s')::uuid) 
 reset role;
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.rf', public.crear_san('{"nombre":"Rifa dos","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"orden":"rifa_cada_entrega","primer_pago":"2027-09-06","mis_numeros":2}'::jsonb)::text, true);
+select set_config('t.rf', public.crear_san('{"entran_solos":true,"nombre":"Rifa dos","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":4,"numeros_por_fecha":2,"tope_por_persona":2,"orden":"rifa_cada_entrega","primer_pago":"2027-09-06","mis_numeros":2}'::jsonb)::text, true);
 select set_config('t.rfc', (select clave from public.sanes where id = current_setting('t.rf')::uuid), true);
 select throws_ok($$ select public.armar_san(current_setting('t.rf')::uuid, '[{"n":1,"fecha":"2027-09-06"},{"n":2,"fecha":"2027-09-13"}]'::jsonb,
     '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2,"pedido":true}]},{"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[]}]'::jsonb) $$,

@@ -113,3 +113,10 @@ Todo pasa por funciones; la app no escribe estas tablas (RLS en `salidas` y `cub
 
 **Pendiente (borrar mi cuenta):** hoy no se puede borrar una cuenta con sanes o membresías (`sanes_organizadora_id_fkey`, `miembros_persona_id_fkey`) y no habrá borrado en cascada de dinero ajeno.
 Será una función propia: se niega si la persona está en un san activo; si no, quita sus datos personales y deja el historial.
+
+## Invitación personal (migración `20261206150000_invitacion_personal.sql`)
+
+- **Código personal:** cada fila `miembros` en `invitado` tiene un código de 16 caracteres al azar en `miembros_invitacion` (tabla sin permisos para la app; la crea un trigger al invitar o armar, también para las filas ya existentes; se borra al dejar de ser `invitado` o al retirar la invitación; invitar de nuevo da uno nuevo). `invitaciones_del_san(san)` (solo quien organiza) lista nombre, números y código de las filas `invitado` para compartir el enlace `#/u/<código>`. `aceptar_invitacion(código)` engancha esa fila a quien llama y la deja `activo` (un solo uso; «Esa invitación no existe o ya se usó.», «Ya estás en este san.»); `rechazar_invitacion(código)` la deja `rechazo`. El enganche por teléfono validado sigue: el primero que ocurra gana.
+- **`ver_invitacion(clave o código)`** (pública) devuelve además orden, días, primera fecha, números por fecha, tope, `entran_solos`, `para_nombre`, `numeros` y `personal`. `organizadora` ahora es nombre e inicial del apellido. Nunca teléfonos. No hay límite de intentos (el código tiene 96 bits).
+- **`sanes.entran_solos`** (por defecto `false`, lo acepta `crear_san`): con `false`, `unirse_con_clave` no crea una fila nueva («Este san es por invitación: pídele tu enlace a quien organiza.»); quien ya tiene su fila invitada sigue pudiendo reclamarla con la clave.
+- **Tope con medio:** `tope_por_persona` es `numeric(6,1)` (0.5 o entero ≥ 1) y 0.5 solo con `medios`.

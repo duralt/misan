@@ -460,6 +460,39 @@ def bloque_e(A, E, san_b, san_d):
     chk("E. ni las cubiertas", st < 300 and lista(r) == [], f"{st}")
 
 
+def bloque_f(A, B, E):
+    """Invitación personal (DB11): se salta mientras la función no exista en producción."""
+    st, r = A.rpc("invitaciones_del_san", p_san="00000000-0000-0000-0000-000000000000")
+    if st == 404:
+        salto("F. invitación personal", "aceptar_invitacion / invitaciones_del_san todavía no están en la base de producción")
+        return
+    tel = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+    san = llamar("F. crear_san", A, "crear_san", p={
+        "nombre": f"Personal {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 2, "primer_pago": fecha_en(30), "mis_numeros": 1})
+    llamar("F. invitar por teléfono", A, "invitar", p_san=san, p_nombre="Invitada Prueba", p_telefono=tel, p_numeros=1)
+    filas = lista(llamar("F. invitaciones_del_san", A, "invitaciones_del_san", p_san=san))
+    chk("F. A lee el código de la invitación", len(filas) == 1 and len(filas[0].get("codigo", "")) == 16, str(len(filas)))
+    if len(filas) != 1:
+        raise Corte("sin código")
+    codigo = filas[0]["codigo"]
+    st, r = E.rpc("invitaciones_del_san", p_san=san)
+    chk("F. una persona ajena no lee los códigos", st >= 400, f"{st}")
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": codigo}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("F. sin sesión se ve la invitación con el código personal",
+        st == 200 and fila.get("personal") is True and fila.get("para_nombre") == "Invitada Prueba", f"{st} {msg(r)}")
+    chk("F. y no trae teléfonos", "+1809" not in json.dumps(fila) and "809555" not in json.dumps(fila), "")
+    mi = llamar("F. aceptar_invitacion", B, "aceptar_invitacion", p_codigo=codigo)
+    st, r = A.get(f"miembros?san_id=eq.{san}&select=id,persona_id,estado")
+    mm = lista(r)
+    suyo = [m for m in mm if m["id"] == mi]
+    chk("F. B queda activo en SU fila y el san sigue con 2 miembros",
+        len(mm) == 2 and len(suyo) == 1 and suyo[0]["persona_id"] == B.id and suyo[0]["estado"] == "activo", f"{len(mm)}")
+    st, r = B.rpc("aceptar_invitacion", p_codigo=codigo)
+    chk("F. el código sirve una sola vez", st >= 400, f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -499,6 +532,12 @@ def main():
                 print(f"      (se corta el bloque {nombre})", flush=True)
             except Exception as e:
                 fallo(f"bloque {nombre}", f"{type(e).__name__} {e}")
+        try:
+            bloque_f(A, B, E)
+        except Corte:
+            print("      (se corta el bloque F)", flush=True)
+        except Exception as e:
+            fallo("bloque F", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:

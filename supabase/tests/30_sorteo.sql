@@ -25,7 +25,7 @@ select throws_ok($$ select public.sortear_reparto('b0000000-0000-4000-8000-00000
   'Un san por números no se sortea en la app');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.san', public.crear_san('{"nombre":"Sorteo","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.san', public.crear_san('{"entran_solos":true,"nombre":"Sorteo","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":3,"primer_pago":"2027-01-04","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.clave', (select clave from public.sanes where id = current_setting('t.san')::uuid), true);
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
@@ -60,7 +60,7 @@ select throws_ok($$ select public.sortear_reparto(current_setting('t.san')::uuid
 
 -- rifa en cada entrega
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.rifa', public.crear_san('{"nombre":"Rifa","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":2,"orden":"rifa_cada_entrega","primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.rifa', public.crear_san('{"entran_solos":true,"nombre":"Rifa","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":2,"orden":"rifa_cada_entrega","primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
 select set_config('t.clave2', (select clave from public.sanes where id = current_setting('t.rifa')::uuid), true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select public.unirse_con_clave(current_setting('t.clave2'), 1);
