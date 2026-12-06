@@ -805,3 +805,18 @@ grant execute on function
   public.pedir_division(uuid, text, text, numeric), public.revisar_pago(uuid, public.estado_pago), public.armar_san(uuid, jsonb, jsonb)
   to authenticated;
 grant execute on function public.ver_invitacion(text) to anon, authenticated;
+
+create function public.cambiar_entran_solos(p_san uuid, p_si boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare s public.sanes;
+begin
+  perform public.quien();
+  select * into s from public.sanes where id = p_san for update;
+  if not found or not public.es_organizadora(p_san) then raise exception 'Solo quien organiza cambia cómo se entra al san.'; end if;
+  if s.estado <> 'formando' then raise exception 'El san ya empezó: ya no se cambia cómo se entra.'; end if;
+  if p_si is null then raise exception 'Falta decir si entran solos'; end if;
+  update public.sanes set entran_solos = p_si where id = p_san;
+end;
+$$;
+revoke execute on function public.cambiar_entran_solos(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.cambiar_entran_solos(uuid, boolean) to authenticated;

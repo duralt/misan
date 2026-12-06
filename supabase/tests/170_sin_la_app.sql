@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(61);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -141,6 +141,27 @@ select set_config('t.b', public.guardar_borrador(null, 'Borrador', '{"x":1}'::js
 select is((select san_id from public.mis_borradores() where id = current_setting('t.b')::uuid), null::uuid, 'Un borrador sin san no trae san_id');
 select public.vincular_borrador(current_setting('t.b')::uuid, current_setting('t.f')::uuid);
 select is((select san_id from public.mis_borradores() where id = current_setting('t.b')::uuid), current_setting('t.f')::uuid, 'Ligado a su san, lo trae');
+
+-- cómo se entra al san
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select set_config('t.g', public.crear_san('{"nombre":"Entradas","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":5,"primer_pago":"2027-12-06","mis_numeros":1}'::jsonb)::text, true);
+select set_config('t.gc', (select clave from public.sanes where id = current_setting('t.g')::uuid), true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select throws_ok($$ select public.unirse_con_clave(current_setting('t.gc'), 1) $$, 'P0001', 'Este san es por invitación: pídele tu enlace a quien organiza.', 'Apagado, la clave sola no deja entrar');
+select throws_ok($$ select public.cambiar_entran_solos(current_setting('t.g')::uuid, true) $$, 'P0001', 'Solo quien organiza cambia cómo se entra al san.', 'Quien no organiza no lo cambia');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.cambiar_entran_solos(current_setting('t.g')::uuid, true) $$, 'Quien organiza lo enciende');
+select is((select entran_solos from public.sanes where id = current_setting('t.g')::uuid), true, 'Queda encendido y se lee');
+select pg_temp.como('a0000000-0000-4000-8000-000000000005');
+select lives_ok($$ select public.unirse_con_clave(current_setting('t.gc'), 1) $$, 'Encendido, entra con la clave');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select lives_ok($$ select public.cambiar_entran_solos(current_setting('t.g')::uuid, false) $$, 'Quien organiza lo apaga');
+select pg_temp.como('a0000000-0000-4000-8000-000000000004');
+select throws_ok($$ select public.unirse_con_clave(current_setting('t.gc'), 1) $$, 'P0001', 'Este san es por invitación: pídele tu enlace a quien organiza.', 'Apagado otra vez, ya no entra');
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
+select throws_ok($$ select public.cambiar_entran_solos(current_setting('t.s')::uuid, true) $$, 'P0001', 'El san ya empezó: ya no se cambia cómo se entra.', 'Con el san activo ya no se cambia');
+select pg_temp.como(null);
+select throws_ok($$ select public.cambiar_entran_solos(current_setting('t.g')::uuid, true) $$, '42501', null, 'Sin sesión no se cambia');
 
 -- permisos
 select pg_temp.como(null);

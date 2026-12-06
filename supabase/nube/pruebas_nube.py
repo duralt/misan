@@ -558,6 +558,26 @@ def bloque_g(A, B, C):
     chk("G. C hereda el pago ya hecho", len(lista(r)) == 1 and lista(r)[0]["estado"] == "confirmado", f"{st} {msg(r)}")
 
 
+def bloque_h(A, D, E):
+    """Cómo se entra al san (DB12): se salta mientras la función no exista en producción."""
+    st, r = A.rpc("cambiar_entran_solos", p_san="00000000-0000-0000-0000-000000000000", p_si=True)
+    if st == 404:
+        salto("H. entran_solos", "cambiar_entran_solos todavía no está en la base de producción")
+        return
+    san = llamar("H. crear_san", A, "crear_san", p={
+        "nombre": f"Entradas {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 4, "primer_pago": fecha_en(30), "mis_numeros": 1})
+    st, r = A.get(f"sanes?id=eq.{san}&select=clave")
+    clave = lista(r)[0]["clave"] if lista(r) else ""
+    llamar("H. A enciende entran_solos", A, "cambiar_entran_solos", p_san=san, p_si=True)
+    llamar("H. una cuenta nueva entra con la clave general", D, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    llamar("H. A apaga entran_solos", A, "cambiar_entran_solos", p_san=san, p_si=False)
+    st, r = E.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
+    chk("H. apagado, otra cuenta nueva ya no entra", st >= 400 and "es por invitación" in msg(r), f"{st} {msg(r)}")
+    st, r = D.rpc("cambiar_entran_solos", p_san=san, p_si=True)
+    chk("H. quien no organiza no lo cambia", st >= 400, f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -609,6 +629,12 @@ def main():
             print("      (se corta el bloque G)", flush=True)
         except Exception as e:
             fallo("bloque G", f"{type(e).__name__} {e}")
+        try:
+            bloque_h(A, D, E)
+        except Corte:
+            print("      (se corta el bloque H)", flush=True)
+        except Exception as e:
+            fallo("bloque H", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
