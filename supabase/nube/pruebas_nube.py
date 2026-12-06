@@ -992,15 +992,17 @@ def bloque_p(A, E):
         st, r = A.rpc("soy_admin")
         chk("P. A ahora es administradora", st == 200 and r is True, f"{st}")
         st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500)
+        chk("P. un reporte de una cuenta @misan.test no sale por defecto", st == 200 and not [x for x in lista(r) if CORRIDA in str(x.get("texto", ""))], f"{st}")
+        st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500, p_con_prueba=True)
         mio = [x for x in lista(r) if CORRIDA in str(x.get("texto", ""))]
         chk("P. A ve el reporte de E con su nombre", st == 200 and len(mio) == 1 and E.nombre in str(mio[0].get("de_nombre")), f"{st} {len(mio)}")
         if mio:
             llamar("P. A lo marca resuelto", A, "marcar_reporte", p_reporte=mio[0]["id"], p_estado="resuelto")
-            st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500)
+            st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500, p_con_prueba=True)
             chk("P. ya no sale entre los abiertos", not [x for x in lista(r) if CORRIDA in str(x.get("texto", ""))], f"{st}")
         st, r = A.rpc("mis_avisos", p_limite=200)
         if st < 300:
-            chk("P. A recibió el aviso del reporte", any(x.get("tipo") == "reporte" and CORRIDA in str(x.get("texto", "")) for x in lista(r)), f"{len(lista(r))} avisos")
+            chk("P. un reporte ya NO manda aviso a la campana de A", not any(x.get("tipo") == "reporte" for x in lista(r)), f"{len(lista(r))} avisos")
         st, r = E.rpc("marcar_reporte", p_reporte=CERO, p_estado="visto")
         chk("P. E no marca reportes", 400 <= st < 500, f"{st}")
     finally:
@@ -1032,13 +1034,17 @@ def bloque_q(A, E):
     chk("Q. un reporte de error sin comentario pasa", st == 200 and isinstance(r, str), f"{st} {msg(r)}")
     http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": True}, llave=SERVICIO)
     try:
-        st, r = A.rpc("reportes_para_revisar", p_estado=None, p_limite=500)
+        st, r = A.rpc("reportes_para_revisar", p_estado=None, p_limite=500, p_con_prueba=True)
         mio = [x for x in lista(r) if CORRIDA in str(x.get("detalle", ""))]
         chk("Q. quien administra ve el detalle y el origen", st == 200 and len(mio) == 1 and mio[0].get("origen") == "error" and mio[0].get("texto") == "(sin comentario)", f"{st} {len(mio)}")
-        st, r = A.rpc("resumen_opiniones")
+        st, r = A.rpc("resumen_opiniones", p_con_prueba=True)
         chk("Q. quien administra ve el resumen", st == 200 and lista(r) and lista(r)[0]["cuantas"] >= 1, f"{st} {msg(r)}")
-        st, r = A.rpc("opiniones_para_revisar", p_limite=1000)
+        st, r = A.rpc("opiniones_para_revisar", p_limite=1000, p_con_prueba=True)
         chk("Q. y las opiniones con nombre", st == 200 and any(CORRIDA in str(x.get("comentario", "")) and x.get("de_nombre") for x in lista(r)), f"{st}")
+        st, r = A.rpc("resumen_admin")
+        chk("Q. resumen_admin responde a quien administra", st == 200 and lista(r) and set(lista(r)[0]) == {"reportes_personas", "errores_app", "opiniones_7_dias"}, f"{st} {msg(r)}")
+        st, r = E.rpc("resumen_admin")
+        chk("Q. y se niega a quien no administra", 400 <= st < 500, f"{st}")
     finally:
         http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": False}, llave=SERVICIO)
 
