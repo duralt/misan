@@ -21,8 +21,26 @@ APP_URL = os.environ.get("APP_URL", "https://duralt.github.io/misan/beta/")
 if not APP_URL.endswith("/"):
     APP_URL += "/"
 REF = URL.split("//")[-1].split(".")[0] if URL else ""
-SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida")
+NAVEGADOR = os.environ.get("NAVEGADOR", "chromium").strip().lower() or "chromium"
+SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida", NAVEGADOR)
 os.makedirs(SALIDA, exist_ok=True)
+DISPOSITIVO = {}      # lo llena lanzar(): perfil de iPhone en WebKit, vacío en Chromium
+TACTIL = [False]
+
+
+def lanzar(pw):
+    """Lanza el navegador de NAVEGADOR. Con webkit (motor de Safari, NO un iPhone real) usa el perfil de iPhone."""
+    if NAVEGADOR == "webkit":
+        nombres = sorted((n for n in pw.devices if re.fullmatch(r"iPhone \d+( Pro| Plus| Pro Max)?", n)),
+                         key=lambda n: (int(re.search(r"\d+", n).group()), n))
+        nombre = "iPhone 15" if "iPhone 15" in pw.devices else (nombres[-1] if nombres else None)
+        if nombre:
+            DISPOSITIVO.update(pw.devices[nombre])
+            DISPOSITIVO.pop("default_browser_type", None)
+            TACTIL[0] = bool(DISPOSITIVO.get("has_touch"))
+            print(f"perfil de dispositivo: {nombre}", flush=True)
+        return pw.webkit.launch()
+    return pw.chromium.launch(args=["--no-sandbox"])
 
 
 # ---------------------------------------------------------------- cuentas
@@ -105,8 +123,11 @@ def abrir_contexto(navegador, robot, con_sesion=True, variante=None):
             robot.contexto.close()
         except Exception:
             pass
-    ctx = navegador.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, locale="es-DO",
-                                is_mobile=False)
+    if DISPOSITIVO:
+        ctx = navegador.new_context(**DISPOSITIVO, locale="es-DO")
+    else:
+        ctx = navegador.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, locale="es-DO",
+                                    is_mobile=False)
     ctx.set_default_timeout(15000)
     if con_sesion and robot.sesion:
         ctx.add_init_script(script_sesion(robot.sesion, variante))
@@ -211,11 +232,33 @@ def _a_la_vista(pagina, el):
             caja = el.bounding_box()
         except Exception:
             return
-        if not caja or caja["y"] + caja["height"] <= 830:
+        vp = pagina.viewport_size or {"width": 390, "height": 844}
+        if not caja or caja["y"] + caja["height"] <= vp["height"] - 14:
             return
-        pagina.mouse.move(195, 420)
-        pagina.mouse.wheel(0, 380)
+        try:
+            pagina.mouse.move(vp["width"] / 2, vp["height"] / 2)
+            pagina.mouse.wheel(0, 380)
+        except Exception:
+            pagina.evaluate("window.scrollBy(0, 380)")
         pagina.wait_for_timeout(350)
+
+
+def pulsar(el, doble=False):
+    """El único lugar donde se toca un nodo: con pantalla táctil (perfil de iPhone) es tap, si no, clic."""
+    for fuerza in (False, True):
+        try:
+            if TACTIL[0]:
+                el.tap(timeout=2500, force=fuerza)
+                if doble:
+                    el.tap(timeout=2500, force=True, no_wait_after=True)
+            elif doble:
+                el.dblclick(timeout=2500, force=fuerza)
+            else:
+                el.click(timeout=2500, force=fuerza)
+            return
+        except Exception:
+            if fuerza:
+                raise
 
 
 def tocar(pagina, patron, espera=15, indice=0, doble=False):
@@ -227,11 +270,7 @@ def tocar(pagina, patron, espera=15, indice=0, doble=False):
                 if loc.count() > indice:
                     el = loc.nth(indice)
                     _a_la_vista(pagina, el)
-                    accion = el.dblclick if doble else el.click
-                    try:
-                        accion(timeout=2500)
-                    except Exception:
-                        accion(timeout=2500, force=True)
+                    pulsar(el, doble)
                     return
             except Exception:
                 pass

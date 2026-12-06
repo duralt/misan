@@ -3,8 +3,10 @@
 
 E1 invitar por enlace · E2 empezar y pagar · E3 travesuras. Ver ../supabase/nube/README.md para las reglas.
 """
+import os
 import re
 import sys
+from datetime import date, timedelta
 
 import util as u
 from util import ok, fallo, salto, chk, Corte, http, lista, msg, paso, tocar, escribir, esperar, hay, abrir_app
@@ -440,17 +442,23 @@ def e3(nav, ana, beto, caro, est):
     paso(caro, "13b. enlace de un san ya empezado: mensaje claro", p13b, corta=False)
     print("      se lee: " + u.volcado(pn_, 200), flush=True)
 
-    # 14. Nombre con emojis: el servidor admite hasta 60 letras; se prueba con 80 (debe decir por qué no) y con 60 (debe crearse)
+    # 14. Nombre con emojis y 80 letras: desde la 0.21.1 el campo corta en 60
     base = "🎉 San de la familia Robot 🏠 con un nombre larguísimo para ver si algo se desborda ñandú 💸💸💸 fin " * 2
-    largo, justo = base[:80], base[:60]
+    largo = base[:80]
+    pa = u.abrir_contexto(nav, ana)
 
-    def abrir_asistente(nom):
+    def p14():
         abrir_app(ana)
         esperar(pa, r"Hola, Ana")
         tocar(pa, r"^Nuevo san$")
         tocar(pa, r"Crear un san")
         pa.wait_for_timeout(1500)
-        escribir(pa, r"Nombre del san", nom)
+        # se teclean las 80 letras; el campo se queda con 60
+        tocar_campo = pa.get_by_role("textbox", name=re.compile(r"Nombre del san"))
+        tocar_campo.first.click(force=True)
+        pa.wait_for_timeout(400)
+        pa.keyboard.insert_text(largo)
+        pa.wait_for_timeout(500)
         escribir(pa, r"Cuota en RD", "1000")
         for _ in range(8):
             tocar(pa, r"^Menos$")
@@ -465,32 +473,208 @@ def e3(nav, ana, beto, caro, est):
                 pass
             pa.wait_for_timeout(1200)
         tocar(pa, r"^Crear san$")
-
-    pa = u.abrir_contexto(nav, ana)
-
-    def p14a():
-        abrir_asistente(largo)
-        pa.wait_for_timeout(2500)
-        u.foto(ana, "nombre-80-error")
-        esperar(pa, r"hasta 60|60 letras|60 caracteres", espera=15)
-        ana.errores = []   # el 400 del servidor era lo esperado
-    paso(ana, "14a. nombre de 80 caracteres: el servidor lo rechaza y la app dice el límite (60)", p14a, corta=False)
-    ana.errores = []
-    print("      HALLAZGO (baja): el campo «Nombre del san» deja escribir más de 60 letras; solo al «Crear san» el servidor lo rechaza", flush=True)
-    pa = u.abrir_contexto(nav, ana)
-
-    def p14b():
-        abrir_asistente(justo)
         esperar(pa, r"Armar el san", espera=25)
         pa.wait_for_timeout(1500)
-        u.foto(ana, "nombre-60-armar")
+        u.foto(ana, "nombre-largo-armar")
         tocar(pa, r"^Volver$")
         pa.wait_for_timeout(2500)
-        u.foto(ana, "nombre-60-inicio")
-    paso(ana, "14b. nombre de 60 caracteres con emojis: se crea", p14b, corta=False)
-    filas = sdb(f"sanes?organizadora_id=eq.{ana.id}&select=nombre")
-    chk("El nombre de 60 caracteres con emojis se guardó entero (según la base)", any(f.get("nombre") == justo for f in filas),
-        f"{len(filas)} sanes; largo={len(justo)}")
+        u.foto(ana, "nombre-largo-inicio")
+    paso(ana, "14. escribe 80 letras con emojis y el san se crea", p14, corta=False)
+    filas = [f.get("nombre", "") for f in sdb(f"sanes?organizadora_id=eq.{ana.id}&select=nombre")]
+    cortado = [n for n in filas if n.startswith("🎉 San de la familia")]
+    chk("El nombre quedó cortado en 60 (o hasta 54 si los emojis cuentan doble) (según la base)", bool(cortado) and 54 <= len(cortado[0]) <= 60 and largo.startswith(cortado[0]),
+        f"largos en la base: {[len(n) for n in cortado]}")
+
+
+# ---------------------------------------------------------------- E4: comprobantes de verdad
+DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]     # date.weekday(): lunes = 0
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def corta(d):
+    return f"{DIAS[d.weekday()]} {d.day} {MESES[d.month - 1]}"
+
+
+def imagen(pagina, tipo, ancho, alto, ruido):
+    """Genera una imagen en el propio navegador (canvas) y la guarda en un archivo temporal; devuelve la ruta y el peso."""
+    import base64
+    import tempfile
+    mime = "image/jpeg" if tipo == "jpg" else "image/png"
+    b64 = pagina.evaluate("""([w, h, ruido, mime]) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d');
+      x.fillStyle = '#e8f1ea'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#1b5e3a'; x.font = Math.round(w / 12) + 'px sans-serif'; x.fillText('Transferencia RD$1,000', w / 12, h / 3);
+      if (ruido) { const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = Math.random() * 255; d.data[i + 1] = Math.random() * 255; d.data[i + 2] = Math.random() * 255; } x.putImageData(d, 0, 0); }
+      return c.toDataURL(mime, 0.9).split(',')[1];
+    }""", [ancho, alto, ruido, mime])
+    datos = base64.b64decode(b64)
+    ruta = os.path.join(tempfile.mkdtemp(), f"comprobante.{tipo}")
+    open(ruta, "wb").write(datos)
+    return ruta, len(datos)
+
+
+def objeto_en_almacen(path):
+    """(tipo, peso) del objeto en el almacén, leído con la llave de servicio; None si no existe."""
+    import urllib.request
+    import urllib.error
+    req = urllib.request.Request(f"{u.URL}/storage/v1/object/capturas/{path}",
+                                 headers={"apikey": u.SERVICIO, "Authorization": "Bearer " + u.SERVICIO})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return r.headers.get("Content-Type", ""), len(r.read())
+    except urllib.error.HTTPError:
+        return None
+
+
+def e4(nav, ana, beto, caro, est):
+    """San armado a mano con dos fechas vencidas (cobra Ana y luego Beto) para probar comprobantes de verdad."""
+    nombre = f"Comprobantes {u.CORRIDA[:4]}"
+    f_a, f_b = date.today() - timedelta(days=14), date.today() - timedelta(days=7)
+    f_c = date.today() + timedelta(days=7)
+    st, san = ana.rpc("crear_san", p={"nombre": nombre, "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1],
+                                       "cuota": 1000, "cupo": 3, "numeros_por_fecha": 1, "tope_por_persona": 1,
+                                       "orden": "a_mano", "primer_pago": f_a.isoformat(), "mis_numeros": 1})
+    if st >= 300:
+        fallo("E4: Ana crea el san de comprobantes", f"{st} {msg(san)}")
+        raise Corte("sin san")
+    fechas = [{"n": 1, "fecha": f_a.isoformat()}, {"n": 2, "fecha": f_b.isoformat()}, {"n": 3, "fecha": f_c.isoformat()}]
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]},
+             {"nombre": beto.nombre, "telefono": beto.telefono, "numeros": 1, "cobros": [{"n": 2, "numeros": 1, "pedido": True}]},
+             {"nombre": caro.nombre, "telefono": caro.telefono, "numeros": 1, "cobros": [{"n": 3, "numeros": 1, "pedido": True}]}]
+    for fn, args in (("armar_san", dict(p_san=san, p_fechas=fechas, p_gente=gente)),):
+        st, r = ana.rpc(fn, **args)
+        if st >= 300:
+            fallo(f"E4: {fn}", f"{st} {msg(r)}")
+            raise Corte(fn)
+    for P in (beto, caro):
+        mm = sdb(f"miembros?san_id=eq.{san}&persona_id=eq.{P.id}&select=id")
+        if not mm:
+            fallo(f"E4: {P.nombre} ve su invitación", "no hay fila")
+            raise Corte("sin invitación")
+        st, r = P.rpc("responder_invitacion", p_miembro=mm[0]["id"], p_acepta=True)
+        if st >= 300:
+            fallo(f"E4: {P.nombre} acepta", f"{st} {msg(r)}")
+            raise Corte("acepta")
+    st, r = ana.rpc("activar_san", p_san=san)
+    if st >= 300:
+        fallo("E4: activar_san", f"{st} {msg(r)}")
+        raise Corte("activar")
+    ok("E4: san de dos fechas vencidas armado y activo (por la API, solo para preparar)")
+    fe = sdb(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    f1, f2 = fe[0]["id"], fe[1]["id"]
+    mid = {m["persona_id"]: m["id"] for m in sdb(f"miembros?san_id=eq.{san}&select=id,persona_id")}
+    rev = {v: k for k, v in mid.items()}
+
+    def pago_de(pagador, fecha):
+        r = [x for x in sdb(f"pagos?fecha_id=eq.{fecha}&select=id,estado,captura_path,de_miembro_id")
+             if x["de_miembro_id"] == mid[pagador.id]]
+        return r[0] if r else None
+
+    def pagar(pagador, fecha_dia, adjunto=None, esperar_pregunta=False):
+        """Entra, abre la cuota de esa fecha y paga. Devuelve la página."""
+        p = u.abrir_contexto(nav, pagador)
+        abrir_app(pagador)
+        esperar(p, rf"Hola, {pagador.nombre}")
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(1200)
+        tocar(p, rf"Cuota del \w+ {fecha_dia.day} {MESES[fecha_dia.month - 1]}", espera=25)
+        esperar(p, r"Pagar mi cuota", espera=20)
+        if adjunto:
+            ruta, peso = imagen(p, *adjunto)
+            print(f"      {pagador.nombre}: se adjunta un {adjunto[0].upper()} de {peso // 1024} KB", flush=True)
+            with p.expect_file_chooser(timeout=15000) as fc:
+                tocar(p, r"^Adjuntar comprobante$", espera=20)
+            fc.value.set_files(ruta)
+            esperar(p, r"Comprobante listo", espera=40)
+            for b in (r"^Cambiar$", r"^Quitar$"):
+                if not p.get_by_role("button", name=re.compile(b)).count():
+                    raise AssertionError(f"no sale el botón {b}")
+            u.foto(pagador, "comprobante-listo")
+        tocar(p, r"^Ya pagué$", espera=20)
+        p.wait_for_timeout(1500)
+        pregunta = hay(p, r"¿Enviar sin comprobante\?")
+        if adjunto and pregunta:
+            raise AssertionError("con comprobante, «Ya pagué» preguntó «¿Enviar sin comprobante?»")
+        if not adjunto:
+            if not pregunta:
+                raise AssertionError("sin comprobante no salió «¿Enviar sin comprobante?»")
+            tocar(p, r"^Enviar así$")
+        p.wait_for_timeout(4000)
+        return p
+
+    def con_comprobante(pagador, fecha_dia, fecha_id, adj, que):
+        paso(pagador, f"15{que}. adjunta un {adj[0].upper()} y paga sin que pregunte", lambda: pagar(pagador, fecha_dia, adj))
+        x = pago_de(pagador, fecha_id)
+        chk(f"{pagador.nombre}: el pago quedó enviado con captura_path (según la base)",
+            bool(x) and x["estado"] == "enviado" and bool(x.get("captura_path")), str(x and x["estado"]))
+        if x and x.get("captura_path"):
+            o = objeto_en_almacen(x["captura_path"])
+            chk(f"{pagador.nombre}: el comprobante está en el almacén como JPEG y pesa 300 KB o menos",
+                bool(o) and "jpeg" in o[0] and o[1] <= 307200, f"{o and o[0]} {o and o[1]}")
+            if o:
+                print(f"      comprobante de {pagador.nombre}: {o[0]}, {o[1] // 1024} KB", flush=True)
+
+    con_comprobante(beto, f_a, f1, ("jpg", 600, 800, False), "a")                 # a) JPEG pequeño
+    con_comprobante(caro, f_a, f1, ("png", 2000, 3000, True), "b")                 # b) PNG grande con ruido
+    # c) sin comprobante: pregunta y «Enviar así»
+    paso(ana, "15c. «Ya pagué» sin comprobante: pregunta y «Enviar así» envía", lambda: pagar(ana, f_b, None))
+    x = pago_de(ana, f2)
+    chk("Ana: el pago sin comprobante quedó enviado y sin captura (según la base)", bool(x) and x["estado"] == "enviado" and not x.get("captura_path"), str(x))
+    paso(caro, "15c2. Caro paga la segunda fecha sin comprobante", lambda: pagar(caro, f_b, None))
+
+    # d) quien recibe abre «Confirmar pagos» → «Ver comprobante»
+    pc = u.abrir_contexto(nav, ana)
+
+    def p15d():
+        abrir_app(ana)
+        esperar(pc, r"Hola, Ana")
+        tocar(pc, r"pagos? por confirmar", espera=20)
+        esperar(pc, r"Confirmar pagos", espera=20)
+        antes = len(pc.context.pages)
+        tocar(pc, r"^Ver comprobante$", espera=20)
+        esperar(pc, r"Comprobante de (Beto|Caro)", espera=20)
+        pc.wait_for_timeout(4000)
+        u.foto(ana, "ver-comprobante")
+        if len(pc.context.pages) != antes:
+            raise AssertionError("«Ver comprobante» abrió una pestaña nueva")
+        if hay(pc, r"No pudimos abrir el comprobante"):
+            raise AssertionError("sale «No pudimos abrir el comprobante.»")
+    paso(ana, "15d. «Ver comprobante» abre la hoja dentro de la app y la imagen carga", p15d, corta=False)
+    try:
+        tocar(pc, r"^Cerrar$", espera=5)
+    except AssertionError:
+        pc.keyboard.press("Escape")
+    pc.wait_for_timeout(1000)
+    # confirma los dos pagos de la primera fecha
+    def p15d2():
+        for _ in range(2):
+            tocar(pc, r"^Me llegó$", espera=20)
+            pc.wait_for_timeout(2500)
+    paso(ana, "15d2. confirma los dos pagos de la primera fecha («Me llegó»)", p15d2, corta=False)
+    for P, fid in ((beto, f1), (caro, f1)):
+        x = pago_de(P, fid)
+        chk(f"{P.nombre}: su pago de la primera fecha quedó confirmado (según la base)", bool(x) and x["estado"] == "confirmado", str(x and x["estado"]))
+
+    # e) «No llegó»: Beto cobra la segunda fecha; Ana y Caro le pagaron
+    pb = u.abrir_contexto(nav, beto)
+
+    def p15e():
+        abrir_app(beto)
+        esperar(pb, r"Hola, Beto")
+        tocar(pb, r"pagos? por confirmar", espera=20)
+        esperar(pb, r"Confirmar pagos", espera=20)
+        tocar(pb, r"^No llegó$", espera=20)
+        esperar(pb, r"¿No te llegó el pago", espera=15)
+        u.foto(beto, "no-llego-pregunta")
+        tocar(pb, r"^No llegó$", indice=pb.get_by_role("button", name=re.compile(r"^No llegó$")).count() - 1)   # el del cuadro
+        pb.wait_for_timeout(3000)
+        u.foto(beto, "no-llego-hecho")
+    paso(beto, "15e. «No llegó» pide confirmación y la confirma", p15e, corta=False)
+    ya = [pago_de(P, f2) for P in (ana, caro)]
+    estados = sorted(x["estado"] for x in ya if x)
+    chk("Solo un pago de la segunda fecha pasó a no llegado; el otro sigue enviado (según la base)",
+        len(estados) == 2 and estados.count("enviado") == 1 and any(e in ("no_llego", "no llegó") for e in estados), str(estados))
 
 
 def main():
@@ -509,14 +693,14 @@ def main():
             creadas.append(p)
         ok(f"se crearon {len(creadas)} cuentas de prueba y entraron")
         with sync_playwright() as pw:
-            nav = pw.chromium.launch(args=["--no-sandbox"])
+            nav = u.lanzar(pw)
             try:
                 est = {}
-                for nombre_etapa, f in (("E1", e1), ("E2", e2), ("E3", e3)):
+                for nombre_etapa, f in (("E1", e1), ("E2", e2), ("E3", e3), ("E4", e4)):
                     try:
                         if nombre_etapa == "E1":
                             f(nav, ana, beto, caro, est)
-                        elif est.get("san"):
+                        elif est.get("san") or nombre_etapa == "E4":
                             f(nav, ana, beto, caro, est)
                         else:
                             salto(nombre_etapa, "no hay san de E1")
