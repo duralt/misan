@@ -633,8 +633,8 @@ def bloque_i(A, B, C, D, E, san_b, san_d):
         and filas[0]["falta"] == 0 and filas[0]["toma_es_organiza"] is True and filas[0]["sale_nombre"] == C.nombre, f"{st} {msg(r)}")
     st, r = B.rpc("ver_salidas", p_san=san_d)
     filas = lista(r)
-    chk("I. otra persona del san ve la aplicada sin montos",
-        st < 300 and len(filas) == 1 and filas[0]["monto"] is None and filas[0]["devuelto"] is None and filas[0]["falta"] is None, f"{st} {msg(r)}")
+    chk("I. otra persona del san ve la salida con sus montos (dentro del san el dinero es transparente)",
+        st < 300 and len(filas) == 1 and filas[0]["monto"] == 4000 and filas[0]["devuelto"] == 4000 and filas[0]["falta"] == 0, f"{st} {msg(r)}")
     st, r = E.rpc("ver_salidas", p_san=san_d)
     chk("I. una persona ajena no ve las salidas", st >= 400, f"{st}")
     st, r = A.rpc("lo_que_te_llega", p_fecha=f1, p_miembro=mid[A.id])

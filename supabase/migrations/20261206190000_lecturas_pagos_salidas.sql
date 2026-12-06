@@ -3,15 +3,25 @@
 -- =====================================================================
 -- 1. Cuánto le pago a cada quien en una fecha
 -- =====================================================================
--- Misma cuenta que enviar_pago y estado_cuotas: debe = cuota × números − lo que cobra ella en esa fecha. Ese total se reparte
--- entre las demás personas a las que les toca cobrar (quien organiza si el cobro es por ella), en proporción a sus números.
--- Si una parte no sale en pesos enteros, error: no se redondea.
+-- La liquidación de la fecha, en pesos enteros y siempre igual para todos (con los datos fijos de la fecha, no con lo ya pagado).
+-- Es el algoritmo de la maqueta (lib/libro.dart, transferenciasDeEntrega y _transferencias):
+--   neto de cada persona activa = lo que cobra en la fecha − su cuota (estado_cuotas.bruto − cuota_propia);
+--   pagan quienes quedan en negativo y reciben quienes quedan en positivo; ambas listas van ordenadas por el monto (de mayor a menor)
+--   y, si empatan, por nombre (comparación por código de carácter) y, si aún empatan, por id del miembro (la base no tiene el orden
+--   de la lista de la maqueta);
+--   en ese orden, cada quien que paga cubre al primero de los que reciben que aún no tiene completo, y pasa al siguiente.
+-- Si el cobro de quien recibe es por quien organiza, el pago va a quien organiza (varias partes juntas son una sola fila); si quien
+-- organiza fuera la que recibe y también la que paga esa parte, esa parte no sale: ya la tiene.
+-- Devuelve MI parte de la matriz, con el estado de cada pago. La suma de monto es el debe de estado_cuotas.
 create function public.mis_pagos_de_fecha(p_fecha uuid)
 returns table(para_miembro_id uuid, para_nombre text, monto integer, estado text, via text, cubierta_por text)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   f public.fechas; s public.sanes; m public.miembros;
-  v_org uuid; v_debe numeric; v_parte numeric; c record;
+  v_org uuid; c record; p record;
+  r_cob uuid[]; r_para uuid[]; r_dir boolean[]; r_falta integer[];
+  k integer := 1; v_resto integer; v_t integer;
+  q_para uuid[] := '{}'; q_monto integer[] := '{}'; q_cob uuid[] := '{}'; q_dir boolean[] := '{}';
 begin
   perform public.quien();
   select * into f from public.fechas where id = p_fecha;
@@ -20,32 +30,51 @@ begin
   if not found then raise exception 'No eres miembro de este san'; end if;
   select * into s from public.sanes where id = f.san_id;
   select mm.id into v_org from public.miembros mm where mm.san_id = s.id and mm.persona_id = s.organizadora_id;
-  v_debe := greatest(
-    s.cuota * m.numeros
-      - coalesce((select sum(k.numeros) from public.cobros k where k.fecha_id = p_fecha and k.miembro_id = m.id), 0)
-        * (s.cupo * s.cuota / s.numeros_por_fecha), 0);
-  if v_debe <= 0 then return; end if;
-  for c in
-    select z.*, sum(z.numeros) over () as total
-      from (select case when k.via = 'directo' then k.miembro_id else v_org end as para,
-                   case when k.via = 'directo' then 'directo' else 'organizadora' end as via_t,
-                   sum(k.numeros) as numeros, array_agg(k.miembro_id) as cobradores
-              from public.cobros k where k.fecha_id = p_fecha
-             group by 1, 2) z
-     where z.para <> m.id
-     order by z.para
+  select array_agg(z.mid order by z.pos), array_agg(z.para order by z.pos), array_agg(z.dir order by z.pos), array_agg(z.neto order by z.pos)
+    into r_cob, r_para, r_dir, r_falta
+    from (select e.miembro_id as mid,
+                 case when coalesce(v.v_via, 'directo') = 'directo' then e.miembro_id else v_org end as para,
+                 coalesce(v.v_via, 'directo') = 'directo' as dir,
+                 e.bruto - e.cuota_propia as neto,
+                 row_number() over (order by e.bruto - e.cuota_propia desc, e.nombre collate "C", e.miembro_id) as pos
+            from public.estado_cuotas e
+            left join lateral (select min(k2.via::text) as v_via from public.cobros k2
+                                where k2.fecha_id = p_fecha and k2.miembro_id = e.miembro_id) v on true
+           where e.fecha_id = p_fecha and e.bruto - e.cuota_propia > 0) z;
+  if r_cob is null then return; end if;
+  for p in
+    select e.miembro_id as pid, e.cuota_propia - e.bruto as deuda
+      from public.estado_cuotas e
+     where e.fecha_id = p_fecha and e.cuota_propia - e.bruto > 0
+     order by e.cuota_propia - e.bruto desc, e.nombre collate "C", e.miembro_id
   loop
-    v_parte := v_debe * c.numeros / c.total;
-    if v_parte <> trunc(v_parte) then raise exception 'La cuenta no da pesos enteros.'; end if;
+    v_resto := p.deuda;
+    while v_resto > 0 and k <= cardinality(r_cob) loop
+      v_t := least(v_resto, r_falta[k]);
+      if p.pid = m.id then
+        q_para := q_para || r_para[k]; q_monto := q_monto || v_t; q_cob := q_cob || r_cob[k]; q_dir := q_dir || r_dir[k];
+      end if;
+      v_resto := v_resto - v_t;
+      r_falta[k] := r_falta[k] - v_t;
+      if r_falta[k] = 0 then k := k + 1; end if;
+    end loop;
+  end loop;
+  for c in
+    select u.a_para as para, sum(u.a_monto)::integer as total, array_agg(u.a_cob) as cobradores, bool_or(u.a_dir) as dir
+      from unnest(q_para, q_monto, q_cob, q_dir) with ordinality as u(a_para, a_monto, a_cob, a_dir, ord)
+     where u.a_para <> m.id
+     group by u.a_para
+     order by min(u.ord)
+  loop
     return query
-      select c.para, pm.nombre, v_parte::integer,
+      select c.para, pm.nombre, c.total,
              coalesce((select g.estado::text from public.pagos g
                         where g.fecha_id = p_fecha and g.de_miembro_id = m.id and g.para_miembro_id = c.para
                           and g.tipo = 'cuota' and g.cubierta_id is null
                         order by g.enviado desc nulls last limit 1), 'pendiente'),
-             c.via_t,
+             case when c.dir then 'directo' else 'organizadora' end,
              (select cm.nombre from public.cubiertas u join public.miembros cm on cm.id = u.cubre_miembro_id
-               where u.fecha_id = p_fecha and u.deudor_miembro_id = m.id and u.cobra_miembro_id = any (c.cobradores) limit 1)
+               where u.fecha_id = p_fecha and u.deudor_miembro_id = m.id limit 1)
         from public.miembros pm where pm.id = c.para;
   end loop;
 end;
@@ -54,29 +83,29 @@ $$;
 -- =====================================================================
 -- 2. Las salidas, con nombres
 -- =====================================================================
+-- Dentro del san, los movimientos de dinero los ven sus miembros (así lo dicen las políticas de salidas y pagos); fuera, nadie.
+-- Por eso los montos salen para todos los miembros. Quien tomaría un número y aún no es miembro ve solo las suyas.
 create function public.ver_salidas(p_san uuid)
 returns table(salida_id uuid, estado text, sale_miembro_id uuid, sale_nombre text, toma_miembro_id uuid, toma_nombre text,
               toma_es_organiza boolean, monto integer, devuelto integer, falta integer, pedida_por_organiza boolean, creada timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
-declare v_org boolean; v_mios uuid[];
+declare v_todos boolean; v_mios uuid[];
 begin
   perform public.quien();
-  v_org := public.es_organizadora(p_san);
+  v_todos := public.es_miembro(p_san);
   select coalesce(array_agg(m.id), '{}') into v_mios from public.miembros m
    where m.san_id = p_san
      and (m.persona_id = auth.uid()
           or (m.persona_id is null and exists (select 1 from public.miembros_contacto c
                                                 where c.miembro_id = m.id and c.telefono is not distinct from public.mi_telefono())));
-  if not (v_org or public.es_miembro(p_san) or cardinality(v_mios) > 0) then
+  if not (v_todos or cardinality(v_mios) > 0) then
     raise exception 'No eres miembro de este san';
   end if;
   return query
     select x.id, x.estado, x.miembro_id, ms.nombre, x.toma_miembro_id, mt.nombre, coalesce(mt.rol = 'organizadora', false),
-           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null
-                when x.estado = 'aplicada' then d.dev else public.cuotas_confirmadas(x.miembro_id) end,
-           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null else d.dev end,
-           case when not (v_org or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios)) then null
-                when x.estado = 'aplicada' then 0 else greatest(public.cuotas_confirmadas(x.miembro_id) - d.dev, 0) end,
+           case when x.estado = 'aplicada' then d.dev else public.cuotas_confirmadas(x.miembro_id) end,
+           d.dev,
+           case when x.estado = 'aplicada' then 0 else greatest(public.cuotas_confirmadas(x.miembro_id) - d.dev, 0) end,
            (x.pedida_por is not null and x.pedida_por = s.organizadora_id),
            x.creada
       from public.salidas x
@@ -86,7 +115,7 @@ begin
       cross join lateral (select coalesce(sum(g.monto), 0)::integer as dev from public.pagos g
                            where g.salida_id = x.id and g.estado = 'confirmado') d
      where x.san_id = p_san
-       and (v_org or x.estado = 'aplicada' or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios))
+       and (v_todos or x.miembro_id = any (v_mios) or x.toma_miembro_id = any (v_mios))
      order by x.creada desc, x.id;
 end;
 $$;
@@ -113,6 +142,8 @@ begin
     raise exception 'Esa invitación no es tuya';
   end if;
   if m.estado <> 'invitado' then raise exception 'Ya respondiste esa invitación'; end if;
+  -- Nota: arriba se exige persona_id = auth.uid(). Una propuesta de tomar un número cuya fila aún no está enlazada a una cuenta
+  -- (persona_id nulo) no se acepta por aquí: solo con su código (aceptar_invitacion / rechazar_invitacion).
   if exists (select 1 from public.salidas x where x.toma_miembro_id = m.id and x.estado = 'por_devolver') then
     raise exception 'Ya respondiste esa invitación';
   end if;
@@ -310,7 +341,7 @@ begin
   perform public.bloquear_miembros(array[g.de_miembro_id, g.para_miembro_id]);
   -- se vuelve a leer con las filas bloqueadas: si quien paga reenvía con otro comprobante, cambia `enviado`
   select * into g from public.pagos where id = p_pago;
-  if p_visto is not null and g.enviado is distinct from p_visto then
+  if p_visto is not null and date_trunc('milliseconds', g.enviado) is distinct from date_trunc('milliseconds', p_visto) then
     raise exception 'Ese pago cambió: míralo otra vez.';
   end if;
   select f.san_id into v_san from public.fechas f where f.id = g.fecha_id;
@@ -462,6 +493,10 @@ begin
   if not exists (select 1 from public.miembros pm where pm.id = p_para_miembro and pm.estado = 'activo') then
     raise exception 'A esa persona no le toca cobrar en esa fecha';
   end if;
+  -- le toca pagarle a ESA persona según la liquidación de la fecha (la misma que lee mis_pagos_de_fecha)
+  if not exists (select 1 from public.mis_pagos_de_fecha(p_fecha) z where z.para_miembro_id = p_para_miembro) then
+    raise exception 'No te toca pagarle a esa persona en esa fecha';
+  end if;
   return query
     select cc.banco, cc.tipo, cc.numero, cc.titular, public.enmascarar_documento(cc.documento)
     from public.miembros m
@@ -473,6 +508,55 @@ begin
 end;
 $function$;
 
+
+
+-- =====================================================================
+-- cuenta_para_devolver: quien debe una devolución ve la cuenta de quien la recibe
+-- =====================================================================
+create function public.cuenta_para_devolver(p_salida uuid default null, p_cubierta uuid default null, p_division uuid default null)
+returns table(banco text, tipo text, numero text, titular text, documento text)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_recibe uuid;   -- miembro que recibe
+  v_falta integer;
+  x public.salidas; u public.cubiertas; d public.divisiones; t public.miembros; l public.miembros; w public.miembros;
+begin
+  perform public.quien();
+  if (p_salida is not null)::int + (p_cubierta is not null)::int + (p_division is not null)::int <> 1 then
+    raise exception 'Pide una sola cosa: una salida, una cubierta o una división';
+  end if;
+  if p_salida is not null then
+    select * into x from public.salidas where id = p_salida;
+    if not found then raise exception 'Esa salida no existe'; end if;
+    select * into t from public.miembros where id = x.toma_miembro_id;
+    if x.estado <> 'por_devolver' or t.persona_id is distinct from auth.uid() then raise exception 'No te toca devolver eso'; end if;
+    select c.falta into v_falta from public.cuenta_de_salida(p_salida) c;
+    if v_falta <= 0 then raise exception 'Ya no falta devolver nada'; end if;
+    v_recibe := x.miembro_id;
+  elsif p_cubierta is not null then
+    select * into u from public.cubiertas where id = p_cubierta;
+    if not found then raise exception 'Esa cuota cubierta no existe'; end if;
+    select * into w from public.miembros where id = u.deudor_miembro_id;
+    if w.persona_id is distinct from auth.uid() or u.estado <> 'abierta' then raise exception 'No te toca devolver eso'; end if;
+    v_recibe := u.cubre_miembro_id;
+  else
+    select * into d from public.divisiones where id = p_division;
+    if not found then raise exception 'Esa división no existe'; end if;
+    if d.estado <> 'por_devolver' or d.persona_id is distinct from auth.uid() then raise exception 'No te toca devolver eso'; end if;
+    select c.falta into v_falta from public.cuenta_de_division(p_division) c;
+    if v_falta <= 0 then raise exception 'Ya no falta devolver nada'; end if;
+    v_recibe := d.miembro_id;
+  end if;
+  -- si quien recibe no tiene cuenta guardada (por ejemplo una persona sin la app), no sale nada y no es un error
+  return query
+    select cc.banco, cc.tipo, cc.numero, cc.titular, public.enmascarar_documento(cc.documento)
+      from public.miembros m join public.cuentas_cobro cc on cc.persona_id = m.persona_id
+     where m.id = v_recibe;
+end;
+$$;
+revoke execute on function public.cuenta_para_devolver(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.cuenta_para_devolver(uuid, uuid, uuid) to authenticated;
 
 revoke execute on function public.mis_pagos_de_fecha(uuid), public.ver_salidas(uuid), public.salida_que_espera(uuid),
   public.ver_invitacion(text), public.lo_que_te_llega(uuid, uuid), public.responder_invitacion(uuid, boolean),
