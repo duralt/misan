@@ -49,9 +49,9 @@ def e1(nav, ana, beto, caro):
               const n = performance.getEntriesByType('resource').map(r => r.name).find(x => /main\\.[0-9a-f]+\\.dart\\.js/.test(x));
               const t = await (await fetch(n)).text();
               const sal = [];
-              for (const clave of ['-auth-token', 'flutter.', 'sb-']) {
+              for (const clave of ['"flutter."', 'aI2=', 'aI2:', 'class aI2', 'localStorage', 'getItem']) {
                 let i = -1, k = 0;
-                while ((i = t.indexOf(clave, i + 1)) >= 0 && k < 3) { sal.push(clave + ' @' + i + ': ' + t.slice(Math.max(0, i - 160), i + 160).replace(/\\s+/g, ' ')); k++; }
+                while ((i = t.indexOf(clave, i + 1)) >= 0 && k < 3) { sal.push(clave + ' @' + i + ': ' + t.slice(Math.max(0, i - 120), i + 260).replace(/\\s+/g, ' ')); k++; }
               }
               return sal;
             }""")
