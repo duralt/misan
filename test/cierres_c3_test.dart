@@ -121,9 +121,8 @@ void main() {
     await abrir(tester, '/san/s-1');
     // Enero: la línea de Berta y el total, los dos del servidor.
     expect(find.text('RD\$2,000'), findsNWidgets(2));
-    expect(
-        find.textContaining('te llegan RD\$750 (menos tu cuota y la ganancia de quien organiza)', findRichText: true),
-        findsOneWidget);
+    expect(find.textContaining('te llegan\u00A0RD\$750', findRichText: true), findsOneWidget);
+    expect(find.textContaining('tu cuota\u00A0RD\$1,000 − ganancia\u00A0RD\$250', findRichText: true), findsOneWidget);
     // Febrero: falta la cifra de Carlos, así que su línea y el total dicen «—».
     expect(find.text('—'), findsNWidgets(2));
     await tester.tap(find.text('Miembros'));
