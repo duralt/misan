@@ -58,6 +58,7 @@ class BarraPestanas extends StatelessWidget {
           top: -2,
           right: -3,
           child: Container(
+            key: const ValueKey<String>('punto-perfil'),
             width: 9,
             height: 9,
             decoration: BoxDecoration(color: context.col.acento, shape: BoxShape.circle),

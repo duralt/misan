@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/admin_real.dart';
+import 'package:misan/real/detalle_cobro.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -57,7 +58,7 @@ void main() {
     await abrir(tester, '/perfil');
     expect(find.text('Administración de MiSan'), findsOneWidget);
     expect(find.text('2 reportes de personas · 5 errores de la app · 1 opinión esta semana'), findsOneWidget);
-    expect(find.bySemanticsLabel('Hay algo pendiente en Administración'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('punto-perfil')), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -65,7 +66,7 @@ void main() {
     final ServidorFalso f = conAdmin(personas: 0);
     prepararReal(f);
     await abrir(tester, '/perfil');
-    expect(find.bySemanticsLabel('Hay algo pendiente en Administración'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('punto-perfil')), findsNothing);
     await cerrar(tester);
 
     final ServidorFalso g = servidorConSesion();
@@ -101,6 +102,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(ultima('opiniones_para_revisar')['p_con_prueba'], true);
     expect(ultima('resumen_opiniones')['p_con_prueba'], true);
+    await cerrar(tester);
+  });
+
+  test('renglón de estado contando personas', () {
+    FilaDetalleCobro f(EstadoDeAporte e) => FilaDetalleCobro(nombre: 'X', monto: 1000, estado: e);
+    final DateTime hoy = DateTime(2030, 2, 6);
+    final DateTime pasada = DateTime(2030, 2, 1);
+    final DateTime futura = DateTime(2030, 2, 20);
+    String? t(DateTime fe, List<FilaDetalleCobro> l) => textoPersonasQuePagaron(fecha: fe, hoy: hoy, filas: l);
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]),
+        'Te han pagado 1 de 3 personas');
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado)]),
+        'Ya te pagaron las 3 personas');
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), 'Todavía no te ha pagado nadie');
+    expect(t(futura, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), isNull);
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.falta)]),
+        'Te han pagado 1 de 3 personas · 1 espera que lo confirmes');
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.porConfirmar)]),
+        'Todavía no te ha pagado nadie · 2 esperan que lo confirmes');
+  });
+
+  testWidgets('hoja con ganancia: «Lo que te queda» y la cuenta cierra en el mismo número', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.respuestasRpc['lo_que_te_llega'] = <Object?>[
+      <String, Object?>{
+        'bruto': 3000, 'cuota_propia': 1000, 'ganancia': 150, 'neto': 1850, 'n': 2, 'fecha': '2030-02-15',
+        'nombre': 'Ana Pérez', 'via': 'directo', 'recibido': 500, 'por_confirmar': 0,
+      },
+    ];
+    f.respuestasRpc['detalle_de_cobro'] = <Object?>[
+      <String, Object?>{'de_miembro_id': 'm-4', 'de_nombre': 'Beto R.', 'monto': 1500, 'estado': 'falta', 'cuando': null, 'sin_app': false},
+      <String, Object?>{'de_miembro_id': 'm-1', 'de_nombre': 'Berta L.', 'monto': 500, 'estado': 'confirmado', 'cuando': '2030-02-10T10:00:00Z', 'sin_app': false},
+    ];
+    prepararReal(f);
+    await abrir(tester, '/san/s-1');
+    await tester.tap(find.text('Ver el detalle ›'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lo que te queda'), findsOneWidget);
+    expect(find.text('RD\$1,850'), findsNWidgets(2));
+    expect(find.text('Te quedan'), findsOneWidget);
+    expect(find.text('Los demás te pagan'), findsOneWidget);
+    expect(find.text('RD\$2,000'), findsWidgets);
+    expect(find.text('− RD\$150'), findsOneWidget);
+    expect(find.textContaining('que es su ganancia por organizar'), findsOneWidget);
     await cerrar(tester);
   });
 }

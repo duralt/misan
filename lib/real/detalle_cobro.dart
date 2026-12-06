@@ -138,3 +138,23 @@ Future<List<FilaDetalleCobro>?> detalleDeCobroReal(String fechaId, {String? miem
       ],
   ];
 }
+
+/// Renglón de estado de mi cobro en Cobros, contando personas (no dinero): «Te han pagado 1 de 3 personas»,
+/// «Ya te pagaron las 3 personas», «Todavía no te ha pagado nadie». Con por confirmar, añade
+/// « · 1 espera que lo confirmes». Nulo si todavía no hay nada que decir (fecha futura sin pagos).
+String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy, required List<FilaDetalleCobro> filas}) {
+  final int n = filas.length;
+  if (n == 0) return null;
+  final int ok = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).length;
+  final int por = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.porConfirmar).length;
+  final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
+  final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
+  if (d.isAfter(h) && ok == 0 && por == 0) return null;
+  final String base = ok == n
+      ? (n == 1 ? 'Ya te pagó 1 persona' : 'Ya te pagaron las $n personas')
+      : (ok > 0
+          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'}'
+          : 'Todavía no te ha pagado nadie');
+  if (por == 0) return base;
+  return '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';
+}

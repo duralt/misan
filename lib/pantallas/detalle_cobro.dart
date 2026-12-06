@@ -130,10 +130,28 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     }
   }
 
+  /// Primer renglón del título; el nombre del san va debajo, más pequeño.
   String get _titulo {
     final String dia = fechaCorta(_a.fecha);
-    return _esMio ? 'Tu cobro del $dia · ${_a.san.nombre}' : 'Cobro de ${_a.cobrador.corto} del ${dia.substring(4)}';
+    return _esMio ? 'Tu cobro del $dia' : 'Cobro de ${_a.cobrador.corto} del ${dia.substring(4)}';
   }
+
+  /// Quién organiza el san, con su nombre corto.
+  String _organiza() => _a.san.organizadora.corto;
+
+  /// Las frases de arriba: sin ganancia, de dónde sale lo que llega; con ganancia, lo de los demás, lo que se
+  /// le pasa a quien organiza y lo que queda.
+  List<String> _frases(List<String> deDonde, int neto, int ganancia) {
+    if (ganancia <= 0) return <String>[for (final String l in deDonde) _esMio ? '$l.' : _aTercera('$l.')];
+    final String primera = deDonde.isEmpty ? 'Los demás te pagan ${rd(neto + ganancia)}' : deDonde.first;
+    return <String>[
+      _esMio ? '$primera.' : _aTercera('$primera.'),
+      montoPegado('${_esMio ? 'De ahí le pasas' : 'De ahí le pasa'} ${rd(ganancia)} a ${_organiza()}, que es su ganancia por organizar.'),
+      montoPegado('${_esMio ? 'Te quedan' : 'Le quedan'} ${rd(neto)}.'),
+    ];
+  }
+
+  String _aTercera(String l) => l.replaceAll('te pagan', 'le pagan').replaceAll('te paga', 'le paga');
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +164,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final CuentaDeCobro? cuenta = filas != null
         ? CuentaDeCobro.deFilas(filas)
         : (_llega != null
-            ? CuentaDeCobro.deTotales(neto: _llega!.neto, recibido: _llega!.recibido, porConfirmar: _llega!.porConfirmar)
+            ? CuentaDeCobro.deTotales(neto: _llega!.neto + ganancia, recibido: _llega!.recibido, porConfirmar: _llega!.porConfirmar)
             : null);
     final int? neto = filas != null ? cuenta!.total - ganancia : (_llega?.neto ?? _a.neto);
     final int? cuotaPropia = _a.cuotaPropia;
@@ -163,14 +181,15 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             personasQuePagan: simple ? (neto + ganancia) ~/ cuotaPropia : null,
             cuotaCadaUna: simple ? cuotaPropia : null,
           );
-    Widget linea(String texto, int monto, {bool fuerte = false, VoidCallback? alTocar}) => InkWell(
+    Widget linea(String texto, int monto, {bool fuerte = false, bool resta = false, VoidCallback? alTocar}) => InkWell(
           onTap: alTocar,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(
               children: <Widget>[
                 Expanded(child: Text(texto, style: fuerte ? t.textTheme.titleSmall : t.textTheme.bodyMedium)),
-                Text(rd(monto), style: cifras(t.textTheme.bodyMedium!, peso: fuerte ? FontWeight.w700 : null)),
+                Text(resta ? '− ${rd(monto)}' : rd(monto),
+                    style: cifras(t.textTheme.bodyMedium!, peso: fuerte ? FontWeight.w700 : null)),
               ],
             ),
           ),
@@ -186,7 +205,18 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            Expanded(child: Semantics(header: true, child: Text(_titulo, style: t.textTheme.titleMedium))),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(_titulo, style: t.textTheme.titleMedium),
+                    Text(_a.san.nombre, style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(width: 12),
           ]),
           Flexible(
@@ -204,15 +234,16 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                         color: t.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
                     child: Text('Ya te llegó todo.', style: t.textTheme.bodyLarge),
                   ),
-                // 1. Lo que te llega.
+                // 1. Lo que te llega (o «te queda», si hay ganancia de quien organiza).
                 if (neto != null) ...<Widget>[
-                  Text(_esMio ? 'Lo que te llega' : 'Lo que le llega', style: t.textTheme.labelLarge),
+                  Text(
+                      ganancia > 0
+                          ? (_esMio ? 'Lo que te queda' : 'Lo que le queda')
+                          : (_esMio ? 'Lo que te llega' : 'Lo que le llega'),
+                      style: t.textTheme.labelLarge),
                   Text(rd(neto), style: cifras(t.textTheme.headlineMedium!, peso: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  for (final String l in deDonde)
-                    Text(_esMio ? '$l.' : l.replaceAll('te pagan', 'le pagan').replaceAll('te paga', 'le paga').replaceAll('Te llegan', 'Le llegan') + '.',
-                        style: t.textTheme.bodyLarge),
-                  if (ganancia > 0) Text(montoPegado('${_esMio ? 'Te llegan' : 'Le llegan'} ${rd(neto)}.'), style: t.textTheme.bodyLarge),
+                  for (final String f in _frases(deDonde, neto, ganancia)) Text(f, style: t.textTheme.bodyLarge),
                   if (_esMio)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -271,8 +302,13 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   if (cuenta.porConfirmar > 0) linea('Esperan que confirmes', cuenta.porConfirmar),
                   linea('Falta', cuenta.falta),
                   const Divider(height: 12),
-                  linea(ganancia > 0 ? 'Total de lo que pagan los demás' : (_esMio ? 'Total que te toca' : 'Total que le toca'), cuenta.total,
-                      fuerte: true),
+                  if (ganancia > 0) ...<Widget>[
+                    linea(_esMio ? 'Los demás te pagan' : 'Los demás le pagan', cuenta.total, fuerte: true),
+                    linea('${_esMio ? 'Le pasas' : 'Le pasa'} a ${_organiza()} (su ganancia)', ganancia, resta: true),
+                    const Divider(height: 12, thickness: 2),
+                    linea(_esMio ? 'Te quedan' : 'Le quedan', cuenta.total - ganancia, fuerte: true),
+                  ] else
+                    linea(_esMio ? 'Total que te toca' : 'Total que le toca', cuenta.total, fuerte: true),
                 ],
               ],
             ),
@@ -281,4 +317,44 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       ),
     );
   }
+}
+
+/// Lee quién ha pagado mi cobro de una fecha (una vez) y se lo da a [construir]; nulo mientras llega o si el
+/// servidor no tiene la lista.
+class ListaDeCobro extends StatefulWidget {
+  const ListaDeCobro({super.key, required this.san, required this.indice, required this.cobrador, required this.construir});
+
+  final San san;
+  final int indice;
+  final Miembro cobrador;
+  final Widget Function(List<FilaDetalleCobro>? filas) construir;
+
+  @override
+  State<ListaDeCobro> createState() => _EstadoListaDeCobro();
+}
+
+class _EstadoListaDeCobro extends State<ListaDeCobro> {
+  List<FilaDetalleCobro>? _filas;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => _leer());
+  }
+
+  Future<void> _leer() async {
+    final String? fecha = fechaIdReal(widget.san.id, widget.indice);
+    final String? fila = sanesReales.filaDe[widget.san.id]?[widget.cobrador.id];
+    if (fecha == null || fila == null) return;
+    try {
+      final List<FilaDetalleCobro>? r =
+          await detalleDeCobroReal(fecha, miembroId: widget.cobrador == yo ? null : fila);
+      if (mounted) setState(() => _filas = r);
+    } on ErrorDeServidor {
+      // Es un dato de más: si no llega, el renglón dice el dinero.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.construir(_filas);
 }

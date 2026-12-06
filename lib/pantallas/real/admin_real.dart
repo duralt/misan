@@ -288,7 +288,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
-                Text('Incluir cuentas de prueba', style: t.textTheme.bodySmall),
+                Flexible(child: Text('Incluir cuentas de prueba', style: t.textTheme.bodySmall)),
                 Switch(
                   value: _conPrueba,
                   onChanged: (bool v) {

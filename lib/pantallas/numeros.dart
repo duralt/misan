@@ -10,6 +10,7 @@ import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
+import '../real/detalle_cobro.dart' show FilaDetalleCobro, textoPersonasQuePagaron;
 import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, lineaTuGananciaReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
@@ -291,12 +292,18 @@ class _FilaFecha extends StatelessWidget {
         san: san,
         indice: indice,
         miembro: x.miembro,
-        construir: (({int neto, int ganancia, int? recibido, int? porConfirmar})? llega) => _bloqueMiTurno(
-          context,
-          texto,
-          neto: real?.neto ?? llega?.neto,
-          recibido: llega?.recibido,
-          porConfirmar: llega?.porConfirmar,
+        construir: (({int neto, int ganancia, int? recibido, int? porConfirmar})? llega) => ListaDeCobro(
+          san: san,
+          indice: indice,
+          cobrador: x.miembro,
+          construir: (List<FilaDetalleCobro>? filas) => _bloqueMiTurno(
+            context,
+            texto,
+            neto: real?.neto ?? llega?.neto,
+            recibido: llega?.recibido,
+            porConfirmar: llega?.porConfirmar,
+            filas: filas,
+          ),
         ),
       );
     }
@@ -305,6 +312,7 @@ class _FilaFecha extends StatelessWidget {
       context,
       texto,
       neto: mio.neto,
+      filas: detalleDeCobroMaqueta(san, indice, x.miembro),
       parte: mio.cobraParte
           ? '(${cantidadSola(mio.cobraUnidades, mio.escala)} de tus ${cantidadSola(mio.totalUnidades, mio.escala)} números)'
           : '',
@@ -318,15 +326,20 @@ class _FilaFecha extends StatelessWidget {
     int? recibido,
     int? porConfirmar,
     String parte = '',
+    List<FilaDetalleCobro>? filas,
   }) {
     final TextTheme tt = Theme.of(context).textTheme;
+    // Con la lista de personas, el renglón cuenta personas; sin ella, dice el dinero como antes.
+    final String? porPersonas = filas == null || filas.isEmpty
+        ? null
+        : textoPersonasQuePagaron(fecha: fecha, hoy: hoy, filas: filas);
     final AvanceDeMiCobro av = neto == null
         ? (principal: null, faltan: null, porConfirmar: null, barra: null)
         : textosAvanceMiCobro(fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(av.principal ?? textoMiTurno(fecha: fecha, hoy: hoy, parte: parte),
+        Text(porPersonas ?? (filas != null && filas.isNotEmpty ? null : av.principal) ?? textoMiTurno(fecha: fecha, hoy: hoy, parte: parte),
             style: tt.labelMedium!.copyWith(color: texto)),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
