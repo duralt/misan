@@ -47,12 +47,16 @@ def e1(nav, ana, beto, caro):
     paso(ana, "2a. abre «Nuevo san» con el «+»", p2a)
 
     def p2b():
+        print("      [form] " + u.botones(pa), flush=True)
         escribir(pa, r"Nombre del san", nombre_san)
+        print("      [nombre] " + u.botones(pa), flush=True)
         escribir(pa, r"Cuota en RD", "1000")
+        print("      [cuota] " + u.botones(pa), flush=True)
         for i in range(7):
             tocar(pa, r"^Menos$")
             pa.wait_for_timeout(250)
-        pa.wait_for_timeout(1500)   # los campos de un formulario no se leen por la semántica: se comprueba en la base
+        print("      [menos] " + u.botones(pa), flush=True)
+        pa.wait_for_timeout(1500)
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
     def p2c():
