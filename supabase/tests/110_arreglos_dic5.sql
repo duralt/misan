@@ -150,13 +150,18 @@ select throws_ok($$ select public.pedir_division('b0000000-0000-4000-8000-000000
   'P0001', 'Pasa el tope de 1 por persona', 'La parte de la persona nueva respeta el tope');
 reset role;
 update public.sanes set tope_por_persona = 5 where id = 'b0000000-0000-4000-8000-000000000002';
+reset role;
+insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
+  select c.fecha_id, 'c2000000-0000-4000-8000-000000000001', m.id, 'cuota', 1000, 'confirmado'
+    from public.cobros c join public.miembros m on m.san_id = 'b0000000-0000-4000-8000-000000000002' and m.id <> 'c2000000-0000-4000-8000-000000000001'
+   where c.miembro_id = 'c2000000-0000-4000-8000-000000000001' limit 1;
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select set_config('t.p1', public.pedir_division('b0000000-0000-4000-8000-000000000002', 'Cuenta Dos', '809-555-0090', 2)::text, true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000082');
 select public.responder_division_persona(current_setting('t.p1')::uuid, true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select public.responder_division(current_setting('t.p1')::uuid, true);
-select is((select estado from public.divisiones where id = current_setting('t.p1')::uuid), 'pendiente_cuadre', 'Con el san andando queda pendiente de cuadre');
+select is((select estado from public.divisiones where id = current_setting('t.p1')::uuid), 'por_devolver', 'Con el san andando y cuotas pagadas queda por devolver');
 select throws_ok($$ select public.responder_division(current_setting('t.p1')::uuid, true) $$,
   'P0001', 'Esa división espera el cuadre: solo se puede rechazar', 'Quien organiza no la acepta mientras espera el cuadre');
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');

@@ -301,10 +301,10 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000071');
 select public.responder_division_persona(current_setting('t.d5')::uuid, true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select lives_ok($$ select public.responder_division(current_setting('t.d5')::uuid, true) $$, 'Quien organiza acepta con el san andando');
-select is((select estado from public.divisiones where id = current_setting('t.d5')::uuid), 'pendiente_cuadre', 'Queda pendiente de cuadre');
+select is((select estado from public.divisiones where id = current_setting('t.d5')::uuid), 'aceptada', 'Sin nada pagado se aplica en el acto');
 select results_eq($$ select numeros::text, (select count(*)::int from public.miembros where san_id = 'b0000000-0000-4000-8000-000000000002') from public.miembros
                       where id = 'c2000000-0000-4000-8000-000000000001' $$,
-  $$ values ('5.0', 5) $$, 'No se toca nada: Yokasta sigue con 5 y no entra nadie');
+  $$ values ('3.0', 6) $$, 'Sin nada pagado: Yokasta queda con 3 y entra la persona nueva');
 
 -- =====================================================================
 -- D5 · el sorteo se puede comprobar
