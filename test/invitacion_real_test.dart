@@ -182,9 +182,10 @@ void main() {
     expect(datosDe(f, 'retirar_invitacion'), <String, Object?>{'p_san': 's-1', 'p_miembro': 'm-3'});
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
-    // El enlace general ya no se ofrece con el san cerrado.
-    expect(find.text('Código del san'), findsOneWidget);
-    expect(find.textContaining('ABCDEFGH'), findsNothing);
+    // 0.20.5: el enlace del san va primero aunque esté apagado; compartirlo lo enciende.
+    expect(find.text('Enlace del san'), findsOneWidget);
+    expect(find.text('Dejar entrar con el enlace del san'), findsOneWidget);
+    expect(find.text('Apagado: solo entra quien tú agregues.'), findsOneWidget);
     await cerrar(tester);
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
+import '../version/version.dart';
 import '../widgets/avatar.dart';
 import '../widgets/entrada.dart' show correoDeMuestra;
 import '../widgets/banda.dart';
@@ -217,7 +218,7 @@ class PantallaPerfil extends StatelessWidget {
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/demostracion'),
                         ),
-                        const Fila(titulo: 'MiSan 0.20.5', subtitulo: 'Maqueta con datos de prueba'),
+                        Fila(titulo: textoVersion, subtitulo: 'Maqueta con datos de prueba'),
                       ],
                     ),
                     Grupo(

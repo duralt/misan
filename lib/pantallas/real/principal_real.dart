@@ -7,6 +7,7 @@ import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../version/version.dart';
 import '../../widgets/banda.dart';
 import '../../widgets/barra_pestanas.dart';
 import '../../widgets/grupo.dart';
@@ -537,7 +538,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.20.5 · versión conectada de prueba',
+                    '$textoVersion · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

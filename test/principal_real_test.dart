@@ -6,6 +6,7 @@ import 'package:misan/pantallas/nuevo.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
+import 'package:misan/version/version.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -114,7 +115,7 @@ void main() {
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     expect(find.text('Tu cuenta'), findsOneWidget);
     expect(find.text('Apariencia'), findsWidgets);
-    expect(find.text('MiSan 0.20.5 · versión conectada de prueba'), findsOneWidget);
+    expect(find.text('$textoVersion · versión conectada de prueba'), findsOneWidget);
     await tester.tap(find.text('Nombre'));
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);

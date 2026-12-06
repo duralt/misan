@@ -48,6 +48,7 @@ import 'real/conectado.dart';
 import 'real/sesion_real.dart' show usarAlmacenDeInvitacion;
 import 'servidor/modo.dart';
 import 'tema.dart';
+import 'version/aviso_version.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
 
 void main() {
@@ -73,6 +74,8 @@ void main() {
     estado.usarAlmacen(almacen);
     sinTerminar.revisar();
   }
+  // Avisa si se publicó otra versión (lee ahora.json al arrancar, cada 5 minutos y al volver).
+  avisoDeVersion.empezar();
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
@@ -495,7 +498,11 @@ class MisanApp extends StatelessWidget {
                 systemNavigationBarIconBrightness: iconos,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: _PintorFondo(child: ColumnaCentrada(child: hijo ?? const SizedBox.shrink())),
+              child: _PintorFondo(
+                child: ColumnaCentrada(
+                  child: ConBandaDeVersion(child: hijo ?? const SizedBox.shrink()),
+                ),
+              ),
             );
           },
           scaffoldMessengerKey: claveAvisos,

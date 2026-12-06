@@ -25,6 +25,7 @@ import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/boton_demo.dart';
 import 'package:misan/widgets/teclado.dart';
 import 'package:misan/widgets/marca.dart';
+import 'package:misan/version/version.dart';
 
 void main() {
   // Lo que se asigna, las plantillas, las respuestas y Plus viven en el estado compartido:
@@ -2839,7 +2840,7 @@ void main() {
     expect(find.text('Unirme con un código'), findsNothing);
     expect(find.text('Estado de cuenta'), findsNothing);
     expect(find.text('Acerca de'), findsNothing);
-    expect(find.text('MiSan 0.20.5'), findsOneWidget);
+    expect(find.text(textoVersion), findsOneWidget);
     expect(find.text('Encontrarme por mi número'), findsOneWidget);
     expect(find.text('MiSan gratis'), findsOneWidget);
     estado.activarPlus('oficina');
