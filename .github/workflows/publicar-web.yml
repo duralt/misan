@@ -4,6 +4,8 @@ name: Publicar web
 on:
   push:
     branches: [main]
+    # Un cambio solo de la base no vuelve a publicar la app (y no cancela una publicación en curso).
+    paths-ignore: ['supabase/**']
   workflow_dispatch:
 
 permissions:
