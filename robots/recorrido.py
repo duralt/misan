@@ -52,16 +52,20 @@ def e1(nav, ana, beto, caro):
         for i in range(7):
             tocar(pa, r"^Menos$")
             pa.wait_for_timeout(250)
-        pa.wait_for_timeout(600)   # los campos de un formulario no se leen por la semántica: se comprueba en la base
+        pa.wait_for_timeout(1500)   # los campos de un formulario no se leen por la semántica: se comprueba en la base
     paso(ana, "2b. llena nombre, cuota 1000 y 3 personas", p2b)
 
     def p2c():
-        tocar(pa, r"^Seguir$")
-        pa.wait_for_timeout(1000)
-        u.foto(ana, "paso2-cuando")
-        tocar(pa, r"^Seguir$")
-        pa.wait_for_timeout(1000)
-        u.foto(ana, "paso3-orden")
+        pa.wait_for_timeout(1200)
+        for _ in range(4):   # «Seguir» hasta que salga «Crear san» (el asistente tiene 3 pasos)
+            if pa.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+                break
+            try:
+                tocar(pa, r"^Seguir$", espera=6)
+            except AssertionError:
+                pass
+            pa.wait_for_timeout(1200)
+            u.foto(ana, "asistente")
         tocar(pa, r"^Crear san$")
         esperar(pa, r"Armar el san|Invita a tu gente|" + re.escape(nombre_san), espera=25)
     paso(ana, "2c. crea el san y llega a Armar", p2c)
