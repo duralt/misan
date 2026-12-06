@@ -44,7 +44,7 @@ List<FilaDetalleCobro> detalleDeCobroMaqueta(San san, int indice, Miembro cobrad
   final List<Transferencia> plan = planDePagos(san: san, cobranEsaFecha: san.cobros[indice]);
   int confirmadoQueQueda = indice < san.proximaFecha
       ? 1 << 30
-      : (indice == san.proximaFecha ? estado.avanceDe(san).confirmado : 0);
+      : (indice == san.proximaFecha ? (estado.avanceDe(san)?.confirmado ?? 0) : 0);
   final List<FilaDetalleCobro> r = <FilaDetalleCobro>[];
   for (final Transferencia t in plan) {
     if (t.para != cobrador) continue;
