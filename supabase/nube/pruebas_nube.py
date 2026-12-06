@@ -1007,6 +1007,42 @@ def bloque_p(A, E):
         http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": False}, llave=SERVICIO)
 
 
+def bloque_q(A, E):
+    """Reportes con detalle y opiniones (DB22): se salta mientras no estén en la base de producción."""
+    st, r = E.rpc("mi_ultima_opinion")
+    if st == 404:
+        salto("Q. opiniones", "opinar y compañía todavía no están en la base de producción")
+        return
+    chk("Q. sin opiniones, mi_ultima_opinion es nula", st == 200 and r is None, f"{st} {msg(r)}")
+    st, r = E.rpc("opinar", p_puntaje=9)
+    chk("Q. un puntaje de 9 se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.rpc("opinar", p_puntaje=4, p_comentario=f"Opinión de la corrida {CORRIDA}", p_momento="prueba", p_version="9.9.9")
+    chk("Q. opinar devuelve un id", st == 200 and isinstance(r, str) and len(r) == 36, f"{st} {msg(r)}")
+    st, r = E.rpc("mi_ultima_opinion")
+    chk("Q. y mi_ultima_opinion ya trae fecha", st == 200 and r, f"{st}")
+    st, r = E.rpc("opiniones_para_revisar")
+    chk("Q. quien no administra no lee opiniones", 400 <= st < 500, f"{st}")
+    st, r = E.rpc("resumen_opiniones")
+    chk("Q. ni el resumen", 400 <= st < 500, f"{st}")
+    st, r = E.get("opiniones?select=*")
+    chk("Q. la tabla de opiniones no se lee directo", st >= 400 or lista(r) == [], f"{st}")
+    st, r = E.rpc("reportar_problema", p_texto="", p_origen="error")
+    chk("Q. un error sin detalle se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = E.rpc("reportar_problema", p_texto="", p_pantalla="prueba", p_detalle=f"Error simulado {CORRIDA}", p_origen="error")
+    chk("Q. un reporte de error sin comentario pasa", st == 200 and isinstance(r, str), f"{st} {msg(r)}")
+    http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": True}, llave=SERVICIO)
+    try:
+        st, r = A.rpc("reportes_para_revisar", p_estado=None, p_limite=500)
+        mio = [x for x in lista(r) if CORRIDA in str(x.get("detalle", ""))]
+        chk("Q. quien administra ve el detalle y el origen", st == 200 and len(mio) == 1 and mio[0].get("origen") == "error" and mio[0].get("texto") == "(sin comentario)", f"{st} {len(mio)}")
+        st, r = A.rpc("resumen_opiniones")
+        chk("Q. quien administra ve el resumen", st == 200 and lista(r) and lista(r)[0]["cuantas"] >= 1, f"{st} {msg(r)}")
+        st, r = A.rpc("opiniones_para_revisar", p_limite=1000)
+        chk("Q. y las opiniones con nombre", st == 200 and any(CORRIDA in str(x.get("comentario", "")) and x.get("de_nombre") for x in lista(r)), f"{st}")
+    finally:
+        http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": False}, llave=SERVICIO)
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1093,7 +1129,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E))):
             try:
                 f()
             except Corte:
