@@ -771,6 +771,12 @@ def main():
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
             fallo("bloque E", f"{type(e).__name__} {e}")
+        if os.environ.get("ROBOTS", "1") != "0":
+            try:
+                import robots
+                robots.correr(sys.modules[__name__], A, B, C, D, E)
+            except Exception as e:
+                fallo("robots", f"{type(e).__name__} {e}")
     except Exception as e:
         fallo("preparación", f"{type(e).__name__} {e}")
     finally:
