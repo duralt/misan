@@ -79,10 +79,22 @@ void main() {
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
-    runApp(const ArranqueReal(iniciar: iniciarModoReal, app: MisanApp()));
+    // El enlace con el que se abrió la página (p. ej. «/u/<código>») se lee ANTES del primer
+    // runApp: mientras se conecta, la pantalla de espera le informa su ruta al navegador y el
+    // motor web da por perdida la del enlace (la app abría en Inicio en vez de en la invitación).
+    final String? enlace = rutaDelEnlace(WidgetsBinding.instance.platformDispatcher.defaultRouteName);
+    runApp(ArranqueReal(iniciar: iniciarModoReal, app: MisanApp(rutaInicial: enlace)));
   } else {
     runApp(const MisanApp());
   }
+}
+
+/// La ruta de un enlace con el que se abrió la app, o nulo si se abrió sin enlace («», «/»).
+/// Solo vale el enlace de invitación («/u/<código>»): lo demás abre por el camino de siempre.
+String? rutaDelEnlace(String? nombre) {
+  final String r = (nombre ?? '').trim();
+  if (r.startsWith('/u/') && r.length > 3) return r;
+  return null;
 }
 
 class MisanApp extends StatelessWidget {
