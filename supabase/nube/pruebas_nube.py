@@ -64,6 +64,11 @@ def chk(que, cond, detalle=""):
     return bool(cond)
 
 
+def bien_extra():
+    global bien
+    bien += 1
+
+
 class Corte(Exception):
     """Un paso del que dependen los siguientes no se pudo hacer: se corta ese bloque."""
 
@@ -129,7 +134,7 @@ def llamar(que, persona, fn, esperado=True, **args):
 
 # ---------------------------------------------------------------- cuentas de prueba
 def seguro_borrar(correo, codigo):
-    return bool(correo) and correo.endswith(DOMINIO) and codigo in correo and correo.startswith("prueba-")
+    return bool(correo) and correo.endswith(DOMINIO) and bool(codigo) and codigo in correo
 
 
 def crear_persona(p):
@@ -158,11 +163,12 @@ def borrar_sanes_de(persona_id, correo, codigo):
     global limpieza_sucia
     if not seguro_borrar(correo, codigo):
         raise RuntimeError("se negó a limpiar una cuenta que no es de prueba")
+    borrados = 0
     st, sanes = http("GET", f"/rest/v1/sanes?organizadora_id=eq.{persona_id}&select=id", llave=SERVICIO)
     if st >= 300 or not isinstance(sanes, list):
         limpieza_sucia = True
         print(f"MAL   limpieza: no se pudieron listar los sanes ({st})", flush=True)
-        return
+        return 0
     for s in sanes:
         sid = s["id"]
         st, fechas = http("GET", f"/rest/v1/fechas?san_id=eq.{sid}&select=id", llave=SERVICIO)
@@ -183,31 +189,38 @@ def borrar_sanes_de(persona_id, correo, codigo):
         if st >= 300:
             limpieza_sucia = True
             print(f"MAL   limpieza: no se pudo borrar un san: {st} {limpio(msg(r))}", flush=True)
+        else:
+            borrados += 1
+    return borrados
+
+
+def cuentas_de_prueba():
+    """Todas las cuentas @misan.test que existen (el flujo nunca corre dos veces a la vez)."""
+    st, r = http("GET", "/auth/v1/admin/users?per_page=200", llave=SERVICIO)
+    if st >= 300 or not isinstance(r, dict):
+        return None
+    return [u for u in r.get("users", []) if (u.get("email") or "").endswith(DOMINIO)]
 
 
 def barrer_viejas():
-    """Cuentas @misan.test de corridas viejas (más de 1 hora) y sus sanes."""
-    st, r = http("GET", "/auth/v1/admin/users?per_page=200", llave=SERVICIO)
-    if st >= 300 or not isinstance(r, dict):
-        salto("barrido de corridas viejas", f"no se pudo listar ({st})")
-        return
-    limite = datetime.now(timezone.utc) - timedelta(hours=1)
-    n = 0
-    for u in r.get("users", []):
-        correo = u.get("email") or ""
-        m = re.fullmatch(r"prueba-([a-z]{8})-[a-z]@misan\.test", correo)
-        if not m or m.group(1) == CORRIDA:
-            continue
-        try:
-            creada = datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))
-        except Exception:
-            continue
-        if creada > limite:
-            continue
-        borrar_sanes_de(u["id"], correo, m.group(1))
-        st, _ = borrar_cuenta(u["id"], correo, m.group(1))
-        n += st < 300
-    print(f"barrido: {n} cuenta(s) vieja(s) de prueba borrada(s)", flush=True)
+    """Borra TODAS las cuentas @misan.test (restos de corridas anteriores) y sus sanes."""
+    cuentas = n_sanes = n = 0
+    for _ in range(10):
+        lote = cuentas_de_prueba()
+        if lote is None:
+            salto("barrido de restos", "no se pudo listar las cuentas")
+            return
+        pendientes = [u for u in lote if u["email"].split("@")[0] != "prueba-" + CORRIDA]
+        if not pendientes:
+            break
+        for u in pendientes:
+            correo = u["email"]
+            codigo = correo.split("@")[0]
+            n_sanes += borrar_sanes_de(u["id"], correo, codigo)
+            st, _ = borrar_cuenta(u["id"], correo, codigo)
+            n += st < 300
+        cuentas += len(pendientes)
+    print(f"barrido: {n} cuenta(s) y {n_sanes} san(es) de restos borrados", flush=True)
 
 
 # ---------------------------------------------------------------- recorridos
@@ -508,6 +521,16 @@ def main():
             except Exception as e:
                 limpieza_sucia = True
                 print(f"MAL   limpieza: {limpio(e)}", flush=True)
+        resto = cuentas_de_prueba()
+        if resto is None:
+            print("MAL   no se pudo comprobar que no queden cuentas @misan.test", flush=True)
+            limpieza_sucia = True
+        elif resto:
+            print(f"MAL   quedan {len(resto)} cuenta(s) @misan.test", flush=True)
+            limpieza_sucia = True
+        else:
+            print("bien  no quedan cuentas @misan.test", flush=True)
+            bien_extra()
         print(f"limpieza: {'con restos' if limpieza_sucia else 'completa'}", flush=True)
     print(f"RESULTADO: {bien} bien, {mal + (1 if limpieza_sucia else 0)} mal, {saltos} saltos", flush=True)
     return 1 if (mal or limpieza_sucia) else 0
