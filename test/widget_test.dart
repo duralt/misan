@@ -980,7 +980,7 @@ void main() {
         .widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirmar mi número'))
         .onPressed != null;
     expect(encendido(), isFalse);
-    await tester.enterText(find.byType(TextField), '8005550123');
+    await tester.enterText(find.byType(TextField), '1115550123');
     await tester.pump();
     expect(find.text('Ese número no parece de República Dominicana. Revísalo.'), findsOneWidget);
     expect(encendido(), isFalse);
