@@ -237,8 +237,8 @@ void main() {
         home: Scaffold(body: DesgloseCobroTarjeta(d)),
       ));
       expect(find.text('Tu cobro'), findsOneWidget);
-      expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
-      expect(find.text('Menos la ganancia de quien organiza'), findsOneWidget);
+      expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
+      expect(find.textContaining('son la ganancia de quien organiza'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
       expect(find.text(rd(2800)), findsOneWidget);
       expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsOneWidget);
@@ -247,7 +247,7 @@ void main() {
         theme: construirTema(paletaMarca, Brightness.light),
         home: Scaffold(body: DesgloseCobroTarjeta(sin)),
       ));
-      expect(find.text('Menos la ganancia de quien organiza'), findsNothing);
+      expect(find.textContaining('son la ganancia de quien organiza'), findsNothing);
       expect(find.text('Quien cobra le pasa la ganancia a quien organiza.'), findsNothing);
     });
 

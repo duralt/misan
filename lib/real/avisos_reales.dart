@@ -15,6 +15,8 @@ class AvisoReal {
     required this.sanId,
     required this.leida,
     required this.creada,
+    this.fechaId,
+    this.pagoId,
   });
 
   final String id;
@@ -26,6 +28,10 @@ class AvisoReal {
   final bool leida;
   final DateTime creada;
 
+  /// La fecha y el pago a los que se refiere (`datos.fecha_id`, `datos.pago_id`); los avisos viejos no los traen.
+  final String? fechaId;
+  final String? pagoId;
+
   /// Lee una fila de `mis_avisos`. Nulo si no trae `id` o `texto` (no se puede enseñar).
   static AvisoReal? deFila(Map<String, Object?> fila) {
     final Object? id = fila['id'];
@@ -33,11 +39,15 @@ class AvisoReal {
     if (id == null || '$id'.isEmpty || texto == null || '$texto'.trim().isEmpty) return null;
     final Object? datos = fila['datos'];
     final Object? san = datos is Map ? datos['san_id'] : null;
+    final Object? fechaId = datos is Map ? datos['fecha_id'] : null;
+    final Object? pagoId = datos is Map ? datos['pago_id'] : null;
     return AvisoReal(
       id: '$id',
       tipo: '${fila['tipo'] ?? ''}',
       texto: '$texto',
       sanId: san == null || '$san'.isEmpty ? null : '$san',
+      fechaId: fechaId == null || '$fechaId'.isEmpty ? null : '$fechaId',
+      pagoId: pagoId == null || '$pagoId'.isEmpty ? null : '$pagoId',
       leida: fila['leida'] == true,
       creada: DateTime.tryParse('${fila['creada']}')?.toLocal() ?? DateTime.now(),
     );

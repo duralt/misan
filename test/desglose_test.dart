@@ -217,7 +217,7 @@ void main() {
 
     test('la frase del lector de pantalla', () {
       expect(desgloseDeCobro(oficina, Gente.yokasta, 5)!.paraLector,
-          'Tu cobro es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000');
+          'Te llegan 18,000 pesos. Los demás te pagan 18,000. Tu propia cuota no te la pagas a ti.');
     });
 
     test('la invitación dice lo que te llega con el mismo cálculo', () {
@@ -253,14 +253,16 @@ void main() {
           body: DesgloseCobroTarjeta(desgloseDeCobro(oficina, Gente.yokasta, 5)!)),
     ));
     expect(find.text('Tu cobro'), findsOneWidget);
-    expect(find.text('RD\$20,000'), findsOneWidget);
-    expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
-    expect(find.text('− RD\$2,000'), findsOneWidget);
+    expect(find.text('RD\$20,000'), findsNothing);
     expect(find.text('Te llegan'), findsOneWidget);
     expect(find.text('RD\$18,000'), findsOneWidget);
+    expect(find.text(montoPegado('Los demás te pagan RD\$18,000')), findsOneWidget);
+    expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
+    expect(find.textContaining('− tu cuota'), findsNothing);
+    expect(find.textContaining('Menos tu cuota'), findsNothing);
     expect(find.textContaining('ganancia'), findsNothing);
     expect(find.bySemanticsLabel(
-            'Tu cobro es de 20,000 pesos; menos tu cuota de 2,000, te llegan 18,000'),
+            'Te llegan 18,000 pesos. Los demás te pagan 18,000. Tu propia cuota no te la pagas a ti.'),
         findsOneWidget);
     await cerrar(tester);
   });
@@ -286,7 +288,7 @@ void main() {
     expect(find.text('Cada turno recibe'), findsOneWidget);
     expect(find.text('De ahí, quien cobra no paga su propia cuota: le llegan RD\$18,000.'),
         findsOneWidget);
-    expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
+    expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
     await cerrar(tester);
   });
 

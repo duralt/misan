@@ -117,7 +117,7 @@ void main() {
     testWidgets('sí salen su turno con el desglose, pagar y el reglamento',
         (WidgetTester tester) async {
       await abrir(tester, '/san/familiar');
-      expect(find.text('Menos tu cuota de esa fecha'), findsOneWidget);
+      expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
       expect(find.text('Ya pagué mi cuota'), findsOneWidget);
       expect(find.byTooltip('Cómo funciona este san'), findsOneWidget);

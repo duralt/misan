@@ -7,6 +7,38 @@ import '../../widgets/boton_volver.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+import 'pagos_real.dart' show ArgumentosPagarReal;
+
+/// A dónde lleva un aviso al tocarlo.
+class DestinoDeAviso {
+  const DestinoDeAviso(this.ruta, [this.argumentos]);
+
+  final String ruta;
+  final Object? argumentos;
+}
+
+/// A dónde lleva este aviso, según su tipo; nulo si no lleva a ningún lado. [sanEsMio]: el san del aviso es
+/// uno de los míos (si no, no se abre).
+DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
+  final String t = a.tipo;
+  if (t == 'reporte') return const DestinoDeAviso('/admin/reportes');
+  if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
+  if (t == 'san_borrado') return null;
+  if (!sanEsMio || a.sanId == null) return null;
+  if (t == 'pago_revisado' && a.fechaId != null) {
+    return DestinoDeAviso('/pagar', ArgumentosPagarReal(a.sanId!, a.fechaId!));
+  }
+  // El resto (se_unio, miembro_salio, quitado_del_san, cuota_cambiada, invitacion*, salida_*) y los
+  // avisos viejos sin fecha: el san.
+  return DestinoDeAviso('/san/${a.sanId}');
+}
+
+/// El texto del aviso partido en título y segunda línea: lo anterior a « · » y el resto.
+(String, String?) partesDelAviso(String texto) {
+  final int i = texto.indexOf(' · ');
+  if (i <= 0) return (texto, null);
+  return (texto.substring(0, i), texto.substring(i + 3));
+}
 
 /// Avisos de la versión conectada (ruta `/avisos`): los que guarda el servidor, Hoy / Esta semana /
 /// Antes. Al abrirla se marcan como leídos, pero los puntos de esta visita se quedan.
@@ -65,11 +97,14 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
 
   Widget _fila(BuildContext context, AvisoReal a, DateTime ahora) {
     // Solo se abre el san si es uno de los míos.
-    final String? san = a.sanId != null && sanesReales.estadoDe.containsKey(a.sanId) ? a.sanId : null;
+    final bool mio = a.sanId != null && sanesReales.estadoDe.containsKey(a.sanId);
+    final DestinoDeAviso? destino = destinoDeAviso(a, sanEsMio: mio);
+    final (String, String?) partes = partesDelAviso(a.texto);
+    final String cuando = cuandoTexto(a.creada, ahora);
     return Fila(
       inicio: CuadritoIcono(_icono(a.tipo)),
-      titulo: a.texto,
-      subtitulo: cuandoTexto(a.creada, ahora),
+      titulo: partes.$1,
+      subtitulo: partes.$2 == null ? cuando : '${partes.$2} · $cuando',
       fin: _sinLeerAlEntrar.contains(a.id)
           ? Semantics(
               label: 'Sin leer',
@@ -80,9 +115,9 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
               ),
             )
           : null,
-      alTocar: a.tipo == 'reporte'
-          ? () => Navigator.of(context).pushNamed('/admin/reportes')
-          : (san == null ? null : () => Navigator.of(context).pushNamed('/san/$san')),
+      alTocar: destino == null
+          ? null
+          : () => Navigator.of(context).pushNamed(destino.ruta, arguments: destino.argumentos),
     );
   }
 

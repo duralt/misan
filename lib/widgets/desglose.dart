@@ -5,7 +5,7 @@ import '../datos.dart';
 import '../tema.dart';
 import 'ayuda.dart';
 
-/// Las cuentas de lo que alguien cobra en su turno: «Tu turno», lo que se resta y «Te llegan».
+/// Lo que alguien cobra en su turno: «Te llegan» y de dónde sale, en frases en positivo.
 /// Los montos van alineados a la derecha; el lector de pantalla oye una sola frase.
 class DesgloseCobroTarjeta extends StatelessWidget {
   const DesgloseCobroTarjeta(this.d, {super.key});
@@ -49,11 +49,7 @@ class DesgloseCobroTarjeta extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // La tarjeta se lee de una vez con su etiqueta; solo el «?» queda como botón aparte.
-            ExcludeSemantics(child: fila(d.etiquetaTurno, rd(d.turno))),
-            ExcludeSemantics(child: fila('Menos tu cuota de esa fecha', '− ${rd(d.cuotaPropia)}')),
-            if (d.ganancia > 0)
-              ExcludeSemantics(
-                  child: fila('Menos la ganancia de quien organiza', '− ${rd(d.ganancia)}')),
+            ExcludeSemantics(child: Text(d.etiquetaTurno, style: base.copyWith(color: t.colorScheme.onSurfaceVariant))),
             Container(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.only(left: 8),
@@ -68,6 +64,14 @@ class DesgloseCobroTarjeta extends StatelessWidget {
                   ),
                   const BotonAyuda(Ayudas.teLlegan),
                 ],
+              ),
+            ),
+            for (final String l in textosDeDondeSale(neto: d.neto, ganancia: d.ganancia))
+              ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text(l, style: base))),
+            ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(notaCuotaPropia, style: base.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
             ),
             if (d.ganancia > 0)

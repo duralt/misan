@@ -23,6 +23,13 @@ class ArgumentosPagarReal {
   final String fechaId;
 }
 
+/// «Confirmado por Ana R. · 6 dic» (sin fecha si la lectura no la trae).
+String textoConfirmadoPor(String nombre, DateTime? cuando) =>
+    'Confirmado por $nombre${cuando == null ? '' : ' · ${fechaCorta(cuando).substring(4)}'}';
+
+/// «Ana R. dice que no le llegó: revisa y vuelve a enviarlo».
+String textoNoLlego(String nombre) => '$nombre dice que no le llegó: revisa y vuelve a enviarlo';
+
 String _fecha(DateTime d) => '${fechaCorta(d)} ${d.year}';
 
 bool _anda(String sanId) => sanesReales.estadoDe[sanId] == 'activo';
@@ -429,11 +436,11 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         : propio
             ? 'Esta cuota es para ${x.nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'
         : listo
-            ? '${rd(x.monto)} · Confirmado'
+            ? '${rd(x.monto)} · ${textoConfirmadoPor(x.nombre, x.revisado)}'
             : esperando
                 ? '${rd(x.monto)} · Enviado · falta que ${x.nombre} confirme'
                 : otraVez
-                    ? '${rd(x.monto)} · ${textoEstadoPago(x.estado)}'
+                    ? '${rd(x.monto)} · ${x.estado == 'no_llego' ? textoNoLlego(x.nombre) : textoEstadoPago(x.estado)}'
                     : 'Le mandas ${rd(x.monto)}';
     final Map<String, Object?>? cuenta = _cuentas[x.para];
     return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[

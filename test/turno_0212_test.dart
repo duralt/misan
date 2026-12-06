@@ -11,40 +11,53 @@ import 'servidor_falso.dart';
 void main() {
   final DateTime hoyDia = DateTime(2027, 2, 6);
 
-  test('los cuatro textos de mi turno según la fecha', () {
-    String t(DateTime f, {int? recibido, String parte = ''}) =>
-        textoMiTurno(fecha: f, hoy: hoyDia, neto: 925, recibido: recibido, parte: parte).replaceAll(' ', ' ');
-    expect(t(DateTime(2027, 2, 20), recibido: 0), 'Te toca cobrar · te llegan RD\$925');
-    expect(t(DateTime(2027, 2, 6), recibido: 0), 'Hoy cobras · te llegan RD\$925');
-    expect(t(DateTime(2027, 1, 30), recibido: 400), 'Te tocaba cobrar · te faltan RD\$525');
-    expect(t(DateTime(2027, 1, 30), recibido: 925), 'Cobraste RD\$925');
-    expect(t(DateTime(2027, 2, 20), recibido: 0, parte: '(1 de tus 2 números)'),
-        'Te toca cobrar (1 de tus 2 números) · te llegan RD\$925');
+  test('línea 1 de mi cobro según la fecha, sin montos', () {
+    String t(DateTime f, {String parte = ''}) => textoMiTurno(fecha: f, hoy: hoyDia, parte: parte);
+    expect(t(DateTime(2027, 2, 20)), 'Te toca cobrar el 20 feb');
+    expect(t(DateTime(2027, 2, 6)), 'Hoy cobras');
+    expect(t(DateTime(2027, 1, 30)), 'Te tocaba cobrar el 30 ene');
+    expect(t(DateTime(2027, 2, 20), parte: '(1 de tus 2 números)'), 'Te toca cobrar el 20 feb (1 de tus 2 números)');
   });
 
-  test('el desglose con y sin ganancia, con espacio duro antes de cada monto', () {
-    expect(textoDesgloseMiTurno(bruto: 1500, cuotaPropia: 500, ganancia: 75).replaceAll(' ', ' '),
-        'RD\$1,500 − tu cuota RD\$500 − ganancia RD\$75');
-    expect(textoDesgloseMiTurno(bruto: 1500, cuotaPropia: 500, ganancia: 0).replaceAll(' ', ' '),
-        'RD\$1,500 − tu cuota RD\$500');
-    expect(textoDesgloseMiTurno(bruto: 1500, cuotaPropia: 500, ganancia: 75), contains('cuota RD\$500'));
+  test('línea 2: de dónde sale lo que te llega, en positivo', () {
+    String n(List<String> l) => l.join('|').replaceAll('\u00A0', ' ');
+    expect(n(textosDeDondeSale(neto: 4000, personasQuePagan: 4, cuotaCadaUna: 1000)),
+        '4 personas te pagan RD\$1,000 cada una');
+    expect(n(textosDeDondeSale(neto: 1000, personasQuePagan: 1, cuotaCadaUna: 1000)), '1 persona te paga RD\$1,000');
+    expect(n(textosDeDondeSale(neto: 2000)), 'Los demás te pagan RD\$2,000');
+    expect(n(textosDeDondeSale(neto: 2000, personasQuePagan: 3, cuotaCadaUna: 1000)), 'Los demás te pagan RD\$2,000');
+    expect(n(textosDeDondeSale(neto: 1850, ganancia: 150)),
+        'Los demás te pagan RD\$2,000|De ahí, RD\$150 son la ganancia de quien organiza');
+    expect(notaCuotaPropia, 'Tu propia cuota no te la pagas a ti.');
   });
 
-  test('«Recibido» no sale en fecha futura sin nada; con algo, sí', () {
+  test('línea 3: cómo va', () {
     final DateTime futura = DateTime(2027, 2, 20);
-    expect(textoRecibidoMiTurno(fecha: futura, hoy: hoyDia, neto: 925, recibido: 0, porConfirmar: 0), isNull);
-    expect(textoRecibidoMiTurno(fecha: futura, hoy: hoyDia, neto: 925), isNull);
+    final DateTime pasada = DateTime(2027, 1, 30);
+    String? p(AvanceDeMiCobro a) => a.principal?.replaceAll('\u00A0', ' ');
+    expect(p(textosAvanceMiCobro(fecha: futura, hoy: hoyDia, neto: 4000, recibido: 0, porConfirmar: 0)), isNull);
+    expect(p(textosAvanceMiCobro(fecha: pasada, hoy: hoyDia, neto: 4000)), isNull);
+    final AvanceDeMiCobro v = textosAvanceMiCobro(
+        fecha: pasada,
+        hoy: hoyDia,
+        neto: 4000,
+        recibido: 2000,
+        porConfirmar: 1000,
+        faltan: <(String, int)>[('Beto R.', 1000), ('Doña Tita', 1000), ('Ana R.', 500), ('Luz M.', 500)]);
+    expect(p(v), 'Te han llegado RD\$2,000 de RD\$4,000');
+    expect(v.barra, 0.5);
+    expect(v.faltan!.replaceAll('\u00A0', ' '), 'Faltan: Beto R. (RD\$1,000), Doña Tita (RD\$1,000), Ana R. (RD\$500) y 1 más');
+    expect(v.porConfirmar!.replaceAll('\u00A0', ' '), 'RD\$1,000 esperan que los confirmes');
     expect(
-        textoRecibidoMiTurno(fecha: futura, hoy: hoyDia, neto: 925, recibido: 300, porConfirmar: 0)!
-            .replaceAll(' ', ' '),
-        'Recibido RD\$300 de RD\$925');
-    expect(
-        textoRecibidoMiTurno(fecha: DateTime(2027, 2, 1), hoy: hoyDia, neto: 925, recibido: 0, porConfirmar: 0),
-        isNotNull);
-    expect(
-        textoRecibidoMiTurno(fecha: futura, hoy: hoyDia, neto: 925, recibido: 300, porConfirmar: 100)!
-            .replaceAll(' ', ' '),
-        'Recibido RD\$300 de RD\$925 · por confirmar RD\$100');
+        textosAvanceMiCobro(
+                fecha: pasada, hoy: hoyDia, neto: 2000, recibido: 500, faltan: <(String, int)>[('Beto R.', 1500)])
+            .faltan!
+            .replaceAll('\u00A0', ' '),
+        'Falta: Beto R. (RD\$1,500)');
+    expect(p(textosAvanceMiCobro(fecha: pasada, hoy: hoyDia, neto: 4000, recibido: 4000)), 'Ya te llegó todo: RD\$4,000');
+    // Hoy sin nada: ya toca decir cómo va.
+    expect(p(textosAvanceMiCobro(fecha: hoyDia, hoy: hoyDia, neto: 4000, recibido: 0, porConfirmar: 0)),
+        'Te han llegado RD\$0 de RD\$4,000');
   });
 
   test('nombre corto e iniciales con la misma regla', () {
@@ -70,6 +83,8 @@ void main() {
     expect(find.textContaining('Recibido'), findsNothing);
     expect(find.textContaining('Te toca cobrar'), findsOneWidget);
     expect(find.text('Tu turno'), findsNothing);
+    expect(find.text('Tu cobro'), findsWidgets);
+    expect(find.textContaining('− tu cuota'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 9));
   });

@@ -80,9 +80,9 @@ class Ayudas {
   static const TextoAyuda teLlegan = TextoAyuda(
     titulo: 'Te llegan',
     texto:
-        'Es tu turno menos tu propia cuota de esa fecha: ese día tú no pagas. Si el san tiene ganancia, también se resta.',
+        'Es lo que te pagan los demás ese día: tu propia cuota no te la pagas a ti. Si el san tiene ganancia, la ganancia de quien organiza sale de ahí.',
     ejemplo:
-        'Por ejemplo: un turno de RD\$20,000 menos tu cuota de RD\$2,000 son RD\$18,000 que te llegan.',
+        'Por ejemplo: los demás te pagan RD\$18,000 y esos RD\$18,000 son los que te llegan.',
   );
 
   static const TextoAyuda noMeLlego = TextoAyuda(

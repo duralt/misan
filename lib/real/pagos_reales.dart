@@ -701,6 +701,7 @@ class MiPagoDeFecha {
     required this.via,
     this.cubiertaPor,
     this.propio = false,
+    this.revisado,
   });
 
   factory MiPagoDeFecha.deFila(Map<String, Object?> f) => MiPagoDeFecha(
@@ -711,7 +712,11 @@ class MiPagoDeFecha {
         via: '${f['via'] ?? 'directo'}',
         cubiertaPor: f['cubierta_por'] as String?,
         propio: f['propio'] == true,
+        revisado: f['revisado'] == null ? null : DateTime.tryParse('${f['revisado']}')?.toLocal(),
       );
+
+  /// Cuándo lo revisó quien recibe, si la lectura lo trae.
+  final DateTime? revisado;
 
   final String para;
   final String nombre;

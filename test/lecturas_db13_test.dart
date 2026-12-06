@@ -211,7 +211,8 @@ void main() {
     prepararReal(f);
     await abrir(tester, '/san/s-1');
     expect(datosDe(f, 'lo_que_te_llega'), <String, Object?>{'p_fecha': 'f-2', 'p_miembro': 'm-2'});
-    expect(find.text(montoPegado('Recibido RD\$500 de RD\$0 · por confirmar RD\$250')), findsOneWidget);
+    expect(find.text(montoPegado('Te han llegado RD\$500 de RD\$0')), findsOneWidget);
+    expect(find.textContaining('RD\$250 esperan que los confirmes'), findsOneWidget);
     await cerrar(tester);
   });
 

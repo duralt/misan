@@ -659,52 +659,82 @@ String nombreCortoDe(String nombre) {
 /// Espacio duro entre una palabra y su monto: «te llegan RD$925» no se parte entre «llegan» y «RD$925».
 String montoPegado(String texto) => texto.replaceAll(' RD\$', '\u00A0RD\$');
 
-/// La línea de MI turno en Cobros, según la fecha: «Te toca cobrar», «Hoy cobras», «Te tocaba cobrar · te faltan»
-/// o «Cobraste». [neto] nulo si no se sabe; [recibido] nulo si no se sabe cuánto ha llegado; [parte] es
-/// «(1 de tus 2 números)» cuando cobra en fechas distintas.
-String textoMiTurno({
-  required DateTime fecha,
-  required DateTime hoy,
-  int? neto,
-  int? recibido,
-  String parte = '',
-}) {
+/// Línea 1 de MI cobro en Cobros, según la fecha: «Te toca cobrar el 15 dic», «Hoy cobras» o
+/// «Te tocaba cobrar el 3 dic». El monto va aparte, a la derecha. [parte] es «(1 de tus 2 números)»
+/// cuando cobra en fechas distintas.
+String textoMiTurno({required DateTime fecha, required DateTime hoy, String parte = ''}) {
   final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
   final String p = parte.isEmpty ? '' : ' $parte';
-  final String llega = neto == null ? '—' : rd(neto);
-  String t;
-  if (neto != null && neto > 0 && recibido != null && recibido >= neto) {
-    t = 'Cobraste $llega';
-  } else if (d.isAfter(h)) {
-    t = 'Te toca cobrar$p · te llegan $llega';
-  } else if (d == h) {
-    t = 'Hoy cobras$p · te llegan $llega';
-  } else if (neto != null && recibido != null) {
-    t = 'Te tocaba cobrar$p · te faltan ${rd(neto - recibido)}';
-  } else {
-    t = 'Te tocaba cobrar$p · te llegan $llega';
-  }
-  return montoPegado(t);
+  final String dia = fechaCorta(d).substring(4);
+  if (d.isAfter(h)) return 'Te toca cobrar el $dia$p';
+  if (d == h) return 'Hoy cobras$p';
+  return 'Te tocaba cobrar el $dia$p';
 }
 
-/// «RD$1,500 − tu cuota RD$500 − ganancia RD$75» (sin ganancia: sin la última parte).
-String textoDesgloseMiTurno({required int bruto, required int cuotaPropia, required int ganancia}) =>
-    montoPegado('${rd(bruto)} − tu cuota ${rd(cuotaPropia)}${ganancia > 0 ? ' − ganancia ${rd(ganancia)}' : ''}');
+/// La aclaración tenue de MI cobro: una sola vez, al final.
+const String notaCuotaPropia = 'Tu propia cuota no te la pagas a ti.';
 
-/// «Recibido RD$… de RD$925 · por confirmar RD$…»; nulo si aún no hay nada que decir.
-String? textoRecibidoMiTurno({
+/// Línea 2 de MI cobro: de dónde sale lo que te llega, en positivo. [neto] es lo que te llega y [ganancia]
+/// la de quien organiza (0 si no hay). Con [personasQuePagan] y [cuotaCadaUna] exactos: «4 personas te pagan
+/// RD$1,000 cada una»; si no: «Los demás te pagan RD$2,000». Con ganancia, una segunda frase.
+List<String> textosDeDondeSale({
+  required int neto,
+  int ganancia = 0,
+  int? personasQuePagan,
+  int? cuotaCadaUna,
+}) {
+  final int otros = neto + ganancia;
+  final bool exacto = personasQuePagan != null &&
+      cuotaCadaUna != null &&
+      personasQuePagan >= 1 &&
+      personasQuePagan * cuotaCadaUna == otros;
+  final String uno = exacto
+      ? (personasQuePagan == 1
+          ? '1 persona te paga ${rd(cuotaCadaUna)}'
+          : '$personasQuePagan personas te pagan ${rd(cuotaCadaUna)} cada una')
+      : 'Los demás te pagan ${rd(otros)}';
+  return <String>[
+    montoPegado(uno),
+    if (ganancia > 0) montoPegado('De ahí, ${rd(ganancia)} son la ganancia de quien organiza'),
+  ];
+}
+
+/// Línea 3 de MI cobro: cómo va. Todo nulo si todavía no hay nada que decir (fecha futura sin nada, o no se
+/// sabe lo recibido).
+typedef AvanceDeMiCobro = ({String? principal, String? faltan, String? porConfirmar, double? barra});
+
+AvanceDeMiCobro textosAvanceMiCobro({
   required DateTime fecha,
   required DateTime hoy,
   required int neto,
   int? recibido,
   int? porConfirmar,
+  List<(String, int)> faltan = const <(String, int)>[],
 }) {
-  if (recibido == null || porConfirmar == null) return null;
+  const AvanceDeMiCobro nada = (principal: null, faltan: null, porConfirmar: null, barra: null);
+  if (recibido == null) return nada;
   final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
-  if (d.isAfter(h) && recibido == 0 && porConfirmar == 0) return null;
-  return montoPegado('Recibido ${rd(recibido)} de ${rd(neto)}${porConfirmar > 0 ? ' · por confirmar ${rd(porConfirmar)}' : ''}');
+  final int pc = porConfirmar ?? 0;
+  if (d.isAfter(h) && recibido == 0 && pc == 0) return nada;
+  if (neto > 0 && recibido >= neto) {
+    return (principal: montoPegado('Ya te llegó todo: ${rd(neto)}'), faltan: null, porConfirmar: null, barra: null);
+  }
+  String? f;
+  if (faltan.isNotEmpty) {
+    final List<String> n = <String>[for (final (String, int) x in faltan.take(3)) montoPegado('${x.$1} (${rd(x.$2)})')];
+    final int mas = faltan.length - n.length;
+    f = mas > 0
+        ? 'Faltan: ${n.join(', ')} y $mas más'
+        : (n.length == 1 ? 'Falta: ${n.first}' : 'Faltan: ${n.sublist(0, n.length - 1).join(', ')} y ${n.last}');
+  }
+  return (
+    principal: montoPegado('Te han llegado ${rd(recibido)} de ${rd(neto)}'),
+    faltan: f,
+    porConfirmar: pc > 0 ? montoPegado('${rd(pc)} esperan que los confirmes') : null,
+    barra: neto > 0 ? (recibido / neto).clamp(0.0, 1.0) : null,
+  );
 }
 
 /// «Ana Lucía Féliz» -> «AF».
@@ -1200,9 +1230,9 @@ class DesgloseCobro {
   /// Una sola frase para el lector de pantalla.
   String get paraLector {
     final String g =
-        ganancia > 0 ? '; menos la ganancia de quien organiza, ${_sinRD(ganancia)}' : '';
-    return 'Tu cobro es de ${_sinRD(turno)} pesos; menos tu cuota de ${_sinRD(cuotaPropia)}$g, '
-        'te llegan ${_sinRD(neto)}${ganancia > 0 ? '. $notaGanancia' : ''}';
+        ganancia > 0 ? '; de ahí, ${_sinRD(ganancia)} son la ganancia de quien organiza' : '';
+    return 'Te llegan ${_sinRD(neto)} pesos. Los demás te pagan ${_sinRD(turno - cuotaPropia)}$g. '
+        '$notaCuotaPropia${ganancia > 0 ? ' $notaGanancia' : ''}';
   }
 
   /// Cómo llega la ganancia a quien organiza (MiSan no mueve dinero).
