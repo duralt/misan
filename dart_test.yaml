@@ -1,0 +1,2 @@
+# Ninguna prueba se queda colgada: si pasa de 3 minutos, falla con su nombre.
+timeout: 3m
