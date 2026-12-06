@@ -974,6 +974,39 @@ def bloque_o(A, B, C):
             http("DELETE", f"/storage/v1/object/capturas/{ru}", llave=SERVICIO)
 
 
+def bloque_p(A, E):
+    """Administradores y reportes (DB21): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("soy_admin")
+    if st == 404:
+        salto("P. administradores", "soy_admin todavía no está en la base de producción")
+        return
+    chk("P. una cuenta común no es administradora", st == 200 and r is False, f"{st} {msg(r)}")
+    st, r = E.rpc("reportes_para_revisar")
+    chk("P. quien no administra no lee reportes", 400 <= st < 500, f"{st}")
+    st, r = E.rpc("hacer_admin", p_persona=E.id)
+    chk("P. nadie se hace administradora a sí misma", 400 <= st < 500, f"{st}")
+    st, r = http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": True}, llave=SERVICIO)
+    chk("P. la llave de servicio hace administradora a A", st < 300, f"{st} {msg(r)}")
+    try:
+        llamar("P. E reporta", E, "reportar_problema", p_texto=f"Reporte de la corrida {CORRIDA}", p_pantalla="prueba")
+        st, r = A.rpc("soy_admin")
+        chk("P. A ahora es administradora", st == 200 and r is True, f"{st}")
+        st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500)
+        mio = [x for x in lista(r) if CORRIDA in str(x.get("texto", ""))]
+        chk("P. A ve el reporte de E con su nombre", st == 200 and len(mio) == 1 and E.nombre in str(mio[0].get("de_nombre")), f"{st} {len(mio)}")
+        if mio:
+            llamar("P. A lo marca resuelto", A, "marcar_reporte", p_reporte=mio[0]["id"], p_estado="resuelto")
+            st, r = A.rpc("reportes_para_revisar", p_estado="abierto", p_limite=500)
+            chk("P. ya no sale entre los abiertos", not [x for x in lista(r) if CORRIDA in str(x.get("texto", ""))], f"{st}")
+        st, r = A.rpc("mis_avisos", p_limite=200)
+        if st < 300:
+            chk("P. A recibió el aviso del reporte", any(x.get("tipo") == "reporte" and CORRIDA in str(x.get("texto", "")) for x in lista(r)), f"{len(lista(r))} avisos")
+        st, r = E.rpc("marcar_reporte", p_reporte=CERO, p_estado="visto")
+        chk("P. E no marca reportes", 400 <= st < 500, f"{st}")
+    finally:
+        http("POST", "/rest/v1/rpc/hacer_admin", {"p_persona": A.id, "p_si": False}, llave=SERVICIO)
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1060,7 +1093,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E))):
             try:
                 f()
             except Corte:
