@@ -16,8 +16,8 @@ end $f$;
 select tables_are('public', array[
   'personas','personas_privado','cuentas_cobro','sanes','miembros','miembros_contacto','fechas','cobros',
   'pagos','sorteos','cambios_turno','planes_plus','ajustes_avisos','ajustes_recordatorios','notificaciones',
-  'mensajes','plantillas','plantilla_miembros','renovaciones','respuestas_renovacion','consultas_telefono','borradores','movimientos_sorteo','divisiones','salidas','cubiertas','miembros_invitacion','topes_limites','topes_personas','topes_diarios','reportes'
-], 'Están las 31 tablas');
+  'mensajes','plantillas','plantilla_miembros','renovaciones','respuestas_renovacion','consultas_telefono','borradores','movimientos_sorteo','divisiones','salidas','cubiertas','miembros_invitacion','topes_limites','topes_personas','topes_diarios','reportes','administradores'
+], 'Están las 32 tablas');
 
 select is((select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity), 0,
   'Todas las tablas tienen RLS');
