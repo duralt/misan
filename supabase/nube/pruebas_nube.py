@@ -893,6 +893,87 @@ def bloque_n(A):
             borrar_cuenta(F.id, F.correo, CORRIDA)
 
 
+JPEG_MINIMO = None
+
+
+def subir_jpeg(P, ruta, extra=b""):
+    """Sube un JPEG mínimo (con `extra` al final para que sea otro contenido) al almacén de capturas como P. Devuelve el estado HTTP."""
+    import base64
+    global JPEG_MINIMO
+    if JPEG_MINIMO is None:
+        JPEG_MINIMO = base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
+    borde = "----prueba" + secrets.token_hex(8)
+    cuerpo = (f"--{borde}\r\nContent-Disposition: form-data; name=\"cacheControl\"\r\n\r\n3600\r\n"
+              f"--{borde}\r\nContent-Disposition: form-data; name=\"\"; filename=\"c.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").encode() \
+        + JPEG_MINIMO + extra + f"\r\n--{borde}--\r\n".encode()
+    req = urllib.request.Request(URL + "/storage/v1/object/capturas/" + ruta, data=cuerpo, method="POST", headers={
+        "apikey": ANON, "Authorization": "Bearer " + P.jwt, "Content-Type": f"multipart/form-data; boundary={borde}", "x-upsert": "true"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception:
+        return 0
+
+
+def bloque_o(A, B, C):
+    """Comprobante repetido (DB20): el mismo JPEG subido dos veces (dos rutas) en dos cuotas se señala; otro JPEG no."""
+    st, r = A.rpc("pagos_por_confirmar")
+    if st == 404:
+        salto("O. comprobante repetido", "pagos_por_confirmar todavía no está en la base de producción")
+        return
+    san = nuevo_san(A, "Repetido", cupo=4)
+    clave = clave_del(A, san)
+    llamar("O. B entra", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    llamar("O. C entra", C, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    llamar("O. invitar sin app", A, "invitar", p_san=san, p_nombre="Sin app", p_telefono=None, p_numeros=1, p_sin_app=True)
+    llamar("O. sortear", A, "sortear_reparto", p_san=san)
+    llamar("O. activar", A, "activar_san", p_san=san)
+    st, f = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    filas = []
+    for fe in lista(f):
+        st, r = C.rpc("mis_pagos_de_fecha", p_fecha=fe["id"])
+        for x in lista(r):
+            if x.get("estado") == "pendiente" and x.get("monto"):
+                filas.append((fe["id"], x["para_miembro_id"], x["monto"]))
+    if len(filas) < 3:
+        salto("O. comprobante repetido", f"C solo tiene {len(filas)} cuotas por pagar")
+        return
+    rutas = [f"{C.id}/rep-{CORRIDA}-{i}.jpg" for i in range(3)]
+    try:
+        sts = [subir_jpeg(C, rutas[0]), subir_jpeg(C, rutas[1]), subir_jpeg(C, rutas[2], b"\x00\x01")]
+        if any(x >= 300 for x in sts):
+            salto("O. comprobante repetido", f"no se pudieron subir los archivos {sts}")
+            return
+        ids = []
+        for i in range(3):
+            fe, para, monto = filas[i]
+            llamar(f"O. C paga la cuota {i + 1}", C, "enviar_pago", p_fecha=fe, p_para_miembro=para, p_monto=monto, p_captura_path=rutas[i])
+            ids.append((fe, para))
+        # las tres cuotas van a quienes cobran en cada fecha: se mira desde cada una
+        vistos = {}
+        for P in (A, B):
+            st, r = P.rpc("pagos_por_confirmar")
+            for x in lista(r):
+                vistos[x["id"]] = (P.letra, x)
+        st, cap = http("GET", f"/rest/v1/pagos?de_miembro_id=eq.{mi_miembro(C, san)['id']}&select=id,captura_path", llave=SERVICIO)
+        por_ruta = {x["captura_path"]: x["id"] for x in lista(cap)}
+        v0, v1, v2 = (vistos.get(por_ruta.get(rutas[i])) for i in range(3))
+        if not (v0 and v1 and v2):
+            salto("O. comprobante repetido", "los pagos no los revisan A o B: no se pueden ver las señales")
+            return
+        chk("O. el mismo archivo en dos cuotas: las dos se señalan", v0[1]["repetido"] is True and v1[1]["repetido"] is True,
+            f"{v0[1].get('repetido')} {v1[1].get('repetido')} {v0[1].get('repetido_donde')}")
+        chk("O. y dicen «cuota del …»", str(v0[1].get("repetido_donde", "")).startswith("cuota del "), f"{v0[1].get('repetido_donde')}")
+        chk("O. un archivo distinto no se señala", v2[1]["repetido"] is False, f"{v2[1].get('repetido')}")
+        st, r = C.rpc("pagos_por_confirmar")
+        chk("O. quien paga no ve pagos por confirmar", st == 200 and lista(r) == [], f"{st}")
+    finally:
+        for ru in rutas:
+            http("DELETE", f"/storage/v1/object/capturas/{ru}", llave=SERVICIO)
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -979,7 +1060,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C))):
             try:
                 f()
             except Corte:
