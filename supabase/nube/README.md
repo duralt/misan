@@ -13,3 +13,6 @@ A. Cuenta y persona (editar lo propio, no lo ajeno). B. San por sorteo de la app
 
 ## Cómo leer el resultado
 Cada paso imprime `bien  <qué>`, `MAL   <qué>: <detalle>` o `salto <qué>: <por qué>`. La última línea es `RESULTADO: <n> bien, <m> mal, <k> saltos`; el código de salida es 1 si hay algún `MAL` o la limpieza dejó restos.
+
+## Mundo de prueba (`mundo.py`)
+Sanes «Robots · …» que se QUEDAN, con 4 robots (`robot-*@mundo.misan.test`) y las 2 cuentas del dueño dentro. Flujo `mundo-prueba.yml` con `sembrar` (crea o completa), `avanzar` (los robots pagan y confirman; Beto paga «organizas tú» en el segundo avance) y `borrar` (solo sanes «Robots · » de los robots o del dueño, sus comprobantes y las 4 cuentas robot). Las cuentas del dueño se reconocen solo por la huella SHA-256 de su correo; nunca se imprimen ni se borran, y se actúa como ellas con un enlace mágico del administrador (sin mandar correo). Los comprobantes son un JPEG pequeño (el almacén de capturas solo admite `image/jpeg`).
