@@ -73,11 +73,12 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Berta Luna te invitó a'), findsOneWidget);
+    expect(find.text('Berta Luna te invitó a formar parte de un san'), findsOneWidget);
     expect(find.text('San del colmado'), findsOneWidget);
-    expect(find.text('Entrar para unirme'), findsOneWidget);
+    expect(find.text('Aceptar invitación'), findsOneWidget);
+    expect(find.text('Ahora no'), findsOneWidget);
     expect(datosDe(f, 'ver_invitacion'), <String, Object?>{'p_clave': 'ABCD-EFGH'});
-    await tester.tap(find.text('Entrar para unirme'));
+    await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
     expect(find.text('Tu correo'), findsOneWidget);
     expect(invitacionPendiente, 'ABCDEFGH');
@@ -90,8 +91,11 @@ void main() {
     await tester.pumpAndSettle();
     // De vuelta en la invitación, ya con sesión.
     expect(invitacionPendiente, isNull);
-    expect(find.text('Unirme'), findsOneWidget);
-    await tester.tap(find.text('Unirme'));
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pumpAndSettle();
+    expect(find.text('Berta Luna te invitó al san San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.text('Llevas 1 número: RD\$1,000 cada quincena.'), findsOneWidget);
+    await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(veces(f, 'unirse_con_clave'), 1);
     expect(datosDe(f, 'unirse_con_clave'), <String, Object?>{'p_clave': 'ABCD-EFGH', 'p_numeros': 1});
@@ -110,10 +114,14 @@ void main() {
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
     expect(find.text('RD\$1,000 el número'), findsOneWidget);
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cuántos números quieres llevar?'), findsOneWidget);
     await tester.tap(find.byTooltip('Uno menos'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Pagas RD\$500 cada quincena'), findsOneWidget);
     f.fallarCon(ErrorDeServidor('Solo quedan 2 números'));
-    await tester.tap(find.text('Unirme'));
+    await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
     expect(find.text('Solo quedan 2 números'), findsOneWidget);
     expect(datosDe(f, 'unirse_con_clave'), <String, Object?>{'p_clave': 'ABCD-EFGH', 'p_numeros': 0.5});

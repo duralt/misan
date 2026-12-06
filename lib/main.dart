@@ -45,6 +45,7 @@ import 'pantallas/validar.dart';
 import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
 import 'real/conectado.dart';
+import 'real/sesion_real.dart' show usarAlmacenDeInvitacion;
 import 'servidor/modo.dart';
 import 'tema.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
@@ -63,6 +64,8 @@ void main() {
   // Lo guardado en el teléfono se lee antes del primer cuadro.
   final AlmacenLocal almacen = almacenDelNavegador();
   apariencia.usarAlmacen(almacen);
+  // La invitación sin terminar se recuerda también en el modo real (solo su código).
+  usarAlmacenDeInvitacion(almacen);
   // En el modo real no se lee nada de la maqueta guardado en el navegador (mismo sitio): solo
   // la apariencia es de las dos.
   if (!modoReal) {

@@ -91,14 +91,13 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
-    // Apagado: ni código ni enlace general.
-    expect(find.text('Enlace de cada persona'), findsOneWidget);
-    expect(find.text('Código del san'), findsOneWidget);
-    expect(find.text('Cada persona entra con su propio enlace y ocupa su lugar.'), findsOneWidget);
-    expect(find.text('Apagado: solo entra quien tenga su enlace personal.'), findsOneWidget);
-    expect(find.text('Copiar código'), findsNothing);
-    expect(find.text('Compartir enlace'), findsNothing);
-    expect(find.text('ABCD-EFGH'), findsNothing);
+    // El enlace del san va primero y siempre se ve, aunque la entrada esté apagada.
+    expect(find.text('Enlace del san'), findsOneWidget);
+    expect(find.text('Personas que agregaste tú'), findsOneWidget);
+    expect(find.text('Apagado: solo entra quien tú agregues.'), findsOneWidget);
+    expect(find.text('Copiar código'), findsOneWidget);
+    expect(find.text('Compartir enlace'), findsOneWidget);
+    expect(find.text('ABCD-EFGH'), findsOneWidget);
     expect(find.text('Compartir su enlace'), findsOneWidget);
     expect(find.text('Copiar su código'), findsOneWidget);
     // Encendido.
@@ -106,11 +105,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'cambiar_entran_solos'), 1);
     expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-1', 'p_si': true});
-    expect(find.text('ABCD-EFGH'), findsOneWidget);
-    expect(find.text('Copiar código'), findsOneWidget);
-    expect(find.text('Quien lo tenga entra como persona nueva, hasta llenar el cupo.'), findsOneWidget);
+    expect(find.text('Encendido: quien tenga el enlace entra, hasta llenar el cupo.'), findsOneWidget);
     await tester.tap(find.text('Compartir enlace'));
     await tester.pumpAndSettle();
+    // Ya estaba encendida: no se vuelve a llamar.
+    expect(veces(f, 'cambiar_entran_solos'), 1);
     expect(copiado.last, 'https://duralt.github.io/misan/beta/#/u/ABCDEFGH');
     await cerrar(tester);
   });
@@ -144,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No se pudo cambiar la entrada del san.'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-    expect(find.text('Copiar código'), findsNothing);
+    expect(find.text('Apagado: solo entra quien tú agregues.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -160,19 +159,19 @@ void main() {
         find.text('Pídele a Berta L. tu enlace personal o que encienda la entrada con el código del san.'),
         findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
-    expect(find.text('Entrar para unirme'), findsNothing);
+    expect(find.text('Aceptar invitación'), findsNothing);
     expect(find.text('Aceptar'), findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('/u/<clave general> de un san abierto sigue con «Unirme»', (WidgetTester tester) async {
+  testWidgets('/u/<clave general> de un san abierto ofrece «Aceptar invitación»', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     f.respuestasRpc['ver_invitacion'] = <Object?>[filaInv(entranSolos: true)];
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
     expect(find.text('Este san es por invitación'), findsNothing);
-    expect(find.text('Unirme'), findsOneWidget);
+    expect(find.text('Aceptar invitación'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -197,7 +196,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(datosDe(f, 'ver_invitacion'), <String, Object?>{'p_clave': caso.$3 ? codigoPersonal : 'ABCD-EFGH'});
       expect(find.text('San del colmado'), findsOneWidget);
-      expect(find.text(caso.$3 ? 'Aceptar' : 'Unirme'), findsOneWidget);
+      expect(find.text(caso.$3 ? 'Aceptar' : 'Aceptar invitación'), findsOneWidget);
       await cerrar(tester);
     });
   }

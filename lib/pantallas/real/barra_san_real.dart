@@ -276,6 +276,17 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     }
   }
 
+  /// «Compartir enlace» y «Copiar código»: si la entrada con el enlace está apagada, primero la
+  /// enciende (una llamada a `cambiar_entran_solos`) y después copia.
+  Future<void> _darEnlace(String texto, String aviso) async {
+    if (_entranSolos != true) {
+      await _cambiarEntranSolos(true);
+      if (_entranSolos != true || !mounted) return;
+    }
+    Navigator.of(context).pop();
+    _copiar(widget.avisarEn, texto, aviso);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -287,23 +298,94 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     final bool abierto = _entranSolos == true;
     // Ya no quedan lugares: los números de quienes están (o están invitados) llenan el cupo.
     final bool lleno = san.participaciones.fold<int>(0, (int a, Participacion p) => a + p.numeros) >= san.numeros;
+    final String cupo = cantidadSola(san.numeros, san.escala);
     return SafeArea(
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
           Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge),
+          // 1. El enlace del san: el camino principal para invitar.
+          Grupo(titulo: 'Enlace del san', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+            Fila(
+              titulo: 'Mándalo a quien quieras invitar. Con él entra sola al san.',
+              pie: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Semantics(
+                    label: 'Código del san',
+                    child: SelectableText(
+                      clave,
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.headlineMedium!.copyWith(letterSpacing: 2, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (lleno) ...<Widget>[
+                    Text(
+                      'El san está completo ($cupo de $cupo). Para invitar a más gente, agrega lugares en «Personas y fechas».',
+                      style: t.textTheme.bodyMedium,
+                    ),
+                    if (!san.seRifa)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
+                          },
+                          child: const Text('Personas y fechas'),
+                        ),
+                      ),
+                  ] else
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _cambiando ? null : () => _darEnlace(general, 'Copiamos el enlace'),
+                            icon: const Icon(Icons.share_rounded),
+                            label: const Text('Compartir enlace'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _cambiando ? null : () => _darEnlace(clave, 'Copiamos el código'),
+                            icon: const Icon(Icons.copy_rounded),
+                            label: const Text('Copiar código'),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            MergeSemantics(
+              child: Fila(
+                titulo: 'Dejar entrar con el enlace del san',
+                subtitulo: abierto
+                    ? 'Encendido: quien tenga el enlace entra, hasta llenar el cupo.'
+                    : 'Apagado: solo entra quien tú agregues.',
+                fin: Switch(
+                  value: abierto,
+                  onChanged: _entranSolos == null || _cambiando ? null : _cambiarEntranSolos,
+                ),
+              ),
+            ),
+          ]),
+          if (_errorInterruptor != null) ErrorConIcono(_errorInterruptor!),
+          // 2. Las personas que agregó quien organiza, cada una con su enlace.
           if (_error != null) ErrorConIcono(_error!),
           if (_codigos == null && _error == null)
             const Padding(
               padding: EdgeInsets.all(16),
               child: Center(child: CircularProgressIndicator()),
             ),
-          Grupo(titulo: 'Enlace de cada persona', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+          Grupo(titulo: 'Personas que agregaste tú', margen: const EdgeInsets.only(top: 20), hijos: <Widget>[
             if (gente.isEmpty && san.seRifa)
               const Fila(
                 titulo: 'Todavía no hay nadie',
-                subtitulo: 'En un san que se rifa la gente entra con el código del san: enciéndelo abajo.',
+                subtitulo: 'En un san que se rifa la gente entra con el enlace del san.',
               ),
             if (gente.isEmpty && !san.seRifa)
               Fila(
@@ -353,73 +435,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Cada persona entra con su propio enlace y ocupa su lugar.',
-              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-            ),
-          ),
-          Grupo(titulo: 'Código del san', margen: const EdgeInsets.only(top: 20), hijos: <Widget>[
-            MergeSemantics(
-              child: Fila(
-                titulo: 'Cualquiera con el código puede entrar',
-                fin: Switch(
-                  value: abierto,
-                  onChanged: _entranSolos == null || _cambiando ? null : _cambiarEntranSolos,
-                ),
-              ),
-            ),
-          ]),
-          if (_errorInterruptor != null) ErrorConIcono(_errorInterruptor!),
-          if (abierto) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Semantics(
-                label: 'Código del san',
-                child: SelectableText(
-                  clave,
-                  textAlign: TextAlign.center,
-                  style: t.textTheme.headlineMedium!.copyWith(letterSpacing: 2, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      _copiar(widget.avisarEn, clave, 'Copiamos el código');
-                    },
-                    child: const Text('Copiar código'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      _copiar(widget.avisarEn, general, 'Copiamos el enlace');
-                    },
-                    child: const Text('Compartir enlace'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (abierto && lleno)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'El san está lleno: para que entre alguien más, agrega lugares en «Personas y fechas».',
-                style: t.textTheme.bodyMedium,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              abierto
-                  ? 'Quien lo tenga entra como persona nueva, hasta llenar el cupo.'
-                  : 'Apagado: solo entra quien tenga su enlace personal.',
+              'Cada persona que agregas tú entra con su propio enlace y ocupa su lugar.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),

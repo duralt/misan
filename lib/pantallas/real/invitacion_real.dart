@@ -11,6 +11,9 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 
+/// «semana», «quincena» o «mes».
+String _cada(String f) => f == 'semanal' ? 'semana' : (f == 'quincenal' ? 'quincena' : 'mes');
+
 String _frecuenciaTexto(String f) {
   switch (f) {
     case 'semanal':
@@ -40,6 +43,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   InvitacionReal? _inv;
   int _unidades = 1;
 
+  /// Con sesión, después de «Aceptar invitación»: «¿Estás de acuerdo?» (y cuántos números).
+  bool _confirmando = false;
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +65,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (inv != null) _unidades = inv.escala;
         _cargando = false;
       });
+      // Una invitación abierta y sin terminar se recuerda (solo su código) para «Tienes una
+      // invitación pendiente» en Inicio.
+      if (inv != null && !_cerrado(inv) && inv.libres > 0) guardarInvitacion(widget.clave);
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       setState(() {
@@ -73,9 +82,14 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (inv == null || _uniendo) return;
     final NavigatorState nav = Navigator.of(context);
     if (sesionReal.actual == null) {
-      // Al entrar, la app vuelve a esta invitación (el enlace tal cual).
+      // Al entrar (o crear la cuenta), la app vuelve sola a esta invitación.
       invitacionPendiente = widget.clave;
+      guardarInvitacion(widget.clave);
       nav.pushNamed('/entrar');
+      return;
+    }
+    if (!_confirmando) {
+      setState(() => _confirmando = true);
       return;
     }
     setState(() {
@@ -84,6 +98,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     });
     try {
       final String? id = await unirseReal(inv.clave, inv.porNumeros ? _unidades : 1, inv.porNumeros ? inv.escala : 1);
+      guardarInvitacion(null);
       if (!mounted) return;
       nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
       if (id != null) nav.pushNamed('/san/$id');
@@ -112,6 +127,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       _error = null;
     });
     try {
+      guardarInvitacion(null);
       if (acepta) {
         final String? id = await aceptarInvitacionReal(widget.clave);
         if (!mounted) return;
@@ -133,6 +149,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  /// «Ahora no»: la invitación queda guardada como pendiente (sale en Inicio).
+  void _ahoraNo(bool haySesion) {
+    final NavigatorState nav = Navigator.of(context);
+    if (haySesion) {
+      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+    } else {
+      nav.pushNamedAndRemoveUntil('/entrar', (Route<dynamic> _) => false);
+    }
+  }
+
   /// Con la clave general de un san que no deja entrar solos no hay «Unirme».
   bool _cerrado(InvitacionReal inv) => !inv.personal && inv.entranSolos == false;
 
@@ -146,7 +172,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
 
   List<Widget> _detalle(BuildContext context, InvitacionReal inv) {
     final ThemeData t = Theme.of(context);
-    final int maximo = inv.libres < 1 ? 1 : inv.libres;
+    // Lo más que se puede llevar: el tope por persona o lo que queda, lo menor.
+    final int tope = inv.tope ?? inv.libres;
+    final int maximo = (inv.libres < tope ? inv.libres : tope) < 1 ? 1 : (inv.libres < tope ? inv.libres : tope);
     final String para = (inv.paraNombre ?? '').trim();
     return <Widget>[
       Text(
@@ -154,7 +182,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             ? 'Te proponen tomar el número de ${inv.saleNombre} en'
             : inv.personal && para.isNotEmpty
             ? '$para, te invitaron a'
-            : (inv.organiza.isEmpty ? 'Te invitaron a' : '${inv.organiza} te invitó a'),
+            : (inv.organiza.isEmpty
+                ? 'Te invitaron a formar parte de un san'
+                : '${inv.organiza} te invitó a formar parte de un san'),
         style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 4),
@@ -209,11 +239,29 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             ],
           ),
         ),
-      if (inv.porNumeros && inv.libres > 0 && !inv.personal && !_cerrado(inv))
-        Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
+      if (_confirmando && !inv.personal && !_cerrado(inv)) ...<Widget>[
+        const SizedBox(height: 24),
+        Semantics(
+          header: true,
+          child: Text(
+            '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}. ¿Estás de acuerdo?',
+            style: t.textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!inv.porNumeros)
+          Text('Llevas 1 número: ${rd(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
+      ],
+      if (inv.libres <= 0 && !inv.personal && !_cerrado(inv))
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Text('Este san ya está completo: no quedan lugares.', style: t.textTheme.bodyLarge),
+        ),
+      if (_confirmando && inv.porNumeros && inv.libres > 0 && !inv.personal && !_cerrado(inv))
+        Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
           Fila(
-            titulo: 'Cuántos números llevas',
-            subtitulo: cantidadTexto(_unidades, inv.escala),
+            titulo: '¿Cuántos números quieres llevar?',
+            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${rd(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
             fin: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -296,10 +344,28 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                             onPressed: () => _responder(true),
                             child: const Text('Entrar para responder'),
                           ))
-                    : FilledButton(
-                        onPressed: puede ? _unirme : null,
-                        child: Text(haySesion ? 'Unirme' : 'Entrar para unirme'),
-                      ),
+                    : (inv.libres <= 0
+                        ? OutlinedButton(
+                            onPressed: () => _ahoraNo(haySesion),
+                            child: const Text('Volver'),
+                          )
+                        : Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: puede ? _unirme : null,
+                                  child: Text(_confirmando ? 'Sí, entrar' : 'Aceptar invitación'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: _uniendo ? null : () => _ahoraNo(haySesion),
+                                  child: const Text('Ahora no'),
+                                ),
+                              ),
+                            ],
+                          )),
               ),
             ),
     );

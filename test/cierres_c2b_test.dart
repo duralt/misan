@@ -159,10 +159,12 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pumpAndSettle();
     f.demora = const Duration(milliseconds: 30);
-    await tester.tap(find.text('Unirme'));
+    await tester.tap(find.text('Sí, entrar'));
     await tester.pump();
-    await tester.tap(find.text('Unirme'), warnIfMissed: false);
+    await tester.tap(find.text('Sí, entrar'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(veces(f, 'unirse_con_clave'), 1);
     await cerrar(tester);

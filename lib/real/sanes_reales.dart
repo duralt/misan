@@ -270,6 +270,23 @@ class SanesReales extends ChangeNotifier {
   /// Si [m] no usa la app en [sanId] (la lleva quien organiza).
   bool esSinAppReal(String sanId, Miembro m) => sinApp[sanId]?.contains(m.id) ?? false;
 
+  /// Si [m] entró sola con el enlace del san: está activa, con cuenta, y quien organiza no le
+  /// puso teléfono (no la agregó a mano). Solo lo sabe quien organiza (ve los teléfonos).
+  bool entroConElEnlace(String sanId, Miembro m) {
+    final String? fila = filaDe[sanId]?[m.id];
+    if (fila == null) return false;
+    for (final Map<String, Object?> x in _filas['miembros'] ?? const <Map<String, Object?>>[]) {
+      if ('${x['id']}' != fila) continue;
+      if (x['estado'] != 'activo' || x['persona_id'] == null || x['rol'] == 'organizadora' || x['sin_app'] == true) {
+        return false;
+      }
+    }
+    for (final Map<String, Object?> c in _filas['miembros_contacto'] ?? const <Map<String, Object?>>[]) {
+      if ('${c['miembro_id']}' == fila) return false;
+    }
+    return true;
+  }
+
   /// La fila del servidor de [m] en [sanId], o nula.
   String? filaDeMiembro(String sanId, Miembro m) => filaDe[sanId]?[m.id];
 

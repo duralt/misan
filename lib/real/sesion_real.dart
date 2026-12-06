@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../almacen/almacen_base.dart';
 import '../servidor/servidor.dart';
 
 /// Estado de la sesión del modo real. Las pantallas lo escuchan; las acciones van por aquí.
@@ -133,6 +134,23 @@ class EstadoSesion extends ChangeNotifier {
 
 /// La clave de la invitación que se estaba viendo sin sesión: al entrar se vuelve a ella.
 String? invitacionPendiente;
+
+AlmacenLocal _almacenInvitacion = const AlmacenNulo();
+
+/// Dónde se guarda el código de una invitación sin terminar (el almacenamiento del navegador).
+void usarAlmacenDeInvitacion(AlmacenLocal a) => _almacenInvitacion = a;
+
+const String _claveInvitacionGuardada = 'misan.real.invitacion';
+
+/// El código (o la clave) de una invitación abierta y sin terminar, guardado en el navegador. Solo
+/// el código: nada del san. Nulo si no hay.
+String? get invitacionGuardada {
+  final String? c = _almacenInvitacion.leer(_claveInvitacionGuardada);
+  return c == null || c.isEmpty ? null : c;
+}
+
+/// Guarda (o borra, con nulo) la invitación sin terminar.
+void guardarInvitacion(String? codigo) => _almacenInvitacion.guardar(_claveInvitacionGuardada, codigo ?? '');
 
 /// La sesión del modo real (global, como `estado` en la maqueta).
 final EstadoSesion sesionReal = EstadoSesion();

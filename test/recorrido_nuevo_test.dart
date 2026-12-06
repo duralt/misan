@@ -223,16 +223,13 @@ void main() {
     await seguir(tester, 'Invitar');
     expect(find.text('Todavía no has agregado a nadie'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Agregar personas'), findsWidgets);
-    expect(find.text('Código del san'), findsWidgets);
-    expect(find.text('Copiar código'), findsNothing);
+    expect(find.text('Enlace del san'), findsOneWidget);
+    expect(find.textContaining('ABCD'), findsWidgets);
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-9', 'p_si': true});
-    // La hoja sigue abierta y ya enseña el código.
-    expect(find.text('Copiar código'), findsOneWidget);
-    expect(find.textContaining('ABCD'), findsWidgets);
-    // Solo cabe quien organiza: el san está lleno.
-    expect(find.textContaining('El san está lleno'), findsOneWidget);
+    // La hoja sigue abierta. Solo cabe quien organiza: el san está completo.
+    expect(find.textContaining('El san está completo (1 de 1)'), findsOneWidget);
     await cerrar(tester);
   });
 }

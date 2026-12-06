@@ -601,6 +601,13 @@ class _PestanaMiembros extends StatelessWidget {
         ].join(' · ');
       }
       if (modoReal && sanesReales.esInvitado(san.id, p.miembro)) return 'Falta que acepte';
+      if (modoReal &&
+          organiza &&
+          sanesReales.estadoDe[san.id] == 'formando' &&
+          p.miembro != yo &&
+          sanesReales.entroConElEnlace(san.id, p.miembro)) {
+        return 'Entró con el enlace';
+      }
       if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
       // En el modo real no se inventa quién pagó: los pagos llegan en la próxima entrega.
       if (!organiza || modoReal) return '';

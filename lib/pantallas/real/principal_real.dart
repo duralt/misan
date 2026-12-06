@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
+import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/persona_real.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -355,6 +356,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   /// sin terminar. Los pagos todavía no se leen: no se afirma nada de ellos.
   List<Widget> _teToca(BuildContext context) {
     final List<Widget> filas = <Widget>[
+      // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
+      if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
       ...filasDePagosReal(context, resumen: true),
       if (sanesReales.misInvitaciones.isNotEmpty)
         Fila(
@@ -534,7 +537,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.20.4 · versión conectada de prueba',
+                    'MiSan 0.20.5 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
@@ -581,6 +584,73 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           ocultarAviso();
           setState(() => _actual = i);
         },
+      ),
+    );
+  }
+}
+
+/// «Tienes una invitación pendiente»: «{Organiza} te invitó al san {Nombre}» con «Ver invitación» y
+/// «Descartar». Lo del san se lee del servidor con el código guardado.
+class TarjetaInvitacionPendiente extends StatefulWidget {
+  const TarjetaInvitacionPendiente({super.key, required this.codigo});
+
+  final String codigo;
+
+  @override
+  State<TarjetaInvitacionPendiente> createState() => _EstadoTarjetaInvitacionPendiente();
+}
+
+class _EstadoTarjetaInvitacionPendiente extends State<TarjetaInvitacionPendiente> {
+  InvitacionReal? _inv;
+  bool _descartada = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    try {
+      final InvitacionReal? inv = await verInvitacionReal(widget.codigo);
+      if (!mounted) return;
+      if (inv == null) {
+        // Ya no está abierta: se olvida.
+        guardarInvitacion(null);
+        setState(() => _descartada = true);
+        return;
+      }
+      setState(() => _inv = inv);
+    } on ErrorDeServidor {
+      // Sin red: la tarjeta sale igual, sin el nombre del san.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_descartada) return const SizedBox.shrink();
+    final InvitacionReal? inv = _inv;
+    return Fila(
+      inicio: const CuadritoIcono(IconoMiSan.invitacion),
+      titulo: 'Tienes una invitación pendiente',
+      subtitulo: inv == null
+          ? null
+          : '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}',
+      pie: Wrap(
+        spacing: 8,
+        children: <Widget>[
+          FilledButton.tonal(
+            onPressed: () => Navigator.of(context).pushNamed('/u/${widget.codigo}'),
+            child: const Text('Ver invitación'),
+          ),
+          TextButton(
+            onPressed: () {
+              guardarInvitacion(null);
+              setState(() => _descartada = true);
+            },
+            child: const Text('Descartar'),
+          ),
+        ],
       ),
     );
   }
