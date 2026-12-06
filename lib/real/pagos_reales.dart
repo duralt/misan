@@ -821,6 +821,10 @@ String textoComprobanteRepetido(String donde) {
   if (d.startsWith('(') && d.endsWith(')')) d = d.substring(1, d.length - 1).trim();
   final RegExp otra = RegExp(r'^(.*?)\s*\((lo envió otra persona)\)$');
   final Match? m = otra.firstMatch(d);
-  if (m != null) d = m.group(1)!.isEmpty ? m.group(2)! : '${m.group(1)}; ${m.group(2)}';
+  if (m != null) {
+    String antes = m.group(1)!.trim();
+    if (antes.startsWith('(') && antes.endsWith(')')) antes = antes.substring(1, antes.length - 1).trim();
+    d = antes.isEmpty ? m.group(2)! : '$antes; ${m.group(2)}';
+  }
   return 'Este comprobante ya se usó en otro pago${d.isEmpty ? '' : ' ($d)'}. Revisa en tu banco antes de confirmar.';
 }
