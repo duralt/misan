@@ -527,7 +527,7 @@ def tabla_ajena(persona_id, filas):
     return [x for x in filas if not (isinstance(x, dict) and x.get("persona_id") == persona_id)]
 
 
-def robot_abuso(A, B, C, D, E):
+def robot_abuso(A, B, C, D, E):  # noqa: C901
     t0 = time.time()
     print("--- robot de abuso", flush=True)
     try:
@@ -754,7 +754,22 @@ def robot_abuso(A, B, C, D, E):
                 st2, r2 = pn.http(mt, rt, cu, llave=pn.ANON if quien else pn.SERVICIO, jwt=quien)
                 sondeo.append(f"{etiqueta}: {st2} {pn.limpio(json.dumps(r2, ensure_ascii=False))[:90]}" + (f" tamaño {[x.get('metadata', {}).get('size') for x in L(r2)]}" if etiqueta.startswith("lista") else ""))
             print("      (sondeo de storage) " + " | ".join(sondeo), flush=True)
-            pn.salto("abuso. capturas", f"ni quien la subió puede leerla ({st} {pn.limpio(mj(r))}): prueba no concluyente")
+            # la lectura del contenido falla hasta con la llave de servicio (NoSuchKey): no es la política. Se prueba la política
+            # (capturas_ver) con el listado, que pasa por las mismas reglas de storage.objects.
+            def ver(persona):
+                st3, r3 = pn.http("POST", "/storage/v1/object/list/capturas", {"prefix": str(B.id), "limit": 10}, llave=pn.ANON, jwt=persona.jwt)
+                return [x for x in L(r3) if x.get("name") == ruta.split("/")[1]] if st3 < 300 else None
+            quien_recibe = k["X"] if k else None
+            vistas = {"B (quien la subió)": ver(B), "E (de afuera)": ver(E), "C (miembro ajeno al pago)": ver(C)}
+            if quien_recibe:
+                vistas["quien recibe el pago"] = ver(quien_recibe)
+            esperado = {"B (quien la subió)": 1, "E (de afuera)": 0, "C (miembro ajeno al pago)": 0, "quien recibe el pago": 1}
+            if quien_recibe is C:
+                esperado["C (miembro ajeno al pago)"] = 1
+            pn.chk("abuso. la política de capturas: la ve quien la subió y quien recibe el pago, nadie más",
+                   all(v is not None and len(v) == esperado[n] for n, v in vistas.items()),
+                   str({n: (None if v is None else len(v)) for n, v in vistas.items()}))
+            pn.salto("abuso. leer el contenido de la captura", f"el almacén no devuelve ni al dueño ni a la llave de servicio ({st} {pn.limpio(mj(r))})")
         else:
             casos = []
             rutas = (("GET", "/storage/v1/object/authenticated/capturas/" + ruta, None), ("POST", "/storage/v1/object/sign/capturas/" + ruta, {"expiresIn": 60}),
