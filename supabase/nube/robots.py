@@ -552,8 +552,13 @@ def robot_abuso(A, B, C, D, E):
     png = base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
     subida = None
     try:
-        req = urllib.request.Request(pn.URL + "/storage/v1/object/capturas/" + ruta, data=png, method="POST",
-                                     headers={"apikey": pn.ANON, "Authorization": "Bearer " + B.jwt, "Content-Type": "image/jpeg"})
+        # igual que la app (supabase-js): multipart con cacheControl y el archivo
+        borde = "----robot" + secrets.token_hex(8)
+        cuerpo = (f"--{borde}\r\nContent-Disposition: form-data; name=\"cacheControl\"\r\n\r\n3600\r\n"
+                  f"--{borde}\r\nContent-Disposition: form-data; name=\"\"; filename=\"c.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").encode() \
+            + png + f"\r\n--{borde}--\r\n".encode()
+        req = urllib.request.Request(pn.URL + "/storage/v1/object/capturas/" + ruta, data=cuerpo, method="POST",
+                                     headers={"apikey": pn.ANON, "Authorization": "Bearer " + B.jwt, "Content-Type": "multipart/form-data; boundary=" + borde})
         with urllib.request.urlopen(req, timeout=40) as r:
             subida = r.status
             CTX["subida_cuerpo"] = pn.limpio(r.read().decode(errors="replace"))[:100]
@@ -747,7 +752,7 @@ def robot_abuso(A, B, C, D, E):
                     ("info B", "GET", "/storage/v1/object/info/authenticated/capturas/" + ruta, None, B.jwt),
                     ("GET B sin /authenticated", "GET", "/storage/v1/object/capturas/" + ruta, None, B.jwt)):
                 st2, r2 = pn.http(mt, rt, cu, llave=pn.ANON if quien else pn.SERVICIO, jwt=quien)
-                sondeo.append(f"{etiqueta}: {st2} {pn.limpio(json.dumps(r2, ensure_ascii=False))[:90]}")
+                sondeo.append(f"{etiqueta}: {st2} {pn.limpio(json.dumps(r2, ensure_ascii=False))[:90]}" + (f" tamaño {[x.get('metadata', {}).get('size') for x in L(r2)]}" if etiqueta.startswith("lista") else ""))
             print("      (sondeo de storage) " + " | ".join(sondeo), flush=True)
             pn.salto("abuso. capturas", f"ni quien la subió puede leerla ({st} {pn.limpio(mj(r))}): prueba no concluyente")
         else:
