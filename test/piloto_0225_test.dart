@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/detalle_cobro.dart' show textoComprobacionComision;
 import 'package:misan/real/admin_real.dart';
 import 'package:misan/real/detalle_cobro.dart';
 
@@ -146,7 +147,10 @@ void main() {
     expect(find.text('Los demás te pagan'), findsOneWidget);
     expect(find.text('RD\$2,000'), findsWidgets);
     expect(find.text('− RD\$150'), findsOneWidget);
-    expect(find.textContaining('que es su ganancia por organizar'), findsOneWidget);
+    expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
+    expect(find.textContaining('Comisión de quien organiza ('), findsOneWidget);
+    expect(find.text(textoComprobacionComision(1850, 150)), findsOneWidget);
+    expect(textoComprobacionComision(1850, 150).replaceAll('\u00A0', ' '), 'RD\$1,850 + RD\$150 de comisión = RD\$2,000');
     await cerrar(tester);
   });
 }

@@ -146,7 +146,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final String primera = deDonde.isEmpty ? 'Los demás te pagan ${rd(neto + ganancia)}' : deDonde.first;
     return <String>[
       _esMio ? '$primera.' : _aTercera('$primera.'),
-      montoPegado('${_esMio ? 'De ahí le pasas' : 'De ahí le pasa'} ${rd(ganancia)} a ${_organiza()}, que es su ganancia por organizar.'),
+      montoPegado('De ahí, ${rd(ganancia)} son la comisión de quien organiza (${_organiza()}).'),
       montoPegado('${_esMio ? 'Te quedan' : 'Le quedan'} ${rd(neto)}.'),
     ];
   }
@@ -304,9 +304,14 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   const Divider(height: 12),
                   if (ganancia > 0) ...<Widget>[
                     linea(_esMio ? 'Los demás te pagan' : 'Los demás le pagan', cuenta.total, fuerte: true),
-                    linea('${_esMio ? 'Le pasas' : 'Le pasa'} a ${_organiza()} (su ganancia)', ganancia, resta: true),
+                    linea('Comisión de quien organiza (${_organiza()})', ganancia, resta: true),
                     const Divider(height: 12, thickness: 2),
                     linea(_esMio ? 'Te quedan' : 'Le quedan', cuenta.total - ganancia, fuerte: true),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(textoComprobacionComision(cuenta.total - ganancia, ganancia),
+                          style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                    ),
                   ] else
                     linea(_esMio ? 'Total que te toca' : 'Total que le toca', cuenta.total, fuerte: true),
                 ],
@@ -358,3 +363,7 @@ class _EstadoListaDeCobro extends State<ListaDeCobro> {
   @override
   Widget build(BuildContext context) => widget.construir(_filas);
 }
+
+/// «RD$1,850 + RD$150 de comisión = RD$2,000»: lo que queda más la comisión es lo que pagan los demás.
+String textoComprobacionComision(int neto, int comision) =>
+    montoPegado('${rd(neto)} + ${rd(comision)} de comisión = ${rd(neto + comision)}');
