@@ -1,0 +1,61 @@
+# Robots dentro de la app: un navegador de verdad (Chromium) abre la versión de prueba publicada
+# y la recorre como personas distintas (crear un san, abrir el enlace de invitación, unirse, avisos…).
+# Usa cuentas de prueba (correos @misan.test) que crea y borra; nunca toca cuentas reales.
+# Comparte turno con «Pruebas en la nube» (las dos barren las cuentas @misan.test viejas).
+name: Robots en la app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+
+jobs:
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Instalar el navegador
+        run: |
+          python3 -m pip install --quiet --user playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Correr los robots
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          APP_URL: https://duralt.github.io/misan/beta/
+        run: |
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
+            echo "::error::ROBOTS: falta la llave de servicio."
+            exit 1
+          fi
+          if [ ! -f robots/recorrido.py ]; then
+            echo "::notice::ROBOTS: todavía no hay recorrido (robots/recorrido.py)."
+            exit 0
+          fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          set -o pipefail
+          python3 robots/recorrido.py 2>&1 | tee robots.log
+          echo "::notice::RESULTADO ROBOTS: $(grep -E '^RESULTADO' robots.log | tail -n 1)"
+      - name: Guardar las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robots-capturas
+          path: robots/salida/
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Borrar las llaves
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/llaves"
