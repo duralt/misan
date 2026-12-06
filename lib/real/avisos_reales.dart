@@ -1,0 +1,142 @@
+import 'package:flutter/foundation.dart';
+
+import '../servidor/servidor.dart';
+import 'sesion_real.dart';
+
+// Los avisos del modo real: la base los guarda en `notificaciones` y aquí solo se leen
+// (`mis_avisos`) y se marcan como leídos (`marcar_leidas`). Sin reglas de negocio.
+
+/// Un aviso del servidor.
+class AvisoReal {
+  const AvisoReal({
+    required this.id,
+    required this.tipo,
+    required this.texto,
+    required this.sanId,
+    required this.leida,
+    required this.creada,
+  });
+
+  final String id;
+  final String tipo;
+  final String texto;
+
+  /// El san al que se refiere el aviso (de `datos.san_id`), si lo trae.
+  final String? sanId;
+  final bool leida;
+  final DateTime creada;
+
+  /// Lee una fila de `mis_avisos`. Nulo si no trae `id` o `texto` (no se puede enseñar).
+  static AvisoReal? deFila(Map<String, Object?> fila) {
+    final Object? id = fila['id'];
+    final Object? texto = fila['texto'];
+    if (id == null || '$id'.isEmpty || texto == null || '$texto'.trim().isEmpty) return null;
+    final Object? datos = fila['datos'];
+    final Object? san = datos is Map ? datos['san_id'] : null;
+    return AvisoReal(
+      id: '$id',
+      tipo: '${fila['tipo'] ?? ''}',
+      texto: '$texto',
+      sanId: san == null || '$san'.isEmpty ? null : '$san',
+      leida: fila['leida'] == true,
+      creada: DateTime.tryParse('${fila['creada']}')?.toLocal() ?? DateTime.now(),
+    );
+  }
+}
+
+const List<String> _mesesCortos = <String>[
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', //
+];
+
+/// Cuánto hace que pasó: «ahora», «hace 5 min», «hace 3 h», «ayer», «6 dic» (con el año si es otro).
+String cuandoTexto(DateTime creada, DateTime ahora) {
+  final Duration d = ahora.difference(creada);
+  if (d.inMinutes < 1) return 'ahora';
+  if (d.inMinutes < 60) return 'hace ${d.inMinutes} min';
+  if (d.inHours < 24) return 'hace ${d.inHours} h';
+  final int dias = diasEntre(creada, ahora);
+  if (dias == 1) return 'ayer';
+  final String dia = '${creada.day} ${_mesesCortos[creada.month - 1]}';
+  return creada.year == ahora.year ? dia : '$dia ${creada.year}';
+}
+
+/// Días de calendario entre [antes] y [despues] (0 = el mismo día).
+int diasEntre(DateTime antes, DateTime despues) => DateTime.utc(despues.year, despues.month, despues.day)
+    .difference(DateTime.utc(antes.year, antes.month, antes.day))
+    .inDays;
+
+/// Los avisos de la persona: carga, error y la lista. Las pantallas lo escuchan.
+class AvisosReales extends ChangeNotifier {
+  List<AvisoReal> lista = const <AvisoReal>[];
+  bool cargando = false;
+  String? error;
+
+  Future<void>? _enCurso;
+  bool _vigilando = false;
+
+  int get sinLeer => lista.where((AvisoReal a) => !a.leida).length;
+
+  void _alCambiarSesion() {
+    if (sesionReal.actual == null) limpiar();
+  }
+
+  /// Lee los avisos. Si ya hay una lectura en curso, espera esa (sin llamadas dobles).
+  Future<void> cargar() => _enCurso ??= _leer().whenComplete(() => _enCurso = null);
+
+  Future<void> _leer() async {
+    if (!_vigilando) {
+      _vigilando = true;
+      sesionReal.addListener(_alCambiarSesion);
+    }
+    cargando = true;
+    error = null;
+    notifyListeners();
+    try {
+      final Object? r = await vigilarSesion(() => servidor.rpc('mis_avisos', <String, Object?>{'p_limite': 50}));
+      final List<AvisoReal> nueva = <AvisoReal>[];
+      if (r is List) {
+        for (final Object? f in r) {
+          if (f is! Map) continue;
+          final AvisoReal? a = AvisoReal.deFila(Map<String, Object?>.from(f));
+          if (a != null) nueva.add(a);
+        }
+      }
+      lista = nueva;
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) {
+        // El servidor todavía no tiene la función: como si no hubiera avisos.
+        lista = const <AvisoReal>[];
+      } else if (!e.sesionVencida) {
+        error = e.mensaje;
+      }
+    }
+    cargando = false;
+    notifyListeners();
+  }
+
+  /// Marca todos como leídos. Si falla no cambia nada y no enseña error.
+  Future<void> marcarLeidos() async {
+    if (sinLeer == 0) return;
+    try {
+      await vigilarSesion(() => servidor.rpc('marcar_leidas'));
+    } on ErrorDeServidor {
+      return;
+    }
+    lista = <AvisoReal>[
+      for (final AvisoReal a in lista)
+        AvisoReal(id: a.id, tipo: a.tipo, texto: a.texto, sanId: a.sanId, leida: true, creada: a.creada),
+    ];
+    notifyListeners();
+  }
+
+  /// Olvida todo (al cerrar o vencer la sesión).
+  void limpiar() {
+    lista = const <AvisoReal>[];
+    cargando = false;
+    error = null;
+    notifyListeners();
+  }
+}
+
+/// Los avisos del modo real (global, como `sanesReales`).
+final AvisosReales avisosReales = AvisosReales();

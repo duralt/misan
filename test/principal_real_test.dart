@@ -63,7 +63,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('«+» ofrece «Crear un san» y «Unirme con un código»; la campana, una hoja con «Entendido»',
+  testWidgets('«+» ofrece «Crear un san» y «Unirme con un código»; la campana, la pantalla de Avisos',
       (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
@@ -79,8 +79,8 @@ void main() {
     expect(find.byType(PantallaNuevoSan), findsNothing);
     await tester.tap(find.byTooltip('Avisos'));
     await tester.pumpAndSettle();
-    expect(find.text('Los avisos llegan pronto'), findsOneWidget);
-    await tester.tap(find.text('Entendido'));
+    expect(find.text('Todavía no tienes avisos.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     await cerrar(tester);
   });

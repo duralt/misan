@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+
+import '../../real/avisos_reales.dart';
+import '../../real/sanes_reales.dart';
+import '../../tema.dart';
+import '../../widgets/boton_volver.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+
+/// Avisos de la versión conectada (ruta `/avisos`): los que guarda el servidor, Hoy / Esta semana /
+/// Antes. Al abrirla se marcan como leídos, pero los puntos de esta visita se quedan.
+class PantallaAvisosReal extends StatefulWidget {
+  const PantallaAvisosReal({super.key});
+
+  @override
+  State<PantallaAvisosReal> createState() => _EstadoAvisosReal();
+}
+
+class _EstadoAvisosReal extends State<PantallaAvisosReal> {
+  /// Los avisos que estaban sin leer al entrar: llevan punto aunque ya se hayan marcado.
+  final Set<String> _sinLeerAlEntrar = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _recordarSinLeer();
+    avisosReales.addListener(_repintar);
+    // Después del primer cuadro, para no avisar a otras pantallas en pleno armado.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _abrir());
+  }
+
+  @override
+  void dispose() {
+    avisosReales.removeListener(_repintar);
+    super.dispose();
+  }
+
+  void _repintar() {
+    if (mounted) setState(() {});
+  }
+
+  void _recordarSinLeer() {
+    for (final AvisoReal a in avisosReales.lista) {
+      if (!a.leida) _sinLeerAlEntrar.add(a.id);
+    }
+  }
+
+  /// Carga; si salió bien guarda lo que estaba sin leer y enseguida lo marca como leído.
+  Future<void> _abrir() async {
+    await avisosReales.cargar();
+    if (!mounted || avisosReales.error != null) return;
+    _recordarSinLeer();
+    await avisosReales.marcarLeidos();
+  }
+
+  static IconoMiSan _icono(String tipo) {
+    if (tipo == 'se_unio' || tipo == 'invitacion' || tipo == 'invitacion_respondida') return IconoMiSan.invitacion;
+    if (tipo == 'pago_enviado') return IconoMiSan.comprobante;
+    if (tipo == 'pago_revisado') return IconoMiSan.verificado;
+    if (tipo.startsWith('salida')) return IconoMiSan.persona;
+    if (tipo.startsWith('division') || tipo.startsWith('fecha_cambiada')) return IconoMiSan.cambio;
+    return IconoMiSan.recordatorio;
+  }
+
+  Widget _fila(BuildContext context, AvisoReal a, DateTime ahora) {
+    // Solo se abre el san si es uno de los míos.
+    final String? san = a.sanId != null && sanesReales.estadoDe.containsKey(a.sanId) ? a.sanId : null;
+    return Fila(
+      inicio: CuadritoIcono(_icono(a.tipo)),
+      titulo: a.texto,
+      subtitulo: cuandoTexto(a.creada, ahora),
+      fin: _sinLeerAlEntrar.contains(a.id)
+          ? Semantics(
+              label: 'Sin leer',
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: context.col.primario, shape: BoxShape.circle),
+              ),
+            )
+          : null,
+      alTocar: san == null ? null : () => Navigator.of(context).pushNamed('/san/$san'),
+    );
+  }
+
+  Widget _grupo(BuildContext context, String titulo, List<AvisoReal> avisos, DateTime ahora) {
+    if (avisos.isEmpty) return const SizedBox.shrink();
+    return Grupo(
+      titulo: titulo,
+      sangria: 72,
+      hijos: <Widget>[for (final AvisoReal a in avisos) _fila(context, a, ahora)],
+    );
+  }
+
+  Widget _cuerpo(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final List<AvisoReal> todos = avisosReales.lista;
+    if (avisosReales.cargando && todos.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (avisosReales.error != null && todos.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: <Widget>[
+          ErrorConIcono(avisosReales.error!),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(onPressed: _abrir, child: const Text('Reintentar')),
+          ),
+        ],
+      );
+    }
+    if (todos.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(32),
+        children: <Widget>[
+          Text('Todavía no tienes avisos.', textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text(
+            'Aquí verás cuando alguien se una a tu san, te envíe un pago o te lo confirme.',
+            textAlign: TextAlign.center,
+            style: t.textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
+    final DateTime ahora = DateTime.now();
+    final List<AvisoReal> hoy = <AvisoReal>[];
+    final List<AvisoReal> semana = <AvisoReal>[];
+    final List<AvisoReal> antes = <AvisoReal>[];
+    for (final AvisoReal a in todos) {
+      final int dias = diasEntre(a.creada, ahora);
+      (dias <= 0 ? hoy : (dias < 7 ? semana : antes)).add(a);
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: <Widget>[
+        _grupo(context, 'Hoy', hoy, ahora),
+        _grupo(context, 'Esta semana', semana, ahora),
+        _grupo(context, 'Antes', antes, ahora),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Avisos'),
+        leading: BotonVolver('/inicio'),
+      ),
+      body: RefreshIndicator(onRefresh: _abrir, child: _cuerpo(context)),
+    );
+  }
+}

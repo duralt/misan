@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
+import '../../real/avisos_reales.dart';
 import '../../real/persona_real.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -38,31 +39,6 @@ String textoDeEstadoSan(String estado) {
   }
 }
 
-/// Hoja inferior de una línea con «Entendido» (la misma forma que las de la maqueta).
-void _hojaAviso(BuildContext context, String texto) {
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (BuildContext ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(texto, style: Theme.of(ctx).textTheme.bodyLarge),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// El armazón del modo real con sesión: el mismo de la maqueta (banda, barra de 4 pestañas).
 /// Carga mi persona y mis sanes una vez y las cuatro pestañas las comparten.
 class PantallaPrincipalReal extends StatefulWidget {
@@ -87,12 +63,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   void initState() {
     super.initState();
     sanesReales.addListener(_repintar);
+    avisosReales.addListener(_repintar);
     _cargar();
   }
 
   @override
   void dispose() {
     sanesReales.removeListener(_repintar);
+    avisosReales.removeListener(_repintar);
     super.dispose();
   }
 
@@ -130,6 +108,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         _persona = leida;
         _cargando = false;
       });
+      // Los avisos se leen aparte: no frenan Inicio ni enseñan error aquí.
+      avisosReales.cargar();
       // Venía de una invitación sin sesión: vuelve a ella (ya con nombre y sesión).
       final String? pendiente = invitacionPendiente;
       if (pendiente != null) {
@@ -230,18 +210,35 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           onPressed: () => _hojaNuevo(context),
         ),
         Semantics(
-          label: 'Avisos',
+          label: avisosReales.sinLeer > 0 ? 'Avisos, ${avisosReales.sinLeer} sin leer' : 'Avisos',
           button: true,
           excludeSemantics: true,
           child: Tooltip(
             message: 'Avisos',
             child: InkWell(
-              onTap: () => _hojaAviso(context, 'Los avisos llegan pronto'),
+              // Al volver de los avisos se repinta (el punto ya no está).
+              onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) => _repintar()),
               customBorder: const CircleBorder(),
               child: SizedBox(
                 width: 48,
                 height: 48,
-                child: Center(child: IconoMS(IconoMiSan.campana, tam: 24, color: k.sobreBanda)),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    IconoMS(IconoMiSan.campana, tam: 24, color: k.sobreBanda),
+                    // Punto de «hay avisos sin leer», sin número.
+                    if (avisosReales.sinLeer > 0)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: k.acento, shape: BoxShape.circle),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
