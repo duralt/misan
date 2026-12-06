@@ -458,7 +458,9 @@ def e3(nav, ana, beto, caro, est):
         tocar_campo.first.click(force=True)
         pa.wait_for_timeout(400)
         pa.keyboard.insert_text(largo)
-        pa.wait_for_timeout(500)
+        pa.wait_for_timeout(1500)
+        pa.evaluate("() => document.activeElement && document.activeElement.blur()")
+        pa.wait_for_timeout(800)
         escribir(pa, r"Cuota en RD", "1000")
         for _ in range(8):
             tocar(pa, r"^Menos$")
@@ -633,7 +635,7 @@ def e4(nav, ana, beto, caro, est):
         esperar(pc, r"Confirmar pagos", espera=20)
         antes = len(pc.context.pages)
         tocar(pc, r"^Ver comprobante$", espera=20)
-        esperar(pc, r"Comprobante de (Beto|Caro)", espera=20)
+        esperar(pc, r"Cuadro de diálogo|Comprobante de (Beto|Caro)", espera=20)   # el título de la hoja no sale en la semántica
         pc.wait_for_timeout(4000)
         u.foto(ana, "ver-comprobante")
         if len(pc.context.pages) != antes:

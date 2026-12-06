@@ -247,10 +247,14 @@ def pulsar(el, doble=False):
     """El único lugar donde se toca un nodo: con pantalla táctil (perfil de iPhone) es tap, si no, clic."""
     for fuerza in (False, True):
         try:
-            if TACTIL[0]:
+            if TACTIL[0] and doble:
+                # dos toques seguidos en el mismo punto (sin volver a buscar el nodo: su nombre cambia con el primero)
+                caja = el.bounding_box()
+                x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
+                el.page.touchscreen.tap(x, y)
+                el.page.touchscreen.tap(x, y)
+            elif TACTIL[0]:
                 el.tap(timeout=2500, force=fuerza)
-                if doble:
-                    el.tap(timeout=2500, force=True, no_wait_after=True)
             elif doble:
                 el.dblclick(timeout=2500, force=fuerza)
             else:
