@@ -3295,8 +3295,9 @@ class Armado {
   }
 
   /// Cuántas personas no tienen teléfono: se puede armar sin él, pero no terminar.
-  int get sinTelefono =>
-      personas.where((PersonaArmada p) => p.telefono.trim().isEmpty && !p.sinApp).length;
+  int get sinTelefono => personas
+      .where((PersonaArmada p) => p.telefono.trim().isEmpty && !p.sinApp && p.id != organizaId)
+      .length;
 
   /// Lo que se cobra en una fecha (todos los números de la fecha × lo que cobra cada uno).
   int get repartePorFecha => cuota * cupo ~/ escala;

@@ -290,7 +290,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         for (int i = 0; i < a.fechas.length; i++) ...a.puestosEn(i),
       ];
       for (final Puesto p in orden) {
-        if (a.persona(p.personaId).telefono.trim().isEmpty && !a.persona(p.personaId).sinApp) {
+        if (a.persona(p.personaId).telefono.trim().isEmpty &&
+            !a.persona(p.personaId).sinApp &&
+            p.personaId != a.organizaId) {
           if (p.fecha != null) setState(() => _abiertas.add(p.fecha!));
           destino = _claveDePuesto(p);
           break;
@@ -976,7 +978,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
               p.eligio ||
               persona.excepcion ||
               persona.sinApp ||
-              persona.telefono.trim().isEmpty ||
+              (persona.telefono.trim().isEmpty && p.personaId != _a.organizaId) ||
               _a.marcas[p.personaId] == Armado.marcaCambiado ||
               (p.fecha == null && _a.notaSinFecha(p.personaId) != null))
           ? Wrap(
@@ -1016,7 +1018,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     style: t.textTheme.labelMedium!
                         .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
                   ),
-                if (persona.telefono.trim().isEmpty && !persona.sinApp)
+                if (persona.telefono.trim().isEmpty && !persona.sinApp && p.personaId != _a.organizaId)
                   Text(
                     'Falta el teléfono',
                     style: t.textTheme.labelMedium!
@@ -1146,7 +1148,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final bool abierta = _abiertas.contains(i) ||
         (completa &&
             gente.any((Puesto p) =>
-                (a.persona(p.personaId).telefono.trim().isEmpty && !a.persona(p.personaId).sinApp) ||
+                (a.persona(p.personaId).telefono.trim().isEmpty &&
+                    !a.persona(p.personaId).sinApp &&
+                    p.personaId != a.organizaId) ||
                 a.marcas[p.personaId] == Armado.marcaCambiado));
     // Una fecha completa y plegada es un bloque corto: el número, la fecha y «Completa», y debajo
     // los nombres. La tira y el lápiz aparecen al abrirla.
