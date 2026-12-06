@@ -174,7 +174,9 @@ void main() {
     expect(datosDe(f, 'retirar_invitacion'), <String, Object?>{'p_san': 's-1', 'p_miembro': 'm-3'});
     await tester.tap(find.text('Invitar con el enlace'));
     await tester.pumpAndSettle();
-    expect(find.text('https://duralt.github.io/misan/beta/#/u/ABCDEFGH'), findsOneWidget);
+    // El enlace general ya no se ofrece con el san cerrado.
+    expect(find.text('Código del san'), findsOneWidget);
+    expect(find.textContaining('ABCDEFGH'), findsNothing);
     await cerrar(tester);
   });
 }

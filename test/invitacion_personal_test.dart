@@ -100,7 +100,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Este san es por invitación: pídele tu enlace a quien organiza.'), findsOneWidget);
+    expect(find.text('Este san es por invitación'), findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
     expect(find.text('Aceptar'), findsNothing);
     await cerrar(tester);

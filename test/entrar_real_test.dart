@@ -143,7 +143,7 @@ void main() {
 
   // Desde 0.18.2 «/u/<clave>» es la invitación real y «/invitacion», «Te invitaron» (véase
   // invitacion_real_test.dart).
-  for (final String ruta in <String>['/invitacion', '/u', '/unirme', '/registro']) {
+  for (final String ruta in <String>['/invitacion', '/u', '/registro']) {
     testWidgets('modo real sin sesión: $ruta lleva a Entrar y no enseña nada de la maqueta',
         (WidgetTester tester) async {
       prepararReal(ServidorFalso());
