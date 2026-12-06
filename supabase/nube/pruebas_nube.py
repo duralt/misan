@@ -499,6 +499,65 @@ def bloque_f(A, B, E):
     chk("F. el código sirve una sola vez", st >= 400, f"{st} {msg(r)}")
 
 
+def bloque_g(A, B, C):
+    """Personas sin la app (DB12): se salta mientras la función no exista en producción."""
+    st, r = A.rpc("invitar_a_la_app", p_miembro="00000000-0000-0000-0000-000000000000")
+    if st == 404:
+        salto("G. personas sin la app", "invitar_a_la_app / anotar_pago_por todavía no están en la base de producción")
+        return
+    san = llamar("G. crear_san", A, "crear_san", p={
+        "nombre": f"Sin app {CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 4, "numeros_por_fecha": 1, "tope_por_persona": 1, "orden": "a_mano",
+        "primer_pago": fecha_en(-14), "mis_numeros": 1})
+    fechas = [{"n": 1, "fecha": fecha_en(-14)}, {"n": 2, "fecha": fecha_en(-7)},
+              {"n": 3, "fecha": fecha_en(7)}, {"n": 4, "fecha": fecha_en(14)}]
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]},
+             {"nombre": B.nombre, "telefono": B.telefono, "numeros": 1, "cobros": [{"n": 2, "numeros": 1, "pedido": True}]},
+             {"nombre": "Abuela Prueba", "numeros": 1, "sin_app": True, "cobros": [{"n": 3, "numeros": 1, "pedido": True}]},
+             {"nombre": "Tio Prueba", "numeros": 1, "sin_app": True, "cobros": [{"n": 4, "numeros": 1, "pedido": True}]}]
+    llamar("G. armar_san con dos personas sin la app", A, "armar_san", p_san=san, p_fechas=fechas, p_gente=gente)
+    mi = mi_miembro(B, san)
+    if not mi:
+        fallo("G. B ve su invitación", "no aparece su fila de miembro")
+        raise Corte("sin invitación")
+    llamar("G. B acepta", B, "responder_invitacion", p_miembro=mi["id"], p_acepta=True)
+    llamar("G. activar_san sin que las dos personas acepten nada", A, "activar_san", p_san=san)
+    ok("G. el san se activa con dos personas sin la app")
+    fe, miembros, cobros = datos_san(A, san)
+    st, r = A.get(f"miembros?san_id=eq.{san}&select=id,nombre,persona_id,estado,sin_app")
+    miembros = lista(r)
+    st, r = A.get("cobros?select=miembro_id,via&fecha_id=in.(" + ",".join(f["id"] for f in fe) + ")")
+    cobros = lista(r)
+    abuela = [m for m in miembros if m.get("nombre") == "Abuela Prueba"]
+    chk("G. las dos quedan activas, sin cuenta y marcadas", len(abuela) == 1 and abuela[0]["sin_app"] is True
+        and abuela[0]["persona_id"] is None and abuela[0]["estado"] == "activo", str(len(abuela)))
+    if len(abuela) != 1:
+        raise Corte("sin fila")
+    ab = abuela[0]["id"]
+    mid_b = [m for m in miembros if m["persona_id"] == B.id][0]["id"]
+    f2 = fe[1]["id"]
+    cob = [c for c in cobros if c["miembro_id"] == ab]
+    chk("G. su cobro es por quien organiza", len(cob) == 1 and cob[0]["via"] == "organizadora", str(cob))
+    st, r = B.rpc("anotar_pago_por", p_fecha=f2, p_miembro=ab)
+    chk("G. quien no organiza no anota pagos por otra persona", st >= 400, f"{st} {msg(r)}")
+    pago = llamar("G. anotar_pago_por", A, "anotar_pago_por", p_fecha=f2, p_miembro=ab)
+    st, r = B.get(f"pagos?id=eq.{pago}&select=estado,monto,anotado_por")
+    fila = lista(r)[0] if lista(r) else {}
+    chk("G. B (que cobra con la app) ve el pago enviado y quién lo anotó",
+        fila.get("estado") == "enviado" and fila.get("monto") == 1000 and fila.get("anotado_por") == A.id, f"{st} {msg(r)}")
+    llamar("G. B confirma", B, "revisar_pago", p_pago=pago, p_estado="confirmado")
+    st, r = B.get(f"estado_cuotas?fecha_id=eq.{f2}&miembro_id=eq.{ab}&select=confirmado,al_dia")
+    chk("G. estado_cuotas lo cuenta", lista(r) and lista(r)[0]["confirmado"] == 1000 and lista(r)[0]["al_dia"], f"{st} {msg(r)}")
+    cod = llamar("G. invitar_a_la_app", A, "invitar_a_la_app", p_miembro=ab)
+    chk("G. el código tiene 16 caracteres", isinstance(cod, str) and len(cod) == 16, "")
+    nuevo = llamar("G. C acepta el código de Abuela", C, "aceptar_invitacion", p_codigo=cod)
+    st, r = A.get(f"miembros?id=eq.{ab}&select=persona_id,sin_app,estado")
+    f = lista(r)[0] if lista(r) else {}
+    chk("G. la fila queda de C y deja de ser «sin app»", nuevo == ab and f.get("persona_id") == C.id and f.get("sin_app") is False, f"{st} {msg(r)}")
+    st, r = C.get(f"pagos?de_miembro_id=eq.{ab}&select=id,estado")
+    chk("G. C hereda el pago ya hecho", len(lista(r)) == 1 and lista(r)[0]["estado"] == "confirmado", f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -544,6 +603,12 @@ def main():
             print("      (se corta el bloque F)", flush=True)
         except Exception as e:
             fallo("bloque F", f"{type(e).__name__} {e}")
+        try:
+            bloque_g(A, B, C)
+        except Corte:
+            print("      (se corta el bloque G)", flush=True)
+        except Exception as e:
+            fallo("bloque G", f"{type(e).__name__} {e}")
         try:
             bloque_e(A, E, san_b or "00000000-0000-0000-0000-000000000000", san_d or "00000000-0000-0000-0000-000000000000")
         except Exception as e:
