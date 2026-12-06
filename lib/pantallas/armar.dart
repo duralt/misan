@@ -1,5 +1,7 @@
 import 'dart:ui' show FontFeature, PathMetric;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -65,6 +67,50 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// Una llamada en curso: un segundo toque no hace nada.
   bool _ocupado = false;
 
+  /// Lo que se ve ya está guardado como borrador en el servidor (solo entonces se dice
+  /// «Quedó guardado»).
+  bool _borradorOk = false;
+
+  /// Espera corta antes de guardar el borrador: no se llama en cada toque.
+  Timer? _temporizador;
+
+  void _programarBorrador() {
+    _borradorOk = false;
+    _temporizador?.cancel();
+    _temporizador = Timer(const Duration(milliseconds: 800), _guardarBorrador);
+  }
+
+  /// Guarda lo armado como borrador en el servidor (`guardar_borrador`). Si falla, el cambio
+  /// sigue en pantalla y se ofrece «Reintentar».
+  Future<bool> _guardarBorrador() async {
+    _temporizador?.cancel();
+    if (_terminado) return false;
+    final Armado a = _a;
+    try {
+      await guardarBorradorArmar(widget.san, a);
+      if (identical(a, _a)) _borradorOk = true;
+      return true;
+    } on ErrorDeServidor catch (e) {
+      _borradorOk = false;
+      if (mounted && !e.sesionVencida) {
+        avisar(context, 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
+      }
+      return false;
+    }
+  }
+
+  /// Después de guardar en el san de verdad, el borrador ya no hace falta.
+  Future<void> _borrarBorrador() async {
+    _temporizador?.cancel();
+    final String? id = sanesReales.borradorDeSan[widget.san.id];
+    if (id == null) return;
+    try {
+      await borrarBorradorReal(id);
+    } on ErrorDeServidor catch (_) {
+      // Si no se pudo, el servidor lo borra solo a los 30 días sin tocar.
+    }
+  }
+
   bool get _seSortea => widget.san.orden == OrdenSan.sorteo;
 
   /// Vuelve a poner lo armado tal como quedó en el servidor.
@@ -85,7 +131,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     try {
-      if (_sucio || !_guardado) await armarSanReal(widget.san.id, _a, soloPedidos: true);
+      if (_sucio || !_guardado) {
+        await armarSanReal(widget.san.id, _a, soloPedidos: true);
+        await _borrarBorrador();
+      }
       _recargarDelServidor();
       final String clave = await sortearReal(widget.san.id);
       _recargarDelServidor();
@@ -104,6 +153,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final NavigatorState nav = Navigator.of(context);
     try {
       if (_sucio || !_guardado) await armarSanReal(widget.san.id, _a, soloPedidos: _seSortea);
+      await _borrarBorrador();
       _terminado = true;
       if (!mounted) return;
       nav.pushReplacementNamed('/san/${widget.san.id}');
@@ -165,6 +215,15 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   @override
   void initState() {
     super.initState();
+    if (modoReal) {
+      // Abierto desde «Sanes sin terminar»: lo armado viene del borrador del servidor.
+      final Armado? delBorrador = sanesReales.armadoPendiente.remove(widget.san.id);
+      if (delBorrador != null) {
+        _a = delBorrador;
+        _sucio = true;
+        _borradorOk = true;
+      }
+    }
     if (sinTerminar.de(widget.san.id) != null) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (!mounted) return;
@@ -185,6 +244,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   @override
   void dispose() {
+    // Un cambio que esperaba su guardado se guarda igual al salir.
+    if (_temporizador?.isActive ?? false) {
+      _temporizador!.cancel();
+      _guardarBorrador();
+    }
     sinTerminar.cerrar();
     _lista.dispose();
     super.dispose();
@@ -238,6 +302,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       _a = nuevo;
       _sucio = true;
     });
+    if (modoReal) _programarBorrador();
     estado.guardarArmado(widget.san.id, nuevo);
     _guardarSinTerminar();
   }
@@ -254,9 +319,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   bool _terminado = false;
 
-  void _salir() {
+  Future<void> _salir() async {
+    // En el modo real, lo pendiente se guarda antes de salir y solo se dice si se guardó.
+    if (modoReal && (_temporizador?.isActive ?? false)) await _guardarBorrador();
+    if (!mounted) return;
     final bool podia = Navigator.of(context).canPop();
-    final bool guardado = sinTerminar.de(widget.san.id) != null && !_terminado;
+    final bool guardado = modoReal
+        ? _borradorOk && !_terminado
+        : sinTerminar.de(widget.san.id) != null && !_terminado;
     volver(context, '/inicio');
     // Si se sale con un pop, lo avisa el PopScope; si se reemplaza la ruta, se avisa aquí.
     if (!podia && guardado) avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
@@ -1145,7 +1215,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       body: PopScope(
         canPop: true,
         onPopInvokedWithResult: (bool didPop, Object? _) {
-          if (didPop && !_terminado && sinTerminar.de(widget.san.id) != null) {
+          final bool guardado = modoReal ? _borradorOk : sinTerminar.de(widget.san.id) != null;
+          if (didPop && !_terminado && guardado) {
             avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
           }
         },

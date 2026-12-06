@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../servidor/modo.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/marca.dart';
@@ -138,9 +139,10 @@ class _VistaPrevia extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                Text('Tú recibes', style: tt.labelMedium),
+                                // En la versión conectada la vista previa no usa datos de muestra.
+                                Text(modoReal ? 'Ejemplo · tú recibes' : 'Tú recibes', style: tt.labelMedium),
                                 const SizedBox(height: 2),
-                                Text('RD\$20,000', style: tt.titleLarge),
+                                Text(modoReal ? rd(10000) : 'RD\$20,000', style: tt.titleLarge),
                                 const SizedBox(height: 8),
                                 DecoratedBox(
                                   decoration: BoxDecoration(
@@ -151,7 +153,7 @@ class _VistaPrevia extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     child: Text(
-                                      'Te toca el $_turnoYo',
+                                      modoReal ? 'Te toca en tu fecha' : 'Te toca el $_turnoYo',
                                       style: tt.labelMedium!
                                           .copyWith(color: k.sobrePrimarioClaro),
                                     ),

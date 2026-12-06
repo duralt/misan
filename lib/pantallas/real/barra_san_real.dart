@@ -84,7 +84,14 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                     if (armar)
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: _ocupado ? null : () => Navigator.of(context).pushNamed('/armar', arguments: san),
+                          onPressed: _ocupado
+                              ? null
+                              : () => _hacer(() async {
+                                    // Si quedó un armado a medias en el servidor, se sigue desde ahí.
+                                    await buscarBorradorArmar(san);
+                                    if (mounted) await Navigator.of(context).pushNamed('/armar', arguments: san);
+                                    return null;
+                                  }),
                           child: const Text('Armar'),
                         ),
                       ),
@@ -189,6 +196,32 @@ Future<void> quitarInvitacionReal(BuildContext context, San san, Miembro m) asyn
   try {
     await retirarInvitacionReal(san.id, fila);
     if (context.mounted) avisar(context, 'Quitamos a ${m.corto}');
+  } on ErrorDeServidor catch (e) {
+    if (context.mounted) avisar(context, e.mensaje);
+  }
+}
+
+/// «Seguir» un san sin terminar del servidor: lo lee y abre /armar donde iba.
+Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) async {
+  try {
+    final String? sanId = await leerBorradorArmar(b.id);
+    if (!context.mounted) return;
+    final San? san = sanId == null ? null : sanPorId(sanId);
+    if (san == null || sanesReales.estadoDe[san.id] != 'formando') {
+      avisar(context, 'Ese san ya no se puede armar. Puedes borrarlo.');
+      return;
+    }
+    await Navigator.of(context).pushNamed('/armar', arguments: san);
+  } on ErrorDeServidor catch (e) {
+    if (context.mounted) avisar(context, e.mensaje);
+  }
+}
+
+/// «Borrar» un san sin terminar del servidor.
+Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) async {
+  try {
+    await borrarBorradorReal(b.id);
+    if (context.mounted) avisar(context, 'Borré “${b.nombre}”');
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }

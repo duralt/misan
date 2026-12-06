@@ -1,4 +1,5 @@
 import '../datos.dart';
+import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
 import 'sesion_real.dart';
@@ -31,6 +32,15 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   final bool porNumeros = n.porNumeros;
   final int escala = n.escala;
   final int porFecha = porNumeros ? n.numerosPorFecha : 1;
+  final int cupo = porNumeros ? n.participantes * porFecha : n.participantes * escala;
+  // El servidor guarda el cupo y los números por fecha en números enteros, y el tope en ½ o
+  // enteros: si no cuadra, se dice antes de llamar (nunca se trunca).
+  if (porNumeros && (porFecha % escala != 0 || cupo % escala != 0)) {
+    throw ErrorDeServidor('Los números por fecha y el cupo van en números enteros.');
+  }
+  if (porNumeros && !cantidadValida(n.topeNumeros, escala)) {
+    throw ErrorDeServidor(textoMediosOEnteros);
+  }
   // Mis números al crear: uno (o ½ si el tope es de medio); en /armar se ponen los de verdad.
   final int misUnidades = porNumeros && n.topeNumeros < escala ? n.topeNumeros : escala;
   return <String, Object?>{
@@ -39,9 +49,9 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'frecuencia': n.calendario.frecuencia.name,
     'dias': List<int>.of(n.calendario.dias),
     'cuota': n.cuota,
-    'cupo': porNumeros ? n.participantes * porFecha ~/ escala : n.participantes,
-    'numeros_por_fecha': porNumeros ? porFecha ~/ escala : 1,
-    if (porNumeros && n.topeNumeros % escala == 0) 'tope_por_persona': n.topeNumeros ~/ escala,
+    'cupo': porNumeros ? numerosDelServidor(cupo, escala) : n.participantes,
+    'numeros_por_fecha': porNumeros ? numerosDelServidor(porFecha, escala) : 1,
+    if (porNumeros) 'tope_por_persona': numerosDelServidor(n.topeNumeros, escala),
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
     'orden': ordenDelServidor(n.orden),
@@ -237,4 +247,78 @@ Future<void> responderInvitacionReal(String miembroId, bool acepta) async {
 
 Future<void> retirarInvitacionReal(String sanId, String miembroId) async {
   await _llamarYLeer('retirar_invitacion', <String, Object?>{'p_san': sanId, 'p_miembro': miembroId});
+}
+
+// ---------- Sanes sin terminar (borradores del servidor) ----------
+
+/// Lo que se guarda en el borrador de /armar: qué san y lo armado hasta ahora.
+Map<String, Object?> datosDeBorrador(String sanId, Armado a) =>
+    <String, Object?>{'tipo': 'armar', 'san_id': sanId, 'armado': armadoAJson(a)};
+
+/// [a] con la persona de la sesión como la misma de siempre (para «Tú»).
+Armado conYo(Armado a) => Armado(
+      fechas: a.fechas,
+      personas: <PersonaArmada>[
+        for (final PersonaArmada p in a.personas)
+          p.miembro.clave == yo.clave ? PersonaArmada(p.id, yo, excepcion: p.excepcion) : p,
+      ],
+      puestos: a.puestos,
+      cupo: a.cupo,
+      porFecha: a.porFecha,
+      tope: a.tope,
+      cuota: a.cuota,
+      escala: a.escala,
+      abiertas: a.abiertas,
+      eligenHasta: a.eligenHasta,
+      porAceptar: a.porAceptar,
+      marcas: a.marcas,
+      gananciaPct: a.gananciaPct,
+      organizaId: a.organizaId,
+    );
+
+/// Guarda lo armado de [san] como borrador (una llamada); devuelve el id del borrador.
+Future<String> guardarBorradorArmar(San san, Armado a) async {
+  final Object? r = await vigilarSesion(() => servidor.rpc('guardar_borrador', <String, Object?>{
+        'p_id': sanesReales.borradorDeSan[san.id],
+        'p_nombre': san.nombre,
+        'p_datos': datosDeBorrador(san.id, a),
+      }));
+  final String id = '$r';
+  sanesReales.borradorDeSan[san.id] = id;
+  return id;
+}
+
+/// Lee un borrador; si es de /armar deja lo armado listo para abrir y devuelve el id del san.
+Future<String?> leerBorradorArmar(String borradorId) async {
+  final Object? r =
+      await vigilarSesion(() => servidor.rpc('leer_borrador', <String, Object?>{'p_id': borradorId}));
+  if (r is! Map || r['tipo'] != 'armar' || r['armado'] is! Map) return null;
+  final String sanId = '${r['san_id']}';
+  sanesReales.armadoPendiente[sanId] = conYo(armadoDeJson(Map<String, Object?>.from(r['armado']! as Map)));
+  sanesReales.borradorDeSan[sanId] = borradorId;
+  return sanId;
+}
+
+/// Busca el borrador de /armar de [san] (los que llevan su nombre) y lo deja listo para abrir.
+Future<bool> buscarBorradorArmar(San san) async {
+  final String? ya = sanesReales.borradorDeSan[san.id];
+  final List<String> candidatos = <String>[
+    if (ya != null) ya,
+    for (final BorradorReal b in sanesReales.borradores)
+      if (b.nombre == san.nombre && b.id != ya) b.id,
+  ];
+  for (final String id in candidatos) {
+    if (await leerBorradorArmar(id) == san.id) return true;
+  }
+  return false;
+}
+
+Future<void> borrarBorradorReal(String borradorId) async {
+  await vigilarSesion(() => servidor.rpc('borrar_borrador', <String, Object?>{'p_id': borradorId}));
+  sanesReales.borradorDeSan.removeWhere((String _, String v) => v == borradorId);
+  sanesReales.borradores = <BorradorReal>[
+    for (final BorradorReal b in sanesReales.borradores)
+      if (b.id != borradorId) b,
+  ];
+  sanesReales.cambio();
 }

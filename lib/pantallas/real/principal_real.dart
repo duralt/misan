@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show San, fechaLarga, sanesDelServidor;
+import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
 import '../../real/persona_real.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -14,6 +14,10 @@ import '../../widgets/iniciales.dart';
 import '../../widgets/marca.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
+import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
+
+/// Lo que se dice de los pagos mientras no están conectados.
+const String textoPagosLuego = 'Los pagos se conectan en la próxima entrega.';
 
 /// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
 String textoDeEstadoSan(String estado) {
@@ -233,21 +237,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     child: Text('Hola, ${_persona?.nombre ?? ''}', style: tt.titleLarge),
                   ),
                 ),
-                Grupo(titulo: 'Te toca', sangria: 72, hijos: <Widget>[
-                  _filaVacia(IconoMiSan.verificado, 'Nada pendiente',
-                      'Cuando estés en un san, aquí verás lo que te toca pagar o cobrar.'),
-                ]),
-                if (sanesReales.misInvitaciones.isNotEmpty)
-                  Grupo(titulo: 'Te invitaron', sangria: 72, hijos: <Widget>[
-                    Fila(
-                      inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                      titulo: sanesReales.misInvitaciones.length == 1
-                          ? '1 invitación sin responder'
-                          : '${sanesReales.misInvitaciones.length} invitaciones sin responder',
-                      flecha: true,
-                      alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
-                    ),
-                  ]),
+                Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
                 if (_sanes.isEmpty)
                   Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
                     _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
@@ -289,6 +279,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   ])
                 else
                   for (final San s in _sanes) _tarjetaSan(context, s),
+                _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: OutlinedButton.icon(
@@ -303,6 +294,63 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     );
   }
 
+  /// «Te toca» con lo que SÍ se sabe: invitaciones por responder, sanes míos por empezar y sanes
+  /// sin terminar. Los pagos todavía no se leen: no se afirma nada de ellos.
+  List<Widget> _teToca(BuildContext context) {
+    final List<Widget> filas = <Widget>[
+      if (sanesReales.misInvitaciones.isNotEmpty)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.invitacion),
+          titulo: sanesReales.misInvitaciones.length == 1
+              ? '1 invitación sin responder'
+              : '${sanesReales.misInvitaciones.length} invitaciones sin responder',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
+        ),
+      for (final San s in _sanes)
+        if (puedeOrganizar(s) && sanesReales.estadoDe[s.id] == 'formando')
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: s.nombre,
+            subtitulo: 'Se está armando: falta empezarlo',
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/san/${s.id}'),
+          ),
+      for (final BorradorReal b in sanesReales.borradores)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.libreta),
+          titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
+          subtitulo: <String>['Sin terminar', if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
+          flecha: true,
+          alTocar: () => seguirBorradorReal(context, b),
+        ),
+    ];
+    if (filas.isNotEmpty) return filas;
+    return <Widget>[
+      _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+    ];
+  }
+
+  /// «Sin terminar» en Sanes: los borradores del servidor, con «Seguir» y «Borrar».
+  Widget _sinTerminar(BuildContext context) {
+    if (sanesReales.borradores.isEmpty) return const SizedBox.shrink();
+    return Grupo(titulo: 'Sin terminar', hijos: <Widget>[
+      for (final BorradorReal b in sanesReales.borradores)
+        Fila(
+          titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
+          tituloFuerte: true,
+          subtitulo: b.lineaSeBorra.isEmpty ? null : b.lineaSeBorra,
+          pie: Wrap(
+            spacing: 8,
+            children: <Widget>[
+              FilledButton.tonal(onPressed: () => seguirBorradorReal(context, b), child: const Text('Seguir')),
+              TextButton(onPressed: () => borrarBorradorConAviso(context, b), child: const Text('Borrar')),
+            ],
+          ),
+        ),
+    ]);
+  }
+
   Widget _pestanaPagos(BuildContext context) {
     return Column(
       children: <Widget>[
@@ -310,8 +358,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Grupo(sangria: 72, hijos: <Widget>[
-                  _filaVacia(IconoMiSan.cuota, 'Aquí verás tus pagos',
-                      'Cuando haya cuotas que pagar o cobrar, salen aquí.'),
+                  _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego),
                 ]),
               ]),
         ),
@@ -419,7 +466,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.18.2 · versión conectada de prueba',
+                    'MiSan 0.18.3 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

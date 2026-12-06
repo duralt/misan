@@ -16,7 +16,7 @@ const String columnasSanes =
     'gracia_dias,orden,primer_pago,estado,clave,organizadora_id,medios,ganancia_pct,creado';
 const String columnasMiembros = 'id,san_id,persona_id,nombre,numeros,rol,estado';
 const String columnasFechas = 'id,san_id,n,fecha,entregada';
-const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido';
+const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido,tomado_de';
 const String columnasContactos = 'miembro_id,telefono';
 const String columnasSorteos = 'san_id,fecha_id,semilla,hecho';
 
@@ -121,6 +121,12 @@ List<San> armarSanes({
     final List<Map<String, Object?>> susFechas = fechas.where((Map<String, Object?> f) => '${f['san_id']}' == sanId).toList()
       ..sort((Map<String, Object?> a, Map<String, Object?> b) => _entero(a['n']).compareTo(_entero(b['n'])));
     final Map<String, PagoVia> viaDeMiembro = <String, PagoVia>{};
+    // Quien salió o rechazó ya no está en el san: no paga ni cobra (su cobro pasó a quien tomó su
+    // número, que puede ser quien organiza con una fecha más: `cobros.tomado_de`).
+    final Set<String> fuera = <String>{
+      for (final Map<String, Object?> m in filas)
+        if (m['estado'] == 'salio' || m['estado'] == 'rechazo') '${m['id']}',
+    };
     final List<List<Cobro>> cobrosFijos = <List<Cobro>>[];
     final Set<String> pedidosDelSan = <String>{};
     for (final Map<String, Object?> f in susFechas) {
@@ -128,7 +134,7 @@ List<San> armarSanes({
       for (final Map<String, Object?> c in cobros) {
         if ('${c['fecha_id']}' != '${f['id']}') continue;
         final Miembro? m = porId['${c['miembro_id']}'];
-        if (m == null) continue;
+        if (m == null || fuera.contains('${c['miembro_id']}')) continue;
         cobran.add(Cobro(m, unidadesDe(c['numeros'], escala)));
         if (c['pedido'] == true) pedidosDelSan.add('${m.id}|${cobrosFijos.length}');
         viaDeMiembro['${c['miembro_id']}'] = viaDe(c['via'] as String?);
@@ -233,6 +239,15 @@ class SanesReales extends ChangeNotifier {
   final Map<String, String> estadoDe = <String, String>{};
   final Map<String, String> claveDe = <String, String>{};
 
+  /// Mis sanes sin terminar (borradores del servidor), del más reciente al más viejo.
+  List<BorradorReal> borradores = const <BorradorReal>[];
+
+  /// El borrador de /armar de cada san (cuando ya se sabe cuál es).
+  final Map<String, String> borradorDeSan = <String, String>{};
+
+  /// Lo armado que se leyó de un borrador y espera a que /armar lo abra.
+  final Map<String, Armado> armadoPendiente = <String, Armado>{};
+
   /// Por san, la fila de miembro de cada persona (por `Miembro.id`): para responder o retirar.
   final Map<String, Map<String, String>> filaDe = <String, Map<String, String>>{};
 
@@ -256,6 +271,9 @@ class SanesReales extends ChangeNotifier {
     if (sesionReal.actual == null) limpiar();
   }
 
+  /// Avisa a las pantallas que algo de aquí cambió sin volver a leer (p. ej. un borrador borrado).
+  void cambio() => notifyListeners();
+
   /// Olvida todo (al cerrar o vencer la sesión).
   void limpiar() {
     cargando = false;
@@ -265,6 +283,9 @@ class SanesReales extends ChangeNotifier {
     estadoDe.clear();
     claveDe.clear();
     pedidos.clear();
+    borradores = const <BorradorReal>[];
+    borradorDeSan.clear();
+    armadoPendiente.clear();
     filaDe.clear();
     invitados.clear();
     misInvitaciones.clear();
@@ -321,6 +342,7 @@ class SanesReales extends ChangeNotifier {
         'miembros_contacto': contactos,
         'sorteos': sorteos,
       };
+      borradores = await _leerBorradores();
       filaDe.clear();
       invitados.clear();
       misInvitaciones.clear();
@@ -352,6 +374,41 @@ class SanesReales extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+}
+
+/// Un san sin terminar guardado en el servidor (`mis_borradores`).
+class BorradorReal {
+  const BorradorReal({required this.id, required this.nombre, this.tocado, this.seBorra});
+
+  final String id;
+  final String nombre;
+  final DateTime? tocado;
+  final DateTime? seBorra;
+
+  /// «Se borra el 4 ene» (o vacío si el servidor no lo dijo).
+  String get lineaSeBorra => seBorra == null ? '' : 'Se borra el ${diaMes(seBorra!)}';
+}
+
+/// Lee `mis_borradores`. Si falla por otra cosa que la sesión, la lista queda vacía: no tumba
+/// la carga de los sanes.
+Future<List<BorradorReal>> _leerBorradores() async {
+  try {
+    final Object? r = await vigilarSesion(() => servidor.rpc('mis_borradores'));
+    if (r is! List) return const <BorradorReal>[];
+    return <BorradorReal>[
+      for (final Object? x in r)
+        if (x is Map)
+          BorradorReal(
+            id: '${x['id']}',
+            nombre: '${x['nombre'] ?? ''}',
+            tocado: DateTime.tryParse('${x['tocado']}'),
+            seBorra: DateTime.tryParse('${x['se_borra']}'),
+          ),
+    ];
+  } on ErrorDeServidor catch (e) {
+    if (e.sesionVencida) rethrow;
+    return const <BorradorReal>[];
   }
 }
 
