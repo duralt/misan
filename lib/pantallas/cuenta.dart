@@ -1,3 +1,4 @@
+import '../servidor/servidor.dart' show ErrorDeServidor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,10 +27,18 @@ const List<String> _bancos = <String>[
 ];
 
 class PantallaCuenta extends StatefulWidget {
-  const PantallaCuenta({super.key, this.registro = false});
+  const PantallaCuenta({super.key, this.registro = false, this.inicial, this.alGuardar});
 
   /// Paso 4 del registro: otro título, el botón dice «Seguir» y sigue a los términos.
   final bool registro;
+
+  /// Modo real: la cuenta que trae el servidor y cómo se guarda allá (si falla, se dice y la
+  /// persona sigue en la pantalla con lo escrito).
+  final CuentaCobro? inicial;
+  final Future<void> Function(CuentaCobro cuenta)? alGuardar;
+
+  /// Una llamada en curso (un segundo toque no hace nada).
+  static bool _guardando = false;
 
   @override
   State<PantallaCuenta> createState() => _EstadoPantallaCuenta();
@@ -61,7 +70,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
             documento: r.documento,
             paisPasaporte: r.paisPasaporte,
           )
-        : estado.cuenta;
+        : (widget.inicial ?? estado.cuenta);
     _banco = _bancos.contains(c.banco) ? c.banco : _bancos.first;
     _tipo = c.tipo == 'Corriente' ? 'Corriente' : 'Ahorro';
     _documento = c.tipoDocumento;
@@ -126,7 +135,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     return _validarPais(_pais.text) == null && _validarPasaporte(_pasaporte.text) == null;
   }
 
-  void _guardar() {
+  Future<void> _guardar() async {
     final FormState? f = _clave.currentState;
     if (f == null || !f.validate()) return;
     final bool esCedula = _documento == TipoDocumento.cedula;
@@ -134,7 +143,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
       setState(() => _cedulaFalla = true);
       return;
     }
-    estado.guardarCuenta(CuentaCobro(
+    final CuentaCobro cuenta = CuentaCobro(
       banco: _banco,
       tipo: _tipo,
       numero: _numero.text.trim(),
@@ -144,7 +153,23 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           ? _cedula.text.replaceAll(RegExp(r'[^0-9]'), '')
           : _pasaporte.text.trim().toUpperCase(),
       paisPasaporte: esCedula ? null : _pais.text.trim(),
-    ));
+    );
+    final Future<void> Function(CuentaCobro cuenta)? alGuardar = widget.alGuardar;
+    if (alGuardar != null) {
+      if (PantallaCuenta._guardando) return;
+      PantallaCuenta._guardando = true;
+      try {
+        await alGuardar(cuenta);
+      } on ErrorDeServidor catch (e) {
+        PantallaCuenta._guardando = false;
+        if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+        return;
+      }
+      PantallaCuenta._guardando = false;
+      if (!mounted) return;
+    } else {
+      estado.guardarCuenta(cuenta);
+    }
     if (widget.registro) {
       Navigator.of(context).pushNamed('/registro/terminos');
       return;

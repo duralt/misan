@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:misan/servidor/servidor.dart';
 
@@ -133,5 +134,38 @@ class ServidorFalso implements Servidor {
     for (final Map<String, Object?> f in tablas[tabla] ?? <Map<String, Object?>>[]) {
       if (iguales.entries.every((MapEntry<String, Object?> e) => f[e.key] == e.value)) f.addAll(valores);
     }
+  }
+
+  /// Las capturas subidas: ruta -> bytes.
+  final Map<String, Uint8List> capturas = <String, Uint8List>{};
+
+  @override
+  Future<void> guardarCuentaCobro(Map<String, Object?> fila) async {
+    llamadas.add('guardarCuentaCobro');
+    datosRpc.add(('guardarCuentaCobro', fila));
+    await _esperar();
+    _revisar();
+    final String yo = _sesion?.personaId ?? '';
+    final List<Map<String, Object?>> t = tablas.putIfAbsent('cuentas_cobro', () => <Map<String, Object?>>[]);
+    t.removeWhere((Map<String, Object?> f) => f['persona_id'] == yo);
+    t.add(<String, Object?>{...fila, 'persona_id': yo});
+  }
+
+  @override
+  Future<String> subirCaptura(Uint8List bytes, String extension) async {
+    llamadas.add('subirCaptura');
+    await _esperar();
+    _revisar();
+    final String ruta = '${_sesion?.personaId ?? 'nadie'}/captura-${capturas.length + 1}.$extension';
+    capturas[ruta] = bytes;
+    return ruta;
+  }
+
+  @override
+  Future<String> enlaceCaptura(String ruta) async {
+    llamadas.add('enlaceCaptura:$ruta');
+    await _esperar();
+    _revisar();
+    return 'https://ejemplo.invalid/$ruta';
   }
 }

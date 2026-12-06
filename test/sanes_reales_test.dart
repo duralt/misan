@@ -151,12 +151,11 @@ void main() {
       expect(find.text('Próxima'), findsOneWidget);
       expect(find.text('Cobrada y confirmada'), findsNothing);
       sinMuestra();
-      // «Este mes» (los pagos) todavía no está conectado.
+      // «Este mes»: las cuotas de la fecha salen del servidor (aquí no hay filas).
       await tester.tap(find.text('Este mes'));
       await tester.pumpAndSettle();
-      expect(find.text(textoProximaEntrega), findsOneWidget);
-      await tester.tap(find.text('Entendido'));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('Cuotas del'), findsOneWidget);
+      expect(find.text('Nadie debe en esta fecha'), findsOneWidget);
       await tester.tap(find.text('Miembros'));
       await tester.pumpAndSettle();
       expect(find.text('Berta Luna'), findsOneWidget);
@@ -206,12 +205,12 @@ void main() {
         (WidgetTester tester) async {
       prepararReal(servidorConSesion());
       telefonoReal(tester);
-      await abrir(tester, '/pagar');
+      await abrir(tester, '/plus');
       expect(find.text(textoProximaEntrega), findsOneWidget);
       await tester.tap(find.text('Entendido'));
       await tester.pumpAndSettle();
       expect(find.text('Hola, Ana'), findsOneWidget);
-      for (final String ruta in <String>['/validar', '/cuadre', '/plus', '/recordatorios', '/avisos']) {
+      for (final String ruta in <String>['/cuadre', '/division', '/recordatorios', '/avisos']) {
         final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
         nav.pushNamed(ruta);
         await tester.pumpAndSettle();

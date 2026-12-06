@@ -13,6 +13,7 @@ import '../apariencia.dart';
 import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
 import 'unirme_real.dart';
+import 'pagos_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -50,6 +51,16 @@ import 'vigila_sesion.dart';
         pantalla: con(PantallaDatosReal(persona: argumentos is PersonaReal ? argumentos : null)),
         nombre: '/entrar/datos'
       );
+    case '/pagar':
+      // Sin cuota elegida, a Pagos (allí se escoge cuál).
+      if (argumentos is ArgumentosPagarReal) {
+        return (pantalla: con(PantallaPagarReal(args: argumentos)), nombre: '/pagar');
+      }
+      return (pantalla: con(const PantallaPrincipalReal(pestana: 2)), nombre: '/pagos');
+    case '/validar':
+      return (pantalla: con(const PantallaConfirmarReal()), nombre: '/validar');
+    case '/cuenta':
+      return (pantalla: con(const PantallaCuentaReal()), nombre: '/cuenta');
     case '/invitacion':
       return (pantalla: con(const PantallaInvitacionesReal()), nombre: '/invitacion');
     case '/unirme':

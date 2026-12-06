@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // La puerta al servidor. Solo `servidor_supabase.dart` conoce la librería de Supabase;
 // el resto de la app (y las pruebas, con `ServidorFalso`) habla con esta clase.
 
@@ -58,6 +60,15 @@ abstract class Servidor {
     Map<String, Object?> valores, {
     required Map<String, Object?> iguales,
   });
+
+  /// Guarda MI cuenta de cobro (la tabla `cuentas_cobro` solo la ve y la cambia su dueña).
+  Future<void> guardarCuentaCobro(Map<String, Object?> fila);
+
+  /// Sube un comprobante al almacén `capturas`, en la carpeta de la persona; devuelve la ruta.
+  Future<String> subirCaptura(Uint8List bytes, String extension);
+
+  /// Una dirección temporal para ver un comprobante (la base decide quién puede).
+  Future<String> enlaceCaptura(String ruta);
 }
 
 /// El servidor del modo real. Se pone en `main()` solo si `modoReal`.

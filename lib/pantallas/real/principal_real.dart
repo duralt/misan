@@ -15,9 +15,10 @@ import '../../widgets/marca.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
+import 'pagos_real.dart' show filasDePagosReal;
 
 /// Lo que se dice de los pagos mientras no están conectados.
-const String textoPagosLuego = 'Los pagos se conectan en la próxima entrega.';
+const String textoPagosLuego = 'Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.';
 
 /// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
 String textoDeEstadoSan(String estado) {
@@ -310,7 +311,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Fila(
                     inicio: Icon(Icons.info_outline_rounded),
                     titulo: 'Versión de prueba',
-                    subtitulo: 'Pagar las cuotas llega en la próxima entrega.',
+                    subtitulo: 'Dividir un número, cambios de turno y avisos llegan después.',
                   ),
                 ]),
               ]),
@@ -354,6 +355,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   /// sin terminar. Los pagos todavía no se leen: no se afirma nada de ellos.
   List<Widget> _teToca(BuildContext context) {
     final List<Widget> filas = <Widget>[
+      ...filasDePagosReal(context, resumen: true),
       if (sanesReales.misInvitaciones.isNotEmpty)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
@@ -414,7 +416,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Grupo(sangria: 72, hijos: <Widget>[
-                  _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego),
+                  if (filasDePagosReal(context).isEmpty)
+                    _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego)
+                  else
+                    ...filasDePagosReal(context),
                 ]),
               ]),
         ),
@@ -487,6 +492,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     titulo: 'Correo',
                     fin: _valor(t, correo),
                   ),
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.cuenta),
+                    titulo: 'Cuenta de cobro',
+                    subtitulo: 'Donde te pagan cuando cobras',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/cuenta'),
+                  ),
                 ]),
                 Grupo(titulo: 'Apariencia', sangria: 72, hijos: <Widget>[
                   ListenableBuilder(
@@ -522,7 +534,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.18.4 · versión conectada de prueba',
+                    'MiSan 0.19.0 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

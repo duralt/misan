@@ -1,0 +1,342 @@
+import 'dart:typed_data';
+
+import '../archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
+import '../servidor/servidor.dart';
+import 'sanes_reales.dart';
+import 'sesion_real.dart';
+
+// Los pagos del modo real. Todo sale del servidor: lo que cada quien debe, envió y tiene
+// confirmado en cada fecha (vista `estado_cuotas`) y los pagos (`pagos`). Aquí no se calcula
+// cuánto debe nadie: si hace falta una cifra nueva, la da el servidor.
+
+const String columnasCuotas = 'san_id,fecha_id,n,fecha,miembro_id,nombre,debe,enviado,confirmado,al_dia,'
+    'bruto,cuota_propia,ganancia,neto,cubierto,debe_a_quien_cubrio';
+const String columnasPagos =
+    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id';
+
+int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
+
+DateTime _dia(Object? v) {
+  final DateTime d = DateTime.tryParse('$v') ?? DateTime(2000);
+  return DateTime(d.year, d.month, d.day);
+}
+
+/// Una fila de `estado_cuotas`: cómo va una persona en una fecha.
+class CuotaReal {
+  const CuotaReal({
+    required this.sanId,
+    required this.fechaId,
+    required this.n,
+    required this.fecha,
+    required this.miembroId,
+    required this.nombre,
+    required this.debe,
+    required this.enviado,
+    required this.confirmado,
+    required this.alDia,
+    this.bruto = 0,
+    this.cuotaPropia = 0,
+    this.ganancia = 0,
+    this.neto = 0,
+    this.cubierto = 0,
+    this.debeAQuienCubrio = 0,
+  });
+
+  factory CuotaReal.deFila(Map<String, Object?> f) => CuotaReal(
+        sanId: '${f['san_id']}',
+        fechaId: '${f['fecha_id']}',
+        n: _entero(f['n']),
+        fecha: _dia(f['fecha']),
+        miembroId: '${f['miembro_id']}',
+        nombre: '${f['nombre'] ?? ''}',
+        debe: _entero(f['debe']),
+        enviado: _entero(f['enviado']),
+        confirmado: _entero(f['confirmado']),
+        alDia: f['al_dia'] == true,
+        bruto: _entero(f['bruto']),
+        cuotaPropia: _entero(f['cuota_propia']),
+        ganancia: _entero(f['ganancia']),
+        neto: _entero(f['neto']),
+        cubierto: _entero(f['cubierto']),
+        debeAQuienCubrio: _entero(f['debe_a_quien_cubrio']),
+      );
+
+  final String sanId;
+  final String fechaId;
+  final int n;
+  final DateTime fecha;
+  final String miembroId;
+  final String nombre;
+  final int debe;
+  final int enviado;
+  final int confirmado;
+  final bool alDia;
+  final int bruto;
+  final int cuotaPropia;
+  final int ganancia;
+  final int neto;
+  final int cubierto;
+  final int debeAQuienCubrio;
+
+  /// Lo que todavía no ha mandado (lo enviado espera confirmación). Nunca menos de cero.
+  int get porMandar {
+    final int f = debe - enviado - confirmado;
+    return f < 0 ? 0 : f;
+  }
+}
+
+/// Una fila de `pagos`.
+class PagoReal {
+  const PagoReal({
+    required this.id,
+    required this.fechaId,
+    required this.de,
+    required this.para,
+    required this.tipo,
+    required this.monto,
+    required this.estado,
+    this.captura,
+    this.enviado,
+    this.cubiertaId,
+    this.salidaId,
+  });
+
+  factory PagoReal.deFila(Map<String, Object?> f) => PagoReal(
+        id: '${f['id']}',
+        fechaId: '${f['fecha_id']}',
+        de: '${f['de_miembro_id']}',
+        para: '${f['para_miembro_id']}',
+        tipo: '${f['tipo'] ?? 'cuota'}',
+        monto: _entero(f['monto']),
+        estado: '${f['estado'] ?? ''}',
+        captura: f['captura_path'] as String?,
+        enviado: DateTime.tryParse('${f['enviado']}'),
+        cubiertaId: f['cubierta_id'] as String?,
+        salidaId: f['salida_id'] as String?,
+      );
+
+  final String id;
+  final String fechaId;
+  final String de;
+  final String para;
+
+  /// cuota, ganancia, devolucion, traspaso.
+  final String tipo;
+  final int monto;
+
+  /// enviado, confirmado, no_llego, rechazado, pendiente.
+  final String estado;
+  final String? captura;
+  final DateTime? enviado;
+  final String? cubiertaId;
+  final String? salidaId;
+}
+
+/// «Enviado, falta que confirme», «Confirmado», «No llegó»…
+String textoEstadoPago(String estado) {
+  switch (estado) {
+    case 'confirmado':
+      return 'Confirmado';
+    case 'no_llego':
+      return 'No llegó: vuelve a enviarlo';
+    case 'rechazado':
+      return 'Rechazado';
+    case 'pendiente':
+      return 'Pendiente';
+    default:
+      return 'Enviado, falta que lo confirmen';
+  }
+}
+
+/// El libro del modo real: cuotas y pagos leídos del servidor.
+class LibroReal {
+  LibroReal({
+    required this.cuotas,
+    required this.pagos,
+    required this.miembros,
+    required this.cobros,
+    required this.fechas,
+  });
+
+  static final LibroReal vacio = LibroReal(
+    cuotas: const <CuotaReal>[],
+    pagos: const <PagoReal>[],
+    miembros: const <Map<String, Object?>>[],
+    cobros: const <Map<String, Object?>>[],
+    fechas: const <Map<String, Object?>>[],
+  );
+
+  final List<CuotaReal> cuotas;
+  final List<PagoReal> pagos;
+  final List<Map<String, Object?>> miembros;
+  final List<Map<String, Object?>> cobros;
+  final List<Map<String, Object?>> fechas;
+
+  /// Mi fila de miembro en [sanId] (la de la persona de la sesión), o nula.
+  String? miFila(String sanId) {
+    final String? yo = sesionReal.actual?.personaId;
+    for (final Map<String, Object?> m in miembros) {
+      if ('${m['san_id']}' == sanId && m['persona_id'] == yo && yo != null) return '${m['id']}';
+    }
+    return null;
+  }
+
+  /// Todas mis filas de miembro (una por san).
+  Set<String> get misFilas {
+    final String? yo = sesionReal.actual?.personaId;
+    return <String>{
+      for (final Map<String, Object?> m in miembros)
+        if (yo != null && m['persona_id'] == yo) '${m['id']}',
+    };
+  }
+
+  String? filaOrganiza(String sanId) {
+    for (final Map<String, Object?> m in miembros) {
+      if ('${m['san_id']}' == sanId && m['rol'] == 'organizadora') return '${m['id']}';
+    }
+    return null;
+  }
+
+  String nombreDe(String fila) {
+    for (final Map<String, Object?> m in miembros) {
+      if ('${m['id']}' == fila) return '${m['nombre'] ?? ''}';
+    }
+    return '';
+  }
+
+  String? sanDeFecha(String fechaId) {
+    for (final Map<String, Object?> f in fechas) {
+      if ('${f['id']}' == fechaId) return '${f['san_id']}';
+    }
+    return null;
+  }
+
+  DateTime? diaDeFecha(String fechaId) {
+    for (final Map<String, Object?> f in fechas) {
+      if ('${f['id']}' == fechaId) return _dia(f['fecha']);
+    }
+    return null;
+  }
+
+  CuotaReal? cuota(String fechaId, String fila) {
+    for (final CuotaReal c in cuotas) {
+      if (c.fechaId == fechaId && c.miembroId == fila) return c;
+    }
+    return null;
+  }
+
+  /// A quién se le paga en [fechaId]: a quien cobra directo, o a quien organiza si cobra por
+  /// ella (la misma regla de `pagar_a` del servidor). Sin [yo] y sin repetidos.
+  List<String> aQuienPagar(String fechaId, String? yo) {
+    final String? san = sanDeFecha(fechaId);
+    final String? org = san == null ? null : filaOrganiza(san);
+    final List<String> r = <String>[];
+    for (final Map<String, Object?> c in cobros) {
+      if ('${c['fecha_id']}' != fechaId) continue;
+      final String para = c['via'] == 'organizadora' && org != null ? org : '${c['miembro_id']}';
+      if (para != yo && !r.contains(para)) r.add(para);
+    }
+    return r;
+  }
+
+  /// Mis cuotas que faltan (no al día), de la más vieja a la más nueva, en sanes que andan.
+  List<CuotaReal> misPorPagar(bool Function(String sanId) anda) {
+    final Set<String> mias = misFilas;
+    return <CuotaReal>[
+      for (final CuotaReal c in cuotas)
+        if (mias.contains(c.miembroId) && anda(c.sanId) && !c.alDia && c.debe > 0) c,
+    ]..sort((CuotaReal a, CuotaReal b) => a.fecha.compareTo(b.fecha));
+  }
+
+  /// Los pagos que me mandaron y esperan que los confirme.
+  List<PagoReal> porConfirmar() {
+    final Set<String> mias = misFilas;
+    return <PagoReal>[
+      for (final PagoReal p in pagos)
+        if (mias.contains(p.para) && p.estado == 'enviado') p,
+    ];
+  }
+
+  /// Mi pago de [tipo] a [para] en [fechaId] (sin los de cubiertas), o nulo.
+  PagoReal? miPago(String fechaId, String de, String para, {String tipo = 'cuota'}) {
+    for (final PagoReal p in pagos) {
+      if (p.fechaId == fechaId && p.de == de && p.para == para && p.tipo == tipo && p.cubiertaId == null) {
+        return p;
+      }
+    }
+    return null;
+  }
+}
+
+/// Lee cuotas y pagos (se llama dentro de la carga de los sanes).
+Future<({List<CuotaReal> cuotas, List<PagoReal> pagos})> leerLibroReal() async {
+  final List<Map<String, Object?>> c =
+      await vigilarSesion(() => servidor.leer('estado_cuotas', columnas: columnasCuotas));
+  final List<Map<String, Object?>> p = await vigilarSesion(() => servidor.leer('pagos', columnas: columnasPagos));
+  return (
+    cuotas: <CuotaReal>[for (final Map<String, Object?> f in c) CuotaReal.deFila(f)],
+    pagos: <PagoReal>[for (final Map<String, Object?> f in p) PagoReal.deFila(f)],
+  );
+}
+
+// ---------- Acciones (UNA llamada cada una y volver a leer) ----------
+
+/// Para las pruebas: cómo se elige el comprobante (en la web, el selector de fotos).
+Future<ArchivoElegido?> Function() elegirComprobanteReal = elegirComprobante;
+
+Future<Object?> _llamar(String funcion, Map<String, Object?> datos) async {
+  final Object? r = await vigilarSesion(() => servidor.rpc(funcion, datos));
+  await sanesReales.cargar();
+  return r;
+}
+
+/// Sube el comprobante (si hay) y devuelve su ruta.
+Future<String?> subirComprobante(Uint8List? bytes) async {
+  if (bytes == null) return null;
+  return vigilarSesion(() => servidor.subirCaptura(bytes, 'jpg'));
+}
+
+/// La cuenta de quien cobra, tapada por el servidor.
+Future<Map<String, Object?>> cuentaParaPagar(String fechaId, String para) async {
+  final Object? r = await vigilarSesion(
+      () => servidor.rpc('cuenta_para_pagar', <String, Object?>{'p_fecha': fechaId, 'p_para_miembro': para}));
+  final Object? fila = r is List ? (r.isEmpty ? null : r.first) : r;
+  if (fila is! Map) throw ErrorDeServidor('Todavía no puso su cuenta de cobro');
+  return Map<String, Object?>.from(fila);
+}
+
+Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? comprobante) async {
+  if (monto <= 0) throw ErrorDeServidor('Escribe cuánto mandaste.');
+  final String? ruta = await subirComprobante(comprobante);
+  await _llamar('enviar_pago', <String, Object?>{
+    'p_fecha': fechaId,
+    'p_para_miembro': para,
+    'p_monto': monto,
+    'p_captura_path': ruta,
+  });
+}
+
+/// «Me llegó» (confirmado) o «No llegó» (no_llego).
+Future<void> revisarPagoReal(String pagoId, bool llego) async {
+  await _llamar('revisar_pago', <String, Object?>{'p_pago': pagoId, 'p_estado': llego ? 'confirmado' : 'no_llego'});
+}
+
+Future<void> enviarGananciaReal(String fechaId, Uint8List? comprobante) async {
+  final String? ruta = await subirComprobante(comprobante);
+  await _llamar('enviar_ganancia', <String, Object?>{'p_fecha': fechaId, 'p_captura_path': ruta});
+}
+
+/// Mi cuenta de cobro tal como está en el servidor (nula si no la he puesto).
+Future<Map<String, Object?>?> miCuentaReal() async {
+  final String? yo = sesionReal.actual?.personaId;
+  if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+  final List<Map<String, Object?>> f = await vigilarSesion(() => servidor.leer('cuentas_cobro',
+      columnas: 'banco,tipo,numero,titular,documento', iguales: <String, Object?>{'persona_id': yo}));
+  return f.isEmpty ? null : f.first;
+}
+
+Future<void> guardarMiCuentaReal(Map<String, Object?> fila) async {
+  await vigilarSesion(() => servidor.guardarCuentaCobro(fila));
+}
+
+Future<String> enlaceDeComprobante(String ruta) => vigilarSesion(() => servidor.enlaceCaptura(ruta));

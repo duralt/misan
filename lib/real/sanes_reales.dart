@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../datos.dart';
 import '../servidor/servidor.dart';
+import 'pagos_reales.dart';
 import 'persona_real.dart';
 import 'sesion_real.dart';
 
@@ -239,6 +240,9 @@ class SanesReales extends ChangeNotifier {
   final Map<String, String> estadoDe = <String, String>{};
   final Map<String, String> claveDe = <String, String>{};
 
+  /// Las cuotas y los pagos de mis sanes (modo real, del servidor).
+  LibroReal libro = LibroReal.vacio;
+
   /// Mis sanes sin terminar (borradores del servidor), del más reciente al más viejo.
   List<BorradorReal> borradores = const <BorradorReal>[];
 
@@ -284,6 +288,7 @@ class SanesReales extends ChangeNotifier {
     claveDe.clear();
     pedidos.clear();
     borradores = const <BorradorReal>[];
+    libro = LibroReal.vacio;
     borradorDeSan.clear();
     armadoPendiente.clear();
     filaDe.clear();
@@ -343,6 +348,8 @@ class SanesReales extends ChangeNotifier {
         'sorteos': sorteos,
       };
       borradores = await _leerBorradores();
+      final ({List<CuotaReal> cuotas, List<PagoReal> pagos}) l = await leerLibroReal();
+      libro = LibroReal(cuotas: l.cuotas, pagos: l.pagos, miembros: miembros, cobros: cobros, fechas: fechas);
       filaDe.clear();
       invitados.clear();
       misInvitaciones.clear();

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' show Random;
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -94,6 +96,32 @@ class ServidorSupabase implements Servidor {
       await q;
     });
   }
+
+  @override
+  Future<void> guardarCuentaCobro(Map<String, Object?> fila) => _proteger<void>(() async {
+        final String? yo = _cliente.auth.currentUser?.id;
+        if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+        await _cliente.from('cuentas_cobro').upsert(<String, Object?>{...fila, 'persona_id': yo});
+      });
+
+  @override
+  Future<String> subirCaptura(Uint8List bytes, String extension) => _proteger<String>(() async {
+        final String? yo = _cliente.auth.currentUser?.id;
+        if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+        final Random r = Random.secure();
+        final String nombre = List<String>.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
+        final String ruta = '$yo/${DateTime.now().millisecondsSinceEpoch}-$nombre.$extension';
+        await _cliente.storage.from('capturas').uploadBinary(
+              ruta,
+              bytes,
+              fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+            );
+        return ruta;
+      });
+
+  @override
+  Future<String> enlaceCaptura(String ruta) =>
+      _proteger<String>(() => _cliente.storage.from('capturas').createSignedUrl(ruta, 300));
 }
 
 const String _sinConexion = 'Sin conexión. Inténtalo otra vez.';
@@ -142,6 +170,16 @@ ErrorDeServidor traducirError(Object e) {
     }
     // Las funciones nuestras (P0001 y los demás) ya mandan su mensaje en español.
     return ErrorDeServidor(e.message);
+  }
+  if (e is StorageException) {
+    final String estado = e.statusCode ?? '';
+    if (estado == '401' || estado == '403') {
+      return ErrorDeServidor('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.');
+    }
+    if (estado == '413' || e.message.toLowerCase().contains('size')) {
+      return ErrorDeServidor('Ese comprobante pesa mucho. Prueba con otra foto.');
+    }
+    return ErrorDeServidor('No se pudo subir el comprobante. Inténtalo otra vez.');
   }
   if (e is TimeoutException) return ErrorDeServidor(_sinConexion, sinRed: true);
   // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.

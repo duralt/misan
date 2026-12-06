@@ -126,3 +126,105 @@ Future<String?> elegirImagen() {
 
 /// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje).
 void abrirEnlace(String url) => _abrirVentana(url, '_blank');
+
+// ---------- Comprobantes de pago (versión conectada) ----------
+
+@JS('URL.createObjectURL')
+external String _urlDeArchivo(JSObject archivo);
+
+@JS('Image')
+extension type _Imagen._(JSObject _) implements JSObject {
+  external factory _Imagen();
+  external set src(String valor);
+  external set onload(JSFunction? f);
+  external set onerror(JSFunction? f);
+  external int get naturalWidth;
+  external int get naturalHeight;
+}
+
+extension type _Lienzo._(JSObject _) implements JSObject {
+  external set width(int valor);
+  external set height(int valor);
+  external _Contexto getContext(String tipo);
+  external void toBlob(JSFunction alTerminar, String tipo, JSNumber calidad);
+}
+
+extension type _Contexto._(JSObject _) implements JSObject {
+  external void drawImage(_Imagen imagen, JSNumber x, JSNumber y, JSNumber ancho, JSNumber alto);
+}
+
+extension type _BlobLeible._(JSObject _) implements JSObject {
+  external JSPromise<JSArrayBuffer> arrayBuffer();
+}
+
+/// El comprobante más grande que acepta el almacén (300 KB).
+const int _maximoComprobante = 300 * 1024;
+
+/// Abre el selector de imágenes (o la cámara) y devuelve la foto como JPEG de 300 KB o menos
+/// (se achica y se comprime en el navegador). Nulo si no eligió nada o no se pudo leer.
+Future<ArchivoElegido?> elegirComprobante() {
+  final Completer<ArchivoElegido?> listo = Completer<ArchivoElegido?>();
+  final _Elemento entrada = _documento.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = 'image/*';
+  entrada.onchange = (JSAny? _) {
+    final _ListaArchivos? lista = entrada.files;
+    final _Archivo? archivo = (lista == null || lista.length == 0) ? null : lista.item(0);
+    if (archivo == null) {
+      if (!listo.isCompleted) listo.complete(null);
+      return;
+    }
+    final String url = _urlDeArchivo(archivo);
+    final _Imagen imagen = _Imagen();
+    imagen.onerror = (JSAny? _) {
+      _liberarUrl(url);
+      if (!listo.isCompleted) listo.complete(null);
+    }.toJS;
+    imagen.onload = (JSAny? _) {
+      _liberarUrl(url);
+      _comprimir(imagen, 1600, 0.85).then((Uint8List? bytes) {
+        if (!listo.isCompleted) {
+          listo.complete(bytes == null ? null : ArchivoElegido('comprobante.jpg', bytes));
+        }
+      }, onError: (Object _) {
+        if (!listo.isCompleted) listo.complete(null);
+      });
+    }.toJS;
+    imagen.src = url;
+  }.toJS;
+  entrada.oncancel = (JSAny? _) {
+    if (!listo.isCompleted) listo.complete(null);
+  }.toJS;
+  entrada.click();
+  return listo.future;
+}
+
+/// Dibuja [imagen] con el lado mayor de [lado] px y la pasa a JPEG; si pesa más de 300 KB, vuelve
+/// a probar más chica y con menos calidad (hasta 6 veces).
+Future<Uint8List?> _comprimir(_Imagen imagen, int lado, double calidad, [int intento = 0]) async {
+  final int w = imagen.naturalWidth;
+  final int h = imagen.naturalHeight;
+  if (w <= 0 || h <= 0) return null;
+  final double escala = (w > h ? w : h) > lado ? lado / (w > h ? w : h) : 1;
+  final int ancho = (w * escala).round();
+  final int alto = (h * escala).round();
+  final _Lienzo lienzo = _Lienzo._(_documento.createElement('canvas'));
+  lienzo.width = ancho;
+  lienzo.height = alto;
+  lienzo.getContext('2d').drawImage(imagen, 0.toJS, 0.toJS, ancho.toJS, alto.toJS);
+  final Completer<Uint8List?> hecho = Completer<Uint8List?>();
+  lienzo.toBlob((JSObject? blob) {
+    if (blob == null) {
+      hecho.complete(null);
+      return;
+    }
+    _BlobLeible._(blob).arrayBuffer().toDart.then((JSArrayBuffer b) {
+      hecho.complete(b.toDart.asUint8List());
+    }, onError: (Object _) => hecho.complete(null));
+  }.toJS, 'image/jpeg', calidad.toJS);
+  final Uint8List? bytes = await hecho.future;
+  if (bytes == null) return null;
+  if (bytes.length <= _maximoComprobante) return bytes;
+  if (intento >= 5) return null;
+  return _comprimir(imagen, (lado * 0.75).round(), calidad > 0.5 ? calidad - 0.1 : calidad, intento + 1);
+}

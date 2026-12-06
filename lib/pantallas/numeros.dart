@@ -3,7 +3,6 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
-import '../real/conectado.dart';
 import '../servidor/modo.dart';
 import '../datos.dart';
 import '../sin_terminar.dart';
@@ -12,6 +11,7 @@ import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
 import 'comprobar.dart';
 import 'real/barra_san_real.dart';
+import 'real/pagos_real.dart' show CuotasDeFechaReal;
 import '../real/sanes_reales.dart';
 import 'dividir.dart';
 import 'salida.dart' show BandaSalida;
@@ -54,7 +54,8 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         cuerpo = _PestanaCobros(san: san);
         break;
       case 1:
-        cuerpo = _PestanaMes(san: san);
+        // En el modo real, las cuotas de la fecha salen del servidor.
+        cuerpo = modoReal ? CuotasDeFechaReal(san: san) : _PestanaMes(san: san);
         break;
       default:
         cuerpo = _PestanaMiembros(san: san);
@@ -81,11 +82,6 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
             actual: _vista,
             alElegir: (int v) {
-              // En el modo real los pagos todavía no están conectados.
-              if (modoReal && v == 1) {
-                hojaProximaEntrega(context);
-                return;
-              }
               setState(() => _vista = v);
             },
           ),

@@ -16,3 +16,6 @@ Future<String?> elegirImagen() async => null;
 
 /// En la VM no hay navegador: no abre nada.
 void abrirEnlace(String url) {}
+
+/// En la VM no hay navegador: no elige ningún comprobante.
+Future<ArchivoElegido?> elegirComprobante() async => null;

@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Hola, Ana'), findsOneWidget);
     expect(find.text('Te toca'), findsOneWidget);
     expect(find.text('Nada por ahora'), findsOneWidget);
-    expect(find.text('Los pagos se conectan en la próxima entrega.'), findsOneWidget);
+    expect(find.text('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.'), findsOneWidget);
     expect(find.text('Tus sanes'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
     expect(find.text('Crea uno o entra con una invitación.'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     expect(find.text('Todavía no estás en ninguno.'), findsOneWidget);
     await pestana(tester, 'Pagos');
     expect(find.text('Nada por ahora'), findsOneWidget);
-    expect(find.text('Los pagos se conectan en la próxima entrega.'), findsOneWidget);
+    expect(find.text('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.'), findsOneWidget);
     await pestana(tester, 'Perfil');
     expect(find.text('Tu cuenta'), findsOneWidget);
     await pestana(tester, 'Inicio');
@@ -114,7 +114,7 @@ void main() {
     expect(find.text('ana@ejemplo.com'), findsWidgets);
     expect(find.text('Tu cuenta'), findsOneWidget);
     expect(find.text('Apariencia'), findsWidgets);
-    expect(find.text('MiSan 0.18.4 · versión conectada de prueba'), findsOneWidget);
+    expect(find.text('MiSan 0.19.0 · versión conectada de prueba'), findsOneWidget);
     await tester.tap(find.text('Nombre'));
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);
