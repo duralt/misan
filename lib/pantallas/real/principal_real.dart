@@ -534,7 +534,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    'MiSan 0.20.3 · versión conectada de prueba',
+                    'MiSan 0.20.4 · versión conectada de prueba',
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),

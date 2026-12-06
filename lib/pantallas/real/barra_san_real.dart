@@ -134,8 +134,9 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                         onPressed: _ocupado || noSortear != null
                             ? null
                             : () => _hacer(() async {
-                                  final String clave = await sortearReal(san.id);
-                                  return 'Listo: se sortearon las fechas · clave $clave';
+                                  await sortearReal(san.id);
+                                  if (mounted) await mostrarResultadoSorteoReal(context, san.id);
+                                  return null;
                                 }),
                         child: const Text('Sortear'),
                       ),
@@ -321,7 +322,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
             for (final ({String fila, String nombre, String estado}) g in gente)
               Fila(
                 titulo: g.nombre,
-                subtitulo: _estadoTexto(g.estado),
+                subtitulo: sanesReales.libro.esSinAppFila(g.fila) ? 'Sin la app · la llevas tú' : _estadoTexto(g.estado),
                 pie: g.estado == 'invitado' && _codigos?[g.fila] != null
                     ? Wrap(
                         spacing: 4,
@@ -476,4 +477,48 @@ Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) async 
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
+}
+
+/// «Así quedó»: después de sortear, cada fecha con quién cobra, y «Cómo se comprueba» (`ver_sorteo`).
+Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) {
+      final ThemeData t = Theme.of(hoja);
+      final San? san = sanPorId(sanId);
+      final List<DateTime> fechas = san?.fechasFijas ?? const <DateTime>[];
+      final List<List<Cobro>> cobros = san?.cobrosFijos ?? const <List<Cobro>>[];
+      return SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: <Widget>[
+            Semantics(header: true, child: Text('Así quedó', style: t.textTheme.titleLarge)),
+            Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+              for (int i = 0; i < fechas.length && i < cobros.length; i++)
+                Fila(
+                  titulo: '${fechaCorta(fechas[i])} ${fechas[i].year}',
+                  subtitulo: cobros[i].isEmpty
+                      ? 'Sin turno todavía'
+                      : cobros[i].map((Cobro c) => c.miembro.corto).join(' y '),
+                ),
+            ]),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(hoja).pop();
+                comprobarSorteoDeSanReal(context, sanId);
+              },
+              child: const Text('Cómo se comprueba'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => Navigator.of(hoja).pop(), child: const Text('Entendido')),
+          ],
+        ),
+      );
+    },
+  );
 }

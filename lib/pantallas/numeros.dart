@@ -249,6 +249,11 @@ class _FilaFecha extends StatelessWidget {
                 ],
               ),
             ),
+            if (cobran.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Text('Sin turno todavía', style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+              ),
             for (final Cobro x in cobran) _lineaCobro(context, x),
             if (avance != null)
               Padding(
@@ -259,6 +264,7 @@ class _FilaFecha extends StatelessWidget {
                         : avance.texto,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
               ),
+            if (cobran.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
               child: Row(
@@ -290,7 +296,7 @@ class _FilaFecha extends StatelessWidget {
         'Tu turno · te llegan ${rd(mio.neto)} (menos tu cuota${mio.ganancia > 0 ? ' y la ganancia de quien organiza' : ''})',
       if (partes > 1) 'cobra en $partes fechas',
       if (esSinApp(san, x.miembro))
-        cobraPorTexto(san)
+        'Sin la app · ${cobraPorTexto(san)}'
       else if (san.recibeViaDe(x.miembro) == PagoVia.organizadora &&
           x.miembro != san.organizadora)
         'cobra a través de quien organiza',
@@ -605,7 +611,22 @@ class _PestanaMiembros extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
-        if (san.asignaNumeros == AsignaNumeros.organizadora)
+        // Conectado, tras un sorteo del servidor: «Se sorteó en la app.» con «Cómo se comprueba».
+        if (modoReal && san.orden == OrdenSan.sorteo && (san.clave ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text('Se sorteó en la app.', style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+                TextButton(
+                  onPressed: () => comprobarSorteoDeSanReal(context, san.id),
+                  child: const Text('Cómo se comprueba'),
+                ),
+              ],
+            ),
+          )
+        else if (san.asignaNumeros == AsignaNumeros.organizadora)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(

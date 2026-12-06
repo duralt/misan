@@ -81,6 +81,9 @@ void main() {
           }
           break;
         case 'sortear_reparto':
+          f.tablas['sorteos'] = <Map<String, Object?>>[
+            <String, Object?>{'san_id': 's-9', 'fecha_id': null, 'semilla': 'K7M2-Q9XA', 'hecho': '2030-01-01T10:00:00Z'},
+          ];
           final List<Map<String, Object?>> gente = f.tablas['miembros']!;
           f.tablas['cobros'] = <Map<String, Object?>>[
             for (int i = 0; i < gente.length && i < f.tablas['fechas']!.length; i++)
@@ -136,9 +139,14 @@ void main() {
     expect(posicion(f, 'cambiar_cupo'), lessThan(posicion(f, 'armar_san')));
     expect(veces(f, 'cambiar_cupo'), 1);
     expect(veces(f, 'armar_san'), 1);
-    // Invitar enseña el enlace de quien tiene la app.
+    // Antes de sortear, las fechas no tienen quién cobra: «Sin turno todavía», sin «Total RD$0».
+    expect(find.text('Sin turno todavía'), findsWidgets);
+    expect(find.text('Total'), findsNothing);
+    // Invitar enseña el enlace de quien tiene la app; quien va sin la app no «aceptó».
     await seguir(tester, 'Invitar', paso: 'invitar');
     expect(find.text('Elsa Mora'), findsWidgets);
+    expect(find.text('Sin la app · la llevas tú'), findsOneWidget);
+    expect(find.text('Aceptó'), findsNothing);
     await seguir(tester, 'Compartir su enlace', paso: 'enlace de Elsa');
     // Mientras Elsa no acepte no se sortea, y se dice por qué.
     expect(find.text('Falta que acepten: Elsa Mora.'), findsOneWidget);
@@ -151,6 +159,14 @@ void main() {
     await tester.pumpAndSettle();
     await seguir(tester, 'Sortear', paso: 'sortear');
     expect(veces(f, 'sortear_reparto'), 1);
+    // El resultado se ve: cada fecha con quién cobra, y cómo se comprueba.
+    expect(find.text('Así quedó'), findsOneWidget);
+    expect(find.text('Elsa M.'), findsWidgets);
+    expect(find.text('Cómo se comprueba'), findsOneWidget);
+    await seguir(tester, 'Entendido', paso: 'cerrar el resultado');
+    await seguir(tester, 'Miembros', paso: 'ver miembros');
+    expect(find.text('Se sorteó en la app.'), findsOneWidget);
+    expect(find.text('Los números los asignó quien organiza.'), findsNothing);
     await seguir(tester, 'Empezar el san', paso: 'empezar');
     await seguir(tester, 'Empezar', paso: 'confirmar empezar');
     expect(veces(f, 'activar_san'), 1);

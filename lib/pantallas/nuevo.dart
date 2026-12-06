@@ -810,7 +810,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               titulo: 'Participantes',
               fin: PasoContador(
                 valor: _participantes,
-                minimo: 3,
+                // Conectado, el servidor admite desde 2; la maqueta sigue desde 3 (sus muestras y pruebas).
+                minimo: modoReal ? 2 : 3,
                 maximo: 30,
                 alCambiar: (int v) => setState(() => _participantes = v),
               ),
@@ -905,7 +906,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           MergeSemantics(
             child: Fila(
               titulo: 'Hay meses con pagos extra',
-              fin: Switch(value: _hayExtras, onChanged: _activarExtras),
+              // El servidor todavía no guarda los pagos extra: conectado, abre «llega en la próxima entrega».
+              fin: Switch(
+                value: _hayExtras,
+                onChanged: modoReal ? (bool _) => hojaProximaEntrega(context) : _activarExtras,
+              ),
             ),
           ),
         ],
@@ -1098,7 +1103,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               titulo: 'Unos días antes de cada fecha',
               detalle: 'Así cada quien le paga directo al que salió.',
               elegida: _cuando == CuandoRifa.diasAntes,
-              alTocar: () => setState(() => _cuando = CuandoRifa.diasAntes),
+              // El servidor todavía no guarda cuándo se rifa: conectado, se queda «Cuando se reúna».
+              alTocar: modoReal
+                  ? () => hojaProximaEntrega(context)
+                  : () => setState(() => _cuando = CuandoRifa.diasAntes),
             ),
             if (_cuando == CuandoRifa.diasAntes)
               Fila(
