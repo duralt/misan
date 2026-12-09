@@ -20,17 +20,18 @@ enum TipoArranque {
 
 /// Lo que dice la caja negra al arrancar.
 class Arranque {
-  const Arranque._(this.tipo, this.ruta);
+  const Arranque._(this.tipo, this.ruta, this.san);
 
-  const Arranque.ninguno() : this._(TipoArranque.ninguno, '');
+  const Arranque.ninguno() : this._(TipoArranque.ninguno, '', null);
 
-  /// [ruta]: la pantalla donde estaba la persona.
-  const Arranque.deGolpe(String ruta) : this._(TipoArranque.deGolpe, ruta);
+  /// [ruta]: la pantalla donde estaba la persona; [san]: el san que estaba armando (solo en `/armar`).
+  const Arranque.deGolpe(String ruta, {String? san}) : this._(TipoArranque.deGolpe, ruta, san);
 
-  const Arranque.alVolver(String ruta) : this._(TipoArranque.alVolver, ruta);
+  const Arranque.alVolver(String ruta, {String? san}) : this._(TipoArranque.alVolver, ruta, san);
 
   final TipoArranque tipo;
   final String ruta;
+  final String? san;
 }
 
 /// La caja negra: apunta en el navegador (clave `misan_caja`) en qué pantalla está la persona y cuándo
@@ -85,6 +86,9 @@ class CajaNegra {
       return const Arranque.ninguno();
     }
   }
+
+  /// Armar avisa qué san está armando la persona (nulo al salir).
+  void armando(String? sanId) {}
 
   /// La persona cambió de pantalla.
   void rutaCambio(String? ruta) {
@@ -153,6 +157,12 @@ class _VistaDeLaPestana with WidgetsBindingObserver {
     }
   }
 }
+
+/// Clave donde «Nuevo san» deja lo escrito para recuperarlo tras recargar la página.
+const String claveBorradorNuevo = 'misan_borrador_nuevo';
+
+/// Lo que se le dice a «/nuevo» para que recupere lo escrito antes de recargar.
+const String restaurarNuevoSan = 'restaurar';
 
 /// La caja de la app (la de las pruebas se cambia con [CajaNegra.almacen]).
 final CajaNegra cajaNegra = CajaNegra();
