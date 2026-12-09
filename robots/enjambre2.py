@@ -595,7 +595,7 @@ def ronda_miembros(nav, creadas):
 
     # salir de un san en formación
     san2 = san_api(Ma, f"Salir {u.CORRIDA[:4]}", cupo=3)
-    clave2 = (M.sdb(f"sanes?id=eq.{san2}&select=clave") or [{}])[0].get("clave", "").replace("-", "").upper()
+    clave2 = (M.sdb(f"sanes?id=eq.{san2}&select=clave") or [{}])[0].get("clave", "")
     st, r = O.rpc("unirse_con_clave", p_clave=clave2, p_numeros=1)
     print(f"      Olga se une al san de salir: {st} {u.msg(r)[:60] if st >= 300 else ''}", flush=True)
 
@@ -708,7 +708,7 @@ def ronda_dinero(nav, creadas):
     T = cuenta(creadas, "h", "Hugo")
     nombre = f"Dinero {u.CORRIDA[:4]}"
     san = san_api(P, nombre, cupo=4, primer_pago=(date.today() - timedelta(days=21)).isoformat(), ganancia_pct=5)
-    clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "").replace("-", "").upper()
+    clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
     for r in (Q, S, T):
         st, x = r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
         if st >= 300:
