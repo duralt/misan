@@ -741,10 +741,11 @@ def ronda_dinero(nav, creadas):
                 tocar(p, r"^Adjuntar comprobante$", espera=20)
             fc.value.set_files(ruta)
             esperar(p, r"Comprobante listo", espera=40)
-        M.accionar(p, r, trav, r"^Ya pagué$")
+        con_aviso = not adj and trav == "sinred"   # sin comprobante, el envío de verdad es «Enviar así»
+        M.accionar(p, r, "ninguna" if con_aviso else trav, r"^Ya pagué$")
         p.wait_for_timeout(1500)
         if not adj and hay(p, r"¿Enviar sin comprobante\?"):
-            M.accionar(p, r, "doble" if trav == "doble" else "ninguna", r"^Enviar así$")
+            M.accionar(p, r, trav if trav in ("doble", "sinred") else "ninguna", r"^Enviar así$")
         etq = f"Ya pagué {'con' if adj else 'sin'} comprobante ({trav})"
         M.revisar(p, r, ronda, "Pagar mi cuota", etq, "*", "un solo pago enviado", espera=3)
         if trav == "sinred":
