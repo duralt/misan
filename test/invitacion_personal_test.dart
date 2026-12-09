@@ -131,6 +131,8 @@ void main() {
     expect(find.text('No aceptó'), findsOneWidget);
     expect(find.text('Invitación sin responder'), findsOneWidget);
     expect(find.text('Compartir su enlace'), findsOneWidget);
+    await tester.ensureVisible(find.text('Compartir su enlace'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Compartir su enlace'));
     await tester.pumpAndSettle();
     expect(find.text('Copiamos el enlace de Carlos Ruiz'), findsOneWidget);

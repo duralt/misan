@@ -123,6 +123,8 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Copiar su código'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Copiar su código'));
     await tester.pumpAndSettle();
     expect(copiado, <String>[codigoPersonal]);
