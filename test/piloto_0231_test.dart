@@ -99,6 +99,8 @@ void main() {
 
   testWidgets('la calculadora pasa 80 números a «Nuevo san» sin recortar; el rango se dice', (tester) async {
     await abrir(tester, servidorConSesion(), '/calculadora');
+    tester.view.physicalSize = const Size(390, 4000);
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Cuántos números'), '80');
     await tester.pumpAndSettle();
     final Finder boton = find.widgetWithText(FilledButton, 'Crear un san con estos datos');
