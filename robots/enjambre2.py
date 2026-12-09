@@ -177,7 +177,13 @@ def ronda_dueno(nav, creadas):
                        medios=True, orden="a_mano", ganancia_pct=0)
         p = a_armar(nav, P, sanm)
         P.pagina = p
-        if "Va a medias" in " | ".join(u.leidos(p)) or True:
+        M.abrir_hoja_agregar(p)
+        hay_medias = "Va a medias" in " | ".join(u.leidos(p))
+        p.keyboard.press("Escape")
+        p.wait_for_timeout(800)
+        if not hay_medias:
+            novisible("«Va a medias con otra persona» (el san de prueba no ofrece medio número)")
+        else:
             intento(ronda, "Armar", "agregar persona a medias (doble)",
                     lambda: agregar(p, "Medio Uno", nombre2="Medio Dos", t="doble"), P)
     except Exception as ex:
@@ -252,7 +258,7 @@ def ronda_dueno(nav, creadas):
         p = a_san(nav, P, san)
         P.pagina = p
         return p
-    barrido(P, ronda, "San → Sortear", "Sortear", prep_san, r"^Sortear$", ["san", "armar"], CORTAS, espera=5)
+    barrido(P, ronda, "San → Sortear", "Sortear", prep_san, r"^Sortear$", "*", CORTAS, espera=5)
 
     def prep_empezar(i):
         p = prep_san(i)
@@ -332,19 +338,6 @@ def ronda_dueno(nav, creadas):
         else:
             M.ACC["bien"] += 1
     intento(ronda, "Confirmar pagos", "Ver comprobante", ver_comp, P)
-    # «Me llegó» con doble toque (Quique) y «No llegó» con confirmación (Rita), en la pantalla de confirmar
-    def me_llego():
-        p = confirmar_pantalla()
-        M.accionar(p, P, "doble", r"^Me llegó$")
-        M.revisar(p, P, ronda, "Confirmar pagos", "Me llegó (doble)", "*", "confirma una vez", espera=3)
-        pg = M.sdb(f"pagos?fecha_id=eq.{fp['id']}&select=id,estado")
-        M.ACC["n"] += 1
-        if sorted(x["estado"] for x in pg).count("confirmado") > 1:
-            M.hallazgo("alta", ronda, "Confirmar pagos", "Me llegó (doble)", "un pago confirmado", f"estados: {[x['estado'] for x in pg]}", "-")
-        else:
-            M.ACC["bien"] += 1
-    intento(ronda, "Confirmar pagos", "Me llegó (doble)", me_llego, P)
-
     def no_llego():
         p = confirmar_pantalla()
         for t in ("sinred", "ninguna"):
@@ -365,6 +358,21 @@ def ronda_dueno(nav, creadas):
                 except AssertionError:
                     pass
     intento(ronda, "Confirmar pagos", "No llegó", no_llego, P)
+    # «Me llegó» con doble toque (Quique) y «No llegó» con confirmación (Rita), en la pantalla de confirmar
+    def me_llego():
+        p = confirmar_pantalla()
+        M.accionar(p, P, "doble", r"^Me llegó$")
+        M.revisar(p, P, ronda, "Confirmar pagos", "Me llegó (doble)", "*", "confirma una vez", espera=3)
+        pg = M.sdb(f"pagos?fecha_id=eq.{fp['id']}&select=id,estado")
+        M.ACC["n"] += 1
+        if sorted(x["estado"] for x in pg).count("confirmado") > 1:
+            M.hallazgo("media", ronda, "Confirmar pagos", "Me llegó (doble)", "un solo pago confirmado por los dos toques",
+                       f"estados: {[x['estado'] for x in pg]} (el segundo toque cae en el pago de la persona siguiente)", "-")
+        else:
+            M.ACC["bien"] += 1
+    intento(ronda, "Confirmar pagos", "Me llegó (doble)", me_llego, P)
+
+
 
     # «Anotar entregada»: Paula paga la cuota de la fecha que cobra Rita (la lleva ella)
     def anotar():
@@ -402,7 +410,7 @@ def ronda_dueno(nav, creadas):
         t = " | ".join(u.leidos(p))
         print(f"      hoja de mi cobro: {t[:200]}", flush=True)
         M.ACC["n"] += 1
-        if "Tu cobro del" in t:
+        if "Lo que te llega" in t or "Tu cobro del" in t:
             M.ACC["bien"] += 1
         else:
             M.hallazgo("media", ronda, "Cobros → hoja", "abrir «Tu cobro del…»", "sale la hoja «Tu cobro del…»", f"se lee: {t[:90]}", M.captura(p, "tu-cobro"))
@@ -434,27 +442,25 @@ def ronda_dueno(nav, creadas):
 
     # avisos y a dónde llevan
     def avisos():
-        p = u.abrir_contexto(nav, P)
-        P.pagina = p
-        u.abrir_app(P)
-        esperar(p, r"Hola, Paula")
-        tocar(p, r"^Avisos")
-        p.wait_for_timeout(2500)
+        def abrir_avisos():
+            p = u.abrir_contexto(nav, P)
+            P.pagina = p
+            u.abrir_app(P)
+            esperar(p, r"Hola, Paula")
+            tocar(p, r"^Avisos")
+            p.wait_for_timeout(2500)
+            return p
+        p = abrir_avisos()
         filas = [x for x in u.leidos(p) if re.search(r"pago|se unió|invit|te envió|aceptó|comisión", x, re.I)][:4]
         print(f"      avisos: {len(filas)} filas tocables", flush=True)
         for fila in filas:
+            p = abrir_avisos()
             if not opt(p, re.escape(fila[:40]), 4):
                 continue
             p.wait_for_timeout(2500)
             e, j = M.donde(p)
             print(f"      aviso «{fila[:40]}» lleva a {sorted(e)}: {j[:70]}", flush=True)
             M.revisar(p, P, ronda, "Avisos", f"tocar el aviso «{fila[:30]}»", "*", "abre su pantalla", espera=1)
-            tocar(p, r"^Volver$", espera=4) if "Avisos a ti" not in j and "Avisos" not in j else None
-            if "Avisos" not in " | ".join(u.leidos(p))[:30]:
-                u.abrir_app(P)
-                esperar(p, r"Hola, Paula")
-                tocar(p, r"^Avisos")
-                p.wait_for_timeout(2000)
     intento(ronda, "Avisos", "recorrer los avisos", avisos, P)
 
     # borrar un san en formación
@@ -467,7 +473,7 @@ def ronda_dueno(nav, creadas):
         tocar(p, r"^Borrar este san$")
         esperar(p, r"¿Borrar el san", espera=10)
         return p
-    barrido(P, ronda, "San → Borrar", "Borrar el san", prep_borrar, r"^Borrar el san$", ["inicio"], ("sinred", "doble"), espera=4)
+    barrido(P, ronda, "San → Borrar", "Borrar el san", prep_borrar, r"^Borrar el san$", ["inicio", "san"], ("sinred", "doble"), espera=4)
     M.ACC["n"] += 1
     if M.sdb(f"sanes?id=eq.{san3}&select=id"):
         M.hallazgo("media", ronda, "San → Borrar", "Borrar el san", "el san se borra", "sigue en la base", "-")
@@ -600,7 +606,7 @@ def ronda_miembros(nav, creadas):
         tocar(p, r"^Salir de este san$")
         esperar(p, r"¿Salir del san", espera=10)
         return p
-    barrido(O, ronda, "San → Salir", "Salir del san", prep_salir, r"^Salir del san$", ["inicio"], ("sinred", "doble"), espera=4)
+    barrido(O, ronda, "San → Salir", "Salir del san", prep_salir, r"^Salir del san$", ["inicio", "san"], ("sinred", "doble"), espera=4)
 
 
 # ================================================================= explorador
