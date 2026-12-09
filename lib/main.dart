@@ -564,7 +564,15 @@ class MisanApp extends StatelessWidget {
                   )
                 : null;
             if (re != null) {
-              return <Route<dynamic>>[for (final String r in re.rutas) _generar(RouteSettings(name: r))];
+              final String? sanId = re.sanId;
+              if (sanId != null) {
+                // Armar se abre cuando ya se leyeron los sanes: mientras, Inicio.
+                WidgetsBinding.instance.addPostFrameCallback((Duration _) => reabrirArmar(sanId));
+              }
+              return <Route<dynamic>>[
+                for (final String r in re.rutas)
+                  _generar(RouteSettings(name: r, arguments: r == '/nuevo' ? restaurarNuevoSan : null)),
+              ];
             }
             final Route<dynamic> r = _generar(RouteSettings(name: rutaInicial ?? inicial));
             // Una hoja no puede ser la primera pantalla: debajo va Inicio.

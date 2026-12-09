@@ -20,6 +20,7 @@ import '../widgets/campo_celular.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
+import '../real/caja_negra.dart' show cajaNegra;
 import '../widgets/cerrar_hoja.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
@@ -95,15 +96,49 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     try {
       await guardarBorradorArmar(widget.san, a);
       if (identical(a, _a)) _borradorOk = true;
+      _volvioLaRed();
       return true;
     } on ErrorDeServidor catch (e) {
       _borradorOk = false;
-      if (mounted && !e.sesionVencida) {
-        // Sin internet se dice tal cual (mensaje único); otro fallo, «No se pudo guardar.».
-        avisar(context, e.sinRed ? e.mensaje : 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
+      if (e.sinRed) {
+        _sinConexion();
+      } else if (mounted && !e.sesionVencida) {
+        avisar(context, 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
       }
       return false;
     }
+  }
+
+  /// El último guardado falló por falta de internet: se dice en Armar y se reintenta cada 10 s.
+  bool _sinRed = false;
+  Timer? _reintento;
+
+  void _sinConexion() {
+    if (!mounted) return;
+    setState(() => _sinRed = true);
+    _reintento ??= Timer.periodic(const Duration(seconds: 10), (Timer _) => _guardarBorrador());
+  }
+
+  void _volvioLaRed() {
+    _reintento?.cancel();
+    _reintento = null;
+    if (_sinRed && mounted) setState(() => _sinRed = false);
+  }
+
+  /// Al salir con cambios sin guardar por falta de internet: se pregunta antes de perderlos.
+  Future<bool> _puedeSalir() async {
+    if (!modoReal || !_sinRed) return true;
+    final bool? salir = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        title: const Text('Sin conexión: los últimos cambios no se guardaron.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Quedarme')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Salir igual')),
+        ],
+      ),
+    );
+    return salir == true;
   }
 
   /// Después de guardar en el san de verdad, el borrador ya no hace falta.
@@ -255,6 +290,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   void initState() {
     super.initState();
     if (modoReal) {
+      // La caja negra apunta el san que se arma: si se recarga la página, se vuelve aquí.
+      cajaNegra.armando(widget.san.id);
       // Abierto desde «Sanes sin terminar»: lo armado viene del borrador del servidor.
       final Armado? delBorrador = sanesReales.armadoPendiente.remove(widget.san.id);
       if (delBorrador != null) {
@@ -283,6 +320,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
 
   @override
   void dispose() {
+    _reintento?.cancel();
     // Un cambio que esperaba su guardado se guarda igual al salir.
     if (_temporizador?.isActive ?? false) {
       _temporizador!.cancel();
@@ -364,7 +402,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   Future<void> _salir() async {
     // En el modo real, lo pendiente se guarda antes de salir y solo se dice si se guardó.
     if (modoReal && (_temporizador?.isActive ?? false)) await _guardarBorrador();
-    if (!mounted) return;
+    if (!mounted || !await _puedeSalir() || !mounted) return;
     final bool podia = Navigator.of(context).canPop();
     final bool guardado = modoReal
         ? _borradorOk && !_terminado
@@ -1273,8 +1311,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         ),
       ),
       body: PopScope(
-        canPop: true,
+        // Con cambios sin guardar por falta de internet, atrás pregunta antes de salir.
+        canPop: !(modoReal && _sinRed),
         onPopInvokedWithResult: (bool didPop, Object? _) {
+          if (!didPop && modoReal && _sinRed) {
+            _salir();
+            return;
+          }
           final bool guardado = modoReal ? _borradorOk : sinTerminar.de(widget.san.id) != null;
           if (didPop && !_terminado && guardado) {
             avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
@@ -1327,6 +1370,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: ErrorConIcono(_errorGuardado!),
+                  ),
+                if (modoReal && _sinRed)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: ErrorConIcono('Sin conexión: tus cambios se guardarán cuando vuelva la señal.'),
                   ),
                 if (razon != null && _soloFaltaGente)
                   Padding(

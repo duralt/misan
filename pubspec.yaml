@@ -1,7 +1,7 @@
 name: misan
 description: MiSan, app de sanes para organizar turnos, cuotas y recordatorios (maqueta).
 publish_to: none
-version: 0.22.11+93
+version: 0.22.12+94
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

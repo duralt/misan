@@ -26,6 +26,7 @@ class _ClienteSinRed implements ClientException {
 /// 0.22.9: sin internet no sale la franja de fallo, la franja se va sola y el doble toque en hojas.
 void main() {
   const String textoRed = 'No hay conexión a internet. Revisa tu señal e inténtalo de nuevo.';
+  const String textoBannerArmar = 'Sin conexión: tus cambios se guardarán cuando vuelva la señal.';
   const String franjaTexto = 'Parece que algo falló. ¿Quieres reportarlo?';
 
   Future<void> cerrar(WidgetTester tester) async {
@@ -86,8 +87,8 @@ void main() {
     testWidgets('agregar una persona sin internet: mensaje claro, sin franja, Armar sigue y la persona queda', (tester) async {
       final ServidorFalso f = await abrirArmar(tester);
       await escribirYAgregar(tester, f, sinRedAhora: true);
-      expect(find.text(textoRed), findsOneWidget);
-      expect(find.text('Reintentar'), findsOneWidget);
+      // Armar lo dice con su aviso fijo (0.22.12) y no ofrece reportar.
+      expect(find.text(textoBannerArmar), findsOneWidget);
       expect(find.text(franjaTexto), findsNothing);
       expect(find.text('Armar el san'), findsOneWidget);
       expect(find.text('Elsa Mora'), findsWidgets);
@@ -107,7 +108,7 @@ void main() {
       // Primero se ve «ya no está»; el aviso de conexión sale justo después.
       await tester.pump(const Duration(seconds: 6));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text(textoRed), findsOneWidget);
+      expect(find.text(textoBannerArmar), findsOneWidget);
       expect(find.text(franjaTexto), findsNothing);
       expect(find.text('Armar el san'), findsOneWidget);
       await cerrar(tester);

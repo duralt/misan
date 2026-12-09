@@ -4,6 +4,7 @@ import '../../datos.dart' show San, puedeOrganizar;
 import '../../real/sanes_reales.dart';
 import '../armar.dart';
 import '../nuevo.dart';
+import '../../real/caja_negra.dart' show restaurarNuevoSan;
 
 import '../../real/conectado.dart';
 import '../../real/sesion_real.dart';
@@ -111,7 +112,7 @@ import 'vigila_sesion.dart';
     case '/unirme':
       return (pantalla: con(const PantallaUnirmeReal()), nombre: '/unirme');
     case '/nuevo':
-      return (pantalla: con(const PantallaNuevoSan()), nombre: '/nuevo');
+      return (pantalla: con(PantallaNuevoSan(restaurar: argumentos == restaurarNuevoSan)), nombre: '/nuevo');
     case '/armar':
     case '/asignar':
       {

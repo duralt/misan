@@ -129,7 +129,7 @@ void main() {
 
     test('una ruta fuera de la lista va a su ruta cercana', () {
       expect(planearReapertura(const Arranque.deGolpe('/armar'), haySesion: true)!.destino, '/sanes');
-      expect(planearReapertura(const Arranque.deGolpe('/nuevo'), haySesion: true)!.destino, '/sanes');
+      expect(planearReapertura(const Arranque.deGolpe('/nuevo'), haySesion: true)!.destino, '/nuevo');
       expect(planearReapertura(const Arranque.deGolpe('/pagar'), haySesion: true)!.destino, '/pagos');
       expect(planearReapertura(const Arranque.deGolpe('/perfil/celular'), haySesion: true)!.destino, '/perfil');
     });

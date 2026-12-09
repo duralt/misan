@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 
 import '../almacen/almacen_base.dart';
+import '../datos.dart' show San, sanPorId;
 import '../version/version.dart';
+import '../widgets/franja_fallo.dart' show claveNavegador;
+import 'acciones_reales.dart' show buscarBorradorArmar;
+import 'sanes_reales.dart';
 
 /// Cómo arrancó la app respecto a la vez anterior.
 enum TipoArranque {
@@ -60,6 +64,7 @@ class CajaNegra {
   static const Duration limiteAlVolver = Duration(minutes: 30);
 
   String _ruta = '/';
+  String? _san;
   bool _oculto = false;
   Timer? _reloj;
 
@@ -79,8 +84,10 @@ class CajaNegra {
       final DateTime cuando = DateTime.fromMillisecondsSinceEpoch(hora);
       final Duration edad = ahora().difference(cuando);
       if (edad.isNegative || edad > limiteAlVolver) return const Arranque.ninguno();
-      if (m['oculto'] == true) return Arranque.alVolver(ruta);
-      if (edad <= limiteDeGolpe) return Arranque.deGolpe(ruta);
+      final Object? sanCrudo = m['san'];
+      final String? san = sanCrudo is String && sanCrudo.isNotEmpty ? sanCrudo : null;
+      if (m['oculto'] == true) return Arranque.alVolver(ruta, san: san);
+      if (edad <= limiteDeGolpe) return Arranque.deGolpe(ruta, san: san);
       return const Arranque.ninguno();
     } catch (_) {
       return const Arranque.ninguno();
@@ -88,12 +95,17 @@ class CajaNegra {
   }
 
   /// Armar avisa qué san está armando la persona (nulo al salir).
-  void armando(String? sanId) {}
+  void armando(String? sanId) {
+    _san = sanId;
+    _escribir();
+  }
 
   /// La persona cambió de pantalla.
   void rutaCambio(String? ruta) {
     if (ruta == null || ruta.isEmpty) return;
     _ruta = ruta;
+    // El san de Armar solo vale mientras se está en Armar.
+    if (ruta != '/armar') _san = null;
     _escribir();
   }
 
@@ -124,6 +136,7 @@ class CajaNegra {
           'hora': ahora().millisecondsSinceEpoch,
           'version': version,
           'oculto': _oculto,
+          if (_san != null) 'san': _san,
         }),
       );
     } catch (_) {}
@@ -172,6 +185,7 @@ final CajaNegra cajaNegra = CajaNegra();
 /// A dónde se reabre una ruta en frío (sin argumentos de objeto): ella misma o la más cercana que sí se
 /// puede abrir sola. Nulo si no se reconoce (entrar, invitaciones…: no se reabre nada).
 String? rutaParaReabrir(String ruta) {
+  if (ruta == '/nuevo') return ruta;
   if (ruta == '/sanes' || ruta == '/pagos' || ruta == '/perfil' || ruta == '/avisos' || ruta == '/inicio') return ruta;
   if (ruta.startsWith('/san/') && ruta.length > 5) return ruta;
   // Pantallas que piden un objeto (un san, una cuota): se vuelve a la lista de donde se llega.
@@ -180,7 +194,6 @@ String? rutaParaReabrir(String ruta) {
     case '/asignar':
     case '/cuadre':
     case '/salida':
-    case '/nuevo':
     case '/unirme':
     case '/invitacion':
       return '/sanes';
@@ -200,15 +213,19 @@ String? rutaParaReabrir(String ruta) {
 
 /// Lo que se reabre al arrancar: las rutas (Inicio debajo).
 class Reapertura {
-  const Reapertura({required this.arranque, required this.destino});
+  const Reapertura({required this.arranque, required this.destino, this.sanId});
 
   final Arranque arranque;
+
+  /// Estaba armando este san: Armar se abre con Inicio debajo cuando se sabe si el san sigue en formación.
+  final String? sanId;
 
   /// La ruta que se abre (la misma de antes o la más cercana que se puede abrir en frío).
   final String destino;
 
   /// Las rutas que se ponen al arrancar: Inicio y encima el destino.
-  List<String> get rutas => destino == '/inicio' ? const <String>['/inicio'] : <String>['/inicio', destino];
+  List<String> get rutas =>
+      destino == '/inicio' || sanId != null ? const <String>['/inicio'] : <String>['/inicio', destino];
 }
 
 /// Decide qué reabrir. Nulo si no hay nada que reabrir: arranque sin caja, enlace de invitación en
@@ -218,5 +235,25 @@ Reapertura? planearReapertura(Arranque a, {required bool haySesion, String? enla
   if (a.tipo == TipoArranque.ninguno || enlace != null || !haySesion) return null;
   final String? destino = rutaParaReabrir(a.ruta);
   if (destino == null) return null;
+  // Armar de un san conocido: se reabre Armar de ese san (si el san ya no sirve, Mis sanes).
+  if (a.ruta == '/armar' && a.san != null) return Reapertura(arranque: a, destino: '/armar', sanId: a.san);
   return Reapertura(arranque: a, destino: destino);
+}
+
+/// Reabre Armar del san [sanId] sobre Inicio, igual que «Seguir» en «Sin terminar»: lee los sanes, busca
+/// su borrador y abre Armar con lo guardado. Si el san ya no existe o ya no está en formación, abre Mis sanes.
+Future<void> reabrirArmar(String sanId) async {
+  NavigatorState? nav() => claveNavegador.currentState;
+  try {
+    if (!sanesReales.cargado) await sanesReales.cargar();
+    final San? san = sanPorId(sanId);
+    if (san == null || sanesReales.estadoDe[san.id] != 'formando') {
+      nav()?.pushNamed('/sanes');
+      return;
+    }
+    await buscarBorradorArmar(san);
+    nav()?.pushNamed('/armar', arguments: san);
+  } catch (_) {
+    nav()?.pushNamed('/sanes');
+  }
 }
