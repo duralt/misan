@@ -303,6 +303,11 @@ def escribir(pagina, etiqueta, texto, espera=15):
                 pass
         if time.time() > fin:
             raise AssertionError(f"no se pudo escribir en «{etiqueta}». Se lee: {volcado(pagina)}")
+        try:   # pantalla corta (iPhone): el campo puede estar bajo el borde y la lista aún no lo construye
+            if not any(l.count() for l in (pagina.get_by_role("textbox", name=rx), pagina.get_by_label(rx))):
+                pagina.mouse.wheel(0, 250)
+        except Exception:
+            pass
         pagina.wait_for_timeout(500)
 
 
