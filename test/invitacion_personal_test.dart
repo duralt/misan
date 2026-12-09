@@ -4,6 +4,7 @@ import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/servidor/servidor.dart';
+import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -151,7 +152,10 @@ void main() {
     ];
     prepararReal(f);
     telefonoReal(tester);
-    await abrir(tester, '/san/s-1');
+    // Con Inicio debajo: si se cerraran dos rutas, se vería.
+    await abrir(tester, '/inicio');
+    claveNavegador.currentState!.pushNamed('/san/s-1');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     final Finder boton = find.ancestor(of: find.text('Compartir su enlace'), matching: find.bySubtype<TextButton>());
