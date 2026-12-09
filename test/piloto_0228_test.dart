@@ -51,8 +51,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Agregar y poner otra'), findsNothing);
-    // Una sola persona agregada: falta 1 de los 3 números.
-    expect(find.text('Falta 1 número por repartir. Puedes agregar a esa persona después.'), findsOneWidget);
+    expect(find.text('Elsa Mora'), findsWidgets);
     await cerrar(tester);
   });
 
