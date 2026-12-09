@@ -108,6 +108,13 @@ void main() {
       },
     ];
     f.tablas['pagos'] = <Map<String, Object?>>[pago(idCuota, 'confirmado', revisado: confirmadoEl)];
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      <String, Object?>{
+        'san_id': 's-1', 'fecha_id': 'f-1', 'n': 1, 'fecha': '2030-01-15', 'miembro_id': 'm-2', 'nombre': 'Ana Pérez',
+        'debe': 1000, 'enviado': 0, 'confirmado': 1000, 'al_dia': true, 'bruto': 0, 'cuota_propia': 0,
+        'ganancia': 0, 'neto': 0, 'cubierto': 0, 'debe_a_quien_cubrio': 0,
+      },
+    ];
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
