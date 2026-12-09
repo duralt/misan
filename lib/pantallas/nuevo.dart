@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../ayudas.dart';
 import '../datos.dart';
 import '../real/acciones_reales.dart';
-import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
 import '../real/conectado.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
@@ -37,12 +36,9 @@ const List<String> _meses = <String>[
 
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
-  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false});
+  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1});
 
   final String? sinTerminarId;
-
-  /// Modo real: la página se reinició en medio de «Nuevo san»; se recupera lo escrito que quedó en el navegador.
-  final bool restaurar;
 
   /// Cuánta gente está dentro (con quien organiza). Con más de una persona, la ganancia ya no se
   /// puede cambiar ([SanNuevo.puedeCambiarGanancia]).
@@ -235,7 +231,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   void initState() {
     super.initState();
     _inicial = _huella();
-    if (modoReal && widget.restaurar) _restaurarLocal();
     final String? id = widget.sinTerminarId;
     final SinTerminar? st = id == null ? null : sinTerminar.de(id);
     if (st != null && st.origen == OrigenSinTerminar.nuevo) {
@@ -251,39 +246,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
   }
 
-  /// Modo real: devuelve lo escrito que quedó en el navegador antes del reinicio de la página.
-  void _restaurarLocal() {
-    try {
-      final String crudo = cajaNegra.almacen.leer(claveBorradorNuevo) ?? '';
-      if (crudo.isEmpty) return;
-      final Object? m = jsonDecode(crudo);
-      if (m is! Map<String, Object?>) return;
-      _aplicar(m);
-      _ultimoGuardado = jsonEncode(_campos());
-    } catch (_) {
-      // Lo guardado no se pudo leer: se empieza en blanco.
-    }
-  }
-
-  /// Modo real: deja lo escrito en el navegador (solo en este teléfono, nada va al servidor) para
-  /// recuperarlo si la página se reinicia. Se borra al crear el san o al salir a propósito.
-  void _guardarLocal() {
-    if (_huella() == _inicial) return;
-    final String ahora = jsonEncode(_campos());
-    if (ahora == _ultimoGuardado) return;
-    _ultimoGuardado = ahora;
-    try {
-      cajaNegra.almacen.guardar(claveBorradorNuevo, ahora);
-    } catch (_) {}
-  }
-
   /// Guarda solo, sin botón: nace al primer dato distinto de los iniciales y sigue con cada cambio.
   void _persistir() {
-    if (!mounted || _terminado) return;
-    if (modoReal) {
-      _guardarLocal();
-      return;
-    }
+    // En el modo real no se guarda nada en el teléfono.
+    if (!mounted || _terminado || modoReal) return;
     final String id = 'nuevo-$_codigo';
     final SinTerminar? ya = sinTerminar.de(id);
     if (ya == null && _huella() == _inicial) return;
@@ -300,12 +266,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   @override
   void dispose() {
-    // Salir de esta pantalla (a propósito o porque el san ya se creó) borra lo que se guardó del reinicio.
-    if (modoReal) {
-      try {
-        cajaNegra.almacen.guardar(claveBorradorNuevo, '');
-      } catch (_) {}
-    }
     sinTerminar.cerrar();
     for (final _ExtraEditable e in _extras) {
       e.nombre.dispose();

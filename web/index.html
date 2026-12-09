@@ -8,14 +8,7 @@
     window.__misanError = '';
     (function () {
       function guardar(msg) {
-        if (window.__misanListo) {
-          // Ya con la app a la vista: no se muestra nada, solo se apunta para que la app lo lea si se reinicia.
-          try {
-            localStorage.setItem('misan_error_js',
-              JSON.stringify({ msg: String(msg).substring(0, 200), hora: new Date().getTime() }));
-          } catch (x) {}
-          return;
-        }
+        if (window.__misanListo) return;
         if (!window.__misanError) window.__misanError = String(msg).substring(0, 200);
         if (window.__misanMostrarFallo) window.__misanMostrarFallo();
       }
@@ -27,20 +20,6 @@
       window.addEventListener('unhandledrejection', function (e) {
         var r = e && e.reason;
         guardar((r && (r.message || r)) || 'promesa rechazada');
-      });
-      // Al ocultarse la pestaña o irse la página, la caja negra de la app queda marcada como «oculta».
-      function ocultarCaja() {
-        try {
-          var c = localStorage.getItem('misan_caja');
-          if (!c) return;
-          var o = JSON.parse(c);
-          o.oculto = true;
-          localStorage.setItem('misan_caja', JSON.stringify(o));
-        } catch (x) {}
-      }
-      window.addEventListener('pagehide', ocultarCaja);
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'hidden') ocultarCaja();
       });
       // Cuenta 20 s solo mientras la pestaña está a la vista: una pestaña oculta no avanza.
       var visibles = 0;
