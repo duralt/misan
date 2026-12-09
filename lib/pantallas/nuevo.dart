@@ -261,7 +261,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Empieza con lo que se calculó: todos iguales, con esa cuota, frecuencia, primer cobro y comisión.
   void _ponerDeCalculadora(DatosCalculadora d) {
     _modalidad = ModalidadSan.igual;
-    _participantes = d.numeros.clamp(modoReal ? 2 : 3, 30).toInt();
+    _participantes = d.numeros.clamp(modoReal ? 2 : 3, numerosMaximos).toInt();
     _cuota.text = '${d.cuota}';
     _frecuencia = d.frecuencia;
     final List<int> dias = calendarioDeCalculadora(d.frecuencia, d.primerCobro).dias;
@@ -462,7 +462,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// El cupo (fechas × números por fecha) debe repartirse exacto; misma guarda que el modelo.
   bool get _paso1Ok =>
       _nombre.text.trim().isNotEmpty &&
-      (_porNumeros ? _cuentas.cuadra : _cuotaValor > 0);
+      (_porNumeros ? _cuentas.cuadra && !_cupoGrande : _cuotaValor > 0);
+
+  /// Por números: fechas × números de cada fecha pasa del tope de un san.
+  bool get _cupoGrande => _porNumeros && _cuentas.cuadra && _nFechas * _porFecha > numerosMaximos;
 
   /// Las próximas fechas del calendario contando desde hoy.
   List<DateTime> get _proximas => fechasDePago(_calendario, hoy, 8);
@@ -825,7 +828,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         ),
         const SizedBox(height: 12),
-        if (_cuentas.error != null)
+        if (_cupoGrande)
+          const ErrorConIcono('Un san puede tener de 2 a $numerosMaximos números. Baja las fechas o lo que se reparte en cada una.')
+        else if (_cuentas.error != null)
           ErrorConIcono(_cuentas.error!)
         else if (_cuentas.cuadra)
           Semantics(
@@ -905,12 +910,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 valor: _participantes,
                 // Conectado, el servidor admite desde 2; la maqueta sigue desde 3 (sus muestras y pruebas).
                 minimo: modoReal ? 2 : 3,
-                maximo: 30,
+                maximo: numerosMaximos,
                 alCambiar: (int v) => setState(() => _participantes = v),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 4),
+        Text('De ${modoReal ? 2 : 3} a $numerosMaximos números',
+            style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
       ],
       if (!_porNumeros) ...<Widget>[
         const SizedBox(height: 12),
