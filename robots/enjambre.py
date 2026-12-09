@@ -11,7 +11,18 @@ import sys
 import time
 
 import util as u
-from util import ok, fallo, Corte, http, lista, tocar, escribir, esperar, hay, abrir_app
+from util import ok, fallo, Corte, http, lista, tocar, escribir, esperar, hay
+import util as _u
+
+
+def abrir_app(robot, ruta=""):
+    """Abre la app y, si sale el aviso de términos de la primera entrada, lo acepta («Acepto y sigo»)."""
+    _u.abrir_app(robot, ruta)
+    try:
+        tocar(robot.pagina, r"^Acepto y sigo$", espera=5)
+        robot.pagina.wait_for_timeout(1500)
+    except AssertionError:
+        pass
 
 IGNORO = ("404 (Failed to load resource)", "Failed to load resource con 404",
           "sin red: Failed to load resource / Failed to fetch / ERR_ (solo mientras la red está cortada a propósito)",
