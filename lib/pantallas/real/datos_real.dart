@@ -6,6 +6,7 @@ import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/registro.dart';
+import '../../widgets/cerrar_hoja.dart';
 
 /// Lo escrito en «Tus datos». Vive fuera de la pantalla: si la sesión vence a mitad de camino y la
 /// persona vuelve a entrar, no pierde lo que había escrito.

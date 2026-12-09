@@ -548,7 +548,8 @@ Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) => unaVez(
     if (context.mounted) avisar(context, e.mensaje);
   }
 });
- del servidor.
+
+/// «Borrar» un san sin terminar del servidor.
 Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) => unaVez('borrar:${b.id}', () async {
   try {
     await borrarBorradorReal(b.id);
@@ -557,7 +558,8 @@ Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) => una
     if (context.mounted) avisar(context, e.mensaje);
   }
 });
-: después de sortear, cada fecha con quién cobra, y «Cómo se comprueba» (`ver_sorteo`).
+
+/// «Así quedó»: después de sortear, cada fecha con quién cobra, y «Cómo se comprueba» (`ver_sorteo`).
 Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
   return showModalBottomSheet<void>(
     context: context,
