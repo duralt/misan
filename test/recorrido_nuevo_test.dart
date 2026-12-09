@@ -110,6 +110,8 @@ void main() {
     await seguir(tester, 'Seguir', paso: 'nuevo 1');
     await seguir(tester, 'Seguir', paso: 'nuevo 2');
     await seguir(tester, 'Crear san', paso: 'crear');
+    expect(find.text('¿Cómo vas a llenar tu san?'), findsOneWidget);
+    await seguir(tester, 'Las agrego yo', paso: 'elegir cómo llenarlo');
   }
 
   Future<void> agregar(WidgetTester tester, String nombre, {String? celular, bool sinApp = false}) async {

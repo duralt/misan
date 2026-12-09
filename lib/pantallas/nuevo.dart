@@ -122,7 +122,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.
       if (san.orden != OrdenSan.rifaCadaEntrega &&
           (!san.porNumeros || san.asignaNumeros == AsignaNumeros.organizadora)) {
-        nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
+        // Primero se elige cómo llenarlo: con un enlace o agregando a mano.
+        nav.pushReplacementNamed('/llenar', arguments: sanPorId(id));
       } else {
         nav.pushReplacementNamed('/san/$id');
       }

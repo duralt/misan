@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
+import '../../archivos/archivos.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
@@ -342,6 +343,16 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     _copiar(widget.avisarEn, texto, aviso);
   }
 
+  /// «Enviar por WhatsApp»: igual que copiar, enciende la entrada si hace falta y abre WhatsApp.
+  Future<void> _enviarPorWhatsApp(String enlace) async {
+    if (_entranSolos != true) {
+      await _cambiarEntranSolos(true);
+      if (_entranSolos != true || !mounted) return;
+    }
+    if (!cerrarUnaVez(context)) return;
+    abrirEnlace(urlWhatsAppDelSan(widget.san, enlace));
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -349,7 +360,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     final San san = widget.san;
     final List<({String fila, String nombre, String estado})> gente = sanesReales.genteDe(san.id);
     final String clave = claveNormal(sanesReales.claveDe[san.id] ?? '');
-    final String general = enlaceDeInvitacion(clave);
+    final String general = enlaceDelSan(san.id);
     final bool abierto = _entranSolos == true;
     // Ya no quedan lugares: los números de quienes están (o están invitados) llenan el cupo.
     final bool lleno = san.participaciones.fold<int>(0, (int a, Participacion p) => a + p.numeros) >= san.numeros;
@@ -393,10 +404,18 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                         ),
                       ),
                   ] else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: FilledButton.icon(
+                        onPressed: _cambiando ? null : () => _enviarPorWhatsApp(general),
+                        icon: const Icon(Icons.chat_rounded),
+                        label: const Text('Enviar por WhatsApp'),
+                      ),
+                    ),
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: FilledButton.icon(
+                          child: OutlinedButton.icon(
                             onPressed: _cambiando ? null : () => _darEnlace(general, 'Copiamos el enlace'),
                             icon: const Icon(Icons.share_rounded),
                             label: const Text('Compartir enlace'),

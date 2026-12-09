@@ -30,6 +30,7 @@ import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/iconos.dart';
 import 'comprobar.dart';
 import 'real/invitar_whatsapp.dart';
+import 'real/llenar_san_real.dart' show ArgumentosInvitaEnlace;
 import 'invitar.dart' show HojaWhatsApp, contactosMuestra;
 import 'numeros.dart';
 
@@ -195,6 +196,19 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// El cupo que tiene el servidor ahora (en unidades de lo armado). Si lo armado trae otro, `armar_san`
   /// lo cambia en la misma llamada (`p_cupo`): o se guarda todo o no cambia nada.
   int get _cupoEnElServidor => sanPorId(widget.san.id)?.numeros ?? widget.san.numeros;
+
+  bool _yendoAlEnlace = false;
+
+  /// «Invitar con un enlace»: la pantalla del enlace del san; al volver, Armar sigue como estaba.
+  Future<void> _irAlEnlace() async {
+    if (_yendoAlEnlace) return;
+    _yendoAlEnlace = true;
+    try {
+      await Navigator.of(context).pushNamed('/invita-enlace', arguments: ArgumentosInvitaEnlace(widget.san, desdeArmar: true));
+    } finally {
+      _yendoAlEnlace = false;
+    }
+  }
 
   /// «Listo» en el modo real: guarda con `armar_san` (si hay algo que guardar) y abre el san.
   Future<void> _guardarReal() async {
@@ -1354,6 +1368,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             ),
           ),
           _resumen(t),
+          if (modoReal)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.link_rounded),
+                  label: const Text('Invitar con un enlace'),
+                  onPressed: _irAlEnlace,
+                ),
+              ),
+            ),
           if (widget.san.id == 'cooperativa')
             DemoDePantalla(
               id: 'para-que-cuadre',

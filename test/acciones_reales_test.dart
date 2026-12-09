@@ -192,7 +192,10 @@ void main() {
       expect(p['nombre'], 'San de prueba');
       expect(p['cuota'], 1000);
       expect(p['modalidad'], 'igual');
-      // Un san de cuota igual también va a poner la gente y las fechas.
+      // Primero se elige cómo llenarlo (0.22.14); «Las agrego yo» va a poner la gente y las fechas.
+      expect(find.text('¿Cómo vas a llenar tu san?'), findsOneWidget);
+      await tester.tap(find.text('Las agrego yo'));
+      await tester.pumpAndSettle();
       expect(find.byType(PantallaArmar), findsOneWidget);
       await cerrar(tester);
     });

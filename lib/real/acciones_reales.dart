@@ -598,3 +598,17 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
   }
   return gente;
 }
+
+// ---------- Enlace general del san ----------
+
+/// El enlace con el que cualquiera entra al san [sanId] (si quien organiza dejó entrar con el enlace).
+String enlaceDelSan(String sanId) => enlaceDeInvitacion(claveNormal(sanesReales.claveDe[sanId] ?? ''));
+
+/// Lo que se manda por WhatsApp con el enlace del san: cuota, frecuencia y enlace.
+String mensajeDelEnlace(San san, String enlace) =>
+    'Te invito a mi san “${san.nombre}” en MiSan: ${rd(san.cuota)} ${san.calendario?.frecuenciaTexto ?? san.frecuencia}. '
+    'Entra con este enlace: $enlace';
+
+/// WhatsApp sin número: deja elegir a quién o a qué grupo se manda.
+String urlWhatsAppDelSan(San san, String enlace) =>
+    'https://wa.me/?text=${Uri.encodeComponent(mensajeDelEnlace(san, enlace))}';

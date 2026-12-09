@@ -13,6 +13,7 @@ import 'entrar_real.dart';
 import '../apariencia.dart';
 import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
+import 'llenar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'admin_real.dart';
@@ -120,6 +121,24 @@ import 'vigila_sesion.dart';
         final San? s = argumentos is San ? sanesReales.sanParaArmar(argumentos.id) : null;
         if (s != null && puedeOrganizar(s)) {
           return (pantalla: con(PantallaArmar(san: s)), nombre: '/armar');
+        }
+        return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
+      }
+    case '/llenar':
+    case '/invita-enlace':
+      {
+        // Solo de quien organiza, con el san tal como está en el servidor.
+        final Object? a = argumentos;
+        final San? base = a is San ? a : (a is ArgumentosInvitaEnlace ? a.san : null);
+        final San? s = base == null ? null : sanesReales.sanParaArmar(base.id);
+        if (s != null && puedeOrganizar(s)) {
+          return ruta == '/llenar'
+              ? (pantalla: con(PantallaComoLlenar(san: s)), nombre: '/llenar')
+              : (
+                  pantalla: con(PantallaInvitaConEnlace(
+                      args: ArgumentosInvitaEnlace(s, desdeArmar: a is ArgumentosInvitaEnlace && a.desdeArmar))),
+                  nombre: '/invita-enlace'
+                );
         }
         return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
       }
