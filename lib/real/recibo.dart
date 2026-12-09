@@ -98,7 +98,7 @@ Recibo? reciboDe(String pagoId) {
       ? (d == null ? 'Comisión del cobro' : 'Comisión del cobro del ${largo(d)}')
       : (d == null ? 'Cuota' : 'Cuota del ${largo(d)}');
   final String? anoto = l.nombreDeQuienAnoto(p);
-  final String? tel = sanesReales.telefonoDeFila(p.de);
+  final String tel = sanesReales.telefonoDeFila(p.de);
   return Recibo(
     pagoId: p.id,
     numero: (p.id.length < 8 ? p.id : p.id.substring(0, 8)).toUpperCase(),
