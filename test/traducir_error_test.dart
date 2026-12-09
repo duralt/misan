@@ -9,7 +9,7 @@ void main() {
   const String correoNo = 'No pudimos enviar el código a ese correo.';
   const String vencida = 'Tu sesión venció. Entra otra vez.';
   const String algo = 'Algo salió mal. Inténtalo otra vez.';
-  const String sinConexion = 'Sin conexión. Inténtalo otra vez.';
+  const String sinConexion = 'No hay conexión a internet. Revisa tu señal e inténtalo de nuevo.';
 
   test('código malo o vencido', () {
     for (final AuthException e in <AuthException>[

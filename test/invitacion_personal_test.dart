@@ -136,6 +136,33 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('«Compartir su enlace» tocado dos veces seguidas: el san sigue abierto (no se cierran dos rutas)',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['sanes']![0] = filaSan(organizadoraId: 'p-1', estado: 'formando');
+    f.tablas['miembros'] = <Map<String, Object?>>[
+      filaMiembro('m-2', 's-1', 'p-1', 'Ana Pérez', 1, rol: 'organizadora'),
+      filaMiembro('m-1', 's-1', 'p-2', 'Berta Luna', 2),
+      filaMiembro('m-3', 's-1', null, 'Carlos Ruiz', 0.5, estado: 'invitado'),
+    ];
+    f.respuestasRpc['invitaciones_del_san'] = <Object?>[
+      <String, Object?>{'miembro_id': 'm-3', 'nombre': 'Carlos Ruiz', 'numeros': 0.5, 'codigo': codigo},
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/san/s-1');
+    await tester.tap(find.text('Invitar'));
+    await tester.pumpAndSettle();
+    final Finder boton = find.ancestor(of: find.text('Compartir su enlace'), matching: find.bySubtype<TextButton>());
+    final VoidCallback alTocar = tester.widget<TextButton>(boton.first).onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(rutaVisible.value, '/san/s-1');
+    await cerrar(tester);
+  });
+
   test('«Nuevo san» manda entran_solos', () {
     final SanNuevo n = SanNuevo(
       nombre: 'San abierto',

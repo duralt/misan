@@ -53,6 +53,8 @@ void main() {
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Agregar y poner otra'), findsNothing);
     expect(find.text('Elsa Mora'), findsWidgets);
+    // El borrador se guarda 800 ms después del cambio.
+    await tester.pump(const Duration(seconds: 1));
     // Una sola persona: el borrador que se guarda en el servidor lleva a Elsa una vez.
     final Map<String, Object?> datos = f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'guardar_borrador').$2;
     final List<Object?> personas = ((datos['p_datos']! as Map<String, Object?>)['armado']! as Map<String, Object?>)['personas']! as List<Object?>;

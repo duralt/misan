@@ -175,6 +175,29 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('«Mandar invitación» tocado dos veces seguidas: la salida sigue abierta y se manda una sola vez',
+      (WidgetTester tester) async {
+    final ServidorFalso f = conSan(anaOrganiza: true);
+    f.tablas['salidas'] = <Map<String, Object?>>[salida('m-4', 'buscando')];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester);
+    await ir(tester, '/salida', 'x-1');
+    await tester.tap(find.text('Lo toma otra persona'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa Mota');
+    await tester.enterText(find.widgetWithText(TextField, 'Celular'), '8095550123');
+    await tester.pumpAndSettle();
+    final VoidCallback alTocar =
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Mandar invitación')).onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(rutaVisible.value, '/salida');
+    expect(veces(f, 'tomar_numero'), 1);
+    await cerrar(tester);
+  });
+
   testWidgets('quien no organiza no decide quién toma el número', (WidgetTester tester) async {
     final ServidorFalso f = conSan();
     f.tablas['salidas'] = <Map<String, Object?>>[salida('m-2', 'buscando')];

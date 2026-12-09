@@ -78,6 +78,9 @@ void main() {
       if (sinRedAhora) f.fallarCon(sinRed());
       await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
       await tester.pumpAndSettle();
+      // El borrador se guarda 800 ms después del cambio.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
     }
 
     testWidgets('agregar una persona sin internet: mensaje claro, sin franja, Armar sigue y la persona queda', (tester) async {
@@ -100,6 +103,8 @@ void main() {
       await tester.ensureVisible(find.text('Quitar del san'));
       await tester.tap(find.text('Quitar del san'));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
       expect(find.text(textoRed), findsOneWidget);
       expect(find.text(franjaTexto), findsNothing);
       expect(find.text('Armar el san'), findsOneWidget);
