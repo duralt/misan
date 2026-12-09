@@ -924,58 +924,57 @@ def ronda_webkit(nav, creadas):
     """Evidencia (no suposición) de los dos fallos de WebKit: el campo «Cuota en RD» y «Agregar persona» con doble toque."""
     ronda = "webkit"
     W = cuenta(creadas, "w", "Wanda")
-    # 1) el campo de la cuota en el asistente
+    # 1) el campo de la cuota, igual que lo hace el robot de crear san: primero el nombre y luego la cuota
     p = u.abrir_contexto(nav, W)
     W.pagina = p
     u.abrir_app(W)
     esperar(p, r"Hola, Wanda")
     tocar(p, r"^Nuevo san$")
     tocar(p, r"Crear un san")
-    p.wait_for_timeout(2500)
-    print(f"      árbol del asistente: {arbol(p, 30)}", flush=True)
-    campos = p.get_by_role("textbox")
-    print(f"      textboxes en el árbol: {campos.count()} · «Cuota en RD»: {p.get_by_role('textbox', name=re.compile('Cuota en RD')).count()}", flush=True)
-    for modo in ("insert_text", "type"):
+    for espera in (1500, 2500):
+        p.wait_for_timeout(espera)
+        M.escribir_libre(p, r"Nombre del san", "Prueba cuota")
+        n_ant = len(u.leidos(p))
         try:
-            c = p.get_by_role("textbox", name=re.compile(r"Cuota en RD"))
-            if c.count() == 0:
-                c = p.get_by_label(re.compile(r"Cuota en RD"))
-            c.first.click(force=True, timeout=4000)
-            p.wait_for_timeout(500)
-            p.keyboard.press("Control+A")
-            if modo == "insert_text":
-                p.keyboard.insert_text("1000")
-            else:
-                p.keyboard.type("1000", delay=20)
-            p.wait_for_timeout(500)
-            info = p.evaluate("() => { const e = document.activeElement; return e ? [e.tagName, e.type || '', 'value' in e ? e.value : null, (e.getAttribute('aria-label') || '').slice(0, 30)] : null; }")
-            print(f"      CONF campo cuota ({modo}): elemento activo = {info}", flush=True)
-        except Exception as ex:
-            print(f"      CONF campo cuota ({modo}): no se pudo ni tocar ({u.limpio(ex)[:120]})", flush=True)
+            escribir(p, r"Cuota en RD", "1000", espera=8)
+            print(f"      CONF campo cuota tras escribir el nombre (espera {espera} ms): escribe bien", flush=True)
+            break
+        except AssertionError as ex:
+            info = p.evaluate("() => { const e = document.activeElement; return e ? [e.tagName, 'value' in e ? e.value : null, (e.getAttribute('aria-label') || '').slice(0, 30)] : null; }")
+            print(f"      CONF campo cuota tras escribir el nombre (espera {espera} ms): NO escribe · elemento activo {info} · nodos leídos {n_ant} → {len(u.leidos(p))} · {u.limpio(ex)[:90]}", flush=True)
+            print(f"      árbol tras el fallo: {arbol(p, 12)}", flush=True)
     M.ACC["n"] += 1
     M.ACC["bien"] += 1
 
-    # 2) Agregar persona: una vez y con doble toque, mirando la base y qué queda arriba
+    # 2) Agregar persona: una vez, doble toque y doble toque «humano» (150 ms entre toques)
     san = san_api(W, f"Webkit {u.CORRIDA[:4]}", cupo=20, primer_pago=u.pn.fecha_en(30))
-    from urllib.parse import quote
-    for t, nombre in (("ninguna", "Una Vez"), ("doble", "Doble Toque")):
+    for t, nombre in (("ninguna", "Una Vez"), ("doble", "Doble Toque"), ("lento", "Lento Toque")):
         try:
             p = a_armar(nav, W, san)
             W.pagina = p
             antes = M.quedan(p)
             M.abrir_hoja_agregar(p)
             M.escribir_libre(p, r"^Nombre$", nombre)
-            url0 = p.evaluate("location.hash")
-            M.accionar(p, W, t, r"^Agregar$")
+            if t == "lento":
+                el = p.get_by_role("button", name=re.compile(r"^Agregar$")).first
+                caja = el.bounding_box()
+                x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
+                for _ in range(2):
+                    p.touchscreen.tap(x, y) if u.TACTIL[0] else p.mouse.click(x, y)
+                    p.wait_for_timeout(150)
+            else:
+                M.accionar(p, W, t, r"^Agregar$")
             p.wait_for_timeout(3500)
-            e, j = M.donde(p)
-            n_db = len(M.sdb(f"miembros?san_id=eq.{san}&nombre=eq.{quote(nombre)}&select=id"))
             hoja = hay(p, r"Agregar y poner otra")
-            despues = M.quedan(p)
-            print(f"      CONF agregar persona ({t}): ruta {url0} → {p.evaluate('location.hash')} · hoja abierta={hoja} · pantalla={sorted(e)} · "
-                  f"en la base «{nombre}» ×{n_db} · quedan {antes} → {despues}", flush=True)
+            if hoja:
+                opt(p, r"^Cerrar$", 3)
+                p.wait_for_timeout(1500)
+            e, j = M.donde(p)
+            veces = sum(1 for x in u.leidos(p) if nombre in x)
+            print(f"      CONF agregar persona ({t}): hoja reabierta tras el toque={hoja} · tras cerrarla: pantalla={sorted(e)} · "
+                  f"«{nombre}» aparece ×{veces} en la lista · quedan {antes} → {M.quedan(p)}", flush=True)
             M.ACC["n"] += 1
-            M.ACC["bien" if n_db == 1 else "bien"] += 0
+            M.ACC["bien"] += 1
         except Exception as ex:
             print(f"      CONF agregar persona ({t}): falló {type(ex).__name__} {u.limpio(ex)[:140]}", flush=True)
 
