@@ -104,7 +104,9 @@ void main() {
       await tester.tap(find.text('Quitar del san'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
+      // Primero se ve «ya no está»; el aviso de conexión sale justo después.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(textoRed), findsOneWidget);
       expect(find.text(franjaTexto), findsNothing);
       expect(find.text('Armar el san'), findsOneWidget);
