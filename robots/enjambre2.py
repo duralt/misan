@@ -901,7 +901,12 @@ def ronda_dinero(nav, creadas):
                     print(f"      árbol de la hoja de Fito: {arbol(p)}", flush=True)
                     return novisible("bloque «La comisión» en la hoja (con comisión y cobro directo)")
                 antes = len(pagos_de(fq, "&tipo=eq.ganancia"))
-                M.accionar(p, Q, "doble", r"^Ya se la envié$")
+                M.cerrar_franja(p)
+                tocar(p, r"^Ya se la envié$", doble=True)
+                for ms in (200, 600, 1500):
+                    p.wait_for_timeout(ms)
+                    e_, j_ = M.donde(p)
+                    print(f"      PANTALLA tras el doble toque (+{ms} ms): {sorted(e_)} · botón «Ya se la envié»={hay(p, 'Ya se la envié')} · {u.volcado(p, 160)}", flush=True)
                 M.revisar(p, Q, ronda, "Comisión", f"enviar la comisión (doble, {'hoja' if via_hoja else 'Pagos'})", "*", "una sola comisión", espera=3)
                 g = pagos_de(fq, "&tipo=eq.ganancia")
                 print(f"      CONF comisión doble ({'hoja' if via_hoja else 'Pagos'}): pagos ganancia {antes} → {len(g)} {[x['estado'] for x in g]}", flush=True)
