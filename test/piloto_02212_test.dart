@@ -9,9 +9,10 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/armar.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/caja_negra.dart';
+import 'package:misan/real/sanes_reales.dart' show miembroReal;
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/servidor/servidor_supabase.dart';
-import 'package:misan/sin_terminar.dart';
+import 'package:misan/sin_terminar.dart' show armadoAJson;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
