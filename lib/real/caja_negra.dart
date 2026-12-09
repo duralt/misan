@@ -1,0 +1,212 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+
+import '../almacen/almacen_base.dart';
+import '../version/version.dart';
+
+/// Cómo arrancó la app respecto a la vez anterior.
+enum TipoArranque {
+  /// Primera vez, otra versión o hace mucho: no hay nada que devolver.
+  ninguno,
+
+  /// La página se reinició con la pestaña a la vista (sin que la persona la cerrara).
+  deGolpe,
+
+  /// La pestaña estaba oculta (la persona se fue y volvió): se reabre en silencio.
+  alVolver,
+}
+
+/// Lo que dice la caja negra al arrancar.
+class Arranque {
+  const Arranque._(this.tipo, this.ruta);
+
+  const Arranque.ninguno() : this._(TipoArranque.ninguno, '');
+
+  /// [ruta]: la pantalla donde estaba la persona.
+  const Arranque.deGolpe(String ruta) : this._(TipoArranque.deGolpe, ruta);
+
+  const Arranque.alVolver(String ruta) : this._(TipoArranque.alVolver, ruta);
+
+  final TipoArranque tipo;
+  final String ruta;
+}
+
+/// La caja negra: apunta en el navegador (clave `misan_caja`) en qué pantalla está la persona y cuándo
+/// fue la última señal de vida, para saber al arrancar si la página se reinició de golpe.
+/// No guarda nombres, montos ni teléfonos: solo ruta, hora, versión y si la pestaña estaba oculta.
+/// Cualquier fallo del almacén se ignora: nunca debe romper el arranque.
+class CajaNegra {
+  CajaNegra({AlmacenLocal? almacen, DateTime Function()? ahora, String? version})
+      : almacen = almacen ?? const AlmacenNulo(),
+        ahora = ahora ?? DateTime.now,
+        version = version ?? versionCompilada;
+
+  AlmacenLocal almacen;
+  DateTime Function() ahora;
+  String version;
+
+  static const String clave = 'misan_caja';
+
+  /// Cada cuánto se apunta la señal de vida mientras la pestaña se ve.
+  static const Duration entreLatidos = Duration(seconds: 20);
+
+  /// Hasta cuándo un reinicio con la pestaña a la vista cuenta como «de golpe».
+  static const Duration limiteDeGolpe = Duration(seconds: 90);
+
+  /// Hasta cuándo se reabre lo que había (la hora más vieja que se tiene en cuenta).
+  static const Duration limiteAlVolver = Duration(minutes: 30);
+
+  String _ruta = '/';
+  bool _oculto = false;
+  Timer? _reloj;
+
+  /// Lee cómo se cerró la vez anterior.
+  /// Se llama una sola vez, antes de apuntar nada de esta vez.
+  Arranque leerArranque() {
+    try {
+      final String? crudo = almacen.leer(clave);
+      if (crudo == null || crudo.isEmpty) return const Arranque.ninguno();
+      final Object? m = jsonDecode(crudo);
+      if (m is! Map<String, Object?>) return const Arranque.ninguno();
+      final Object? ruta = m['ruta'];
+      final Object? hora = m['hora'];
+      if (ruta is! String || ruta.isEmpty || hora is! int || m['version'] != version) {
+        return const Arranque.ninguno();
+      }
+      final DateTime cuando = DateTime.fromMillisecondsSinceEpoch(hora);
+      final Duration edad = ahora().difference(cuando);
+      if (edad.isNegative || edad > limiteAlVolver) return const Arranque.ninguno();
+      if (m['oculto'] == true) return Arranque.alVolver(ruta);
+      if (edad <= limiteDeGolpe) return Arranque.deGolpe(ruta);
+      return const Arranque.ninguno();
+    } catch (_) {
+      return const Arranque.ninguno();
+    }
+  }
+
+  /// La persona cambió de pantalla.
+  void rutaCambio(String? ruta) {
+    if (ruta == null || ruta.isEmpty) return;
+    _ruta = ruta;
+    _escribir();
+  }
+
+  /// Señal de vida: solo si la pestaña se ve (una pestaña oculta no late).
+  void latir() {
+    if (_oculto) return;
+    _escribir();
+  }
+
+  /// La pestaña se ocultó o se cerró la página.
+  void ocultar() {
+    _oculto = true;
+    _escribir();
+  }
+
+  /// La pestaña volvió a verse.
+  void mostrar() {
+    _oculto = false;
+    _escribir();
+  }
+
+  void _escribir() {
+    try {
+      almacen.guardar(
+        clave,
+        jsonEncode(<String, Object?>{
+          'ruta': _ruta,
+          'hora': ahora().millisecondsSinceEpoch,
+          'version': version,
+          'oculto': _oculto,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  /// Empieza a latir cada 20 s y a enterarse de cuándo la pestaña se oculta (solo la app real).
+  void empezar() {
+    _reloj?.cancel();
+    _reloj = Timer.periodic(entreLatidos, (Timer _) => latir());
+    WidgetsBinding.instance.addObserver(_VistaDeLaPestana(this));
+    _escribir();
+  }
+}
+
+class _VistaDeLaPestana with WidgetsBindingObserver {
+  _VistaDeLaPestana(this.caja);
+
+  final CajaNegra caja;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    switch (estado) {
+      case AppLifecycleState.resumed:
+        caja.mostrar();
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        caja.ocultar();
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+}
+
+/// La caja de la app (la de las pruebas se cambia con [CajaNegra.almacen]).
+final CajaNegra cajaNegra = CajaNegra();
+
+// ---------- Reabrir donde estaba ----------
+
+/// A dónde se reabre una ruta en frío (sin argumentos de objeto): ella misma o la más cercana que sí se
+/// puede abrir sola. Nulo si no se reconoce (entrar, invitaciones…: no se reabre nada).
+String? rutaParaReabrir(String ruta) {
+  if (ruta == '/sanes' || ruta == '/pagos' || ruta == '/perfil' || ruta == '/avisos' || ruta == '/inicio') return ruta;
+  if (ruta.startsWith('/san/') && ruta.length > 5) return ruta;
+  // Pantallas que piden un objeto (un san, una cuota): se vuelve a la lista de donde se llega.
+  switch (ruta) {
+    case '/armar':
+    case '/asignar':
+    case '/cuadre':
+    case '/salida':
+    case '/nuevo':
+    case '/unirme':
+    case '/invitacion':
+      return '/sanes';
+    case '/pagar':
+    case '/validar':
+      return '/pagos';
+    case '/admin':
+    case '/apariencia':
+    case '/cuenta':
+    case '/reportar':
+    case '/perfil/celular':
+    case '/perfil/borrar':
+      return '/perfil';
+  }
+  return null;
+}
+
+/// Lo que se reabre al arrancar: las rutas (Inicio debajo).
+class Reapertura {
+  const Reapertura({required this.arranque, required this.destino});
+
+  final Arranque arranque;
+
+  /// La ruta que se abre (la misma de antes o la más cercana que se puede abrir en frío).
+  final String destino;
+
+  /// Las rutas que se ponen al arrancar: Inicio y encima el destino.
+  List<String> get rutas => destino == '/inicio' ? const <String>['/inicio'] : <String>['/inicio', destino];
+}
+
+/// Decide qué reabrir. Nulo si no hay nada que reabrir: arranque sin caja, enlace de invitación en
+/// la dirección (siempre gana), sin sesión, o una pantalla que no se reconoce. De golpe o al volver,
+/// se reabre igual y en silencio.
+Reapertura? planearReapertura(Arranque a, {required bool haySesion, String? enlace}) {
+  if (a.tipo == TipoArranque.ninguno || enlace != null || !haySesion) return null;
+  final String? destino = rutaParaReabrir(a.ruta);
+  if (destino == null) return null;
+  return Reapertura(arranque: a, destino: destino);
+}
