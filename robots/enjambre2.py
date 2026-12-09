@@ -948,20 +948,21 @@ def ronda_webkit(nav, creadas):
 
     # 2) Agregar persona: una vez, doble toque y doble toque «humano» (150 ms entre toques)
     san = san_api(W, f"Webkit {u.CORRIDA[:4]}", cupo=20, primer_pago=u.pn.fecha_en(30))
-    for t, nombre in (("ninguna", "Una Vez"), ("doble", "Doble Toque"), ("lento", "Lento Toque")):
+    for t, nombre in (("ninguna", "Una Vez"), ("cruda", "Cruda Toque"), ("doble", "Doble Toque"), ("lento", "Lento Toque"), ("lento600", "Largo Toque")):
         try:
             p = a_armar(nav, W, san)
             W.pagina = p
             antes = M.quedan(p)
             M.abrir_hoja_agregar(p)
             M.escribir_libre(p, r"^Nombre$", nombre)
-            if t == "lento":
+            if t in ("cruda", "lento", "lento600"):
                 el = p.get_by_role("button", name=re.compile(r"^Agregar$")).first
+                el.scroll_into_view_if_needed()
                 caja = el.bounding_box()
                 x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
-                for _ in range(2):
+                for _ in range(1 if t == "cruda" else 2):
                     p.touchscreen.tap(x, y) if u.TACTIL[0] else p.mouse.click(x, y)
-                    p.wait_for_timeout(150)
+                    p.wait_for_timeout(600 if t == "lento600" else 150)
             else:
                 M.accionar(p, W, t, r"^Agregar$")
             p.wait_for_timeout(3500)
