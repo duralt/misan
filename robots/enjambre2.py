@@ -653,8 +653,5 @@ def ronda_explorador(nav, creadas):
                 if not opt(q, re.escape(primera), 4):
                     return novisible(f"«{primera}» en {nombre}")
                 esp = "*"
-                if primera in ("Inicio", "Volver"):
-                    esp = [x for x in M.donde(q)[0] if x not in ("blanco", "entrar", "error")] or ["otra"]
-                    M.donde(q)[0].add("otra")
                 M.revisar(q, E, ronda, nombre, f"tocar «{primera[:30]}»", esp, "la pantalla de ese botón, sin error", espera=2)
             intento(ronda, nombre, f"tocar «{primera[:30]}»", una, E)
