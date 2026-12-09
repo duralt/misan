@@ -46,13 +46,15 @@ import 'pantallas/validar.dart';
 import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
 import 'real/conectado.dart';
-import 'real/sesion_real.dart' show usarAlmacenDeInvitacion;
+import 'real/sesion_real.dart' show sesionReal, usarAlmacenDeInvitacion;
 import 'servidor/modo.dart';
 import 'tema.dart';
 import 'version/aviso_version.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
 import 'widgets/franja_fallo.dart';
 import 'real/fallos.dart';
+import 'real/caja_negra.dart';
+import 'widgets/aviso_cierre.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -103,7 +105,12 @@ void main() {
     // runApp: mientras se conecta, la pantalla de espera le informa su ruta al navegador y el
     // motor web da por perdida la del enlace (la app abría en Inicio en vez de en la invitación).
     final String? enlace = rutaDelEnlace(WidgetsBinding.instance.platformDispatcher.defaultRouteName);
-    runApp(ArranqueReal(iniciar: iniciarModoReal, app: MisanApp(rutaInicial: enlace)));
+    // La caja negra: primero se lee cómo se cerró la vez anterior y solo después se apunta lo de esta vez.
+    cajaNegra.almacen = almacen;
+    final Arranque arranque = cajaNegra.leerArranque();
+    rutaVisible.addListener(() => cajaNegra.rutaCambio(rutaVisible.value));
+    cajaNegra.empezar();
+    runApp(ArranqueReal(iniciar: iniciarModoReal, app: MisanApp(rutaInicial: enlace, arranque: arranque)));
   } else {
     runApp(const MisanApp());
   }
@@ -120,10 +127,13 @@ String? rutaDelEnlace(String? nombre) {
 }
 
 class MisanApp extends StatelessWidget {
-  const MisanApp({super.key, this.rutaInicial});
+  const MisanApp({super.key, this.rutaInicial, this.arranque});
 
   /// Ruta con la que abre la app (las pruebas la usan; en la web viene del navegador).
   final String? rutaInicial;
+
+  /// Cómo se cerró la vez anterior (modo real): si fue de golpe o al irse, se reabre donde estaba.
+  final Arranque? arranque;
 
   static String _normalizar(String? nombre) {
     String ruta = '/';
@@ -534,7 +544,9 @@ class MisanApp extends StatelessWidget {
               ),
               child: _PintorFondo(
                 child: ColumnaCentrada(
-                  child: ConBandaDeVersion(child: ConFranjaDeFallo(child: hijo ?? const SizedBox.shrink())),
+                  child: ConBandaDeVersion(
+                    child: ConFranjaDeFallo(child: ConAvisoDeCierre(child: hijo ?? const SizedBox.shrink())),
+                  ),
                 ),
               ),
             );
@@ -544,6 +556,26 @@ class MisanApp extends StatelessWidget {
           navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta(), rastroDeRutas],
           onGenerateRoute: _generar,
           onGenerateInitialRoutes: (String inicial) {
+            // Modo real: tras un reinicio se reabre donde estaba, con Inicio debajo. El enlace de
+            // invitación de la dirección siempre gana.
+            final Arranque? ar = arranque;
+            final Reapertura? re = modoReal && ar != null
+                ? planearReapertura(
+                    ar,
+                    haySesion: sesionReal.actual != null,
+                    enlace: (rutaInicial ?? '').startsWith('/u/') ? rutaInicial : null,
+                    hayBorrador: borradorNuevoGuardado(),
+                  )
+                : null;
+            if (re != null) {
+              if (re.avisa) {
+                WidgetsBinding.instance.addPostFrameCallback((Duration _) => avisoDeCierre.mostrar(re));
+              }
+              return <Route<dynamic>>[
+                for (final String r in re.rutas)
+                  _generar(RouteSettings(name: r, arguments: r == '/nuevo' ? restaurarNuevoSan : null)),
+              ];
+            }
             final Route<dynamic> r = _generar(RouteSettings(name: rutaInicial ?? inicial));
             // Una hoja no puede ser la primera pantalla: debajo va Inicio.
             if (r is ModalBottomSheetRoute) {
