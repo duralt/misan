@@ -1030,12 +1030,13 @@ def ronda_confirmaciones(nav, creadas):
     C.contexto.set_offline(False)
     n = len(M.sdb(f"miembros?san_id=eq.{san}&nombre=eq.{quote('Sin Red Uno')}&select=id"))
     print(f"      CONF (a) agregar persona sin red: «No hay conexión»={nc}, franja={fr}, en la base ×{n}", flush=True)
-    # ahora sí (con red) para poder quitarla
-    cerrar = M.cerrar_franja
-    cerrar(p)
-    if hay(p, r"Agregar y poner otra"):
-        tocar(p, r"^Agregar$")
-        p.wait_for_timeout(2500)
+    # ahora sí (con red) se agrega otra para poder quitarla
+    p = a_armar(nav, C, san)
+    C.pagina = p
+    M.abrir_hoja_agregar(p)
+    M.escribir_libre(p, r"^Nombre$", "Sin Red Uno")
+    tocar(p, r"^Agregar$")
+    p.wait_for_timeout(3000)
     p = a_armar(nav, C, san)
     C.pagina = p
     if not hay(p, r"Sin Red Uno"):
