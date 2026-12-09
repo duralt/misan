@@ -1,0 +1,81 @@
+# Enjambre de robots: varios robots a la vez (quien organiza, miembros, el «travieso» y el explorador)
+# usan la versión de prueba publicada como personas distintas y buscan fallos (doble toque, atrás, recargar…).
+# Usa cuentas de prueba (correos @misan.test) que crea y borra; nunca toca cuentas reales.
+# Comparte turno con «Pruebas en la nube» (las dos barren las cuentas @misan.test viejas).
+name: Enjambre de robots
+
+on:
+  workflow_dispatch:
+    inputs:
+      navegadores:
+        description: 'Navegadores (separados por espacio)'
+        default: 'chromium webkit'
+      ronda:
+        description: 'Ronda del enjambre (todas, o el nombre de una)'
+        default: 'todas'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+
+jobs:
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Instalar el navegador
+        run: |
+          python3 -m pip install --quiet --user playwright
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Correr los robots
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          APP_URL: https://duralt.github.io/misan/beta/
+          NAVEGADORES: ${{ inputs.navegadores }}
+          RONDA: ${{ inputs.ronda }}
+        run: |
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then
+            echo "::error::ROBOTS: falta la llave de servicio."
+            exit 1
+          fi
+          if [ ! -f robots/enjambre.py ]; then
+            echo "::notice::ROBOTS: todavía no hay enjambre (robots/enjambre.py)."
+            exit 0
+          fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          set -o pipefail
+          falla=0
+          # Una pasada por navegador, una tras otra. Los robots solo usan cuentas inventadas (@misan.test):
+          # sus hallazgos no llevan datos de personas y se pueden ver en el registro.
+          case "$NAVEGADORES" in *[!a-z\ ]*) echo "::error::Navegadores no válidos"; exit 1;; esac
+          case "$RONDA" in *[!a-z0-9_-]*) echo "::error::Ronda no válida"; exit 1;; esac
+          for navegador in $NAVEGADORES; do
+            echo "::group::Enjambre con $navegador"
+            NAVEGADOR="$navegador" python3 robots/enjambre.py 2>&1 | tee "enjambre-$navegador.log" || falla=1
+            echo "::endgroup::"
+            grep -E '^HALLAZGO' "enjambre-$navegador.log" | head -n 40 | while IFS= read -r l; do echo "::warning::($navegador) $l"; done
+            echo "::notice::RESULTADO ENJAMBRE ($navegador): $(grep -E '^RESULTADO' "enjambre-$navegador.log" | tail -n 1)"
+          done
+          exit $falla
+      - name: Guardar las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enjambre-capturas
+          path: robots/salida/
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Borrar las llaves
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/llaves"
