@@ -15,6 +15,7 @@ import '../real/avisos_reales.dart' show cuandoTexto;
 import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
 import 'real/pagos_real.dart' show BotonEnviarComision, RevisarPagoTarjeta, fechaIdReal;
 import 'real/comprobante_real.dart' show verComprobanteReal;
+import 'real/recibo_real.dart' show BotonVerRecibo;
 import '../widgets/cerrar_hoja.dart';
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
@@ -336,6 +337,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 child: const Text('Ver comprobante'),
               ),
             ),
+          if (f.estado == EstadoDeAporte.confirmado) BotonVerRecibo(pagoId: f.pagoId),
         ],
       ),
     );

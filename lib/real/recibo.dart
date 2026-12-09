@@ -1,0 +1,115 @@
+import '../datos.dart' show fechaCorta, fechaLarga, rd, sanPorId;
+import 'pagos_reales.dart';
+import 'sanes_reales.dart';
+
+/// El recibo de un pago CONFIRMADO (cuota o comisión), con solo lo que la app ya lee del pago.
+class Recibo {
+  const Recibo({
+    required this.pagoId,
+    required this.numero,
+    required this.san,
+    required this.quienPago,
+    required this.quienCobro,
+    required this.monto,
+    required this.concepto,
+    required this.confirmado,
+    required this.anotadoPor,
+    required this.telefonoDeQuienPago,
+    required this.cobraQuienLoAbre,
+  });
+
+  final String pagoId;
+
+  /// Los 8 primeros caracteres del id del pago, en mayúsculas.
+  final String numero;
+  final String san;
+  final String quienPago;
+  final String quienCobro;
+  final int monto;
+
+  /// «Cuota del jueves 3 de diciembre de 2026» o «Comisión del cobro del …».
+  final String concepto;
+
+  /// Nulo en un pago viejo sin esa hora.
+  final DateTime? confirmado;
+
+  /// Si lo anotó quien organiza por alguien sin la app: su nombre.
+  final String? anotadoPor;
+
+  /// El celular de quien pagó, si quien abre lo puede leer.
+  final String? telefonoDeQuienPago;
+
+  /// Quien abre el recibo es quien cobró.
+  final bool cobraQuienLoAbre;
+
+  /// «3 dic 2026».
+  static String dia(DateTime d) => '${fechaCorta(d).substring(4)} ${d.year}';
+
+  /// «3:05 p. m.».
+  static String hora(DateTime d) {
+    final int h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';
+  }
+
+  /// «Confirmado el 3 dic 2026 a las 3:05 p. m.» (sin fecha, solo «Confirmado»).
+  String get lineaConfirmado => confirmado == null
+      ? 'Confirmado'
+      : 'Confirmado el ${dia(confirmado!)} a las ${hora(confirmado!)}';
+
+  /// La línea de la hoja: quién lo confirmó, o quién lo anotó.
+  String get lineaDeQuien {
+    if (anotadoPor != null && anotadoPor!.isNotEmpty) {
+      return confirmado == null ? 'Anotado por $anotadoPor' : 'Anotado por $anotadoPor el ${dia(confirmado!)}';
+    }
+    return confirmado == null ? 'Confirmado' : '$lineaConfirmado por $quienCobro';
+  }
+
+  String get linea => '$quienPago le pagó ${rd(monto)} a $quienCobro';
+
+  /// El texto que se manda: una línea por dato.
+  String get texto => 'Recibo MiSan N.º $numero\n'
+      'San: $san\n'
+      '$linea\n'
+      '$concepto\n'
+      '$lineaConfirmado';
+}
+
+/// El recibo del pago [pagoId], o nulo si no es un pago confirmado (cuota o comisión) o quien mira no es
+/// parte del pago ni organiza ese san.
+Recibo? reciboDe(String pagoId) {
+  final LibroReal l = sanesReales.libro;
+  PagoReal? p;
+  for (final PagoReal x in l.pagos) {
+    if (x.id == pagoId) p = x;
+  }
+  if (p == null || p.estado != 'confirmado') return null;
+  if (p.tipo != 'cuota' && p.tipo != 'ganancia') return null;
+  final Set<String> mias = l.misFilas;
+  final String? sanId = l.sanDeFecha(p.fechaId);
+  final bool organizo = sanId != null && l.filaOrganiza(sanId) != null && mias.contains(l.filaOrganiza(sanId));
+  if (!mias.contains(p.de) && !mias.contains(p.para) && !organizo) return null;
+  final DateTime? d = l.diaDeFecha(p.fechaId);
+  String largo(DateTime x) {
+    final String s = fechaLarga(x);
+    return '${s[0].toLowerCase()}${s.substring(1)} de ${x.year}';
+  }
+
+  final String concepto = p.tipo == 'ganancia'
+      ? (d == null ? 'Comisión del cobro' : 'Comisión del cobro del ${largo(d)}')
+      : (d == null ? 'Cuota' : 'Cuota del ${largo(d)}');
+  final String? anoto = l.nombreDeQuienAnoto(p);
+  final String? tel = sanesReales.telefonoDeFila(p.de);
+  return Recibo(
+    pagoId: p.id,
+    numero: (p.id.length < 8 ? p.id : p.id.substring(0, 8)).toUpperCase(),
+    san: sanId == null ? '' : (sanPorId(sanId)?.nombre ?? ''),
+    quienPago: l.nombreDe(p.de),
+    quienCobro: l.nombreDe(p.para),
+    monto: p.monto,
+    concepto: concepto,
+    confirmado: p.revisado,
+    anotadoPor: anoto == null || anoto.isEmpty ? null : anoto,
+    telefonoDeQuienPago: tel.isEmpty ? null : tel,
+    cobraQuienLoAbre: mias.contains(p.para),
+  );
+}

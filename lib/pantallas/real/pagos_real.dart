@@ -15,6 +15,9 @@ import '../cuenta.dart';
 import '../detalle_cobro.dart' show ArgsDetalleCobro, mostrarDetalleCobro;
 import 'salida_real.dart' show CuentaParaDevolver, filasDeSalidasReal;
 import 'comprobante_real.dart';
+import 'recibo_real.dart';
+import '../../real/recibo.dart' show reciboDe;
+import '../../widgets/franja_fallo.dart' show claveNavegador;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
@@ -440,6 +443,13 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     return r == null || r.isEmpty ? null : r;
   }
 
+  /// El id de mi pago a [para] en esta fecha (para «Ver recibo»), o nulo.
+  String? _idDeMiPago(String para) {
+    final LibroReal l = sanesReales.libro;
+    final String? yo = l.miFila(widget.args.sanId);
+    return yo == null ? null : l.miPago(widget.args.fechaId, yo, para)?.id;
+  }
+
   /// Una tarjeta por cada pago que da el servidor, con SU monto (no se edita) y su estado.
   Widget _bloqueDelServidor(ThemeData t, MiPagoDeFecha x) {
     final String? cubre = x.cubiertaPor;
@@ -464,8 +474,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         inicio: const CuadritoIcono(IconoMiSan.persona),
         titulo: 'Para ${x.nombre}',
         subtitulo: linea,
-        pie: cubre != null || listo
+        pie: cubre != null
             ? null
+            : listo
+            ? BotonVerRecibo(pagoId: _idDeMiPago(x.para))
             : propio
                 ? Align(
                     alignment: Alignment.centerLeft,
@@ -596,7 +608,17 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
     setState(() => _ocupado = true);
     try {
       await revisarPagoReal(p, llego);
-      if (mounted) avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
+      if (mounted) {
+        if (llego && reciboDe(p.id) != null) {
+          // Quien cobra puede mandar el recibo en el acto.
+          avisar(context, 'Confirmado', accion: 'Enviar recibo', alTocar: () {
+            final BuildContext? raiz = claveNavegador.currentContext;
+            if (raiz != null) mostrarRecibo(raiz, p.id);
+          });
+        } else {
+          avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
+        }
+      }
       widget.alTerminar?.call();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
