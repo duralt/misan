@@ -4,6 +4,7 @@ import 'package:misan/calculadora.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/nuevo.dart';
+import 'package:misan/real/sanes_reales.dart' show miembroReal;
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
 import 'real_ayuda.dart';
@@ -58,16 +59,39 @@ void main() {
     await tester.tap(find.text(etiquetaFr));
     await tester.pumpAndSettle();
     await ponerComision(tester, pct);
-    // Un san de verdad con esos datos.
-    final San s = sanEnFormacion(SanNuevo(
+    // Un san de verdad con esos datos: n personas con un número cada una.
+    final San s = San(
+      id: 'prueba',
       nombre: 'Prueba',
+      rol: Rol.administras,
       cuota: cuota,
-      participantes: n,
+      frecuencia: fr.name,
+      numeros: n,
+      ganancia: 0,
+      gananciaPct: pct,
+      entrega: cuota * n,
+      fechaCuota: '',
+      proximo: 0,
+      tuNumero: 0,
+      administradora: yo.corto,
+      gracia: 2,
+      orden: OrdenSan.sorteo,
+      ordenFecha: '',
+      ordenPor: yo.corto,
+      turnos: const <Turno>[],
+      cuotas: const <CuotaMiembro>[],
+      modalidad: ModalidadSan.porNumeros,
+      asignaNumeros: AsignaNumeros.organizadora,
+      valorNumero: cuota,
+      topeNumeros: 1,
+      numerosPorFecha: 1,
+      participaciones: <Participacion>[
+        Participacion(yo, 1),
+        for (int i = 1; i < n; i++) Participacion(miembroReal(id: 'p$i', nombre: 'Persona $i'), 1),
+      ],
       calendario: calendarioDeCalculadora(fr, viernes),
       primerPago: viernes,
-      organiza: yo,
-      gananciaPct: pct,
-    ));
+    );
     final int cobro = s.cobroDeUnidades(1);
     expect(valorDe(tester, 'En cada fecha se recoge'), rd(cobro));
     expect(valorDe(tester, 'Quien cobra recibe'), rd(cobro - s.cuotaDeUnidades(1)));
@@ -81,7 +105,7 @@ void main() {
       expect(valorDe(tester, 'Comisión de quien organiza'), '${rd(g)} por fecha · ${rd(g * (n - 1))} en todo el san');
       expect(valorDe(tester, 'Quien cobra se queda con'), rd(cobro - s.cuotaDeUnidades(1) - g));
     }
-    final List<DateTime> fechas = fechasDePago(s.calendario!, s.primerPago!, s.nFechas);
+    final List<DateTime> fechas = s.fechasCobro;
     expect(valorDe(tester, 'Dura'),
         '${fechas.length} fechas: del ${fechaCorta(fechas.first)} ${fechas.first.year} al ${fechaCorta(fechas.last)} ${fechas.last.year}');
     await tester.ensureVisible(find.text('Ver todas').evaluate().isNotEmpty ? find.text('Ver todas') : find.text('Dura'));
