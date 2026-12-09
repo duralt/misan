@@ -6,6 +6,7 @@ import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../real/pagos_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart';
 
 // El comprobante de un pago se ve DENTRO de la app (nunca en otra pestaña: Safari de iPhone bloquea
 // las pestañas que se abren después de un `await`) y se adjunta con una miniatura que se puede ver.
@@ -112,7 +113,7 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
             IconButton(
               icon: const Icon(Icons.arrow_back_rounded),
               tooltip: 'Volver',
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => cerrarUnaVez(context),
             ),
             Expanded(
               child: Semantics(

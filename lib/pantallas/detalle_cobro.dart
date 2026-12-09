@@ -395,15 +395,13 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               onPressed: () => Navigator.of(context).pop(),
             ),
             Expanded(
-              child: Semantics(
-                header: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(_titulo, style: t.textTheme.titleMedium),
-                    Text(_a.san.nombre, style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  // El título es el encabezado de la hoja (así lo encuentra un lector de pantalla).
+                  Semantics(header: true, child: Text(_titulo, style: t.textTheme.titleMedium)),
+                  Text(_a.san.nombre, style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ],
               ),
             ),
             const SizedBox(width: 12),

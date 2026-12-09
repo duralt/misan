@@ -11,6 +11,7 @@ import '../../tema.dart';
 import '../../version/version.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+import '../../widgets/cerrar_hoja.dart';
 
 /// «Borrar mi cuenta» (ruta `/perfil/borrar`): dice qué se borra, pide confirmación con el correo y llama
 /// a `borrar_mi_cuenta`. Si el servidor dice que no, su mensaje queda fijo en la pantalla.
@@ -34,11 +35,11 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
         title: const Text('¿Borrar tu cuenta para siempre?'),
         content: Text('Se borra la cuenta de $correo.'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(d).colorScheme.error, foregroundColor: Theme.of(d).colorScheme.onError),
-            onPressed: () => Navigator.of(d).pop(true),
+            onPressed: () => cerrarUnaVez(d, true),
             child: const Text('Sí, borrarla'),
           ),
         ],
@@ -149,7 +150,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
         detalle: fallo?.detalle(versionCompilada),
       );
       if (!mounted) return;
-      nav.pop();
+      cerrarUnaVez(context);
       // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
       avisar(nav.context, 'Gracias. Lo recibimos y lo vamos a revisar.');
     } on ErrorDeServidor catch (e) {

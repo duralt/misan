@@ -28,6 +28,7 @@ import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
 import 'pagos_real.dart' show filasDePagosReal, filasMasAdelanteReal;
+import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
 const String textoPagosLuego = 'Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.';
@@ -250,7 +251,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
               titulo: 'Crear un san',
               flecha: true,
               alTocar: () {
-                Navigator.of(ctx).pop();
+                if (!cerrarUnaVez(ctx)) return;
                 Navigator.of(context).pushNamed('/nuevo');
               },
             ),
@@ -259,7 +260,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
               titulo: 'Unirme con un código',
               flecha: true,
               alTocar: () {
-                Navigator.of(ctx).pop();
+                if (!cerrarUnaVez(ctx)) return;
                 Navigator.of(context).pushNamed('/unirme');
               },
             ),
@@ -517,8 +518,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       builder: (BuildContext ctx) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Cerrar sesión')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Cerrar sesión')),
         ],
       ),
     );
@@ -830,10 +831,9 @@ class _EstadoHojaTerminos extends State<_HojaTerminos> {
       _enviando = true;
       _error = null;
     });
-    final NavigatorState nav = Navigator.of(context);
     try {
       await aceptarTerminosReal(versionDeTerminos);
-      if (mounted) nav.pop();
+      if (mounted) cerrarUnaVez(context);
     } on ErrorDeServidor catch (e) {
       if (mounted) {
         setState(() {

@@ -5,6 +5,7 @@ import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/campo_celular.dart';
 import '../../real/conectado.dart' show HojaProximaEntrega;
+import '../../widgets/cerrar_hoja.dart';
 
 /// «Tu celular» (ruta `/perfil/celular`): se guarda sin validar todavía.
 class PantallaCelularReal extends StatefulWidget {
@@ -49,7 +50,7 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
       setState(() => _guardando = false);
       return;
     }
-    Navigator.of(context).pop();
+    if (!cerrarUnaVez(context)) return;
     // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
     avisar(context, e164.isEmpty ? 'Celular quitado.' : 'Celular guardado.');
   }

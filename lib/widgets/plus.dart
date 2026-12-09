@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import 'cerrar_hoja.dart';
 
 /// La etiqueta pequeña «Plus» de las funciones de MiSan Plus.
 class EtiquetaPlus extends StatelessWidget {
@@ -69,7 +70,7 @@ void requierePlus(BuildContext context, VoidCallback siguiente,
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge),
+              child: Semantics(header: true, child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge)),
             ),
             const SizedBox(height: 8),
             Text(
@@ -80,13 +81,13 @@ void requierePlus(BuildContext context, VoidCallback siguiente,
             FilledButton(
               onPressed: () {
                 estado.activarPlus(sanId);
-                Navigator.of(hoja).pop(true);
+                if (!cerrarUnaVez(hoja, true)) return;
               },
               child: const Text('Activar Plus'),
             ),
             const SizedBox(height: 4),
             TextButton(
-              onPressed: () => Navigator.of(hoja).pop(false),
+              onPressed: () => cerrarUnaVez(hoja, false),
               child: const Text('Ahora no'),
             ),
           ],
@@ -119,7 +120,7 @@ void ofrecerPlusParaTi(BuildContext context) {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge),
+              child: Semantics(header: true, child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge)),
             ),
             const SizedBox(height: 8),
             Text(
@@ -128,12 +129,12 @@ void ofrecerPlusParaTi(BuildContext context) {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => Navigator.of(hoja).pop(true),
+              onPressed: () => cerrarUnaVez(hoja, true),
               child: const Text('Ver MiSan Plus'),
             ),
             const SizedBox(height: 4),
             TextButton(
-              onPressed: () => Navigator.of(hoja).pop(false),
+              onPressed: () => cerrarUnaVez(hoja, false),
               child: const Text('Ahora no'),
             ),
           ],

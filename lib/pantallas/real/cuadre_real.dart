@@ -12,6 +12,7 @@ import '../../widgets/boton_volver.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../xlsx/escribir_xlsx.dart';
+import '../../widgets/cerrar_hoja.dart';
 
 /// El texto del saldo que da el servidor: positivo debe, negativo se le debe.
 String textoSaldoReal(int saldo) {
@@ -107,7 +108,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                 Text('Le tocaba pagar ${rd(f.debiaPagar)}', style: t.textTheme.bodyLarge),
                 Text('Le tocaba cobrar ${rd(f.debiaCobrar)}', style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: () => Navigator.of(hoja).pop(), child: const Text('Entendido')),
+                FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
               ],
             ),
           ),

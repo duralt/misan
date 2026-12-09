@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../tema.dart';
 import 'iconos.dart';
 import 'monto.dart';
+import 'cerrar_hoja.dart';
 
 /// Miniatura dibujada del comprobante de una transferencia (56×72 si no se dice otra cosa).
 class MiniaturaCaptura extends StatelessWidget {
@@ -124,7 +125,7 @@ Future<void> mostrarCaptura(
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
+              onPressed: () => cerrarUnaVez(ctx),
               child: const Text('Cerrar'),
             ),
           ),

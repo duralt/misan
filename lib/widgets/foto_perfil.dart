@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 import 'avatar.dart';
+import 'cerrar_hoja.dart';
 
 /// Hoja para cambiar la foto: tomar, elegir, usar un avatar o quitar.
 /// En la maqueta no hay cámara ni galería: esas dos opciones solo avisan.
@@ -62,11 +63,11 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
     return Column(
       children: <Widget>[
         _opcion(context, 'Tomar foto', Icons.photo_camera_outlined, () {
-          Navigator.of(context).pop();
+          if (!cerrarUnaVez(context)) return;
           avisar(context, 'En la app real se abre la cámara');
         }),
         _opcion(context, 'Elegir de la galería', Icons.photo_library_outlined, () {
-          Navigator.of(context).pop();
+          if (!cerrarUnaVez(context)) return;
           avisar(context, 'En la app real se abre la galería');
         }),
         _opcion(context, 'Usar un avatar', Icons.account_circle_outlined, () {
@@ -75,7 +76,7 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
         if (hayAvatar)
           _opcion(context, 'Quitar foto', Icons.delete_outline, () {
             estado.ponerAvatar(null);
-            Navigator.of(context).pop();
+            if (!cerrarUnaVez(context)) return;
           }),
       ],
     );
@@ -115,7 +116,7 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
               customBorder: const CircleBorder(),
               onTap: () {
                 estado.ponerAvatar(i);
-                Navigator.of(context).pop();
+                if (!cerrarUnaVez(context)) return;
               },
               child: Container(
                 width: 64,

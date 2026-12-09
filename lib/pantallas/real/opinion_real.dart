@@ -4,6 +4,7 @@ import '../../real/opiniones.dart';
 import '../../servidor/servidor.dart';
 import '../../version/version.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+import '../../widgets/cerrar_hoja.dart';
 
 /// La hoja «¿Cómo te ha ido con MiSan?». Devuelve verdadero si la persona mandó su opinión y falso si
 /// tocó «Ahora no» o la cerró.
@@ -46,10 +47,9 @@ class _EstadoHojaOpinion extends State<HojaOpinion> {
       _enviando = true;
       _error = null;
     });
-    final NavigatorState nav = Navigator.of(context);
     try {
       await opinarReal(n, _comentario.text, widget.momento, versionCorta);
-      if (mounted) nav.pop(true);
+      if (mounted) cerrarUnaVez(context, true);
     } on ErrorDeServidor catch (e) {
       if (mounted) {
         setState(() {
@@ -108,7 +108,7 @@ class _EstadoHojaOpinion extends State<HojaOpinion> {
                 child: Text('Elige una nota para poder enviar.', style: t.textTheme.bodySmall),
               ),
             TextButton(
-              onPressed: _enviando ? null : () => Navigator.of(context).pop(false),
+              onPressed: _enviando ? null : () => cerrarUnaVez(context, false),
               child: const Text('Ahora no'),
             ),
           ],

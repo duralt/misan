@@ -113,7 +113,7 @@ Future<void> mostrarDesglose(BuildContext context, DesgloseCobro d, {String? tit
             if (titulo != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text(titulo, style: Theme.of(c).textTheme.titleLarge),
+                child: Semantics(header: true, child: Text(titulo, style: Theme.of(c).textTheme.titleLarge)),
               ),
             DesgloseCobroTarjeta(d),
           ],

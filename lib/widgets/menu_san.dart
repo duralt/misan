@@ -16,6 +16,7 @@ import '../pantallas/estado_cuenta.dart';
 import '../tema.dart';
 import 'cargando.dart';
 import 'plus.dart';
+import 'cerrar_hoja.dart';
 
 /// Los sanes que tienen estado de cuenta de muestra.
 bool _tieneEstado(San san) =>
@@ -53,7 +54,7 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
             FilledButton(
               onPressed: () {
                 estado.guardarPlantilla(san);
-                Navigator.of(hoja).pop();
+                if (!cerrarUnaVez(hoja)) return;
                 avisar(context, 'Plantilla guardada. La usas en Nuevo san → Desde una plantilla.');
               },
               child: const Text('Guardar plantilla'),

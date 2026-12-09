@@ -9,6 +9,7 @@ import '../../real/conectado.dart' show hojaProximaEntrega;
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart';
 
 /// Cuántas personas, además de quien organiza, ya entraron al san (aceptaron la invitación).
 int personasQueYaEntraron(String sanId) =>
@@ -40,8 +41,8 @@ Future<bool?> _confirmar(BuildContext context, String titulo, String texto, Stri
         title: Text(titulo),
         content: texto.isEmpty ? null : Text(texto),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(si)),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(si)),
         ],
       ),
     );
@@ -175,10 +176,10 @@ Future<void> hojaQuitarDelSanReal(BuildContext context, San san, Miembro m, Stri
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: t.colorScheme.error, foregroundColor: t.colorScheme.onError),
-              onPressed: () => Navigator.of(h).pop(true),
+              onPressed: () => cerrarUnaVez(h, true),
               child: const Text('Quitar del san'),
             ),
-            TextButton(onPressed: () => Navigator.of(h).pop(false), child: const Text('Cancelar')),
+            TextButton(onPressed: () => cerrarUnaVez(h, false), child: const Text('Cancelar')),
           ],
         ),
       );
@@ -268,7 +269,7 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
           ],
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: widget.validar(_c.text) ? () => Navigator.of(context).pop(_c.text) : null,
+            onPressed: widget.validar(_c.text) ? () => cerrarUnaVez(context, _c.text) : null,
             child: Text(widget.boton),
           ),
         ],

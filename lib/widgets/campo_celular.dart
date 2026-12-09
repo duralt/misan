@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../paises.dart';
 import '../tema.dart';
+import 'cerrar_hoja.dart';
 
 /// Lo que escribe quien pone un celular: el texto y el país. Una sola pieza para todas las
 /// pantallas (registro, Perfil, invitar, Armar, dividir, importar).
@@ -239,7 +240,7 @@ class _EstadoHojaPaises extends State<_HojaPaises> {
                         label: '${p.nombre}, más ${p.codigo}',
                         child: ExcludeSemantics(
                           child: InkWell(
-                            onTap: () => Navigator.of(context).pop(p),
+                            onTap: () => cerrarUnaVez(context, p),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 48),
                               child: Padding(

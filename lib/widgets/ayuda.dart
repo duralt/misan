@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
 import 'iconos.dart';
+import 'cerrar_hoja.dart';
 
 /// El «?» de una función: un circulito con blanco de toque de 48×48 que abre una hoja corta
 /// con qué hace, un ejemplo y un solo botón «Entendido». Todo el texto sale de `ayudas.dart`.
@@ -73,7 +74,7 @@ class _HojaAyuda extends StatelessWidget {
           ],
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => cerrarUnaVez(context),
             child: const Text('Entendido'),
           ),
         ],

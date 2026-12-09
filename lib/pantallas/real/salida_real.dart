@@ -39,8 +39,8 @@ Future<void> pedirSalirReal(BuildContext context, San san) async {
       title: const Text('Pedir salir del san'),
       content: const Text('Quien organiza decide. Te decimos cómo quedan las cuentas.'),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Pedir salir')),
+        TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Pedir salir')),
       ],
     ),
   );
@@ -68,8 +68,8 @@ Future<void> sacarDelSanReal(BuildContext context, San san, Miembro m) async {
       title: const Text('Sacar del san'),
       content: Text('Después buscas quién toma el número de ${m.corto}.'),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sacar del san')),
+        TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sacar del san')),
       ],
     ),
   );
@@ -192,8 +192,8 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
           content: Text('Vas a cobrar en dos fechas: la tuya (${f(propia)}) y la de ${l.nombreDe(x.miembro)} '
               '(${f(deQuien)}). También te toca pagar las dos cuotas en cada fecha.'),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, lo tomo yo')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, lo tomo yo')),
           ],
         ),
       );

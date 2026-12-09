@@ -64,8 +64,8 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
         title: const Text('¿Empezar el san?'),
         content: const Text('Ya no se podrá armar ni sortear otra vez.'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Empezar')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Empezar')),
         ],
       ),
     );
@@ -87,8 +87,8 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
         title: Text('¿Dejar el san en $que?'),
         content: Text('Tendrá ${contar(fechas, 'fecha', 'fechas')}.'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Dejarlo')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Dejarlo')),
         ],
       ),
     );
@@ -337,7 +337,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
       await _cambiarEntranSolos(true);
       if (_entranSolos != true || !mounted) return;
     }
-    Navigator.of(context).pop();
+    if (!cerrarUnaVez(context)) return;
     _copiar(widget.avisarEn, texto, aviso);
   }
 
@@ -358,7 +358,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
-          Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge),
+          Semantics(header: true, child: Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge)),
           // 1. El enlace del san: el camino principal para invitar.
           Grupo(titulo: 'Enlace del san', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
             Fila(
@@ -385,7 +385,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                         alignment: Alignment.centerLeft,
                         child: TextButton(
                           onPressed: () {
-                            Navigator.of(context).pop();
+                            if (!cerrarUnaVez(context)) return;
                             Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
                           },
                           child: const Text('Personas y fechas'),
@@ -448,7 +448,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonal(
                     onPressed: () {
-                      Navigator.of(context).pop();
+                      if (!cerrarUnaVez(context)) return;
                       Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
                     },
                     child: const Text('Agregar personas'),
@@ -502,15 +502,25 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
 /// Quien organiza quita a alguien que todavía no aceptó (`retirar_invitacion`).
 Future<void> quitarInvitacionReal(BuildContext context, San san, Miembro m) async {
   final String? fila = sanesReales.filaDe[san.id]?[m.id];
-  if (fila == null) return;
+  if (fila == null || !_enCursoInvitacion.add(fila)) return;
+  try {
+    await _quitarInvitacion(context, san, m, fila);
+  } finally {
+    _enCursoInvitacion.remove(fila);
+  }
+}
+
+final Set<String> _enCursoInvitacion = <String>{};
+
+Future<void> _quitarInvitacion(BuildContext context, San san, Miembro m, String fila) async {
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
       title: Text('¿Quitar a ${m.corto} del san?'),
       content: const Text('Todavía no aceptó la invitación.'),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Quitar')),
+        TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Quitar')),
       ],
     ),
   );
@@ -524,7 +534,7 @@ Future<void> quitarInvitacionReal(BuildContext context, San san, Miembro m) asyn
 }
 
 /// «Seguir» un san sin terminar del servidor: lo lee y abre /armar donde iba.
-Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) async {
+Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) => unaVez('seguir:${b.id}', () async {
   try {
     final String? sanId = await leerBorradorArmar(b.id);
     if (!context.mounted) return;
@@ -537,19 +547,17 @@ Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) async {
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
-}
-
-/// «Borrar» un san sin terminar del servidor.
-Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) async {
+});
+ del servidor.
+Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) => unaVez('borrar:${b.id}', () async {
   try {
     await borrarBorradorReal(b.id);
     if (context.mounted) avisar(context, 'Borré “${b.nombre}”');
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
-}
-
-/// «Así quedó»: después de sortear, cada fecha con quién cobra, y «Cómo se comprueba» (`ver_sorteo`).
+});
+: después de sortear, cada fecha con quién cobra, y «Cómo se comprueba» (`ver_sorteo`).
 Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
   return showModalBottomSheet<void>(
     context: context,
@@ -579,13 +587,13 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () {
-                Navigator.of(hoja).pop();
+                if (!cerrarUnaVez(hoja)) return;
                 comprobarSorteoDeSanReal(context, sanId);
               },
               child: const Text('Cómo se comprueba'),
             ),
             const SizedBox(height: 8),
-            FilledButton(onPressed: () => Navigator.of(hoja).pop(), child: const Text('Entendido')),
+            FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
           ],
         ),
       );

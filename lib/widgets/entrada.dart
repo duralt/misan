@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import 'cerrar_hoja.dart';
 
 /// Las tres formas de entrar: Google, Apple o el correo. Es la misma en «Crear mi cuenta» y en
 /// «Ya tengo cuenta». En la maqueta Google y Apple abren una hoja marcada como demostración.
@@ -78,11 +79,11 @@ Future<bool?> mostrarHojaProveedor(BuildContext context, String via) {
                   style: t.textTheme.bodyLarge),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
+                onPressed: () => cerrarUnaVez(ctx, true),
                 child: const Text('Seguir como Yokasta Rodríguez'),
               ),
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
+                onPressed: () => cerrarUnaVez(ctx, false),
                 child: const Text('Cancelar'),
               ),
             ],

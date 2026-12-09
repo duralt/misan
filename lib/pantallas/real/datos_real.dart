@@ -72,7 +72,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
       // Cuenta nueva: después de guardar el nombre se registra la aceptación (si el servidor ya la maneja).
       if (!_cambiando) await aceptarTerminosReal(versionDeTerminos);
       if (_cambiando) {
-        if (mounted) nav.pop(true);
+        if (mounted) cerrarUnaVez(context, true);
         return;
       }
       borradorDatos.borrar();

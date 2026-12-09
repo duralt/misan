@@ -15,6 +15,7 @@ import '../cuenta.dart';
 import '../detalle_cobro.dart' show ArgsDetalleCobro, mostrarDetalleCobro;
 import 'salida_real.dart' show CuentaParaDevolver, filasDeSalidasReal;
 import 'comprobante_real.dart';
+import '../../widgets/cerrar_hoja.dart';
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -281,8 +282,8 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           title: const Text('¿Enviar sin comprobante?'),
           content: Text('${x.nombre} tendrá que confirmar sin verlo.'),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Adjuntar comprobante')),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Enviar así')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Adjuntar comprobante')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Enviar así')),
           ],
         ),
       );
@@ -571,8 +572,8 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
         builder: (BuildContext d) => AlertDialog(
           title: Text('Este comprobante ya se usó en otro pago. ¿Confirmas que los ${rd(p.monto)} de $nombre sí te llegaron?'),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Revisar primero')),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, me llegó')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Revisar primero')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, me llegó')),
           ],
         ),
       );
@@ -585,8 +586,8 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
           title: Text('¿No te llegó el pago de $nombre?'),
           content: const Text('Le avisamos para que lo revise.'),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('No llegó')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('No llegó')),
           ],
         ),
       );
@@ -1001,8 +1002,8 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
         title: Text('¿Cubres la cuota de ${c.nombre}?'),
         content: Text('Le pagas tú a quien cobra y ${c.nombre} te lo devuelve a ti.'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('La cubro yo')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('La cubro yo')),
         ],
       ),
     );
