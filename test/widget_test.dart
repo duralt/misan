@@ -1480,7 +1480,7 @@ void main() {
     await abrir(tester, '/armar');
     await tester.tap(find.text('Agregar persona'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hace falta para invitar a esa persona por WhatsApp.'), findsOneWidget);
+    expect(find.textContaining('Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.'), findsOneWidget);
     await tester.enterText(campoDe('Nombre'), 'Hansel Soto');
     await tester.enterText(campoDe('Teléfono'), '809-555-0190');
     await tester.pump();
