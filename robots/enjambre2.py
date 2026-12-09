@@ -1022,6 +1022,10 @@ def armar_hasta_listo(nav, W, san):
         tocar(p, r"^Agregar$")
         p.wait_for_timeout(2500)
         print(f"      CONF Armar {nombre}: tras «Agregar» se lee: {u.volcado(p, 420)}", flush=True)
+        if hay(p, r"Agregar y poner otra") or hay(p, r"¿Qué turno pidió"):
+            tocar(p, r"^Agregar$")
+            p.wait_for_timeout(2500)
+            print(f"      CONF Armar {nombre}: SEGUNDO toque en «Agregar» → hoja abierta={hay(p, '¿Qué turno pidió')} · quedan={M.quedan(p)}", flush=True)
     t = " | ".join(u.leidos(p))
     print(f"      CONF Armar ({u.NAVEGADOR}): quedan={M.quedan(p)} · botón «Listo» presente={p.get_by_role('button', name=re.compile(r'^Listo$')).count()} · {u.volcado(p, 260)}", flush=True)
     print(f"      CONF Armar botones: {u.botones(p)[:300]}", flush=True)
