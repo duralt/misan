@@ -21,7 +21,7 @@ end $f$;
 -- Marisol (06) organiza. Darío 02, Junior 03, Ana 04, Eddy 05.
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.crear_san('{"nombre":"Uno","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":1,"primer_pago":"2027-12-06","mis_numeros":1}'::jsonb) $$,
-  'P0001', 'El cupo va de 2 a 1000 números', 'Hoy crear_san no admite un cupo de 1: el mínimo es 2');
+  'P0001', 'Un san puede tener de 2 a 100 números', 'Hoy crear_san no admite un cupo de 1: el mínimo es 2');
 
 -- agrandar de 2 a 4 y armar con cuatro
 select set_config('t.a', public.crear_san('{"nombre":"Chico","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":2,"numeros_por_fecha":1,"tope_por_persona":1,"orden":"a_mano","primer_pago":"2027-12-06","mis_numeros":1}'::jsonb)::text, true);
@@ -38,7 +38,7 @@ select is((select count(*)::int from public.sanes s where s.id = current_setting
 select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 1) $$, 'P0001', 'El san necesita al menos 2 lugares.', 'Menos de 2 lugares: no');
 select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 3.5) $$, 'P0001', 'El san necesita al menos 2 lugares.', 'Un cupo con decimales: no');
 select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 3) $$, 'P0001', 'Ya hay 4 números ocupados: no puede haber menos lugares.', 'Por debajo de los números que ya tiene la gente: no');
-select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 1001) $$, 'P0001', 'El cupo va de 2 a 1000 números', 'Más de 1000: no');
+select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 101) $$, 'P0001', 'Un san puede tener de 2 a 100 números', 'Más de 100: no');
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select throws_ok($$ select public.cambiar_cupo(current_setting('t.a')::uuid, 6) $$, 'P0001', 'Solo quien organiza cambia cuántos lugares tiene el san.', 'Una persona ajena no puede');
 select pg_temp.acepta('a0000000-0000-4000-8000-000000000002', current_setting('t.a')::uuid);
