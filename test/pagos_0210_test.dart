@@ -7,6 +7,7 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/comprobante_real.dart';
 import 'package:misan/real/pagos_reales.dart';
 import 'package:misan/servidor/servidor.dart';
+import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -193,6 +194,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'enviar_pago'), 1);
     expect(find.text('Listo: le avisamos a Berta Luna. Falta que confirme.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('«Enviar así» tocado dos veces con el servidor lento: se envía una vez y la pantalla sigue', (tester) async {
+    final ServidorFalso f = paraPagar();
+    prepararReal(f);
+    telefonoReal(tester);
+    await aPagar(tester);
+    await tester.tap(find.text('Ya pagué'));
+    await tester.pumpAndSettle();
+    f.demora = const Duration(milliseconds: 300);
+    final VoidCallback alTocar = tester
+        .widget<FilledButton>(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Enviar así')))
+        .onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(veces(f, 'enviar_pago'), 1);
+    expect(rutaVisible.value, '/pagar');
+    await cerrar(tester);
+  });
+
+  testWidgets('«No llegó» confirmado dos veces con el servidor lento: una llamada y Confirmar pagos sigue', (tester) async {
+    final ServidorFalso f = conDosPagos();
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/inicio');
+    claveNavegador.currentState!.pushNamed('/validar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No llegó').first);
+    await tester.pumpAndSettle();
+    f.demora = const Duration(milliseconds: 300);
+    final VoidCallback alTocar = tester
+        .widget<FilledButton>(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'No llegó')))
+        .onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(veces(f, 'revisar_pago'), 1);
+    expect(rutaVisible.value, '/validar');
     await cerrar(tester);
   });
 
