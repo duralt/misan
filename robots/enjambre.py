@@ -68,7 +68,7 @@ def donde(p):
         e.add("entrar")
     if "Armar el san" in junto:
         e.add("armar")
-    if re.search(r"Paso \d de 3", junto) or "Nuevo san" in junto:
+    if re.search(r"Paso \d de 3", junto):
         e.add("asistente")
     if "Empezar el san" in junto and "Armar el san" not in junto:
         e.add("san")
@@ -76,8 +76,10 @@ def donde(p):
         e.add("hoja-agregar")
     if re.search(r"Quitar del san", junto):
         e.add("hoja-persona")
-    if re.search(r"No se pudo cargar|Parece que algo falló", junto):
+    m = re.search(r".{0,50}(No se pudo cargar|Parece que algo falló).{0,60}", junto)
+    if m:
         e.add("error")
+        e.add("txt:" + m.group(0))
     return e, junto
 
 
@@ -100,11 +102,14 @@ def revisar(p, robot, ronda, pantalla, accion, esperada, texto_esperaba, espera=
     mal = False
     if not (e & set(esperada)):
         grav = "alta" if e & {"inicio", "entrar", "blanco"} else "media"
+        if "recargar" in accion and "inicio" in e:
+            grav = "baja"   # recargar la página siempre vuelve a Inicio: es como está hecha la app, se anota aparte
         hallazgo(grav, ronda, pantalla, accion, texto_esperaba, f"quedó en {sorted(e) or ['otra pantalla']}: {junto[:90]}",
                  captura(p, "hallazgo-" + accion))
         mal = True
     if "error" in e:
-        hallazgo("media", ronda, pantalla, accion, texto_esperaba, "sale un error visible", captura(p, "error-" + accion))
+        txt = next((x[4:] for x in e if x.startswith("txt:")), "")
+        hallazgo("media", ronda, pantalla, accion, texto_esperaba, "sale un error visible: " + txt, captura(p, "error-" + accion))
         mal = True
     if re.search(r"\bnull\b|Instance of|\{[^}]*\}|/rest/v1/", junto):
         hallazgo("media", ronda, pantalla, accion, "sin texto técnico", "texto crudo: " + junto[:80], captura(p, "crudo-" + accion))
@@ -139,7 +144,10 @@ def accionar(p, robot, travesura, patron, previo=None):
         tocar(p, patron, doble=True)
     elif travesura == "enter":
         p.keyboard.press("Enter")
-        tocar(p, patron)
+        try:
+            tocar(p, patron, espera=3)
+        except AssertionError:
+            pass   # el Enter ya hizo la acción y el botón desapareció
     elif travesura == "atras":
         tocar(p, patron)
         try:
@@ -203,7 +211,10 @@ def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso"):
         revisar(p, robot, ronda, "Nuevo san (paso 1)", accion + " nombre solo espacios", ["asistente"],
                 "no avanza ni crea el san")
         return p
-    accionar(p, robot, travesura, r"^Crear san$")
+    if travesura == "enter" and p.get_by_role("button", name=re.compile(r"^Crear san$")).count() == 0:
+        pass   # el Enter ya creó el san
+    else:
+        accionar(p, robot, travesura, r"^Crear san$")
     if travesura == "sinred":
         p.wait_for_timeout(1500)
         revisar(p, robot, ronda, "Nuevo san (paso 3)", accion + " (red cortada)", ["asistente", "armar"], "error claro y seguir en el asistente")
@@ -218,7 +229,8 @@ def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso"):
 
 
 def contar_sanes(robot, nombre):
-    return len(sdb(f"sanes?organizadora_id=eq.{robot.id}&select=id&nombre=eq.{nombre}"))
+    from urllib.parse import quote
+    return len(sdb(f"sanes?organizadora_id=eq.{robot.id}&select=id&nombre=eq.{quote(nombre)}"))
 
 
 def ronda_crear(nav, robot):
