@@ -69,13 +69,13 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
             children: <Widget>[
               CampoCelular(
                 controlador: _campo,
-                decoracion: campo('Celular',
+                decoracion: campo('Tu celular personal',
                     errorText: _campo.malo ? _campo.textoDeError : _error),
                 alCambiar: (String _) => setState(() => _error = null),
               ),
               const SizedBox(height: 12),
               Text(
-                'Con tu celular te encuentran quienes te invitan. Más adelante lo validaremos por WhatsApp.',
+                'Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan. Más adelante lo validaremos por WhatsApp.',
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),

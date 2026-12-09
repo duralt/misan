@@ -191,9 +191,10 @@ void main() {
       expect(find.text('Agregar tu celular'), findsOneWidget);
       await tocar(tester, find.text('Agregar tu celular'));
       expect(find.text('Tu celular'), findsOneWidget);
-      expect(find.textContaining('Más adelante lo validaremos por WhatsApp.'), findsOneWidget);
+      expect(find.text('Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan. Más adelante lo validaremos por WhatsApp.'),
+          findsOneWidget);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar')).onPressed, isNull);
-      await tester.enterText(campoDe('Celular'), '809-555-0150');
+      await tester.enterText(campoDe('Tu celular personal'), '809-555-0150');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
       await tester.pumpAndSettle();
@@ -212,7 +213,7 @@ void main() {
       };
       prepararReal(f);
       await abrir(tester, '/perfil/celular');
-      await tester.enterText(campoDe('Celular'), '809-555-0150');
+      await tester.enterText(campoDe('Tu celular personal'), '809-555-0150');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
       await tester.pumpAndSettle();
