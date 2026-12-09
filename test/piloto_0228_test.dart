@@ -8,7 +8,7 @@ import 'servidor_falso.dart';
 /// 0.22.8: la hoja «Agregar persona» de Armar ignora la segunda llamada (doble toque).
 /// Servidor falso, nombres inventados.
 void main() {
-  Future<void> abrirArmar(WidgetTester tester) async {
+  Future<ServidorFalso> abrirArmar(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -33,6 +33,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa Mora');
     await tester.pumpAndSettle();
+    return f;
   }
 
   Future<void> cerrar(WidgetTester tester) async {
@@ -42,7 +43,7 @@ void main() {
 
   testWidgets('Agregar tocado dos veces seguidas: Armar sigue ahí, la hoja se cierra y se agrega una sola persona',
       (tester) async {
-    await abrirArmar(tester);
+    final ServidorFalso f = await abrirArmar(tester);
     final Finder boton = find.widgetWithText(FilledButton, 'Agregar');
     final VoidCallback alTocar = tester.widget<FilledButton>(boton).onPressed!;
     // Dos toques sin cuadro de por medio.
@@ -52,6 +53,10 @@ void main() {
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Agregar y poner otra'), findsNothing);
     expect(find.text('Elsa Mora'), findsWidgets);
+    // Una sola persona: el borrador que se guarda en el servidor lleva a Elsa una vez.
+    final Map<String, Object?> datos = f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'guardar_borrador').$2;
+    final List<Object?> personas = ((datos['p_datos']! as Map<String, Object?>)['armado']! as Map<String, Object?>)['personas']! as List<Object?>;
+    expect(personas.where((Object? p) => '$p'.contains('Elsa Mora')).length, 1);
     await cerrar(tester);
   });
 
