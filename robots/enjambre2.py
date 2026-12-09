@@ -536,10 +536,10 @@ def ronda_miembros(nav, creadas):
                     tocar(p, r"^Adjuntar comprobante$", espera=20)
                 fc.value.set_files(ruta)
                 esperar(p, r"Comprobante listo", espera=40)
-            M.accionar(p, r_(r), "doble", r"^Ya pagué$")
+            M.accionar(p, r, "doble", r"^Ya pagué$")
             p.wait_for_timeout(1500)
             if not adj and hay(p, r"¿Enviar sin comprobante\?"):
-                M.accionar(p, r_(r), "doble", r"^Enviar así$")
+                M.accionar(p, r, "doble", r"^Enviar así$")
             M.revisar(p, r, ronda, "Pagar mi cuota", f"Ya pagué {'con' if adj else 'sin'} comprobante (doble)", ["san", "inicio", "armar", "asistente"] if False else [x for x in M.donde(p)[0]] or ["san"], "un solo pago enviado", espera=4)
             pg = [x for x in M.sdb(f"pagos?fecha_id=eq.{f['id']}&select=id,de_miembro_id") if x["de_miembro_id"] == mid[r.id]]
             M.ACC["n"] += 1
@@ -549,8 +549,6 @@ def ronda_miembros(nav, creadas):
                 M.ACC["bien"] += 1
         intento(ronda, "Pagar mi cuota", f"{r.nombre} paga", pagar, r)
 
-    def r_(r):
-        return r
     # quien cobra manda la comisión («Ya se la envié»)
     for r in dentro:
         f = next((x for x in fe if cob.get(x["id"]) == mid[r.id]), None)
