@@ -90,6 +90,9 @@ def revisar(p, robot, ronda, pantalla, accion, esperada, texto_esperaba, espera=
     e, junto = donde(p)
     ACC["n"] += 1
     mal = False
+    if esperada == "*":
+        esperada = [x for x in e if x not in ("blanco", "entrar", "inicio", "error")] or ["otra"]
+        e.add("otra")
     sinred = "sinred" in accion or "red cortada" in accion
     if sinred and "No hay conexión" in junto:
         e.discard("error")   # lo esperado: misma pantalla y el texto «No hay conexión»

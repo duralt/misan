@@ -321,7 +321,12 @@ def listo(pagina, espera=45):
                 pass
             forzado = True
         if time.time() > fin:
-            raise AssertionError("la app no mostró nada que se pueda leer")
+            try:
+                info = pagina.evaluate("() => (location.href.split('#')[1] || '') + ' | semántica=' + document.querySelectorAll('flt-semantics').length"
+                                       " + ' | glass=' + document.querySelectorAll('flt-glass-pane').length + ' | texto=' + document.body.innerText.slice(0, 80)")
+            except Exception as ex:
+                info = "página no disponible: " + type(ex).__name__
+            raise AssertionError("la app no mostró nada que se pueda leer (" + limpio(info) + ")")
         pagina.wait_for_timeout(500)
 
 
