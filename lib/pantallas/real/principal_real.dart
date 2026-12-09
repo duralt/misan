@@ -371,8 +371,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: _botonUnirme(context),
-                  )
-                else ...<Widget>[
+                  ),
+                if (_sanes.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+                      icon: const Icon(Icons.calculate_outlined),
+                      label: const Text('Calculadora de san'),
+                    ),
+                  ),
+                if (_sanes.isNotEmpty) ...<Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                     child: Semantics(
@@ -630,6 +639,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     ),
                   ]),
                 Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.ronda),
+                    titulo: 'Calculadora de san',
+                    subtitulo: 'Prueba los números antes de crear',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/calculadora'),
+                  ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.documento),
                     titulo: 'Términos de uso',

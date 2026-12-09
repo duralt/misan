@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../ayudas.dart';
+import '../calculadora.dart';
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
@@ -37,7 +38,10 @@ const List<String> _meses = <String>[
 
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
-  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false});
+  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial});
+
+  /// Los números que se probaron en la calculadora: el san empieza con ellos (todos iguales).
+  final DatosCalculadora? inicial;
 
   final String? sinTerminarId;
 
@@ -235,6 +239,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   @override
   void initState() {
     super.initState();
+    final DatosCalculadora? calc = widget.inicial;
+    if (calc != null) _ponerDeCalculadora(calc);
     _inicial = _huella();
     if (modoReal && widget.restaurar) _restaurarLocal();
     final String? id = widget.sinTerminarId;
@@ -250,6 +256,36 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         // Lo guardado no se pudo leer: se empieza en blanco.
       }
     }
+  }
+
+  /// Empieza con lo que se calculó: todos iguales, con esa cuota, frecuencia, primer cobro y comisión.
+  void _ponerDeCalculadora(DatosCalculadora d) {
+    _modalidad = ModalidadSan.igual;
+    _participantes = d.numeros.clamp(modoReal ? 2 : 3, 30).toInt();
+    _cuota.text = '${d.cuota}';
+    _frecuencia = d.frecuencia;
+    final List<int> dias = calendarioDeCalculadora(d.frecuencia, d.primerCobro).dias;
+    switch (d.frecuencia) {
+      case Frecuencia.semanal:
+        _diaSemana = dias.first;
+      case Frecuencia.mensual:
+        _diaMes = dias.first;
+      case Frecuencia.quincenal:
+        if (dias[0] == 15 && dias[1] == 30) {
+          _preset = 0;
+        } else if (dias[0] == 12 && dias[1] == 27) {
+          _preset = 1;
+        } else {
+          _preset = 2;
+          _otroA = dias[0];
+          _otroB = dias[1];
+        }
+    }
+    final List<DateTime> prox = _proximas;
+    final int i = prox.indexWhere((DateTime f) => f == DateTime(d.primerCobro.year, d.primerCobro.month, d.primerCobro.day));
+    _primero = i < 0 ? 0 : i;
+    _gananciaOn = d.comision > 0;
+    if (d.comision > 0) _gananciaPct = d.comision;
   }
 
   /// Modo real: devuelve lo escrito que quedó en el navegador antes de recargar la página (si tiene
@@ -883,6 +919,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
         ),
       ],
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+          child: const Text('Solo quiero calcular'),
+        ),
+      ),
     ];
   }
 

@@ -27,6 +27,8 @@ import 'pantallas/invitar.dart';
 import 'pantallas/miembro.dart';
 import 'pantallas/notificaciones.dart';
 import 'pantallas/numeros.dart';
+import 'calculadora.dart' show DatosCalculadora;
+import 'pantallas/calculadora.dart';
 import 'pantallas/nuevo.dart';
 import 'pantallas/orden.dart';
 import 'pantallas/pagar.dart';
@@ -178,6 +180,7 @@ class MisanApp extends StatelessWidget {
     '/san/contabilidad/miembros',
     '/cuenta',
     '/nuevo',
+    '/calculadora',
     '/como-te-avisamos',
     '/apariencia',
     '/demostracion',
@@ -334,8 +337,12 @@ class MisanApp extends StatelessWidget {
       case '/nuevo':
         {
           final Object? args = settings.arguments;
-          pantalla = PantallaNuevoSan(sinTerminarId: args is String ? args : null);
+          pantalla = PantallaNuevoSan(
+              sinTerminarId: args is String ? args : null, inicial: args is DatosCalculadora ? args : null);
         }
+        break;
+      case '/calculadora':
+        pantalla = PantallaCalculadora(primerCobroInicial: settings.arguments is DateTime ? settings.arguments as DateTime : null);
         break;
       case '/como-te-avisamos':
         pantalla = const PantallaAvisos();

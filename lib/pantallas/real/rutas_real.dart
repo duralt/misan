@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 
 import '../../datos.dart' show San, puedeOrganizar;
 import '../../real/sanes_reales.dart';
+import '../../calculadora.dart' show DatosCalculadora;
 import '../armar.dart';
+import '../calculadora.dart';
 import '../nuevo.dart';
 import '../../real/caja_negra.dart' show restaurarNuevoSan;
 
@@ -113,7 +115,13 @@ import 'vigila_sesion.dart';
     case '/unirme':
       return (pantalla: con(const PantallaUnirmeReal()), nombre: '/unirme');
     case '/nuevo':
-      return (pantalla: con(PantallaNuevoSan(restaurar: argumentos == restaurarNuevoSan)), nombre: '/nuevo');
+      return (
+        pantalla: con(PantallaNuevoSan(
+            restaurar: argumentos == restaurarNuevoSan, inicial: argumentos is DatosCalculadora ? argumentos : null)),
+        nombre: '/nuevo'
+      );
+    case '/calculadora':
+      return (pantalla: con(PantallaCalculadora(primerCobroInicial: argumentos is DateTime ? argumentos : null)), nombre: '/calculadora');
     case '/armar':
     case '/asignar':
       {
