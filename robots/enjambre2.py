@@ -906,6 +906,15 @@ def ronda_dinero(nav, creadas):
                 g = pagos_de(fq, "&tipo=eq.ganancia")
                 print(f"      CONF comisión doble ({'hoja' if via_hoja else 'Pagos'}): pagos ganancia {antes} → {len(g)} {[x['estado'] for x in g]}", flush=True)
                 M.ACC["n"] += 1
+                if not g:   # ¿no se registró el doble toque, o el botón no funciona? un toque normal lo dice
+                    try:
+                        M.accionar(p, Q, "ninguna", r"^Ya se la envié$")
+                        p.wait_for_timeout(3000)
+                        g2 = pagos_de(fq, "&tipo=eq.ganancia")
+                        print(f"      CONF comisión con UN toque tras el doble sin efecto: pagos ganancia {len(g2)} {[x['estado'] for x in g2]} · botón sigue={hay(p, r'Ya se la envié')}", flush=True)
+                    except Exception as ex:
+                        print(f"      CONF comisión con un toque: {u.limpio(ex)[:100]}", flush=True)
+                    g = pagos_de(fq, "&tipo=eq.ganancia")
                 if len(g) > 1:
                     M.hallazgo("alta", ronda, "Comisión", "enviar la comisión (doble)", "un solo pago tipo ganancia", f"{len(g)} en la base", "-")
                 elif len(g) == 0:
