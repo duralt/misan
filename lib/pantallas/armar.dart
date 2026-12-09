@@ -503,7 +503,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         clave: _claveEnlace,
         alAbrir: (Set<int> fechas, DateTime hasta) => _poner(_a.abrirEleccion(fechas, hasta)),
         alCerrar: () {
-          Navigator.of(hoja).pop();
+          if (!_cerrarHoja(hoja)) return;
           _cerrarEleccion();
         },
       ),
@@ -704,7 +704,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         fecha: puesto.fecha,
         alCambiar: _poner,
         alQuitar: (Armado antes, String nombre) {
-          Navigator.of(hoja).pop();
+          if (!_cerrarHoja(hoja)) return;
           _poner(antes.quitar(puesto.personaId));
           avisar(context, '$nombre ya no está', accion: 'Deshacer', alTocar: () => _poner(antes));
         },
@@ -1661,6 +1661,14 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 
 // ---------- Hoja «Agregar persona» ----------
 
+/// Cierra la hoja de [context] una sola vez: si ya se está cerrando (segundo toque, Enter), no hace
+/// nada. Un «pop» de más cerraría la pantalla de abajo. Devuelve si la cerró.
+bool _cerrarHoja(BuildContext context) {
+  if (ModalRoute.of(context)?.isCurrent != true) return false;
+  Navigator.of(context).pop();
+  return true;
+}
+
 /// Lo que está mal con un teléfono válido [e164] puesto a [personaId] (vacío: una persona nueva):
 /// es el propio celular de quien organiza o ya lo tiene otra persona del san. Nulo si se puede usar.
 String? _errorDeTelefonoArmado(Armado a, String personaId, String e164) {
@@ -1761,6 +1769,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   }
 
   void _agregar({required bool otra}) {
+    // Un segundo toque (o Enter) antes de que la hoja termine de cerrarse se ignora: si no, agregaba
+    // otra vez y su segundo «pop» cerraba también la pantalla Armar.
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     if (!_puede) return;
     if (_medias) {
       final int? f = _fecha;
@@ -1834,7 +1845,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                       inicio: AvatarPersona(m),
                       titulo: m.nombre,
                       alTocar: () {
-                        Navigator.of(hoja).pop();
+                        if (!_cerrarHoja(hoja)) return;
                         setState(() {
                           _contacto = m;
                           _nombre.text = m.nombre;
@@ -2053,7 +2064,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
       _focoTel.requestFocus();
       return;
     }
-    Navigator.of(context).pop();
+    _cerrarHoja(context);
   }
 
   String _resumen(Armado a) {
@@ -2107,7 +2118,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 IconButton(
                   icon: const Icon(Icons.arrow_back_rounded),
                   tooltip: 'Volver',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => _cerrarHoja(context),
                 ),
                 Expanded(
                   child: Semantics(header: true, child: Text(persona.nombre, style: t.textTheme.titleLarge)),
@@ -2262,7 +2273,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
   void _resolver(String id) {
     setState(() => _resueltas.add(id));
     if (widget.resultado.sinLugar.every((PersonaArmada x) => _resueltas.contains(x.id))) {
-      Navigator.of(context).pop();
+      _cerrarHoja(context);
     }
   }
 
@@ -2339,7 +2350,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton(
                             onPressed: () {
-                              Navigator.of(context).pop();
+                              if (!_cerrarHoja(context)) return;
                               widget.alCambiarNumeros(p.id);
                             },
                             child: Text('Cambiar los números de $corto'),

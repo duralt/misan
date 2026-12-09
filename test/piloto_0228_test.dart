@@ -69,4 +69,19 @@ void main() {
     expect(find.text('Agregar y poner otra'), findsOneWidget);
     await cerrar(tester);
   });
+
+  testWidgets('«Guardar» de la hoja de una persona tocado dos veces seguidas: Armar sigue ahí', (tester) async {
+    await abrirArmar(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elsa Mora').first);
+    await tester.pumpAndSettle();
+    final VoidCallback alTocar = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar')).onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(find.text('Armar el san'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Guardar'), findsNothing);
+    await cerrar(tester);
+  });
 }
