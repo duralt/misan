@@ -1012,9 +1012,16 @@ def armar_hasta_listo(nav, W, san):
             p.wait_for_timeout(500)
         M.escribir_libre(p, r"^Nombre$", nombre)
         if tel:
-            M.escribir_libre(p, r"Teléfono", tel)
+            try:
+                escribir(p, r"Teléfono", tel, espera=6)
+                print("      CONF Armar: el teléfono se escribió bien (con bajada de pantalla)", flush=True)
+            except AssertionError as ex:
+                print(f"      CONF Armar: el teléfono NO se pudo escribir: {u.limpio(ex)[:100]}", flush=True)
+        vals = p.evaluate("() => Array.from(document.querySelectorAll('input,textarea')).map(e => (e.getAttribute('aria-label') || '').slice(0, 14) + '=' + (e.type === 'tel' || /fono/i.test(e.getAttribute('aria-label') || '') ? '(tel,' + e.value.length + ' dígitos)' : e.value.slice(0, 14)))")
+        print(f"      CONF Armar {nombre}: campos antes de «Agregar»: {vals}", flush=True)
         tocar(p, r"^Agregar$")
         p.wait_for_timeout(2500)
+        print(f"      CONF Armar {nombre}: tras «Agregar» se lee: {u.volcado(p, 420)}", flush=True)
     t = " | ".join(u.leidos(p))
     print(f"      CONF Armar ({u.NAVEGADOR}): quedan={M.quedan(p)} · botón «Listo» presente={p.get_by_role('button', name=re.compile(r'^Listo$')).count()} · {u.volcado(p, 260)}", flush=True)
     print(f"      CONF Armar botones: {u.botones(p)[:300]}", flush=True)
