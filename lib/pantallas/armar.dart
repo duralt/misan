@@ -29,6 +29,7 @@ import '../widgets/grupo.dart';
 import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/iconos.dart';
 import 'comprobar.dart';
+import 'real/invitar_whatsapp.dart';
 import 'invitar.dart' show HojaWhatsApp, contactosMuestra;
 import 'numeros.dart';
 
@@ -209,6 +210,22 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       }
       await _borrarBorrador();
       _terminado = true;
+      if (!mounted) return;
+      // Quienes tienen la app y aún no tienen su invitación: se les manda desde aquí, con su enlace.
+      {
+        List<PorInvitar> porInvitar = const <PorInvitar>[];
+        try {
+          porInvitar = <PorInvitar>[
+            for (final PorInvitar p in await porInvitarDelSan(widget.san.id))
+              if (!invitacionesEnviadas.contains(p.fila)) p,
+          ];
+        } on ErrorDeServidor {
+          // Sin la lista no se ofrece; en Miembros queda el botón de cada persona.
+        }
+        if (porInvitar.isNotEmpty && mounted) {
+          await mostrarInvitaALosQueTienenApp(context, porInvitar, widget.san.nombre);
+        }
+      }
       if (!mounted) return;
       nav.pushReplacementNamed('/san/${widget.san.id}');
       avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
@@ -1953,7 +1970,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                   .copyWith(
                 helperText: _sinApp
                     ? 'Opcional: con su celular le avisas por WhatsApp.'
-                    : 'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                    : 'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
                 helperMaxLines: 3,
               ),
               alCambiar: (String _) => setState(() {}),
@@ -1984,7 +2001,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 decoracion: campo('Teléfono', errorText: _telefono2Mal ? _telefono2.textoDeError : _errorTelefono2)
                     .copyWith(
                   helperText:
-                      'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                      'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
                   helperMaxLines: 3,
                 ),
                 alCambiar: (String _) => setState(() {}),
@@ -2226,7 +2243,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 foco: _focoTel,
                 decoracion: campo('Teléfono', errorText: telMal ? _telefono.textoDeError : _errorTel).copyWith(
                   helperText:
-                      'Hace falta para invitar a esa persona por WhatsApp. Si no lo tienes ahora, ponlo antes de terminar.',
+                      'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
                   helperMaxLines: 3,
                 ),
                 alCambiar: (String v) {

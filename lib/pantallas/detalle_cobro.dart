@@ -15,6 +15,7 @@ import '../real/avisos_reales.dart' show cuandoTexto;
 import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
 import 'real/pagos_real.dart' show BotonEnviarComision, RevisarPagoTarjeta, fechaIdReal;
 import 'real/comprobante_real.dart' show verComprobanteReal;
+import '../widgets/cerrar_hoja.dart';
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
 class ArgsDetalleCobro {
@@ -177,6 +178,61 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     }
   }
 
+  /// «Recordarle»: siempre a la vista; abre una ventana que explica y, si se puede, pide confirmar.
+  Future<void> _tocarRecordarle(FilaDetalleCobro f) async {
+    final String id = f.miembroId ?? f.nombre;
+    final String dia = fechaCorta(_a.fecha).substring(4);
+    final bool sinApp = f.sinApp || _sinApp.contains(id);
+    final bool yaRecordado = _recordados.contains(id);
+    if ((!f.puedeRecordar && !_sinApp.contains(id)) || f.miembroId == null || yaRecordado) {
+      final String motivo = yaRecordado
+          ? 'Ya le recordaste hoy a ${f.nombre}.'
+          : ((f.porqueNo ?? '').trim().isEmpty ? 'Todavía no se le puede enviar un recordatorio.' : f.porqueNo!);
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: const Text('Todavía no se le puede recordar'),
+          content: Text(motivo),
+          actions: <Widget>[
+            FilledButton(onPressed: () => cerrarUnaVez(d), child: const Text('Entendido')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (sinApp) {
+      final bool? escribir = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: Text('Recordarle a ${f.nombre}'),
+          content: Text('${f.nombre} no tiene la app: no le llega el aviso. Escríbele tú.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+            if (f.telefono != null)
+              FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Escribirle por WhatsApp')),
+          ],
+        ),
+      );
+      if (escribir == true && f.telefono != null) {
+        abrirEnlace(urlWhatsApp(f.telefono!,
+            texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia)));
+      }
+      return;
+    }
+    final bool? enviar = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        title: Text('Recordarle a ${f.nombre}'),
+        content: Text('Le llegará un aviso en MiSan: le falta enviarte ${rd(f.monto)} de tu cobro del $dia.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Enviar recordatorio')),
+        ],
+      ),
+    );
+    if (enviar == true && mounted) await _recordar(f);
+  }
+
   PagoReal _pagoDe(FilaDetalleCobro f) {
     for (final PagoReal p in sanesReales.libro.pagos) {
       if (p.id == f.pagoId) return p;
@@ -206,7 +262,8 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     if (porConfirmar && f.puedoRevisar == false) estadoTexto = 'Falta que lo confirme ${_a.cobrador.corto}';
     if (faltaOno && _recordados.contains(id)) estadoTexto = 'Le recordaste hoy';
     final TextStyle tenue = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
-    final bool puedeRec = faltaOno && _esMio && f.puedeRecordar && f.miembroId != null && !_recordados.contains(id) && !_sinApp.contains(id);
+    // «Recordarle» sale siempre en «Falta» y «No llegó» de mi cobro; la ventana dice si se puede.
+    final bool puedeRec = faltaOno && _esMio && f.miembroId != null;
     final String dia = fechaCorta(_a.fecha).substring(4);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -239,8 +296,8 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           if (puedeRec)
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: _recordando.contains(id) ? null : () => _recordar(f),
+              child: TextButton(
+                onPressed: _recordando.contains(id) ? null : () => _tocarRecordarle(f),
                 child: _recordando.contains(id)
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('Recordarle'),

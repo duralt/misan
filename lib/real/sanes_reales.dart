@@ -526,3 +526,13 @@ Future<void> recargarTrasGuardar() async {
 }
 
 const String textoNoSeActualizo = 'Se guardó, pero no pudimos actualizar la pantalla.';
+
+extension TelefonoDeFila on SanesReales {
+  /// El celular de una fila de miembro, si quien organiza lo puede leer (vacío si no hay).
+  String telefonoDeFila(String fila) {
+    for (final Map<String, Object?> c in _filas['miembros_contacto'] ?? const <Map<String, Object?>>[]) {
+      if ('${c['miembro_id']}' == fila && c['telefono'] != null) return '${c['telefono']}';
+    }
+    return '';
+  }
+}

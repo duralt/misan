@@ -14,8 +14,11 @@ Future<ArchivoElegido?> elegirArchivo() async => null;
 /// En la VM no hay navegador: no elige ninguna imagen.
 Future<String?> elegirImagen() async => null;
 
-/// En la VM no hay navegador: no abre nada.
-void abrirEnlace(String url) {}
+/// Los enlaces que se pidió abrir (solo en la VM: las pruebas miran aquí qué se abriría).
+final List<String> enlacesAbiertos = <String>[];
+
+/// En la VM no hay navegador: no abre nada; solo anota el enlace para las pruebas.
+void abrirEnlace(String url) => enlacesAbiertos.add(url);
 
 /// En la VM no hay navegador: no elige ningún comprobante.
 Future<ArchivoElegido?> elegirComprobante() async => null;

@@ -76,11 +76,12 @@ void main() {
     f.respuestasRpc['recordar_pago'] = 'aviso';
     await tester.tap(find.text('Recordarle'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar recordatorio'));
+    await tester.pumpAndSettle();
     expect(veces(f, 'recordar_pago'), 1);
     expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'recordar_pago').$2,
         <String, Object?>{'p_fecha': 'f-2', 'p_de_miembro': 'm-4'});
     expect(find.text('Le recordaste hoy'), findsOneWidget);
-    expect(find.text('Recordarle'), findsNothing);
     await cerrar(tester);
   });
 
@@ -91,12 +92,14 @@ void main() {
     f.respuestasRpc['recordar_pago'] = 'sin_app';
     await tester.tap(find.text('Recordarle'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar recordatorio'));
+    await tester.pumpAndSettle();
     expect(find.text('Doña Tita no tiene la app.'), findsOneWidget);
     expect(find.text('Escribirle por WhatsApp'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('si no se puede recordar: sin botón y el porqué tal cual', (tester) async {
+  testWidgets('si no se puede recordar: el porqué tal cual (y «Recordarle» explica)', (tester) async {
     await abrirHoja(tester, <Object?>[
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{
         'puede_recordar': false,
@@ -104,7 +107,7 @@ void main() {
         'ultimo_recordatorio': DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String(),
       }),
     ]);
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.text('Recordarle'), findsOneWidget);
     expect(find.text('Beto R. todavía tiene 1 día de gracia (hasta el 19 dic): aún no se le puede enviar recordatorio.'), findsOneWidget);
     expect(find.textContaining('Último recordatorio:'), findsOneWidget);
     await cerrar(tester);
@@ -118,6 +121,8 @@ void main() {
       if (fn == 'recordar_pago') throw ErrorDeServidor('Ya le recordaste hoy a Beto R.');
     };
     await tester.tap(find.text('Recordarle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar recordatorio'));
     await tester.pumpAndSettle();
     expect(find.text('Ya le recordaste hoy a Beto R.'), findsOneWidget);
     await cerrar(tester);

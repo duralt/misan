@@ -555,3 +555,46 @@ Future<void> reportarProblemaReal(String texto, String pantalla, String version,
         () => servidor.rpc('reportar_problema', <String, Object?>{...base, 'p_texto': '$texto\n\n$detalle'}));
   }
 }
+
+// ---------- Invitar por WhatsApp ----------
+
+/// Lo que se le escribe a quien se agregó al san, con su enlace personal.
+String mensajeDeInvitacion({required String nombre, required String san, required String enlace}) =>
+    'Hola $nombre, te invito a mi san “$san” en MiSan. Entra con este enlace para aceptar: $enlace';
+
+/// Una persona con la app a la que todavía no se le manda su invitación.
+class PorInvitar {
+  const PorInvitar({required this.fila, required this.nombre, required this.enlace, required this.telefono});
+
+  final String fila;
+  final String nombre;
+  final String enlace;
+
+  /// Vacío si no se tiene su celular.
+  final String telefono;
+}
+
+/// Las filas a las que ya se les tocó «Invitar por WhatsApp» en esta sesión.
+final Set<String> invitacionesEnviadas = <String>{};
+
+/// Quienes tienen la app y siguen sin responder, con su enlace personal (`invitaciones_del_san`).
+/// Quien llevas tú (sin la app) no sale: no tiene enlace.
+Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
+  final Object? r =
+      await vigilarSesion(() => servidor.rpc('invitaciones_del_san', <String, Object?>{'p_san': sanId}));
+  final List<PorInvitar> gente = <PorInvitar>[];
+  if (r is List) {
+    for (final Object? x in r) {
+      if (x is! Map || x['codigo'] == null) continue;
+      final String fila = '${x['miembro_id']}';
+      if (sanesReales.libro.esSinAppFila(fila)) continue;
+      gente.add(PorInvitar(
+        fila: fila,
+        nombre: '${x['nombre'] ?? ''}',
+        enlace: enlacePersonal('${x['codigo']}'),
+        telefono: sanesReales.telefonoDeFila(fila),
+      ));
+    }
+  }
+  return gente;
+}

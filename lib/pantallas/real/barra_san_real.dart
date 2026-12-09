@@ -11,6 +11,7 @@ import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../comprobar.dart';
+import 'invitar_whatsapp.dart';
 
 /// Modo real: lo que hace quien organiza con un san que se está armando, debajo de la pantalla
 /// del san: «Armar» (por números), «Sortear» (si se sortea en la app) y «Empezar el san».
@@ -463,6 +464,17 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                     ? Wrap(
                         spacing: 4,
                         children: <Widget>[
+                          if (!sanesReales.libro.esSinAppFila(g.fila))
+                            BotonInvitar(
+                              persona: PorInvitar(
+                                fila: g.fila,
+                                nombre: g.nombre,
+                                enlace: enlacePersonal(_codigos![g.fila]!),
+                                telefono: sanesReales.telefonoDeFila(g.fila),
+                              ),
+                              san: san.nombre,
+                              alTocar: () => setState(() {}),
+                            ),
                           TextButton.icon(
                             icon: const Icon(Icons.link_rounded),
                             label: const Text('Compartir su enlace'),

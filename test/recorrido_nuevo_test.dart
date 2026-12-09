@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/armar.dart';
+import 'package:misan/real/acciones_reales.dart' show invitacionesEnviadas;
 import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/servidor/servidor.dart';
 
@@ -136,6 +138,10 @@ void main() {
     await agregar(tester, 'Elsa Mora', celular: '8095550101');
     await agregar(tester, 'Gil Soto', sinApp: true);
     await seguir(tester, 'Listo', paso: 'guardar la gente');
+    // Al terminar de armar se ofrece invitar a quien tiene la app.
+    expect(find.text('Invita a quienes tienen la app'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Listo')));
+    await tester.pumpAndSettle();
     // El cupo va dentro de `armar_san`: ya no hay una llamada aparte.
     expect(veces(f, 'cambiar_cupo'), 0);
     expect(datosDe(f, 'armar_san')['p_cupo'], 3);
@@ -263,5 +269,120 @@ void main() {
     // La hoja sigue abierta. Solo cabe quien organiza: el san está completo.
     expect(find.textContaining('El san está completo (1 de 1)'), findsOneWidget);
     await cerrar(tester);
+  });
+
+  /// Como [servidorQueArma], y quien organiza puede leer el celular de quienes agregó con celular
+  /// (menos de [sinContacto]: de ese no se guarda el celular).
+  ServidorFalso servidorConContactos({String? sinContacto}) {
+    final ServidorFalso f = servidorQueArma();
+    final void Function(String, Map<String, Object?>)? antes = f.alLlamar;
+    f.alLlamar = (String funcion, Map<String, Object?> d) {
+      antes?.call(funcion, d);
+      if (funcion != 'armar_san') return;
+      final List<Object?> gente = d['p_gente']! as List<Object?>;
+      f.tablas['miembros_contacto'] = <Map<String, Object?>>[];
+      int k = 10;
+      for (final Object? x in gente) {
+        final Map<Object?, Object?> g = x! as Map<Object?, Object?>;
+        if (g['yo'] == true) continue;
+        final String fila = 'm-${k++}';
+        if (g['telefono'] != null && '${g['telefono']}'.isNotEmpty && g['nombre'] != sinContacto) {
+          f.tablas['miembros_contacto']!.add(<String, Object?>{'miembro_id': fila, 'telefono': '+18095550101'});
+        }
+      }
+    };
+    return f;
+  }
+
+  const String enlaceElsa = 'https://duralt.github.io/misan/beta/#/u/aB3-dE5_gH7jK9mN';
+
+  group('0.22.13: invitar por WhatsApp al terminar de armar', () {
+    setUp(() {
+      enlacesAbiertos.clear();
+      invitacionesEnviadas.clear();
+    });
+
+    Future<ServidorFalso> armarConTres(WidgetTester tester) async {
+      final ServidorFalso f = servidorConContactos(sinContacto: 'Hugo Paz');
+      f.respuestasRpc['invitaciones_del_san'] = <Object?>[
+        <String, Object?>{'miembro_id': 'm-10', 'nombre': 'Elsa Mora', 'numeros': 1, 'codigo': 'aB3-dE5_gH7jK9mN'},
+        <String, Object?>{'miembro_id': 'm-11', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
+      ];
+      prepararReal(f);
+      await crearSanIgual(tester);
+      await agregar(tester, 'Elsa Mora', celular: '8095550101');
+      await agregar(tester, 'Hugo Paz', celular: '8095550102');
+      await agregar(tester, 'Gil Soto', sinApp: true);
+      await seguir(tester, 'Listo', paso: 'guardar la gente');
+      return f;
+    }
+
+    testWidgets('«Listo» ofrece la lista: con celular abre WhatsApp con su número y su enlace; sin él copia; «La llevo yo» no sale',
+        (WidgetTester tester) async {
+      await armarConTres(tester);
+      final Finder hoja = find.byType(AlertDialog);
+      expect(find.text('Invita a quienes tienen la app'), findsOneWidget);
+      expect(find.descendant(of: hoja, matching: find.text('Elsa Mora')), findsOneWidget);
+      expect(find.descendant(of: hoja, matching: find.text('Hugo Paz')), findsOneWidget);
+      expect(find.descendant(of: hoja, matching: find.text('Gil Soto')), findsNothing);
+      expect(find.text('Invitar por WhatsApp'), findsOneWidget);
+      expect(find.text('Copiar su enlace'), findsOneWidget);
+      await tester.tap(find.text('Invitar por WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(enlacesAbiertos, <String>[
+        'https://wa.me/18095550101?text=${Uri.encodeComponent('Hola Elsa Mora, te invito a mi san “San de prueba” en MiSan. Entra con este enlace para aceptar: $enlaceElsa')}',
+      ]);
+      expect(find.text('Invitación enviada'), findsOneWidget);
+      await tester.tap(find.text('Copiar su enlace'));
+      await tester.pumpAndSettle();
+      expect(enlacesAbiertos.length, 1);
+      expect(find.text('Copiamos el enlace de Hugo Paz'), findsOneWidget);
+      await tester.tap(find.descendant(of: hoja, matching: find.text('Listo')));
+      await tester.pumpAndSettle();
+      expect(find.text('Invita a quienes tienen la app'), findsNothing);
+      expect(find.byType(PantallaArmar), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('en Miembros la misma persona sigue con su botón hasta que acepta', (WidgetTester tester) async {
+      final ServidorFalso f = await armarConTres(tester);
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Listo')));
+      await tester.pumpAndSettle();
+      await seguir(tester, 'Invitar', paso: 'invitar');
+      expect(find.text('Invitar por WhatsApp'), findsOneWidget);
+      await tester.tap(find.text('Invitar por WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 9));
+      // Elsa acepta: ya no hay botón para ella.
+      enlacesAbiertos.clear();
+      f.tablas['miembros'] = <Map<String, Object?>>[
+        for (final Map<String, Object?> m in f.tablas['miembros']!)
+          m['id'] == 'm-10' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
+      ];
+      f.respuestasRpc['invitaciones_del_san'] = <Object?>[
+        <String, Object?>{'miembro_id': 'm-11', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
+      ];
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-9'));
+      await tester.pumpAndSettle();
+      await sanesReales.cargar();
+      await tester.pumpAndSettle();
+      await seguir(tester, 'Invitar', paso: 'invitar otra vez');
+      expect(find.text('Aceptó'), findsOneWidget);
+      expect(find.text('Invitar por WhatsApp'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('si solo hay personas que llevas tú, no se abre ninguna lista', (WidgetTester tester) async {
+      final ServidorFalso f = servidorConContactos();
+      f.respuestasRpc['invitaciones_del_san'] = <Object?>[];
+      prepararReal(f);
+      await crearSanIgual(tester);
+      await agregar(tester, 'Gil Soto', sinApp: true);
+      await seguir(tester, 'Listo', paso: 'guardar la gente');
+      expect(find.text('Invita a quienes tienen la app'), findsNothing);
+      await cerrar(tester);
+    });
   });
 }
