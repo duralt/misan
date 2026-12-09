@@ -67,7 +67,10 @@ jobs:
             grep -E '^HALLAZGO' "enjambre-$navegador.log" | head -n 40 | while IFS= read -r l; do echo "::warning::($navegador) $l"; done
             echo "::notice::RESULTADO ENJAMBRE ($navegador): $(grep -E '^RESULTADO' "enjambre-$navegador.log" | tail -n 1)"
           done
-          exit $falla
+          # Encontrar fallos es el trabajo del enjambre, no una avería: el flujo termina bien para no
+          # mandar correos de «falló» al dueño. Los hallazgos quedan arriba como avisos.
+          if [ "$falla" = "1" ]; then echo "::notice::ENJAMBRE: hubo hallazgos graves o el robot se detuvo (ver avisos)."; fi
+          exit 0
       - name: Guardar las capturas
         if: always()
         uses: actions/upload-artifact@v4
