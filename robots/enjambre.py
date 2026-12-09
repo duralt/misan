@@ -12,17 +12,7 @@ import time
 
 import util as u
 from util import ok, fallo, Corte, http, lista, tocar, escribir, esperar, hay
-import util as _u
-
-
-def abrir_app(robot, ruta=""):
-    """Abre la app y, si sale el aviso de términos de la primera entrada, lo acepta («Acepto y sigo»)."""
-    _u.abrir_app(robot, ruta)
-    try:
-        tocar(robot.pagina, r"^Acepto y sigo$", espera=5)
-        robot.pagina.wait_for_timeout(1500)
-    except AssertionError:
-        pass
+from util import abrir_app
 
 IGNORO = ("404 (Failed to load resource)", "Failed to load resource con 404",
           "sin red: Failed to load resource / Failed to fetch / ERR_ (solo mientras la red está cortada a propósito)",
@@ -100,6 +90,20 @@ def revisar(p, robot, ronda, pantalla, accion, esperada, texto_esperaba, espera=
     e, junto = donde(p)
     ACC["n"] += 1
     mal = False
+    sinred = "sinred" in accion or "red cortada" in accion
+    if sinred and "No hay conexión" in junto:
+        e.discard("error")   # lo esperado: misma pantalla y el texto «No hay conexión»
+    if sinred and "error" in e:
+        # una sola línea para todas las acciones sin red mientras la app siga mostrando la franja
+        hallazgo("media", ronda, "varias pantallas", "cualquier acción sin red (agrupado)",
+                 "misma pantalla + texto «No hay conexión», sin franja de reporte",
+                 "sale la franja «Parece que algo falló. ¿Quieres reportarlo?»", captura(p, "franja-sinred"))
+        e.discard("error")
+    if "recargar" in accion and "inicio" in e and not (e & set(esperada)):
+        hallazgo("baja", ronda, "varias pantallas", "recargar la página a mitad de cualquier acción (agrupado)",
+                 "seguir en la misma pantalla", "vuelve a Inicio (lo arregla la 0.22.10)", captura(p, "recarga-inicio"))
+        ACC["bien"] += 1
+        return e
     if not (e & set(esperada)):
         grav = "alta" if e & {"inicio", "entrar", "blanco"} else "media"
         if "recargar" in accion and "inicio" in e:
@@ -108,6 +112,7 @@ def revisar(p, robot, ronda, pantalla, accion, esperada, texto_esperaba, espera=
                  captura(p, "hallazgo-" + accion))
         mal = True
     if "error" in e:
+        cerrar_franja(p)
         txt = next((x[4:] for x in e if x.startswith("txt:")), "")
         hallazgo("media", ronda, pantalla, accion, texto_esperaba, "sale un error visible: " + txt, captura(p, "error-" + accion))
         mal = True
@@ -138,8 +143,19 @@ def nuevo_robot(letra, nombre, creadas):
 TRAVESURAS = ("ninguna", "doble", "enter", "atras", "recargar", "sinred")
 
 
+def cerrar_franja(p):
+    """Cierra la franja «Parece que algo falló» que haya quedado de antes (con «No»): no es un hallazgo nuevo."""
+    try:
+        if "Parece que algo falló" in " | ".join(u.leidos(p)):
+            tocar(p, r"^No$", espera=3)
+            p.wait_for_timeout(500)
+    except Exception:
+        pass
+
+
 def accionar(p, robot, travesura, patron, previo=None):
     """Toca el botón `patron` con la travesura. `previo`: función que se llama antes (p. ej. teclear)."""
+    cerrar_franja(p)
     if travesura == "doble":
         tocar(p, patron, doble=True)
     elif travesura == "enter":
@@ -416,6 +432,12 @@ def main():
     t0 = time.time()
     print(f"corrida {u.CORRIDA} navegador {u.NAVEGADOR} ronda {RONDA}", flush=True)
     print("ignoro: " + "; ".join(IGNORO), flush=True)
+    try:
+        import urllib.request
+        with urllib.request.urlopen(u.APP_URL + "ahora.json", timeout=20) as r:
+            print("versión publicada (ahora.json): " + u.limpio(r.read().decode()[:160]), flush=True)
+    except Exception as ex:
+        print("versión publicada: no se pudo leer ahora.json " + u.limpio(ex), flush=True)
     sucio = False
     try:
         a = nuevo_robot("x", "Dora", creadas)
@@ -424,15 +446,25 @@ def main():
         with sync_playwright() as pw:
             nav = u.lanzar(pw)
             try:
-                for nombre, f, r in (("crear", ronda_crear, a), ("personas", ronda_personas, b)):
+                import enjambre2 as E2
+                E2.instalar(sys.modules[__name__])
+                rondas = [("crear", lambda: ronda_crear(nav, a), a), ("personas", lambda: ronda_personas(nav, b), b),
+                          ("dueno", lambda: E2.ronda_dueno(nav, creadas), None),
+                          ("miembros", lambda: E2.ronda_miembros(nav, creadas), None),
+                          ("explorador", lambda: E2.ronda_explorador(nav, creadas), None)]
+                for nombre, f, r in rondas:
+                    if RONDA not in ("todas", nombre) and not (RONDA == "travieso" and nombre in ("crear", "personas")):
+                        continue
+                    print(f"== ronda {nombre}", flush=True)
                     try:
-                        f(nav, r)
+                        f()
                     except Corte:
                         print(f"      (se corta {nombre})", flush=True)
                     except Exception as ex:
                         fallo(f"ronda {nombre}", f"{type(ex).__name__} {ex}")
                     finally:
-                        u.cerrar_contexto(r)
+                        for x in creadas:
+                            u.cerrar_contexto(x)
             finally:
                 nav.close()
     except Exception as ex:

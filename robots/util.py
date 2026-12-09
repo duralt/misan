@@ -330,6 +330,12 @@ def abrir_app(robot, ruta=""):
     pagina.goto(APP_URL + ruta, wait_until="load", timeout=60000)
     listo(pagina)
     pagina.wait_for_timeout(1500)
+    # la primera vez que una cuenta entra sale el aviso de términos: se acepta («Acepto y sigo»)
+    try:
+        tocar(pagina, r"^Acepto y sigo$", espera=4)
+        pagina.wait_for_timeout(1500)
+    except AssertionError:
+        pass
 
 
 def errores_de(robot, donde):
