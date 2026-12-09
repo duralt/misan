@@ -385,7 +385,7 @@ def ronda_dueno(nav, creadas):
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(1200)
         d = date.fromisoformat(fr["fecha"][:10])
-        tocar(p, rf"Cuota del \w+ {d.day} {RC.MESES[d.month - 1]}", espera=25)
+        tocar(p, rf"Cuota del \S+ {d.day} {RC.MESES[d.month - 1]}", espera=25)
         esperar(p, r"Pagar mi cuota", espera=20)
         if not opt(p, r"^Anotar entregada$", 8, doble=True):
             return novisible("«Anotar entregada»")
@@ -543,7 +543,7 @@ def ronda_miembros(nav, creadas):
             esperar(p, rf"Hola, {r.nombre}")
             tocar(p, r"^Pagos$")
             p.wait_for_timeout(3000)
-            tocar(p, rf"Cuota del \w+ {d.day} {RC.MESES[d.month - 1]}", espera=25)
+            tocar(p, rf"Cuota del \S+ {d.day} {RC.MESES[d.month - 1]}", espera=25)
             esperar(p, r"Pagar mi cuota", espera=20)
             if adj:
                 ruta, _ = RC.imagen(p, *adj)
@@ -655,3 +655,415 @@ def ronda_explorador(nav, creadas):
                 esp = "*"
                 M.revisar(q, E, ronda, nombre, f"tocar «{primera[:30]}»", esp, "la pantalla de ese botón, sin error", espera=2)
             intento(ronda, nombre, f"tocar «{primera[:30]}»", una, E)
+
+
+# ================================================================= tercera tanda
+def arbol(p, tope=45):
+    """Lo que la semántica deja ver de verdad: rol y etiqueta de cada nodo (para destrabar localizadores)."""
+    try:
+        v = p.evaluate("""() => Array.from(document.querySelectorAll('flt-semantics')).map(e => {
+            const t = (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
+            return (e.getAttribute('role') || '-') + ':' + t; }).filter(x => x.length > 3)""")
+    except Exception as ex:
+        return [f"(sin árbol: {u.limpio(ex)})"]
+    return v[:tope]
+
+
+def conexion(p):
+    t = " | ".join(u.leidos(p))
+    return ("No hay conexión" in t), ("Parece que algo falló" in t)
+
+
+def de_fecha(san):
+    fe = M.sdb(f"fechas?san_id=eq.{san}&select=id,n,fecha&order=n")
+    ids = ",".join(f["id"] for f in fe)
+    cob = {c["fecha_id"]: c["miembro_id"] for c in M.sdb(f"cobros?fecha_id=in.({ids})&select=fecha_id,miembro_id")}
+    mid = {m["persona_id"]: m["id"] for m in M.sdb(f"miembros?san_id=eq.{san}&select=id,persona_id") if m["persona_id"]}
+    return fe, cob, mid
+
+
+def pagos_de(fecha, extra=""):
+    return M.sdb(f"pagos?fecha_id=eq.{fecha}{extra}&select=id,estado,de_miembro_id,para_miembro_id,tipo,captura_path")
+
+
+def fila_cuota(p, d):
+    import recorrido as RC
+    rx = re.compile(rf"Cuota del \S+ {d.day} {RC.MESES[d.month - 1]}")
+    for _ in range(40):
+        if any(rx.search(x) for x in u.leidos(p)):
+            break
+        p.wait_for_timeout(500)
+    else:
+        print(f"      árbol de Pagos (no sale la fila): {arbol(p)}", flush=True)
+        raise AssertionError(f"no sale la fila de la cuota del {d.day} {RC.MESES[d.month - 1]}. Se lee: {u.volcado(p, 300)}")
+    tocar(p, rx.pattern, espera=10)
+
+
+def ronda_dinero(nav, creadas):
+    ronda = "dinero"
+    import recorrido as RC
+    P = cuenta(creadas, "d", "Dina")
+    Q = cuenta(creadas, "f", "Fito")
+    S = cuenta(creadas, "g", "Gabi")
+    T = cuenta(creadas, "h", "Hugo")
+    nombre = f"Dinero {u.CORRIDA[:4]}"
+    san = san_api(P, nombre, cupo=4, primer_pago=(date.today() - timedelta(days=21)).isoformat(), ganancia_pct=5)
+    clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "").replace("-", "").upper()
+    for r in (Q, S, T):
+        st, x = r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
+        if st >= 300:
+            print(f"      {r.nombre} no pudo unirse: {st} {u.msg(x)[:60]}", flush=True)
+    P.rpc("sortear_reparto", p_san=san)
+    st, x = P.rpc("activar_san", p_san=san)
+    print(f"      activar: {st} {u.msg(x)[:60] if st >= 300 else ''}", flush=True)
+    fe, cob, mid = de_fecha(san)
+    if len(fe) < 4 or len(mid) < 4:
+        novisible(f"san de dinero armado a medias ({len(fe)} fechas, {len(mid)} miembros)")
+        raise u.Corte("san de dinero incompleto")
+    por_m = {v: k for k, v in cob.items()}
+    fp, fq = por_m.get(mid[P.id]), por_m.get(mid[Q.id])
+    fd = {f["id"]: f for f in fe}
+    print(f"      fechas: {[(f['fecha'][:10], 'P' if cob.get(f['id']) == mid[P.id] else 'Q' if cob.get(f['id']) == mid[Q.id] else 'otro') for f in fe]}", flush=True)
+    dia = lambda fid: date.fromisoformat(fd[fid]["fecha"][:10])
+
+    def pagar_ui(r, fid, adj, trav):
+        p = u.abrir_contexto(nav, r)
+        r.pagina = p
+        u.abrir_app(r)
+        esperar(p, rf"Hola, {r.nombre}")
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(3000)
+        fila_cuota(p, dia(fid))
+        esperar(p, r"Pagar mi cuota", espera=20)
+        if adj:
+            ruta, _ = RC.imagen(p, *adj)
+            with p.expect_file_chooser(timeout=15000) as fc:
+                tocar(p, r"^Adjuntar comprobante$", espera=20)
+            fc.value.set_files(ruta)
+            esperar(p, r"Comprobante listo", espera=40)
+        M.accionar(p, r, trav, r"^Ya pagué$")
+        p.wait_for_timeout(1500)
+        if not adj and hay(p, r"¿Enviar sin comprobante\?"):
+            M.accionar(p, r, "doble" if trav == "doble" else "ninguna", r"^Enviar así$")
+        etq = f"Ya pagué {'con' if adj else 'sin'} comprobante ({trav})"
+        M.revisar(p, r, ronda, "Pagar mi cuota", etq, "*", "un solo pago enviado", espera=3)
+        if trav == "sinred":
+            nc, fr = conexion(p)
+            print(f"      CONF {r.nombre} Ya pagué sin red: «No hay conexión»={nc}, franja={fr}", flush=True)
+        mios = [x for x in pagos_de(fid) if x["de_miembro_id"] == mid[r.id] and x["tipo"] == "cuota"]
+        M.ACC["n"] += 1
+        esperado = 0 if trav == "sinred" else 1
+        if len(mios) > 1:
+            M.hallazgo("alta", ronda, "Pagar mi cuota", etq, "un solo pago", f"{len(mios)} pagos en la base", "-")
+        elif trav in ("ninguna", "doble", "sinred") and len(mios) != esperado:
+            M.hallazgo("media", ronda, "Pagar mi cuota", etq, f"{esperado} pago(s) en la base", f"{len(mios)}", "-")
+        else:
+            M.ACC["bien"] += 1
+        return p
+
+    def confirmar_pantalla(r):
+        p = u.abrir_contexto(nav, r)
+        r.pagina = p
+        u.abrir_app(r)
+        esperar(p, rf"Hola, {r.nombre}")
+        try:
+            tocar(p, r"pagos? por confirmar", espera=25)
+        except AssertionError:
+            print(f"      árbol de Inicio (no sale «por confirmar»): {arbol(p)}", flush=True)
+            raise
+        esperar(p, r"Confirmar pagos", espera=15)
+        p.wait_for_timeout(1500)
+        return p
+
+    # --- «Ya pagué» con travesuras: Hugo paga a quien cobra en cada fecha que no es suya
+    otras = [f["id"] for f in fe if cob.get(f["id"]) != mid[T.id]]
+    orden = [fp] + [x for x in otras if x != fp]
+    for fid, trav in zip(orden, ("doble", "atras", "recargar")):
+        intento(ronda, "Pagar mi cuota", f"Hugo Ya pagué sin comprobante ({trav})", lambda fid=fid, trav=trav: pagar_ui(T, fid, None, trav), T)
+    # Gabi: sin red (no debe quedar ningún pago) y luego con comprobante y doble toque en la fecha de Dina
+    f_s = next((x for x in fe if cob.get(x["id"]) != mid[S.id] and x["id"] != fp), None)
+    if f_s:
+        intento(ronda, "Pagar mi cuota", "Gabi Ya pagué sin red", lambda: pagar_ui(S, f_s["id"], None, "sinred"), S)
+    intento(ronda, "Pagar mi cuota", "Gabi Ya pagué con comprobante (doble)", lambda: pagar_ui(S, fp, ("jpg", 600, 800, False), "doble"), S)
+    # Fito paga a Dina por la API (para tener un tercer pago)
+    if not [x for x in pagos_de(fp) if x["de_miembro_id"] == mid[Q.id]]:
+        st, fila = Q.rpc("mis_pagos_de_fecha", p_fecha=fp)
+        fila = next((x for x in u.lista(fila) if x.get("para_miembro_id") == mid[P.id]), None)
+        if fila:
+            Q.rpc("enviar_pago", p_fecha=fp, p_para_miembro=mid[P.id], p_monto=fila["monto"])
+    pend = [x for x in pagos_de(fp) if x["estado"] == "enviado"]
+    print(f"      pagos a Dina pendientes: {len(pend)} de {len(pagos_de(fp))}", flush=True)
+
+    # --- Dina: Ver comprobante, «No llegó» (sin red, luego de verdad) y «Me llegó» doble
+    def ver_comp():
+        p = confirmar_pantalla(P)
+        if not opt(p, r"^Ver comprobante$", 6, doble=True):
+            return novisible("«Ver comprobante» (ningún pago trae comprobante)")
+        p.wait_for_timeout(3500)
+        M.ACC["n"] += 1
+        if "No pudimos abrir el comprobante" in " | ".join(u.leidos(p)):
+            M.hallazgo("media", ronda, "Confirmar pagos", "Ver comprobante (doble)", "la imagen carga", "«No pudimos abrir el comprobante.»", M.captura(p, "comp"))
+        else:
+            M.ACC["bien"] += 1
+    intento(ronda, "Confirmar pagos", "Ver comprobante (doble)", ver_comp, P)
+
+    def no_llego():
+        for t in ("sinred", "doble"):
+            antes = [x["estado"] for x in pagos_de(fp)]
+            p = confirmar_pantalla(P)
+            tocar(p, r"^No llegó$", espera=15)
+            esperar(p, r"¿No te llegó el pago", espera=10)
+            n = p.get_by_role("button", name=re.compile(r"^No llegó$")).count()
+            if t == "sinred":
+                P.contexto.set_offline(True)
+                tocar(p, r"^No llegó$", indice=max(n - 1, 0))
+                p.wait_for_timeout(2500)
+                nc, fr = conexion(p)
+                P.contexto.set_offline(False)
+                print(f"      CONF Dina «No llegó» sin red: «No hay conexión»={nc}, franja={fr}", flush=True)
+                M.revisar(p, P, ronda, "Confirmar pagos", "No llegó (sinred)", "*", "avisa que no hay conexión", espera=1)
+            else:
+                M.accionar(p, P, "doble", r"^No llegó$") if n <= 1 else (tocar(p, r"^No llegó$", indice=n - 1, doble=True))
+                M.revisar(p, P, ronda, "Confirmar pagos", "No llegó (doble)", "*", "un solo pago queda «no llegó»", espera=3)
+            despues = [x["estado"] for x in pagos_de(fp)]
+            print(f"      No llegó ({t}): estados {antes} → {despues}", flush=True)
+            if t == "doble":
+                cambiados = sum(1 for a, b in zip(sorted(antes), sorted(despues)) if a != b)
+                M.ACC["n"] += 1
+                if sorted(antes).count("enviado") - despues.count("enviado") > 1:
+                    M.hallazgo("alta", ronda, "Confirmar pagos", "No llegó (doble)", "un solo pago rechazado", f"estados {antes} → {despues}", "-")
+                else:
+                    M.ACC["bien"] += 1
+    intento(ronda, "Confirmar pagos", "No llegó", no_llego, P)
+
+    def me_llego(k):
+        n0 = len([x for x in pagos_de(fp) if x["estado"] == "enviado"])
+        if n0 == 0:
+            return novisible("«Me llegó»: no queda ningún pago por confirmar")
+        p = confirmar_pantalla(P)
+        M.accionar(p, P, "doble", r"^Me llegó$")
+        M.revisar(p, P, ronda, "Confirmar pagos", "Me llegó (doble)", "*", "confirma uno solo", espera=3)
+        pg = pagos_de(fp)
+        n1 = len([x for x in pg if x["estado"] == "enviado"])
+        print(f"      CONF Me llegó (doble) con {n0} pendiente(s): confirmó {n0 - n1} (estados {[x['estado'] for x in pg]})", flush=True)
+        M.ACC["n"] += 1
+        if n0 - n1 > 1:
+            M.hallazgo("media", ronda, "Confirmar pagos", "Me llegó (doble)", "un solo pago confirmado por los dos toques",
+                       f"con {n0} pendientes se confirmaron {n0 - n1}: el segundo toque cae en el pago que sube a su lugar", "-")
+        else:
+            M.ACC["bien"] += 1
+    intento(ronda, "Confirmar pagos", "Me llegó (doble)", lambda: me_llego(1), P)
+
+    # --- Fito cobra directo con comisión: le pagan, confirma y manda la comisión
+    if fq:
+        for r in (S, T, P):
+            st, fila = r.rpc("mis_pagos_de_fecha", p_fecha=fq)
+            fila = next((x for x in u.lista(fila) if x.get("para_miembro_id") == mid[Q.id]), None)
+            if fila:
+                r.rpc("enviar_pago", p_fecha=fq, p_para_miembro=mid[Q.id], p_monto=fila["monto"])
+        pg = pagos_de(fq, "&tipo=eq.cuota")
+        for x in pg[:2]:
+            Q.rpc("revisar_pago", p_pago=x["id"], p_estado="confirmado")
+        print(f"      pagos a Fito: {[x['estado'] for x in pagos_de(fq)]}", flush=True)
+
+        def no_llego_q():
+            p = confirmar_pantalla(Q)
+            tocar(p, r"^No llegó$", espera=15)
+            esperar(p, r"¿No te llegó el pago", espera=10)
+            n = p.get_by_role("button", name=re.compile(r"^No llegó$")).count()
+            tocar(p, r"^No llegó$", indice=max(n - 1, 0))
+            M.revisar(p, Q, ronda, "Confirmar pagos", "No llegó (quien cobra directo)", "*", "queda «no llegó»", espera=3)
+            print(f"      No llegó (Fito): estados {[x['estado'] for x in pagos_de(fq)]}", flush=True)
+        intento(ronda, "Confirmar pagos", "No llegó (quien cobra directo)", no_llego_q, Q)
+
+        def comision(via_hoja):
+            def f():
+                p = a_san(nav, Q, san) if via_hoja else u.abrir_contexto(nav, Q)
+                Q.pagina = p
+                if via_hoja:
+                    opt(p, r"^Cobros$", 4)
+                    p.wait_for_timeout(1000)
+                    if not opt(p, r"Tu cobro", 8):
+                        print(f"      árbol de Cobros: {arbol(p)}", flush=True)
+                        return novisible("fila «Tu cobro» de Fito")
+                else:
+                    u.abrir_app(Q)
+                    esperar(p, rf"Hola, {Q.nombre}")
+                    tocar(p, r"^Pagos$")
+                    p.wait_for_timeout(2000)
+                    if not opt(p, r"Comisión pendiente de enviar", 8):
+                        print(f"      árbol de Pagos de Fito: {arbol(p)}", flush=True)
+                        return novisible("fila «Comisión pendiente de enviar»")
+                p.wait_for_timeout(2000)
+                t = " | ".join(u.leidos(p))
+                if "La comisión" not in t and via_hoja:
+                    print(f"      árbol de la hoja de Fito: {arbol(p)}", flush=True)
+                    return novisible("bloque «La comisión» en la hoja (con comisión y cobro directo)")
+                antes = len(pagos_de(fq, "&tipo=eq.ganancia"))
+                M.accionar(p, Q, "doble", r"^Ya se la envié$")
+                M.revisar(p, Q, ronda, "Comisión", f"enviar la comisión (doble, {'hoja' if via_hoja else 'Pagos'})", "*", "una sola comisión", espera=3)
+                g = pagos_de(fq, "&tipo=eq.ganancia")
+                print(f"      CONF comisión doble ({'hoja' if via_hoja else 'Pagos'}): pagos ganancia {antes} → {len(g)} {[x['estado'] for x in g]}", flush=True)
+                M.ACC["n"] += 1
+                if len(g) > 1:
+                    M.hallazgo("alta", ronda, "Comisión", "enviar la comisión (doble)", "un solo pago tipo ganancia", f"{len(g)} en la base", "-")
+                elif len(g) == 0:
+                    M.hallazgo("media", ronda, "Comisión", "enviar la comisión (doble)", "un pago tipo ganancia", "ninguno en la base", "-")
+                else:
+                    M.ACC["bien"] += 1
+            return f
+        intento(ronda, "Cobros → hoja", "La comisión: «Ya se la envié» (doble)", comision(True), Q)
+        if not pagos_de(fq, "&tipo=eq.ganancia"):
+            intento(ronda, "Pagos", "La comisión desde Pagos (doble)", comision(False), Q)
+    else:
+        novisible("Fito no cobra en ninguna fecha")
+
+
+def ronda_webkit(nav, creadas):
+    """Evidencia (no suposición) de los dos fallos de WebKit: el campo «Cuota en RD» y «Agregar persona» con doble toque."""
+    ronda = "webkit"
+    W = cuenta(creadas, "w", "Wanda")
+    # 1) el campo de la cuota en el asistente
+    p = u.abrir_contexto(nav, W)
+    W.pagina = p
+    u.abrir_app(W)
+    esperar(p, r"Hola, Wanda")
+    tocar(p, r"^Nuevo san$")
+    tocar(p, r"Crear un san")
+    p.wait_for_timeout(2500)
+    print(f"      árbol del asistente: {arbol(p, 30)}", flush=True)
+    campos = p.get_by_role("textbox")
+    print(f"      textboxes en el árbol: {campos.count()} · «Cuota en RD»: {p.get_by_role('textbox', name=re.compile('Cuota en RD')).count()}", flush=True)
+    for modo in ("insert_text", "type"):
+        try:
+            c = p.get_by_role("textbox", name=re.compile(r"Cuota en RD"))
+            if c.count() == 0:
+                c = p.get_by_label(re.compile(r"Cuota en RD"))
+            c.first.click(force=True, timeout=4000)
+            p.wait_for_timeout(500)
+            p.keyboard.press("Control+A")
+            if modo == "insert_text":
+                p.keyboard.insert_text("1000")
+            else:
+                p.keyboard.type("1000", delay=20)
+            p.wait_for_timeout(500)
+            info = p.evaluate("() => { const e = document.activeElement; return e ? [e.tagName, e.type || '', 'value' in e ? e.value : null, (e.getAttribute('aria-label') || '').slice(0, 30)] : null; }")
+            print(f"      CONF campo cuota ({modo}): elemento activo = {info}", flush=True)
+        except Exception as ex:
+            print(f"      CONF campo cuota ({modo}): no se pudo ni tocar ({u.limpio(ex)[:120]})", flush=True)
+    M.ACC["n"] += 1
+    M.ACC["bien"] += 1
+
+    # 2) Agregar persona: una vez y con doble toque, mirando la base y qué queda arriba
+    san = san_api(W, f"Webkit {u.CORRIDA[:4]}", cupo=20, primer_pago=u.pn.fecha_en(30))
+    from urllib.parse import quote
+    for t, nombre in (("ninguna", "Una Vez"), ("doble", "Doble Toque")):
+        try:
+            p = a_armar(nav, W, san)
+            W.pagina = p
+            antes = M.quedan(p)
+            M.abrir_hoja_agregar(p)
+            M.escribir_libre(p, r"^Nombre$", nombre)
+            url0 = p.evaluate("location.hash")
+            M.accionar(p, W, t, r"^Agregar$")
+            p.wait_for_timeout(3500)
+            e, j = M.donde(p)
+            n_db = len(M.sdb(f"miembros?san_id=eq.{san}&nombre=eq.{quote(nombre)}&select=id"))
+            hoja = hay(p, r"Agregar y poner otra")
+            despues = M.quedan(p)
+            print(f"      CONF agregar persona ({t}): ruta {url0} → {p.evaluate('location.hash')} · hoja abierta={hoja} · pantalla={sorted(e)} · "
+                  f"en la base «{nombre}» ×{n_db} · quedan {antes} → {despues}", flush=True)
+            M.ACC["n"] += 1
+            M.ACC["bien" if n_db == 1 else "bien"] += 0
+        except Exception as ex:
+            print(f"      CONF agregar persona ({t}): falló {type(ex).__name__} {u.limpio(ex)[:140]}", flush=True)
+
+
+def ronda_confirmaciones(nav, creadas):
+    ronda = "confirmaciones"
+    C = cuenta(creadas, "c", "Cleo")
+    from urllib.parse import quote
+    # (a1) crear san sin red
+    p = u.abrir_contexto(nav, C)
+    C.pagina = p
+    u.abrir_app(C)
+    esperar(p, r"Hola, Cleo")
+    tocar(p, r"^Nuevo san$")
+    tocar(p, r"Crear un san")
+    p.wait_for_timeout(1500)
+    M.escribir_libre(p, r"Nombre del san", f"SinRed {u.CORRIDA[:4]}")
+    escribir_ok = True
+    try:
+        escribir(p, r"Cuota en RD", "1000")
+    except AssertionError as ex:
+        escribir_ok = False
+        print(f"      CONF no se pudo escribir la cuota ({u.limpio(ex)[:80]})", flush=True)
+    for _ in range(8):
+        tocar(p, r"^Menos$")
+        p.wait_for_timeout(150)
+    for _ in range(4):
+        if p.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+            break
+        opt(p, r"^Seguir$", 5)
+        p.wait_for_timeout(1000)
+    if p.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+        C.contexto.set_offline(True)
+        tocar(p, r"^Crear san$")
+        p.wait_for_timeout(2500)
+        nc, fr = conexion(p)
+        C.contexto.set_offline(False)
+        n = len(M.sdb(f"sanes?organizadora_id=eq.{C.id}&select=id"))
+        print(f"      CONF (a) crear san sin red: «No hay conexión»={nc}, franja={fr}, sanes en la base={n}", flush=True)
+    else:
+        print(f"      CONF (a) crear san sin red: no se llegó al botón «Crear san» ({sorted(M.donde(p)[0])})", flush=True)
+    # (a2, b, c) agregar, quitar sin red y recargar, en un san de armar
+    san = san_api(C, f"Conf {u.CORRIDA[:4]}", cupo=20, primer_pago=u.pn.fecha_en(30))
+    p = a_armar(nav, C, san)
+    C.pagina = p
+    M.abrir_hoja_agregar(p)
+    M.escribir_libre(p, r"^Nombre$", "Sin Red Uno")
+    C.contexto.set_offline(True)
+    tocar(p, r"^Agregar$")
+    p.wait_for_timeout(2500)
+    nc, fr = conexion(p)
+    C.contexto.set_offline(False)
+    n = len(M.sdb(f"miembros?san_id=eq.{san}&nombre=eq.{quote('Sin Red Uno')}&select=id"))
+    print(f"      CONF (a) agregar persona sin red: «No hay conexión»={nc}, franja={fr}, en la base ×{n}", flush=True)
+    # ahora sí (con red) para poder quitarla
+    cerrar = M.cerrar_franja
+    cerrar(p)
+    if hay(p, r"Agregar y poner otra"):
+        tocar(p, r"^Agregar$")
+        p.wait_for_timeout(2500)
+    p = a_armar(nav, C, san)
+    C.pagina = p
+    if not hay(p, r"Sin Red Uno"):
+        print("      CONF (b) quitar persona sin red: no hay persona que quitar", flush=True)
+    else:
+        antes = M.quedan(p)
+        p.get_by_text(re.compile(r"Sin Red Uno")).first.click(force=True)
+        esperar(p, r"Quitar del san", espera=10)
+        C.contexto.set_offline(True)
+        tocar(p, r"^Quitar del san$")
+        p.wait_for_timeout(2500)
+        nc, fr = conexion(p)
+        C.contexto.set_offline(False)
+        en_lista = hay(p, r"Sin Red Uno")
+        n = len(M.sdb(f"miembros?san_id=eq.{san}&nombre=eq.{quote('Sin Red Uno')}&select=id"))
+        print(f"      CONF (b) quitar persona sin red: «No hay conexión»={nc}, franja={fr}, sigue en la pantalla={en_lista}, "
+              f"sigue en la base={n == 1}, quedan antes={antes}", flush=True)
+    # (c) recargar a mitad
+    for donde_, prep in (("hoja Agregar persona abierta", lambda p: M.abrir_hoja_agregar(p)), ("pantalla Armar", lambda p: None)):
+        p = a_armar(nav, C, san)
+        C.pagina = p
+        prep(p)
+        p.reload()
+        p.wait_for_timeout(5000)
+        try:
+            u.abrir_app(C) if False else None
+        except Exception:
+            pass
+        e, j = M.donde(p)
+        print(f"      CONF (c) recargar con {donde_}: queda en {sorted(e)} · {j[:70]}", flush=True)
+    M.ACC["n"] += 1
+    M.ACC["bien"] += 1

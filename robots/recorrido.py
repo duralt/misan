@@ -591,7 +591,7 @@ def e4(nav, ana, beto, caro, est):
         esperar(p, rf"Hola, {pagador.nombre}")
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(1200)
-        tocar(p, rf"Cuota del \w+ {fecha_dia.day} {MESES[fecha_dia.month - 1]}", espera=25)
+        tocar(p, rf"Cuota del \S+ {fecha_dia.day} {MESES[fecha_dia.month - 1]}", espera=25)
         esperar(p, r"Pagar mi cuota", espera=20)
         if adjunto:
             ruta, peso = imagen(p, *adjunto)

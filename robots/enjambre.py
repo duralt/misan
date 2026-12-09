@@ -454,8 +454,13 @@ def main():
                 rondas = [("crear", lambda: ronda_crear(nav, a), a), ("personas", lambda: ronda_personas(nav, b), b),
                           ("dueno", lambda: E2.ronda_dueno(nav, creadas), None),
                           ("miembros", lambda: E2.ronda_miembros(nav, creadas), None),
-                          ("explorador", lambda: E2.ronda_explorador(nav, creadas), None)]
+                          ("explorador", lambda: E2.ronda_explorador(nav, creadas), None),
+                          ("dinero", lambda: E2.ronda_dinero(nav, creadas), None),
+                          ("webkit", lambda: E2.ronda_webkit(nav, creadas), None),
+                          ("confirmaciones", lambda: E2.ronda_confirmaciones(nav, creadas), None)]
                 for nombre, f, r in rondas:
+                    if nombre in ("dinero", "webkit", "confirmaciones") and RONDA != nombre:
+                        continue
                     if RONDA not in ("todas", nombre) and not (RONDA == "travieso" and nombre in ("crear", "personas")):
                         continue
                     print(f"== ronda {nombre}", flush=True)
