@@ -64,8 +64,8 @@ jobs:
             echo "::group::Enjambre con $navegador"
             NAVEGADOR="$navegador" python3 robots/enjambre.py 2>&1 | tee "enjambre-$navegador.log" || falla=1
             echo "::endgroup::"
-            grep -E '^HALLAZGO' "enjambre-$navegador.log" | head -n 40 | while IFS= read -r l; do echo "::warning::($navegador) $l"; done
-            echo "::notice::RESULTADO ENJAMBRE ($navegador): $(grep -E '^RESULTADO' "enjambre-$navegador.log" | tail -n 1)"
+            { grep -E '^HALLAZGO' "enjambre-$navegador.log" || true; } | head -n 40 | while IFS= read -r l; do echo "::warning::($navegador) $l"; done
+            echo "::notice::RESULTADO ENJAMBRE ($navegador): $({ grep -E '^RESULTADO' "enjambre-$navegador.log" || echo 'sin resultado: el robot se detuvo'; } | tail -n 1)"
           done
           # Encontrar fallos es el trabajo del enjambre, no una avería: el flujo termina bien para no
           # mandar correos de «falló» al dueño. Los hallazgos quedan arriba como avisos.
