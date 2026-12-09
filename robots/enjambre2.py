@@ -607,6 +607,8 @@ def ronda_miembros(nav, creadas):
         esperar(p, r"¿Salir del san", espera=10)
         return p
     barrido(O, ronda, "San → Salir", "Salir del san", prep_salir, r"^Salir del san$", ["inicio", "san"], ("sinred", "doble"), espera=4)
+    est = [(x["estado"]) for x in M.sdb(f"miembros?san_id=eq.{san2}&persona_id=eq.{O.id}&select=estado")]
+    print(f"      CONF Salir del san (doble): Olga en la base = {est or 'ya no está'}", flush=True)
 
 
 # ================================================================= explorador
@@ -992,6 +994,151 @@ def ronda_webkit(nav, creadas):
             M.ACC["bien"] += 1
         except Exception as ex:
             print(f"      CONF agregar persona ({t}): falló {type(ex).__name__} {u.limpio(ex)[:140]}", flush=True)
+    # 3) armar hasta «Listo»
+    san3 = san_api(W, f"Listo {u.CORRIDA[:4]}", cupo=3, primer_pago=(date.today() - timedelta(days=14)).isoformat())
+    try:
+        armar_hasta_listo(nav, W, san3)
+    except Exception as ex:
+        print(f"      CONF Armar hasta «Listo» falló: {type(ex).__name__} {u.limpio(ex)[:200]}", flush=True)
+
+
+def armar_hasta_listo(nav, W, san):
+    p = a_armar(nav, W, san)
+    W.pagina = p
+    for nombre, tel, sin in (("Quique Robot", W.telefono[2:] if getattr(W, "telefono", None) else None, False), ("Rita Robot", None, True)):
+        M.abrir_hoja_agregar(p)
+        if sin:
+            tocar(p, r"La llevo yo", espera=6)
+            p.wait_for_timeout(500)
+        M.escribir_libre(p, r"^Nombre$", nombre)
+        if tel:
+            M.escribir_libre(p, r"Teléfono", tel)
+        tocar(p, r"^Agregar$")
+        p.wait_for_timeout(2500)
+    t = " | ".join(u.leidos(p))
+    print(f"      CONF Armar ({u.NAVEGADOR}): quedan={M.quedan(p)} · botón «Listo» presente={p.get_by_role('button', name=re.compile(r'^Listo$')).count()} · {u.volcado(p, 260)}", flush=True)
+    print(f"      CONF Armar botones: {u.botones(p)[:300]}", flush=True)
+    ok = opt(p, r"^Listo$", 5)
+    p.wait_for_timeout(3000)
+    e_, j_ = M.donde(p)
+    print(f"      CONF Armar «Listo» tocado={ok} → {sorted(e_)} · {j_[:80]} · miembros en la base={len(M.sdb(f'miembros?san_id=eq.{san}&select=id'))}", flush=True)
+
+
+def ronda_recordar(nav, creadas):
+    ronda = "recordar"
+    P = cuenta(creadas, "k", "Karla")
+    Q = cuenta(creadas, "l", "Lola")
+    S = cuenta(creadas, "i", "Irma")
+    for gracia, etq in ((0, "sin días de gracia"), (5, "con 5 días de gracia")):
+        nombre = f"Recuerda{gracia} {u.CORRIDA[:4]}"
+        pp = (date.today() - timedelta(days=14 if gracia == 0 else 2)).isoformat()
+        try:
+            san = san_api(P, nombre, cupo=3, primer_pago=pp, gracia_dias=gracia, ganancia_pct=0)
+        except Exception as ex:
+            novisible(f"san {etq} ({str(ex)[:70]})")
+            continue
+        clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
+        for r in (Q, S):
+            r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
+        P.rpc("sortear_reparto", p_san=san)
+        st, x = P.rpc("activar_san", p_san=san)
+        fe, cob, mid = de_fecha(san)
+        por_m = {v: k for k, v in cob.items()}
+        # la fecha más antigua que cobra Lola (cobra directo): ahí se recuerda a quien no ha pagado
+        fq = por_m.get(mid.get(Q.id))
+        print(f"      recordar {etq}: activar {st} · fecha de Lola {fq and fq[:4]}", flush=True)
+        if not fq:
+            novisible(f"Lola no cobra en el san {etq}")
+            continue
+
+        def uno(travs=("doble",)):
+            p = a_san(nav, Q, san)
+            Q.pagina = p
+            opt(p, r"^Cobros$", 4)
+            p.wait_for_timeout(1000)
+            if not opt(p, r"Tu cobro", 8):
+                print(f"      árbol de Cobros: {arbol(p)}", flush=True)
+                return novisible(f"fila «Tu cobro» ({etq})")
+            p.wait_for_timeout(2000)
+            t = " | ".join(u.leidos(p))
+            n_btn = p.get_by_role("button", name=re.compile(r"^Recordarle$")).count()
+            print(f"      CONF «Recordarle» {etq}: botones={n_btn} · {u.volcado(p, 330)}", flush=True)
+            if n_btn == 0:
+                return novisible(f"«Recordarle» {etq} (no hay botón: ver el texto de arriba)")
+            antes = len(M.sdb(f"recordatorios_pago?fecha_id=eq.{fq}&select=id"))
+            M.accionar(p, Q, "doble", r"^Recordarle$")
+            M.revisar(p, Q, ronda, "Cobros → hoja", f"Recordarle (doble, {etq})", "*", "un solo recordatorio", espera=3)
+            rec = M.sdb(f"recordatorios_pago?fecha_id=eq.{fq}&select=id,de_miembro_id")
+            por = {}
+            for x in rec:
+                por[x["de_miembro_id"]] = por.get(x["de_miembro_id"], 0) + 1
+            print(f"      CONF Recordarle (doble) {etq}: recordatorios {antes} → {len(rec)} por persona {list(por.values())}", flush=True)
+            M.ACC["n"] += 1
+            if any(v > 1 for v in por.values()):
+                M.hallazgo("alta", ronda, "Cobros → hoja", f"Recordarle (doble, {etq})", "un solo recordatorio por persona", f"{por}", "-")
+            elif len(rec) == antes:
+                M.hallazgo("media", ronda, "Cobros → hoja", f"Recordarle (doble, {etq})", "queda un recordatorio", "ninguno en la base", "-")
+            else:
+                M.ACC["bien"] += 1
+        intento(ronda, "Cobros → hoja", f"Recordarle {etq}", uno, Q)
+
+
+def ronda_recarga(nav, creadas):
+    """0.22.12: recargar en Armar, recargar en el paso 2 del asistente, quitar persona sin red y salir de Armar."""
+    ronda = "recarga"
+    C = cuenta(creadas, "j", "Julia")
+    san = san_api(C, f"Recarga {u.CORRIDA[:4]}", cupo=20, primer_pago=u.pn.fecha_en(30))
+    p = a_armar(nav, C, san)
+    C.pagina = p
+    p.reload()
+    p.wait_for_timeout(6000)
+    e, j = M.donde(p)
+    print(f"      CONF (1) recargar en Armar: queda en {sorted(e)} · «Armar el san»={hay(p, 'Armar el san')} · {j[:80]}", flush=True)
+    # (2) paso 2 del asistente con lo escrito
+    p = u.abrir_contexto(nav, C)
+    C.pagina = p
+    u.abrir_app(C)
+    esperar(p, r"Hola, Julia")
+    tocar(p, r"^Nuevo san$")
+    tocar(p, r"Crear un san")
+    p.wait_for_timeout(1500)
+    M.escribir_libre(p, r"Nombre del san", f"Paso2 {u.CORRIDA[:3]}")
+    escribir(p, r"Cuota en RD", "1234")
+    for _ in range(4):
+        if hay(p, r"Paso 2 de 3"):
+            break
+        opt(p, r"^Seguir$", 5)
+        p.wait_for_timeout(1200)
+    print(f"      CONF (2) antes de recargar: {'Paso 2 de 3' if hay(p, 'Paso 2 de 3') else 'no se llegó al paso 2'}", flush=True)
+    p.reload()
+    p.wait_for_timeout(6000)
+    e, j = M.donde(p)
+    paso = re.search(r"Paso \d de 3", " | ".join(u.leidos(p)))
+    print(f"      CONF (2) recargar en el paso 2: queda en {sorted(e)} · {paso.group(0) if paso else 'sin «Paso N de 3»'} · {j[:80]}", flush=True)
+    # (3) quitar persona sin red y salir de Armar
+    p = a_armar(nav, C, san)
+    C.pagina = p
+    M.abrir_hoja_agregar(p)
+    M.escribir_libre(p, r"^Nombre$", "Quitar Sin Red")
+    tocar(p, r"^Agregar$")
+    p.wait_for_timeout(2500)
+    p.get_by_text(re.compile(r"Quitar Sin Red")).first.click(force=True)
+    esperar(p, r"Quitar del san", espera=10)
+    C.contexto.set_offline(True)
+    tocar(p, r"^Quitar del san$")
+    p.wait_for_timeout(2500)
+    nc, fr = conexion(p)
+    C.contexto.set_offline(False)
+    print(f"      CONF (3) quitar sin red: «No hay conexión»={nc} · franja={fr} · sigue en la lista={hay(p, 'Quitar Sin Red')}", flush=True)
+    if not opt(p, r"^Volver$", 5):
+        p.go_back()
+    p.wait_for_timeout(2500)
+    e, j = M.donde(p)
+    t = " | ".join(u.leidos(p))
+    aviso = bool(re.search(r"no se guard|sin guardar|¿Salir|Salir sin|Descartar|Seguir armando", t, re.I))
+    print(f"      CONF (3) salir de Armar tras quitar sin red: pantalla {sorted(e)} · ¿avisa que no se guardó?={aviso} · {j[:120]}", flush=True)
+    if aviso:
+        opt(p, r"Seguir armando|Quedarme|Cancelar", 3)
 
 
 def ronda_confirmaciones(nav, creadas):

@@ -252,6 +252,7 @@ def pulsar(el, doble=False):
                 caja = el.bounding_box()
                 x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
                 el.page.touchscreen.tap(x, y)
+                el.page.wait_for_timeout(150)   # a 0 ms WebKit lo toma como gesto de doble toque y no como clics
                 el.page.touchscreen.tap(x, y)
             elif TACTIL[0]:
                 el.tap(timeout=2500, force=fuerza)

@@ -457,9 +457,11 @@ def main():
                           ("explorador", lambda: E2.ronda_explorador(nav, creadas), None),
                           ("dinero", lambda: E2.ronda_dinero(nav, creadas), None),
                           ("webkit", lambda: E2.ronda_webkit(nav, creadas), None),
-                          ("confirmaciones", lambda: E2.ronda_confirmaciones(nav, creadas), None)]
+                          ("confirmaciones", lambda: E2.ronda_confirmaciones(nav, creadas), None),
+                          ("recordar", lambda: E2.ronda_recordar(nav, creadas), None),
+                          ("recarga", lambda: E2.ronda_recarga(nav, creadas), None)]
                 for nombre, f, r in rondas:
-                    if nombre in ("dinero", "webkit", "confirmaciones") and RONDA != nombre:
+                    if nombre in ("dinero", "webkit", "confirmaciones", "recordar", "recarga") and RONDA != nombre:
                         continue
                     if RONDA not in ("todas", nombre) and not (RONDA == "travieso" and nombre in ("crear", "personas")):
                         continue
