@@ -63,6 +63,9 @@ class Fallos extends ChangeNotifier {
 
   static const Duration entreFranjas = Duration(minutes: 1);
 
+  /// Cuánto se queda la franja si nadie la toca.
+  static const Duration duraFranja = Duration(seconds: 12);
+
   /// Un error del servidor llegó a la app.
   void alErrorDelServidor(ErrorDeServidor e) {
     if (!activo || e.sinRed || e.sesionVencida || e.funcionNoExiste) return;
@@ -105,6 +108,20 @@ class Fallos extends ChangeNotifier {
     _descartados.add(f.clave);
     pendiente = null;
     notifyListeners();
+  }
+
+  /// La franja se fue sola (nadie la tocó): no cuenta como «No», así que ese fallo puede volver a ofrecerse.
+  void alIrseSola() {
+    if (pendiente == null) return;
+    pendiente = null;
+    notifyListeners();
+  }
+
+  /// Se cambió de pantalla: la franja de un fallo de otra pantalla ya no tiene sentido.
+  void alCambiarDePantalla(String? ruta) {
+    final FalloApp? f = pendiente;
+    if (f == null || ruta == null || ruta == f.pantalla) return;
+    alIrseSola();
   }
 
   /// «Reportar»: la franja se va (el reporte lo arma la pantalla de reportes).

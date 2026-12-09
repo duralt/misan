@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'servidor.dart';
@@ -129,7 +130,9 @@ class ServidorSupabase implements Servidor {
       _proteger<String>(() => _cliente.storage.from(_almacenComprobantes).createSignedUrl(ruta, 300));
 }
 
-const String _sinConexion = 'Sin conexión. Inténtalo otra vez.';
+/// Lo único que se le dice a la persona cuando no hay internet.
+const String textoSinConexion = 'No hay conexión a internet. Revisa tu señal e inténtalo de nuevo.';
+const String _sinConexion = textoSinConexion;
 const String _falloDelServidor = 'No pudimos enviar el código. Inténtalo en un momento.';
 
 /// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
@@ -191,9 +194,12 @@ ErrorDeServidor traducirError(Object e) {
     return ErrorDeServidor('No se pudo subir el comprobante. Inténtalo otra vez.', esRegla: false, codigo: estado);
   }
   if (e is TimeoutException) return ErrorDeServidor(_sinConexion, sinRed: true);
-  // Solo los fallos de red se dicen «Sin conexión»; lo demás es un fallo nuestro y no se esconde.
-  // Se mira el nombre del tipo porque `SocketException` (dart:io) y `ClientException` (http)
-  // no se pueden importar aquí sin añadir dependencias.
+  // Solo los fallos de red se dicen «sin conexión»; lo demás es un fallo nuestro y no se esconde.
+  // Sin internet, el navegador hace fallar el `fetch` y `http` lanza un `ClientException` («Failed to
+  // fetch»). Se mira el tipo con `is`: en la web compilada el nombre del tipo queda abreviado y
+  // buscarlo en el texto de `runtimeType` no lo encontraba (salía la franja de «algo falló»).
+  if (e is ClientException) return ErrorDeServidor(_sinConexion, sinRed: true);
+  // `SocketException` (dart:io) no se puede importar aquí; en el teléfono sí se reconoce por el nombre.
   final String tipo = e.runtimeType.toString();
   if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
     return ErrorDeServidor(_sinConexion, sinRed: true);

@@ -20,6 +20,7 @@ import '../widgets/campo_celular.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
+import '../widgets/cerrar_hoja.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
@@ -98,7 +99,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     } on ErrorDeServidor catch (e) {
       _borradorOk = false;
       if (mounted && !e.sesionVencida) {
-        avisar(context, 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
+        // Sin internet se dice tal cual (mensaje único); otro fallo, «No se pudo guardar.».
+        avisar(context, e.sinRed ? e.mensaje : 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
       }
       return false;
     }
@@ -503,7 +505,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         clave: _claveEnlace,
         alAbrir: (Set<int> fechas, DateTime hasta) => _poner(_a.abrirEleccion(fechas, hasta)),
         alCerrar: () {
-          if (!_cerrarHoja(hoja)) return;
+          if (!cerrarUnaVez(hoja)) return;
           _cerrarEleccion();
         },
       ),
@@ -704,7 +706,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         fecha: puesto.fecha,
         alCambiar: _poner,
         alQuitar: (Armado antes, String nombre) {
-          if (!_cerrarHoja(hoja)) return;
+          if (!cerrarUnaVez(hoja)) return;
           _poner(antes.quitar(puesto.personaId));
           avisar(context, '$nombre ya no está', accion: 'Deshacer', alTocar: () => _poner(antes));
         },
@@ -1661,13 +1663,6 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 
 // ---------- Hoja «Agregar persona» ----------
 
-/// Cierra la hoja de [context] una sola vez: si ya se está cerrando (segundo toque, Enter), no hace
-/// nada. Un «pop» de más cerraría la pantalla de abajo. Devuelve si la cerró.
-bool _cerrarHoja(BuildContext context) {
-  if (ModalRoute.of(context)?.isCurrent != true) return false;
-  Navigator.of(context).pop();
-  return true;
-}
 
 /// Lo que está mal con un teléfono válido [e164] puesto a [personaId] (vacío: una persona nueva):
 /// es el propio celular de quien organiza o ya lo tiene otra persona del san. Nulo si se puede usar.
@@ -1845,7 +1840,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                       inicio: AvatarPersona(m),
                       titulo: m.nombre,
                       alTocar: () {
-                        if (!_cerrarHoja(hoja)) return;
+                        if (!cerrarUnaVez(hoja)) return;
                         setState(() {
                           _contacto = m;
                           _nombre.text = m.nombre;
@@ -2064,7 +2059,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
       _focoTel.requestFocus();
       return;
     }
-    _cerrarHoja(context);
+    cerrarUnaVez(context);
   }
 
   String _resumen(Armado a) {
@@ -2118,7 +2113,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 IconButton(
                   icon: const Icon(Icons.arrow_back_rounded),
                   tooltip: 'Volver',
-                  onPressed: () => _cerrarHoja(context),
+                  onPressed: () => cerrarUnaVez(context),
                 ),
                 Expanded(
                   child: Semantics(header: true, child: Text(persona.nombre, style: t.textTheme.titleLarge)),
@@ -2273,7 +2268,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
   void _resolver(String id) {
     setState(() => _resueltas.add(id));
     if (widget.resultado.sinLugar.every((PersonaArmada x) => _resueltas.contains(x.id))) {
-      _cerrarHoja(context);
+      cerrarUnaVez(context);
     }
   }
 
@@ -2350,7 +2345,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton(
                             onPressed: () {
-                              if (!_cerrarHoja(context)) return;
+                              if (!cerrarUnaVez(context)) return;
                               widget.alCambiarNumeros(p.id);
                             },
                             child: Text('Cambiar los números de $corto'),

@@ -7,6 +7,7 @@ import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/barra.dart';
+import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../comprobar.dart';
@@ -467,7 +468,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                             label: const Text('Compartir su enlace'),
                             onPressed: () {
                               final String enlace = enlacePersonal(_codigos![g.fila]!);
-                              Navigator.of(context).pop();
+                              if (!cerrarUnaVez(context)) return;
                               _copiar(widget.avisarEn, enlace, 'Copiamos el enlace de ${g.nombre}');
                             },
                           ),
@@ -476,7 +477,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                             label: const Text('Copiar su código'),
                             onPressed: () {
                               final String codigo = _codigos![g.fila]!;
-                              Navigator.of(context).pop();
+                              if (!cerrarUnaVez(context)) return;
                               _copiar(widget.avisarEn, codigo, 'Copiamos el código de ${g.nombre}');
                             },
                           ),

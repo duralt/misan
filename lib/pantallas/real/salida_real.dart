@@ -9,6 +9,7 @@ import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/campo_celular.dart';
 import '../../widgets/grupo.dart';
@@ -209,7 +210,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
       useSafeArea: true,
       builder: (BuildContext hoja) => _HojaOtraPersonaReal(
         alMandar: (String nombre, String telefono) async {
-          Navigator.of(hoja).pop();
+          if (!cerrarUnaVez(hoja)) return;
           await _hacer(() => tomarNumeroReal(x.id, nombre: nombre, telefono: telefono));
         },
       ),

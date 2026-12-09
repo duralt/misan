@@ -606,7 +606,10 @@ class _ObservadorRuta extends NavigatorObserver {
     if (ruta is! PageRoute<dynamic>) return;
     // Se avisa después del cuadro: el navegador puede estar construyéndose.
     final String? nombre = ruta.settings.name;
-    WidgetsBinding.instance.addPostFrameCallback((Duration _) => rutaVisible.value = nombre);
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      rutaVisible.value = nombre;
+      fallos.alCambiarDePantalla(nombre);
+    });
   }
 
   @override

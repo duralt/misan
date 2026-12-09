@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../real/fallos.dart';
@@ -31,7 +33,7 @@ class ConFranjaDeFallo extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(child: child),
-            const _Franja(),
+            _Franja(key: ObjectKey(f)),
           ],
         );
       },
@@ -39,8 +41,28 @@ class ConFranjaDeFallo extends StatelessWidget {
   }
 }
 
-class _Franja extends StatelessWidget {
-  const _Franja();
+class _Franja extends StatefulWidget {
+  const _Franja({super.key});
+
+  @override
+  State<_Franja> createState() => _EstadoFranja();
+}
+
+class _EstadoFranja extends State<_Franja> {
+  Timer? _reloj;
+
+  @override
+  void initState() {
+    super.initState();
+    // Si nadie la toca, se va sola (sin contar como «No»).
+    _reloj = Timer(Fallos.duraFranja, fallos.alIrseSola);
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
