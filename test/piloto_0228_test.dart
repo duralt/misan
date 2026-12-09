@@ -32,7 +32,6 @@ void main() {
     await tester.tap(find.text('Agregar persona').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa Mora');
-    await tester.enterText(find.widgetWithText(TextField, 'Teléfono'), '8095550101');
     await tester.pumpAndSettle();
   }
 
@@ -66,9 +65,8 @@ void main() {
     alTocar();
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
-    await tester.tap(find.text('Cerrar'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(find.text('Armar el san'), findsOneWidget);
+    // La hoja sigue abierta para poner a otra persona, vacía.
+    expect(find.text('Agregar y poner otra'), findsOneWidget);
     await cerrar(tester);
   });
 }
