@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// Ayudas para recorrer «Nuevo san» paso a paso en las pruebas.
 Future<void> tocarTexto(WidgetTester tester, String texto) async {
   final Finder f = find.text(texto);
+  // La lista es perezosa: si no está a la vista, se baja hasta ella.
+  if (f.evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+  }
   expect(f, findsWidgets, reason: 'No hay «$texto» en la pantalla');
   await tester.ensureVisible(f.first);
   await tester.pumpAndSettle();

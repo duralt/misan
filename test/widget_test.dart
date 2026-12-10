@@ -1778,15 +1778,15 @@ void main() {
     expect(find.textContaining('Medio número paga'), findsNothing);
     await tocarTexto(tester, 'Medio número');
     expect(find.textContaining('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'), findsOneWidget);
-    // Con una cuota impar, el medio número no cuadra: lo dice y apaga «Crear san».
+    // Con una cuota impar, el medio número no cuadra: lo dice bajo el campo y «Seguir» se apaga.
     await tocarTexto(tester, 'Cada número');
     await escribirCampo(tester, 'Cada número paga (RD\$)', '1001');
     await tester.pump();
+    expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+    await escribirCampo(tester, 'Cada número paga (RD\$)', '1002');
     await seguirPregunta(tester);
     expect(find.text('Así queda tu san'), findsOneWidget);
-    expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
-    expect(
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNull);
     await cerrar(tester);
   });
 
@@ -3199,9 +3199,11 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Pregunta 3 de '), findsOneWidget);
-      expect(find.text('¿De cuánto es la cuota de cada persona?'), findsOneWidget,
-          reason: 'campos: ${tester.widgetList<TextField>(find.byType(TextField)).map((TextField f) => f.decoration?.labelText).toList()}');
-      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Cuota en RD\$')).controller!.text, '1500');
+      expect(find.byType(TextField), findsOneWidget,
+          reason: 'textos: ${tester.widgetList<Text>(find.byType(Text)).map((Text x) => x.data).take(40).toList()}');
+      final TextField campoCuota = tester.widget<TextField>(find.byType(TextField));
+      expect(campoCuota.decoration!.labelText, 'Cuota en RD\$');
+      expect(campoCuota.controller!.text, '1500');
       await tocarTexto(tester, 'Atrás');
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text, 'San de la cuadra');
       await cerrar(tester);

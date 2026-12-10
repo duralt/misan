@@ -184,6 +184,22 @@ void main() {
     });
   });
 
+  group('medio número', () {
+    testWidgets('con una cuota impar, elegir medio número lo dice en el resumen y apaga «Crear san»', (WidgetTester tester) async {
+      await abrir(tester);
+      await llegarAlResumen(tester, porNumeros: true, cuota: '1001', porFecha: '10', cadaQuienElige: true);
+      expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsNothing);
+      await tocarTexto(tester, 'Más opciones');
+      await tocarTexto(tester, 'Medio número');
+      expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNull);
+      await tocarTexto(tester, 'Un número');
+      expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsNothing);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNotNull);
+      await cerrar(tester);
+    });
+  });
+
   group('entradas con datos', () {
     testWidgets('desde la calculadora solo pregunta el nombre y sigue al resumen', (WidgetTester tester) async {
       prepararReal(servidorConSesion());
