@@ -69,7 +69,12 @@ void main() {
     expect(find.text('No pudimos crear el san. Revisa tu conexión e inténtalo de nuevo.'), findsOneWidget);
     expect(find.text('Crear san'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNotNull);
-    await cerrar(tester);
+    // Lo que el servidor falso aún tiene en vuelo (crear y volver a leer) termina antes de cerrar.
+    f.demora = null;
+    await tester.pumpWidget(const SizedBox());
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 30));
+    }
   });
 
   testWidgets('recargar a mitad de «Desde Excel» conserva la lista', (WidgetTester tester) async {
