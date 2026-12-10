@@ -53,7 +53,15 @@ class FilaDetalleCobro {
 
   /// Lo que dice la fila. [propio]: quien mira es quien cobra.
   String texto({bool propio = true}) {
-    String dia() => cuando == null ? '' : ' el ${fechaCorta(cuando!.toLocal()).substring(4)}';
+    // «el 10 dic, 2:46 a. m.»: con la hora cuando se sabe (a medianoche en punto se deja solo el día).
+    String dia() {
+      if (cuando == null) return '';
+      final DateTime d = cuando!.toLocal();
+      final String dia = ' el ${fechaCorta(d).substring(4)}';
+      if (d.hour == 0 && d.minute == 0) return dia;
+      final int h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
+      return '$dia, $h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';
+    }
     switch (estado) {
       case EstadoDeAporte.falta:
         return 'Falta';
@@ -199,9 +207,9 @@ String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy,
       ? (n == 1 ? 'Ya te pagó 1 persona' : 'Ya te pagaron las $n personas')
       : (ok > 0
           ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'}'
-          : 'Todavía no te ha pagado nadie');
+          : '0 de $n ${n == 1 ? 'confirmado' : 'confirmados'}');
   if (por == 0) return base;
-  return '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';
+  return ok == 0 ? '$base · $por por confirmar' : '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';
 }
 
 /// `recordar_pago(p_fecha, p_de_miembro)`: `aviso` (se le mandó un aviso en la app) o `sin_app` (hay que

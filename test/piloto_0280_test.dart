@@ -27,8 +27,8 @@ void main() {
   int veces(ServidorFalso f, String fn) =>
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).length;
 
-  testWidgets('la versión es la 0.28.0', (tester) async {
-    expect(versionCompilada, '0.28.0+105');
+  testWidgets('la versión es la 0.28.1', (tester) async {
+    expect(versionCompilada, '0.28.1+106');
   });
 
   // ---------- F41: el día de la frase sale de las fechas reales ----------
@@ -204,7 +204,7 @@ void main() {
       fila('m-4', 'Doña Tita', 1000, 'falta', <String, Object?>{'sin_app': true, 'telefono': '+18095550101'}),
     ], anaOrganiza: true);
     expect(find.text('Sin la app: lo anotas tú'), findsOneWidget);
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     expect(find.text('Escribirle por WhatsApp'), findsOneWidget);
     expect(find.text('Sin la app · la llevas tú'), findsNothing);
     // El estado del pago va antes que «Sin la app».
@@ -231,7 +231,7 @@ void main() {
     expect(find.text('Sin la app: lo anota Berta L.'), findsOneWidget);
     expect(find.text('Sin la app: lo anotas tú'), findsNothing);
     expect(find.textContaining('Anotar que'), findsNothing);
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     await cerrar(tester);
   });
 
@@ -256,13 +256,13 @@ void main() {
       fila('m-4', 'Yaritza M.', 1000, 'falta', <String, Object?>{'puede_recordar': true}),
     ], anaOrganiza: false);
     f.respuestasRpc['recordar_pago'] = 'aviso';
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar recordatorio'));
     await tester.pumpAndSettle();
     expect(veces(f, 'recordar_pago'), 1);
     expect(find.text('Le recordaste hoy'), findsOneWidget);
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     await cerrar(tester);
   });
 

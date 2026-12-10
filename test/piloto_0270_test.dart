@@ -35,7 +35,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.28.0+105');
+    expect(versionCompilada, '0.28.1+106');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------
@@ -540,11 +540,15 @@ void main() {
     await abrirPagar(tester, f);
     expect(find.text('Cobra por transferencia'), findsOneWidget);
     expect(find.textContaining('7700011122'), findsOneWidget);
-    expect(find.text('Adjunta el comprobante de la transferencia'), findsOneWidget);
-    expect(find.text('Ya pagué'), findsNothing);
+    // La acción va en la barra de abajo: apagada, con la razón encima, hasta que haya comprobante.
+    expect(find.text('Sube el comprobante para enviar.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ya pagué')).onPressed, isNull);
+    // Barra fija: el botón queda debajo de todo el contenido de la lista.
+    expect(tester.getTopLeft(find.text('Ya pagué')).dy, greaterThan(tester.getTopLeft(find.text('Para Berta Luna')).dy));
     await tester.tap(find.text('Adjuntar comprobante'));
     await tester.pumpAndSettle();
-    expect(find.text('Adjunta el comprobante de la transferencia'), findsNothing);
+    expect(find.text('Sube el comprobante para enviar.'), findsNothing);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ya pagué')).onPressed, isNotNull);
     await tester.tap(find.text('Ya pagué'));
     await tester.pumpAndSettle();
     expect(find.text('¿Enviar sin comprobante?'), findsNothing);
@@ -561,7 +565,7 @@ void main() {
     expect(find.text('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.'), findsOneWidget);
     expect(find.text('Ver su cuenta'), findsNothing);
     expect(find.text('Adjuntar comprobante'), findsNothing);
-    await tester.tap(find.text('Ya pagué'));
+    await tester.tap(find.text('Ya le entregué RD\$1,000 a Berta Luna'));
     await tester.pumpAndSettle();
     expect(find.text('¿Enviar sin comprobante?'), findsNothing);
     expect(llamadas(f, 'enviar_pago').length, 1);

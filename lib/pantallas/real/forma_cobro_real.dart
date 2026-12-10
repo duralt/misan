@@ -123,15 +123,17 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
           cuerpo.add(const SizedBox(height: 16));
           cuerpo.add(Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
             Fila(
-              inicio: const CuadritoIcono(IconoMiSan.cuota),
+              inicio: const CuadritoIcono(IconoMiSan.cuenta),
               titulo: 'Por transferencia o depósito',
+              flecha: true,
               subtitulo: 'Te pagan a tu cuenta y te mandan el comprobante.',
               marca: f.forma == 'transferencia' ? 'Elegido' : null,
               alTocar: _ocupado ? null : () => _transferencia(f),
             ),
             Fila(
-              inicio: const CuadritoIcono(IconoMiSan.persona),
+              inicio: const CuadritoIcono(IconoMiSan.cuota),
               titulo: 'En efectivo',
+              flecha: true,
               subtitulo: 'Te entregan el dinero en la mano.',
               marca: f.forma == 'efectivo' ? 'Elegido' : null,
               alTocar: _ocupado ? null : () => _elegir('efectivo'),

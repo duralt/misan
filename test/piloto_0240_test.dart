@@ -114,6 +114,27 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('F80: con un pedido mío esperando, la hoja lo dice, deja retirarlo y tiene «Cerrar»', (tester) async {
+    final ServidorFalso f = conCambios(<Map<String, Object?>>[
+      cambio(papel: 'pido', cancelar: true, deBerta: false),
+    ]);
+    f.respuestasRpc['turnos_para_cambiar'] = <Object?>[];
+    await abrirHoja(tester, f);
+    expect(find.text('Ya pediste cambiar con Berta ($dBerta). Espera a que Berta lo acepte o retira el pedido.'),
+        findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Cerrar'), findsOneWidget);
+    final Finder retirar = find.widgetWithText(OutlinedButton, 'Retirar el pedido');
+    expect(retirar, findsOneWidget);
+    final VoidCallback alTocar = tester.widget<OutlinedButton>(retirar).onPressed!;
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'cancelar_cambio'), <Map<String, Object?>>[
+      <String, Object?>{'p_cambio': 'k-1'},
+    ]);
+    await cerrar(tester);
+  });
+
   testWidgets('la hoja con lista vacía dice por qué', (tester) async {
     final ServidorFalso f = conCambios(<Map<String, Object?>>[]);
     f.respuestasRpc['turnos_para_cambiar'] = <Object?>[];
@@ -121,6 +142,7 @@ void main() {
     expect(
         find.text('No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.'),
         findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Cerrar'), findsOneWidget);
     expect(find.text('Pedir el cambio'), findsNothing);
     await cerrar(tester);
   });
@@ -200,14 +222,14 @@ void main() {
       cambio(estado: 'por_aprobar', papel: 'organizo', aprobar: true),
     ]);
     await abrir(tester, f, '/san/s-1');
-    expect(find.text('Berta y Ana quieren cambiar sus turnos: $dBerta por $dAna.'), findsOneWidget);
-    await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar'));
+    expect(find.text('Berta ($dBerta) y Ana ($dAna) quieren cambiar sus turnos.'), findsOneWidget);
+    await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar el cambio'));
     expect(find.text('Berta cobrará el $dAna y Ana el $dBerta.'), findsOneWidget);
     await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar').last);
     expect(llamadas(f, 'resolver_cambio'), <Map<String, Object?>>[
       <String, Object?>{'p_cambio': 'k-1', 'p_acepta': true},
     ]);
-    await tocar(tester, find.widgetWithText(TextButton, 'No aprobar'));
+    await tocar(tester, find.widgetWithText(OutlinedButton, 'No aprobar'));
     expect(llamadas(f, 'resolver_cambio').last, <String, Object?>{'p_cambio': 'k-1', 'p_acepta': false});
     await cerrar(tester);
   });
@@ -217,7 +239,7 @@ void main() {
       cambio(papel: 'pido', cancelar: true, deBerta: false),
     ]);
     await abrir(tester, f, '/san/s-1');
-    expect(find.text('Esperando a que Berta acepte.'), findsOneWidget);
+    expect(find.text('Pediste cambiar tu $dAna por el $dBerta de Berta. Esperando a que Berta acepte.'), findsOneWidget);
     await dobleToque(tester, find.widgetWithText(TextButton, 'Retirar el pedido'));
     expect(llamadas(f, 'cancelar_cambio'), <Map<String, Object?>>[
       <String, Object?>{'p_cambio': 'k-1'},
@@ -230,7 +252,7 @@ void main() {
       cambio(estado: 'por_aprobar', papel: 'pido', cancelar: true, deBerta: false),
     ]);
     await abrir(tester, f, '/san/s-1');
-    expect(find.text('Esperando a que Berta lo apruebe.'), findsOneWidget);
+    expect(find.text('Pediste cambiar tu $dAna por el $dBerta de Berta. Esperando a que Berta lo apruebe.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -239,7 +261,7 @@ void main() {
       cambio(estado: 'por_aprobar', papel: 'pido', aprobar: true, cancelar: true, deBerta: false),
     ]);
     await abrir(tester, f, '/san/s-1');
-    expect(find.widgetWithText(FilledButton, 'Aprobar'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Aprobar el cambio'), findsOneWidget);
     expect(find.text('No aprobar'), findsOneWidget);
     expect(find.text('Retirar el pedido'), findsOneWidget);
     await cerrar(tester);
@@ -283,7 +305,7 @@ void main() {
         throw ErrorDeServidor('Ese turno ya tiene pagos: no se puede cambiar');
       }
     };
-    await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar'));
+    await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar el cambio'));
     await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar').last);
     expect(find.text('Ese turno ya tiene pagos: no se puede cambiar'), findsOneWidget);
     expect(find.text('No aprobar'), findsOneWidget);

@@ -114,9 +114,11 @@ void main() {
     await tester.tap(find.text('Miembros'));
     await tester.pumpAndSettle();
     final Finder dora = find.ancestor(of: find.text('Dora Sosa'), matching: find.byType(Fila));
-    final Finder sacar = find.descendant(of: dora, matching: find.text('Sacar del san'));
-    await tester.ensureVisible(sacar);
-    await tester.tap(sacar);
+    final Finder menu = find.descendant(of: dora, matching: find.byTooltip('Más opciones de Dora S.'));
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sacar del san').last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Sacar del san'));
     await tester.pumpAndSettle();

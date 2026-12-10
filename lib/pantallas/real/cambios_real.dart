@@ -176,6 +176,38 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
     });
   }
 
+  /// Sin turnos para cambiar: si es porque ya hay un pedido mío esperando, se dice cuál y se puede retirar.
+  List<Widget> _sinTurnos(ThemeData t) {
+    final CambioReal? mio = cambiosReales
+        .de(widget.san.id)
+        .where((CambioReal c) => c.puedoCancelar && c.miPapel == 'pido')
+        .firstOrNull;
+    final String texto = mio == null
+        ? 'No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.'
+        : 'Ya pediste cambiar con ${mio.conNombre} (${_dia(mio.fechaCon)}). Espera a que '
+            '${mio.estado == 'por_aprobar' ? _organiza.nombre : mio.conNombre} lo ${mio.estado == 'por_aprobar' ? 'apruebe' : 'acepte'} o retira el pedido.';
+    return <Widget>[
+      Text(texto, style: t.textTheme.bodyMedium),
+      const SizedBox(height: 12),
+      if (mio != null)
+        OutlinedButton(
+          onPressed: () async {
+            await unaVez('retira-hoja-${mio.id}', () async {
+              try {
+                await cancelarCambioReal(mio);
+                if (mounted) cerrarUnaVez(context);
+              } on ErrorDeServidor catch (e) {
+                if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+              }
+            });
+          },
+          child: const Text('Retirar el pedido'),
+        ),
+      if (mio != null) const SizedBox(height: 8),
+      FilledButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cerrar')),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -194,10 +226,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
           if (_turnos == null && _error == null)
             const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
           else if (_turnos != null && _turnos!.isEmpty)
-            Text(
-              'No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.',
-              style: t.textTheme.bodyMedium,
-            )
+            ..._sinTurnos(t)
           else if (_turnos != null)
             Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
               for (final TurnoParaCambiar x in _turnos!)
@@ -265,10 +294,15 @@ class _FilaCambio extends StatelessWidget {
     switch (c.estado) {
       case 'pedido':
         if (c.puedoResponder) return '${c.deNombre} quiere cambiar su turno del $a por el tuyo del $b.';
-        if (c.miPapel == 'pido') return 'Esperando a que ${c.conNombre} acepte.';
+        if (c.miPapel == 'pido') {
+          return 'Pediste cambiar tu $a por el $b de ${c.conNombre}. Esperando a que ${c.conNombre} acepte.';
+        }
         return '${c.deNombre} pidió cambiar su turno del $a por el de ${c.conNombre} del $b. Falta que ${c.conNombre} acepte.';
       case 'por_aprobar':
-        if (c.puedoAprobar) return '${c.deNombre} y ${c.conNombre} quieren cambiar sus turnos: $a por $b.';
+        if (c.puedoAprobar) return '${c.deNombre} ($a) y ${c.conNombre} ($b) quieren cambiar sus turnos.';
+        if (c.miPapel == 'pido') {
+          return 'Pediste cambiar tu $a por el $b de ${c.conNombre}. Esperando a que $_organiza lo apruebe.';
+        }
         return 'Esperando a que $_organiza lo apruebe.';
       case 'aceptado':
         if (c.miPapel == 'pido') return 'Cambio aprobado: ahora cobras el $b.';
@@ -340,9 +374,9 @@ class _FilaCambio extends StatelessWidget {
             if (!await _confirmar(context, '${c.deNombre} cobrará el $b y ${c.conNombre} el $a.', 'Aprobar')) return;
             if (context.mounted) await _accion(context, 'aprueba', () => resolverCambioReal(c, true));
           },
-          child: const Text('Aprobar'),
+          child: const Text('Aprobar el cambio'),
         ),
-        TextButton(
+        OutlinedButton(
           onPressed: () => _accion(context, 'noaprueba', () => resolverCambioReal(c, false)),
           child: const Text('No aprobar'),
         ),

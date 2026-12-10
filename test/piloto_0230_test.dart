@@ -99,13 +99,13 @@ void main() {
       primerPago: viernes,
     );
     final int cobro = s.cobroDeUnidades(1);
-    expect(valorDe(tester, 'En cada fecha se recoge'), rd(cobro));
+    expect(montoDe(tester, 'En cada fecha se recoge'), rd(cobro));
     // Las cuentas al cobrar: una sola cifra de lo que llega, con sus restas a la vista.
     expect(find.text('Las cuentas al cobrar'), findsOneWidget);
     expect(find.text('Quien cobra recibe'), findsNothing);
     expect(montoDe(tester, 'Tu turno'), rd(cobro));
     expect(montoDe(tester, 'Menos tu cuota de esa fecha'), '− ${rd(s.cuotaDeUnidades(1))}');
-    expect(valorDe(tester, 'Cada persona aporta en total'), rd(cobro));
+    expect(montoDe(tester, 'Cada persona aporta en total'), rd(cobro));
     expect(find.text('$n cuotas de ${rd(cuota)}'), findsOneWidget);
     if (pct == 0) {
       expect(find.text('Menos la comisión'), findsNothing);

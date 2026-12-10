@@ -923,13 +923,19 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                             ? 'Repartir el número libre'
                             : 'Repartir los ${cantidadSola(a.sinDueno, a.escala)} números libres'),
                       )
-                    : FilledButton(
+                    : (sin == 0 && cuadra
+                        // Con el san cuadrado el paso que sigue es «Listo» (abajo): agregar queda con borde.
+                        ? OutlinedButton(
+                            onPressed: _ocupado || _topeLleno ? null : () => _abrirAgregar(),
+                            child: const Text('Agregar persona'),
+                          )
+                        : FilledButton(
                         onPressed:
                             _ocupado || (sin == 0 && _topeLleno) ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
                         child: Text(sin == 0
                             ? 'Agregar persona'
                             : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
-                      ),
+                      )),
               ),
               if (sin > 0 && !repartir) const BotonAyuda(Ayudas.acomodar),
             ],
@@ -1347,8 +1353,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final List<Widget> hijos = <Widget>[_cabeza(t, i, editar: !plegada), if (!plegada) _tira(i)];
     if (completa) {
       final String linea = gente
-          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} ${cantidadCorta(p.numeros, a.escala)}')
-          .join(' · ');
+          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} · ${_numerosTexto(p.numeros, a.escala)}')
+          .join(', ');
       hijos.add(SeparadorGrupo(
         child: Semantics(
           button: true,
@@ -2794,8 +2800,8 @@ class EleccionSinApp extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _opcion(context, valor: false, titulo: 'Tiene la app', linea: 'Le mandas su enlace y ella acepta'),
-          _opcion(context, valor: true, titulo: 'La llevo yo', linea: 'No usa la app: tú anotas por ella'),
+          _opcion(context, valor: false, titulo: 'Tiene la app', linea: 'Le mandas el enlace y acepta'),
+          _opcion(context, valor: true, titulo: 'La llevo yo', linea: 'No usa la app: tú anotas por esa persona'),
         ],
       );
 }

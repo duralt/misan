@@ -1,4 +1,5 @@
-import '../../widgets/abrir_una_vez.dart';
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -7,8 +8,22 @@ import '../../datos.dart';
 import '../../real/acciones_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/abrir_una_vez.dart';
 import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+
+/// El código de un enlace de invitación en grupos de cuatro: «B78C 657R 7YFS».
+String codigoBonito(String enlace) {
+  final String codigo = enlace.split('/').last;
+  final StringBuffer b = StringBuffer();
+  for (int i = 0; i < codigo.length; i++) {
+    if (i > 0 && i % 4 == 0) b.write(' ');
+    b.write(codigo[i]);
+  }
+  return b.toString();
+}
 
 /// Lo que recibe «Invita con el enlace»: el san y si se abrió desde Armar (entonces «Agregar personas yo»
 /// solo vuelve a Armar).
@@ -38,35 +53,6 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
     Navigator.of(context).pushReplacementNamed(ruta, arguments: argumentos);
   }
 
-  Widget _opcion(ThemeData t, String titulo, String detalle, IconData icono, VoidCallback alTocar) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: alTocar,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: <Widget>[
-              Icon(icono, size: 32, color: t.colorScheme.primary),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(titulo, style: t.textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text(detalle, style: t.textTheme.bodyMedium),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -88,14 +74,33 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
-              Semantics(header: true, child: Text('¿Cómo vas a llenar tu san?', style: t.textTheme.headlineSmall)),
+              Semantics(header: true, child: Text('¿Cómo vas a llenar tu san?', style: t.textTheme.titleLarge)),
               const SizedBox(height: 4),
-              Text(widget.san.nombre, style: t.textTheme.bodyLarge),
-              const SizedBox(height: 20),
-              _opcion(t, 'Con un enlace', 'Mandas un enlace y cada persona entra sola al san.', Icons.link_rounded,
-                  () => _ir('/invita-enlace', ArgumentosInvitaEnlace(widget.san))),
-              _opcion(t, 'Las agrego yo', 'Escribes sus nombres y armas las fechas tú.', Icons.person_add_alt_rounded,
-                  () => _ir('/armar', widget.san)),
+              Text(widget.san.nombre, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              Grupo(
+                margen: EdgeInsets.zero,
+                sangria: 72,
+                hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                    titulo: 'Con un enlace',
+                    tituloFuerte: true,
+                    subtitulo: 'Mandas un enlace y cada persona entra sola al san.',
+                    flecha: true,
+                    alTocar: () => _ir('/invita-enlace', ArgumentosInvitaEnlace(widget.san)),
+                  ),
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.persona),
+                    titulo: 'Las agrego yo',
+                    tituloFuerte: true,
+                    subtitulo: 'Escribes sus nombres y armas las fechas tú.',
+                    flecha: true,
+                    alTocar: () => _ir('/armar', widget.san),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Puedes usar las dos formas: después también podrás invitar o agregar.',
                 style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
@@ -181,9 +186,9 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
-            Semantics(header: true, child: Text('Invita con el enlace', style: t.textTheme.headlineSmall)),
+            Semantics(header: true, child: Text('Invita con el enlace', style: t.textTheme.titleLarge)),
             const SizedBox(height: 4),
-            Text(_san.nombre, style: t.textTheme.bodyLarge),
+            Text(_san.nombre, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 20),
             if (_error != null) ...<Widget>[
               ErrorConIcono(_error!),
@@ -198,7 +203,15 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
             ] else if (!_listo)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
             else ...<Widget>[
-              SelectableText(enlace, style: t.textTheme.titleMedium),
+              Text('El código del san', style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 4),
+              SelectableText(
+                codigoBonito(enlace),
+                style: t.textTheme.headlineSmall!.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1,
+                    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]),
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 icon: const Icon(Icons.chat_rounded),

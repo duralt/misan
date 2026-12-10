@@ -130,7 +130,7 @@ class PantallaPagos extends StatelessWidget {
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
       final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
       // El detalle («se los pasas a …», lo confirmado) vive en la pantalla del mes.
-      final String detalle = '${nu.nombre} · ${rd(suma)} de ${personas.length} personas';
+      final String detalle = '${nu.nombre} · ${rd(suma)} de ${contar(personas.length, 'persona', 'personas')}';
       filas.add((
         f,
         Fila(

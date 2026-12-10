@@ -30,6 +30,7 @@ class ResumenSanNumeros extends StatelessWidget {
     // Un san que se está armando todavía no tiene fechas.
     final bool sinFechas = san.fechasCobro.isEmpty || san.cobros.length <= san.proximaFecha;
     final DateTime? f = sinFechas ? null : san.fechasCobro[san.proximaFecha];
+    final int quienesN = sinFechas ? 0 : san.cobros[san.proximaFecha].length;
     final String quienes = sinFechas
         ? ''
         : <String>[
@@ -40,7 +41,7 @@ class ResumenSanNumeros extends StatelessWidget {
         ? '${rd(san.valorNumero)} el número · todavía sin fechas'
         : (quienes.isEmpty
             ? '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)}'
-            : '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · cobran $quienes');
+            : '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · ${quienesN == 1 ? 'cobra' : 'cobran'} $quienes');
     return Grupo(
       margen: margen,
       hijos: <Widget>[

@@ -107,7 +107,7 @@ void main() {
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
-    expect(find.text('De 2 a 100 números'), findsOneWidget);
+    expect(find.text('De 2 a 100 personas. Cada una lleva un número.'), findsOneWidget);
     expect(find.text('80'), findsOneWidget);
     await cerrar(tester);
   });

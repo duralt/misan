@@ -96,10 +96,10 @@ void main() {
     await abrir(tester, '/validar');
     expect(find.widgetWithText(FilledButton, 'Ver comprobante'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Me llegó'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'No llegó'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'No me llegó'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Me llegó'), findsNothing);
     final Size a = tester.getSize(find.widgetWithText(OutlinedButton, 'Me llegó'));
-    final Size b = tester.getSize(find.widgetWithText(OutlinedButton, 'No llegó'));
+    final Size b = tester.getSize(find.widgetWithText(OutlinedButton, 'No me llegó'));
     expect(a, b);
     await cerrar(tester);
   });

@@ -25,7 +25,7 @@ void main() {
 
     test('mi cobro, los cinco estados', () {
       expect(t(EstadoComision.noLlega), <String>['Comisión de Ana R.: RD\$150', 'Se la envías cuando llegue tu cobro, desde el 6 ene.']);
-      expect(t(EstadoComision.pendiente), <String>['Comisión pendiente de enviar', 'Te falta enviarle RD\$150 a Ana R.']);
+      expect(t(EstadoComision.pendiente), <String>['Te falta mandarle RD\$150 de comisión a Ana R.']);
       expect(t(EstadoComision.enviada, env: DateTime(2030, 1, 6)),
           <String>['Comisión enviada el 6 ene', 'Falta que Ana R. confirme que le llegó.']);
       expect(t(EstadoComision.confirmada, conf: DateTime(2030, 1, 7)),
@@ -34,7 +34,7 @@ void main() {
     });
 
     test('tercera persona (quien organiza mira el cobro de otra persona)', () {
-      expect(t(EstadoComision.pendiente, propio: false), <String>['Comisión pendiente de enviar', 'A Caro R. le falta enviarte RD\$150.']);
+      expect(t(EstadoComision.pendiente, propio: false), <String>['A Caro R. le falta enviarte RD\$150 de comisión.']);
       expect(t(EstadoComision.enviada, propio: false, env: DateTime(2030, 1, 6)),
           <String>['Comisión enviada el 6 ene', 'Caro R. te la envió el 6 ene: confírmala en Confirmar pagos.']);
       expect(t(EstadoComision.confirmada, propio: false, conf: DateTime(2030, 1, 7)),
@@ -143,12 +143,11 @@ void main() {
 
   testWidgets('fecha que llegó sin enviar: «pendiente de enviar» con botón que llama una vez', (tester) async {
     final ServidorFalso f = await abrirHoja(tester, fecha: '2020-02-15');
-    expect(find.textContaining('Comisión pendiente de enviar:'), findsOneWidget);
+    expect(find.textContaining('Le debes '), findsOneWidget);
     await tester.tap(find.text('Ver el detalle ›'));
     await tester.pumpAndSettle();
-    expect(find.text('Comisión pendiente de enviar'), findsOneWidget);
-    expect(find.textContaining('Te falta enviarle'), findsOneWidget);
-    await tester.tap(find.text('Ya se la envié'));
+    expect(find.textContaining('Te falta mandarle'), findsOneWidget);
+    await tester.tap(find.textContaining('Ya le mandé los'));
     await tester.pumpAndSettle();
     expect(f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == 'enviar_ganancia').length, 1);
     await cerrar(tester);

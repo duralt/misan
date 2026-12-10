@@ -669,6 +669,15 @@ final SanNuevo sanCooperativa = SanNuevo(
 /// Agrega el punto final solo si el texto no termina ya en «.» (por ejemplo, «Yokasta R.»).
 String conPunto(String s) => s.endsWith('.') ? s : '$s.';
 
+/// «1 día» / «7 días» (singular con uno).
+String contarDias(int n) => n == 1 ? '1 día' : '$n días';
+
+/// «Atrasada 7 días» (o «Atrasada 1 día»); vacío si la fecha no ha pasado.
+String textoAtraso(DateTime fecha, DateTime hoy) {
+  final int d = DateTime(hoy.year, hoy.month, hoy.day).difference(DateTime(fecha.year, fecha.month, fecha.day)).inDays;
+  return d <= 0 ? '' : 'Atrasada ${contarDias(d)}';
+}
+
 /// 20000 -> «20,000».
 String miles(int valor) {
   final String s = valor.abs().toString();
@@ -2998,8 +3007,9 @@ class ResultadoAcomodo {
 const String textoUnaFecha = 'Cada persona cobra en una sola fecha.';
 
 /// «Una persona no puede llevar más números de los que se cobran en una fecha (10).»
-String textoTopePorFecha(int porFecha, int escala) =>
-    'Una persona no puede llevar más números de los que se cobran en una fecha (${cantidadSola(porFecha, escala)}).';
+String textoTopePorFecha(int porFecha, int escala) => porFecha == 1 && escala == 1
+    ? 'En este san cada persona lleva 1 número.'
+    : 'Una persona no puede llevar más números de los que se cobran en una fecha (${cantidadSola(porFecha, escala)}).';
 
 /// El cambio de una sola persona que abre sitio: [quien] pasa de la fecha [desde] a la fecha
 /// [hasta] y [paraQuien] cabe completa en [fechaParaQuien].
@@ -4999,8 +5009,8 @@ class PlantillaSan {
 
   /// «28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
   String get detalle => porNumeros
-      ? '${integrantes.length} personas · ${cantidadSola(totalNumeros, escala)} números · $cuando · ${rd(valor)} el número'
-      : '${integrantes.length} personas · $cuando · ${rd(valor)} la cuota';
+      ? '${contar(integrantes.length, 'persona', 'personas')} · ${cantidadSola(totalNumeros, escala)} números · $cuando · ${rd(valor)} el número'
+      : '${contar(integrantes.length, 'persona', 'personas')} · $cuando · ${rd(valor)} la cuota';
 
   /// «San de Contabilidad · 28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
   String get resumen => '$nombre · $detalle';

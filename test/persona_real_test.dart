@@ -74,8 +74,8 @@ void main() {
     await abrir(tester);
     expect(find.text('Hola, Ana'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
-    expect(find.text('Versión de prueba'), findsOneWidget);
-    expect(find.text('Dividir un número llega después.'), findsOneWidget);
+    expect(find.text('Versión de prueba'), findsNothing);
+    expect(find.text('Dividir un número llega después.'), findsNothing);
     await cerrar(tester);
   });
 

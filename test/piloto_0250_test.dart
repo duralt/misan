@@ -58,7 +58,7 @@ void main() {
       ];
 
   testWidgets('la versión es la 0.25.0', (tester) async {
-    expect(versionCompilada, '0.28.0+105');
+    expect(versionCompilada, '0.28.1+106');
   });
 
   test('crear_san lleva tope_personas solo si se puso (y solo por números)', () {
@@ -85,7 +85,7 @@ void main() {
     testWidgets('«Por números» tiene «Tope de personas (opcional)» con su ayuda; «Igual» no', (tester) async {
       await abrir(tester, servidorConSesion(), '/nuevo');
       expect(find.text('¿Cuántas personas?'), findsOneWidget);
-      expect(find.text('Cada persona lleva un número.'), findsOneWidget);
+      expect(find.text('De 2 a 100 personas. Cada una lleva un número.'), findsOneWidget);
       expect(find.text('Tope de personas (opcional)'), findsNothing);
       await tester.tap(find.text('Por números'));
       await tester.pumpAndSettle();

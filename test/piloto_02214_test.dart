@@ -5,6 +5,7 @@ import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/armar.dart';
+import 'package:misan/pantallas/real/llenar_san_real.dart' show codigoBonito;
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -84,7 +85,8 @@ void main() {
     expect(find.text('Invita con el enlace'), findsOneWidget);
     final String enlace = enlaceDelSan('s-9');
     expect(enlace, startsWith('https://duralt.github.io/misan/beta/#/u/'));
-    expect(find.text(enlace), findsOneWidget);
+    expect(find.text(codigoBonito(enlace)), findsOneWidget);
+    expect(find.text(enlace), findsNothing);
     expect(find.textContaining('Cada persona que entre con el enlace queda en el san. Te avisamos cuando alguien entre. Caben '),
         findsOneWidget);
     await tester.tap(find.text('Enviar por WhatsApp'));
@@ -116,14 +118,14 @@ void main() {
     };
     await tester.tap(find.text('Con un enlace'));
     await tester.pumpAndSettle();
-    expect(find.text(enlaceDelSan('s-9')), findsNothing);
+    expect(find.text(codigoBonito(enlaceDelSan('s-9'))), findsNothing);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
     expect(find.text('No se pudo encender.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
     f.alLlamar = null;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text(enlaceDelSan('s-9')), findsOneWidget);
+    expect(find.text(codigoBonito(enlaceDelSan('s-9'))), findsOneWidget);
     await cerrar(tester);
   });
 

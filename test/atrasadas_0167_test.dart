@@ -127,7 +127,7 @@ void main() {
       expect(find.text('De fechas pasadas'), findsOneWidget);
       expect(find.text('Cuota del 15 nov · atrasada · RD\$2,000'), findsOneWidget);
       expect(find.text('Confirmar'), findsOneWidget);
-      expect(find.text('No llegó'), findsOneWidget);
+      expect(find.text('No me llegó'), findsOneWidget);
       await tester.tap(find.text('Confirmar'));
       await tester.pump();
       expect(deudasDe(san, Gente.pedro), isEmpty);

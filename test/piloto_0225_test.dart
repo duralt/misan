@@ -116,12 +116,12 @@ void main() {
         'Te han pagado 1 de 3 personas');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado)]),
         'Ya te pagaron las 3 personas');
-    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), 'Todavía no te ha pagado nadie');
+    expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), '0 de 2 confirmados');
     expect(t(futura, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), isNull);
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.falta)]),
         'Te han pagado 1 de 3 personas · 1 espera que lo confirmes');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.porConfirmar)]),
-        'Todavía no te ha pagado nadie · 2 esperan que lo confirmes');
+        '0 de 2 confirmados · 2 por confirmar');
   });
 
   testWidgets('hoja con ganancia: «Lo que te queda» y la cuenta cierra en el mismo número', (tester) async {
@@ -149,7 +149,8 @@ void main() {
     expect(find.text('− RD\$150'), findsOneWidget);
     expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
     expect(find.textContaining('Comisión de quien organiza ('), findsOneWidget);
-    expect(find.text(textoComprobacionComision(1850, 150)), findsOneWidget);
+    // La suma ya está arriba: no se repite.
+    expect(find.text(textoComprobacionComision(1850, 150)), findsNothing);
     expect(textoComprobacionComision(1850, 150).replaceAll('\u00A0', ' '), 'RD\$1,850 + RD\$150 de comisión = RD\$2,000');
     await cerrar(tester);
   });

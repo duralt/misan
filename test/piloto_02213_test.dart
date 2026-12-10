@@ -51,32 +51,22 @@ void main() {
 
   const String motivo = 'Beto R. todavía tiene 1 día de gracia (hasta el 19 dic): aún no se le puede enviar recordatorio.';
 
-  testWidgets('no se puede: «Recordarle» sale igual y explica con el motivo del servidor, sin llamarlo', (tester) async {
+  testWidgets('no se puede: no hay «Recordarle» y la fila dice el motivo del servidor, sin llamarlo', (tester) async {
     final ServidorFalso f = await abrirHoja(tester, <Object?>[
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{'puede_recordar': false, 'porque_no': motivo}),
     ]);
-    expect(find.text('Recordarle'), findsOneWidget);
-    await tester.tap(find.text('Recordarle'));
-    await tester.pumpAndSettle();
-    expect(find.text('Todavía no se le puede recordar'), findsOneWidget);
-    // El motivo está en la fila y en la ventana, tal cual.
-    expect(find.text(motivo), findsNWidgets(2));
-    expect(veces(f, 'recordar_pago'), 0);
-    await tester.tap(find.text('Entendido'));
-    await tester.pumpAndSettle();
-    expect(find.text('Todavía no se le puede recordar'), findsNothing);
-    expect(find.text('Recordarle'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
+    expect(find.text(motivo), findsOneWidget);
     expect(veces(f, 'recordar_pago'), 0);
     await cerrar(tester);
   });
 
-  testWidgets('no se puede y el servidor no dice por qué: texto de siempre', (tester) async {
+
+  testWidgets('no se puede y el servidor no dice por qué: no hay «Recordarle»', (tester) async {
     await abrirHoja(tester, <Object?>[
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{'puede_recordar': false}),
     ]);
-    await tester.tap(find.text('Recordarle'));
-    await tester.pumpAndSettle();
-    expect(find.text('Todavía no se le puede enviar un recordatorio.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     await cerrar(tester);
   });
 
@@ -85,7 +75,7 @@ void main() {
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{'puede_recordar': true}),
     ]);
     f.respuestasRpc['recordar_pago'] = 'aviso';
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     expect(find.text('Recordarle a Beto R.'), findsOneWidget);
     expect(find.textContaining('Le llegará un aviso en MiSan: le falta enviarte RD\$1,000 de tu cobro del '),
@@ -104,12 +94,12 @@ void main() {
     final ServidorFalso f = await abrirHoja(tester, <Object?>[
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{'puede_recordar': true}),
     ]);
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(veces(f, 'recordar_pago'), 0);
-    expect(find.text('Recordarle'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -120,7 +110,7 @@ void main() {
       }),
     ]);
     // Sin la app no hay «Recordarle»: el estado va primero y debajo quién lo anota.
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     expect(find.text('Falta'), findsWidgets);
     expect(find.text('Sin la app: lo anota Berta L.'), findsOneWidget);
     await tester.tap(find.text('Escribirle por WhatsApp'));
@@ -136,7 +126,7 @@ void main() {
       fila('m-3', 'Luz M.', 500, 'confirmado'),
       fila('m-5', 'Pía N.', 500, 'por_confirmar'),
     ]);
-    expect(find.text('Recordarle'), findsNothing);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     await cerrar(tester);
   });
 }

@@ -509,6 +509,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return _paso1Ok && _diasOk;
   }
 
+  /// Por qué «Seguir» está apagado: una sola razón, la primera que falta.
+  String? get _razonDeNoSeguir {
+    if (_puedeSeguir) return null;
+    if (_paso == 1) return _dias.isEmpty ? 'Falta elegir los días de cobro.' : 'Revisa los días de cobro.';
+    if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
+    if (!_porNumeros && _cuotaValor <= 0) return 'Falta la cuota.';
+    if (_paso == 0 && _empezar != 0) return null;
+    if (_paso == 0 && _porNumeros && !_cuentas.cuadra) return 'Las cuentas todavía no cuadran.';
+    return null;
+  }
+
   void _seguir() {
     if (_paso < _pasos - 1) {
       setState(() => _paso++);
@@ -681,6 +692,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final int entrega = _cuotaValor * _participantes;
       linea = entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
     }
+    final bool soloEnBlanco =
+        modoReal && !entradaVisible('plantilla') && !entradaVisible('excel') && !entradaVisible('foto');
     final List<Widget> empezar = <Widget>[
       Semantics(
         header: true,
@@ -772,11 +785,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         child: TextButton.icon(
           onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
           icon: const Icon(Icons.calculate_outlined),
-          label: const Text('¿Solo quieres ver los números? Abre la calculadora'),
+          label: const Text('¿Solo quieres probar números? Calculadora', maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
-      ...empezar,
       const SizedBox(height: 24),
+      // Conectado y sin plantilla, Excel ni foto, «En blanco» es la única opción: no hay nada que decidir.
+      if (!soloEnBlanco) ...<Widget>[
+        ...empezar,
+        const SizedBox(height: 24),
+      ],
       Semantics(
         header: true,
         child: Text('¿Cómo es este san?', style: t.textTheme.titleMedium),
@@ -964,11 +981,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         ),
         const SizedBox(height: 4),
-        Text('De ${modoReal ? 2 : 3} a $numerosMaximos números',
+        Text(modoReal ? 'De 2 a $numerosMaximos personas. Cada una lleva un número.' : 'De 3 a $numerosMaximos números',
             style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
-        if (modoReal)
-          Text('Cada persona lleva un número.',
-              style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
       ],
       if (!_porNumeros) ...<Widget>[
         const SizedBox(height: 12),
@@ -1328,6 +1342,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ],
       ),
+      // Conectado, cómo se llena el san se pregunta una sola vez, al crearlo («Con un enlace» / «Las agrego yo»).
+      if (!modoReal) ...<Widget>[
       const SizedBox(height: 24),
       Grupo(
         margen: EdgeInsets.zero,
@@ -1346,6 +1362,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ],
       ),
+      ],
     ];
   }
 
@@ -1394,9 +1411,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         bottomNavigationBar: BarraInferior(
           hijos: <Widget>[
             Expanded(
-              child: FilledButton(
-                onPressed: _puedeSeguir && !_creando ? _seguir : null,
-                child: Text(_paso == _pasos - 1 ? 'Crear san' : 'Seguir'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (_razonDeNoSeguir != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_razonDeNoSeguir!,
+                          textAlign: TextAlign.center,
+                          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                    ),
+                  FilledButton(
+                    onPressed: _puedeSeguir && !_creando ? _seguir : null,
+                    child: Text(_paso == _pasos - 1 ? 'Crear san' : 'Seguir'),
+                  ),
+                ],
               ),
             ),
           ],

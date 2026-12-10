@@ -223,7 +223,7 @@ void main() {
     await abrir(tester, '/inicio');
     claveNavegador.currentState!.pushNamed('/validar');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No llegó').first);
+    await tester.tap(find.text('No me llegó').first);
     await tester.pumpAndSettle();
     f.demora = const Duration(milliseconds: 300);
     final VoidCallback alTocar = tester
@@ -258,7 +258,7 @@ void main() {
     telefonoReal(tester);
     await abrir(tester, '/validar');
     expect(find.text('Me llegó'), findsNWidgets(2));
-    await tester.tap(find.text('No llegó').first);
+    await tester.tap(find.text('No me llegó').first);
     await tester.pumpAndSettle();
     expect(find.text('¿No te llegó el pago de Dora Sosa?'), findsOneWidget);
     expect(find.text('Le avisamos para que lo revise.'), findsOneWidget);

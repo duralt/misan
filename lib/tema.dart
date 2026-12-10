@@ -873,6 +873,12 @@ ThemeData construirTema(PaletaMiSan p, Brightness b) {
     scaffoldBackgroundColor: k.superficie,
     textTheme: textos,
     extensions: <ThemeExtension<dynamic>>[k],
+    // Estados de toque y puntero: una capa de tinta al 6 % sobre la tarjeta (no el color del fondo de pantalla),
+    // para que el renglón no se vea «rasgado» ni quede marcado al soltar.
+    hoverColor: k.tinta.withValues(alpha: 0.06),
+    highlightColor: k.tinta.withValues(alpha: 0.06),
+    focusColor: k.tinta.withValues(alpha: 0.06),
+    splashColor: k.tinta.withValues(alpha: 0.06),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: minimo, shape: forma12),
     ),

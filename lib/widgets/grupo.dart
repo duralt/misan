@@ -97,6 +97,7 @@ class Fila extends StatelessWidget {
     this.marca,
     this.pie,
     this.tituloFuerte = false,
+    this.alinearArriba = false,
   });
 
   final Widget? inicio;
@@ -114,6 +115,9 @@ class Fila extends StatelessWidget {
 
   /// Título de tarjeta de san: 16/600, como «San de la oficina» en Inicio.
   final bool tituloFuerte;
+
+  /// El ícono de inicio se alinea con el título (arriba) en vez de quedar a mitad del bloque.
+  final bool alinearArriba;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +153,7 @@ class Fila extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: alinearArriba ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           children: <Widget>[
             if (ini != null) ...<Widget>[ini, SizedBox(width: ini is CuadritoIcono ? 16 : 12)],
             Expanded(

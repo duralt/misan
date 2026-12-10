@@ -294,12 +294,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             titulo: 'Cada fecha cobran ${cantidadTexto(inv.numerosPorFecha!, inv.escala)}',
             subtitulo: inv.tope == null ? null : 'Máximo ${cantidadTexto(inv.tope!, inv.escala)} por persona',
           ),
+        // Una sola unidad por fila: en un san de un número por persona se cuentan personas y lugares.
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.gente),
-          titulo: inv.porNumeros ? contar(inv.cupo, 'número', 'números') : contar(inv.cupo, 'persona', 'personas'),
+          titulo: inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
+              ? contar(inv.cupo, 'número', 'números')
+              : contar(inv.cupo, 'persona', 'personas'),
           subtitulo: inv.libres <= 0
               ? 'Ya no quedan lugares'
-              : 'Quedan ${cantidadTexto(inv.libres, inv.escala)}',
+              : (inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
+                  ? 'Quedan ${cantidadTexto(inv.libres, inv.escala)}'
+                  : 'Quedan ${contar(inv.libres, 'lugar', 'lugares')}'.replaceFirst(RegExp(r'^Quedan 1 lugar$'), 'Queda 1 lugar')),
         ),
         if (textoVanEnInvitacion(inv.personas, inv.topePersonas) != null)
           Fila(
@@ -367,6 +372,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                   onPressed: anteriorCantidad(_unidades, inv.escala) >= 1
                       ? () => setState(() => _unidades = anteriorCantidad(_unidades, inv.escala))
                       : null,
+                ),
+                // El número elegido, entre «−» y «+».
+                SizedBox(
+                  width: inv.escala == 2 ? 40 : 28,
+                  child: Text(cantidadCorta(_unidades, inv.escala),
+                      textAlign: TextAlign.center, style: t.textTheme.titleMedium),
                 ),
                 IconButton(
                   tooltip: 'Uno más',

@@ -419,14 +419,6 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   ),
                   for (final San s in _sanes) _tarjetaSan(context, s),
                 ],
-                // Un aviso discreto, al final.
-                Grupo(hijos: const <Widget>[
-                  Fila(
-                    inicio: Icon(Icons.info_outline_rounded),
-                    titulo: 'Versión de prueba',
-                    subtitulo: 'Dividir un número llega después.',
-                  ),
-                ]),
               ]),
         ),
       ],
@@ -577,7 +569,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   Widget _pestanaPagos(BuildContext context) {
     return Column(
       children: <Widget>[
-        const BandaPestana(titulo: 'Pagos', subtitulo: 'Lo que pagas y lo que te pagan'),
+        const BandaPestana(titulo: 'Pagos', subtitulo: 'Tus cuotas y lo que falta confirmar'),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Grupo(titulo: 'Para ahora', sangria: 72, hijos: <Widget>[

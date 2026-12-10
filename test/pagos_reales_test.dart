@@ -233,7 +233,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/validar');
-    await tester.tap(find.text('No llegó'));
+    await tester.tap(find.text('No me llegó'));
     await tester.pumpAndSettle();
     // Antes pregunta.
     expect(find.text('¿No te llegó el pago de Dora Sosa?'), findsOneWidget);
@@ -300,8 +300,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/pagos');
-    expect(find.textContaining('Comisión pendiente de enviar a '), findsOneWidget);
-    await tester.tap(find.text('Ya se la envié'));
+    expect(find.textContaining('Le debes '), findsOneWidget);
+    await tester.tap(find.textContaining('Ya le mandé los'));
     await tester.pumpAndSettle();
     expect(veces(f, 'enviar_ganancia'), 1);
     expect(datosDe(f, 'enviar_ganancia'), <String, Object?>{'p_fecha': 'f-2', 'p_captura_path': null});

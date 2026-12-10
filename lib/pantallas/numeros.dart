@@ -217,11 +217,22 @@ class _FilaFecha extends StatelessWidget {
     final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
     final String etiqueta;
     final List<bool>? entregadas = san.entregadas;
+    // F43: en una fecha que ya pasó, quien organiza ve si se cobró del todo o cuántas cuotas faltan.
+    int? faltanPagar;
+    if (modoReal && paso && puedeOrganizar(san)) {
+      final String? fechaId = fechaIdReal(san.id, indice);
+      final List<CuotaReal> deEsta = fechaId == null
+          ? const <CuotaReal>[]
+          : <CuotaReal>[for (final CuotaReal q in sanesReales.libro.cuotas) if (q.fechaId == fechaId) q];
+      if (deEsta.isNotEmpty) faltanPagar = deEsta.where((CuotaReal q) => !q.alDia).length;
+    }
     if (modoReal) {
       // Modo real: solo lo que dice el servidor (los pagos llegan en la próxima entrega).
       etiqueta = entregadas != null && indice < entregadas.length && entregadas[indice]
           ? 'Entregada'
-          : (proxima ? 'Próxima' : '');
+          : (faltanPagar != null
+              ? (faltanPagar == 0 ? 'Cobrada y confirmada' : 'Faltan $faltanPagar por pagar')
+              : (proxima ? 'Próxima' : ''));
     } else if (indice < san.proximaFecha) {
       etiqueta = 'Cobrada y confirmada';
     } else if (!paso) {
@@ -266,11 +277,17 @@ class _FilaFecha extends StatelessWidget {
                     IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
                     const SizedBox(width: 6),
                   ],
+                  if (faltanPagar != null && faltanPagar > 0) ...<Widget>[
+                    Icon(Icons.schedule_rounded, size: 16, color: context.col.error),
+                    const SizedBox(width: 4),
+                  ],
                   if (etiqueta.isNotEmpty)
                     Text(
                       etiqueta,
                       style: t.textTheme.labelMedium!.copyWith(
-                        color: proxima ? context.col.primario : c.onSurfaceVariant,
+                        color: faltanPagar != null && faltanPagar > 0
+                            ? context.col.error
+                            : (proxima ? c.onSurface : c.onSurfaceVariant),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -360,7 +377,7 @@ class _FilaFecha extends StatelessWidget {
     final String? org = sanesReales.libro.filaOrganiza(san.id);
     final String quien = org == null ? 'quien organiza' : sanesReales.libro.nombreDe(org);
     return switch (e) {
-      EstadoComision.pendiente || EstadoComision.noLlego => montoPegado('Comisión pendiente de enviar: ${rd(ganancia)}'),
+      EstadoComision.pendiente || EstadoComision.noLlego => montoPegado('Le debes ${rd(ganancia)} de comisión a $quien'),
       EstadoComision.enviada => 'Comisión enviada: falta que $quien confirme',
       _ => null,
     };
@@ -395,7 +412,7 @@ class _FilaFecha extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text('Ver el detalle ›',
-              style: tt.labelMedium!.copyWith(color: context.col.primario, fontWeight: FontWeight.w600)),
+              style: tt.labelMedium!.copyWith(color: context.col.secundario, fontWeight: FontWeight.w600)),
         ),
         if (modoReal) EnlaceCambiarMiTurno(san: san, indice: indice),
       ],
@@ -452,9 +469,15 @@ class _FilaFecha extends StatelessWidget {
                     if (esYo)
                       Text('Tu cobro',
                           style: t.textTheme.labelSmall!
-                              .copyWith(color: context.col.primario, fontWeight: FontWeight.w700)),
+                              .copyWith(color: context.col.secundario, fontWeight: FontWeight.w700)),
                   ],
                 ),
+                // Mi cifra va bajo el nombre (no le quita ancho): «Te llegan RD$X» y debajo de dónde sale.
+                if (esYo && modoReal)
+                  Text(
+                    miNeto == null ? '—' : 'Te llegan ${rd(miNeto)}',
+                    style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
+                  ),
                 if (cuentaMia != null)
                   Text(cuentaMia, style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave)),
                 if (esYo) _miTurno(context, x, real, mio, tinta),
@@ -466,13 +489,15 @@ class _FilaFecha extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            esYo
-                ? (miNeto == null ? '—' : (modoReal ? 'Te llegan ${rd(miNeto)}' : rd(miNeto)))
-                : (modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros))),
-            style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
-          ),
+          if (!(esYo && modoReal)) ...<Widget>[
+            const SizedBox(width: 8),
+            Text(
+              esYo
+                  ? (miNeto == null ? '—' : rd(miNeto))
+                  : (modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros))),
+              style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
+            ),
+          ],
         ],
       ),
     );
@@ -834,6 +859,22 @@ class _PestanaMiembros extends StatelessWidget {
                           '${_numerosTexto(gente[i].numeros, san.escala)} · ${rdReal(cuotaPorFechaReal(san, gente[i].miembro))} por fecha',
                         )
                     : null,
+                // «Sacar del san» no va a la vista en cada renglón: queda en un menú ⋮ y pide confirmar.
+                fin: modoReal &&
+                        organiza &&
+                        sanesReales.estadoDe[san.id] == 'activo' &&
+                        gente[i].miembro != yo &&
+                        !sanesReales.esInvitado(san.id, gente[i].miembro) &&
+                        accionesSinApp(context, san, gente[i].miembro) == null
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Más opciones de ${gente[i].miembro.corto}',
+                        icon: const Icon(Icons.more_vert_rounded),
+                        onSelected: (String _) => sacarDelSanReal(context, san, gente[i].miembro),
+                        itemBuilder: (BuildContext _) => const <PopupMenuEntry<String>>[
+                          PopupMenuItem<String>(value: 'sacar', child: Text('Sacar del san')),
+                        ],
+                      )
+                    : null,
                 subtitulo:
                     '${_numerosTexto(gente[i].numeros, san.escala)} · ${modoReal ? rdReal(cuotaPorFechaReal(san, gente[i].miembro)) : rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: accionesSinApp(context, san, gente[i].miembro) ??
@@ -854,18 +895,7 @@ class _PestanaMiembros extends StatelessWidget {
                               ),
                             ],
                           )
-                        : organiza &&
-                                sanesReales.estadoDe[san.id] == 'activo' &&
-                                gente[i].miembro != yo &&
-                                !sanesReales.esInvitado(san.id, gente[i].miembro)
-                            ? Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton(
-                                  onPressed: () => sacarDelSanReal(context, san, gente[i].miembro),
-                                  child: const Text('Sacar del san'),
-                                ),
-                              )
-                            : null)
+                        : null)
                     : gente[i].miembro == yo && contextoDeSan(san) != null
                     ? (modoReal ? _BotonDividirReal(san: san) : BotonDividir(contexto: contextoDeSan(san)))
                     : (organiza &&
@@ -900,6 +930,13 @@ class _PestanaMiembros extends StatelessWidget {
   }
 }
 
+/// La clave del sorteo en corto: los primeros 8 caracteres en grupos de cuatro («7e1d 3bb7…»); la entera se ve en
+/// «Cómo se comprueba». Una clave corta (de la maqueta) se deja como está.
+String claveCorta(String clave) {
+  if (clave.length <= 16) return clave;
+  return '${clave.substring(0, 4)} ${clave.substring(4, 8)}…';
+}
+
 /// La clave del sorteo de las fechas de [san], si se sorteó en la app (la de /armar o la del reparto).
 String? _clavePara(San san) {
   final String? c = estado.sorteoDe(san.id)?.clave ?? san.clave;
@@ -916,7 +953,7 @@ Widget _filaSorteo(San san) {
         builder: (BuildContext context) => Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
           titulo: 'Sorteo de las fechas',
-          subtitulo: 'Clave $clave · cualquiera puede comprobarlo',
+          subtitulo: 'Clave ${claveCorta(clave)} · cualquiera puede comprobarlo',
           flecha: true,
           alTocar: () => modoReal
               ? comprobarSorteoDeSanReal(context, san.id)

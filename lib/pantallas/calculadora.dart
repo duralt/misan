@@ -69,16 +69,40 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   }
 
   Widget _dato(ThemeData t, String rotulo, String valor, [String? nota]) {
+    // Los montos van como renglones (rótulo a la izquierda, cifra a la derecha en Plex tabular), no como cifra
+    // grande con etiqueta; lo que no es dinero («10 fechas: del …») queda en dos líneas.
+    final bool dinero = valor.startsWith('RD\$');
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(rotulo, style: t.textTheme.labelLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          Text(valor, style: t.textTheme.titleLarge),
-          if (nota != null) Text(nota, style: t.textTheme.bodyMedium),
-        ],
-      ),
+      child: dinero
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: Text(rotulo, style: t.textTheme.bodyLarge)),
+                    Text(
+                      valor,
+                      style: t.textTheme.bodyLarge!.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                if (nota != null)
+                  Text(nota, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(rotulo, style: t.textTheme.bodyLarge),
+                Text(valor, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+                if (nota != null) Text(nota, style: t.textTheme.bodyMedium),
+              ],
+            ),
     );
   }
 

@@ -74,7 +74,7 @@ void main() {
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{'puede_recordar': true}),
     ]);
     f.respuestasRpc['recordar_pago'] = 'aviso';
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar recordatorio'));
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
       fila('m-4', 'Doña Tita', 1000, 'falta', <String, Object?>{'puede_recordar': true, 'telefono': '8095550101'}),
     ]);
     f.respuestasRpc['recordar_pago'] = 'sin_app';
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar recordatorio'));
     await tester.pumpAndSettle();
@@ -99,7 +99,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('si no se puede recordar: el porqué tal cual (y «Recordarle» explica)', (tester) async {
+  testWidgets('si no se puede recordar: el porqué tal cual y no se ofrece «Recordarle»', (tester) async {
     await abrirHoja(tester, <Object?>[
       fila('m-4', 'Beto R.', 1000, 'falta', <String, Object?>{
         'puede_recordar': false,
@@ -107,7 +107,7 @@ void main() {
         'ultimo_recordatorio': DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String(),
       }),
     ]);
-    expect(find.text('Recordarle'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')), findsNothing);
     expect(find.text('Beto R. todavía tiene 1 día de gracia (hasta el 19 dic): aún no se le puede enviar recordatorio.'), findsOneWidget);
     expect(find.textContaining('Último recordatorio:'), findsOneWidget);
     await cerrar(tester);
@@ -120,7 +120,7 @@ void main() {
     f.alLlamar = (String fn, Map<String, Object?> _) {
       if (fn == 'recordar_pago') throw ErrorDeServidor('Ya le recordaste hoy a Beto R.');
     };
-    await tester.tap(find.text('Recordarle'));
+    await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar recordatorio'));
     await tester.pumpAndSettle();

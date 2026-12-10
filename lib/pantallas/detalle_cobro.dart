@@ -303,6 +303,9 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// Las acciones de una fila son botones de texto en `secundario` (no se confunden con los estados).
   ButtonStyle _estiloAccion(BuildContext context) => TextButton.styleFrom(foregroundColor: context.col.secundario);
 
+  int _confirmados(List<FilaDetalleCobro> filas) =>
+      filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).length;
+
   /// Una fila de «Quién te ha pagado» con lo que se puede hacer ahí mismo.
   Widget _filaDeAporte(BuildContext context, FilaDetalleCobro f) {
     final ThemeData t = Theme.of(context);
@@ -321,7 +324,12 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
         ? (yoOrganizo ? 'Sin la app: lo anotas tú' : 'Sin la app: lo anota ${_organiza()}')
         : null;
     // «Recordarle» no se ofrece a quien no tiene la app, ni se repite si ya se le recordó hoy.
-    final bool puedeRec = faltaOno && _esMio && f.miembroId != null && !sinApp && !_recordados.contains(id);
+    final bool puedeRec = faltaOno &&
+        _esMio &&
+        f.miembroId != null &&
+        !sinApp &&
+        !_recordados.contains(id) &&
+        (!modoReal || f.puedeRecordar);
     final bool puedeWhatsApp = faltaOno && _esMio && sinApp && f.telefono != null;
     final bool puedeAnotar = faltaOno && sinApp && yoOrganizo && modoReal && f.miembroId != null;
     final String dia = fechaCorta(_a.fecha).substring(4);
@@ -358,7 +366,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 onPressed: _recordando.contains(id) ? null : () => _tocarRecordarle(f),
                 child: _recordando.contains(id)
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Recordarle'),
+                    : Text('Recordarle a ${f.nombre}'),
               ),
             ),
           if (puedeWhatsApp)
@@ -394,16 +402,20 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 _leer(silencioso: true);
               },
             )
-          else if (f.capturaPath != null && f.estado == EstadoDeAporte.confirmado)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: _estiloAccion(context),
-                onPressed: () => verComprobanteReal(context, nombre: f.nombre, ruta: f.capturaPath),
-                child: const Text('Ver comprobante'),
-              ),
+          else if (f.estado == EstadoDeAporte.confirmado)
+            // «Ver comprobante · Ver recibo» en una sola fila.
+            Wrap(
+              spacing: 8,
+              children: <Widget>[
+                if (f.capturaPath != null)
+                  TextButton(
+                    style: _estiloAccion(context),
+                    onPressed: () => verComprobanteReal(context, nombre: f.nombre, ruta: f.capturaPath),
+                    child: const Text('Ver comprobante'),
+                  ),
+                BotonVerRecibo(pagoId: f.pagoId),
+              ],
             ),
-          if (f.estado == EstadoDeAporte.confirmado) BotonVerRecibo(pagoId: f.pagoId),
         ],
       ),
     );
@@ -440,6 +452,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           padding: const EdgeInsets.only(top: 8),
           child: BotonEnviarComision(
             fechaId: _fechaId,
+            monto: ganancia,
             alTerminar: () {
               widget.cambio?.value = true;
               if (mounted) setState(() {});
@@ -563,7 +576,12 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   const SizedBox(height: 20),
                 ],
                 // 2. Quién te ha pagado.
-                Text('Quién ${_esMio ? 'te' : 'le'} ha pagado', style: t.textTheme.titleSmall),
+                Text(
+                    filas == null || filas.isEmpty
+                        ? 'Quién ${_esMio ? 'te' : 'le'} paga'
+                        : 'Quién ${_esMio ? 'te' : 'le'} paga (${_confirmados(filas)} de ${filas.length} '
+                            '${_confirmados(filas) == 1 ? 'confirmado' : 'confirmados'})',
+                    style: t.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 if (_sinLista)
                   Text('La lista de quién ha pagado llega en un momento.', style: t.textTheme.bodyMedium)
@@ -585,11 +603,6 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                     linea('Comisión de quien organiza (${_organiza()})', ganancia, resta: true),
                     const Divider(height: 12, thickness: 2),
                     linea(_esMio ? 'Te quedan' : 'Le quedan', cuenta.total - ganancia, fuerte: true),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(textoComprobacionComision(cuenta.total - ganancia, ganancia),
-                          style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                    ),
                   ] else
                     linea(_esMio ? 'Total que te toca' : 'Total que le toca', cuenta.total, fuerte: true),
                 ],
@@ -667,7 +680,7 @@ List<String> textosDeComision({
   if (propio) {
     return switch (estado) {
       EstadoComision.noLlega => <String>['Comisión de $organiza: $monto', 'Se la envías cuando llegue tu cobro, desde el ${_d(fecha)}.'],
-      EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'Te falta enviarle $monto a $organiza${organiza.endsWith('.') ? '' : '.'}'],
+      EstadoComision.pendiente => <String>['Te falta mandarle $monto de comisión a $organiza${organiza.endsWith('.') ? '' : '.'}'],
       EstadoComision.enviada => <String>[env == null ? 'Comisión enviada' : 'Comisión enviada el $env', 'Falta que $organiza confirme que le llegó.'],
       EstadoComision.confirmada => <String>[
           'Comisión entregada',
@@ -678,7 +691,7 @@ List<String> textosDeComision({
   }
   return switch (estado) {
     EstadoComision.noLlega => <String>['Tu comisión: $monto', '$cobrador te la envía cuando llegue su cobro, desde el ${_d(fecha)}.'],
-    EstadoComision.pendiente => <String>['Comisión pendiente de enviar', 'A $cobrador le falta enviarte $monto.'],
+    EstadoComision.pendiente => <String>['A $cobrador le falta enviarte $monto de comisión.'],
     EstadoComision.enviada => <String>[
         env == null ? 'Comisión enviada' : 'Comisión enviada el $env',
         '$cobrador te la envió${env == null ? '' : ' el $env'}: confírmala en Confirmar pagos.',

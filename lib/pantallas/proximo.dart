@@ -219,7 +219,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Text(
-                  '${san.participaciones.length} personas · ${cantidadSola(san.numeros, san.escala)} números',
+                  '${contar(san.participaciones.length, 'persona', 'personas')} · ${cantidadSola(san.numeros, san.escala)} números',
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

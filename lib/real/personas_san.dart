@@ -23,5 +23,6 @@ String? textoPersonasDelSan(San san) {
 /// «Van 7 de 8 personas.» o «Van 7 personas.» para la invitación; nulo si el servidor no manda el dato.
 String? textoVanEnInvitacion(int? personas, int? tope) {
   if (personas == null) return null;
-  return tope != null ? 'Van $personas de $tope personas.' : 'Van $personas personas.';
+  if (tope != null) return personas == 1 ? 'Va 1 de $tope personas.' : 'Van $personas de $tope personas.';
+  return personas == 1 ? 'Va 1 persona.' : 'Van $personas personas.';
 }

@@ -79,7 +79,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.28.0+105');
+    expect(versionCompilada, '0.28.1+106');
   });
 
   testWidgets('quien participa ve «Exportar a Excel» y baja el archivo sin pedir Plus', (tester) async {

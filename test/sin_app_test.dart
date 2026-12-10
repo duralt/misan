@@ -37,9 +37,9 @@ void main() {
     await abrir(tester, '/armar');
     await tocar(tester, find.text('Agregar persona').first);
     expect(find.text('Tiene la app'), findsOneWidget);
-    expect(find.text('Le mandas su enlace y ella acepta'), findsOneWidget);
+    expect(find.text('Le mandas el enlace y acepta'), findsOneWidget);
     expect(find.text('La llevo yo'), findsOneWidget);
-    expect(find.text('No usa la app: tú anotas por ella'), findsOneWidget);
+    expect(find.text('No usa la app: tú anotas por esa persona'), findsOneWidget);
     await tester.tap(find.text('La llevo yo'));
     await tester.pumpAndSettle();
     expect(find.text('Opcional: con su celular le avisas por WhatsApp.'), findsOneWidget);
