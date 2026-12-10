@@ -26,6 +26,56 @@ class ServidorFalso implements Servidor {
   /// Los datos con que se llamó cada función, en orden (para comprobar los parámetros).
   final List<(String, Map<String, Object?>)> datosRpc = <(String, Map<String, Object?>)>[];
 
+  /// Si es verdadero, `armar_san` rechaza lo mismo que el servidor real (tope por persona, cupo, fechas, cobros).
+  bool estricto = false;
+
+  /// Las reglas de `armar_san` (supabase/migrations/20261210150000_agregar_enlace.sql) sobre la fila del san en [tablas].
+  void _validarArmar(Map<String, Object?> d) {
+    final Map<String, Object?> san = tablas['sanes']!.firstWhere((Map<String, Object?> x) => '${x['id']}' == '${d['p_san']}');
+    final num cupo = san['cupo']! as num;
+    final num porFecha = san['numeros_por_fecha']! as num;
+    final num? tope = san['tope_por_persona'] as num?;
+    final bool sorteo = san['orden'] == 'sorteo_app';
+    final List<Object?> fechas = d['p_fechas']! as List<Object?>;
+    final List<Object?> gente = d['p_gente']! as List<Object?>;
+    final int n = cupo ~/ porFecha;
+    if (fechas.length != n) throw ErrorDeServidor('El san necesita $n fechas y vienen ${fechas.length}');
+    int orgs = 0;
+    num total = 0;
+    final Map<int, num> sumas = <int, num>{};
+    for (final Object? x in gente) {
+      final Map<Object?, Object?> g = x! as Map<Object?, Object?>;
+      if (g['yo'] == true) orgs++;
+      final num numeros = g['numeros']! as num;
+      final String nombre = '${g['nombre'] ?? g['miembro_id']}';
+      if (orgs > 1) throw ErrorDeServidor('Solo una persona puede ser quien organiza');
+      if (numeros <= 0) throw ErrorDeServidor('$nombre tiene que llevar más de cero números');
+      if (tope != null && numeros > tope) throw ErrorDeServidor('$nombre pasa el tope de $tope por persona');
+      final List<Object?> cobros = (g['cobros'] as List<Object?>?) ?? const <Object?>[];
+      if (cobros.length > 1) throw ErrorDeServidor('Cada persona cobra en una sola fecha.');
+      num suma = 0;
+      for (final Object? c in cobros) {
+        final Map<Object?, Object?> k = c! as Map<Object?, Object?>;
+        if (sorteo && k['pedido'] != true) {
+          throw ErrorDeServidor('En un san que se sortea en la app solo se colocan a mano los turnos pedidos');
+        }
+        suma += k['numeros']! as num;
+        sumas[k['n']! as int] = (sumas[k['n']! as int] ?? 0) + (k['numeros']! as num);
+      }
+      if (!(sorteo && cobros.isEmpty) && suma != numeros) {
+        throw ErrorDeServidor('$nombre lleva $numeros números pero sus cobros suman $suma');
+      }
+      total += numeros;
+    }
+    if (orgs == 0) total += 1;
+    if (total < cupo) throw ErrorDeServidor('Faltan ${cupo - total} números por repartir');
+    if (total > cupo) throw ErrorDeServidor('Sobran ${total - cupo} números: el cupo es $cupo');
+    for (int i = 1; i <= n; i++) {
+      final num r = sumas[i] ?? 0;
+      if ((!sorteo && r != porFecha) || (sorteo && r > porFecha)) throw ErrorDeServidor('La fecha $i suma $r de $porFecha');
+    }
+  }
+
   /// Si no es null, se corre al llamar una función (para que el servidor falso cambie sus tablas).
   void Function(String funcion, Map<String, Object?> datos)? alLlamar;
 
@@ -98,6 +148,7 @@ class ServidorFalso implements Servidor {
     datosRpc.add((funcion, datos));
     await _esperar();
     _revisar();
+    if (estricto && funcion == 'armar_san') _validarArmar(datos);
     alLlamar?.call(funcion, datos);
     return respuestasRpc[funcion];
   }

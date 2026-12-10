@@ -143,6 +143,7 @@ void main() {
   /// de la lista como invitada con su código.
   ServidorFalso servidorExcel() {
     final ServidorFalso f = servidorConSesion();
+    f.estricto = true;
     f.respuestasRpc['crear_san'] = 's-9';
     int k = 10;
     f.alLlamar = (String funcion, Map<String, Object?> d) {

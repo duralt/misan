@@ -80,7 +80,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.32.7+118');
+    expect(versionCompilada, '0.32.8+119');
   });
 
   testWidgets('quien participa ve «Descargar Excel completo del san» y baja el archivo sin pedir Plus', (tester) async {
