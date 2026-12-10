@@ -143,7 +143,7 @@ def confirmar(receptor, pago):
 
 
 # ---------------------------------------------------------------- navegador y capturas
-def contexto(r, oscuro=False, sesion=True):
+def contexto(r, oscuro=False, sesion=True, gancho=True):
     nav = GLOBAL["nav"]
     if r.contexto:
         try:
@@ -156,7 +156,7 @@ def contexto(r, oscuro=False, sesion=True):
     ctx.set_default_timeout(15000)
     if sesion and r.sesion:
         ctx.add_init_script(u.script_sesion(r.sesion))
-    ctx.add_init_script(GANCHO)
+    ctx.add_init_script(GANCHO if gancho else ESPIA)
     p = ctx.new_page()
     r.errores, r.red, r.consola = [], [], []
     r.contexto, r.pagina = ctx, p
@@ -190,6 +190,14 @@ GANCHO = """(() => { window.__cap = [];
   };
   const ec = document.execCommand ? document.execCommand.bind(document) : null;
   document.execCommand = function (c) { if (c === 'copy') { const s = document.activeElement; window.__cap.push({k: 'copy', v: '(execCommand) ' + String(window.getSelection ? window.getSelection() : '') + ((s && s.value) || '')}); } return ec ? ec.apply(document, arguments) : true; };
+})();"""
+
+
+ESPIA = """(() => { window.__esp = {clicks: [], blobs: [], errores: []};
+  const co = URL.createObjectURL; URL.createObjectURL = function (b) { window.__esp.blobs.push({size: b && b.size, type: b && b.type}); return co.apply(URL, arguments); };
+  const oc = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__esp.clicks.push({download: this.download, href: String(this.href).slice(0, 30)}); return oc.apply(this, arguments); };
+  window.addEventListener('error', e => window.__esp.errores.push(String(e.message).slice(0, 200)));
+  window.addEventListener('unhandledrejection', e => window.__esp.errores.push('rechazo: ' + String(e.reason).slice(0, 200)));
 })();"""
 
 
@@ -484,10 +492,131 @@ def sembrar(creadas, nav):
 
 
 # ---------------------------------------------------------------- las pantallas
+def diagnostico(G):
+    """¿Por qué «Descargar la plantilla» no descarga? Sin tocar nada de la app: solo se escucha consola, errores, descargas y clics."""
+    C, K, n1 = G["C"], G["K"], G["n1"]
+    ev = {"consola": [], "errores": [], "descargas": []}
+
+    def enganchar(p):
+        p.on("console", lambda m: ev["consola"].append(f"{m.type}: {m.text[:170]}"))
+        p.on("pageerror", lambda e: ev["errores"].append(str(e)[:200]))
+        def baja(d):
+            try:
+                ruta = f"/tmp/diag-{len(ev['descargas'])}.bin"
+                d.save_as(ruta)
+                tam = os.path.getsize(ruta)
+                zip_ok = zipfile.is_zipfile(ruta)
+                ev["descargas"].append(f"«{d.suggested_filename}» {tam} bytes, " + ("abre como zip" if zip_ok else "NO abre como zip"))
+            except Exception as ex:
+                ev["descargas"].append(f"«{d.suggested_filename}» (no se pudo guardar: {u.limpio(ex)[:80]})")
+        p.on("download", baja)
+
+    def estado(p):
+        try:
+            return p.evaluate("() => window.__esp || null")
+        except Exception:
+            return None
+
+    def informe(p, etiqueta):
+        p.wait_for_timeout(3000)
+        e = estado(p) or {}
+        nota(f"[Diagnóstico {u.NAVEGADOR}] {etiqueta}: clics de anchor {e.get('clicks')}; blobs creados {e.get('blobs')}; errores de la página {e.get('errores')}; "
+             f"consola ({len(ev['consola'])}): {' || '.join(ev['consola'][-6:]) or '-'}; pageerror ({len(ev['errores'])}): {' || '.join(ev['errores'][-4:]) or '-'}; "
+             f"descargas del navegador: {' ; '.join(ev['descargas']) or 'ninguna'}; aviso «Descargamos…» en pantalla: {'sí' if hay(p, r'Descargamos') else 'no'}")
+        p.evaluate("() => { if (window.__esp) { window.__esp.clicks = []; window.__esp.blobs = []; window.__esp.errores = []; } }")
+        ev["consola"].clear(); ev["errores"].clear(); ev["descargas"].clear()
+
+    def caja_de(p, patron):
+        rx = re.compile(patron)
+        for loc in u._candidatos(p, rx):
+            try:
+                if loc.count() > 0:
+                    b = loc.first.bounding_box()
+                    if b:
+                        return b
+            except Exception:
+                pass
+        return None
+
+    def descubrir(p, patron):
+        b = caja_de(p, patron)
+        if not b:
+            return None
+        cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        arriba = p.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.tagName + ' ' + (e.getAttribute('role') || '') + ' ' + String(e.getAttribute('aria-label') || '').slice(0, 40)) : null; }", [cx, cy])
+        return cx, cy, arriba
+
+    # a. /importar: «Descargar la plantilla» (toque normal y luego por coordenadas)
+    p = contexto(K, gancho=False)
+    K.pagina = p
+    enganchar(p)
+    u.abrir_app(K)
+    esperar(p, r"Hola, ", espera=25)
+    p.wait_for_timeout(1200)
+    tocar(p, r"^Nuevo san$")
+    tocar(p, r"Crear un san")
+    p.wait_for_timeout(2500)
+    tocar(p, r"Traerlo de Excel", espera=12)
+    p.wait_for_timeout(1500)
+    esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+    # d'. «Todavía no: descargar el modelo» (en el paso a paso)
+    ev["consola"].clear(); ev["errores"].clear()
+    tocar(p, r"Todavía no: descargar el modelo", espera=8)
+    informe(p, "Paso a paso → «Todavía no: descargar el modelo» (toque normal)")
+    foto(p, "diag-modelo-paso-a-paso", "Diagnóstico: pantalla tras tocar «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
+    tocar(p, r"Sí, la subo ahora", espera=8)
+    esperar(p, r"Traer desde Excel", espera=15)
+    opt(p, r"^Subir archivo", 6)
+    p.wait_for_timeout(1000)
+    ev["consola"].clear(); ev["errores"].clear()
+    d = descubrir(p, r"^Descargar la plantilla$")
+    nota(f"[Diagnóstico {u.NAVEGADOR}] Botón «Descargar la plantilla»: " + (f"centro ({int(d[0])},{int(d[1])}), el elemento en ese punto es «{d[2]}»" if d else "no se encontró su nodo"))
+    tocar(p, r"^Descargar la plantilla$", espera=8)
+    informe(p, "/importar → «Descargar la plantilla» (toque normal)")
+    if d:
+        p.mouse.click(d[0], d[1])
+        informe(p, "/importar → «Descargar la plantilla» (clic del ratón por coordenadas)")
+        try:
+            p.touchscreen.tap(d[0], d[1])
+            informe(p, "/importar → «Descargar la plantilla» (toque de pantalla por coordenadas)")
+        except Exception as ex:
+            nota(f"[Diagnóstico {u.NAVEGADOR}] toque por coordenadas no disponible: {u.limpio(ex)[:80]}")
+    foto(p, "diag-importar", "Diagnóstico: /importar tras tocar «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
+    # una descarga que SÍ debería funcionar: ⋮ → Descargar Excel del san (cuadre)
+    q = contexto(C, gancho=False)
+    C.pagina = q
+    enganchar(q)
+    q.goto(u.APP_URL, wait_until="load", timeout=60000)
+    u.listo(q)
+    esperar(q, r"Hola, ", espera=25)
+    tocar(q, r"^Sanes$")
+    q.wait_for_timeout(1500)
+    for _ in range(8):
+        if opt(q, re.escape(n1), 3):
+            break
+        rodar(q, 450)
+        q.wait_for_timeout(600)
+    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
+    if hay(q, r"¿Cómo vas a cobrar en"):
+        tocar(q, r"^En efectivo", espera=6)
+        q.wait_for_timeout(2500)
+        esperar(q, r"Cobros|Más opciones", espera=20)
+    tocar(q, r"^Más opciones$", espera=8)
+    q.wait_for_timeout(1200)
+    ev["consola"].clear(); ev["errores"].clear()
+    tocar(q, r"Descargar Excel del san", espera=8)
+    informe(q, "san → ⋮ → «Descargar Excel del san (cuadre)» (toque normal)")
+    foto(q, "diag-excel-del-san", "Diagnóstico: tras tocar «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
+
+
 def pasos(G):
     C, J, Ti, W, Y, A = (G[k] for k in ("C", "J", "T", "W", "Y", "A"))
     s1, n1, n2, n3, n4, n5 = G["s1"], G["n1"], G["n2"], G["n3"], G.get("n4"), G["n5"]
     fch = G["fch1"]
+
+    T("diagnóstico de descargas", lambda: diagnostico(G))
+    if u.NAVEGADOR == "chromium":
+        return
 
     # ---- entrada y registro
     def entrar():
