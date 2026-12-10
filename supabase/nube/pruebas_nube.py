@@ -1187,6 +1187,35 @@ def bloque_u(A, B, C, E):
     chk("U. cancelada se ve resuelta", st == 200 and lista(r) and lista(r)[0].get("estado") == "cancelada" and lista(r)[0].get("resuelta"), f"{st} {msg(r)}")
 
 
+def bloque_v(A, B, C, E):
+    """División con clave (DB34): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("ver_division", p_clave="AAAA-AAAA-AAAA")
+    if st == 404:
+        salto("V. ver_division", "ver_division todavía no está en la base de producción")
+        return
+    chk("V. una clave que no existe da cero filas", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+    san = nuevo_san(A, "Divclave", cupo=4, modalidad="por_numeros", numeros_por_fecha=2, tope_por_persona=2, mis_numeros=2)
+    llamar("V. B entra con 2 números", B, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=2)
+    div = llamar("V. B pide dividir", B, "pedir_division", p_san=san, p_nombre=C.nombre, p_telefono=C.telefono, p_numeros=1)
+    st, r = B.rpc("mis_divisiones", p_san=san)
+    clave = (lista(r)[0] if lista(r) else {}).get("clave")
+    chk("V. quien divide ve la clave de su división", bool(clave), f"{st} {msg(r)}")
+    if not clave:
+        return
+    st, r = C.rpc("ver_division", p_clave=clave)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("V. C ve la división con la clave, sin teléfonos", st == 200 and fila.get("puedo_responder") is True and fila.get("para_telefono") is None and fila.get("clave") is None, f"{st} {msg(r)}")
+    st, r = B.rpc("responder_division_con_clave", p_clave=clave, p_acepta=True)
+    chk("V. quien divide no responde su propia división", 400 <= st < 500 and "la pediste tú" in msg(r), f"{st} {msg(r)}")
+    est = llamar("V. C acepta con la clave", C, "responder_division_con_clave", p_clave=clave, p_acepta=True)
+    chk("V. queda aceptada por la persona, falta quien organiza", est == "aceptada_por_persona", f"{est}")
+    st, r = E.rpc("responder_division_con_clave", p_clave=clave, p_acepta=True)
+    chk("V. otra cuenta ya no puede", 400 <= st < 500 and "ya la respondió otra persona" in msg(r), f"{st} {msg(r)}")
+    llamar("V. A aprueba", A, "responder_division", p_division=div, p_acepta=True)
+    st, r = C.rpc("mis_divisiones", p_san=san)
+    chk("V. C la ve como invitada y aceptada", st == 200 and lista(r) and lista(r)[0].get("estado") == "aceptada", f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1273,7 +1302,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E))):
             try:
                 f()
             except Corte:
