@@ -126,11 +126,13 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                       subtitulo: <String>[
                         if (_detalle(san, g.fila) != null) _detalle(san, g.fila)!,
                         if (f != null) 'Cobra el ${fechaLarga(f).toLowerCase()}',
-                        estado,
                       ].join('\n'),
-                      pie: p == null
-                          ? null
-                          : Wrap(
+                      pie: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(estado, style: t.textTheme.labelLarge),
+                          if (p != null)
+                            Wrap(
                               spacing: 8,
                               children: <Widget>[
                                 FilledButton.tonal(
@@ -138,6 +140,8 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                                 TextButton(onPressed: () => _copiar(p), child: const Text('Copiar su mensaje')),
                               ],
                             ),
+                        ],
+                      ),
                     );
                   }),
               ],

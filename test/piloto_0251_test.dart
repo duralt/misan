@@ -123,7 +123,7 @@ void main() {
     expect(lineas.any((String l) => l.contains('Carlos Ruiz\t500\t0\t0\tFalta')), isTrue, reason: t);
     expect(lineas.any((String l) => l.startsWith('Total\t\t2000\t1000\t500')), isTrue, reason: t);
     // Cuadre: una fila por persona, una columna por fecha, y lo pagado y lo que falta.
-    final int cu = lineas.indexOf('Cuadre');
+    final int cu = lineas.indexWhere((String l) => l.startsWith('Cuadre'));
     expect(cu, 4, reason: t);
     expect(lineas[cu + 1], startsWith('Persona\t${fechaDMA(f1)}\t${fechaDMA(f2)}\tPagado\tLe falta'), reason: t);
     expect(lineas.any((String l) => l.startsWith('Ana Pérez\tPagó\t') && l.contains('\t1000\t0')), isTrue, reason: t);
