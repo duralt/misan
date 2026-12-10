@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails, FlutterExceptionHandler;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/archivos/archivos_vm.dart' show archivosDescargados, fallarDescargas;
