@@ -1778,9 +1778,9 @@ void main() {
     await escribirCampo(tester, 'Cada número paga (RD\$)', '1001');
     await tester.pump();
     expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar y volver')).onPressed, isNull);
     await escribirCampo(tester, 'Cada número paga (RD\$)', '1002');
-    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Guardar y volver');
     expect(find.text('Así queda tu san'), findsOneWidget);
     await cerrar(tester);
   });

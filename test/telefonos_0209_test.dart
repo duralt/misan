@@ -144,7 +144,7 @@ void main() {
       expect(find.text('Falta 1 persona: hay 2 y el san es de 3.'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Sortear')).onPressed, isNull);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Empezar el san')).onPressed, isNull);
-      expect(find.textContaining('· 3 turnos'), findsOneWidget);
+      expect(find.textContaining('· 3 fechas'), findsOneWidget);
       expect(find.text('Faltan miembros: hay 2 y el cupo es 3'), findsNothing);
       await tocar(tester, find.text('Dejarlo en 2'));
       expect(find.text('¿Dejar el san en 2 participantes?'), findsOneWidget);
