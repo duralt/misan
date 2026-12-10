@@ -92,7 +92,11 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select * from public.cuenta_enmascarada('a0000000-0000-4000-8000-000000000001') $$, 'P0001', 'No puedes ver esa cuenta',
   'Una desconocida no ve la cuenta');
 
--- Cambios de turno (oficina: Yokasta cobra la fecha 2 y Junior la 3).
+-- Cambios de turno (oficina: Yokasta organiza y cobra la fecha 2 y Junior la 3). Solo se cambia lo que no ha llegado y no tiene pagos.
+reset role;
+delete from public.pagos where fecha_id = 'd1000000-0000-4000-8000-000000000002';
+update public.fechas set fecha = public.hoy_rd() + 7 where id = 'd1000000-0000-4000-8000-000000000002';
+update public.fechas set fecha = public.hoy_rd() + 14 where id = 'd1000000-0000-4000-8000-000000000003';
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.pedir_cambio('d1000000-0000-4000-8000-000000000002', 'c1000000-0000-4000-8000-000000000007', 'd1000000-0000-4000-8000-000000000003') $$,
   'P0001', 'Tú no cobras en esa fecha', 'Pides cambio solo de tu fecha');
@@ -102,8 +106,8 @@ select lives_ok($$ select set_config('t.cambio', public.pedir_cambio('d1000000-0
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.resolver_cambio(current_setting('t.cambio')::uuid, true) $$,
   'P0001', 'Solo quien organiza resuelve cambios', 'Solo quien organiza resuelve');
-select pg_temp.como('a0000000-0000-4000-8000-000000000001');
-select lives_ok($$ select public.resolver_cambio(current_setting('t.cambio')::uuid, true) $$, 'Yokasta acepta el cambio');
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select is(public.responder_cambio(current_setting('t.cambio')::uuid, true), 'aceptado', 'Junior acepta y, como Yokasta organiza, el cambio queda hecho');
 select is((select miembro_id from public.cobros where fecha_id = 'd1000000-0000-4000-8000-000000000002'), 'c1000000-0000-4000-8000-000000000007'::uuid,
   'Ahora la fecha 2 es de Junior');
 

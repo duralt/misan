@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(119);
+select plan(120);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -333,6 +333,8 @@ select set_config('t.cam', public.pedir_cambio(
   (select c.fecha_id from public.cobros c join public.miembros m on m.id = c.miembro_id where m.persona_id = auth.uid() and m.san_id = current_setting('t.so')::uuid),
   (select m.id from public.miembros m where m.persona_id = 'a0000000-0000-4000-8000-000000000003' and m.san_id = current_setting('t.so')::uuid),
   (select c.fecha_id from public.cobros c join public.miembros m on m.id = c.miembro_id where m.persona_id = 'a0000000-0000-4000-8000-000000000003' and m.san_id = current_setting('t.so')::uuid))::text, true);
+select pg_temp.como('a0000000-0000-4000-8000-000000000003');
+select lives_ok($$ select public.responder_cambio(current_setting('t.cam')::uuid, true) $$, 'Quien recibe el pedido acepta');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select lives_ok($$ select public.resolver_cambio(current_setting('t.cam')::uuid, true) $$, 'Se mueve a mano un turno después del sorteo');
 select is(jsonb_array_length(public.ver_sorteo(current_setting('t.so')::uuid) -> 'movimientos'), 2, 'Quedan anotados los dos movimientos (quién, de cuál a cuál, cuándo)');

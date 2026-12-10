@@ -1095,6 +1095,50 @@ def bloque_r(A, B, E):
     chk("R. la tabla de recordatorios no se lee directo", st >= 400 or lista(r) == [], f"{st}")
 
 
+def bloque_s(A, B, C, E):
+    """Cambiar de turno (DB31): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("mis_cambios")
+    if st == 404:
+        salto("S. cambio de turno", "mis_cambios y compañía todavía no están en la base de producción")
+        return
+    san = nuevo_san(A, "Cambio", cupo=3)
+    for P in (B, C):
+        llamar(f"S. {P.letra} entra", P, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    llamar("S. sortear", A, "sortear_reparto", p_san=san)
+    llamar("S. activar", A, "activar_san", p_san=san)
+    mB, mC = mi_miembro(B, san), mi_miembro(C, san)
+
+    def fecha_de(P, m):
+        st, f = P.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+        for fe in lista(f):
+            st, c = P.get(f"cobros?fecha_id=eq.{fe['id']}&miembro_id=eq.{m['id']}&select=id")
+            if lista(c):
+                return fe["id"]
+        return None
+    fb, fc = fecha_de(B, mB), fecha_de(C, mC)
+    if not fb or not fc:
+        salto("S. cambio de turno", "no se encontraron las fechas de B y C")
+        return
+    st, r = B.rpc("turnos_para_cambiar", p_fecha_mia=fb)
+    chk("S. B ve con quién puede cambiar (C está en la lista)", st == 200 and any(x.get("miembro_id") == mC["id"] for x in lista(r)), f"{st} {msg(r)}")
+    st, r = E.rpc("pedir_cambio", p_fecha_mia=fb, p_con_miembro=mC["id"], p_fecha_suya=fc)
+    chk("S. una ajena no pide cambios", 400 <= st < 500, f"{st} {msg(r)}")
+    cambio = llamar("S. B pide el cambio con C", B, "pedir_cambio", p_fecha_mia=fb, p_con_miembro=mC["id"], p_fecha_suya=fc)
+    st, r = C.rpc("mis_cambios", p_san=san)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("S. C lo ve: me piden y puede responder", st == 200 and fila.get("estado") == "pedido" and fila.get("mi_papel") == "me_piden" and fila.get("puedo_responder") is True, f"{st} {msg(r)}")
+    st, r = A.rpc("resolver_cambio", p_cambio=cambio, p_acepta=True)
+    chk("S. A no aprueba antes de que C acepte", 400 <= st < 500, f"{st} {msg(r)}")
+    est = llamar("S. C acepta", C, "responder_cambio", p_cambio=cambio, p_acepta=True)
+    chk("S. queda por aprobar", est == "por_aprobar", f"{est}")
+    llamar("S. A aprueba", A, "resolver_cambio", p_cambio=cambio, p_acepta=True)
+    chk("S. B ahora cobra la fecha de C", fecha_de(B, mB) == fc and fecha_de(C, mC) == fb, "los cobros no se intercambiaron")
+    st, r = B.rpc("mis_cambios", p_san=san)
+    chk("S. el cambio resuelto se ve como aceptado", st == 200 and lista(r) and lista(r)[0].get("estado") == "aceptado", f"{st} {msg(r)}")
+    st, r = B.rpc("mis_avisos", p_limite=50)
+    chk("S. B recibió el aviso cambio_aceptado", st < 300 and any(x.get("tipo") == "cambio_aceptado" for x in lista(r)), f"{st}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1181,7 +1225,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E))):
             try:
                 f()
             except Corte:

@@ -206,7 +206,7 @@ select set_config('t.cam', public.pedir_cambio(
   (select m.id from public.miembros m where m.rol = 'organizadora' and m.san_id = current_setting('t.f')::uuid),
   (select c.fecha_id from public.cobros c join public.miembros m on m.id = c.miembro_id where m.rol = 'organizadora' and m.san_id = current_setting('t.f')::uuid))::text, true);
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select lives_ok($$ select public.resolver_cambio(current_setting('t.cam')::uuid, true) $$, 'Quien organiza aprueba un cambio con el san activo');
+select lives_ok($$ select public.responder_cambio(current_setting('t.cam')::uuid, true) $$, 'Quien organiza es B: su «Aceptar» aprueba el cambio con el san activo');
 select is((select count(*)::int from jsonb_array_elements(public.ver_sorteo(current_setting('t.f')::uuid) -> 'movimientos') x where x ->> 'tipo' = 'cambio_aprobado'), 2, 'Quedan dos anotaciones de cambio aprobado');
 
 -- Retirar a alguien tras el sorteo deja la fila «sale»
