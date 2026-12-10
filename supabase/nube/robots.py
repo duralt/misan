@@ -904,6 +904,14 @@ def valores_raros(A, B, E, X, S, pago):
         casos.append((f"nombre inválido {str(nom)[:6]!r}", (limpio_4xx(st, r), f"{st} {pn.limpio(mj(r))}")))
     for t in ("abc", "123", "+", "+" + "1" * 40, "'; drop table x;--", "<script>", "😀", "9" * 10000, None):
         st, r = A.rpc("invitar", p_san=libre, p_nombre="Prueba", p_telefono=t, p_numeros=1)
+        if t is None:
+            # DB41: el teléfono es opcional; sin él se crea la invitación (y se retira para no dejar basura)
+            creada = 200 <= st < 300 and isinstance(r, str)
+            casos.append(("teléfono None: se acepta", (creada, f"{st} {pn.limpio(mj(r))}")))
+            if creada:
+                st2, r2 = A.rpc("retirar_invitacion", p_san=libre, p_miembro=r)
+                casos.append(("teléfono None: la invitación se retira", (st2 < 300 and L(sv(f"miembros?id=eq.{r}&select=id")) == [], f"{st2}")))
+            continue
         casos.append((f"teléfono {str(t)[:8]!r}", (limpio_4xx(st, r), f"{st} {pn.limpio(mj(r))}")))
     for v in RAROS_NUM:
         st, r = A.rpc("invitar", p_san=libre, p_nombre="Prueba", p_telefono=tel_azar(), p_numeros=v)
