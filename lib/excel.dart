@@ -37,14 +37,14 @@ int _anio(String s) {
   return s.length <= 2 ? 2000 + n : n;
 }
 
-/// Acepta «27/01/2027», «27/01/27», «2027-01-27», «27 ene 2027», «27-ene-27» y «27-ene-2027».
+/// Acepta «27/01/2027», «27/01/27», «2027-01-27», «27 ene 2027», «27-ene-27», «27-ene-2027» y pegadas: «27ene2027».
 /// Nulo si no se entiende.
 DateTime? leerFecha(String texto) {
   final String t = _plano(texto);
   int? dia, mes, anio;
   final RegExpMatch? a = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(t);
   final RegExpMatch? b = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(t);
-  final RegExpMatch? c = RegExp(r'^(\d{1,2})[ -]([a-z]{3,10})\.?[ -](\d{2}|\d{4})$').firstMatch(t);
+  final RegExpMatch? c = RegExp(r'^(\d{1,2})[\s-]*([a-z]{3,10})\.?[\s-]*(\d{2}|\d{4})$').firstMatch(t);
   if (a != null) {
     dia = int.parse(a.group(1)!);
     mes = int.parse(a.group(2)!);
@@ -457,7 +457,10 @@ String? problemaDeFila(FilaImportada f, int valor,
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal ~/ 2) {
     return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${rd(n * valor * multiploTotal ~/ 2)}';
   }
-  // Quien no trae fecha queda «Sin fecha» al armar; un texto en vez de fecha es «primero», «último» o se ignora.
+  // Un texto que no es fecha ni «primero»/«último»: se dice antes de crear (nada se ignora en silencio).
+  if (f.fechaTexto.trim().isNotEmpty && f.fecha == null && f.pedido == null) {
+    return 'No entendimos la fecha “${f.fechaTexto.trim()}”. Corrígela o déjala vacía.';
+  }
   return null;
 }
 
