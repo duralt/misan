@@ -12,6 +12,7 @@ import '../pantallas/real/salida_real.dart' show pedirSalirReal;
 import '../pantallas/real/gestion_san_real.dart';
 import '../pantallas/real/cambios_real.dart' show cambiarDeTurnoDesdeMenu, puedoOfrecerCambio;
 import '../real/cambios_reales.dart' show cambiosReales;
+import '../real/formas_de_cobro.dart' show formasDeCobro;
 import '../pantallas/real/division_real.dart' show dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
 import '../real/exportar_real.dart' show exportarSanReal;
 import '../real/sanes_reales.dart' show sanesReales;
@@ -117,6 +118,8 @@ class MenuSan extends StatelessWidget {
             salirDeEsteSanReal(context, san);
           } else if (v == 'dividir') {
             dividirMiNumeroReal(context, san);
+          } else if (v == 'formaCobro') {
+            Navigator.of(context).pushNamed('/forma-cobro/${san.id}');
           } else if (v == 'cambiarTurno') {
             cambiarDeTurnoDesdeMenu(context, san);
           } else if (v == 'reportar') {
@@ -184,6 +187,8 @@ class MenuSan extends StatelessWidget {
         // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
         if (modoReal && entradaVisible('menuExportarExcel'))
           const PopupMenuItem<String>(value: 'excel', child: Text('Exportar a Excel')),
+        if (modoReal && formasDeCobro.disponible == true && (formasDeCobro.de(san.id)?.puedoCambiar ?? false))
+          const PopupMenuItem<String>(value: 'formaCobro', child: Text('Cómo cobro en este san')),
         if (modoReal && puedoOfrecerCambio(san))
           const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
         if (modoReal && admin)

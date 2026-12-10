@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../real/formas_de_cobro.dart';
 import '../../real/sanes_reales.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../numeros.dart';
+import 'forma_cobro_real.dart';
 
 /// La pantalla de un san en el modo real: la MISMA de la maqueta ([PantallaSanNumeros]) con el
 /// san armado con los datos del servidor. Si los sanes no se han leído (se abrió el enlace
@@ -22,6 +24,7 @@ class _EstadoSanReal extends State<PantallaSanReal> {
   @override
   void initState() {
     super.initState();
+    formasDeCobro.cargar();
     if (!sanesReales.cargado && !sanesReales.cargando) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (mounted) sanesReales.cargar();
@@ -37,9 +40,13 @@ class _EstadoSanReal extends State<PantallaSanReal> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: sanesReales,
+      listenable: Listenable.merge(<Listenable>[sanesReales, formasDeCobro]),
       builder: (BuildContext context, Widget? _) {
         final San? san = sanPorId(widget.id);
+        // En un san que anda, antes de seguir hay que decir cómo se va a cobrar (no se puede saltar).
+        if (san != null && formasDeCobro.pendiente(san.id)) {
+          return PantallaFormaCobroReal(sanId: san.id, obligatoria: true);
+        }
         if (san != null) return PantallaSanNumeros(san: san);
         if (!sanesReales.cargado || sanesReales.cargando) {
           if (sanesReales.error != null && !sanesReales.cargando) {

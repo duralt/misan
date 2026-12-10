@@ -6,6 +6,7 @@ import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
 import '../../real/cambios_reales.dart';
 import '../../real/divisiones_reales.dart';
+import '../../real/formas_de_cobro.dart';
 import 'division_real.dart' show filasDeDivisionesReal;
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
@@ -78,6 +79,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     sanesReales.addListener(_repintar);
     cambiosReales.addListener(_repintar);
     divisionesReales.addListener(_repintar);
+    formasDeCobro.addListener(_repintar);
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
     adminReal.addListener(_repintar);
@@ -91,6 +93,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     sanesReales.removeListener(_repintar);
     cambiosReales.removeListener(_repintar);
     divisionesReales.removeListener(_repintar);
+    formasDeCobro.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
     adminReal.removeListener(_repintar);
@@ -193,6 +196,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       avisosReales.cargar();
       cambiosReales.cargarTodos();
       divisionesReales.cargarTodos();
+      formasDeCobro.cargar();
       celularPropio.cargar();
       adminReal.preguntar();
       _pedirTerminos(leida);
@@ -479,6 +483,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
           ),
       ...filasDeDivisionesReal(context),
+      if (formasDeCobro.disponible == true)
+        for (final FormaDeCobroReal f in formasDeCobro.lista)
+          if (f.forma == null)
+            Fila(
+              inicio: const CuadritoIcono(IconoMiSan.cuota),
+              titulo: 'Di cómo vas a cobrar en ${f.sanNombre}',
+              flecha: true,
+              alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
+            ),
       if (sanesReales.misInvitaciones.isNotEmpty)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),

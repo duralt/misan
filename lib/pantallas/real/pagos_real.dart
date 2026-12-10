@@ -19,6 +19,8 @@ import 'recibo_real.dart';
 import '../../real/recibo.dart' show reciboDe;
 import '../../widgets/franja_fallo.dart' show claveNavegador;
 import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/abrir_una_vez.dart';
+import '../../paises.dart' show urlWhatsApp;
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -222,7 +224,18 @@ class PantallaPagarReal extends StatefulWidget {
   State<PantallaPagarReal> createState() => _EstadoPagarReal();
 }
 
+/// Cómo cobra quien recibe mi pago, según `cuenta_para_pagar` (`forma_de_cobro`).
+class _InfoCobro {
+  const _InfoCobro({required this.sabe, this.forma, this.cuenta});
+
+  /// El servidor dijo algo de la forma (con o sin valor); falso si es un servidor sin esa columna.
+  final bool sabe;
+  final String? forma;
+  final Map<String, Object?>? cuenta;
+}
+
 class _EstadoPagarReal extends State<PantallaPagarReal> {
+  final Map<String, _InfoCobro> _info = <String, _InfoCobro>{};
   final Map<String, Uint8List> _comprobantes = <String, Uint8List>{};
 
   /// Lo que se mandó junto con «Ya pagué» (para poder verlo después, mientras espera la confirmación).
@@ -253,6 +266,12 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     try {
       final List<MiPagoDeFecha> f = await misPagosDeFechaReal(widget.args.fechaId);
       if (mounted) setState(() => _filas = f);
+      // Cómo cobra cada persona a la que hay que pagarle (para enseñar lo que toca y pedir el comprobante).
+      for (final MiPagoDeFecha x in f) {
+        if (x.cubiertaPor == null && !x.propio && (x.estado == 'pendiente' || x.estado == 'no_llego' || x.estado == 'rechazado')) {
+          await _leerInfo(x.para);
+        }
+      }
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) {
         setState(() {
@@ -262,6 +281,26 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
       }
     } finally {
       if (mounted) setState(() => _leyendo = false);
+    }
+  }
+
+  Future<void> _leerInfo(String para) async {
+    try {
+      final Map<String, Object?> c = await cuentaParaPagar(widget.args.fechaId, para);
+      final bool tiene = c.containsKey('forma_de_cobro');
+      final bool conCuenta = c['numero'] != null || c['banco'] != null;
+      if (mounted) {
+        setState(() {
+          _info[para] = _InfoCobro(sabe: tiene, forma: c['forma_de_cobro'] as String?, cuenta: conCuenta ? c : null);
+          if (conCuenta && tiene) _cuentas[para] = c;
+        });
+      }
+    } on ErrorDeServidor catch (e) {
+      if (e.sesionVencida || !mounted) return;
+      // «Todavía no puso su cuenta de cobro»: nadie ha dicho cómo va a cobrar.
+      if (e.mensaje.startsWith('Todavía no puso su cuenta')) {
+        setState(() => _info[para] = const _InfoCobro(sabe: true));
+      }
     }
   }
 
@@ -277,8 +316,13 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   /// «Ya pagué»: `enviar_pago` con esa persona y el monto que dio el servidor, nada más.
   Future<void> _pagar(MiPagoDeFecha x) async {
     if (_ocupadoCon != null) return;
-    // Sin comprobante se pregunta antes: quien recibe tendrá que confirmar sin verlo.
-    if (!_comprobantes.containsKey(x.para)) {
+    final _InfoCobro? info = _info[x.para];
+    final bool transferencia = info != null && info.sabe && info.forma == 'transferencia';
+    final bool efectivo = info != null && info.sabe && info.forma == 'efectivo';
+    // Por transferencia el comprobante es obligatorio.
+    if (transferencia && !_comprobantes.containsKey(x.para)) return;
+    // Sin comprobante se pregunta antes: quien recibe tendrá que confirmar sin verlo (en efectivo no hay nada que ver).
+    if (!efectivo && !_comprobantes.containsKey(x.para)) {
       final bool? asi = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
@@ -469,6 +513,11 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     ? '${rd(x.monto)} · ${x.estado == 'no_llego' ? textoNoLlego(x.nombre) : textoEstadoPago(x.estado)}'
                     : 'Le mandas ${rd(x.monto)}';
     final Map<String, Object?>? cuenta = _cuentas[x.para];
+    final _InfoCobro? info = _info[x.para];
+    final bool transferencia = info != null && info.sabe && info.forma == 'transferencia';
+    final bool efectivo = info != null && info.sabe && info.forma == 'efectivo';
+    final bool sinDecir = info != null && info.sabe && info.forma == null;
+    final String telefonoDe = sanesReales.telefonoDeFila(x.para);
     return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.persona),
@@ -505,28 +554,52 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (cuenta != null)
+                      if (transferencia) ...<Widget>[
+                        Text('Cobra por transferencia', style: t.textTheme.titleSmall),
+                        if (cuenta != null) _cuenta(t, cuenta),
+                      ] else if (efectivo)
+                        Text('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.',
+                            style: t.textTheme.bodyMedium)
+                      else if (sinDecir) ...<Widget>[
+                        Text('${x.nombre} todavía no ha dicho cómo va a cobrar.', style: t.textTheme.bodyMedium),
+                        if (telefonoDe.isNotEmpty)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(telefonoDe,
+                                  texto: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
+                                      'Dímelo en MiSan para saber cómo pagarte.')),
+                              child: const Text('Avisarle por WhatsApp'),
+                            ),
+                          ),
+                        if (cuenta != null) _cuenta(t, cuenta),
+                      ] else if (cuenta != null)
                         _cuenta(t, cuenta)
                       else
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton(onPressed: () => _verCuenta(x.para), child: const Text('Ver su cuenta')),
                         ),
+                      if (!efectivo) ...<Widget>[
+                        const SizedBox(height: 8),
+                        AdjuntoComprobante(
+                          nombre: x.nombre,
+                          bytes: _comprobantes[x.para],
+                          habilitado: _ocupadoCon == null,
+                          alCambiar: (Uint8List? b) => setState(() {
+                            if (b == null) {
+                              _comprobantes.remove(x.para);
+                            } else {
+                              _comprobantes[x.para] = b;
+                            }
+                          }),
+                        ),
+                      ],
                       const SizedBox(height: 8),
-                      AdjuntoComprobante(
-                        nombre: x.nombre,
-                        bytes: _comprobantes[x.para],
-                        habilitado: _ocupadoCon == null,
-                        alCambiar: (Uint8List? b) => setState(() {
-                          if (b == null) {
-                            _comprobantes.remove(x.para);
-                          } else {
-                            _comprobantes[x.para] = b;
-                          }
-                        }),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
+                      if (transferencia && !_comprobantes.containsKey(x.para))
+                        Text('Adjunta el comprobante de la transferencia', style: t.textTheme.bodyMedium)
+                      else
+                        Align(
                         alignment: Alignment.centerLeft,
                         child: FilledButton(
                           onPressed: _ocupadoCon != null ? null : () => _pagar(x),

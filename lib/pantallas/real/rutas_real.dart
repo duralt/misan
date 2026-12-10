@@ -28,6 +28,7 @@ import 'cuadre_real.dart';
 import 'pagos_real.dart';
 import 'salida_real.dart';
 import 'division_real.dart';
+import 'forma_cobro_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -165,6 +166,9 @@ import 'vigila_sesion.dart';
     case '/perfil':
       return (pantalla: con(const PantallaPrincipalReal(pestana: 3)), nombre: '/perfil');
     default:
+      if (ruta.startsWith('/forma-cobro/') && ruta.length > 13) {
+        return (pantalla: con(PantallaFormaCobroReal(sanId: ruta.substring(13))), nombre: ruta);
+      }
       if (ruta.startsWith('/division/') && ruta.length > 10) {
         return (pantalla: con(PantallaDivisionReal(id: ruta.substring(10))), nombre: ruta);
       }

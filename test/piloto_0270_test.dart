@@ -1,14 +1,19 @@
 import 'dart:convert';
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen_base.dart';
+import 'package:misan/archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
 import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
 import 'package:misan/calculadora.dart' show DatosCalculadora;
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/caja_negra.dart';
+import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal;
 import 'package:misan/real/celular_propio.dart';
+import 'package:misan/real/pagos_reales.dart' show elegirComprobanteReal;
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/version/version.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -285,6 +290,305 @@ void main() {
     ]);
     // Ya con celular, sigue la confirmación de siempre.
     expect(find.text('Sí, entrar'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  // ---------- 2. «¿Cómo vas a cobrar?» ----------
+
+  Map<String, Object?> forma({String? valor, bool cuenta = false, bool cambiar = true}) => <String, Object?>{
+        'san_id': 's-1',
+        'san_nombre': 'San de ejemplo',
+        'miembro_id': 'm-2',
+        'forma_de_cobro': valor,
+        'cuenta_completa': cuenta,
+        'proximo_cobro': '2030-02-15',
+        'puedo_cambiar': cambiar,
+      };
+
+  ServidorFalso conFormas(List<Map<String, Object?>> filas) {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.respuestasRpc['mis_formas_de_cobro'] = filas;
+    return f;
+  }
+
+  Future<void> abrirRuta(WidgetTester tester, ServidorFalso f, String ruta) async {
+    telefono(tester);
+    enlacesAbiertos.clear();
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+    await tester.pumpAndSettle();
+    claveNavegador.currentState!.pushNamed(ruta);
+    await tester.pumpAndSettle();
+  }
+
+  VoidCallback alTocarTexto(WidgetTester tester, String texto) =>
+      tester.widget<InkWell>(find.ancestor(of: find.text(texto), matching: find.byType(InkWell)).first).onTap!;
+
+  const String textoPregunta = '¿Cómo vas a cobrar en San de ejemplo?';
+
+  testWidgets('forma nula en un san que anda: pantalla obligatoria con sus textos y solo «Volver a Inicio»', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    await abrirRuta(tester, f, '/san/s-1');
+    expect(find.text(textoPregunta), findsOneWidget);
+    expect(find.text('Tu turno es el ${fechaLarga(DateTime(2030, 2, 15))} de 2030. Los demás necesitan saber cómo pagarte.'),
+        findsOneWidget);
+    expect(find.text('Por transferencia o depósito'), findsOneWidget);
+    expect(find.text('Te pagan a tu cuenta y te mandan el comprobante.'), findsOneWidget);
+    expect(find.text('En efectivo'), findsOneWidget);
+    expect(find.text('Te entregan el dinero en la mano.'), findsOneWidget);
+    expect(find.byTooltip('Volver'), findsNothing);
+    await tester.tap(find.text('Volver a Inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text(textoPregunta), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('con la forma ya elegida, o sin sanes que anden, no sale la pantalla', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma(valor: 'efectivo')]);
+    await abrirRuta(tester, f, '/san/s-1');
+    expect(find.text(textoPregunta), findsNothing);
+    await cerrar(tester);
+    final ServidorFalso g = conFormas(<Map<String, Object?>>[]);
+    await abrirRuta(tester, g, '/san/s-1');
+    expect(find.text(textoPregunta), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('«En efectivo»: una sola llamada aunque se toque dos veces, y avisa', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    f.demora = const Duration(milliseconds: 50);
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'elegir_forma_de_cobro') f.respuestasRpc['mis_formas_de_cobro'] = <Object?>[forma(valor: 'efectivo')];
+    };
+    await abrirRuta(tester, f, '/san/s-1');
+    final VoidCallback alTocar = alTocarTexto(tester, 'En efectivo');
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'elegir_forma_de_cobro'), <Map<String, Object?>>[
+      <String, Object?>{'p_san': 's-1', 'p_forma': 'efectivo'},
+    ]);
+    expect(find.text('Listo: los demás ya ven cómo pagarte.'), findsOneWidget);
+    expect(find.text(textoPregunta), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('transferencia con la cuenta completa: una llamada', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma(cuenta: true)]);
+    f.demora = const Duration(milliseconds: 50);
+    await abrirRuta(tester, f, '/san/s-1');
+    final VoidCallback alTocar = alTocarTexto(tester, 'Por transferencia o depósito');
+    alTocar();
+    alTocar();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'elegir_forma_de_cobro'), <Map<String, Object?>>[
+      <String, Object?>{'p_san': 's-1', 'p_forma': 'transferencia'},
+    ]);
+    await cerrar(tester);
+  });
+
+  testWidgets('transferencia sin cuenta completa: pide la cuenta y no llama al servidor hasta tenerla', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'elegir_forma_de_cobro') {
+        f.respuestasRpc['mis_formas_de_cobro'] = <Object?>[forma(valor: 'transferencia', cuenta: true)];
+      }
+    };
+    await abrirRuta(tester, f, '/san/s-1');
+    await tester.tap(find.text('Por transferencia o depósito'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cuenta de cobro'), findsWidgets);
+    expect(find.widgetWithText(TextFormField, 'Número de cuenta'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Titular'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Cédula'), findsOneWidget);
+    // Vacío no avanza.
+    await tester.tap(find.text('Guardar cuenta'));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'elegir_forma_de_cobro'), isEmpty);
+    expect(f.llamadas, isNot(contains('guardarCuentaCobro')));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Número de cuenta'), '7700011122');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Cédula'), '00112345673');
+    await tester.pump();
+    await tester.tap(find.text('Guardar cuenta'));
+    await tester.pumpAndSettle();
+    expect(f.llamadas, contains('guardarCuentaCobro'));
+    expect(llamadas(f, 'elegir_forma_de_cobro'), <Map<String, Object?>>[
+      <String, Object?>{'p_san': 's-1', 'p_forma': 'transferencia'},
+    ]);
+    expect(find.text('Listo: los demás ya ven cómo pagarte.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('el error del servidor se ve tal cual y la pantalla sigue', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'elegir_forma_de_cobro') throw ErrorDeServidor('No eres miembro de este san');
+    };
+    await abrirRuta(tester, f, '/san/s-1');
+    await tester.tap(find.text('En efectivo'));
+    await tester.pumpAndSettle();
+    expect(find.text('No eres miembro de este san'), findsOneWidget);
+    expect(find.text(textoPregunta), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('cambiar la forma desde el menú del san mientras se pueda', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma(valor: 'efectivo', cuenta: true)]);
+    await abrirRuta(tester, f, '/san/s-1');
+    await tester.tap(find.byTooltip('Más opciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cómo cobro en este san'));
+    await tester.pumpAndSettle();
+    expect(find.text(textoPregunta), findsOneWidget);
+    expect(find.text('Elegido'), findsOneWidget);
+    await tester.tap(find.text('Por transferencia o depósito'));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'elegir_forma_de_cobro'), <Map<String, Object?>>[
+      <String, Object?>{'p_san': 's-1', 'p_forma': 'transferencia'},
+    ]);
+    await cerrar(tester);
+  });
+
+  testWidgets('sin puedo_cambiar no hay entrada de menú; con error al cambiar se ve el mensaje', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma(valor: 'efectivo', cambiar: false)]);
+    await abrirRuta(tester, f, '/san/s-1');
+    await tester.tap(find.byTooltip('Más opciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cómo cobro en este san'), findsNothing);
+    await cerrar(tester);
+    final ServidorFalso g = conFormas(<Map<String, Object?>>[forma(valor: 'efectivo', cuenta: true)]);
+    g.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'elegir_forma_de_cobro') {
+        throw ErrorDeServidor('Ya te están pagando ese turno: no se puede cambiar cómo cobras');
+      }
+    };
+    await abrirRuta(tester, g, '/forma-cobro/s-1');
+    await tester.tap(find.text('Por transferencia o depósito'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ya te están pagando ese turno: no se puede cambiar cómo cobras'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Inicio: «Te toca» dice «Di cómo vas a cobrar en <san>»', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    telefono(tester);
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Di cómo vas a cobrar en San de ejemplo'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('sin mis_formas_de_cobro en el servidor: nada de esto se ve', (tester) async {
+    final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'mis_formas_de_cobro') throw ErrorDeServidor('no existe', funcionNoExiste: true);
+    };
+    await abrirRuta(tester, f, '/san/s-1');
+    expect(find.text(textoPregunta), findsNothing);
+    await tester.tap(find.byTooltip('Más opciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cómo cobro en este san'), findsNothing);
+    await cerrar(tester);
+  });
+
+  // ---------- 3. pagar según cómo cobra la otra persona ----------
+
+  ServidorFalso conCuota(Map<String, Object?> cuentaParaPagar) {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      <String, Object?>{
+        'san_id': 's-1', 'fecha_id': 'f-1', 'n': 1, 'fecha': '2030-01-15', 'miembro_id': 'm-2', 'nombre': 'Ana Pérez',
+        'debe': 1000, 'enviado': 0, 'confirmado': 0, 'al_dia': false, 'bruto': 0, 'cuota_propia': 0, 'ganancia': 0,
+        'neto': 0, 'cubierto': 0, 'debe_a_quien_cubrio': 0,
+      },
+    ];
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[
+      <String, Object?>{
+        'para_miembro_id': 'm-1', 'para_nombre': 'Berta Luna', 'monto': 1000, 'estado': 'pendiente',
+        'via': 'directo', 'cubierta_por': null,
+      },
+    ];
+    f.respuestasRpc['cuenta_para_pagar'] = <Object?>[cuentaParaPagar];
+    f.respuestasRpc['enviar_pago'] = 'g-9';
+    return f;
+  }
+
+  Future<void> abrirPagar(WidgetTester tester, ServidorFalso f) async {
+    elegirComprobanteReal = () async => ArchivoElegido('c.jpg', Uint8List.fromList(<int>[1, 2, 3]));
+    addTearDown(() => elegirComprobanteReal = elegirComprobante);
+    telefono(tester);
+    enlacesAbiertos.clear();
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+    await tester.pumpAndSettle();
+    claveNavegador.currentState!.pushNamed('/pagar', arguments: const ArgumentosPagarReal('s-1', 'f-1'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('pagar a quien cobra por transferencia: su cuenta y el comprobante es obligatorio', (tester) async {
+    final ServidorFalso f = conCuota(<String, Object?>{
+      'banco': 'Banco Uno', 'tipo': 'ahorro', 'numero': '7700011122', 'titular': 'Berta Luna',
+      'documento': '•••-•••••••-8', 'forma_de_cobro': 'transferencia',
+    });
+    await abrirPagar(tester, f);
+    expect(find.text('Cobra por transferencia'), findsOneWidget);
+    expect(find.textContaining('7700011122'), findsOneWidget);
+    expect(find.text('Adjunta el comprobante de la transferencia'), findsOneWidget);
+    expect(find.text('Ya pagué'), findsNothing);
+    await tester.tap(find.text('Adjuntar comprobante'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adjunta el comprobante de la transferencia'), findsNothing);
+    await tester.tap(find.text('Ya pagué'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Enviar sin comprobante?'), findsNothing);
+    expect(llamadas(f, 'enviar_pago').length, 1);
+    expect(llamadas(f, 'enviar_pago').single['p_captura_path'], isNotNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('pagar a quien cobra en efectivo: sin cuenta, sin comprobante y se avisa el pago', (tester) async {
+    final ServidorFalso f = conCuota(<String, Object?>{
+      'banco': null, 'tipo': null, 'numero': null, 'titular': null, 'documento': null, 'forma_de_cobro': 'efectivo',
+    });
+    await abrirPagar(tester, f);
+    expect(find.text('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.'), findsOneWidget);
+    expect(find.text('Ver su cuenta'), findsNothing);
+    expect(find.text('Adjuntar comprobante'), findsNothing);
+    await tester.tap(find.text('Ya pagué'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Enviar sin comprobante?'), findsNothing);
+    expect(llamadas(f, 'enviar_pago').length, 1);
+    expect(llamadas(f, 'enviar_pago').single['p_captura_path'], isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('pagar a quien todavía no dijo cómo cobra: el aviso, WhatsApp y se puede pagar sin comprobante',
+      (tester) async {
+    final ServidorFalso f = conCuota(<String, Object?>{
+      'banco': null, 'tipo': null, 'numero': null, 'titular': null, 'documento': null, 'forma_de_cobro': null,
+    });
+    f.tablas['miembros_contacto'] = <Map<String, Object?>>[
+      <String, Object?>{'miembro_id': 'm-1', 'telefono': '+18095550101'},
+    ];
+    await abrirPagar(tester, f);
+    expect(find.text('Berta Luna todavía no ha dicho cómo va a cobrar.'), findsOneWidget);
+    await tester.tap(find.text('Avisarle por WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(enlacesAbiertos.length, 1);
+    expect(Uri.parse(enlacesAbiertos.single).path, '/18095550101');
+    await tester.tap(find.text('Ya pagué'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Enviar sin comprobante?'), findsOneWidget);
+    await tester.tap(find.text('Enviar así'));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'enviar_pago').length, 1);
     await cerrar(tester);
   });
 }

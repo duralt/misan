@@ -39,7 +39,7 @@ const Set<String> rutasConectadas = <String>{
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
 bool rutaConectada(String ruta) =>
-    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/') || ruta.startsWith('/d/') || ruta.startsWith('/division/');
+    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/') || ruta.startsWith('/d/') || ruta.startsWith('/division/') || ruta.startsWith('/forma-cobro/');
 
 /// Entradas (botón, fila, opción de menú o de lista) que en la versión conectada todavía no llevan a nada
 /// que funcione: NO se enseñan. Para volver a enseñar una, quítala de esta lista. La hoja
