@@ -3205,6 +3205,7 @@ void main() {
       expect(campoCuota.decoration!.labelText, 'Cuota en RD\$');
       expect(campoCuota.controller!.text, '1500');
       await tocarTexto(tester, 'Atrás');
+      await tocarTexto(tester, 'Atrás');
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text, 'San de la cuadra');
       await cerrar(tester);
     });
