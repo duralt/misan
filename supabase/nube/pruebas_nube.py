@@ -1216,6 +1216,35 @@ def bloque_v(A, B, C, E):
     chk("V. C la ve como invitada y aceptada", st == 200 and lista(r) and lista(r)[0].get("estado") == "aceptada", f"{st} {msg(r)}")
 
 
+def bloque_w(A, B, C, E):
+    """Cómo se cobra (DB35): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("mis_formas_de_cobro")
+    if st == 404:
+        salto("W. forma de cobro", "mis_formas_de_cobro todavía no está en la base de producción")
+        return
+    chk("W. sin sanes empezados la lista viene vacía", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+    san = nuevo_san(A, "Cobro", cupo=3)
+    for P in (B, C):
+        llamar(f"W. {P.letra} entra", P, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    st, r = B.rpc("mis_formas_de_cobro")
+    chk("W. en formación el san no sale", st == 200 and not [x for x in lista(r) if x.get("san_id") == san], f"{st} {msg(r)}")
+    llamar("W. sortear", A, "sortear_reparto", p_san=san)
+    llamar("W. activar", A, "activar_san", p_san=san)
+    st, r = B.rpc("mis_formas_de_cobro")
+    fila = next((x for x in lista(r) if x.get("san_id") == san), {})
+    chk("W. empezado sale, sin forma y se puede cambiar", st == 200 and fila.get("forma_de_cobro") is None and fila.get("puedo_cambiar") is True, f"{st} {msg(r)}")
+    st, r = E.rpc("elegir_forma_de_cobro", p_san=san, p_forma="efectivo")
+    chk("W. una ajena no elige", 400 <= st < 500, f"{st} {msg(r)}")
+    st, r = B.rpc("elegir_forma_de_cobro", p_san=san, p_forma="cheque")
+    chk("W. una forma que no existe se niega", 400 <= st < 500, f"{st} {msg(r)}")
+    llamar("W. B cobra en efectivo", B, "elegir_forma_de_cobro", p_san=san, p_forma="efectivo")
+    st, r = B.rpc("mis_formas_de_cobro")
+    fila = next((x for x in lista(r) if x.get("san_id") == san), {})
+    chk("W. queda en efectivo", fila.get("forma_de_cobro") == "efectivo", f"{st} {msg(r)}")
+    st, r = C.rpc("elegir_forma_de_cobro", p_san=san, p_forma="transferencia")
+    chk("W. transferencia sin cuenta completa se niega con el mensaje", 400 <= st < 500 and "pon tu banco" in msg(r) or st < 300, f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1302,7 +1331,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E))):
             try:
                 f()
             except Corte:
