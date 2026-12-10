@@ -138,8 +138,8 @@ void main() {
       await abrir(tester);
       await pestana(tester, 'Sanes');
       expect(find.text('San de ejemplo'), findsOneWidget);
-      expect(find.text('Por números · participas'), findsOneWidget);
-      expect(find.text('En marcha'), findsOneWidget);
+      expect(find.text('Por números · participas · en marcha'), findsOneWidget);
+      expect(find.text('En marcha'), findsNothing);
       expect(find.textContaining('cobran Berta L.'), findsOneWidget);
       sinMuestra();
       await tester.tap(find.text('San de ejemplo'));
@@ -160,7 +160,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Berta Luna'), findsOneWidget);
       expect(find.text('Carlos Ruiz'), findsOneWidget);
-      expect(find.textContaining('Tú', findRichText: true), findsOneWidget);
+      // «Tú» en la fila de Ana y en la ronda de arriba (cobra en la 2.ª fecha).
+      expect(find.textContaining('Tú', findRichText: true), findsNWidgets(2));
       expect(find.textContaining('Ya pagó'), findsNothing);
       expect(find.textContaining('Falta su pago'), findsNothing);
       sinMuestra();
@@ -177,7 +178,8 @@ void main() {
       telefonoReal(tester);
       await abrir(tester, '/sanes');
       expect(find.textContaining('todavía sin fechas'), findsOneWidget);
-      expect(find.text('Armándose'), findsOneWidget);
+      expect(find.textContaining('se está armando'), findsOneWidget);
+      expect(find.text('Armándose'), findsNothing);
       await tester.tap(find.text('San de ejemplo'));
       await tester.pumpAndSettle();
       expect(find.text('Todavía no hay fechas'), findsOneWidget);

@@ -335,7 +335,7 @@ class PantallaSalida extends StatelessWidget {
                 ),
               ]);
             case EstadoSalida.rechazada:
-              cuerpo.add(Text('No aceptaste la salida de ${s.quien.corto}.', style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(conPunto('No aceptaste la salida de ${s.quien.corto}'), style: t.textTheme.bodyLarge));
             case EstadoSalida.cancelada:
               cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));
           }

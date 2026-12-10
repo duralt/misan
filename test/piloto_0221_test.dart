@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/real/comprobante_real.dart' show enlaceDeComprobanteVer;
 import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/pagos_reales.dart';
 
@@ -66,7 +67,7 @@ void main() {
     expect(t(''), 'Este comprobante ya se usó en otro pago. Revisa en tu banco antes de confirmar.');
   });
 
-  testWidgets('con la franja, «Me llegó» pregunta primero; «Revisar primero» no confirma', (tester) async {
+  testWidgets('con la franja, «Me llegó» pregunta primero; «Volver» no confirma', (tester) async {
     final ServidorFalso f = conUnPago(repetidoDonde: 'cuota del 15 dic');
     prepararReal(f);
     await abrir(tester, '/validar');
@@ -75,15 +76,57 @@ void main() {
         findsOneWidget);
     await tester.tap(find.text('Me llegó'));
     await tester.pumpAndSettle();
-    expect(find.text('Este comprobante ya se usó en otro pago. ¿Confirmas que los RD\$500 de Dora Sosa sí te llegaron?'),
+    expect(find.text('Este comprobante ya se usó en otro pago. ¿Ya viste los RD\$500 de Dora Sosa en tu banco?'),
         findsOneWidget);
-    await tester.tap(find.text('Revisar primero'));
+    await tester.tap(find.text('Volver'));
     await tester.pumpAndSettle();
     expect(veces(f, 'revisar_pago'), 0);
     await tester.tap(find.text('Me llegó'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sí, me llegó'));
     await tester.pumpAndSettle();
+    expect(veces(f, 'revisar_pago'), 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('con la franja, «Ver comprobante» es el botón principal y «Me llegó» y «No llegó» pesan igual',
+      (tester) async {
+    final ServidorFalso f = conUnPago(repetidoDonde: 'cuota del 15 dic');
+    prepararReal(f);
+    await abrir(tester, '/validar');
+    expect(find.widgetWithText(FilledButton, 'Ver comprobante'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Me llegó'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'No llegó'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Me llegó'), findsNothing);
+    final Size a = tester.getSize(find.widgetWithText(OutlinedButton, 'Me llegó'));
+    final Size b = tester.getSize(find.widgetWithText(OutlinedButton, 'No llegó'));
+    expect(a, b);
+    await cerrar(tester);
+  });
+
+  testWidgets('F73: el visor del comprobante dice de quién es y cuánto se espera, con «No me llegó» y «Me llegó» iguales',
+      (tester) async {
+    enlaceDeComprobanteVer = (String ruta) async => 'https://ejemplo.invalid/c.jpg';
+    addTearDown(() => enlaceDeComprobanteVer = enlaceDeComprobante);
+    final ServidorFalso f = conUnPago(repetido: false);
+    prepararReal(f);
+    await abrir(tester, '/validar');
+    await tester.tap(find.text('Ver comprobante'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Dora Sosa · cuota del '), findsOneWidget);
+    expect(find.textContaining('RD\$500 esperados'), findsOneWidget);
+    final Finder no = find.widgetWithText(OutlinedButton, 'No me llegó');
+    final Finder si = find.widgetWithText(FilledButton, 'Me llegó');
+    expect(no, findsOneWidget);
+    expect(si, findsWidgets);
+    final Finder siDelVisor = find.descendant(of: find.byType(BottomSheet), matching: find.text('Me llegó'));
+    expect(siDelVisor, findsOneWidget);
+    expect(tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.byType(OutlinedButton))),
+        tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.byType(FilledButton))));
+    // «Me llegó» en el visor cierra el visor y confirma una sola vez.
+    await tester.tap(siDelVisor);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('esperados'), findsNothing);
     expect(veces(f, 'revisar_pago'), 1);
     await cerrar(tester);
   });

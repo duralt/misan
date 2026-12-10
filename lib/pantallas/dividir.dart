@@ -412,7 +412,7 @@ class _ParaOrganizar extends StatelessWidget {
       avisar(
           context,
           d.contexto.empezo
-              ? 'Aceptaste. Falta que ${d.nombre} le pague a ${d.contexto.de.corto}.'
+              ? conPunto('Aceptaste. Falta que ${d.nombre} le pague a ${d.contexto.de.corto}')
               : 'Aceptaste la división.');
     } else if (d.contexto.empezo && estado.yaCobroQuienDivide(d)) {
       avisar(context, '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.');

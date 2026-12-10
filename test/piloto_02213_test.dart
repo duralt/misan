@@ -119,9 +119,10 @@ void main() {
         'puede_recordar': true, 'sin_app': true, 'telefono': '+18095550101',
       }),
     ]);
-    await tester.tap(find.text('Recordarle'));
-    await tester.pumpAndSettle();
-    expect(find.text('Doña Tita no tiene la app: no le llega el aviso. Escríbele tú.'), findsOneWidget);
+    // Sin la app no hay «Recordarle»: el estado va primero y debajo quién lo anota.
+    expect(find.text('Recordarle'), findsNothing);
+    expect(find.text('Falta'), findsOneWidget);
+    expect(find.text('Sin la app: lo anota Berta L.'), findsOneWidget);
     await tester.tap(find.text('Escribirle por WhatsApp'));
     await tester.pumpAndSettle();
     expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));

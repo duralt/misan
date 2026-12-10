@@ -178,6 +178,41 @@ class Calendario {
   }
 }
 
+/// Cierra una frase con punto sin duplicarlo cuando termina en el nombre corto de alguien («Yaritza M.»): el
+/// nombre ya trae su punto, así que no queda «Yaritza M..».
+String conPunto(String frase) => frase.endsWith('.') ? frase : '$frase.';
+
+/// La frase de frecuencia con el día sacado de las FECHAS reales del san (no de los días guardados): «semanal (los
+/// jueves)» si todas caen el mismo día de la semana; si las fechas no cuadran con los días guardados, solo la
+/// frecuencia («semanal»). Sin fechas todavía, como siempre.
+String frecuenciaTextoDeFechas(Calendario c, List<DateTime> fechas) {
+  if (fechas.isEmpty) return c.frecuenciaTexto;
+  final String solo = c.frecuencia == Frecuencia.quincenal
+      ? 'quincenal'
+      : (c.frecuencia == Frecuencia.semanal ? 'semanal' : 'mensual');
+  bool coincide(DateTime f) {
+    final int ultimo = DateTime(f.year, f.month + 1, 0).day;
+    bool esDia(int d) => f.day == d || (d > ultimo && f.day == ultimo);
+    switch (c.frecuencia) {
+      case Frecuencia.semanal:
+        return f.weekday == c.dias.first;
+      case Frecuencia.quincenal:
+        return c.dias.any(esDia);
+      case Frecuencia.mensual:
+        return esDia(c.dias.first);
+    }
+  }
+
+  if (c.frecuencia == Frecuencia.semanal) {
+    final int d = fechas.first.weekday;
+    if (fechas.every((DateTime f) => f.weekday == d)) {
+      return 'semanal (los ${nombreDiaSemana(d)}${_terminaEnS(d) ? '' : 's'})';
+    }
+    return solo;
+  }
+  return fechas.every(coincide) ? c.frecuenciaTexto : solo;
+}
+
 /// Las próximas [cuantas] fechas de pago desde [desde] (incluido). Si el mes no tiene
 /// ese día, se paga el último día del mes.
 List<DateTime> fechasDePago(Calendario c, DateTime desde, int cuantas) {

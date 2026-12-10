@@ -53,6 +53,18 @@ String textoDeEstadoSan(String estado) {
   }
 }
 
+/// El estado para la línea del rol: «se está armando», «en marcha»…
+String textoDeEstadoEnLinea(String estado) {
+  switch (estado) {
+    case 'formando':
+      return 'se está armando';
+    case 'activo':
+      return 'en marcha';
+    default:
+      return textoDeEstadoSan(estado).toLowerCase();
+  }
+}
+
 /// El armazón del modo real con sesión: el mismo de la maqueta (banda, barra de 4 pestañas).
 /// Carga mi persona y mis sanes una vez y las cuatro pestañas las comparten.
 class PantallaPrincipalReal extends StatefulWidget {
@@ -68,6 +80,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   late int _actual = widget.pestana.clamp(0, 3).toInt();
   PersonaReal? _persona;
   String? _error;
+  bool _verMasOrganizar = false;
   bool _cargando = true;
 
   /// Los sanes ya armados con el modelo de la maqueta (los lee [sanesReales]).
@@ -348,21 +361,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     );
   }
 
-  /// La tarjeta de la maqueta para cada san, con su estado del servidor debajo («Armándose»…).
+  /// La tarjeta de la maqueta para cada san, con su estado del servidor en la línea del rol («Administras · se está
+  /// armando»): nunca como una etiqueta suelta entre tarjetas.
   Widget _tarjetaSan(BuildContext context, San s) {
-    final ThemeData t = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        ResumenSanNumeros(san: s),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(32, 6, 16, 0),
-          child: Text(
-            textoDeEstadoSan(sanesReales.estadoDe[s.id] ?? ''),
-            style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      ],
+    return ResumenSanNumeros(
+      san: s,
+      estadoTexto: textoDeEstadoEnLinea(sanesReales.estadoDe[s.id] ?? ''),
     );
   }
 
@@ -386,6 +390,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   ),
                 ),
                 Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
+                _grupoParaOrganizar(context),
                 if (_sanes.isEmpty)
                   Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
                     _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
@@ -474,14 +479,6 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
       if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
       ...filasDePagosReal(context, resumen: true),
-      for (final CambioReal c in cambiosReales.todos)
-        if (c.puedoResponder || c.puedoAprobar)
-          Fila(
-            inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Cambio de turno en ${c.sanNombre}: falta tu respuesta',
-            flecha: true,
-            alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
-          ),
       ...filasDeDivisionesReal(context),
       if (formasDeCobro.disponible == true)
         for (final FormaDeCobroReal f in formasDeCobro.lista)
@@ -501,15 +498,6 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
         ),
-      for (final San s in _sanes)
-        if (puedeOrganizar(s) && sanesReales.estadoDe[s.id] == 'formando')
-          Fila(
-            inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: s.nombre,
-            subtitulo: 'Se está armando: falta empezarlo',
-            flecha: true,
-            alTocar: () => Navigator.of(context).pushNamed('/san/${s.id}'),
-          ),
       // Un borrador de un san que ya está en la lista no sale aparte (ya sale arriba).
       for (final BorradorReal b in sanesReales.borradores)
         if (b.sanId == null || !_sanes.any((San s) => s.id == b.sanId))
@@ -525,6 +513,45 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     return <Widget>[
       _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
     ];
+  }
+
+  /// «Para organizar (N)» (F1): lo que le toca hacer a quien organiza o responde un cambio, aparte de «Te toca»
+  /// (que lleva solo lo de la persona: pagar y confirmar). Se ven 3 y «Ver N más» abre el resto.
+  List<Widget> _paraOrganizar(BuildContext context) {
+    return <Widget>[
+      for (final CambioReal c in cambiosReales.todos)
+        if (c.puedoResponder || c.puedoAprobar)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: 'Cambio de turno en ${c.sanNombre}: falta tu respuesta',
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
+          ),
+      for (final San s in _sanes)
+        if (puedeOrganizar(s) && sanesReales.estadoDe[s.id] == 'formando')
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: s.nombre,
+            subtitulo: 'Se está armando: falta empezarlo',
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/san/${s.id}'),
+          ),
+    ];
+  }
+
+  Widget _grupoParaOrganizar(BuildContext context) {
+    final List<Widget> todas = _paraOrganizar(context);
+    if (todas.isEmpty) return const SizedBox.shrink();
+    final bool recortar = todas.length > 3 && !_verMasOrganizar;
+    return Grupo(titulo: 'Para organizar (${todas.length})', sangria: 72, hijos: <Widget>[
+      ...(recortar ? todas.take(3) : todas),
+      if (recortar)
+        Fila(
+          titulo: 'Ver ${todas.length - 3} más',
+          flecha: true,
+          alTocar: () => setState(() => _verMasOrganizar = true),
+        ),
+    ]);
   }
 
   /// «Sin terminar» en Sanes: los borradores del servidor, con «Seguir» y «Borrar».

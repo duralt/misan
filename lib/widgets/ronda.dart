@@ -8,10 +8,16 @@ import '../tema.dart';
 /// La firma de MiSan: los turnos del san como una fila de puestos numerados
 /// unidos por una raya, en el orden en que se cobra.
 class Ronda extends StatefulWidget {
-  const Ronda({super.key, required this.san, this.animar = true});
+  const Ronda({super.key, required this.san, this.animar = true}) : porFechas = false;
+
+  /// La ronda de un san «por números» del modo real: un puesto por FECHA de cobro (los turnos de la maqueta no
+  /// existen ahí). Ya recibieron las fechas que pasaron, el próximo es la próxima fecha y «Tú» marca las fechas en
+  /// las que cobras.
+  const Ronda.deFechas({super.key, required this.san, this.animar = true}) : porFechas = true;
 
   final San san;
   final bool animar;
+  final bool porFechas;
 
   @override
   State<Ronda> createState() => _EstadoRonda();
@@ -24,14 +30,34 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
   late final AnimationController _ctl;
   bool _iniciado = false;
 
-  int get _n => widget.san.numeros;
+  /// Lo que dibuja la ronda: cuántos puestos, cuál es el próximo, cuáles son míos y la fecha del próximo.
+  ({int n, int proximo, Set<int> mios, String fechaProximo}) get _datos {
+    final San san = widget.san;
+    if (!widget.porFechas) {
+      return (n: san.numeros, proximo: san.proximo, mios: <int>{san.tuNumero}, fechaProximo: san.turnoProximo.fecha);
+    }
+    final List<DateTime> fechas = san.fechasCobro;
+    final int n = fechas.length < san.cobros.length ? fechas.length : san.cobros.length;
+    final int prox = san.proximaFecha + 1;
+    return (
+      n: n,
+      proximo: prox,
+      mios: <int>{
+        for (int i = 0; i < n; i++)
+          if (san.cobros[i].any((Cobro c) => c.miembro == yo)) i + 1,
+      },
+      fechaProximo: prox >= 1 && prox <= n ? diaMes(fechas[prox - 1]) : '',
+    );
+  }
+
+  int get _n => _datos.n;
 
   @override
   void initState() {
     super.initState();
     _ctl = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 300 + 25 * widget.san.numeros),
+      duration: Duration(milliseconds: 300 + 25 * _datos.n),
     );
   }
 
@@ -62,23 +88,23 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
   }
 
   Widget _puesto(BuildContext context, int numero, double t) {
-    final San san = widget.san;
     final ColoresMiSan k = context.col;
+    final ({int n, int proximo, Set<int> mios, String fechaProximo}) d = _datos;
     Color relleno;
     Color borde;
     Color texto;
     double ancho;
-    if (numero == san.proximo) {
+    if (numero == d.proximo) {
       relleno = k.primarioClaro;
       borde = k.primario;
       texto = k.sobrePrimarioClaro;
       ancho = 1.5;
-    } else if (numero == san.tuNumero) {
+    } else if (d.mios.contains(numero)) {
       relleno = k.tarjeta;
       borde = k.secundario;
       texto = k.sobreSecundarioClaro;
       ancho = 2;
-    } else if (numero < san.proximo) {
+    } else if (numero < d.proximo) {
       relleno = k.secundario;
       borde = k.secundario;
       texto = k.tarjeta;
@@ -115,6 +141,15 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
     );
   }
 
+  /// En la ronda por fechas «Tú» va debajo de una sola fecha (la siguiente mía): si no, las etiquetas se pisan.
+  int _primeroMio(Set<int> mios, int proximo) {
+    final List<int> l = mios.toList()..sort();
+    for (final int m in l) {
+      if (m >= proximo) return m;
+    }
+    return l.isEmpty ? -1 : l.last;
+  }
+
   Widget _etiqueta(double x, String texto, Color color) {
     return Positioned(
       left: x + _lado / 2 - 40,
@@ -137,11 +172,16 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final San san = widget.san;
-    final String fechaProximo = san.turnoProximo.fecha;
-    final String descripcion = 'Ronda: ${san.proximo - 1} ya recibieron, '
-        'próximo turno ${san.proximo} el $fechaProximo, '
-        'tu turno es el ${san.tuNumero}';
+    final ({int n, int proximo, Set<int> mios, String fechaProximo}) d = _datos;
+    if (d.n <= 0) return const SizedBox.shrink();
+    final String fechaProximo = d.fechaProximo;
+    final List<int> mios = d.mios.toList()..sort();
+    final String descripcion = widget.porFechas
+        ? 'Ronda: ${d.proximo - 1} fechas ya cobradas, próxima fecha ${d.proximo} el $fechaProximo'
+            '${mios.isEmpty ? '' : ', cobras en ${mios.length == 1 ? 'la fecha' : 'las fechas'} ${mios.join(', ')}'}'
+        : 'Ronda: ${d.proximo - 1} ya recibieron, '
+            'próximo turno ${d.proximo} el $fechaProximo, '
+            'tu turno es el ${mios.isEmpty ? '' : mios.first}';
 
     return Semantics(
       label: descripcion,
@@ -181,14 +221,14 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                   for (int i = 0; i < _n; i++) {
                     final int numero = i + 1;
                     final double x = i * (_lado + hueco);
-                    if (numero == san.proximo) {
-                      final bool soyYo = numero == san.tuNumero;
+                    if (numero == d.proximo) {
+                      final bool soyYo = d.mios.contains(numero);
                       hijos.add(_etiqueta(
                         x,
                         soyYo ? 'Tú · $fechaProximo' : fechaProximo,
                         context.col.primario,
                       ));
-                    } else if (numero == san.tuNumero) {
+                    } else if (d.mios.contains(numero) && (!widget.porFechas || numero == _primeroMio(d.mios, d.proximo))) {
                       hijos.add(_etiqueta(x, 'Tú', context.col.sobreSecundarioClaro));
                     }
                   }

@@ -92,12 +92,13 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Este mes'));
     await tester.pumpAndSettle();
-    expect(find.text('La cubro yo'), findsOneWidget);
-    await tester.tap(find.text('La cubro yo'));
+    expect(find.text('Cubrir la cuota de Dora Sosa'), findsOneWidget);
+    expect(find.text('La cubro yo'), findsNothing);
+    await tester.tap(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cubres la cuota de Dora Sosa?'), findsOneWidget);
     f.demora = const Duration(milliseconds: 30);
-    await tester.tap(find.widgetWithText(FilledButton, 'La cubro yo'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sí, la cubro yo'));
     await tester.pump();
     await tester.pumpAndSettle();
     expect(veces(f, 'cubrir_cuota'), 1);
@@ -112,10 +113,10 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Este mes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('La cubro yo'));
+    await tester.tap(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
     f.fallarCon(ErrorDeServidor('Esa cuota ya tiene un pago enviado o confirmado'));
-    await tester.tap(find.widgetWithText(FilledButton, 'La cubro yo'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sí, la cubro yo'));
     await tester.pumpAndSettle();
     expect(find.text('Esa cuota ya tiene un pago enviado o confirmado'), findsOneWidget);
     await cerrar(tester);
@@ -127,7 +128,7 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Este mes'));
     await tester.pumpAndSettle();
-    expect(find.text('La cubro yo'), findsNothing);
+    expect(find.textContaining('Cubrir la cuota de'), findsNothing);
     await cerrar(tester);
   });
 

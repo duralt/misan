@@ -735,6 +735,37 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   /// El tope de personas ya está lleno: no entra nadie nuevo (a quien ya está se le pueden dar más números).
   bool get _topeLleno => _topeP != null && _a.personas.length >= _topeP!;
 
+  /// El tope de personas está lleno y quedan números sin dueño: solo se pueden repartir entre quienes ya están.
+  bool get _repartirLibres => _topeLleno && _a.sinDueno > 0;
+
+  /// Cuántos números más puede llevar [p] (el máximo que cabe, como en su hoja).
+  int _maximoDe(Puesto p) {
+    final Armado a = _a;
+    final PersonaArmada persona = a.persona(p.personaId);
+    final int otros = a.numerosDe(p.personaId) - p.numeros;
+    int maximo = persona.excepcion ? a.cupo : a.tope - otros;
+    if (p.numeros + a.sinDueno < maximo) maximo = p.numeros + a.sinDueno;
+    if (p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) maximo = p.numeros + a.faltanEn(p.fecha!);
+    if (maximo > a.porFecha) maximo = a.porFecha;
+    return maximo < p.numeros ? p.numeros : maximo;
+  }
+
+  /// «− n +» en la fila de una persona para darle (o quitarle) números sin abrir su hoja.
+  Widget _pasosDePuesto(Puesto p) {
+    final int i = _a.puestos.indexWhere((Puesto x) => x.personaId == p.personaId && x.fecha == p.fecha);
+    return _Pasos(
+      valor: p.numeros,
+      minimo: 1,
+      maximo: _maximoDe(p),
+      escala: _a.escala,
+      quitar: _a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
+      agregar: _a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
+      alCambiar: (int v) {
+        if (i >= 0) _poner(_a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
+      },
+    );
+  }
+
   String get _textoTopeLleno => 'El san ya tiene sus $_topeP personas.';
 
   void _abrirAgregar({int? fecha}) {
@@ -832,6 +863,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final TextStyle cifra = grande.copyWith(fontSize: 40);
     final int sin = a.personasSinFecha;
     final int tel = a.sinTelefono;
+    // Con el tope de personas lleno y números libres, lo que de verdad falta es repartirlos entre quienes ya están
+    // (con − n + en cada fila): esa es la razón del botón principal; «Acomodar» queda como texto.
+    final bool repartir = _repartirLibres;
     final String segunda = (cuadra
             ? (a.fechas.length == 1
                 ? 'La fecha reparte ${rd(a.repartePorFecha)}'
@@ -883,35 +917,46 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           Row(
             children: <Widget>[
               Expanded(
-                child: FilledButton(
-                  onPressed: _ocupado || (sin == 0 && _topeLleno) ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
-                  child: Text(sin == 0
-                      ? 'Agregar persona'
-                      : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
-                ),
+                child: repartir
+                    ? FilledButton(
+                        onPressed: _ocupado ? null : _irALaRazon,
+                        child: Text(a.sinDueno == a.escala
+                            ? 'Repartir el número libre'
+                            : 'Repartir los ${cantidadSola(a.sinDueno, a.escala)} números libres'),
+                      )
+                    : FilledButton(
+                        onPressed:
+                            _ocupado || (sin == 0 && _topeLleno) ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
+                        child: Text(sin == 0
+                            ? 'Agregar persona'
+                            : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
+                      ),
               ),
-              if (sin > 0) const BotonAyuda(Ayudas.acomodar),
+              if (sin > 0 && !repartir) const BotonAyuda(Ayudas.acomodar),
             ],
           ),
+          if (repartir && sin > 0)
+            Row(
+              children: <Widget>[
+                TextButton(
+                  onPressed: _ocupado ? null : _acomodar,
+                  child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
+                ),
+                const BotonAyuda(Ayudas.acomodar),
+              ],
+            ),
           if (_topeLleno) ...<Widget>[
             const SizedBox(height: 8),
+            // Sin aviso del medio: «Quedan N» ya está en el título y en la barra de abajo.
             Semantics(
               liveRegion: true,
               child: Text(
-                a.sinDueno > 0
-                    ? (a.sinDueno == a.escala
-                        ? 'Queda 1 número libre: repártelo entre las ${a.personas.length} personas que ya están.'
-                        : 'Quedan ${cantidadSola(a.sinDueno, a.escala)} números libres: repártelos entre las ${a.personas.length} personas que ya están.')
-                    : _textoTopeLleno,
-                style: t.textTheme.bodyMedium,
+                _textoTopeLleno,
+                style: a.sinDueno > 0
+                    ? t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)
+                    : t.textTheme.bodyMedium,
               ),
             ),
-            if (a.sinDueno > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(_textoTopeLleno,
-                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-              ),
           ],
           if (sin > 0 || a.eleccionAbierta || a.sinDueno > 0) ...<Widget>[
             const SizedBox(height: 8),
@@ -1104,7 +1149,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       titulo: persona.nombre,
       marca: persona.miembro == yo ? 'Tú' : null,
       subtitulo: subtitulo,
-      fin: fin,
+      fin: fin ?? (_repartirLibres ? _pasosDePuesto(p) : null),
       pie: (p.pedido ||
               p.eligio ||
               persona.excepcion ||

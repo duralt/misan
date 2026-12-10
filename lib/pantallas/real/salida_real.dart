@@ -279,7 +279,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
               break;
             case 'esperando_persona':
               if (soyQuienToma) {
-                cuerpo.add(Text('Te proponen tomar el número de $quien.', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(conPunto('Te proponen tomar el número de $quien'), style: t.textTheme.bodyLarge));
                 cuerpo.add(const SizedBox(height: 12));
                 cuerpo.add(FilledButton(
                   onPressed: _ocupado ? null : () => _hacer(() => responderSalidaReal(x.id, true)),
@@ -352,7 +352,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                   style: t.textTheme.bodyLarge));
               break;
             case 'rechazada':
-              cuerpo.add(Text('No se aceptó la salida de $quien.', style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(conPunto('No se aceptó la salida de $quien'), style: t.textTheme.bodyLarge));
               break;
             default:
               cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));

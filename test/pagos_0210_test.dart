@@ -353,7 +353,7 @@ void main() {
         'san_id': san,
       });
 
-  test('«para ahora»: lo de hoy o anterior más la próxima de cada san; lo demás, más adelante', () {
+  test('«para ahora»: solo lo vencido y de hoy; lo demás, más adelante ordenado por fecha', () {
     final DateTime hoy = DateTime(2026, 12, 6);
     final List<CuotaReal> todas = <CuotaReal>[
       cuotaDe('a', '2026-11-15'),
@@ -365,8 +365,8 @@ void main() {
     ];
     String f(CuotaReal c) => '${c.sanId}:${c.fecha.year}-${c.fecha.month}-${c.fecha.day}';
     final r = separarParaAhora(todas, hoy);
-    expect(r.ahora.map(f).toList(), <String>['a:2026-11-15', 'a:2026-12-6', 'a:2027-1-15', 'b:2027-3-1']);
-    expect(r.masAdelante.map(f).toList(), <String>['a:2027-2-15', 'b:2027-4-1']);
+    expect(r.ahora.map(f).toList(), <String>['a:2026-11-15', 'a:2026-12-6']);
+    expect(r.masAdelante.map(f).toList(), <String>['a:2027-1-15', 'a:2027-2-15', 'b:2027-3-1', 'b:2027-4-1']);
     expect(separarParaAhora(const <CuotaReal>[], hoy).ahora, isEmpty);
   });
 
@@ -375,14 +375,14 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[
-      cuota('2030-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 1000),
+      cuota('2020-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 1000),
       cuota('2030-02-15', 'f-2', 2, 'm-2', 'Ana Pérez', 1000),
       cuota('2030-03-15', 'f-3', 3, 'm-2', 'Ana Pérez', 1000),
     ];
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 cuota por pagar'), findsOneWidget);
+    expect(find.text('1 cuota por pagar · RD\$1,000'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.text('Para ahora'), findsOneWidget);

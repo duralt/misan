@@ -106,10 +106,14 @@ void main() {
   });
 
   testWidgets('Inicio y Pagos dicen lo que hay: una cuota por pagar y un pago por confirmar', (WidgetTester tester) async {
-    prepararReal(conPagos());
+    final ServidorFalso f = conPagos();
+    // Una cuota ya vencida: es lo único que cuenta como «por pagar» (lo futuro sale en «Más adelante»).
+    f.tablas['estado_cuotas']!.first['fecha'] = '2020-01-15';
+    prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 cuota por pagar'), findsOneWidget);
+    expect(find.text('1 cuota por pagar · RD\$1,000'), findsOneWidget);
+    expect(find.text('1 atrasada: San de ejemplo'), findsOneWidget);
     expect(find.text('1 pago por confirmar'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();

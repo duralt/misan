@@ -56,7 +56,7 @@ class FilaDetalleCobro {
     String dia() => cuando == null ? '' : ' el ${fechaCorta(cuando!.toLocal()).substring(4)}';
     switch (estado) {
       case EstadoDeAporte.falta:
-        return sinApp ? 'Sin la app · la llevas tú' : 'Falta';
+        return 'Falta';
       case EstadoDeAporte.noLlego:
         return 'No llegó';
       case EstadoDeAporte.porConfirmar:
@@ -64,6 +64,13 @@ class FilaDetalleCobro {
       case EstadoDeAporte.confirmado:
         return sinApp ? 'Anotado${dia()}' : 'Confirmado${dia()}';
     }
+  }
+
+  /// La segunda línea de una persona sin la app: quién lleva su cuota («Sin la app: lo anotas tú» para quien
+  /// organiza; «Sin la app: lo anota Carmen L.» para los demás). Nula si sí usa la app.
+  String? notaSinApp({required bool yoOrganizo, required String organiza}) {
+    if (!sinApp) return null;
+    return yoOrganizo ? 'Sin la app: lo anotas tú' : 'Sin la app: lo anota $organiza';
   }
 
   static String? _t(Object? v) => v == null || '$v'.trim().isEmpty ? null : '$v'.trim();

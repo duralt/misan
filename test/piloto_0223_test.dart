@@ -118,7 +118,13 @@ void detalleTests() {
     expect(fila('B', 1, EstadoDeAporte.porConfirmar).texto(), 'Te lo envió · falta que lo confirmes');
     expect(fila('B', 1, EstadoDeAporte.confirmado, cuando: DateTime(2030, 12, 6)).texto(), 'Confirmado el 6 dic');
     expect(fila('B', 1, EstadoDeAporte.confirmado).texto(), 'Confirmado');
-    expect(fila('D', 1, EstadoDeAporte.falta, sinApp: true).texto(), 'Sin la app · la llevas tú');
+    // El estado del pago va siempre en la primera línea; lo de «sin la app» va debajo.
+    expect(fila('D', 1, EstadoDeAporte.falta, sinApp: true).texto(), 'Falta');
+    expect(fila('D', 1, EstadoDeAporte.falta, sinApp: true).notaSinApp(yoOrganizo: true, organiza: 'Carmen L.'),
+        'Sin la app: lo anotas tú');
+    expect(fila('D', 1, EstadoDeAporte.falta, sinApp: true).notaSinApp(yoOrganizo: false, organiza: 'Carmen L.'),
+        'Sin la app: lo anota Carmen L.');
+    expect(fila('B', 1, EstadoDeAporte.falta).notaSinApp(yoOrganizo: false, organiza: 'Carmen L.'), isNull);
     expect(fila('D', 1, EstadoDeAporte.confirmado, cuando: DateTime(2030, 12, 6), sinApp: true).texto(),
         'Anotado el 6 dic');
   });

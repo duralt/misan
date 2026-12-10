@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -80,18 +82,56 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
     );
   }
 
+  /// Un renglón de «Las cuentas al cobrar»: el rótulo a la izquierda y el monto a la derecha, en cifras tabulares.
+  Widget _renglonCuenta(ThemeData t, String rotulo, int monto, {bool resta = false, bool fuerte = false}) {
+    final TextStyle base = fuerte ? t.textTheme.titleMedium! : t.textTheme.bodyLarge!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Text(rotulo, style: base)),
+          Text(
+            resta ? '− ${rd(monto)}' : rd(monto),
+            style: base.copyWith(
+              fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// «Las cuentas al cobrar»: Tu turno, menos tu cuota, menos la comisión y lo que te llega (una sola cifra manda).
+  List<Widget> _cuentasAlCobrar(ThemeData t, ResultadoCalculadora r) {
+    return <Widget>[
+      Semantics(header: true, child: Text('Las cuentas al cobrar', style: t.textTheme.titleMedium)),
+      const SizedBox(height: 4),
+      _renglonCuenta(t, 'Tu turno', r.turno),
+      _renglonCuenta(t, 'Menos tu cuota de esa fecha', r.cuotaDeEsaFecha, resta: true),
+      if (r.hayComision) _renglonCuenta(t, 'Menos la comisión', r.comisionPorFecha, resta: true),
+      const Divider(height: 12),
+      _renglonCuenta(t, 'Te llegan', r.teLlegan, fuerte: true),
+      if (r.hayComision)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Quien organiza no cobra comisión en su propio turno: '
+            '${rd(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${rd(r.comisionTotal)}.',
+            style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
+          ),
+        ),
+      const SizedBox(height: 14),
+    ];
+  }
+
   List<Widget> _resultados(ThemeData t, DatosCalculadora d) {
     final ResultadoCalculadora r = ResultadoCalculadora(d);
     final List<DateTime> fechas = r.fechas;
     final List<DateTime> vistas = _todas || fechas.length <= 6 ? fechas : fechas.take(6).toList();
     return <Widget>[
       _dato(t, 'En cada fecha se recoge', rd(r.seRecoge)),
-      _dato(t, 'Quien cobra recibe', rd(r.cobraRecibe), 'Su propia cuota no se la paga a sí mismo.'),
-      if (r.hayComision) ...<Widget>[
-        _dato(t, 'Comisión de quien organiza',
-            '${rd(r.comisionPorFecha)} por fecha · ${rd(r.comisionTotal)} en todo el san'),
-        _dato(t, 'Quien cobra se queda con', rd(r.seQueda)),
-      ],
+      ..._cuentasAlCobrar(t, r),
       _dato(t, 'Cada persona aporta en total', rd(r.aporteTotal), '${d.numeros} cuotas de ${rd(d.cuota)}'),
       _dato(t, 'Dura',
           '${fechas.length} fechas: del ${fechaConAnio(fechas.first)} al ${fechaConAnio(fechas.last)}'),

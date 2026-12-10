@@ -554,7 +554,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                   Text(
                     gano.miembro == san.organizadora
                         ? 'Te tocó a ti: no hay nada que entregar.'
-                        : 'Cada quien le paga directo a ${gano.miembro.corto}.',
+                        : conPunto('Cada quien le paga directo a ${gano.miembro.corto}'),
                     style: t.textTheme.bodyMedium,
                   ),
                 TextButton(

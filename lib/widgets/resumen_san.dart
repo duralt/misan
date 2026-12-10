@@ -4,6 +4,7 @@ import '../datos.dart';
 import '../real/personas_san.dart';
 import '../servidor/modo.dart';
 import 'cargando.dart';
+import 'ronda.dart';
 import 'grupo.dart';
 
 const EdgeInsets _margenPorDefecto = EdgeInsets.fromLTRB(16, 16, 16, 0);
@@ -11,9 +12,12 @@ const EdgeInsets _margenPorDefecto = EdgeInsets.fromLTRB(16, 16, 16, 0);
 /// Resumen de un san «por números» en la pestaña Sanes y en Inicio: etiqueta «Por números ·
 /// administras» y quién cobra la próxima fecha.
 class ResumenSanNumeros extends StatelessWidget {
-  const ResumenSanNumeros({super.key, this.margen = _margenPorDefecto, this.san});
+  const ResumenSanNumeros({super.key, this.margen = _margenPorDefecto, this.san, this.estadoTexto});
 
   final EdgeInsets margen;
+
+  /// En el modo real, el estado del san en minúscula («se está armando», «en marcha»): va en la misma línea del rol.
+  final String? estadoTexto;
 
   /// El san que resume; sin él, el San de Contabilidad.
   final San? san;
@@ -44,7 +48,12 @@ class ResumenSanNumeros extends StatelessWidget {
           titulo: san.nombre,
           tituloFuerte: true,
           // En el modo real la etiqueta va debajo del nombre: los nombres reales pueden ser largos.
-          subtitulo: modoReal ? (san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas')) : null,
+          subtitulo: modoReal
+              ? <String>[
+                  san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
+                  if (estadoTexto != null && estadoTexto!.isNotEmpty) estadoTexto!,
+                ].join(' · ')
+              : null,
           fin: modoReal
               ? null
               : Text(
@@ -74,6 +83,12 @@ class ResumenSanNumeros extends StatelessWidget {
                     textAlign: TextAlign.start,
                     style: t.textTheme.bodyMedium,
                   ),
+                  // La firma «la ronda» en cada tarjeta de san (modo real: un puesto por fecha de cobro).
+                  if (modoReal && !sinFechas && san.cobros.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Ronda.deFechas(san: san),
+                    ),
                 ],
               ),
             ),

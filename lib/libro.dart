@@ -535,7 +535,7 @@ List<Movimiento> movimientosDe(San san) {
           monto: t.$3,
           estado: EstadoMovimiento.confirmado,
           cuando: s.cuando,
-          nota: 'La cubrió ${cubrio.corto}.',
+          nota: conPunto('La cubrió ${cubrio.corto}'),
         ));
         continue;
       }

@@ -197,13 +197,48 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  /// Ya van todas las personas que caben (el servidor dice «Este san es de 3 personas y ya están completas»).
+  bool _personasLlenas(InvitacionReal inv) =>
+      inv.personas != null && inv.topePersonas != null && inv.personas! >= inv.topePersonas!;
+
+  /// Un san lleno (sin lugares o sin cupo de personas) no deja entrar: solo el aviso y «Volver a Inicio» (F89).
+  bool _lleno(InvitacionReal inv) => !inv.personal && !_cerrado(inv) && (inv.libres <= 0 || _personasLlenas(inv));
+
   /// Con la clave general de un san que no deja entrar solos no hay «Unirme».
   bool _cerrado(InvitacionReal inv) => !inv.personal && inv.entranSolos == false;
+
+  /// Lo que cobra cada quien una vez: la cuota por las veces que se paga hasta su turno (F84). Nulo si no se sabe.
+  ({int total, int veces})? _veCuantoCobra(InvitacionReal inv) {
+    if (inv.personal) return null;
+    int veces;
+    if (inv.porNumeros) {
+      final int? porFecha = inv.numerosPorFecha;
+      if (porFecha == null || porFecha <= 0) return null;
+      veces = inv.cupo * inv.escala ~/ porFecha;
+    } else {
+      veces = inv.cupo;
+    }
+    if (veces <= 0) return null;
+    return (total: inv.cuota * veces, veces: veces);
+  }
+
+  String _textoOrden(OrdenSan o) {
+    switch (o) {
+      case OrdenSan.sorteo:
+        return 'sorteo en la app';
+      case OrdenSan.papelitos:
+        return 'papelitos';
+      case OrdenSan.acuerdo:
+        return 'por acuerdo';
+      case OrdenSan.rifaCadaEntrega:
+        return 'se rifa en cada entrega';
+    }
+  }
 
   String _cuando(InvitacionReal inv) {
     final String base = inv.dias.isEmpty
         ? 'Se paga ${_frecuenciaTexto(inv.frecuencia)}'
-        : 'Se paga ${Calendario(frecuenciaDe(inv.frecuencia), inv.dias).frecuenciaTexto}';
+        : 'Se paga ${frecuenciaTextoDeFechas(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), inv.primeraFecha == null ? const <DateTime>[] : <DateTime>[inv.primeraFecha!])}';
     final DateTime? d = inv.primeraFecha;
     return d == null ? base : '$base · empieza el ${fechaCorta(d)} ${d.year}';
   }
@@ -214,6 +249,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final int tope = inv.tope ?? inv.libres;
     final int maximo = (inv.libres < tope ? inv.libres : tope) < 1 ? 1 : (inv.libres < tope ? inv.libres : tope);
     final String para = (inv.paraNombre ?? '').trim();
+    // F89: un san lleno no muestra cuentas ni botones de entrar: solo el aviso y «Volver a Inicio».
+    final bool lleno = _lleno(inv);
+    final bool llenoDePersonas = _personasLlenas(inv);
+    final ({int total, int veces})? cobra = _veCuantoCobra(inv);
     return <Widget>[
       Text(
         inv.porSalida && (inv.saleNombre ?? '').isNotEmpty
@@ -227,6 +266,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ),
       const SizedBox(height: 4),
       Semantics(header: true, child: Text(inv.nombre, style: t.textTheme.headlineSmall)),
+      if (lleno)
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Text(
+            'Este san ya tiene sus ${llenoDePersonas ? '${inv.topePersonas} personas' : (inv.porNumeros ? '${inv.cupo} números' : '${inv.cupo} personas')}. '
+            'Pídele a ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} que te avise si se abre un lugar.',
+            style: t.textTheme.bodyLarge,
+          ),
+        )
+      else
       Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuota),
@@ -257,11 +306,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             inicio: const CuadritoIcono(IconoMiSan.persona),
             titulo: textoVanEnInvitacion(inv.personas, inv.topePersonas)!,
           ),
-        if (inv.gananciaPct > 0)
+        if (cobra != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.cuenta),
+            titulo: 'Cobras ${rd(cobra.total)} una vez',
+            subtitulo: '${cobra.veces} × ${rd(inv.cuota)}',
+          ),
+        if (!inv.personal)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Quien organiza cobra una comisión del ${inv.gananciaPct} %',
-            subtitulo: 'De cada entrega que cobra otra persona.',
+            titulo: [
+              if (inv.orden != null) 'Orden: ${_textoOrden(inv.orden!)}',
+              'Comisión: ${inv.gananciaPct > 0 ? '${inv.gananciaPct} % por cobro${inv.organiza.isEmpty ? '' : ' para ${inv.organiza}'}' : 'ninguna'}',
+            ].join(' · '),
+            subtitulo: inv.gananciaPct > 0 ? 'De cada entrega que cobra otra persona.' : null,
           ),
       ]),
       if (_cerrado(inv))
@@ -282,7 +340,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             ],
           ),
         ),
-      if (_confirmando && !inv.personal && !_cerrado(inv)) ...<Widget>[
+      if (_confirmando && !inv.personal && !_cerrado(inv) && !lleno) ...<Widget>[
         const SizedBox(height: 24),
         Semantics(
           header: true,
@@ -295,12 +353,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (!inv.porNumeros)
           Text('Llevas 1 número: ${rd(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
       ],
-      if (inv.libres <= 0 && !inv.personal && !_cerrado(inv))
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text('Este san ya está completo: no quedan lugares.', style: t.textTheme.bodyLarge),
-        ),
-      if (_confirmando && inv.porNumeros && inv.libres > 0 && !inv.personal && !_cerrado(inv))
+      if (_confirmando && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
         Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
           Fila(
             titulo: '¿Cuántos números quieres llevar?',
@@ -363,16 +416,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         hijos.addAll(<Widget>[
           ErrorConIcono(_error!),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(onPressed: () => _ahoraNo(haySesion), child: const Text('Volver a Inicio')),
-          ),
+          if (!_lleno(inv))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(onPressed: () => _ahoraNo(haySesion), child: const Text('Volver a Inicio')),
+            ),
           const SizedBox(height: 12),
         ]);
       }
       hijos.addAll(_detalle(context, inv));
     }
-    final bool puede = inv != null && inv.libres > 0 && !_uniendo;
+    final bool puede = inv != null && inv.libres > 0 && !_lleno(inv) && !_uniendo;
     final bool personal = inv != null && inv.personal;
     return Scaffold(
       appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
@@ -405,10 +459,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                             onPressed: () => _responder(true),
                             child: const Text('Entrar para responder'),
                           ))
-                    : (inv.libres <= 0
-                        ? OutlinedButton(
+                    : (_lleno(inv)
+                        ? FilledButton(
                             onPressed: () => _ahoraNo(haySesion),
-                            child: const Text('Volver'),
+                            child: const Text('Volver a Inicio'),
                           )
                         : Row(
                             children: <Widget>[

@@ -58,7 +58,7 @@ void main() {
       ];
 
   testWidgets('la versión es la 0.25.0', (tester) async {
-    expect(versionCompilada, '0.27.0+104');
+    expect(versionCompilada, '0.28.0+105');
   });
 
   test('crear_san lleva tope_personas solo si se puso (y solo por números)', () {
@@ -202,7 +202,11 @@ void main() {
     testWidgets('con el tope lleno y números libres: aviso fijo y «Agregar persona» apagado', (tester) async {
       final ServidorFalso f = conSan(numeros: 2);
       await abrir(tester, f, '/armar', argumentos: () => sanPorId('s-1'));
-      expect(find.text('Quedan 2 números libres: repártelos entre las 3 personas que ya están.'), findsOneWidget);
+      // El botón principal es la razón y cada fila trae su − n +; no hay aviso en medio.
+      expect(find.textContaining('repártelos entre las'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Repartir los 2 números libres'), findsOneWidget);
+      expect(find.byTooltip('Agregar un número'), findsWidgets);
+      expect(find.byTooltip('Quitar un número'), findsWidgets);
       expect(find.text('El san ya tiene sus 3 personas.'), findsWidgets);
       final Finder agregar = find.widgetWithText(OutlinedButton, 'Agregar persona');
       final Finder lleno = find.widgetWithText(FilledButton, 'Agregar persona');

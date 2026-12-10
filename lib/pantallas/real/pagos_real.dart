@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
 import '../../real/pagos_reales.dart';
@@ -60,7 +62,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     final DateTime? dia = l.diaDeFecha(u.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuota),
-      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaCorta(dia).substring(4)}. Págale a $quien.',
+      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaCorta(dia).substring(4)}. ${conPunto('Págale a $quien')}',
       subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${rd(u.monto)}' : textoEstadoPago(ya.estado),
       pie: resumen || (ya != null && ya.estado == 'enviado') ? null : _BotonDevolver(cubierta: u),
       flecha: resumen,
@@ -69,10 +71,23 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   }
   if (resumen) {
     if (pagar.isNotEmpty) {
+      // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas y de qué sanes.
+      final List<CuotaReal> atrasadas = <CuotaReal>[for (final CuotaReal c in pagar) if (c.fecha.isBefore(h)) c];
+      final List<String> sanesAtrasados = <String>[];
+      for (final CuotaReal c in atrasadas) {
+        final String n = sanPorId(c.sanId)?.nombre ?? '';
+        if (n.isNotEmpty && !sanesAtrasados.contains(n)) sanesAtrasados.add(n);
+      }
+      final int total = pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar);
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar',
-        subtitulo: pagar.any((CuotaReal c) => c.fecha.isBefore(h)) ? 'Tienes cuotas vencidas' : null,
+        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(total)}',
+        pie: atrasadas.isEmpty
+            ? null
+            : ErrorConIcono(
+                '${atrasadas.length == 1 ? '1 atrasada' : '${atrasadas.length} atrasadas'}'
+                '${sanesAtrasados.isEmpty ? '' : ': ${_listaY(sanesAtrasados)}'}',
+              ),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/pagos'),
       ));
@@ -129,6 +144,10 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
   return filas;
 }
 
+/// «A», «A y B», «A, B y C».
+String _listaY(List<String> n) =>
+    n.length <= 1 ? n.join() : '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
+
 /// «falta que confirme Berta» (o «falta que confirmen» si no se sabe quién cobra).
 String _faltaQueConfirme(CuotaReal c) {
   final LibroReal l = sanesReales.libro;
@@ -145,14 +164,14 @@ String _faltaQueConfirme(CuotaReal c) {
 Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   final San? s = sanPorId(c.sanId);
   final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
+  final bool atrasada = !soloFaltaConfirmar && c.fecha.isBefore(h);
   final List<String> linea = soloFaltaConfirmar
       ? <String>[
           'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
           'Enviado · ${_faltaQueConfirme(c)}',
         ]
       : <String>[
-          if (c.fecha.isBefore(h)) 'Atrasada',
-          'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
+          'Cuota del ${_fecha(c.fecha)}${atrasada ? '' : ': ${rd(c.debe)}'}',
           if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
           if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
         ];
@@ -161,6 +180,32 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
     titulo: s?.nombre ?? '',
     tituloFuerte: true,
     subtitulo: linea.join(' · '),
+    // F13: «Atrasada» en el color de error con su icono de demora, y el monto en el color de la tinta.
+    pie: atrasada
+        ? Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.schedule_rounded, size: 16, color: context.col.error),
+                const SizedBox(width: 4),
+                Text(
+                  'Atrasada',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium!
+                      .copyWith(color: context.col.error, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  ' · ${rd(c.debe)}',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium!
+                      .copyWith(color: context.col.tinta, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          )
+        : null,
     flecha: true,
     alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId)),
   );
@@ -374,16 +419,50 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     }
   }
 
-  Widget _cuenta(ThemeData t, Map<String, Object?> c) {
-    final List<String> l = <String>[
-      '${c['banco'] ?? ''} · ${c['tipo'] ?? ''}',
-      'Cuenta ${c['numero'] ?? ''}',
-      'A nombre de ${c['titular'] ?? ''}',
-      if ((c['documento'] ?? '') != '') 'Documento ${c['documento']}',
-    ];
+  /// «Copiar» (icono y texto) y, al copiar, un aviso. El número de cuenta y el monto se pasan al app del banco sin
+  /// teclearlos a mano.
+  Future<void> _copiar(String texto, String aviso) async {
+    await Clipboard.setData(ClipboardData(text: texto));
+    if (mounted) avisar(context, aviso);
+  }
+
+  Widget _botonCopiar(String texto, String aviso, {required String etiqueta}) => Tooltip(
+        message: etiqueta,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: context.col.secundario),
+          onPressed: () => _copiar(texto, aviso),
+          icon: const Icon(Icons.copy_rounded, size: 16),
+          label: const Text('Copiar'),
+        ),
+      );
+
+  Widget _cuenta(ThemeData t, Map<String, Object?> c, {int? monto}) {
+    final String numero = '${c['numero'] ?? ''}';
+    final TextStyle cifras = t.textTheme.bodyMedium!.copyWith(
+        fontWeight: FontWeight.w600, fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Text(l.join('\n'), style: t.textTheme.bodyMedium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('${c['banco'] ?? ''} · ${c['tipo'] ?? ''}', style: t.textTheme.bodyMedium),
+          Row(
+            children: <Widget>[
+              Expanded(child: Text('Cuenta $numero', style: cifras)),
+              if (numero.isNotEmpty) _botonCopiar(numero, 'Cuenta copiada', etiqueta: 'Copiar el número de cuenta'),
+            ],
+          ),
+          Text('A nombre de ${c['titular'] ?? ''}', style: t.textTheme.bodyMedium),
+          if ((c['documento'] ?? '') != '') Text('Documento ${c['documento']}', style: t.textTheme.bodyMedium),
+          if (monto != null)
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('Monto ${rd(monto)}', style: cifras)),
+                _botonCopiar('$monto', 'Monto copiado', etiqueta: 'Copiar el monto'),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -556,7 +635,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     children: <Widget>[
                       if (transferencia) ...<Widget>[
                         Text('Cobra por transferencia', style: t.textTheme.titleSmall),
-                        if (cuenta != null) _cuenta(t, cuenta),
+                        if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
                       ] else if (efectivo)
                         Text('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.',
                             style: t.textTheme.bodyMedium)
@@ -572,9 +651,9 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                               child: const Text('Avisarle por WhatsApp'),
                             ),
                           ),
-                        if (cuenta != null) _cuenta(t, cuenta),
+                        if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
                       ] else if (cuenta != null)
-                        _cuenta(t, cuenta)
+                        _cuenta(t, cuenta, monto: x.monto)
                       else
                         Align(
                           alignment: Alignment.centerLeft,
@@ -655,9 +734,9 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('Este comprobante ya se usó en otro pago. ¿Confirmas que los ${rd(p.monto)} de $nombre sí te llegaron?'),
+          title: Text('Este comprobante ya se usó en otro pago. ¿Ya viste los ${rd(p.monto)} de $nombre en tu banco?'),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Revisar primero')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Volver')),
             FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, me llegó')),
           ],
         ),
@@ -689,7 +768,7 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
             if (raiz != null) mostrarRecibo(raiz, p.id);
           });
         } else {
-          avisar(context, llego ? 'Confirmado' : 'Listo: le avisamos a $nombre.');
+          avisar(context, llego ? 'Confirmado' : conPunto('Listo: le avisamos a $nombre'));
         }
       }
       widget.alTerminar?.call();
@@ -698,6 +777,23 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
+  }
+
+  /// El visor del comprobante con lo que hace falta para decidir ahí mismo: de quién es, la cuota y lo esperado,
+  /// y «No me llegó» / «Me llegó» (con el aviso de repetido, los dos con borde).
+  void _verComprobante(String ruta) {
+    final DateTime? dia = sanesReales.libro.diaDeFecha(widget.pago.fechaId);
+    verComprobanteReal(
+      context,
+      nombre: widget.nombre,
+      ruta: ruta,
+      detalle: dia == null
+          ? '${widget.nombre} · ${rd(widget.pago.monto)} esperados'
+          : '${widget.nombre} · cuota del ${fechaCorta(dia)} · ${rd(widget.pago.monto)} esperados',
+      alLlegar: () => _revisar(true),
+      alNoLlegar: () => _revisar(false),
+      pesoIgual: widget.repetidoDonde != null,
+    );
   }
 
   /// Franja de aviso (ámbar del tema, no el rojo de error) arriba de los botones.
@@ -725,10 +821,47 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
   @override
   Widget build(BuildContext context) {
     final String? ruta = widget.comprobante ?? widget.pago.comprobante;
+    if (widget.repetidoDonde != null) {
+      // Con el aviso de repetido el diseño no empuja a confirmar: «Ver comprobante» es lo principal y
+      // «Me llegó» y «No llegó» pesan igual (borde, mismo tamaño).
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _franjaRepetido(context, widget.repetidoDonde!),
+          if (ruta != null && ruta.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: FilledButton(
+                onPressed: () => _verComprobante(ruta),
+                child: const Text('Ver comprobante'),
+              ),
+            )
+          else if (widget.conSinComprobante)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Sin comprobante', style: Theme.of(context).textTheme.bodyMedium),
+            ),
+          if (_ocupado)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            )
+          else
+            Row(
+              children: <Widget>[
+                Expanded(child: OutlinedButton(onPressed: () => _revisar(true), child: const Text('Me llegó'))),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton(onPressed: () => _revisar(false), child: const Text('No llegó'))),
+              ],
+            ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (widget.repetidoDonde != null) _franjaRepetido(context, widget.repetidoDonde!),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -736,7 +869,7 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
           children: <Widget>[
             if (ruta != null && ruta.isNotEmpty)
               TextButton(
-                  onPressed: () => verComprobanteReal(context, nombre: widget.nombre, ruta: ruta),
+                  onPressed: () => _verComprobante(ruta),
                   child: const Text('Ver comprobante'))
             else if (widget.conSinComprobante)
               Text('Sin comprobante', style: Theme.of(context).textTheme.bodyMedium),
@@ -1095,10 +1228,10 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
       context: context,
       builder: (BuildContext d) => AlertDialog(
         title: Text('¿Cubres la cuota de ${c.nombre}?'),
-        content: Text('Le pagas tú a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        content: Text('Le pagas tú ${rd(c.porMandar > 0 ? c.porMandar : c.debe)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('La cubro yo')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, la cubro yo')),
         ],
       ),
     );
@@ -1121,7 +1254,8 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
   @override
   Widget build(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(onPressed: _ocupado ? null : _cubrir, child: const Text('La cubro yo')),
+        // El botón dice el resultado y con quién (antes «La cubro yo» no decía si era cobrarle o pagar por la persona).
+        child: TextButton(onPressed: _ocupado ? null : _cubrir, child: Text('Cubrir la cuota de ${widget.cuota.nombre}')),
       );
 }
 
@@ -1239,22 +1373,34 @@ String? lineaTuComisionReal(San san) {
     for (final CuotaReal c in sanesReales.libro.cuotas)
       if (c.sanId == san.id) c,
   ];
-  if (filas.isEmpty) return 'Tu comisión: — en todo el san';
+  if (filas.isEmpty) return 'Tu comisión: — en el san';
   int total = 0;
   int llegadas = 0;
   final DateTime h = hoy;
   final Set<String> fechasDelSan = <String>{};
+  final Set<int> montosPorCobro = <int>{};
+  final Set<DateTime> vencidas = <DateTime>{};
   for (final CuotaReal c in filas) {
     total += c.ganancia;
     fechasDelSan.add(c.fechaId);
-    if (!c.fecha.isAfter(h)) llegadas += c.ganancia;
+    if (c.ganancia > 0) montosPorCobro.add(c.ganancia);
+    if (!c.fecha.isAfter(h)) {
+      llegadas += c.ganancia;
+      if (c.ganancia > 0) vencidas.add(c.fecha);
+    }
   }
+  final List<DateTime> fechasOrden = vencidas.toList()..sort();
   int entregado = 0;
   for (final PagoReal p in sanesReales.libro.pagos) {
     if (p.tipo == 'ganancia' && p.estado == 'confirmado' && fechasDelSan.contains(p.fechaId)) entregado += p.monto;
   }
-  final int pendiente = llegadas > entregado ? llegadas - entregado : 0;
-  return textoTuComision(total: total, entregado: entregado, pendiente: pendiente);
+  return textoTuComision(
+    total: total,
+    entregado: entregado,
+    vencido: llegadas,
+    porCobro: montosPorCobro.length == 1 ? montosPorCobro.first : null,
+    fechasVencidas: <String>[for (final DateTime d in fechasOrden) fechaCorta(d).substring(4)],
+  );
 }
 
 /// Mis pagos de cuota ya confirmados, del más reciente al más viejo.

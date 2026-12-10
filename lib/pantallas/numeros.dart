@@ -30,6 +30,7 @@ import 'salida.dart' show BandaSalida;
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/ronda.dart';
 import '../widgets/menu_san.dart';
 import '../widgets/selector_secciones.dart';
 
@@ -89,7 +90,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              '${rd(san.valorNumero)} el número · ${san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, 'fecha', 'fechas')}'
+              '${rd(san.valorNumero)} el número · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, 'fecha', 'fechas')}'
               '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
@@ -99,6 +100,12 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Text(textoPersonasDelSan(san)!,
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
+          // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
+          if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Ronda.deFechas(san: san),
             ),
           BandaSalida(san: san),
           SelectorSecciones(
@@ -414,6 +421,11 @@ class _FilaFecha extends StatelessWidget {
     // Mi cobro no lleva fondo de color (parecía un error): fondo normal, etiqueta «Tu cobro» y tinta normal.
     final Color tinta = c.onSurface;
     final int? miNeto = esYo ? (modoReal ? real?.neto : mio?.neto) : null;
+    // F42: en mi renglón la cifra dice «Te llegan» y debajo, en tinta suave, de dónde sale (solo si las cuentas cuadran).
+    final String? cuentaMia = esYo && modoReal && real != null && real.bruto > 0 && real.cuotaPropia > 0 &&
+            real.bruto - real.cuotaPropia - real.ganancia == real.neto
+        ? 'Turno ${rd(real.bruto)} − tu cuota ${rd(real.cuotaPropia)}${real.ganancia > 0 ? ' − comisión ${rd(real.ganancia)}' : ''}'
+        : null;
     final Widget filaVisible = Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -443,6 +455,8 @@ class _FilaFecha extends StatelessWidget {
                               .copyWith(color: context.col.primario, fontWeight: FontWeight.w700)),
                   ],
                 ),
+                if (cuentaMia != null)
+                  Text(cuentaMia, style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave)),
                 if (esYo) _miTurno(context, x, real, mio, tinta),
                 if (nota.isNotEmpty)
                   Text(
@@ -454,7 +468,9 @@ class _FilaFecha extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            esYo ? (miNeto == null ? '—' : rd(miNeto)) : (modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros))),
+            esYo
+                ? (miNeto == null ? '—' : (modoReal ? 'Te llegan ${rd(miNeto)}' : rd(miNeto)))
+                : (modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros))),
             style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
           ),
         ],

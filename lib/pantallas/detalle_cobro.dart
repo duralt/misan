@@ -12,6 +12,7 @@ import '../servidor/servidor.dart';
 import '../tema.dart';
 import '../archivos/archivos.dart';
 import '../paises.dart' show urlWhatsApp;
+import '../real/acciones_reales.dart' show anotarPagoPorReal;
 import '../real/avisos_reales.dart' show cuandoTexto;
 import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
 import 'real/pagos_real.dart' show BotonEnviarComision, RevisarPagoTarjeta, fechaIdReal;
@@ -172,7 +173,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           _recordados.add(id);
         }
       });
-      if (r != 'sin_app') avisar(context, 'Le recordamos a ${f.nombre}.');
+      if (r != 'sin_app') avisar(context, conPunto('Le recordamos a ${f.nombre}'));
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -188,7 +189,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool yaRecordado = _recordados.contains(id);
     if ((!f.puedeRecordar && !_sinApp.contains(id)) || f.miembroId == null || yaRecordado) {
       final String motivo = yaRecordado
-          ? 'Ya le recordaste hoy a ${f.nombre}.'
+          ? conPunto('Ya le recordaste hoy a ${f.nombre}')
           : ((f.porqueNo ?? '').trim().isEmpty ? 'Todavía no se le puede enviar un recordatorio.' : f.porqueNo!);
       await showDialog<void>(
         context: context,
@@ -252,10 +253,60 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     );
   }
 
+  /// «Anotar que X pagó»: quien organiza anota el pago de una persona sin la app (`anotar_pago_por`).
+  Future<void> _anotarQuePago(FilaDetalleCobro f) async {
+    final String? id = f.miembroId;
+    if (id == null) return;
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        title: Text('¿${f.nombre} ya pagó ${rd(f.monto)}?'),
+        content: const Text('Queda anotado a tu nombre y lo ve todo el san.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Todavía no')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, ya pagó')),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    await unaVez('anotar-pago-$_fechaId-$id', () async {
+      try {
+        await anotarPagoPorReal(_fechaId, id);
+        widget.cambio?.value = true;
+        if (mounted) avisar(context, conPunto('Anotamos el pago de ${f.nombre}'));
+        await _leer(silencioso: true);
+      } on ErrorDeServidor catch (e) {
+        if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
+      }
+    });
+  }
+
+  /// Un estado con su icono y su color propio (no es una acción): «Falta» en `error`, «Por confirmar» en
+  /// `pendiente` y «Confirmado» en `tintaSuave` con candado.
+  Widget _estadoDeAporte(BuildContext context, FilaDetalleCobro f, String texto) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan col = context.col;
+    final (IconData, Color) v = switch (f.estado) {
+      EstadoDeAporte.falta || EstadoDeAporte.noLlego => (Icons.error_outline_rounded, col.error),
+      EstadoDeAporte.porConfirmar => (Icons.schedule_rounded, col.pendiente),
+      EstadoDeAporte.confirmado => (Icons.lock_outline_rounded, col.tintaSuave),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(v.$1, size: 16, color: v.$2)),
+        const SizedBox(width: 4),
+        Expanded(child: Text(texto, style: t.textTheme.bodyMedium!.copyWith(color: v.$2, fontWeight: FontWeight.w500))),
+      ],
+    );
+  }
+
+  /// Las acciones de una fila son botones de texto en `secundario` (no se confunden con los estados).
+  ButtonStyle _estiloAccion(BuildContext context) => TextButton.styleFrom(foregroundColor: context.col.secundario);
+
   /// Una fila de «Quién te ha pagado» con lo que se puede hacer ahí mismo.
   Widget _filaDeAporte(BuildContext context, FilaDetalleCobro f) {
     final ThemeData t = Theme.of(context);
-    final ColoresMiSan col = context.col;
     final String id = f.miembroId ?? f.nombre;
     final bool faltaOno = f.estado == EstadoDeAporte.falta || f.estado == EstadoDeAporte.noLlego;
     final bool porConfirmar = f.estado == EstadoDeAporte.porConfirmar;
@@ -264,8 +315,16 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     if (porConfirmar && f.puedoRevisar == false) estadoTexto = 'Falta que lo confirme ${_a.cobrador.corto}';
     if (faltaOno && _recordados.contains(id)) estadoTexto = 'Le recordaste hoy';
     final TextStyle tenue = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
-    // «Recordarle» sale siempre en «Falta» y «No llegó» de mi cobro; la ventana dice si se puede.
-    final bool puedeRec = faltaOno && _esMio && f.miembroId != null;
+    // Sin la app: el estado del pago va SIEMPRE en la primera línea; debajo, quién lo anota.
+    final bool sinApp = f.sinApp || _sinApp.contains(id);
+    final bool yoOrganizo = puedeOrganizar(_a.san);
+    final String? notaSinApp = sinApp
+        ? (yoOrganizo ? 'Sin la app: lo anotas tú' : 'Sin la app: lo anota ${_organiza()}')
+        : null;
+    // «Recordarle» no se ofrece a quien no tiene la app, ni se repite si ya se le recordó hoy.
+    final bool puedeRec = faltaOno && _esMio && f.miembroId != null && !sinApp && !_recordados.contains(id);
+    final bool puedeWhatsApp = faltaOno && _esMio && sinApp && f.telefono != null;
+    final bool puedeAnotar = faltaOno && sinApp && yoOrganizo && modoReal && f.miembroId != null;
     final String dia = fechaCorta(_a.fecha).substring(4);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -280,11 +339,8 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(f.nombre, style: t.textTheme.bodyLarge),
-                    Text(estadoTexto,
-                        style: t.textTheme.bodyMedium!.copyWith(
-                            color: f.estado == EstadoDeAporte.noLlego
-                                ? t.colorScheme.error
-                                : (f.estado == EstadoDeAporte.confirmado ? t.colorScheme.onSurfaceVariant : col.primario))),
+                    _estadoDeAporte(context, f, estadoTexto),
+                    if (notaSinApp != null) Text(notaSinApp, style: tenue),
                   ],
                 ),
               ),
@@ -293,30 +349,39 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           ),
           if (faltaOno && f.ultimoRecordatorio != null)
             Text('Último recordatorio: ${cuandoTexto(f.ultimoRecordatorio!, DateTime.now())}', style: tenue),
-          if (faltaOno && _esMio && !f.puedeRecordar && f.porqueNo != null && !_recordados.contains(id))
+          if (faltaOno && _esMio && !sinApp && !f.puedeRecordar && f.porqueNo != null && !_recordados.contains(id))
             Text(f.porqueNo!, style: tenue),
           if (puedeRec)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
+                style: _estiloAccion(context),
                 onPressed: _recordando.contains(id) ? null : () => _tocarRecordarle(f),
                 child: _recordando.contains(id)
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('Recordarle'),
               ),
             ),
-          if (_sinApp.contains(id)) ...<Widget>[
-            Text('${f.nombre} no tiene la app.', style: t.textTheme.bodyMedium),
-            if (f.telefono != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
-                  onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
-                      texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia))),
-                  child: const Text('Escribirle por WhatsApp'),
-                ),
+          if (puedeWhatsApp)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: _estiloAccion(context),
+                onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
+                    texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia))),
+                child: const Text('Escribirle por WhatsApp'),
               ),
-          ],
+            ),
+          if (_sinApp.contains(id) && !f.sinApp) Text(conPunto('${f.nombre} no tiene la app'), style: t.textTheme.bodyMedium),
+          if (puedeAnotar)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: _estiloAccion(context),
+                onPressed: () => _anotarQuePago(f),
+                child: Text('Anotar que ${f.nombre} pagó'),
+              ),
+            ),
           if (puedeConfirmar)
             RevisarPagoTarjeta(
               key: ValueKey<String>('pago-${f.pagoId}'),
@@ -334,6 +399,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
+                style: _estiloAccion(context),
                 onPressed: () => verComprobanteReal(context, nombre: f.nombre, ruta: f.capturaPath),
                 child: const Text('Ver comprobante'),
               ),
@@ -623,7 +689,7 @@ List<String> textosDeComision({
         'Comisión entregada',
         conf == null ? 'Confirmaste que te llegó $monto.' : 'Confirmaste el $conf que te llegó $monto.',
       ],
-    EstadoComision.noLlego => <String>['Dijiste que no te llegó la comisión de $cobrador.'],
+    EstadoComision.noLlego => <String>[conPunto('Dijiste que no te llegó la comisión de $cobrador')],
   };
 }
 

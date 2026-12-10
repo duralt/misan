@@ -169,7 +169,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
         if (!mounted) return;
         final BuildContext donde = widget.avisarEn;
         if (!cerrarUnaVez(context)) return;
-        if (donde.mounted) avisar(donde, 'Listo: le avisamos a ${b.nombre}.');
+        if (donde.mounted) avisar(donde, conPunto('Listo: le avisamos a ${b.nombre}'));
       } on ErrorDeServidor catch (e) {
         if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
       }
@@ -268,7 +268,7 @@ class _FilaCambio extends StatelessWidget {
         if (c.miPapel == 'pido') return 'Esperando a que ${c.conNombre} acepte.';
         return '${c.deNombre} pidió cambiar su turno del $a por el de ${c.conNombre} del $b. Falta que ${c.conNombre} acepte.';
       case 'por_aprobar':
-        if (c.puedoAprobar) return '${c.deNombre} y ${c.conNombre} quieren cambiar sus turnos: $a ↔ $b.';
+        if (c.puedoAprobar) return '${c.deNombre} y ${c.conNombre} quieren cambiar sus turnos: $a por $b.';
         return 'Esperando a que $_organiza lo apruebe.';
       case 'aceptado':
         if (c.miPapel == 'pido') return 'Cambio aprobado: ahora cobras el $b.';

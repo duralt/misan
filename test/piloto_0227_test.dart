@@ -53,12 +53,18 @@ void main() {
   });
 
   test('«Tu comisión» con 0, parte y todo entregado', () {
-    expect(textoTuComision(total: 900, entregado: 0, pendiente: 600),
-        'Tu comisión: RD\$900 en todo el san · te han entregado RD\$0 · pendiente RD\$600');
-    expect(textoTuComision(total: 900, entregado: 300, pendiente: 300),
-        'Tu comisión: RD\$900 en todo el san · te han entregado RD\$300 · pendiente RD\$300');
-    expect(textoTuComision(total: 900, entregado: 600, pendiente: 0),
-        'Tu comisión: RD\$900 en todo el san · te han entregado RD\$600 · pendiente RD\$0');
+    expect(
+        textoTuComision(
+            total: 3000, entregado: 0, vencido: 1500, porCobro: 750, fechasVencidas: <String>['26 nov', '3 dic']),
+        'Tu comisión: RD\$3,000 en el san (RD\$750 por cobro). Te han mandado RD\$0. '
+        'Ya vencieron RD\$1,500 (cobros del 26 nov y 3 dic). Faltan RD\$1,500 por venir.');
+    expect(textoTuComision(total: 900, entregado: 300, vencido: 300, porCobro: 300, fechasVencidas: <String>['6 dic']),
+        'Tu comisión: RD\$900 en el san (RD\$300 por cobro). Te han mandado RD\$300. '
+        'Ya vencieron RD\$300 (cobro del 6 dic). Faltan RD\$600 por venir.');
+    expect(textoTuComision(total: 900, entregado: 0, vencido: 0),
+        'Tu comisión: RD\$900 en el san. Te han mandado RD\$0. Todavía no vence ningún cobro. Faltan RD\$900 por venir.');
+    expect(textoTuComision(total: 900, entregado: 900, vencido: 900, fechasVencidas: <String>['1 ene', '2 feb', '3 mar']),
+        'Tu comisión: RD\$900 en el san. Te han mandado RD\$900. Ya vencieron RD\$900 (cobros del 1 ene, 2 feb y 3 mar).');
   });
 
   test('ningún texto visible de las pantallas dice «ganancia»', () {

@@ -79,7 +79,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 cuota por pagar'), findsNothing);
+    expect(find.textContaining('cuota por pagar'), findsNothing);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Enviado · falta que confirme Berta Luna'), findsOneWidget);

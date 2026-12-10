@@ -181,7 +181,9 @@ void main() {
     f.respuestasRpc['ver_invitacion'] = <Object?>[invitacion(libres: 0)];
     prepararReal(f);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Este san ya está completo: no quedan lugares.'), findsOneWidget);
+    expect(find.text('Este san ya tiene sus 6 personas. Pídele a Berta L. que te avise si se abre un lugar.'), findsOneWidget);
+    expect(find.text('Volver a Inicio'), findsOneWidget);
+    expect(find.text('Ahora no'), findsNothing);
     expect(find.text('Aceptar invitación'), findsNothing);
     expect(find.text('Sí, entrar'), findsNothing);
     await cerrar(tester);

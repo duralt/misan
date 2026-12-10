@@ -795,23 +795,14 @@ Future<({int neto, int ganancia, int? recibido, int? porConfirmar})?> loQueTeLle
   );
 }
 
-/// «Para ahora», por cada san: las cuotas sin pagar con fecha de hoy o anterior, más la PRÓXIMA sin
-/// pagar de ese san (todas las de esa misma fecha). Lo demás es «más adelante». [cuotas] ya vienen
-/// sin las pagadas; el orden se conserva.
+/// «Para ahora»: las cuotas sin pagar con fecha de hoy o anterior (vencidas y de hoy). «Más adelante»: el resto,
+/// ordenado por fecha. Un solo criterio de fecha: una misma fecha nunca cae en los dos grupos. [cuotas] ya vienen
+/// sin las pagadas; el orden de «para ahora» se conserva.
 ({List<CuotaReal> ahora, List<CuotaReal> masAdelante}) separarParaAhora(List<CuotaReal> cuotas, DateTime hoy) {
   final DateTime dia = DateTime(hoy.year, hoy.month, hoy.day);
-  final Map<String, DateTime> proxima = <String, DateTime>{};
-  for (final CuotaReal c in cuotas) {
-    if (!c.fecha.isAfter(dia)) continue;
-    final DateTime? p = proxima[c.sanId];
-    if (p == null || c.fecha.isBefore(p)) proxima[c.sanId] = c.fecha;
-  }
-  final List<CuotaReal> ahora = <CuotaReal>[];
-  final List<CuotaReal> luego = <CuotaReal>[];
-  for (final CuotaReal c in cuotas) {
-    final bool paraAhora = !c.fecha.isAfter(dia) || proxima[c.sanId] == c.fecha;
-    (paraAhora ? ahora : luego).add(c);
-  }
+  final List<CuotaReal> ahora = <CuotaReal>[for (final CuotaReal c in cuotas) if (!c.fecha.isAfter(dia)) c];
+  final List<CuotaReal> luego = <CuotaReal>[for (final CuotaReal c in cuotas) if (c.fecha.isAfter(dia)) c]
+    ..sort((CuotaReal a, CuotaReal b) => a.fecha.compareTo(b.fecha));
   return (ahora: ahora, masAdelante: luego);
 }
 
@@ -879,6 +870,23 @@ PagoReal? pagoDeComision(LibroReal l, String fechaId, String cobradorFila) {
   return null;
 }
 
-/// «Tu comisión: RD$900 en todo el san · te han entregado RD$300 · pendiente RD$300».
-String textoTuComision({required int total, required int entregado, required int pendiente}) =>
-    'Tu comisión: ${rd(total)} en todo el san · te han entregado ${rd(entregado)} · pendiente ${rd(pendiente)}';
+/// «Tu comisión: RD$3,000 en el san (RD$750 por cobro). Te han mandado RD$0. Ya vencieron RD$1,500 (cobros del 26 nov
+/// y 3 dic). Faltan RD$1,500 por venir.» Las cifras cuadran: lo que ya venció más lo que falta por venir es el total.
+/// [porCobro] es nulo si no todos los cobros llevan lo mismo; [fechasVencidas] son las fechas cortas de los cobros que
+/// ya llegaron.
+String textoTuComision({
+  required int total,
+  required int entregado,
+  required int vencido,
+  int? porCobro,
+  List<String> fechasVencidas = const <String>[],
+}) {
+  final String cuando = fechasVencidas.isEmpty
+      ? ''
+      : ' (${fechasVencidas.length == 1 ? 'cobro' : 'cobros'} del ${fechasVencidas.length == 1 ? fechasVencidas.first : '${fechasVencidas.sublist(0, fechasVencidas.length - 1).join(', ')} y ${fechasVencidas.last}'})';
+  final int porVenir = total > vencido ? total - vencido : 0;
+  return 'Tu comisión: ${rd(total)} en el san${porCobro == null ? '' : ' (${rd(porCobro)} por cobro)'}. '
+      'Te han mandado ${rd(entregado)}. '
+      '${vencido > 0 ? 'Ya vencieron ${rd(vencido)}$cuando.' : 'Todavía no vence ningún cobro.'}'
+      '${porVenir > 0 ? ' Faltan ${rd(porVenir)} por venir.' : ''}';
+}

@@ -45,6 +45,12 @@ void main() {
     return tester.widget<Text>(find.descendant(of: col, matching: find.byType(Text)).at(1)).data!;
   }
 
+  /// El monto (a la derecha) del renglón de «Las cuentas al cobrar» con este rótulo.
+  String montoDe(WidgetTester tester, String rotulo) {
+    final Finder fila = find.ancestor(of: find.text(rotulo), matching: find.byType(Row)).first;
+    return tester.widget<Text>(find.descendant(of: fila, matching: find.byType(Text)).at(1)).data!;
+  }
+
   Future<void> ponerComision(WidgetTester tester, int pct) async {
     for (int i = 0; i < pct; i++) {
       await tester.tap(find.byTooltip('Más'));
@@ -94,16 +100,23 @@ void main() {
     );
     final int cobro = s.cobroDeUnidades(1);
     expect(valorDe(tester, 'En cada fecha se recoge'), rd(cobro));
-    expect(valorDe(tester, 'Quien cobra recibe'), rd(cobro - s.cuotaDeUnidades(1)));
+    // Las cuentas al cobrar: una sola cifra de lo que llega, con sus restas a la vista.
+    expect(find.text('Las cuentas al cobrar'), findsOneWidget);
+    expect(find.text('Quien cobra recibe'), findsNothing);
+    expect(montoDe(tester, 'Tu turno'), rd(cobro));
+    expect(montoDe(tester, 'Menos tu cuota de esa fecha'), '− ${rd(s.cuotaDeUnidades(1))}');
     expect(valorDe(tester, 'Cada persona aporta en total'), rd(cobro));
     expect(find.text('$n cuotas de ${rd(cuota)}'), findsOneWidget);
     if (pct == 0) {
-      expect(find.text('Comisión de quien organiza'), findsNothing);
-      expect(find.text('Quien cobra se queda con'), findsNothing);
+      expect(find.text('Menos la comisión'), findsNothing);
+      expect(find.textContaining('Quien organiza no cobra comisión'), findsNothing);
+      expect(montoDe(tester, 'Te llegan'), rd(cobro - s.cuotaDeUnidades(1)));
     } else {
       final int g = s.gananciaDe(cobro);
-      expect(valorDe(tester, 'Comisión de quien organiza'), '${rd(g)} por fecha · ${rd(g * (n - 1))} en todo el san');
-      expect(valorDe(tester, 'Quien cobra se queda con'), rd(cobro - s.cuotaDeUnidades(1) - g));
+      expect(montoDe(tester, 'Menos la comisión'), '− ${rd(g)}');
+      expect(montoDe(tester, 'Te llegan'), rd(cobro - s.cuotaDeUnidades(1) - g));
+      expect(find.text('Quien organiza no cobra comisión en su propio turno: ${rd(g)} × ${n - 1} = ${rd(g * (n - 1))}.'),
+          findsOneWidget);
     }
     final List<DateTime> fechas = s.fechasCobro;
     expect(valorDe(tester, 'Dura'),
@@ -134,8 +147,9 @@ void main() {
   testWidgets('textos de los rótulos y la línea de quien cobra', (tester) async {
     await abrir(tester);
     expect(find.text('En cada fecha se recoge'), findsOneWidget);
-    expect(find.text('Quien cobra recibe'), findsOneWidget);
-    expect(find.text('Su propia cuota no se la paga a sí mismo.'), findsOneWidget);
+    expect(find.text('Te llegan'), findsOneWidget);
+    expect(find.text('Quien cobra recibe'), findsNothing);
+    expect(find.text('Su propia cuota no se la paga a sí mismo.'), findsNothing);
     expect(find.text('Cada persona aporta en total'), findsOneWidget);
     expect(find.text('Dura'), findsOneWidget);
     expect(find.text('Calendario de cobros'), findsOneWidget);

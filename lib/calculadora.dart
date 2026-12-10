@@ -70,6 +70,15 @@ class ResultadoCalculadora {
   /// «Quien cobra recibe»: lo que se recoge menos su propia cuota.
   int get cobraRecibe => san.cobroDeU(1) - san.cuotaDeU(1);
 
+  /// «Tu turno»: lo que se recoge en la fecha en que cobra un número.
+  int get turno => san.cobroDeU(1);
+
+  /// «Menos tu cuota de esa fecha».
+  int get cuotaDeEsaFecha => san.cuotaDeU(1);
+
+  /// «Te llegan»: el turno menos tu cuota y, si hay, menos la comisión.
+  int get teLlegan => hayComision ? seQueda : cobraRecibe;
+
   bool get hayComision => san.gananciaPct > 0;
 
   /// La comisión de una fecha y la de todo el san (quien organiza no se la cobra a sí mismo).

@@ -16,7 +16,20 @@ Future<String> Function(String ruta) enlaceDeComprobanteVer = enlaceDeComprobant
 
 /// Abre el visor: una hoja casi a pantalla completa con «Comprobante de [nombre]». Con [bytes] se ve
 /// una foto que todavía no se mandó; con [ruta], la que ya está en el servidor.
-Future<void> verComprobanteReal(BuildContext context, {required String nombre, String? ruta, Uint8List? bytes}) {
+///
+/// Quien va a confirmar el pago ve además, debajo de la imagen, de quién es y cuánto se espera ([detalle]) y los dos
+/// botones «No me llegó» / «Me llegó» del mismo tamaño ([alLlegar], [alNoLlegar]); con [pesoIgual] (comprobante
+/// repetido) los dos van con borde para que ninguno empuje a confirmar.
+Future<void> verComprobanteReal(
+  BuildContext context, {
+  required String nombre,
+  String? ruta,
+  Uint8List? bytes,
+  String? detalle,
+  VoidCallback? alLlegar,
+  VoidCallback? alNoLlegar,
+  bool pesoIgual = false,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -24,15 +37,35 @@ Future<void> verComprobanteReal(BuildContext context, {required String nombre, S
     showDragHandle: true,
     builder: (BuildContext hoja) => SizedBox(
       height: MediaQuery.of(hoja).size.height * 0.92,
-      child: _VisorComprobante(nombre: nombre, ruta: ruta, bytes: bytes),
+      child: _VisorComprobante(
+        nombre: nombre,
+        ruta: ruta,
+        bytes: bytes,
+        detalle: detalle,
+        alLlegar: alLlegar,
+        alNoLlegar: alNoLlegar,
+        pesoIgual: pesoIgual,
+      ),
     ),
   );
 }
 
 class _VisorComprobante extends StatefulWidget {
-  const _VisorComprobante({required this.nombre, this.ruta, this.bytes});
+  const _VisorComprobante({
+    required this.nombre,
+    this.ruta,
+    this.bytes,
+    this.detalle,
+    this.alLlegar,
+    this.alNoLlegar,
+    this.pesoIgual = false,
+  });
 
   final String nombre;
+  final String? detalle;
+  final VoidCallback? alLlegar;
+  final VoidCallback? alNoLlegar;
+  final bool pesoIgual;
   final String? ruta;
   final Uint8List? bytes;
 
@@ -124,6 +157,49 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
           ],
         ),
         Expanded(child: _imagen()),
+        if (widget.detalle != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(widget.detalle!, style: t.textTheme.bodyLarge),
+          ),
+        if (widget.alLlegar != null && widget.alNoLlegar != null)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        cerrarUnaVez(context);
+                        widget.alNoLlegar!();
+                      },
+                      child: const Text('No me llegó'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: widget.pesoIgual
+                        ? OutlinedButton(
+                            onPressed: () {
+                              cerrarUnaVez(context);
+                              widget.alLlegar!();
+                            },
+                            child: const Text('Me llegó'),
+                          )
+                        : FilledButton(
+                            onPressed: () {
+                              cerrarUnaVez(context);
+                              widget.alLlegar!();
+                            },
+                            child: const Text('Me llegó'),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

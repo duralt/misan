@@ -101,7 +101,7 @@ class SalidaDeSan {
       case EstadoSalida.pagoEnviado:
         return '${tomador!.corto} dice que te pagó ${rd(monto)}. Confirma que te llegó.';
       case EstadoSalida.completada:
-        return 'Saliste del san. Tu número lo tomó ${tomador!.corto}.';
+        return conPunto('Saliste del san. Tu número lo tomó ${tomador!.corto}');
       case EstadoSalida.rechazada:
         return 'Quien organiza no aceptó tu salida.';
       case EstadoSalida.cancelada:

@@ -58,7 +58,8 @@ void main() {
     telefonoReal(tester);
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);
-    expect(find.text('En marcha'), findsOneWidget);
+    expect(find.textContaining('en marcha'), findsOneWidget);
+    expect(find.text('En marcha'), findsNothing);
     expect(find.text('Todavía no estás en ningún san.'), findsNothing);
     await cerrar(tester);
   });

@@ -200,7 +200,7 @@ void main() {
       cambio(estado: 'por_aprobar', papel: 'organizo', aprobar: true),
     ]);
     await abrir(tester, f, '/san/s-1');
-    expect(find.text('Berta y Ana quieren cambiar sus turnos: $dBerta ↔ $dAna.'), findsOneWidget);
+    expect(find.text('Berta y Ana quieren cambiar sus turnos: $dBerta por $dAna.'), findsOneWidget);
     await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar'));
     expect(find.text('Berta cobrará el $dAna y Ana el $dBerta.'), findsOneWidget);
     await tocar(tester, find.widgetWithText(FilledButton, 'Aprobar').last);
