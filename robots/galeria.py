@@ -1290,6 +1290,21 @@ def pasos(G):
                 textos += " | " + " | ".join(u.leidos(q))
             rodar(q, -5000)
             q.wait_for_timeout(500)
+            if "Aceptó" not in textos:
+                # con turno, su fila está plegada dentro de la fecha: se toca para ver su marca
+                for _ in range(6):
+                    if opt(q, rf"{inv.nombre} \S+\.", 3):
+                        break
+                    rodar(q, 450)
+                    q.wait_for_timeout(500)
+                q.wait_for_timeout(1800)
+                despliegue = " | ".join(u.leidos(q))
+                nota(f"[{orden}] Se tocó la fila plegada de {inv.nombre}: " + ("ahora sale «Aceptó»" if "Aceptó" in despliegue else "tampoco sale «Aceptó»; se lee: " + despliegue[:220]))
+                textos += " | " + despliegue
+                foto(q, f"armar-fila-desplegada-{orden}", "Armar: la fila de quien aceptó, tocada (con turno, su estado va dentro de la fecha)", f"Armar ({nombre_san}) → tocar su fila", abajo=False)
+                if not opt(q, r"^Cerrar$", 2):
+                    q.keyboard.press("Escape")
+                q.wait_for_timeout(1000)
             nota(f"[{orden}] Armar al volver: " + ("sale «Aceptó»" if "Aceptó" in textos else "NO sale «Aceptó»") + "; " + ("con su nombre real (" + inv.nombre + ")" if inv.nombre in textos else "SIN su nombre real, se lee: " + textos[:240]))
             foto(q, f"armar-acepto-{orden}", "Armar de quien organiza con una persona que ya aceptó («Aceptó») y las otras «Sin aceptar»", f"Armar ({nombre_san}) al volver")
             # --- «Listo»
@@ -1315,7 +1330,13 @@ def pasos(G):
                 # --- quitar a la tercera (con enlace)
                 pasos_hechos.append("quitar a la tercera")
                 q = armar_de(C, nombre_san)
-                tocar(q, r"Nicolás Ferreira", espera=10)
+                for _ in range(6):
+                    if opt(q, r"Nicolás F", 3):
+                        break
+                    rodar(q, 450)
+                    q.wait_for_timeout(500)
+                else:
+                    tocar(q, r"Nicolás F", espera=6)
                 q.wait_for_timeout(1500)
                 tocar(q, r"^Quitar del san$", espera=8)
                 q.wait_for_timeout(1500)
@@ -1353,7 +1374,9 @@ def pasos(G):
             tocar(p, r"^Nuevo san$")
             tocar(p, r"Crear un san")
             p.wait_for_timeout(2000)
-            tocar(p, r"Desde Excel", espera=10)
+            if not opt(p, r"Desde Excel", 10):
+                nota(f"[Excel {camino}] «Desde Excel» no se pudo tocar en Nuevo san; se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:260] + "; se abre la ruta /importar directamente")
+                p = abrir(C, ruta="#/importar", esperar_hola=False)
             esperar(p, r"Traer desde Excel", espera=15)
             p.wait_for_timeout(1000)
             pasos_hechos.append("«Subir archivo» y plantilla")
