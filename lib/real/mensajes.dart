@@ -43,7 +43,7 @@ String mensajeInvitacionPersonal({
   final int total = (cuota * unidades / escala).round();
   return 'Hola $nombre, $organiza te invita a su san “$san” en MiSan: '
       '${cantidadTexto(unidades, escala)}, ${rd(total)} $frecuencia. '
-      '$turno. Entra aquí para aceptar: $enlace';
+      '$turno. Entra aquí para ver los detalles y aceptar o no: $enlace';
 }
 
 /// «medio número», o «2 de sus 5 números» (en un san por números).

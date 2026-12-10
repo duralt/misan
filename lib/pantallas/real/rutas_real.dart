@@ -6,6 +6,8 @@ import '../../calculadora.dart' show DatosCalculadora;
 import '../armar.dart';
 import '../calculadora.dart';
 import '../nuevo.dart';
+import '../importar.dart';
+import '../../excel.dart' show DatosExcel;
 import '../../real/caja_negra.dart' show restaurarNuevoSan;
 
 import '../../real/conectado.dart';
@@ -15,6 +17,7 @@ import 'entrar_real.dart';
 import '../apariencia.dart';
 import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
+import 'invitaciones_real.dart';
 import 'llenar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
@@ -124,9 +127,13 @@ import 'vigila_sesion.dart';
     case '/nuevo':
       return (
         pantalla: con(PantallaNuevoSan(
-            restaurar: argumentos == restaurarNuevoSan, inicial: argumentos is DatosCalculadora ? argumentos : null)),
+            restaurar: argumentos == restaurarNuevoSan,
+            inicial: argumentos is DatosCalculadora ? argumentos : null,
+            excel: argumentos is DatosExcel ? argumentos : null)),
         nombre: '/nuevo'
       );
+    case '/importar':
+      return (pantalla: con(const PantallaImportar()), nombre: '/importar');
     case '/calculadora':
       return (pantalla: con(PantallaCalculadora(primerCobroInicial: argumentos is DateTime ? argumentos : null)), nombre: '/calculadora');
     case '/armar':
@@ -171,6 +178,9 @@ import 'vigila_sesion.dart';
       }
       if (ruta.startsWith('/division/') && ruta.length > 10) {
         return (pantalla: con(PantallaDivisionReal(id: ruta.substring(10))), nombre: ruta);
+      }
+      if (ruta.startsWith('/invitaciones/') && ruta.length > 14) {
+        return (pantalla: con(PantallaInvitacionesDelSan(sanId: ruta.substring(14))), nombre: ruta);
       }
       if (ruta.startsWith('/san/') && ruta.length > 5) {
         return (pantalla: con(PantallaSanReal(id: ruta.substring(5))), nombre: ruta);

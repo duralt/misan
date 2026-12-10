@@ -5,6 +5,7 @@ import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
 import '../paises.dart';
+import '../servidor/modo.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
@@ -110,7 +111,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   void initState() {
     super.initState();
     // Por enlace directo sin Plus, primero la hoja de Plus: «Ahora no» vuelve atrás.
-    if (!estado.plusEn('nuevo')) {
+    if (!modoReal && !estado.plusEn('nuevo')) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (!mounted) return;
         requierePlus(context, () {},
@@ -152,9 +153,17 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   }
 
   void _descargarModelo() {
+    if (modoReal) {
+      descargarBytes(nombreDePlantilla, plantillaXlsx(), _tipoXlsx);
+      avisar(context, 'Descargamos $nombreDePlantilla');
+      return;
+    }
     descargarBytes('Modelo MiSan.xlsx', modeloXlsx(), _tipoXlsx);
     avisar(context, 'Descargamos Modelo MiSan.xlsx');
   }
+
+  /// Conectado: cada persona entra con su enlace (por defecto) o la lleva quien organiza.
+  bool _conEnlace = true;
 
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fecha != null);
 
@@ -206,6 +215,12 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   }
 
   void _seguir() {
+    if (modoReal) {
+      // Sigue «Nuevo san» con lo que falta (cuota, cuándo se paga…); al crearlo se abre Armar con esta gente.
+      Navigator.of(context).pushReplacementNamed('/nuevo',
+          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace));
+      return;
+    }
     final San san = sanSinTerminarDeImportacion(_filas, _valor);
     Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
   }
@@ -216,7 +231,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          OutlinedButton(onPressed: _descargarModelo, child: const Text('Descargar modelo')),
+          OutlinedButton(
+              onPressed: _descargarModelo, child: Text(modoReal ? 'Descargar la plantilla' : 'Descargar modelo')),
           const SizedBox(height: 8),
           Text(
             'Un archivo listo para llenar en Excel y subirlo aquí.',
@@ -303,7 +319,13 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         ? '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
             'Cada número paga ${rd(valor)} por fecha y cobra ${rd(valor * k)}.'
         : '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número';
+    final int conFecha = _filas.where((FilaImportada f) => f.fechaTexto.trim().isNotEmpty).length;
     return <Widget>[
+      if (modoReal)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+          child: Semantics(header: true, child: Text('Revisa lo que leímos', style: t.textTheme.titleLarge)),
+        ),
       if (_inferido == null) ...<Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -327,9 +349,33 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           liveRegion: true,
-          child: Text(resumen, style: t.textTheme.titleMedium),
+          child: Text(
+              modoReal
+                  ? '$personas · $totalTexto números · $conFecha con fecha puesta · ${_filas.length - conFecha} sin fecha'
+                  : resumen,
+              style: t.textTheme.titleMedium),
         ),
       ),
+      if (modoReal) ...<Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Semantics(header: true, child: Text('¿Cómo van a entrar?', style: t.textTheme.titleMedium)),
+        ),
+        RadioListTile<bool>(
+          value: true,
+          groupValue: _conEnlace,
+          onChanged: (bool? v) => setState(() => _conEnlace = true),
+          title: const Text('Les mando su enlace'),
+          subtitle: const Text('El nombre del Excel queda para reconocerlas; su teléfono sirve para abrir su WhatsApp.'),
+        ),
+        RadioListTile<bool>(
+          value: false,
+          groupValue: _conEnlace,
+          onChanged: (bool? v) => setState(() => _conEnlace = false),
+          title: const Text('Las llevo yo'),
+          subtitle: const Text('No usan la app: tú anotas por ellas. Puedes cambiarlo después, persona por persona.'),
+        ),
+      ],
       for (final FilaImportada f in _filas)
         if ((esc == 2 ? (f.unidades ?? 0) : (f.numeros ?? 0)) > 10 * esc)
           Padding(
@@ -409,14 +455,24 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 color: problemas[i] != null ? col.error : c.onSurfaceVariant,
               ),
               titulo: _filas[i].nombre.isEmpty ? '—' : _filas[i].nombre,
-              subtitulo: <String>[
-                if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
-                if (_filas[i].unidades != null)
-                  '${cantidadTexto(_filas[i].unidades!, 2)} · '
-                      'cobra ${rd(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
-                if (_filas[i].fechaTexto.isNotEmpty)
-                  _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
-              ].join(' · '),
+              subtitulo: modoReal
+                  ? <String>[
+                      if (_filas[i].unidades != null) cantidadTexto(_filas[i].unidades!, 2),
+                      if (_filas[i].unidades != null) 'paga ${rd(_filas[i].unidades! * valor ~/ 2)} por fecha',
+                      if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
+                      if (_filas[i].fechaTexto.isEmpty)
+                        'Se asigna sola'
+                      else
+                        (_filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!)),
+                    ].join(' · ')
+                  : <String>[
+                      if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
+                      if (_filas[i].unidades != null)
+                        '${cantidadTexto(_filas[i].unidades!, 2)} · '
+                            'cobra ${rd(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
+                      if (_filas[i].fechaTexto.isNotEmpty)
+                        _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
+                    ].join(' · '),
               pie: problemas[i] == null
                   ? null
                   : Text(

@@ -66,7 +66,7 @@ void main() {
     await abrir(tester, '/u/$codigo');
     expect(datosDe(f, 'ver_invitacion'), <String, Object?>{'p_clave': codigo});
     expect(find.text('Elsa Mora, te invitaron a'), findsOneWidget);
-    expect(find.text('Te apartaron 2 números'), findsOneWidget);
+    expect(find.text('Tus números: 2 números'), findsOneWidget);
     expect(find.textContaining('quincenal (15 y 30)'), findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
     f.demora = const Duration(milliseconds: 30);

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../archivos/archivos.dart';
-import '../../paises.dart' show celularBonito, urlWhatsApp;
+import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
 import '../../tema.dart';
 import '../../widgets/cerrar_hoja.dart';
@@ -41,51 +41,4 @@ class BotonInvitar extends StatelessWidget {
       }),
     );
   }
-}
-
-/// Al terminar de armar: una fila por persona con la app, para mandarle su invitación.
-Future<void> mostrarInvitaALosQueTienenApp(BuildContext context, List<PorInvitar> gente, String san) {
-  return showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (BuildContext d) => StatefulBuilder(
-      builder: (BuildContext d, StateSetter set) {
-        final ThemeData t = Theme.of(d);
-        return AlertDialog(
-          title: const Text('Invita a quienes tienen la app'),
-          content: SizedBox(
-            width: 360,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (final PorInvitar p in gente)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(p.nombre, style: t.textTheme.titleSmall),
-                          if (p.telefono.trim().isNotEmpty)
-                            Text(celularBonito(p.telefono),
-                                style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                          if (invitacionesEnviadas.contains(p.fila))
-                            Text('Invitación enviada',
-                                style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.primary)),
-                          BotonInvitar(persona: p, san: san, alTocar: () => set(() {})),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: <Widget>[
-            FilledButton(onPressed: () => cerrarUnaVez(d), child: const Text('Listo')),
-          ],
-        );
-      },
-    ),
-  );
 }

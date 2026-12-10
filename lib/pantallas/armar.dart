@@ -225,6 +225,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       _terminado = true;
       if (!mounted) return;
       // Quienes tienen la app y aún no tienen su invitación: se les manda desde aquí, con su enlace.
+      bool hayInvitaciones = false;
       {
         List<PorInvitar> porInvitar = const <PorInvitar>[];
         try {
@@ -236,11 +237,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           // Sin la lista no se ofrece; en Miembros queda el botón de cada persona.
         }
         if (porInvitar.isNotEmpty && mounted) {
-          await mostrarInvitaALosQueTienenApp(context, porInvitar, widget.san.nombre);
+          hayInvitaciones = true;
         }
       }
       if (!mounted) return;
       nav.pushReplacementNamed('/san/${widget.san.id}');
+      // La pantalla «Invitaciones» queda encima del san: al volver se ve el san.
+      if (hayInvitaciones) nav.pushNamed('/invitaciones/${widget.san.id}');
       avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
     } on ErrorDeServidor catch (e) {
       if (mounted) {

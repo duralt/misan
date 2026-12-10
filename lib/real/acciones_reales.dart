@@ -1,4 +1,5 @@
 import '../datos.dart';
+import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado;
 import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
 import 'mensajes.dart';
@@ -69,7 +70,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
 /// Lo que se le manda a `armar_san` por lo armado en /armar. Con [soloPedidos] (san que se sortea
 /// en la app) solo van los turnos que quien organiza puso a mano; el resto lo sortea el servidor.
 ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) datosDeArmar(
-    Armado a, {required bool soloPedidos}) {
+    Armado a, {required bool soloPedidos, Map<String, String> codigos = const <String, String>{}}) {
   final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
     for (int i = 0; i < a.fechas.length; i++) <String, Object?>{'n': i + 1, 'fecha': fechaIso(a.fechas[i])},
   ];
@@ -88,6 +89,8 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
         if (p.telefono.trim().isNotEmpty) 'telefono': p.telefono,
       } else
         'telefono': p.telefono,
+      // El enlace personal que ya se mandó: el servidor lo conserva si esa persona sigue sin aceptar.
+      if (!esQuienOrganiza && !p.sinApp && codigos[p.nombre.trim()] != null) 'codigo': codigos[p.nombre.trim()],
       'cobros': <Map<String, Object?>>[
         for (final Puesto x in a.puestos)
           if (x.personaId == p.id && x.fecha != null && (!soloPedidos || x.pedido))
@@ -120,8 +123,9 @@ Future<String> crearSanReal(SanNuevo n) async {
 /// todo o no cambia nada. Si el servidor aún no acepta `p_cupo`, se hace como antes (`cambiar_cupo` y
 /// luego `armar_san`) y, si el armado falla, se devuelve el cupo al valor anterior (mejor esfuerzo).
 Future<void> armarSanReal(String sanId, Armado a, {required bool soloPedidos, int? cupoAnterior}) async {
+  await _conocerCodigos(sanId);
   final ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) d =
-      datosDeArmar(a, soloPedidos: soloPedidos);
+      datosDeArmar(a, soloPedidos: soloPedidos, codigos: codigosDelSan[sanId] ?? const <String, String>{});
   final Map<String, Object?> datos = <String, Object?>{'p_san': sanId, 'p_fechas': d.fechas, 'p_gente': d.gente};
   if (cupoAnterior == null || a.cupo == cupoAnterior) {
     await _llamarYLeer('armar_san', datos);
@@ -265,9 +269,13 @@ class InvitacionReal {
     this.estado,
     this.personas,
     this.topePersonas,
+    this.miFecha,
   });
 
   final String clave;
+
+  /// En la invitación personal: la fecha en que cobra (`mi_fecha`), nula si todavía no tiene turno.
+  final DateTime? miFecha;
 
   /// Personas que van y tope de personas (nulos si el servidor todavía no lo manda).
   final int? personas;
@@ -344,6 +352,7 @@ class InvitacionReal {
       estado: f['estado'] as String?,
       personas: f['personas'] == null ? null : entero(f['personas']),
       topePersonas: f['tope_personas'] == null ? null : entero(f['tope_personas']),
+      miFecha: f['mi_fecha'] == null ? null : DateTime.tryParse('${f['mi_fecha']}'),
     );
   }
 }
@@ -572,6 +581,20 @@ Future<void> reportarProblemaReal(String texto, String pantalla, String version,
 
 // ---------- Invitar por WhatsApp ----------
 
+/// Por san, el código del enlace personal de cada persona que no ha aceptado (por nombre): se manda en
+/// cada `armar_san` para que guardar otra vez no cambie un enlace que ya se envió.
+final Map<String, Map<String, String>> codigosDelSan = <String, Map<String, String>>{};
+
+/// Lee los códigos del san una vez por sesión (si ya se leyeron, no llama). Si falla, se sigue sin ellos.
+Future<void> _conocerCodigos(String sanId) async {
+  if (codigosDelSan.containsKey(sanId)) return;
+  try {
+    await porInvitarDelSan(sanId);
+  } on ErrorDeServidor {
+    // Sin la lista, el servidor decide.
+  }
+}
+
 /// Una persona con la app a la que todavía no se le manda su invitación.
 class PorInvitar {
   const PorInvitar(
@@ -618,11 +641,13 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
   final Object? r =
       await vigilarSesion(() => servidor.rpc('invitaciones_del_san', <String, Object?>{'p_san': sanId}));
   final List<PorInvitar> gente = <PorInvitar>[];
+  final Map<String, String> codigos = codigosDelSan[sanId] = <String, String>{};
   if (r is List) {
     for (final Object? x in r) {
       if (x is! Map || x['codigo'] == null) continue;
       final String fila = '${x['miembro_id']}';
       if (sanesReales.libro.esSinAppFila(fila)) continue;
+      codigos['${x['nombre'] ?? ''}'.trim()] = '${x['codigo']}';
       gente.add(porInvitarDeFila(sanId, fila, '${x['nombre'] ?? ''}', '${x['codigo']}'));
     }
   }
@@ -633,3 +658,52 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
 
 /// El enlace con el que cualquiera entra al san [sanId] (si quien organiza dejó entrar con el enlace).
 String enlaceDelSan(String sanId) => enlaceDeInvitacion(claveNormal(sanesReales.claveDe[sanId] ?? ''));
+
+// ---------- Desde Excel ----------
+
+/// El armado de un san recién creado con la gente de Excel. Cada fila con fecha pide ese turno si la fecha
+/// es del san y todavía tiene lugar; si no, la persona queda sin turno y se dice por qué en [avisos]. Sin
+/// fecha, la persona queda sin turno (se reparte como siempre). Quien organiza, si va en la lista, lleva los
+/// números de su fila. Nulo si el san todavía no está leído.
+Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
+  final San? san = sanesReales.sanParaArmar(sanId);
+  if (san == null) return null;
+  Armado a = armadoInicial(san);
+  String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  final String miNombre = plano(sanesReales.yoDelServidor?.nombre ?? yo.nombre);
+  for (final FilaImportada f in d.filas) {
+    int? u = f.unidades;
+    if (u == null || u <= 0) continue;
+    if (a.escala == 1) {
+      if (u.isOdd) {
+        avisos.add('${f.nombre}: el medio número no cabe en este san.');
+        continue;
+      }
+      u ~/= 2;
+    }
+    int? fecha;
+    final DateTime? df = f.fecha;
+    if (df != null) {
+      final int i = a.fechas.indexWhere((DateTime x) => x.year == df.year && x.month == df.month && x.day == df.day);
+      if (i < 0) {
+        avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: no es una fecha de este san.');
+      } else if (a.faltanEn(i) < u) {
+        avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: esa fecha ya está llena.');
+      } else {
+        fecha = i;
+      }
+    } else if (f.pedido != null && a.fechas.isNotEmpty) {
+      final int i = f.pedido == 0 ? 0 : a.fechas.length - 1;
+      if (a.faltanEn(i) >= u) fecha = i;
+    }
+    if (plano(f.nombre) == miNombre && a.organizaId != null) {
+      final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
+      if (i >= 0) {
+        a = a.cambiarPuesto(i, numeros: u, fecha: fecha);
+        continue;
+      }
+    }
+    a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
+  }
+  return a;
+}

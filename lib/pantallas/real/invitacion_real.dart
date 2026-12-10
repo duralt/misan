@@ -222,6 +222,18 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return (total: inv.cuota * veces, veces: veces);
   }
 
+  /// Lo que paga por fecha quien recibe una invitación personal: sus números por el valor del número.
+  int? _pagaPorFecha(InvitacionReal inv) =>
+      inv.numeros == null ? null : inv.cuota * inv.numeros! ~/ inv.escala;
+
+  /// Lo que recibe al cobrar: lo que paga por fecha por las fechas que hay (solo en «por números»).
+  int? _recibeTotal(InvitacionReal inv) {
+    final int? paga = _pagaPorFecha(inv);
+    final int? porFecha = inv.numerosPorFecha;
+    if (paga == null || !inv.porNumeros || porFecha == null || porFecha <= 0) return null;
+    return paga * (inv.cupo * inv.escala ~/ porFecha);
+  }
+
   String _textoOrden(OrdenSan o) {
     switch (o) {
       case OrdenSan.sorteo:
@@ -285,8 +297,19 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (inv.personal && inv.numeros != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.persona),
-            titulo: 'Te apartaron ${cantidadTexto(inv.numeros!, inv.escala)}',
+            titulo: 'Tus números: ${cantidadTexto(inv.numeros!, inv.escala)}',
             subtitulo: inv.organiza.isEmpty ? null : 'Organiza ${inv.organiza}',
+          ),
+        if (inv.personal && inv.numeros != null && _pagaPorFecha(inv) != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.cuota),
+            titulo: 'Pagas ${rd(_pagaPorFecha(inv)!)} por fecha',
+            subtitulo: _recibeTotal(inv) == null ? null : 'Al cobrar recibes ${rd(_recibeTotal(inv)!)}',
+          ),
+        if (inv.personal && inv.miFecha != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: 'Cobras el ${fechaLarga(inv.miFecha!).toLowerCase()}',
           ),
         if (inv.porNumeros && inv.numerosPorFecha != null)
           Fila(

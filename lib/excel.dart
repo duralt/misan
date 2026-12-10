@@ -570,6 +570,28 @@ List<List<String>> filasDelModelo() => <List<String>>[
       <String>['Marta Díaz', '809-555-0103', '2', '24 dic 2026'],
     ];
 
+/// La plantilla de «Desde Excel» en el modo conectado: los títulos que la app lee y dos filas de
+/// ejemplo con nombres y celulares inventados. La fecha de cobro es opcional: vacía, se asigna sola.
+const String nombreDePlantilla = 'MiSan - plantilla.xlsx';
+
+List<List<String>> filasDeLaPlantilla() => <List<String>>[
+      <String>['Nombre', 'Números', 'Teléfono', 'Fecha de cobro (opcional)'],
+      <String>['Ana Pérez', '2', '809-555-0101', '17 dic 2026'],
+      <String>['Luis Gómez', '1', '809-555-0102', ''],
+    ];
+
+Uint8List plantillaXlsx() => escribirXlsx(filasDeLaPlantilla(), hoja: 'San');
+
+/// Lo que se trae de Excel al crear un san conectado: las filas ya revisadas, el valor del número y si
+/// cada persona entra con su enlace o la lleva quien organiza.
+class DatosExcel {
+  const DatosExcel({required this.filas, required this.valor, required this.conEnlace});
+
+  final List<FilaImportada> filas;
+  final int valor;
+  final bool conEnlace;
+}
+
 /// El archivo «Modelo MiSan.xlsx».
 Uint8List modeloXlsx() => escribirXlsx(filasDelModelo(), hoja: 'San');
 

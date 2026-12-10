@@ -31,6 +31,70 @@ String estadoDeCuotaTexto(CuotaReal c) {
   return 'Falta';
 }
 
+/// Cómo va una cuota en la tabla de cuadre: «Pagó», «Por confirmar», «Parcial», «Falta» o vacío si ese día no paga.
+String celdaDeCuadre(CuotaReal c) {
+  if (c.debe <= 0) return '';
+  if (c.confirmado >= c.debe) return 'Pagó';
+  if (c.confirmado + c.enviado >= c.debe) return 'Por confirmar';
+  if (c.confirmado + c.enviado > 0) return 'Parcial';
+  return 'Falta';
+}
+
+/// La tabla «Cuadre»: una fila por persona, una columna por fecha, y al final lo pagado y lo que le falta.
+/// La última fila suma lo pagado (confirmado) por fecha.
+List<List<String>> cuadreDeSanReal(San san, int n) {
+  final List<DateTime> fechas = san.fechasCobro;
+  final List<String?> ids = <String?>[for (int i = 0; i < n; i++) fechaIdReal(san.id, i)];
+  final List<String> orden = <String>[];
+  final Map<String, String> nombres = <String, String>{};
+  for (final String? id in ids) {
+    if (id == null) continue;
+    for (final CuotaReal c in sanesReales.libro.cuotas) {
+      if (c.fechaId != id || nombres.containsKey(c.miembroId)) continue;
+      nombres[c.miembroId] = c.nombre;
+      orden.add(c.miembroId);
+    }
+  }
+  final List<List<String>> r = <List<String>>[
+    <String>['Cuadre'],
+    <String>['Persona', for (int i = 0; i < n; i++) _dia(fechas[i]), 'Pagado', 'Le falta'],
+  ];
+  final List<int> porFecha = List<int>.filled(n, 0);
+  int pagadoTotal = 0;
+  int faltaTotal = 0;
+  for (final String m in orden) {
+    int pagado = 0;
+    int falta = 0;
+    final List<String> celdas = <String>[];
+    for (int i = 0; i < n; i++) {
+      CuotaReal? cuota;
+      for (final CuotaReal c in sanesReales.libro.cuotas) {
+        if (c.fechaId == ids[i] && c.miembroId == m) cuota = c;
+      }
+      if (cuota == null) {
+        celdas.add('');
+        continue;
+      }
+      celdas.add(celdaDeCuadre(cuota));
+      if (cuota.debe <= 0) continue;
+      pagado += cuota.confirmado;
+      porFecha[i] += cuota.confirmado;
+      final int f = cuota.debe - cuota.confirmado;
+      if (f > 0) falta += f;
+    }
+    pagadoTotal += pagado;
+    faltaTotal += falta;
+    r.add(<String>[nombres[m]!, ...celdas, celdaNumerica(pagado), celdaNumerica(falta)]);
+  }
+  r.add(<String>[
+    'Total pagado por fecha',
+    for (int i = 0; i < n; i++) celdaNumerica(porFecha[i]),
+    celdaNumerica(pagadoTotal),
+    celdaNumerica(faltaTotal),
+  ]);
+  return r;
+}
+
 /// Las filas del archivo: encabezado, fechas con quién cobra, pagos por fecha y personas.
 List<List<String>> filasDeSanReal(San san) {
   final bool organiza = puedeOrganizar(san);
@@ -41,6 +105,8 @@ List<List<String>> filasDeSanReal(San san) {
     <String>['MiSan', san.nombre],
     <String>['Cuota por número', celdaNumerica(san.valorNumero)],
     <String>['Fechas', '$n'],
+    <String>[],
+    ...cuadreDeSanReal(san, n),
     <String>[],
     <String>['Fechas de cobro'],
     <String>['Fecha', 'Cobra', 'Números', 'Cobra en total'],

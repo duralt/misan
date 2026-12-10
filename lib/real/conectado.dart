@@ -17,6 +17,7 @@ const Set<String> rutasConectadas = <String>{
   '/perfil',
   '/apariencia',
   '/nuevo',
+  '/importar',
   '/calculadora',
   '/armar',
   '/asignar',
@@ -39,14 +40,13 @@ const Set<String> rutasConectadas = <String>{
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
 bool rutaConectada(String ruta) =>
-    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/') || ruta.startsWith('/d/') || ruta.startsWith('/division/') || ruta.startsWith('/forma-cobro/');
+    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/') || ruta.startsWith('/invitaciones/') || ruta.startsWith('/d/') || ruta.startsWith('/division/') || ruta.startsWith('/forma-cobro/');
 
 /// Entradas (botón, fila, opción de menú o de lista) que en la versión conectada todavía no llevan a nada
 /// que funcione: NO se enseñan. Para volver a enseñar una, quítala de esta lista. La hoja
 /// «Esto llega en la próxima entrega» queda solo como red de seguridad para rutas escritas a mano.
 const Set<String> entradasSinConectar = <String>{
   'plantilla', // Nuevo san → «Desde una plantilla»
-  'excel', // Nuevo san → «Desde Excel»
   'foto', // Nuevo san → «Desde una foto»
   'pagosExtra', // Nuevo san → «Hay meses con pagos extra»
   'rifaDiasAntes', // Nuevo san (rifa) → «Unos días antes de cada fecha»

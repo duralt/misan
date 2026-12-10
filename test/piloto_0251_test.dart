@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/archivos/archivos_vm.dart' show archivosDescargados;
 import 'package:misan/datos.dart';
-import 'package:misan/excel.dart' show fechaDMA, tablaDeXlsx;
+import 'package:misan/excel.dart' show DatosExcel, FilaImportada, fechaDMA, tablaDeXlsx;
+import 'package:misan/real/acciones_reales.dart' show armadoDeExcel;
 import 'package:misan/main.dart';
 import 'package:misan/real/exportar_real.dart';
 import 'package:misan/version/version.dart';
@@ -74,15 +75,15 @@ void main() {
   Future<void> exportar(WidgetTester tester) async {
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Exportar a Excel'));
+    await tester.tap(find.text('Descargar Excel del san (cuadre)'));
     await tester.pumpAndSettle();
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.29.0+107');
+    expect(versionCompilada, '0.30.0+108');
   });
 
-  testWidgets('quien participa ve «Exportar a Excel» y baja el archivo sin pedir Plus', (tester) async {
+  testWidgets('quien participa ve «Descargar Excel del san (cuadre)» y baja el archivo sin pedir Plus', (tester) async {
     await abrir(tester, conSan());
     await exportar(tester);
     expect(find.textContaining('Plus'), findsNothing);
@@ -121,6 +122,35 @@ void main() {
     expect(lineas.any((String l) => l.contains('Dora Sosa\t500\t0\t500\tEnviado, por confirmar')), isTrue, reason: t);
     expect(lineas.any((String l) => l.contains('Carlos Ruiz\t500\t0\t0\tFalta')), isTrue, reason: t);
     expect(lineas.any((String l) => l.startsWith('Total\t\t2000\t1000\t500')), isTrue, reason: t);
+    // Cuadre: una fila por persona, una columna por fecha, y lo pagado y lo que falta.
+    final int cu = lineas.indexOf('Cuadre');
+    expect(cu, 4, reason: t);
+    expect(lineas[cu + 1], startsWith('Persona\t${fechaDMA(f1)}\t${fechaDMA(f2)}\tPagado\tLe falta'), reason: t);
+    expect(lineas.any((String l) => l.startsWith('Ana Pérez\tPagó\t') && l.contains('\t1000\t0')), isTrue, reason: t);
+    expect(lineas.any((String l) => l.startsWith('Dora Sosa\tPor confirmar\t') && l.contains('\t0\t500')), isTrue, reason: t);
+    expect(lineas.any((String l) => l.startsWith('Carlos Ruiz\tFalta\t') && l.contains('\t0\t500')), isTrue, reason: t);
+    expect(lineas.any((String l) => l.startsWith('Total pagado por fecha\t1000\t0\t1000\t1000')), isTrue, reason: t);
+    await cerrar(tester);
+  });
+
+  testWidgets('Desde Excel: sin fecha no pide turno; con una fecha que no es del san, la deja sin turno y lo dice',
+      (tester) async {
+    await abrir(tester, conSan(yoOrganizo: true));
+    final List<String> avisos = <String>[];
+    FilaImportada fila(String nombre, String fecha) =>
+        FilaImportada(nombre: nombre, numeros: 1, fechaTexto: fecha);
+    final Armado? a = armadoDeExcel(
+        's-1',
+        DatosExcel(filas: <FilaImportada>[fila('Zoe Sin Fecha', ''), fila('Pía Rara', '3 mar 2099')], valor: 500, conEnlace: false),
+        avisos);
+    expect(a, isNotNull);
+    final PersonaArmada zoe = a!.personas.firstWhere((PersonaArmada p) => p.miembro.nombre == 'Zoe Sin Fecha');
+    final PersonaArmada pia = a.personas.firstWhere((PersonaArmada p) => p.miembro.nombre == 'Pía Rara');
+    expect(zoe.sinApp, isTrue);
+    expect(a.puestos.firstWhere((Puesto x) => x.personaId == zoe.id).fecha, isNull);
+    expect(a.puestos.firstWhere((Puesto x) => x.personaId == pia.id).fecha, isNull);
+    expect(avisos.length, 1);
+    expect(avisos.single, contains('Pía Rara'));
     await cerrar(tester);
   });
 

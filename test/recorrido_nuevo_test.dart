@@ -140,9 +140,9 @@ void main() {
     await agregar(tester, 'Elsa Mora', celular: '8095550101');
     await agregar(tester, 'Gil Soto', sinApp: true);
     await seguir(tester, 'Listo', paso: 'guardar la gente');
-    // Al terminar de armar se ofrece invitar a quien tiene la app.
-    expect(find.text('Invita a quienes tienen la app'), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Listo')));
+    // Al terminar de armar se abre «Invitaciones» para quien tiene la app.
+    expect(find.widgetWithText(AppBar, 'Invitaciones'), findsOneWidget);
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     // El cupo va dentro de `armar_san`: ya no hay una llamada aparte.
     expect(veces(f, 'cambiar_cupo'), 0);
@@ -319,39 +319,38 @@ void main() {
       return f;
     }
 
-    testWidgets('«Listo» ofrece la lista: con celular abre WhatsApp con su número y su enlace; sin él copia; «La llevo yo» no sale',
+    testWidgets('«Listo» abre «Invitaciones»: con celular va a su chat con su mensaje; sin él, wa.me/?text=; «La llevo yo» no sale',
         (WidgetTester tester) async {
       await armarConTres(tester);
-      final Finder hoja = find.byType(AlertDialog);
-      expect(find.text('Invita a quienes tienen la app'), findsOneWidget);
-      expect(find.descendant(of: hoja, matching: find.text('Elsa Mora')), findsOneWidget);
-      expect(find.descendant(of: hoja, matching: find.text('Hugo Paz')), findsOneWidget);
-      expect(find.descendant(of: hoja, matching: find.text('Gil Soto')), findsNothing);
-      expect(find.text('Invitar por WhatsApp'), findsOneWidget);
-      expect(find.text('Copiar su mensaje'), findsOneWidget);
-      await tester.tap(find.text('Invitar por WhatsApp'));
+      expect(find.widgetWithText(AppBar, 'Invitaciones'), findsOneWidget);
+      expect(find.text('Elsa Mora'), findsOneWidget);
+      expect(find.text('Hugo Paz'), findsOneWidget);
+      expect(find.text('Gil Soto'), findsNothing);
+      expect(find.text('Enviar invitación'), findsNWidgets(2));
+      expect(find.text('Sin enviar'), findsNWidgets(2));
+      await tester.tap(find.text('Enviar invitación').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
       expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));
       final String textoElsa = Uri.parse(enlacesAbiertos.single).queryParameters['text']!;
       expect(textoElsa, startsWith('Hola Elsa Mora, '));
       expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
-      expect(textoElsa, endsWith('Entra aquí para aceptar: $enlaceElsa'));
-      expect(find.text('Invitación enviada'), findsOneWidget);
-      await tester.tap(find.text('Copiar su mensaje'));
+      expect(textoElsa, endsWith('Entra aquí para ver los detalles y aceptar o no: $enlaceElsa'));
+      expect(find.text('Enviada'), findsOneWidget);
+      await tester.tap(find.text('Copiar su mensaje').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
       expect(find.text('Copiamos el mensaje con el enlace.'), findsOneWidget);
-      await tester.tap(find.descendant(of: hoja, matching: find.text('Listo')));
+      await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
-      expect(find.text('Invita a quienes tienen la app'), findsNothing);
+      expect(find.widgetWithText(AppBar, 'Invitaciones'), findsNothing);
       expect(find.byType(PantallaArmar), findsNothing);
       await cerrar(tester);
     });
 
     testWidgets('en Miembros la misma persona sigue con su botón hasta que acepta', (WidgetTester tester) async {
       final ServidorFalso f = await armarConTres(tester);
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Listo')));
+      await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       await seguir(tester, 'Invitar', paso: 'invitar');
       expect(find.text('Invitar por WhatsApp'), findsOneWidget);
@@ -386,7 +385,7 @@ void main() {
       await crearSanIgual(tester);
       await agregar(tester, 'Gil Soto', sinApp: true);
       await seguir(tester, 'Listo', paso: 'guardar la gente');
-      expect(find.text('Invita a quienes tienen la app'), findsNothing);
+      expect(find.widgetWithText(AppBar, 'Invitaciones'), findsNothing);
       await cerrar(tester);
     });
   });

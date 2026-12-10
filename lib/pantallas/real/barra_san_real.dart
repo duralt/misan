@@ -362,6 +362,10 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     final ColorScheme c = t.colorScheme;
     final San san = widget.san;
     final List<({String fila, String nombre, String estado})> gente = sanesReales.genteDe(san.id);
+    final int sinAceptar = gente
+        .where((({String fila, String nombre, String estado}) g) =>
+            g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
+        .length;
     final String clave = claveNormal(sanesReales.claveDe[san.id] ?? '');
     final String general = enlaceDelSan(san.id);
     final bool abierto = _entranSolos == true;
@@ -374,6 +378,19 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
           Semantics(header: true, child: Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge)),
+          // 0. Las invitaciones personales que siguen sin aceptar.
+          if (sinAceptar > 0)
+            Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+              Fila(
+                titulo: 'Invitaciones ($sinAceptar sin aceptar)',
+                subtitulo: 'Manda a cada persona su enlace.',
+                flecha: true,
+                alTocar: () {
+                  if (!cerrarUnaVez(context)) return;
+                  Navigator.of(widget.avisarEn).pushNamed('/invitaciones/${san.id}');
+                },
+              ),
+            ]),
           // 1. El enlace del san: el camino principal para invitar.
           Grupo(titulo: 'Enlace del san', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
             Fila(

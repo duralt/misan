@@ -171,14 +171,14 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Nuevo san conectado no ofrece plantilla, Excel, foto ni pagos extra', (tester) async {
+  testWidgets('Nuevo san conectado no ofrece plantilla, foto ni pagos extra', (tester) async {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester, '/nuevo');
-    // Con una sola opción («En blanco») no hay nada que decidir: el grupo no sale.
-    expect(find.text('En blanco'), findsNothing);
+    // Conectado quedan «En blanco» y «Desde Excel».
+    expect(find.text('En blanco'), findsOneWidget);
     expect(find.text('Desde una plantilla'), findsNothing);
-    expect(find.text('Desde Excel'), findsNothing);
+    expect(find.text('Desde Excel'), findsOneWidget);
     expect(find.text('Desde una foto'), findsNothing);
     await cerrar(tester);
   });

@@ -20,7 +20,7 @@ void main() {
               nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 2, cuota: 1000, frecuencia: 'cada semana',
               fechaCobro: DateTime(2030, 2, 15), enlace: e),
           'Hola Elsa, Ana te invita a su san “S” en MiSan: 2 números, RD\$2,000 cada semana. '
-          'Cobras el viernes 15 de febrero. Entra aquí para aceptar: $e');
+          'Cobras el viernes 15 de febrero. Entra aquí para ver los detalles y aceptar o no: $e');
     });
 
     test('medio número, y el turno por sorteo', () {
@@ -28,7 +28,7 @@ void main() {
           nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 1, escala: 2, cuota: 1000,
           frecuencia: 'cada semana', porSorteo: true, enlace: e);
       expect(t, contains('medio número, RD\$500 cada semana.'));
-      expect(t, contains('El turno sale por sorteo. Entra aquí para aceptar: $e'));
+      expect(t, contains('El turno sale por sorteo. Entra aquí para ver los detalles y aceptar o no: $e'));
     });
 
     test('sin fecha y sin sorteo: quien organiza dirá la fecha', () {
@@ -110,5 +110,18 @@ void main() {
       }
     }
     expect(fallas, isEmpty);
+  });
+
+  // Guardián 0.30.0: toda llamada a armar_san pasa por acciones_reales.dart, que manda el codigo de quien ya lo tiene.
+  test('guardián: armar_san solo se llama desde acciones_reales.dart y manda el codigo', () {
+    final List<String> fuera = <String>[];
+    for (final FileSystemEntity f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart') || f.path.endsWith('acciones_reales.dart')) continue;
+      if (f.readAsStringSync().contains("'armar_san'")) fuera.add(f.path);
+    }
+    expect(fuera, isEmpty);
+    final String src = File('lib/real/acciones_reales.dart').readAsStringSync();
+    expect(src.contains("'codigo'"), isTrue);
+    expect(src.contains('codigos: codigosDelSan[sanId]'), isTrue);
   });
 }

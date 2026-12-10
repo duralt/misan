@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+
+import '../../datos.dart';
+import '../../paises.dart' show urlWhatsApp;
+import '../../real/acciones_reales.dart';
+import '../../real/mensajes.dart' show fechaDeCobroDe;
+import '../../real/sanes_reales.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/abrir_una_vez.dart';
+import '../../widgets/boton_volver.dart';
+import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+
+/// El estado de una invitación, como se le dice a quien organiza.
+String estadoDeInvitacion(String estado, {required bool enviada}) {
+  switch (estado) {
+    case 'activo':
+      return 'Aceptó';
+    case 'rechazo':
+      return 'No aceptó';
+    default:
+      return enviada ? 'Enviada' : 'Sin enviar';
+  }
+}
+
+/// «Invitaciones»: una fila por persona con la app, con su estado y los botones para mandarle su
+/// invitación (su mensaje con sus números, lo que paga, cuándo cobra y su enlace personal). «Enviada»
+/// solo se sabe en este dispositivo: el servidor no guarda quién ya recibió el enlace.
+class PantallaInvitacionesDelSan extends StatefulWidget {
+  const PantallaInvitacionesDelSan({super.key, required this.sanId});
+
+  final String sanId;
+
+  @override
+  State<PantallaInvitacionesDelSan> createState() => _EstadoInvitacionesDelSan();
+}
+
+class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
+  Map<String, PorInvitar>? _porFila;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    setState(() => _error = null);
+    try {
+      final List<PorInvitar> gente = await porInvitarDelSan(widget.sanId);
+      if (mounted) setState(() => _porFila = <String, PorInvitar>{for (final PorInvitar p in gente) p.fila: p});
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+    }
+  }
+
+  void _enviar(PorInvitar p) => unaVez('invitacion-${p.fila}', () async {
+        invitacionesEnviadas.add(p.fila);
+        // Con celular va directo a su chat; sin él, WhatsApp deja elegir el contacto.
+        abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
+        if (mounted) setState(() {});
+      });
+
+  void _copiar(PorInvitar p) {
+    Clipboard.setData(ClipboardData(text: p.mensaje));
+    avisar(context, 'Copiamos el mensaje con el enlace.');
+  }
+
+  /// Los números de la persona, lo que paga y cuándo cobra.
+  String? _detalle(San san, String fila) {
+    for (final Participacion pa in san.participaciones) {
+      if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
+      final String frec = san.calendario == null
+          ? san.frecuencia
+          : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro);
+      return '${cantidadTexto(pa.numeros, san.escala)} · ${rd(san.cuotaDeUnidades(pa.numeros))} $frec';
+    }
+    return null;
+  }
+
+  DateTime? _fecha(San san, String fila) {
+    for (final Participacion pa in san.participaciones) {
+      if (sanesReales.filaDeMiembro(san.id, pa.miembro) == fila) return fechaDeCobroDe(san, pa.miembro);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final San? san = sanPorId(widget.sanId);
+    final List<({String fila, String nombre, String estado})> gente = <({String fila, String nombre, String estado})>[
+      for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(widget.sanId))
+        if (!sanesReales.libro.esSinAppFila(g.fila)) g,
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              'Manda a cada persona su enlace. Verá sus números, lo que paga y cuándo cobra antes de aceptar.',
+              style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
+            ),
+          ),
+          if (_error != null) ErrorConIcono(_error!),
+          if (_porFila == null && _error == null)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (san != null && _porFila != null)
+            Grupo(
+              margen: const EdgeInsets.only(top: 16),
+              hijos: <Widget>[
+                for (final ({String fila, String nombre, String estado}) g in gente)
+                  Builder(builder: (BuildContext context) {
+                    final PorInvitar? p = _porFila![g.fila];
+                    final DateTime? f = _fecha(san, g.fila);
+                    final String estado = estadoDeInvitacion(g.estado, enviada: invitacionesEnviadas.contains(g.fila));
+                    return Fila(
+                      titulo: g.nombre,
+                      subtitulo: <String>[
+                        if (_detalle(san, g.fila) != null) _detalle(san, g.fila)!,
+                        if (f != null) 'Cobra el ${fechaLarga(f).toLowerCase()}',
+                        estado,
+                      ].join('\n'),
+                      pie: p == null
+                          ? null
+                          : Wrap(
+                              spacing: 8,
+                              children: <Widget>[
+                                FilledButton.tonal(
+                                    onPressed: () => _enviar(p), child: const Text('Enviar invitación')),
+                                TextButton(onPressed: () => _copiar(p), child: const Text('Copiar su mensaje')),
+                              ],
+                            ),
+                    );
+                  }),
+              ],
+            ),
+          if (san != null && _porFila != null && gente.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('No hay personas con la app todavía.', style: t.textTheme.bodyLarge),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../ayudas.dart';
 import '../calculadora.dart';
+import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado, sanDeImportacion;
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
 import '../real/conectado.dart';
+import '../real/sanes_reales.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import '../sin_terminar.dart';
@@ -38,10 +40,13 @@ const List<String> _meses = <String>[
 
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
-  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial});
+  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial, this.excel});
 
   /// Los números que se probaron en la calculadora: el san empieza con ellos (todos iguales).
   final DatosCalculadora? inicial;
+
+  /// Modo real: la gente traída de Excel; el san se crea y se abre Armar con ella.
+  final DatosExcel? excel;
 
   final String? sinTerminarId;
 
@@ -124,6 +129,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final String id = await crearSanReal(san);
       _terminado = true;
       if (!mounted) return;
+      final DatosExcel? ex = widget.excel;
+      if (ex != null) {
+        // Desde Excel: Armar se abre con esa gente puesta (lo que no cupo se dice).
+        final List<String> avisos = <String>[];
+        final Armado? a = armadoDeExcel(id, ex, avisos);
+        if (a != null) {
+          sanesReales.armadoPendiente[id] = a;
+          nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
+          if (avisos.isNotEmpty) avisar(context, avisos.join(' '));
+          return;
+        }
+      }
       // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.
       if (san.orden != OrdenSan.rifaCadaEntrega &&
           (!san.porNumeros || san.asignaNumeros == AsignaNumeros.organizadora)) {
@@ -244,6 +261,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     super.initState();
     final DatosCalculadora? calc = widget.inicial;
     if (calc != null) _ponerDeCalculadora(calc);
+    if (widget.excel != null) _ponerDeExcel(widget.excel!);
     _inicial = _huella();
     if (modoReal && widget.restaurar) _restaurarLocal();
     // Lo que llegó ya puesto desde la calculadora se guarda de una vez: si la página se recarga antes de que la
@@ -292,6 +310,50 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _primero = i < 0 ? 0 : i;
     _gananciaOn = d.comision > 0;
     if (d.comision > 0) _gananciaPct = d.comision;
+  }
+
+  /// Si en la lista de Excel va quien organiza (por su nombre): sus números salen de esa fila.
+  bool _organizaEnLista(DatosExcel d) {
+    String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    return d.filas.any((FilaImportada f) => plano(f.nombre) == plano(sanesReales.yoDelServidor?.nombre ?? yo.nombre));
+  }
+
+  /// Empieza con lo que trajo Excel: por números, lo reparte quien organiza, el valor del número, cuántas
+  /// fechas y cuántos números por fecha; y, si trae fechas, su calendario y su primer cobro. Lo demás
+  /// (cuota, frecuencia, primer cobro si no hay fechas) se pide aquí, en los pasos de siempre.
+  void _ponerDeExcel(DatosExcel d) {
+    final San m = sanDeImportacion(d.filas, d.valor);
+    final int esc = m.escala;
+    _modalidad = ModalidadSan.porNumeros;
+    _asigna = AsignaNumeros.organizadora;
+    _medios = esc == 2;
+    _valor.text = '${m.valorNumero}';
+    final bool hayFechas = d.filas.any((FilaImportada f) => f.fecha != null);
+    // Quien organiza lleva por lo menos un número: si no va en la lista, el cupo lo cuenta.
+    int unidades = m.numeros + (_organizaEnLista(d) ? 0 : esc);
+    int porFecha = m.numerosPorFecha;
+    if (!hayFechas && unidades % esc == 0) porFecha = esc * tamanoDeFecha(unidades ~/ esc);
+    _nFechas = (porFecha <= 0 ? 1 : (unidades ~/ porFecha)).clamp(1, 60).toInt();
+    _reparte.text = '${m.valorNumero * unidades ~/ esc}';
+    _topeTocado = true;
+    _tope = (m.topeNumeros ~/ esc).clamp(1, 10).toInt();
+    if (hayFechas && m.calendario != null) {
+      final Calendario c = m.calendario!;
+      _frecuencia = c.frecuencia;
+      switch (c.frecuencia) {
+        case Frecuencia.semanal:
+          _diaSemana = c.dias.first;
+        case Frecuencia.mensual:
+          _diaMes = c.dias.first;
+        case Frecuencia.quincenal:
+          _preset = 2;
+          _otroA = c.dias[0];
+          _otroB = c.dias[1];
+      }
+      final DateTime? p = m.primerPago;
+      final int i = p == null ? -1 : _proximas.indexWhere((DateTime f) => f == DateTime(p.year, p.month, p.day));
+      _primero = i < 0 ? 0 : i;
+    }
   }
 
   /// Modo real: devuelve lo escrito que quedó en el navegador antes de recargar la página (si tiene
@@ -731,7 +793,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             elegida: false,
             alTocar: () {
               if (modoReal) {
-                hojaProximaEntrega(context);
+                Navigator.of(context).pushNamed('/importar');
               } else {
                 requierePlus(context, () => Navigator.of(context).pushNamed('/importar'), sanId: 'nuevo');
               }
