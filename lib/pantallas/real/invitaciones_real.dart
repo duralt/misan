@@ -42,6 +42,13 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
   Map<String, PorInvitar>? _porFila;
   String? _error;
 
+  /// «Enviar a todos, uno por uno»: la cola de quienes faltan, en el orden de la lista, y cuántas van.
+  bool _guiado = false;
+  List<String> _cola = <String>[];
+  int _pos = 0;
+  int _enviadasAhora = 0;
+  bool _terminoGuiado = false;
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +97,86 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
     return null;
   }
 
+  /// Quienes siguen sin enviar y no han aceptado ni rechazado, en el orden de la lista.
+  List<String> _sinEnviar(List<({String fila, String nombre, String estado})> gente) => <String>[
+        for (final ({String fila, String nombre, String estado}) g in gente)
+          if (g.estado != 'activo' && g.estado != 'rechazo' && _porFila?[g.fila] != null && !invitacionesEnviadas.contains(g.fila))
+            g.fila,
+      ];
+
+  void _empezarGuiado(List<String> cola) => setState(() {
+        _guiado = true;
+        _terminoGuiado = false;
+        _cola = cola;
+        _pos = 0;
+        _enviadasAhora = 0;
+      });
+
+  /// El toque de «Enviar a X por WhatsApp»: abre en ESE toque (Safari lo exige) y pasa a la siguiente.
+  void _enviarGuiado(PorInvitar p) {
+    invitacionesEnviadas.add(p.fila);
+    abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
+    setState(() {
+      _enviadasAhora++;
+      _siguiente();
+    });
+  }
+
+  void _siguiente() {
+    if (_pos + 1 >= _cola.length) {
+      _terminoGuiado = true;
+    } else {
+      _pos++;
+    }
+  }
+
+  Widget _cuerpoGuiado(ThemeData t, San san, List<({String fila, String nombre, String estado})> gente) {
+    if (_terminoGuiado || _pos >= _cola.length) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+                _enviadasAhora == 1 ? 'Listo: enviaste 1 invitación.' : 'Listo: enviaste $_enviadasAhora invitaciones.',
+                style: t.textTheme.headlineSmall),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: () => volver(context, '/san/${widget.sanId}'), child: const Text('Ir al san')),
+          const SizedBox(height: 8),
+          TextButton(onPressed: () => setState(() => _guiado = false), child: const Text('Ver la lista')),
+        ],
+      );
+    }
+    final String fila = _cola[_pos];
+    final PorInvitar? p = _porFila![fila];
+    final ({String fila, String nombre, String estado}) g =
+        gente.firstWhere((({String fila, String nombre, String estado}) x) => x.fila == fila);
+    final DateTime? f = _fecha(san, fila);
+    final String? det = _detalle(san, fila);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      children: <Widget>[
+        Text('${_pos + 1} de ${_cola.length}', style: t.textTheme.labelLarge!.copyWith(color: context.col.tintaSuave)),
+        const SizedBox(height: 8),
+        Semantics(header: true, child: Text(g.nombre, style: t.textTheme.headlineSmall)),
+        const SizedBox(height: 4),
+        Text(
+          <String>[if (det != null) det, if (f != null) 'cobra el ${fechaLarga(f).toLowerCase()}'].join(' · '),
+          style: t.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: p == null ? null : () => _enviarGuiado(p),
+          child: Text('Enviar a ${g.nombre} por WhatsApp'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () => setState(_siguiente), child: const Text('Saltar')),
+        TextButton(onPressed: () => setState(() => _terminoGuiado = true), child: const Text('Terminar')),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -98,6 +185,13 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
       for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(widget.sanId))
         if (!sanesReales.libro.esSinAppFila(g.fila)) g,
     ];
+    if (_guiado && san != null && _porFila != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
+        body: _cuerpoGuiado(t, san, gente),
+      );
+    }
+    final List<String> pendientes = _sinEnviar(gente);
     return Scaffold(
       appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
       body: ListView(
@@ -111,6 +205,14 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
             ),
           ),
           if (_error != null) ErrorConIcono(_error!),
+          if (_porFila != null && pendientes.length >= 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: FilledButton(
+                onPressed: () => _empezarGuiado(pendientes),
+                child: Text('Enviar a todos, uno por uno (${pendientes.length})'),
+              ),
+            ),
           if (_porFila == null && _error == null)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (san != null && _porFila != null)

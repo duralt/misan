@@ -160,6 +160,72 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? _errorReal;
 
   /// Modo real: crea el san en el servidor con UNA llamada y sigue a /armar o a la pantalla del san.
+  /// La lista de Excel de la que viene este san: la que llegó, o la que se guardó en el borrador para la recarga.
+  DatosExcel? _excelRestaurado;
+  DatosExcel? get _excel => widget.excel ?? _excelRestaurado;
+
+  /// El borrador decía que venía de una lista de Excel pero no se pudo leer: no se deja crear un san vacío creyendo
+  /// que tiene gente.
+  bool _listaPerdida = false;
+
+  Map<String, Object?>? _excelAJson() {
+    final DatosExcel? d = _excel;
+    if (d == null) return null;
+    return <String, Object?>{
+      'valor': d.valor,
+      'conEnlace': d.conEnlace,
+      'yoFila': d.yoFila,
+      'misUnidades': d.misUnidades,
+      'filas': <Map<String, Object?>>[
+        for (final FilaImportada f in d.filas)
+          <String, Object?>{
+            'n': f.nombre,
+            't': f.telefono,
+            'u': f.numeros,
+            'm': f.medio,
+            'fr': f.fraccion,
+            'to': f.total,
+            'f': f.fechaTexto,
+          },
+      ],
+    };
+  }
+
+  FilaImportada _filaDeJson(Map<String, Object?> x) => FilaImportada(
+        nombre: x['n']! as String,
+        telefono: x['t']! as String,
+        numeros: x['u'] as int?,
+        medio: x['m']! as bool,
+        fraccion: x['fr']! as bool,
+        total: x['to'] as int?,
+        fechaTexto: x['f']! as String,
+      );
+
+  void _leerExcelDeCampos(Map<String, Object?> c) {
+    if (widget.excel != null) return;
+    if (c['conExcel'] != true) return;
+    try {
+      final Map<String, Object?> e = c['excel']! as Map<String, Object?>;
+      _excelRestaurado = DatosExcel(
+        valor: e['valor']! as int,
+        conEnlace: e['conEnlace']! as bool,
+        yoFila: e['yoFila'] as int?,
+        misUnidades: e['misUnidades'] as int?,
+        filas: <FilaImportada>[
+          for (final Object? x in e['filas']! as List<Object?>) _filaDeJson(x! as Map<String, Object?>),
+        ],
+      );
+    } catch (_) {
+      _listaPerdida = true;
+    }
+  }
+
+  /// Los sanes que había antes del primer intento de crear: si el intento no respondió, así se sabe si el servidor
+  /// lo creó (y no se crea dos veces).
+  Set<String>? _sanesAntes;
+
+  static const String _noCreo = 'No pudimos crear el san. Revisa tu conexión e inténtalo de nuevo.';
+
   Future<void> _crearReal(SanNuevo san) async {
     if (_creando) return;
     setState(() {
@@ -167,29 +233,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _errorReal = null;
     });
     final NavigatorState nav = Navigator.of(context);
+    String? id;
     try {
-      final String id = await crearSanReal(san);
-      _terminado = true;
-      if (!mounted) return;
-      final DatosExcel? ex = widget.excel;
-      if (ex != null) {
-        // Desde Excel: Armar se abre con esa gente puesta (lo que no cupo se dice).
-        final List<String> avisos = <String>[];
-        final Armado? a = armadoDeExcel(id, ex, avisos);
-        if (a != null) {
-          sanesReales.armadoPendiente[id] = a;
-          nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
-          if (avisos.isNotEmpty) avisar(context, avisos.join(' '));
-          return;
-        }
+      final Set<String>? antes = _sanesAntes;
+      if (antes != null) {
+        // Un intento anterior no respondió: ¿sí llegó al servidor?
+        id = await sanCreadoSinRespuesta(antes, san.nombre);
       }
-      // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.
-      if (san.orden != OrdenSan.rifaCadaEntrega &&
-          (!san.porNumeros || san.asignaNumeros == AsignaNumeros.organizadora)) {
-        // Primero se elige cómo llenarlo: con un enlace o agregando a mano.
-        nav.pushReplacementNamed('/llenar', arguments: sanPorId(id));
-      } else {
-        nav.pushReplacementNamed('/san/$id');
+      if (id == null) {
+        _sanesAntes ??= <String>{for (final San x in sanesTodos) x.id};
+        id = await crearSanReal(san).timeout(const Duration(seconds: 20));
       }
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
@@ -197,6 +250,60 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _creando = false;
         _errorReal = e.mensaje;
       });
+      return;
+    } catch (_) {
+      // Sin respuesta en 20 s, o la conexión falló: el botón vuelve a servir y dice qué pasó.
+      if (!mounted) return;
+      setState(() {
+        _creando = false;
+        _errorReal = _noCreo;
+      });
+      return;
+    }
+    _terminado = true;
+    if (!mounted) return;
+    try {
+      await _despuesDeCrear(nav, id, san);
+    } catch (_) {
+      // El san ya existe: nunca se queda el botón apagado. Se abre con lo que haya.
+      if (mounted) {
+        nav.pushReplacementNamed('/san/$id');
+        avisar(context, 'Creamos tu san. Revisa su gente desde aquí.');
+      }
+    }
+  }
+
+  Future<void> _despuesDeCrear(NavigatorState nav, String id, SanNuevo san) async {
+    final DatosExcel? ex = _excel;
+    if (ex != null) {
+      // Desde Excel: Armar se abre con esa gente puesta (lo que no cupo se dice).
+      final List<String> avisos = <String>[];
+      Armado? a = armadoDeExcel(id, ex, avisos);
+      if (a == null) {
+        // Todavía no llegó el san a lo leído: se vuelve a leer una vez.
+        try {
+          await recargarTrasGuardar().timeout(const Duration(seconds: 10));
+        } catch (_) {}
+        a = armadoDeExcel(id, ex, avisos);
+      }
+      if (a != null) {
+        sanesReales.armadoPendiente[id] = a;
+        nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
+        if (avisos.isNotEmpty && mounted) avisar(context, avisos.join(' '));
+        return;
+      }
+      // No se pudo poner la gente de la lista: se dice, y se abre Armar vacío (nunca «Invita con el enlace»).
+      nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
+      if (mounted) avisar(context, 'Creamos el san, pero no pudimos poner a la gente de tu lista. Agrégala desde aquí.');
+      return;
+    }
+    // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.
+    if (san.orden != OrdenSan.rifaCadaEntrega &&
+        (!san.porNumeros || san.asignaNumeros == AsignaNumeros.organizadora)) {
+      // Primero se elige cómo llenarlo: con un enlace o agregando a mano.
+      nav.pushReplacementNamed('/llenar', arguments: sanPorId(id));
+    } else {
+      nav.pushReplacementNamed('/san/$id');
     }
   }
 
@@ -239,6 +346,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'diasAntes': _diasAntes,
         'entranSolos': _entranSolos,
         'hayExtras': _hayExtras,
+        'conExcel': _excel != null || _listaPerdida,
+        if (_excelAJson() != null) 'excel': _excelAJson(),
         'mesExtra': _mesExtra,
         'extras': <Map<String, Object?>>[
           for (final _ExtraEditable e in _extras) <String, Object?>{'dia': e.dia, 'nombre': e.nombre.text},
@@ -264,6 +373,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   void _aplicar(Map<String, Object?> c) {
     _codigo = (c['codigo'] as String?) ?? _codigo;
+    _leerExcelDeCampos(c);
     final Object? pr = c['pregunta'];
     // Un borrador de antes del paso a paso (con «paso») abre en el resumen.
     _q = pr is String ? _enum(_Q.values, pr, _Q.queHacer) : (c.containsKey('paso') ? _Q.resumen : _Q.queHacer);
@@ -667,9 +777,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           if (q != _Q.nombre) q.name,
       ]);
       _frecTocada = true;
-    } else if (widget.excel != null) {
+    } else if (_excel != null) {
       // Si Excel trae fechas, trae también cada cuánto se paga y el primer pago; si no, se preguntan.
-      final bool hayFechas = widget.excel!.filas.any((FilaImportada f) => f.fecha != null);
+      final bool hayFechas = _excel!.filas.any((FilaImportada f) => f.fecha != null);
       _vistas.addAll(<String>[
         for (final _Q q in <_Q>[
           _Q.modalidad,
@@ -889,7 +999,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   ];
 
   /// Verdadero si la persona ya respondió lo que traía el san (calculadora o Excel): solo se pregunta lo que falta.
-  bool get _precargado => widget.inicial != null || widget.excel != null;
+  bool get _precargado => widget.inicial != null || _excel != null;
 
   /// Vino con datos (calculadora o Excel): solo se pregunta lo que falta, también tras recargar la página.
   bool _saltar = false;
@@ -1048,7 +1158,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   /// Todo lo que hace falta para crear (lo de siempre).
-  bool get _puedeCrear => _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
+  /// Por qué «Crear san» está apagado (nulo si se puede): siempre se dice, junto al botón.
+  String? get _razonDeCrear {
+    if (_puedeCrear) return null;
+    if (_listaPerdida) return 'Se perdió tu lista: súbela otra vez.';
+    if (_porNumeros && _fechasPorNumeros < 2 && _paso1Ok && _diasOk) {
+      return 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.';
+    }
+    final _Q falta = _primeraSinVer();
+    if (falta != _Q.resumen && _errorDe(falta) == null) return 'Falta responder una pregunta: vuelve con la flecha y termina las preguntas.';
+    if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
+    if (!_diasOk) return 'Revisa los días de pago.';
+    if (_errorDe(_Q.cuota) != null) return 'Corrige la cuota para poder crear el san.';
+    return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? 'Revisa lo que falta antes de crear el san.';
+  }
+
+  bool get _puedeCrear => !_listaPerdida && _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
 
   // ---------- Piezas ----------
 
@@ -1115,7 +1240,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   /// El botón principal de abajo con la razón de por qué está apagado.
-  Widget _barraSeguir(ThemeData t, {required String texto, required bool puede, required VoidCallback alTocar, String? razon}) {
+  Widget _barraSeguir(ThemeData t,
+      {required String texto, required bool puede, required VoidCallback alTocar, String? razon, bool ocupado = false}) {
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
@@ -1130,7 +1256,19 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                       textAlign: TextAlign.center,
                       style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ),
-              FilledButton(onPressed: puede ? alTocar : null, child: Text(texto)),
+              FilledButton(
+                onPressed: puede && !ocupado ? alTocar : null,
+                child: ocupado
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 12),
+                          Text(texto),
+                        ],
+                      )
+                    : Text(texto),
+              ),
             ],
           ),
         ),
@@ -1860,14 +1998,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final Widget? barra;
     if (_q == _Q.resumen) {
       barra = _barraSeguir(t,
-          texto: 'Crear san',
-          puede: _puedeCrear && !_creando,
+          texto: _creando ? 'Creando tu san…' : 'Crear san',
+          puede: _puedeCrear,
+          ocupado: _creando,
           alTocar: _crear,
-          razon: _puedeCrear
-              ? null
-              : (_porNumeros && _fechasPorNumeros < 2
-                  ? 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.'
-                  : 'Revisa lo que falta antes de crear el san.'));
+          razon: _creando ? null : _razonDeCrear,
+          );
     } else if (k.seguir) {
       barra = _barraSeguir(t,
           texto: 'Seguir',

@@ -341,6 +341,31 @@ void main() {
       return f;
     }
 
+    testWidgets('«Enviar a todos, uno por uno»: orden, saltar y el cierre', (WidgetTester tester) async {
+      await armarConTres(tester);
+      expect(find.text('Enviar a todos, uno por uno (2)'), findsOneWidget);
+      await tester.tap(find.text('Enviar a todos, uno por uno (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 de 2'), findsOneWidget);
+      expect(find.text('Elsa Mora'), findsOneWidget);
+      await tester.tap(find.text('Enviar a Elsa Mora por WhatsApp'));
+      await tester.pumpAndSettle();
+      // Abrió en ese toque, queda «Enviada» y pasa sola a la siguiente.
+      expect(enlacesAbiertos.length, 1);
+      expect(Uri.parse(enlacesAbiertos.single).queryParameters['text'], startsWith('Hola Elsa Mora, '));
+      expect(find.text('2 de 2'), findsOneWidget);
+      expect(find.text('Hugo Paz'), findsOneWidget);
+      await tester.tap(find.text('Saltar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Listo: enviaste 1 invitación.'), findsOneWidget);
+      expect(enlacesAbiertos.length, 1);
+      await tester.tap(find.text('Ver la lista'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enviada · falta que acepte'), findsOneWidget);
+      expect(find.text('Sin enviar'), findsOneWidget);
+      await cerrar(tester);
+    });
+
     testWidgets('«Listo» abre «Invitaciones»: con celular va a su chat con su mensaje; sin él, wa.me/?text=; «La llevo yo» no sale',
         (WidgetTester tester) async {
       await armarConTres(tester);
