@@ -21,6 +21,10 @@ class DestinoDeAviso {
 /// uno de los míos (si no, no se abre).
 DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   final String t = a.tipo;
+  // Las divisiones de número (y el pago enviado por una división) abren la división.
+  if (a.divisionId != null && (t.startsWith('division_') || t == 'pago_enviado')) {
+    return DestinoDeAviso('/division/${a.divisionId}');
+  }
   if (t == 'reporte') return const DestinoDeAviso('/admin');
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;

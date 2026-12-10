@@ -27,6 +27,7 @@ import 'cuenta_borrar_real.dart';
 import 'cuadre_real.dart';
 import 'pagos_real.dart';
 import 'salida_real.dart';
+import 'division_real.dart';
 import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
@@ -38,7 +39,7 @@ import 'vigila_sesion.dart';
 ({Widget pantalla, String nombre, bool hoja}) pantallaDelModoReal(String ruta,
     [Object? argumentos, List<String> rutasDeLaMaqueta = const <String>[]]) {
   final ({Widget pantalla, String nombre}) r = _pantalla(ruta, argumentos);
-  final bool esDeLaMaqueta = rutasDeLaMaqueta.contains(ruta) || ruta.startsWith('/u/') || ruta.startsWith('/recordatorios/');
+  final bool esDeLaMaqueta = rutasDeLaMaqueta.contains(ruta) || ruta.startsWith('/u/') || ruta.startsWith('/d/') || ruta.startsWith('/recordatorios/');
   final bool hoja = sesionReal.actual != null && esDeLaMaqueta && !rutaConectada(ruta);
   return (pantalla: r.pantalla, nombre: hoja ? ruta : r.nombre, hoja: hoja);
 }
@@ -48,6 +49,11 @@ import 'vigila_sesion.dart';
   // El enlace de invitación se ve con o sin sesión.
   if (ruta.startsWith('/u/') && ruta.length > 3) {
     final Widget w = PantallaInvitacionReal(clave: ruta.substring(3));
+    return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
+  }
+  // El enlace de una división de número: con sesión se ve y se responde; sin ella se recuerda y se pide entrar.
+  if (ruta.startsWith('/d/') && ruta.length > 3) {
+    final Widget w = PantallaDivisionClaveReal(clave: ruta.substring(3));
     return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
   }
   // Términos y privacidad se leen con o sin sesión.
@@ -159,6 +165,9 @@ import 'vigila_sesion.dart';
     case '/perfil':
       return (pantalla: con(const PantallaPrincipalReal(pestana: 3)), nombre: '/perfil');
     default:
+      if (ruta.startsWith('/division/') && ruta.length > 10) {
+        return (pantalla: con(PantallaDivisionReal(id: ruta.substring(10))), nombre: ruta);
+      }
       if (ruta.startsWith('/san/') && ruta.length > 5) {
         return (pantalla: con(PantallaSanReal(id: ruta.substring(5))), nombre: ruta);
       }

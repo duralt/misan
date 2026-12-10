@@ -39,7 +39,7 @@ const Set<String> rutasConectadas = <String>{
 
 /// Verdadero si [ruta] ya está conectada (incluye «/san/<id>» y el enlace «/u/<clave>»).
 bool rutaConectada(String ruta) =>
-    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/');
+    rutasConectadas.contains(ruta) || ruta.startsWith('/san/') || ruta.startsWith('/u/') || ruta.startsWith('/d/') || ruta.startsWith('/division/');
 
 /// Entradas (botón, fila, opción de menú o de lista) que en la versión conectada todavía no llevan a nada
 /// que funcione: NO se enseñan. Para volver a enseñar una, quítala de esta lista. La hoja
@@ -52,7 +52,6 @@ const Set<String> entradasSinConectar = <String>{
   'rifaDiasAntes', // Nuevo san (rifa) → «Unos días antes de cada fecha»
   'menuGuardarPlantilla', // Menú ⋮ del san → «Guardar como plantilla»
   'menuProximoSan', // Menú ⋮ del san → «Preparar el próximo san»
-  'menuDividir', // Menú ⋮ del san → dividir mi número
 };
 
 /// Verdadero si la entrada [clave] se enseña: en la maqueta siempre; en la versión conectada, solo si

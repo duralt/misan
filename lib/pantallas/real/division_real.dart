@@ -1,0 +1,634 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo, abrirEnlace;
+import '../../datos.dart';
+import '../../paises.dart' show celularBonito, urlWhatsApp;
+import '../../real/divisiones_reales.dart';
+import '../../real/pagos_reales.dart';
+import '../../real/sanes_reales.dart';
+import '../../real/sesion_real.dart';
+import '../../servidor/modo.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/boton_volver.dart';
+import '../../widgets/campo_celular.dart';
+import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+import 'salida_real.dart' show CuentaParaDevolver;
+
+String _corto(String n) => n.trim().split(' ').first;
+
+/// «la mitad», «1 número», «2 números»: lo que lleva la persona invitada.
+String parteTexto(double numeros) {
+  final int mitades = (numeros * 2).round();
+  return mitades == 1 ? 'la mitad' : cantidadTexto(mitades, 2);
+}
+
+/// Quién organiza el san [sanId] (primer nombre), o «quien organiza» si no se sabe.
+String _organiza(String sanId) {
+  final LibroReal l = sanesReales.libro;
+  final String? fila = l.filaOrganiza(sanId);
+  return fila == null ? 'quien organiza' : _corto(l.nombreDe(fila));
+}
+
+const String textoCuentaNoDa =
+    'La cuenta de lo que hay que devolver no da pesos enteros; pídele a quien organiza que lo revise.';
+
+/// El mensaje que lleva la persona invitada por WhatsApp.
+String textoDeInvitacionDivision(DivisionReal d, String enlace) =>
+    '${d.deNombre} te invita a llevar ${parteTexto(d.numeros)} de su número en el san “${d.sanNombre}” de MiSan. '
+    'Entra con este enlace para ver y responder: $enlace';
+
+/// Lo que dice la división, según quién la mira y en qué va.
+String textoDeDivision(DivisionReal d) {
+  final String b = d.paraNombre.isEmpty ? 'la otra persona' : _corto(d.paraNombre);
+  final String tel = d.paraTelefono == null || d.paraTelefono!.isEmpty ? '' : ' (${celularBonito(d.paraTelefono!)})';
+  final String org = _organiza(d.sanId);
+  switch (d.estado) {
+    case 'esperando':
+      if (d.puedoResponder) return '${d.deNombre} te invita a llevar ${parteTexto(d.numeros)} de su número.';
+      if (d.miPapel == 'organizo') {
+        return '${d.deNombre} quiere dividir su número con $b$tel. Falta que $b acepte.';
+      }
+      return 'Esperando que $b abra el enlace y acepte.';
+    case 'aceptada_por_persona':
+      if (d.puedoAprobar) {
+        return '${d.deNombre} quiere dividir su número con $b$tel: ${parteTexto(d.numeros)} para $b. $b ya aceptó.';
+      }
+      return 'Falta que $org lo apruebe.';
+    case 'por_devolver':
+      if (d.puedoPagar) return 'Para entrar, le pagas a ${d.deNombre} tu parte de lo que ya se pagó.';
+      if (d.miPapel == 'divido') return '$b tiene que pagarte su parte de lo que ya se pagó.';
+      return 'Falta que $b pague su parte de lo que ya se pagó.';
+    case 'aceptada':
+      return d.miPapel == 'me_invitan' ? 'Ya estás en ${d.sanNombre}.' : 'Listo: $b entró al san con ${parteTexto(d.numeros)}.';
+    case 'rechazada':
+      return 'No se aprobó la división.';
+    case 'no_aceptada':
+      return d.miPapel == 'me_invitan' ? 'No aceptaste la división.' : '$b no aceptó la división.';
+    case 'cancelada':
+      return 'Se canceló la división.';
+  }
+  return '';
+}
+
+/// La división abierta que pedí yo en [sanId], si la hay.
+DivisionReal? divisionAbiertaMia(String sanId) {
+  for (final DivisionReal d in divisionesReales.de(sanId)) {
+    if (d.abierta && d.miPapel == 'divido') return d;
+  }
+  return null;
+}
+
+/// ¿El menú ⋮ ofrece «Dividir mi número» en [san]? Con una abierta, siempre («División en espera»); si no, solo
+/// donde el servidor tiene las funciones y la cuenta da.
+bool ofreceDividirReal(San san) {
+  if (!modoReal || divisionesReales.disponible != true) return false;
+  if (divisionAbiertaMia(san.id) != null) return true;
+  final String? e = sanesReales.estadoDe[san.id];
+  if (e != 'formando' && e != 'activo') return false;
+  return contextoDeSan(san)?.puedeDividir ?? false;
+}
+
+String etiquetaDeDividirReal(San san) {
+  if (divisionAbiertaMia(san.id) != null) return 'División en espera';
+  return contextoDeSan(san)?.etiqueta ?? 'Dividir mi número';
+}
+
+/// «Dividir mi número»: abre la hoja, o la división en espera.
+Future<void> dividirMiNumeroReal(BuildContext context, San san) async {
+  final NavigatorState nav = Navigator.of(context);
+  final DivisionReal? abierta = divisionAbiertaMia(san.id);
+  if (abierta != null) {
+    nav.pushNamed('/division/${abierta.id}');
+    return;
+  }
+  final ContextoDivision? c = contextoDeSan(san);
+  if (c == null || !c.puedeDividir) return;
+  final String? id = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaDividirReal(contexto: c, san: san),
+  );
+  if (id != null) nav.pushNamed('/division/$id');
+}
+
+class _HojaDividirReal extends StatefulWidget {
+  const _HojaDividirReal({required this.contexto, required this.san});
+
+  final ContextoDivision contexto;
+  final San san;
+
+  @override
+  State<_HojaDividirReal> createState() => _EstadoHojaDividirReal();
+}
+
+class _EstadoHojaDividirReal extends State<_HojaDividirReal> {
+  final TextEditingController _nombre = TextEditingController();
+  final ControladorCelular _celular = ControladorCelular();
+  late int _pasa = _opciones.isEmpty
+      ? 1
+      : _opciones.firstWhere((int m) => m * 2 >= _c.mitades, orElse: () => _opciones.first);
+  String? _error;
+
+  ContextoDivision get _c => widget.contexto;
+
+  /// Las partes que se pueden pasar, en mitades de número.
+  List<int> get _opciones => <int>[
+        for (int m = 1; m < _c.mitades; m++)
+          if (_c.parteValida(m)) m,
+      ];
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _celular.dispose();
+    super.dispose();
+  }
+
+  bool get _listo => _nombre.text.trim().length >= 2 && _celular.e164 != null;
+
+  Future<void> _pedir() async {
+    final String? tel = _celular.e164;
+    if (!_listo || tel == null) return;
+    await unaVez('pedir-division-${widget.san.id}', () async {
+      try {
+        final String id = await pedirDivisionReal(widget.san.id, _nombre.text.trim(), tel, _pasa / 2);
+        if (!mounted) return;
+        cerrarUnaVez(context, id);
+      } on ErrorDeServidor catch (e) {
+        if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final List<int> opciones = _opciones;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(header: true, child: Text(_c.etiqueta, style: t.textTheme.titleLarge)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nombre,
+              textCapitalization: TextCapitalization.words,
+              decoration: campo('Nombre de la otra persona'),
+              onChanged: (String _) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CampoCelular(
+              controlador: _celular,
+              decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+              alCambiar: (String _) => setState(() {}),
+            ),
+            if (opciones.length > 1) ...<Widget>[
+              const SizedBox(height: 16),
+              Text('¿Cuánto le pasas?', style: t.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: <Widget>[
+                for (final int m in opciones)
+                  ChoiceChip(
+                    label: Text(cantidadTexto(m, 2)),
+                    selected: _pasa == m,
+                    onSelected: (bool _) => setState(() => _pasa = m),
+                  ),
+              ]),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Te quedas con ${cantidadTexto(_c.mitades - _pasa, 2)}. Le pasas ${cantidadTexto(_pasa, 2)}. '
+              'Cobran en la misma fecha. Quien organiza tiene que aprobarlo.',
+              style: t.textTheme.bodyMedium,
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              ErrorConIcono(_error!),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _listo ? _pedir : null, child: const Text('Pedir la división')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Una acción de la división: una llamada a la vez, con el mensaje del servidor tal cual si dice que no.
+Future<void> _accionDeDivision(BuildContext context, String clave, DivisionReal d, Future<void> Function() hacer,
+    {String? listo}) async {
+  await unaVez('division-$clave-${d.id}', () async {
+    try {
+      await hacer();
+      if (context.mounted && listo != null) avisar(context, listo);
+    } on ErrorDeServidor catch (e) {
+      if (context.mounted && !e.sesionVencida) avisar(context, e.mensaje);
+    }
+  });
+}
+
+/// Los botones de la división según lo que el servidor dice que puedo hacer.
+List<Widget> botonesDeDivision(BuildContext context, DivisionReal d) {
+  return <Widget>[
+    if (d.puedoAprobar) ...<Widget>[
+      FilledButton.tonal(
+        onPressed: () => _accionDeDivision(context, 'aprueba', d, () => responderDivisionReal(d, true),
+            listo: 'Listo: aprobaste la división.'),
+        child: const Text('Aprobar'),
+      ),
+      TextButton(
+        onPressed: () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
+        child: const Text('No aprobar'),
+      ),
+    ] else if (d.miPapel == 'organizo' && d.estado == 'por_devolver')
+      // Con el san andando y el pago por venir, quien organiza solo puede no aprobarla.
+      TextButton(
+        onPressed: () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
+        child: const Text('No aprobar'),
+      ),
+    if (d.puedoCancelar)
+      TextButton(
+        onPressed: () => _accionDeDivision(context, 'cancela', d, () => cancelarDivisionReal(d),
+            listo: 'Cancelamos la división.'),
+        child: const Text('Cancelar la división'),
+      ),
+  ];
+}
+
+/// «Divisiones» en la pantalla del san: una fila por división, con sus botones.
+class TarjetaDivisiones extends StatelessWidget {
+  const TarjetaDivisiones({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: divisionesReales,
+      builder: (BuildContext context, Widget? _) {
+        final List<DivisionReal> lista = divisionesReales.de(san.id);
+        if (divisionesReales.disponible != true || lista.isEmpty) return const SizedBox.shrink();
+        return Grupo(titulo: 'Divisiones', hijos: <Widget>[
+          for (final DivisionReal d in lista) _FilaDivision(key: ValueKey<String>('division-${d.id}'), division: d),
+        ]);
+      },
+    );
+  }
+}
+
+class _FilaDivision extends StatelessWidget {
+  const _FilaDivision({super.key, required this.division});
+
+  final DivisionReal division;
+
+  @override
+  Widget build(BuildContext context) {
+    final DivisionReal d = division;
+    final List<Widget> botones = <Widget>[
+      ...botonesDeDivision(context, d),
+      if (d.puedoPagar)
+        FilledButton.tonal(
+          onPressed: () => Navigator.of(context).pushNamed('/division/${d.id}'),
+          child: const Text('Pagar mi parte'),
+        ),
+    ];
+    return Fila(
+      inicio: const CuadritoIcono(IconoMiSan.ronda),
+      titulo: textoDeDivision(d),
+      flecha: true,
+      alTocar: () => Navigator.of(context).pushNamed('/division/${d.id}'),
+      pie: botones.isEmpty ? null : Wrap(spacing: 8, runSpacing: 4, children: botones),
+    );
+  }
+}
+
+/// Las divisiones que me tocan resolver, para «Te toca» de Inicio.
+List<Widget> filasDeDivisionesReal(BuildContext context) {
+  if (divisionesReales.disponible != true) return const <Widget>[];
+  return <Widget>[
+    for (final DivisionReal d in divisionesReales.todos)
+      if (d.abierta && (d.puedoResponder || d.puedoAprobar || d.puedoPagar))
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.ronda),
+          titulo: d.puedoPagar
+              ? 'División en ${d.sanNombre}: falta tu pago'
+              : 'División de número en ${d.sanNombre}: falta tu respuesta',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/division/${d.id}'),
+        ),
+  ];
+}
+
+/// La división con todo lo que da el servidor: enlace, cuentas, botones y pago.
+class PantallaDivisionReal extends StatefulWidget {
+  const PantallaDivisionReal({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<PantallaDivisionReal> createState() => _EstadoDivisionReal();
+}
+
+class _EstadoDivisionReal extends State<PantallaDivisionReal> {
+  bool _leida = false;
+  Uint8List? _comprobante;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    await divisionesReales.cargarTodos();
+    if (mounted) setState(() => _leida = true);
+  }
+
+  Future<void> _adjuntar() async {
+    try {
+      final ArchivoElegido? a = await elegirComprobanteReal();
+      if (a == null || !mounted) return;
+      setState(() => _comprobante = a.bytes);
+    } on NoSePudoLeerArchivo {
+      if (mounted) avisar(context, 'No pudimos leer esa foto. Prueba con otra.');
+    }
+  }
+
+  List<Widget> _enlace(BuildContext context, DivisionReal d) {
+    final String? clave = d.clave;
+    if (clave == null || d.miPapel != 'divido' || d.estado != 'esperando') return const <Widget>[];
+    final ThemeData t = Theme.of(context);
+    final String enlace = enlaceDeDivision(clave);
+    final String b = d.paraNombre.isEmpty ? 'La otra persona' : _corto(d.paraNombre);
+    return <Widget>[
+      const SizedBox(height: 16),
+      FilledButton(
+        onPressed: () => abrirEnlace(urlWhatsApp(d.paraTelefono ?? '', texto: textoDeInvitacionDivision(d, enlace))),
+        child: const Text('Enviarle el enlace por WhatsApp'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: enlace));
+          if (context.mounted) avisar(context, 'Copiamos el enlace.');
+        },
+        child: const Text('Copiar el enlace'),
+      ),
+      const SizedBox(height: 8),
+      SelectableText(enlace, style: t.textTheme.bodySmall),
+      const SizedBox(height: 8),
+      Text(
+        '$b tiene que abrir este enlace con su cuenta de MiSan para aceptar. '
+        'Después lo aprueba quien organiza (${_organiza(d.sanId)}).',
+        style: t.textTheme.bodyMedium,
+      ),
+    ];
+  }
+
+  List<Widget> _pago(BuildContext context, DivisionReal d) {
+    if (d.estado != 'por_devolver') return const <Widget>[];
+    final ThemeData t = Theme.of(context);
+    final LibroReal l = sanesReales.libro;
+    final List<PagoReal> enviados = <PagoReal>[
+      for (final PagoReal p in l.pagos)
+        if (p.divisionId == d.id && p.estado == 'enviado') p,
+    ];
+    final bool soyA = d.miPapel == 'divido';
+    final List<Widget> w = <Widget>[const SizedBox(height: 16)];
+    final int? monto = d.monto, falta = d.falta;
+    if (monto == null || falta == null) {
+      if (d.puedoPagar || soyA || d.miPapel == 'organizo') w.add(Text(textoCuentaNoDa, style: t.textTheme.bodyLarge));
+      return w;
+    }
+    w.add(Text('Lo ya pagado que le toca: ${rd(monto)} · devuelto ${rd(d.devuelto ?? 0)} · falta ${rd(falta)}',
+        style: t.textTheme.bodyLarge));
+    for (final PagoReal p in enviados) {
+      w.add(const SizedBox(height: 8));
+      w.add(Text('${_corto(l.nombreDe(p.de))} dice que pagó ${rd(p.monto)}.', style: t.textTheme.bodyLarge));
+      if (soyA) {
+        w.add(FilledButton(
+          onPressed: () => _accionDeDivision(context, 'llego-${p.id}', d, () async {
+            await revisarPagoReal(p, true);
+            await divisionesReales.cargarSan(d.sanId);
+            await divisionesReales.cargarTodos();
+          }),
+          child: const Text('Me llegó'),
+        ));
+        w.add(OutlinedButton(
+          onPressed: () => _accionDeDivision(context, 'nollego-${p.id}', d, () async {
+            await revisarPagoReal(p, false);
+            await divisionesReales.cargarSan(d.sanId);
+            await divisionesReales.cargarTodos();
+          }),
+          child: const Text('No llegó'),
+        ));
+      }
+    }
+    if (d.puedoPagar && falta > 0) {
+      w.add(CuentaParaDevolver(nombre: d.deNombre, division: d.id));
+      if (enviados.isEmpty) {
+        w.add(const SizedBox(height: 8));
+        w.add(Text('Le mandas ${rd(falta)}', style: t.textTheme.titleMedium));
+        w.add(const SizedBox(height: 8));
+        w.add(OutlinedButton.icon(
+          onPressed: _adjuntar,
+          icon: Icon(_comprobante != null ? Icons.check_rounded : Icons.photo_outlined),
+          label: Text(_comprobante != null ? 'Comprobante listo' : 'Adjuntar comprobante'),
+        ));
+        w.add(const SizedBox(height: 8));
+        w.add(FilledButton(
+          onPressed: () => _accionDeDivision(context, 'paga', d, () => pagarDevolucionDivisionReal(d, falta, _comprobante),
+              listo: 'Le avisamos a ${d.deNombre}'),
+          child: const Text('Ya pagué'),
+        ));
+      } else {
+        w.add(Text('Falta que ${d.deNombre} confirme que le llegó.', style: t.textTheme.bodyMedium));
+      }
+    }
+    return w;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[divisionesReales, sanesReales]),
+      builder: (BuildContext context, Widget? _) {
+        final ThemeData t = Theme.of(context);
+        final DivisionReal? d = divisionesReales.porId(widget.id);
+        final List<Widget> cuerpo = <Widget>[];
+        if (d == null) {
+          cuerpo.add(_leida
+              ? Text('Esa división no está en tu lista.', style: t.textTheme.bodyLarge)
+              : const Center(child: CircularProgressIndicator()));
+        } else {
+          final String b = d.paraNombre.isEmpty ? 'La otra persona' : _corto(d.paraNombre);
+          cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
+          cuerpo.add(const SizedBox(height: 8));
+          cuerpo.add(Text(textoDeDivision(d), style: t.textTheme.bodyLarge));
+          cuerpo.add(const SizedBox(height: 12));
+          cuerpo.add(Text(
+              '${d.deNombre} se queda con ${cantidadTexto(d.mitadesQuedan, 2)} y $b lleva ${cantidadTexto(d.mitadesPasa, 2)}.',
+              style: t.textTheme.bodyMedium));
+          if (d.cuotaB != null) {
+            cuerpo.add(Text('Cada fecha, ${d.miPapel == 'me_invitan' ? 'tú pagas' : '$b paga'} ${rd(d.cuotaB!)}'
+                '${d.llegaB == null ? '' : ' y le llegan ${rd(d.llegaB!)}'}.'));
+          }
+          if (d.fechaCobro != null) {
+            cuerpo.add(Text('Cobran el ${fechaCorta(d.fechaCobro!)} ${d.fechaCobro!.year}.'));
+          }
+          cuerpo.addAll(_enlace(context, d));
+          cuerpo.addAll(_pago(context, d));
+          final List<Widget> botones = botonesDeDivision(context, d);
+          if (botones.isNotEmpty) {
+            cuerpo.add(const SizedBox(height: 16));
+            cuerpo.add(Wrap(spacing: 8, runSpacing: 4, children: botones));
+          }
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: cuerpo),
+        );
+      },
+    );
+  }
+}
+
+/// La división vista con su enlace (`/d/<clave>`): lo que da `ver_division` y «Aceptar» / «No aceptar».
+class PantallaDivisionClaveReal extends StatefulWidget {
+  const PantallaDivisionClaveReal({super.key, required this.clave});
+
+  final String clave;
+
+  @override
+  State<PantallaDivisionClaveReal> createState() => _EstadoDivisionClave();
+}
+
+class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
+  bool _cargando = true;
+  bool _ocupado = false;
+  String? _error;
+  DivisionReal? _d;
+
+  bool get _haySesion => sesionReal.actual != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_haySesion) {
+      _leer();
+    } else {
+      // Sin cuenta abierta: se recuerda el enlace y se abre al entrar.
+      divisionPendiente = widget.clave;
+      _cargando = false;
+    }
+  }
+
+  Future<void> _leer() async {
+    try {
+      final DivisionReal? d = await verDivisionReal(widget.clave);
+      if (!mounted) return;
+      setState(() {
+        _d = d;
+        _error = d == null ? 'Ese enlace de división no existe o ya no sirve.' : null;
+        _cargando = false;
+      });
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.sesionVencida ? null : e.mensaje;
+        _cargando = false;
+      });
+    }
+  }
+
+  Future<void> _responder(bool acepta) async {
+    final DivisionReal? d = _d;
+    if (d == null || _ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    final NavigatorState nav = Navigator.of(context);
+    try {
+      await responderDivisionConClaveReal(widget.clave, acepta);
+      divisionPendiente = null;
+      if (!mounted) return;
+      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+      avisar(
+          context,
+          acepta
+              ? 'Listo: aceptaste. Falta que quien organiza lo apruebe.'
+              : 'Listo: le avisamos a ${d.deNombre} que no aceptaste.');
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _error = e.sesionVencida ? null : e.mensaje;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final DivisionReal? d = _d;
+    final List<Widget> cuerpo = <Widget>[];
+    if (!_haySesion) {
+      cuerpo.add(Text('Entra con tu cuenta de MiSan para ver esta división y responder.', style: t.textTheme.bodyLarge));
+      cuerpo.add(const SizedBox(height: 16));
+      cuerpo.add(FilledButton(
+        onPressed: () => Navigator.of(context).pushNamed('/entrar'),
+        child: const Text('Entrar'),
+      ));
+    } else if (_cargando) {
+      cuerpo.add(const Center(child: CircularProgressIndicator()));
+    } else if (d == null) {
+      cuerpo.add(ErrorConIcono(_error ?? 'Ese enlace de división no existe o ya no sirve.'));
+    } else {
+      cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
+      cuerpo.add(const SizedBox(height: 8));
+      cuerpo.add(Text('${d.deNombre} te invita a llevar ${parteTexto(d.numeros)} de su número.',
+          style: t.textTheme.bodyLarge));
+      if (d.cuotaB != null) {
+        cuerpo.add(const SizedBox(height: 8));
+        cuerpo.add(Text('Pagarías ${rd(d.cuotaB!)} cada fecha${d.llegaB == null ? '' : ' y te llegarían ${rd(d.llegaB!)}'}.'));
+      }
+      if (d.fechaCobro != null) {
+        cuerpo.add(Text('Cobrarías el ${fechaCorta(d.fechaCobro!)} ${d.fechaCobro!.year}.'));
+      }
+      if (d.sanEmpezado && d.monto != null) {
+        cuerpo.add(Text('El san ya empezó: para entrar pagas ${rd(d.monto!)}.'));
+      }
+      if (d.puedoResponder) {
+        cuerpo.add(const SizedBox(height: 16));
+        cuerpo.add(FilledButton(onPressed: _ocupado ? null : () => _responder(true), child: const Text('Aceptar')));
+        cuerpo.add(const SizedBox(height: 8));
+        cuerpo.add(OutlinedButton(onPressed: _ocupado ? null : () => _responder(false), child: const Text('No aceptar')));
+      } else {
+        cuerpo.add(const SizedBox(height: 12));
+        cuerpo.add(Text(textoDeDivision(d), style: t.textTheme.bodyMedium));
+      }
+      if (_error != null) {
+        cuerpo.add(const SizedBox(height: 12));
+        cuerpo.add(ErrorConIcono(_error!));
+      }
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dividir un número'), leading: BotonVolver('/inicio')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: cuerpo),
+    );
+  }
+}

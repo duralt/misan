@@ -122,6 +122,7 @@ void main() {
 String? rutaDelEnlace(String? nombre) {
   final String r = (nombre ?? '').trim();
   if (r.startsWith('/u/') && r.length > 3) return r;
+  if (r.startsWith('/d/') && r.length > 3) return r;
   // Recargar la página en una pestaña principal se queda en ella (las demás pantallas piden argumentos).
   if (r == '/sanes' || r == '/pagos' || r == '/perfil') return r;
   return null;
@@ -225,7 +226,8 @@ class MisanApp extends StatelessWidget {
       nombre == '/invitacion' ||
       nombre == '/unirme' ||
       nombre == '/u' ||
-      nombre.startsWith('/u/');
+      nombre.startsWith('/u/') ||
+      nombre.startsWith('/d/');
 
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);

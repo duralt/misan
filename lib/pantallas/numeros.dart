@@ -16,6 +16,8 @@ import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
 import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
+import '../real/divisiones_reales.dart' show divisionesReales;
+import 'real/division_real.dart' show TarjetaDivisiones, dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
 import '../real/personas_san.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
@@ -52,7 +54,10 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   void initState() {
     super.initState();
     _vista = widget.pestana.clamp(0, 2).toInt();
-    if (modoReal) cambiosReales.cargarSan((widget.san ?? contabilidad).id);
+    if (modoReal) {
+      cambiosReales.cargarSan((widget.san ?? contabilidad).id);
+      divisionesReales.cargarSan((widget.san ?? contabilidad).id);
+    }
   }
 
   @override
@@ -148,6 +153,7 @@ class _PestanaCobros extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           if (modoReal) TarjetaCambiosDeTurno(san: san),
+          if (modoReal) TarjetaDivisiones(san: san),
           if (fechas.isEmpty)
             Grupo(hijos: <Widget>[
               Fila(
@@ -845,7 +851,7 @@ class _PestanaMiembros extends StatelessWidget {
                               )
                             : null)
                     : gente[i].miembro == yo && contextoDeSan(san) != null
-                    ? BotonDividir(contexto: contextoDeSan(san))
+                    ? (modoReal ? _BotonDividirReal(san: san) : BotonDividir(contexto: contextoDeSan(san)))
                     : (organiza &&
                             san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
                             gente[i].miembro != san.organizadora
@@ -919,4 +925,28 @@ Widget _filaSorteo(San san) {
       ),
     ],
   );
+}
+
+/// «Dividir mi número» en mi fila de Miembros (modo real): solo donde el servidor lo permite.
+class _BotonDividirReal extends StatelessWidget {
+  const _BotonDividirReal({required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[divisionesReales, sanesReales]),
+      builder: (BuildContext context, Widget? _) {
+        if (!ofreceDividirReal(san)) return const SizedBox.shrink();
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => dividirMiNumeroReal(context, san),
+            child: Text(etiquetaDeDividirReal(san)),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -17,7 +17,7 @@ const String columnasCubiertas =
     'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
 const String columnasSalidas = 'id,san_id,miembro_id,pedida_por,toma_miembro_id,estado';
 const String columnasPagos =
-    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,anotado_por,revisado';
+    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,division_id,anotado_por,revisado';
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
@@ -105,6 +105,7 @@ class PagoReal {
     this.enviadoTexto,
     this.cubiertaId,
     this.salidaId,
+    this.divisionId,
     this.anotadoPor,
     this.revisado,
   });
@@ -122,6 +123,7 @@ class PagoReal {
         enviadoTexto: f['enviado'] == null ? null : '${f['enviado']}',
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,
+        divisionId: f['division_id'] as String?,
         anotadoPor: f['anotado_por'] as String?,
         revisado: f['revisado'] == null ? null : DateTime.tryParse('${f['revisado']}')?.toLocal(),
       );
@@ -144,6 +146,9 @@ class PagoReal {
   final String? enviadoTexto;
   final String? cubiertaId;
   final String? salidaId;
+
+  /// La división de número a la que paga (si es de una).
+  final String? divisionId;
 
   /// La persona (cuenta) de quien organiza si anotó este pago por alguien sin la app.
   final String? anotadoPor;
@@ -752,12 +757,13 @@ Future<List<MiPagoDeFecha>> misPagosDeFechaReal(String fechaId) async {
 
 /// La cuenta de quien recibe una devolución (`cuenta_para_devolver`): de una salida o de una cuota
 /// cubierta. Nula si no la tiene guardada o si el servidor todavía no tiene la función.
-Future<Map<String, Object?>?> cuentaParaDevolverReal({String? salida, String? cubierta}) async {
+Future<Map<String, Object?>?> cuentaParaDevolverReal({String? salida, String? cubierta, String? division}) async {
   final Object? r;
   try {
     r = await vigilarSesion(() => servidor.rpc('cuenta_para_devolver', <String, Object?>{
           if (salida != null) 'p_salida': salida,
           if (cubierta != null) 'p_cubierta': cubierta,
+          if (division != null) 'p_division': division,
         }));
   } on ErrorDeServidor catch (e) {
     if (e.funcionNoExiste) return null;

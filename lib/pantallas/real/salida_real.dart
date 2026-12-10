@@ -444,11 +444,12 @@ class _EstadoHojaOtraPersonaReal extends State<_HojaOtraPersonaReal> {
 /// La cuenta de quien recibe una devolución (`cuenta_para_devolver`), al tocar «Ver su cuenta».
 /// Si no la tiene guardada: «Pregúntale a {Nombre} cómo quiere que le pagues.»
 class CuentaParaDevolver extends StatefulWidget {
-  const CuentaParaDevolver({super.key, required this.nombre, this.salida, this.cubierta});
+  const CuentaParaDevolver({super.key, required this.nombre, this.salida, this.cubierta, this.division});
 
   final String nombre;
   final String? salida;
   final String? cubierta;
+  final String? division;
 
   @override
   State<CuentaParaDevolver> createState() => _EstadoCuentaParaDevolver();
@@ -463,7 +464,7 @@ class _EstadoCuentaParaDevolver extends State<CuentaParaDevolver> {
     if (_leyendo) return;
     setState(() => _leyendo = true);
     try {
-      final Map<String, Object?>? c = await cuentaParaDevolverReal(salida: widget.salida, cubierta: widget.cubierta);
+      final Map<String, Object?>? c = await cuentaParaDevolverReal(salida: widget.salida, cubierta: widget.cubierta, division: widget.division);
       if (mounted) setState(() {
         _cuenta = c;
         _leida = true;

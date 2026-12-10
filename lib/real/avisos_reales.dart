@@ -17,6 +17,7 @@ class AvisoReal {
     required this.creada,
     this.fechaId,
     this.pagoId,
+    this.divisionId,
   });
 
   final String id;
@@ -32,6 +33,9 @@ class AvisoReal {
   final String? fechaId;
   final String? pagoId;
 
+  /// La división a la que se refiere (`datos.division_id`), si la trae.
+  final String? divisionId;
+
   /// Lee una fila de `mis_avisos`. Nulo si no trae `id` o `texto` (no se puede enseñar).
   static AvisoReal? deFila(Map<String, Object?> fila) {
     final Object? id = fila['id'];
@@ -41,6 +45,7 @@ class AvisoReal {
     final Object? san = datos is Map ? datos['san_id'] : null;
     final Object? fechaId = datos is Map ? datos['fecha_id'] : null;
     final Object? pagoId = datos is Map ? datos['pago_id'] : null;
+    final Object? divisionId = datos is Map ? datos['division_id'] : null;
     return AvisoReal(
       id: '$id',
       tipo: '${fila['tipo'] ?? ''}',
@@ -48,6 +53,7 @@ class AvisoReal {
       sanId: san == null || '$san'.isEmpty ? null : '$san',
       fechaId: fechaId == null || '$fechaId'.isEmpty ? null : '$fechaId',
       pagoId: pagoId == null || '$pagoId'.isEmpty ? null : '$pagoId',
+      divisionId: divisionId == null || '$divisionId'.isEmpty ? null : '$divisionId',
       leida: fila['leida'] == true,
       creada: DateTime.tryParse('${fila['creada']}')?.toLocal() ?? DateTime.now(),
     );
@@ -137,7 +143,7 @@ class AvisosReales extends ChangeNotifier {
       for (final AvisoReal a in lista)
         AvisoReal(
           id: a.id, tipo: a.tipo, texto: a.texto, sanId: a.sanId, leida: true, creada: a.creada,
-          fechaId: a.fechaId, pagoId: a.pagoId),
+          fechaId: a.fechaId, pagoId: a.pagoId, divisionId: a.divisionId),
     ];
     notifyListeners();
   }

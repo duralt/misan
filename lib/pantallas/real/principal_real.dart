@@ -5,6 +5,8 @@ import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
 import '../../real/cambios_reales.dart';
+import '../../real/divisiones_reales.dart';
+import 'division_real.dart' show filasDeDivisionesReal;
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
@@ -75,6 +77,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     super.initState();
     sanesReales.addListener(_repintar);
     cambiosReales.addListener(_repintar);
+    divisionesReales.addListener(_repintar);
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
     adminReal.addListener(_repintar);
@@ -87,6 +90,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   void dispose() {
     sanesReales.removeListener(_repintar);
     cambiosReales.removeListener(_repintar);
+    divisionesReales.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
     adminReal.removeListener(_repintar);
@@ -188,6 +192,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       // Los avisos se leen aparte: no frenan Inicio ni enseñan error aquí.
       avisosReales.cargar();
       cambiosReales.cargarTodos();
+      divisionesReales.cargarTodos();
       celularPropio.cargar();
       adminReal.preguntar();
       _pedirTerminos(leida);
@@ -196,6 +201,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       if (pendiente != null) {
         invitacionPendiente = null;
         nav.pushNamed('/u/$pendiente');
+      }
+      // Venía del enlace de una división: se abre ya con la sesión.
+      final String? division = divisionPendiente;
+      if (division != null) {
+        divisionPendiente = null;
+        nav.pushNamed('/d/$division');
       }
     } on ErrorDeServidor catch (e) {
       // Con la sesión vencida la app ya va a «Entrar»: no se enseña un error aquí.
@@ -467,6 +478,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
           ),
+      ...filasDeDivisionesReal(context),
       if (sanesReales.misInvitaciones.isNotEmpty)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),

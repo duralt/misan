@@ -12,6 +12,7 @@ import '../pantallas/real/salida_real.dart' show pedirSalirReal;
 import '../pantallas/real/gestion_san_real.dart';
 import '../pantallas/real/cambios_real.dart' show cambiarDeTurnoDesdeMenu, puedoOfrecerCambio;
 import '../real/cambios_reales.dart' show cambiosReales;
+import '../pantallas/real/division_real.dart' show dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
 import '../real/exportar_real.dart' show exportarSanReal;
 import '../real/sanes_reales.dart' show sanesReales;
 import '../pantallas/dividir.dart';
@@ -146,6 +147,10 @@ class MenuSan extends StatelessWidget {
             requierePlus(context, () => exportarSan(context, san), sanId: san.id);
             break;
           case 'dividir':
+            if (modoReal) {
+              dividirMiNumeroReal(context, san);
+              break;
+            }
             final ContextoDivision? c = contextoDeSan(san);
             if (c != null) dividirMiNumero(context, c);
             break;
@@ -171,11 +176,13 @@ class MenuSan extends StatelessWidget {
             value: 'salir',
             child: Text('Pedir salir del san'),
           ),
-        if (entradaVisible('menuDividir') && ofreceDividir(contextoDeSan(san)))
+        if (!modoReal && ofreceDividir(contextoDeSan(san)))
           PopupMenuItem<String>(
             value: 'dividir',
             child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
           ),
+        if (modoReal && ofreceDividirReal(san))
+          PopupMenuItem<String>(value: 'dividir', child: Text(etiquetaDeDividirReal(san))),
         // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
         if (modoReal && entradaVisible('menuExportarExcel'))
           const PopupMenuItem<String>(value: 'excel', child: Text('Exportar a Excel')),
