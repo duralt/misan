@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import date, timedelta
@@ -154,6 +155,7 @@ def contexto(r, oscuro=False, sesion=True):
     ctx.set_default_timeout(15000)
     if sesion and r.sesion:
         ctx.add_init_script(u.script_sesion(r.sesion))
+    ctx.add_init_script(GANCHO)
     p = ctx.new_page()
     r.errores, r.red, r.consola = [], [], []
     r.contexto, r.pagina = ctx, p
@@ -167,6 +169,46 @@ def abrir(r, ruta="", oscuro=False, esperar_hola=True):
         esperar(p, r"Hola, ", espera=25)
         p.wait_for_timeout(1200)
     return p
+
+
+GANCHO = """(() => { window.__cap = [];
+  window.open = function (u) { window.__cap.push({k: 'open', v: String(u)}); return null; };
+  try { if (navigator.clipboard) navigator.clipboard.writeText = function (t) { window.__cap.push({k: 'copy', v: String(t)}); return Promise.resolve(); }; } catch (e) {}
+  const ec = document.execCommand ? document.execCommand.bind(document) : null;
+  document.execCommand = function (c) { if (c === 'copy') { const s = document.activeElement; window.__cap.push({k: 'copy', v: '(execCommand) ' + String(window.getSelection ? window.getSelection() : '') + ((s && s.value) || '')}); } return ec ? ec.apply(document, arguments) : true; };
+})();"""
+
+
+def capturado(p):
+    try:
+        return p.evaluate("(() => { const a = window.__cap || []; window.__cap = []; return a; })()")
+    except Exception:
+        return []
+
+
+def leer_capturas(p, etiqueta):
+    """Anota lo que la app abrió (window.open) o copió (portapapeles): el texto EXACTO y si lleva motivo y enlace."""
+    items = capturado(p)
+    if not items:
+        nota(f"{etiqueta}: no abrió ni copió nada")
+        return
+    for it in items:
+        v = it.get("v", "")
+        if it.get("k") == "open":
+            s = urllib.parse.urlsplit(v)
+            texto = urllib.parse.parse_qs(s.query).get("text", [""])[0]
+            numero = bool(re.sub(r"\D", "", s.path))
+            destino = f"{s.netloc}/" + ("<número>" if numero else "")
+            if not texto.strip():
+                nota(f"HALLAZGO ALTO — {etiqueta}: abre {destino} SIN texto ({'con' if numero else 'sin'} celular en la URL); URL: {s.scheme}://{destino}{('?' + s.query) if s.query else ''}")
+            else:
+                url_en = re.search(r"https?://\S+", texto)
+                motivo = len(texto.replace(url_en.group(0), "").strip()) > 15 if url_en else len(texto) > 15
+                nota(f"{etiqueta}: abre {destino} ({'con' if numero else 'SIN'} celular en la URL); " + ("lleva motivo y enlace" if (motivo and url_en) else "FALTA " + ("el enlace" if not url_en else "el motivo")) + "; texto exacto: «" + texto.replace("\n", " ⏎ ") + "»")
+        else:
+            url_en = re.search(r"https?://\S+", v)
+            motivo = len(v.replace(url_en.group(0), "").strip()) > 15 if url_en else len(v) > 15
+            nota(f"{etiqueta}: copia al portapapeles; " + ("lleva motivo y enlace" if (motivo and url_en) else "FALTA " + ("el enlace" if not url_en else "el motivo")) + "; texto exacto: «" + v.replace("\n", " ⏎ ") + "»")
 
 
 def rodar(p, dy):
@@ -316,6 +358,7 @@ def sembrar(creadas, nav):
         f1, f2, f3 = fch[0]["id"], fch[1]["id"], fch[2]["id"]
         # fecha 1 (cobra Carmen): Josué con comprobante y Tita sin él esperan confirmación; Wilkin ya confirmado; Yaritza falta
         pj = pagar(J, f1, mid["c"], ruta_comp)
+        G["pj"] = pj
         pt = pagar(Ti, f1, mid["c"], ruta_comp)
         pw = pagar(W, f1, mid["c"], ruta_comp)
         confirmar(C, pw)
@@ -539,7 +582,16 @@ def pasos(G):
             tocar(p, r"^Con un enlace", espera=8)
             esperar(p, r"Invita con el enlace", espera=12)
             p.wait_for_timeout(1500)
-            foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san y «Enviar por WhatsApp»", "¿Cómo vas a llenar? → Con un enlace")
+            foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san, «Enviar por WhatsApp» y «Copiar el mensaje»", "¿Cómo vas a llenar? → Con un enlace")
+            capturado(p)
+            def w1():
+                tocar(p, r"^Enviar por WhatsApp$", espera=6); p.wait_for_timeout(1500)
+                leer_capturas(p, "Invitación general del san (al crearlo) → «Enviar por WhatsApp»")
+            T("mensaje: invitación al crear el san (WhatsApp)", w1)
+            def w2():
+                tocar(p, r"^Copiar el mensaje$", espera=6); p.wait_for_timeout(1500)
+                leer_capturas(p, "Invitación general del san (al crearlo) → «Copiar el mensaje»")
+            T("mensaje: invitación al crear el san (copiar)", w2)
         T("invita con el enlace", enlace)
     T("asistente de Nuevo san", asistente)
 
@@ -603,6 +655,13 @@ def pasos(G):
                 foto(p, "armar-tras-listo", "Armar tras tocar «Listo»: no salió «Invita a quienes tienen la app» (queda lo que se ve)", "Armar → Listo", abajo=False)
             esperar(p, r"Invita a quienes tienen la app", espera=6)
             foto(p, "invita-quienes-tienen-la-app", "«Invita a quienes tienen la app» al dar «Listo» en Armar", "Armar → Listo", abajo=False)
+            capturado(p)
+            for i in range(3):
+                def inv(i=i):
+                    tocar(p, r"^Invitar por WhatsApp$", espera=5, indice=i)
+                    p.wait_for_timeout(1200)
+                    leer_capturas(p, f"Diálogo «Invita a quienes tienen la app» → «Invitar por WhatsApp» (persona {i + 1}, con celular)")
+                T(f"mensaje: invita a quienes tienen la app ({i + 1})", inv)
         T("invita a quienes tienen la app", invita_app)
     T("armar", armar_s3)
 
@@ -645,12 +704,12 @@ def pasos(G):
             rodar(p, -4000)
             p.wait_for_timeout(600)
             for _ in range(6):
-                if hay(p, r"^Aprobar$|Cambios de turno"):
+                if hay(p, r"^Aprobar el cambio|^Aprobar$|Cambios de turno"):
                     break
                 rodar(p, 500)
                 p.wait_for_timeout(500)
-            if not hay(p, r"^Aprobar$"):
-                raise RuntimeError("no sale «Aprobar» (cambio de turno por aprobar)")
+            if not hay(p, r"^Aprobar el cambio|^Aprobar$"):
+                raise RuntimeError("no sale «Aprobar el cambio» (cambio de turno por aprobar)")
             foto(p, "san-cambios-de-turno", "Tarjeta «Cambios de turno» con un cambio por aprobar (Aceptado por Wilkin)", "san → Cobros → Cambios de turno", abajo=False)
         T("tarjeta Cambios de turno", cambios)
     T("san empezado (organiza)", cobros_org)
@@ -788,9 +847,13 @@ def pasos(G):
             p.wait_for_timeout(2500)
             foto(p, "hoja-tu-cobro-comision", "Hoja «Tu cobro del…» de un miembro: bloque «La comisión» y alguien que falta con «Recordarle»", "san → Cobros → Tu cobro")
             def recordar():
-                tocar(p, r"^Recordarle$", espera=6)
+                tocar(p, r"^Recordarle", espera=6)
                 p.wait_for_timeout(2500)
-                foto(p, "ventana-recordarle", "Lo que sale al tocar «Recordarle»", "Tu cobro → Recordarle", abajo=False)
+                foto(p, "ventana-recordarle", "Lo que sale al tocar «Recordarle a <nombre>»", "Tu cobro → Recordarle a <nombre>", abajo=False)
+                capturado(p)
+                tocar(p, r"^Recordarle por WhatsApp$", espera=6)
+                p.wait_for_timeout(1500)
+                leer_capturas(p, "Recordarle por WhatsApp (a quien tiene la app y celular)")
             T("ventana Recordarle", recordar)
         T("hoja Tu cobro (miembro con comisión)", hoja)
     T("san visto por un miembro", miembro)
@@ -833,11 +896,19 @@ def pasos(G):
                 break
             rodar(p, 500)
             p.wait_for_timeout(500)
-        opt(p, r"Enviarle el enlace|Copiar el enlace|Dividir mi número|Divisiones", 6)
         p.wait_for_timeout(2500)
         con_enlace = hay(p, r"enlace|/d/")
         nota("Pantalla de la división vista por quien la pidió (Josué): " + ("menciona el enlace" if con_enlace else "NO menciona un enlace") + "; se lee: " + u.volcado(p, 200))
-        foto(p, "division-pantalla", "Lo que ve quien pidió la división (Josué, san por números)" + (", con su enlace" if con_enlace else ", sin enlace visible"), "Tanda de fin de año → Cobros → Divisiones / Dividir mi número")
+        foto(p, "division-pantalla", "Lo que ve quien pidió la división (Josué, san por números)" + (", con su enlace" if con_enlace else ", sin enlace visible"), "Tanda de fin de año → Cobros → Divisiones / Dividir mi número (abajo: «Enviarle el enlace por WhatsApp» y «Copiar el mensaje»)")
+        capturado(p)
+        def d1():
+            tocar(p, r"^Enviarle el enlace por WhatsApp$", espera=8); p.wait_for_timeout(1500)
+            leer_capturas(p, "Dividir (la división ya trae el celular de la invitada) → «Enviarle el enlace por WhatsApp»")
+        T("mensaje: dividir (WhatsApp)", d1)
+        def d2():
+            tocar(p, r"^Copiar el mensaje$", espera=8); p.wait_for_timeout(1500)
+            leer_capturas(p, "Dividir → «Copiar el mensaje»")
+        T("mensaje: dividir (copiar)", d2)
     T("pantalla de la división", division)
 
     def invitacion_division():
@@ -926,6 +997,166 @@ def pasos(G):
         p.wait_for_timeout(1000)
         foto(p, "como-vas-a-cobrar", "«¿Cómo vas a cobrar en <san>?» (obligatoria la primera vez, 0.27.0)", "abrir un san empezado sin haber elegido la forma", abajo=False)
     T("¿Cómo vas a cobrar? (0.27.0)", forma_cobro)
+
+    # ---- mensajes con motivo: hoja «Invitar» del san
+    def hoja_invitar(q):
+        tocar(q, r"^Invitar$", espera=10)
+        q.wait_for_timeout(2500)
+        esperar(q, r"Invitar a ", espera=10)
+
+    def mensajes_san():
+        q = a_san(C, G["n5"])
+        hoja_invitar(q)
+        foto(q, "hoja-invitar-san", "Hoja «Invitar a <san>»: «Enviar por WhatsApp» y «Copiar el mensaje»", "san → Invitar", abajo=False)
+        capturado(q)
+        def m1():
+            tocar(q, r"^Enviar por WhatsApp$", espera=6); q.wait_for_timeout(2000)
+            leer_capturas(q, "Invitación general del san (hoja «Invitar») → «Enviar por WhatsApp»")
+        T("mensaje: hoja Invitar (WhatsApp)", m1)
+        def m2():
+            hoja_invitar(q)
+            tocar(q, r"^Copiar el mensaje$", espera=6); q.wait_for_timeout(2000)
+            leer_capturas(q, "Invitación general del san (hoja «Invitar») → «Copiar el mensaje»")
+        T("mensaje: hoja Invitar (copiar)", m2)
+    T("mensajes de invitación general", mensajes_san)
+
+    def mensajes_personales():
+        q = a_san(C, G["n8"])
+        hoja_invitar(q)
+        foto(q, "hoja-invitar-personas", "Hoja «Invitar a <san>» con una fila por persona (con celular: «Invitar por WhatsApp»; sin celular: «Copiar su mensaje»)", "san armado → Invitar")
+        capturado(q)
+        for i in range(3):
+            def a(i=i):
+                tocar(q, r"^Invitar por WhatsApp$", espera=5, indice=i); q.wait_for_timeout(1200)
+                leer_capturas(q, f"Hoja «Invitar» → persona con celular {i + 1} → «Invitar por WhatsApp»")
+            T(f"mensaje: invitar a persona {i + 1} (con celular)", a)
+        for i in range(2):
+            def b(i=i):
+                tocar(q, r"^Copiar su mensaje$", espera=5, indice=i); q.wait_for_timeout(1200)
+                leer_capturas(q, f"Hoja «Invitar» → persona SIN celular {i + 1} → «Copiar su mensaje»")
+            T(f"mensaje: invitar a persona {i + 1} (sin celular)", b)
+    T("mensajes de invitación personales", mensajes_personales)
+
+    # ---- contrato de avisos (0.29.0)
+    def mis_avisos(r):
+        st, x = r.rpc("mis_avisos", p_limite=200)
+        return u.lista(x) if st < 300 else []
+
+    def pendientes_en_pantalla(p):
+        m = re.search(r"Pendiente \((\d+)\)", " | ".join(u.leidos(p)))
+        return int(m.group(1)) if m else 0
+
+    def avisos_contrato():
+        # (e) la campanita contra la base
+        p = abrir(C)
+        lista = mis_avisos(C)
+        esperado = sum(1 for a in lista if a.get("pendiente") or not a.get("leida"))
+        m = re.search(r"Avisos, (\d+) sin leer", " | ".join(u.leidos(p)))
+        en_pantalla = int(m.group(1)) if m else 0
+        nota(f"Campanita (Carmen): pantalla {en_pantalla}, base {esperado} (pendientes o sin leer) → " + ("BIEN" if en_pantalla == esperado else "MAL"))
+        tocar(p, r"^Avisos", espera=8)
+        p.wait_for_timeout(3000)
+        n_pant = pendientes_en_pantalla(p)
+        n_base = sum(1 for a in lista if a.get("pendiente"))
+        nota(f"Avisos de Carmen: «Pendiente ({n_pant})» en pantalla, {n_base} pendientes en la base; " + ("hay grupo «Avisos»" if hay(p, r"^Avisos$") else "sin grupo «Avisos»"))
+        foto(p, "avisos-con-pendientes", f"Avisos con el grupo «Pendiente ({n_pant})» arriba y el grupo «Avisos» debajo", "Inicio → campana «Avisos»")
+        # (a) un pago pendiente: tocarlo, volver, SIGUE; confirmarlo, volver, ya NO está
+        pagos = [a for a in lista if a.get("tipo") == "pago_enviado" and a.get("pendiente")]
+        if not pagos:
+            nota("(a) No hay avisos de pago pendientes para Carmen: no se pudo probar")
+        else:
+            aviso = pagos[0]
+            clave = re.escape(aviso["texto"][:22])
+            def fila_visible():
+                return hay(p, clave)
+            tocar(p, clave, espera=8)
+            p.wait_for_timeout(2500)
+            donde = u.volcado(p, 90)
+            opt(p, r"^Volver$", 6)
+            p.wait_for_timeout(3000)
+            sigue_pant = fila_visible()
+            sigue_base = any(a["id"] == aviso["id"] and a.get("pendiente") for a in mis_avisos(C))
+            nota(f"(a) Aviso de pago pendiente: se tocó (se abrió: {donde}), se volvió: en pantalla " + ("SIGUE" if sigue_pant else "NO está") + ", en la base " + ("sigue pendiente" if sigue_base else "ya no es pendiente") + " → " + ("BIEN" if (sigue_pant and sigue_base) else "MAL"))
+            pid = (aviso.get("datos") or {}).get("pago_id")
+            tocar(p, clave, espera=8)
+            p.wait_for_timeout(2500)
+            st, x = C.rpc("revisar_pago", p_pago=pid, p_estado="confirmado")
+            nota(f"(a) Se confirmó el pago con revisar_pago: HTTP {st}" + (f" «{u.msg(x)[:80]}»" if st >= 300 else ""))
+            opt(p, r"^Volver$", 6)
+            p.wait_for_timeout(3000)
+            fuera_pant = not fila_visible()
+            fuera_base = not any(a["id"] == aviso["id"] for a in mis_avisos(C))
+            nota("(a) Tras confirmar y volver: en pantalla " + ("YA NO está" if fuera_pant else "SIGUE") + ", en la base " + ("ya no sale" if fuera_base else "sigue saliendo") + " → " + ("BIEN" if (fuera_pant and fuera_base) else "MAL"))
+        lista = mis_avisos(C)
+        info = [a for a in lista if not a.get("pendiente")]
+        # (b) un aviso informativo se quita al tocarlo
+        if not info:
+            nota("(b) No hay avisos informativos para Carmen: no se pudo probar")
+        else:
+            aviso = info[0]
+            antes = len(info)
+            tocar(p, re.escape(aviso["texto"][:22]), espera=8)
+            p.wait_for_timeout(2500)
+            opt(p, r"^Volver$", 6)
+            p.wait_for_timeout(3000)
+            despues = [a for a in mis_avisos(C) if not a.get("pendiente")]
+            quitado = not any(a["id"] == aviso["id"] for a in despues)
+            nota(f"(b) Aviso informativo tocado: informativos en la base {antes} → {len(despues)}; el tocado " + ("se quitó" if quitado else "SIGUE") + " → " + ("BIEN" if quitado else "MAL"))
+        # (c) deslizar a la izquierda
+        info = [a for a in mis_avisos(C) if not a.get("pendiente")]
+        if not info:
+            nota("(c) No quedan avisos informativos para deslizar")
+        else:
+            aviso = info[0]
+            clave = re.escape(aviso["texto"][:22])
+            esperar(p, clave, espera=8)
+            caja = None
+            for loc in u._candidatos(p, re.compile(clave)):
+                try:
+                    if loc.count() > 0:
+                        caja = loc.first.bounding_box()
+                        if caja:
+                            break
+                except Exception:
+                    pass
+            if not caja:
+                nota("(c) No se encontró la fila del aviso para deslizarla (robot)")
+            else:
+                y = caja["y"] + caja["height"] / 2
+                p.mouse.move(350, y)
+                p.mouse.down()
+                for k in range(1, 11):
+                    p.mouse.move(350 - 28 * k, y)
+                    p.wait_for_timeout(40)
+                p.mouse.up()
+                p.wait_for_timeout(2500)
+                quitado = not any(a["id"] == aviso["id"] for a in mis_avisos(C))
+                nota("(c) Deslizar a la izquierda un aviso informativo: " + ("se borró en la base → BIEN" if quitado else "NO se borró en la base (el deslizar con el ratón puede no ser un gesto válido en el WebKit de iPhone; no se concluye que sea de la app)"))
+        # (d) «Borrar los avisos» deja los pendientes
+        pend_antes = sum(1 for a in mis_avisos(C) if a.get("pendiente"))
+        if hay(p, r"^Borrar los avisos$"):
+            tocar(p, r"^Borrar los avisos$", espera=6)
+            p.wait_for_timeout(1500)
+            foto(p, "avisos-borrar-dialogo", "Diálogo «¿Borrar los avisos?» («Los que tienen algo pendiente se quedan»)", "Avisos → Borrar los avisos", abajo=False)
+            tocar(p, r"^Borrar$", espera=6)
+            p.wait_for_timeout(3000)
+            resto = mis_avisos(C)
+            todos_pend = all(a.get("pendiente") for a in resto)
+            nota(f"(d) «Borrar los avisos»: pendientes antes {pend_antes}, después {sum(1 for a in resto if a.get('pendiente'))}; avisos que quedan {len(resto)}; todos pendientes: " + ("sí → BIEN" if (todos_pend and sum(1 for a in resto if a.get('pendiente')) == pend_antes) else "no → MAL"))
+            foto(p, "avisos-tras-borrar", "Avisos después de «Borrar los avisos»: solo queda lo pendiente", "Avisos → Borrar los avisos → Borrar")
+        else:
+            nota("(d) No salió el botón «Borrar los avisos» (¿no hay avisos informativos?)")
+    T("avisos: contrato 0.29.0", avisos_contrato)
+
+    def avisos_sin_pendientes():
+        # a Josué (no organiza) le quedan pocos pendientes; se resuelve lo que se pueda y se fotografía
+        p = abrir(A)
+        tocar(p, r"^Avisos", espera=8)
+        p.wait_for_timeout(3000)
+        con = hay(p, r"Pendiente \(\d+\)")
+        nota("Avisos de Altagracia: " + ("tiene grupo «Pendiente»" if con else "sin pendientes") + "; se lee: " + u.volcado(p, 160))
+        foto(p, "avisos-" + ("con" if con else "sin") + "-pendientes-invitada", "Avisos de una cuenta " + ("con" if con else "sin") + " pendientes (Altagracia)", "Inicio → campana «Avisos»")
+    T("avisos (otra cuenta)", avisos_sin_pendientes)
 
     # ---- tema oscuro
     def oscuro():
