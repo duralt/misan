@@ -14,6 +14,9 @@ class CelularPropio extends ChangeNotifier {
   /// Ya se leyó del servidor (con o sin celular).
   bool leido = false;
 
+  /// El servidor respondió `mi_celular` con una lista (conoce la función): solo entonces el registro pide el celular.
+  bool servidorLoDa = false;
+
   /// El servidor todavía no tiene las funciones del celular: se enseña «Esto llega en la próxima entrega».
   bool noDisponible = false;
 
@@ -44,6 +47,7 @@ class CelularPropio extends ChangeNotifier {
         validado = false;
       }
       noDisponible = false;
+      servidorLoDa = r is List;
       leido = true;
     } on ErrorDeServidor catch (e) {
       if (e.funcionNoExiste) noDisponible = true;
@@ -78,6 +82,7 @@ class CelularPropio extends ChangeNotifier {
     telefono = null;
     validado = false;
     leido = false;
+    servidorLoDa = false;
     noDisponible = false;
     notifyListeners();
   }

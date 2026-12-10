@@ -1,10 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../real/celular_propio.dart';
 import '../../real/persona_real.dart';
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/campo_celular.dart';
 import '../../widgets/registro.dart';
 import '../../widgets/cerrar_hoja.dart';
 
@@ -41,6 +43,25 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
       TextEditingController(text: widget.persona?.apellido ?? borradorDatos.apellido);
   bool _guardando = false;
   String? _error;
+  final ControladorCelular _celular = ControladorCelular();
+
+  /// Ya se preguntó al servidor si esta persona tiene celular (hasta entonces no se puede seguir).
+  bool _celularLeido = false;
+
+  /// Una cuenta nueva da su celular aquí; quien ya lo tiene no lo ve otra vez.
+  bool get _pideCelular => !_cambiando && celularPropio.servidorLoDa && celularPropio.telefono == null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_cambiando) {
+      _celularLeido = true;
+    } else {
+      celularPropio.cargar().whenComplete(() {
+        if (mounted) setState(() => _celularLeido = true);
+      });
+    }
+  }
 
   /// Al crear la cuenta: «Acepto los términos de uso y el aviso de privacidad».
   bool _acepto = false;
@@ -55,10 +76,16 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
     _verPrivacidad.dispose();
     _nombre.dispose();
     _apellido.dispose();
+    _celular.dispose();
     super.dispose();
   }
 
-  bool get _valido => nombreValido(_nombre.text) && nombreValido(_apellido.text) && (_cambiando || _acepto);
+  bool get _valido =>
+      nombreValido(_nombre.text) &&
+      nombreValido(_apellido.text) &&
+      (_cambiando || _acepto) &&
+      _celularLeido &&
+      (!_pideCelular || _celular.e164 != null);
 
   Future<void> _guardar() async {
     // Doble toque: una sola llamada.
@@ -70,6 +97,19 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
     });
     try {
       await guardarNombre(_nombre.text, _apellido.text);
+      // El celular es obligatorio al crear la cuenta; no se pide banco, cuenta ni cédula aquí.
+      if (_pideCelular) {
+        final String? e = await celularPropio.guardar(_celular.e164!);
+        if (e != null) {
+          if (mounted) {
+            setState(() {
+              _guardando = false;
+              _error = e;
+            });
+          }
+          return;
+        }
+      }
       // Cuenta nueva: después de guardar el nombre se registra la aceptación (si el servidor ya la maneja).
       if (!_cambiando) await aceptarTerminosReal(versionDeTerminos);
       if (_cambiando) {
@@ -123,6 +163,25 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
             setState(() => _error = null);
           },
         ),
+        if (_pideCelular) ...<Widget>[
+          const SizedBox(height: 16),
+          CampoCelular(
+            controlador: _celular,
+            decoracion: campoRegistro(context, 'Tu celular personal', error: _celular.malo),
+            alCambiar: (String _) => setState(() => _error = null),
+          ),
+          if (_celular.malo)
+            ErrorConIcono(_celular.textoDeError)
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('El que usas con WhatsApp. Con él te encuentran quienes te invitan.',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall!
+                      .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ),
+        ],
         if (!_cambiando) ...<Widget>[
           const SizedBox(height: 16),
           Row(

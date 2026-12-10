@@ -13,6 +13,7 @@ import '../../widgets/boton_volver.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
+import 'celular_obligatorio.dart';
 
 /// «semana», «quincena» o «mes».
 String _cada(String f) => f == 'semanal' ? 'semana' : (f == 'quincenal' ? 'quincena' : 'mes');
@@ -101,6 +102,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       nav.pushNamed('/entrar');
       return;
     }
+    // Para entrar a un san hace falta el celular propio: si no lo hay, se pide antes.
+    if (!await _conCelular() || !mounted) return;
     if (!_confirmando) {
       setState(() {
         _confirmando = true;
@@ -133,6 +136,19 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  bool _pidiendoCelular = false;
+
+  /// Pide el celular si falta (una sola vez a la vez, aunque se toque dos veces). Falso: no seguir.
+  Future<bool> _conCelular() async {
+    if (_pidiendoCelular) return false;
+    _pidiendoCelular = true;
+    try {
+      return await asegurarCelularReal(context);
+    } finally {
+      _pidiendoCelular = false;
+    }
+  }
+
   /// Invitación personal: «Aceptar» (`aceptar_invitacion`) o «No voy» (`rechazar_invitacion`).
   Future<void> _responder(bool acepta) async {
     final InvitacionReal? inv = _inv;
@@ -143,6 +159,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       nav.pushNamed('/entrar');
       return;
     }
+    if (acepta && (!await _conCelular() || !mounted)) return;
     setState(() {
       _uniendo = true;
       _error = null;
@@ -440,6 +457,10 @@ class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
   Future<void> _responder(String sanId, String miembroId, bool acepta) async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
+    if (acepta && (!await asegurarCelularReal(context) || !mounted)) {
+      if (mounted) setState(() => _ocupado = false);
+      return;
+    }
     try {
       await responderInvitacionReal(miembroId, acepta);
       if (mounted) avisar(context, acepta ? 'Ya estás dentro.' : 'Le avisamos que no entras.');

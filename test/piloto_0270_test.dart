@@ -8,6 +8,7 @@ import 'package:misan/calculadora.dart' show DatosCalculadora;
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/caja_negra.dart';
+import 'package:misan/real/celular_propio.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/version/version.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -188,6 +189,102 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Invitación'), findsNothing);
     semantica.dispose();
+    await cerrar(tester);
+  });
+
+  // ---------- 1. registro con celular obligatorio ----------
+
+  Map<String, Object?> invitacionGeneral() => <String, Object?>{
+        'nombre': 'San del colmado',
+        'modalidad': 'igual',
+        'frecuencia': 'quincenal',
+        'cuota': 1000,
+        'cupo': 6,
+        'organizadora': 'Berta Luna',
+        'lugares_libres': 3,
+        'medios': false,
+        'ganancia_pct': 0,
+        'ganancia_por_numero': 0,
+      };
+
+  List<Map<String, Object?>> llamadas(ServidorFalso f, String fn) => <Map<String, Object?>>[
+        for (final (String, Map<String, Object?>) d in f.datosRpc)
+          if (d.$1 == fn) d.$2,
+      ];
+
+  testWidgets('registro: «Tus datos» pide el celular y no deja seguir sin él', (tester) async {
+    celularPropio.limpiar();
+    telefono(tester);
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '');
+    f.respuestasRpc['mi_celular'] = <Object?>[];
+    f.respuestasRpc['guardar_mi_telefono'] = '+18095550123';
+    f.demora = const Duration(milliseconds: 50);
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tus datos'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Ana');
+    await tester.enterText(find.widgetWithText(TextField, 'Apellido'), 'Pérez');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'Tu celular personal'), findsOneWidget);
+    // Sin celular el botón no hace nada.
+    await tester.tap(find.text('Continuar'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(f.llamadas.where((String l) => l.startsWith('cambiar')), isEmpty);
+    expect(llamadas(f, 'guardar_mi_telefono'), isEmpty);
+    await tester.enterText(find.widgetWithText(TextField, 'Tu celular personal'), '8095550123');
+    await tester.pump();
+    final VoidCallback alPulsar = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar')).onPressed!;
+    alPulsar();
+    alPulsar();
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'guardar_mi_telefono'), <Map<String, Object?>>[
+      <String, Object?>{'p_telefono': '+18095550123'},
+    ]);
+    expect(f.tablas['personas']!.first['nombre'], 'Ana');
+    await cerrar(tester);
+  });
+
+  testWidgets('registro: quien ya tiene celular no lo ve', (tester) async {
+    celularPropio.limpiar();
+    telefono(tester);
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '');
+    f.respuestasRpc['mi_celular'] = <Object?>[
+      <String, Object?>{'telefono': '+18095550123', 'validado': false},
+    ];
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tus datos'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Tu celular personal'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('aceptar una invitación sin celular: lo pide primero y es obligatorio', (tester) async {
+    celularPropio.limpiar();
+    telefono(tester);
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['mi_celular'] = <Object?>[];
+    f.respuestasRpc['guardar_mi_telefono'] = '+18095550123';
+    f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionGeneral()];
+    prepararReal(f);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/u/ABCDEFGH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antes de seguir, tu celular'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar y seguir')).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Tu celular personal'), '8095550123');
+    await tester.pump();
+    await tester.tap(find.text('Guardar y seguir'));
+    await tester.pumpAndSettle();
+    expect(llamadas(f, 'guardar_mi_telefono'), <Map<String, Object?>>[
+      <String, Object?>{'p_telefono': '+18095550123'},
+    ]);
+    // Ya con celular, sigue la confirmación de siempre.
+    expect(find.text('Sí, entrar'), findsOneWidget);
     await cerrar(tester);
   });
 }
