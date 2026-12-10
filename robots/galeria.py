@@ -847,6 +847,8 @@ def pasos(G):
             raise RuntimeError("la división no tiene clave (no se pudo pedir)")
         st, x = A.rpc("ver_division", p_clave=clave.replace("-", "").upper())
         nota(f"ver_division (la invitada, por la clave de 12 letras): HTTP {st}, filas {len(u.lista(x)) if st < 300 else 0}" + (f" — «{u.msg(x)[:100]}»" if st >= 300 else ""))
+        st3, x3 = A.rpc("ver_division", p_clave=clave)
+        nota(f"ver_division con la clave TAL CUAL está guardada (con guiones, {len(clave)} caracteres): HTTP {st3}, filas {len(u.lista(x3)) if st3 < 300 else 0}; la clave del enlace va sin guiones ({len(clave.replace('-', ''))} caracteres)")
         for quien, rr in (("Josué, que la pidió", J), ("Carmen, que organiza", C)):
             st2, x2 = rr.rpc("ver_division", p_clave=clave.replace("-", "").upper())
             nota(f"ver_division con la misma clave por {quien}: HTTP {st2}, filas {len(u.lista(x2)) if st2 < 300 else 0}")
@@ -876,11 +878,11 @@ def pasos(G):
         u.abrir_app(A, "#/u/" + G["cl4"].replace("-", "").upper())
         p.wait_for_timeout(2500)
         esperar(p, r"te invitó a formar parte", espera=15)
-        tocar(p, r"^Aceptar invitación$")
-        p.wait_for_timeout(1200)
-        tocar(p, r"^Sí, entrar$", espera=6)
-        p.wait_for_timeout(2500)
-        foto(p, "san-completo", "Intento de entrar a un san de 3 personas que ya está completo (mensaje de que no cabe)", "enlace del san con tope → Sí, entrar", abajo=False)
+        if opt(p, r"^Aceptar invitación$", 4):   # hasta la 0.27.0 había botón; desde la 0.28.0 el san completo no lo trae
+            p.wait_for_timeout(1200)
+            opt(p, r"^Sí, entrar$", 6)
+            p.wait_for_timeout(2500)
+        foto(p, "san-completo", "Invitación a un san de 3 personas que ya está completo (mensaje de que no cabe)", "enlace del san con tope", abajo=False)
     T("san completo", san_completo)
 
     def forma_cobro():
