@@ -97,20 +97,23 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
   });
 
-  testWidgets('de punta a punta (sin las fechas, que son de otro san): crea, arma con 4 personas y cae en «Invitaciones»',
-      (WidgetTester tester) async {
+  /// Un servidor que rechaza lo mismo que el real y crea el san con lo que le mandó `crear_san`.
+  ServidorFalso servidorEstricto() {
     final ServidorFalso f = servidorConSesion();
+    f.estricto = true;
     f.respuestasRpc['crear_san'] = 's-9';
     int k = 10;
     f.alLlamar = (String funcion, Map<String, Object?> d) {
       if (funcion == 'crear_san') {
+        final Map<String, Object?> p = d['p']! as Map<String, Object?>;
         // ignore: avoid_print
-        print('MEDIDA crear_san: ${d['p']}');
+        print('MEDIDA crear_san: $p');
         f.tablas['sanes']!.add(filaSan(
-            id: 's-9', nombre: 'San de Excel', modalidad: 'por_numeros', cupo: 7, numerosPorFecha: 7, tope: 2,
-            medios: false, estado: 'formando', organizadoraId: 'p-1', primerPago: '2030-01-17'));
+            id: 's-9', nombre: 'San de Excel', modalidad: 'por_numeros', cupo: p['cupo']! as int,
+            numerosPorFecha: p['numeros_por_fecha']! as int, tope: p['tope_por_persona'] as int?,
+            medios: false, estado: 'formando', organizadoraId: 'p-1', primerPago: '${p['primer_pago']}'));
         f.tablas['miembros'] = <Map<String, Object?>>[
-          filaMiembro('m-9', 's-9', 'p-1', 'Ana Pérez', 2, rol: 'organizadora'),
+          filaMiembro('m-9', 's-9', 'p-1', 'Ana Pérez', (p['mis_numeros']! as num).toDouble(), rol: 'organizadora'),
         ];
       } else if (funcion == 'armar_san') {
         // ignore: avoid_print
@@ -128,14 +131,10 @@ void main() {
         ];
       }
     };
-    prepararReal(f);
-    await abrir(tester);
-    final DatosExcel datos = DatosExcel(
-      filas: <FilaImportada>[for (final FilaImportada x in leer()) x.copiar(fechaTexto: '')],
-      valor: 1000,
-      conEnlace: true,
-      yoFila: 0,
-    );
+    return f;
+  }
+
+  Future<void> alResumen(WidgetTester tester, DatosExcel datos) async {
     claveNavegador.currentState!.pushNamed('/nuevo', arguments: datos);
     await tester.pumpAndSettle();
     await escribirCampo(tester, 'Nombre del san', 'San de Excel');
@@ -147,14 +146,37 @@ void main() {
     await tocarTexto(tester, 'Directo a quien cobra');
     await tocarTexto(tester, 'No');
     expect(find.text('Así queda tu san'), findsOneWidget);
+  }
+
+  testWidgets('quien organiza está en la lista y lleva más números de los que caben por fecha: se dice ANTES de crear',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorEstricto();
+    prepararReal(f);
+    await abrir(tester);
+    await alResumen(tester, DatosExcel(
+      filas: <FilaImportada>[for (final FilaImportada x in leer()) x.copiar(fechaTexto: '')],
+      valor: 1000, conEnlace: true, yoFila: 0));
+    expect(find.textContaining('Fila 1 · Ana Perez Rosario: lleva 2 números'), findsOneWidget);
+    expect(f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == 'crear_san'), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('de punta a punta con quien organiza en la lista («Sí, soy esta fila»): crea, arma y cae en «Invitaciones»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorEstricto();
+    prepararReal(f);
+    await abrir(tester);
+    await alResumen(tester, DatosExcel(
+      filas: <FilaImportada>[for (final FilaImportada x in leer()) x.copiar(fechaTexto: '', numeros: 1)],
+      valor: 1000, conEnlace: true, yoFila: 0));
     await tocarTexto(tester, 'Crear san');
     await tester.pumpAndSettle();
     final Map<String, Object?> armar =
         f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'armar_san').$2;
     final List<Object?> gente = armar['p_gente']! as List<Object?>;
-    // ignore: avoid_print
-    print('MEDIDA armar_san gente=${gente.length} fechas=${armar['p_fechas']}');
     expect(gente.length, 5);
+    expect(gente.where((Object? g) => (g! as Map<Object?, Object?>)['yo'] == true).length, 1);
     expect(find.widgetWithText(AppBar, 'Invitaciones'), findsOneWidget);
     for (final String n in <String>['Luis Gomez', 'Marta Diaz', 'Pedro Rosario', 'Carla Nunez']) {
       expect(find.text(n), findsOneWidget);

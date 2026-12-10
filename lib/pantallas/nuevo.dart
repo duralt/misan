@@ -296,13 +296,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (ex != null) {
       // Desde Excel: Armar se abre con esa gente puesta (lo que no cupo se dice).
       final List<String> avisos = <String>[];
-      Armado? a = armadoDeExcel(id, ex, avisos);
+      Armado? a;
+      try {
+        a = armadoDeExcel(id, ex, avisos);
+      } catch (_) {
+        a = null;
+      }
       if (a == null) {
         // Todavía no llegó el san a lo leído: se vuelve a leer una vez.
         try {
           await recargarTrasGuardar().timeout(const Duration(seconds: 10));
         } catch (_) {}
-        a = armadoDeExcel(id, ex, avisos);
+        try {
+          a = armadoDeExcel(id, ex, avisos);
+        } catch (_) {
+          a = null;
+        }
       }
       if (a != null) {
         sanesReales.armadoPendiente[id] = a;
@@ -1227,6 +1236,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? get _filaSinLugar {
     final DatosExcel? ex = _excel;
     if (ex == null || !_diasOk) return null;
+    // Nadie lleva más números de los que se cobran en una fecha: el servidor lo rechaza al armar.
+    final int caben = _porFecha;
+    if (caben >= 1) {
+      for (int i = 0; i < ex.filas.length; i++) {
+        final FilaImportada f = ex.filas[i];
+        final int lleva = ((f.unidades ?? 0) + 1) ~/ 2;
+        if (lleva > caben) {
+          return 'Fila ${i + 1} · ${f.nombre}: lleva ${contar(lleva, 'número', 'números')} y en cada fecha '
+              '${caben == 1 ? 'se cobra 1' : 'se cobran $caben'}. Sube cuántos cobran por fecha o baja sus números.';
+        }
+      }
+    }
     final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
     if (fechas.isEmpty) return null;
     for (int i = 0; i < ex.filas.length; i++) {

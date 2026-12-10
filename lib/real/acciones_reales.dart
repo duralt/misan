@@ -725,7 +725,11 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
     if (fi == d.yoFila && a.organizaId != null) {
       final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
       if (i >= 0) {
-        a = a.cambiarPuesto(i, numeros: u, fecha: fecha);
+        try {
+          a = a.cambiarPuesto(i, numeros: u, fecha: fecha);
+        } catch (_) {
+          avisos.add('${f.nombre}: ${textoTopePorFecha(a.porFecha, a.escala)}');
+        }
         continue;
       }
     }
