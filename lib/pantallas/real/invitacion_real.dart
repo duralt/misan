@@ -248,11 +248,52 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   }
 
   String _cuando(InvitacionReal inv) {
-    final String base = inv.dias.isEmpty
-        ? 'Se paga ${_frecuenciaTexto(inv.frecuencia)}'
-        : 'Se paga ${frecuenciaTextoDeFechas(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), inv.primeraFecha == null ? const <DateTime>[] : <DateTime>[inv.primeraFecha!])}';
     final DateTime? d = inv.primeraFecha;
-    return d == null ? base : '$base · empieza el ${fechaCorta(d)} ${d.year}';
+    if (inv.dias.isEmpty || d == null) return 'Se paga ${_frecuenciaTexto(inv.frecuencia)}';
+    return frasePagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
+  }
+
+  /// G6: la tarjeta de quien recibe una invitación personal, en este orden: lo que paga, lo que cobra,
+  /// su fecha, cuántas personas son y quién organiza.
+  Widget _grupoPersonal(InvitacionReal inv) {
+    final int paga = _pagaPorFecha(inv) ?? inv.cuota;
+    int veces = 0;
+    if (inv.porNumeros) {
+      final int? porFecha = inv.numerosPorFecha;
+      if (porFecha != null && porFecha > 0) veces = inv.cupo * inv.escala ~/ porFecha;
+    } else {
+      veces = inv.cupo;
+    }
+    final int? personas = inv.topePersonas ?? (inv.porNumeros ? null : inv.cupo);
+    final String quien = inv.organiza.isEmpty ? 'quien organiza' : inv.organiza;
+    final String fecha = inv.miFecha != null
+        ? 'Tu fecha de cobro: ${fechaCorta(inv.miFecha!).toLowerCase()} ${inv.miFecha!.year}'
+        : inv.orden == OrdenSan.sorteo
+            ? 'Tu fecha sale por sorteo cuando todos acepten'
+            : 'Tu fecha la pone $quien cuando termine de armar el san';
+    return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.cuota),
+        titulo: 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
+        subtitulo: _cuando(inv),
+      ),
+      if (veces > 0)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.cuenta),
+          titulo: 'Cobras ${rd(paga * veces)} una vez ($veces × ${rd(paga)})',
+        ),
+      Fila(inicio: const CuadritoIcono(IconoMiSan.ronda), titulo: fecha),
+      if (personas != null)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
+      if (inv.organiza.isNotEmpty)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
+    ]);
+  }
+
+  String _diaSemanaDe(InvitacionReal inv) {
+    final DateTime? d = inv.primeraFecha;
+    if (inv.dias.isEmpty || d == null) return 'semana';
+    return nombreDiaSemana(primeraFechaDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d).weekday).toLowerCase();
   }
 
   List<Widget> _detalle(BuildContext context, InvitacionReal inv) {
@@ -289,6 +330,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             style: t.textTheme.bodyLarge,
           ),
         )
+      else if (inv.personal)
+        _grupoPersonal(inv)
       else
       Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
         Fila(

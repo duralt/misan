@@ -161,7 +161,7 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('por números: los números tienen su rango y la fecha tiene que repartirse pareja', (WidgetTester tester) async {
+    testWidgets('por números: los números tienen su rango y las fechas salen de opciones calculadas', (WidgetTester tester) async {
       await abrir(tester);
       await hastaElNombre(tester);
       await tocarTexto(tester, 'No, cada quien lleva los números que quiera');
@@ -174,12 +174,19 @@ void main() {
       expect(find.text('De 2 a 100 números.'), findsOneWidget);
       await escribirCampo(tester, 'Números', '12');
       await seguirPregunta(tester);
+      // Sin nada marcado al llegar, ni «Seguir».
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Seguir'), findsNothing);
       await tocarTexto(tester, 'Varios en la misma fecha');
-      await escribirCampo(tester, 'Números por fecha', '5');
-      expect(find.textContaining('12 números no se reparten parejo de 5 en 5.'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
-      await escribirCampo(tester, 'Números por fecha', '4');
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
+      // Solo las opciones que reparten parejo y dejan 2 fechas o más: 12 = 2 × 6, 3 × 4, 4 × 3, 6 × 2.
+      expect(find.text('2 por fecha · 6 fechas'), findsOneWidget);
+      expect(find.text('3 por fecha · 4 fechas'), findsOneWidget);
+      expect(find.text('4 por fecha · 3 fechas'), findsOneWidget);
+      expect(find.text('6 por fecha · 2 fechas'), findsOneWidget);
+      expect(find.text('5 por fecha · 2 fechas'), findsNothing);
+      expect(find.text('12 por fecha · 1 fechas'), findsNothing);
+      await tocarTexto(tester, '4 por fecha · 3 fechas');
+      expect(find.text('¿Cuántos números puede llevar una persona?'), findsOneWidget);
       await cerrar(tester);
     });
   });
@@ -240,11 +247,16 @@ void main() {
       await seguirPregunta(tester);
       expect(find.text('¿Cuándo es el primer pago?'), findsOneWidget);
       await seguirPregunta(tester);
+      // Excel no dice cuántos cobran por fecha: se pregunta siempre (si no, podía salir un san de una sola fecha).
+      expect(find.text('En cada fecha, ¿cuántos números cobran?'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+      await tocarTexto(tester, 'Uno solo');
       expect(find.text('¿A quién se le paga la cuota?'), findsOneWidget);
       await tocarTexto(tester, 'Directo a quien cobra');
       await tocarTexto(tester, 'No');
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('San de Excel'), findsOneWidget);
+      expect(find.text('Fechas'), findsOneWidget);
       await cerrar(tester);
     });
 

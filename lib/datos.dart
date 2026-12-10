@@ -178,6 +178,25 @@ class Calendario {
   }
 }
 
+/// La primera fecha de pago de verdad: la primera que cae en los días del calendario desde [desde]. Es la misma
+/// cuenta que usan Armar y el mensaje de la invitación: la tarjeta de invitación la usa para no decir otro día.
+DateTime primeraFechaDelCalendario(Calendario c, DateTime desde) => fechasDePago(c, desde, 1).first;
+
+/// «Se paga cada lunes · la primera cuota es el lun 4 ene 2027» (y su forma quincenal y mensual).
+String frasePagoDelCalendario(Calendario c, DateTime desde) {
+  final DateTime primera = primeraFechaDelCalendario(c, desde);
+  final String cuando;
+  switch (c.frecuencia) {
+    case Frecuencia.semanal:
+      cuando = 'cada ${nombreDiaSemana(primera.weekday)}';
+    case Frecuencia.quincenal:
+      cuando = 'cada quincena, el ${c.dias[0]} y el ${c.dias[1]}';
+    case Frecuencia.mensual:
+      cuando = 'cada mes, el día ${c.dias.first}';
+  }
+  return 'Se paga $cuando · la primera cuota es el ${fechaCorta(primera)} ${primera.year}';
+}
+
 /// La frase de frecuencia con el día sacado de las FECHAS reales del san (no de los días guardados): «semanal (los
 /// jueves)» si todas caen el mismo día de la semana; si las fechas no cuadran con los días guardados, solo la
 /// frecuencia («semanal»). Sin fechas todavía, como siempre.

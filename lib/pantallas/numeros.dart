@@ -168,7 +168,9 @@ class _PestanaCobros extends StatelessWidget {
                 titulo: 'Todavía no hay fechas',
                 subtitulo: modoReal
                     ? (puedeOrganizar(san)
-                        ? 'Toca «Agregar personas» para poner la gente y las fechas.'
+                        ? (san.seRifa
+                            ? 'Invita a la gente con «Invitar». Cada fecha se rifa entre los que faltan.'
+                            : 'Toca «Agregar personas» para poner la gente y las fechas.')
                         : 'Quien organiza pone la gente y las fechas.')
                     : 'Las fechas y quién cobra en cada una se ponen al armar el san.',
               ),

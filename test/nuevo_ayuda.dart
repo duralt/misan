@@ -73,8 +73,9 @@ Future<void> llegarAlResumen(
       await tocarTexto(tester, 'Uno solo');
     } else {
       await tocarTexto(tester, 'Varios en la misma fecha');
-      await escribirCampo(tester, 'Números por fecha', porFecha);
-      await seguirPregunta(tester);
+      // Las opciones válidas vienen calculadas: «4 por fecha · 5 fechas».
+      final int n = int.parse(numeros ?? '100');
+      await tocarTexto(tester, '$porFecha por fecha · ${n ~/ int.parse(porFecha)} fechas');
     }
     if (maximoMenos == null) {
       await tocarTexto(tester, 'Los que quiera');

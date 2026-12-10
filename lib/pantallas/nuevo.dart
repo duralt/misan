@@ -334,7 +334,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _kCtl.text = '$_kFecha';
     _cuantasCtl.text = '$_participantes';
     _maxPongo = _maxPongo || _topeTocado;
-    _kVarios = _kVarios || _kFecha > 1;
+    // «Varios» solo viene marcado si ya se respondió esa pregunta: el valor por defecto no cuenta.
+    _kVarios = _kVarios || (_vistas.contains(_Q.porFecha.name) && _kFecha > 1);
   }
 
   /// Lo que se reparte en cada fecha y cuántas fechas salen de los números, el valor y los que cobran por fecha.
@@ -674,7 +675,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _Q.modalidad,
           _Q.cuota,
           _Q.cuantas,
-          _Q.porFecha,
           _Q.maximo,
           _Q.reparte,
           if (hayFechas) _Q.frecuencia,
@@ -686,6 +686,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
     if (_precargado) {
       _saltar = true;
+      _kVarios = _kVarios || (_marca(_Q.porFecha) && _kFecha > 1);
       _q = _q == _Q.queHacer ? _primeraSinVer() : _q;
       _inicio = _q;
     }
@@ -993,6 +994,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
   }
 
+  /// Cuántos números pueden cobrar por fecha para que el reparto sea parejo y queden al menos 2 fechas.
+  List<int> get _kValidos => <int>[
+        for (int d = 2; d <= _numeros ~/ 2; d++)
+          if (_numeros % d == 0) d,
+      ];
+
+  /// Las fechas que tendría el san por números con lo respondido (0 si no cuadra).
+  int get _fechasPorNumeros => _kFecha > 0 && _numeros > 0 && _numeros % _kFecha == 0 ? _numeros ~/ _kFecha : 0;
+
   /// «12 números no se reparten parejo en grupos de 5. Prueba con 2, 3, 4 o 6.»
   String get _noPareja {
     final List<int> prueba = <int>[
@@ -1013,8 +1023,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.primero:
         return _diasOk;
       case _Q.cuantas:
-      case _Q.porFecha:
         return _errorDe(q) == null;
+      case _Q.porFecha:
+        return _errorDe(q) == null && !(_kVarios && _kFecha < 2);
       default:
         return true;
     }
@@ -1037,7 +1048,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   /// Todo lo que hace falta para crear (lo de siempre).
-  bool get _puedeCrear => _paso1Ok && _diasOk;
+  bool get _puedeCrear => _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
 
   // ---------- Piezas ----------
 
@@ -1328,10 +1339,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         );
       case _Q.porFecha:
+        final List<int> validos = _kValidos;
         return (
           titulo: 'En cada fecha, ¿cuántos números cobran?',
           ayuda: null,
-          seguir: _kVarios || _marca(_Q.porFecha),
+          seguir: _kVarios ? _kFecha >= 2 : _marca(_Q.porFecha),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
               _opcion('Uno solo', 'Una fecha por cada número', !_kVarios && _kFecha == 1 && _marca(_Q.porFecha), () {
@@ -1347,28 +1359,32 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _opcion('Varios en la misma fecha', 'El san termina más rápido', _kVarios, () {
                 setState(() {
                   _kVarios = true;
-                  if (_kFecha < 2) _kFecha = 2;
-                  _kCtl.text = '$_kFecha';
+                  _kFecha = 1;
                   _sincronizar();
                 });
               }),
             ]),
-            if (_errorDe(_Q.porFecha) != null && !_kVarios)
-              Padding(padding: const EdgeInsets.only(top: 8), child: ErrorConIcono(_errorDe(_Q.porFecha)!)),
             if (_kVarios) ...<Widget>[
               const SizedBox(height: 16),
-              _campoGrande(
-                controlador: _kCtl,
-                etiqueta: 'Números por fecha',
-                numero: true,
-                error: _errorDe(_Q.porFecha),
-                alEnviar: () => _enviar(_Q.porFecha),
-                alCambiar: (String v) {
-                  _kFecha = int.tryParse(v.trim()) ?? 0;
-                  _sincronizar();
-                },
-              ),
-              if (_errorDe(_Q.porFecha) == null && _cuentas.cuadra)
+              if (validos.isEmpty)
+                ErrorConIcono(
+                    'Con $_numeros números no se puede repartir parejo en varias fechas. Cambia cuántos números tiene el san.')
+              else
+                _grupoOpciones(<Widget>[
+                  for (final int d in validos)
+                    _opcion('$d por fecha · ${_numeros ~/ d} fechas', '', _kFecha == d, () {
+                      _kFecha = d;
+                      _sincronizar();
+                      if (_errorDe(_Q.porFecha) == null) {
+                        _avanzar();
+                      } else {
+                        setState(() {});
+                      }
+                    }),
+                ]),
+              if (_kFecha >= 2 && _errorDe(_Q.porFecha) != null)
+                Padding(padding: const EdgeInsets.only(top: 8), child: ErrorConIcono(_errorDe(_Q.porFecha)!)),
+              if (_kFecha >= 2 && _errorDe(_Q.porFecha) == null && _cuentas.cuadra)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Semantics(
@@ -1686,6 +1702,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
           _filaResumen(_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}', _Q.cuantas),
           if (_porNumeros) ...<Widget>[
+            _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),
             _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
             _filaResumen('Máximo por persona', _topeTocado ? '$_topeUsado' : 'Los que quiera', _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
@@ -1845,7 +1862,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           texto: 'Crear san',
           puede: _puedeCrear && !_creando,
           alTocar: _crear,
-          razon: _puedeCrear ? null : 'Revisa lo que falta antes de crear el san.');
+          razon: _puedeCrear
+              ? null
+              : (_porNumeros && _fechasPorNumeros < 2
+                  ? 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.'
+                  : 'Revisa lo que falta antes de crear el san.'));
     } else if (k.seguir) {
       barra = _barraSeguir(t,
           texto: 'Seguir',

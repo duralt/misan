@@ -68,7 +68,7 @@ void main() {
     await abrir(tester, '/u/$codigo');
     expect(find.textContaining('Invitación 3'), findsNothing);
     expect(find.text('Berta L. te invitó a formar parte de un san'), findsOneWidget);
-    expect(find.text('Tu fecha de cobro se confirma cuando Berta L. termine de armar el san.'), findsOneWidget);
+    expect(find.text('Tu fecha la pone Berta L. cuando termine de armar el san'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -80,8 +80,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/$codigo');
-    expect(find.textContaining('Cobras el martes 15 de enero'), findsOneWidget);
-    expect(find.textContaining('Tu fecha de cobro se confirma'), findsNothing);
+    expect(find.text('Tu fecha de cobro: mar 15 ene 2030'), findsOneWidget);
+    expect(find.textContaining('Tu fecha la pone'), findsNothing);
     await cerrar(tester);
   });
 
@@ -94,7 +94,11 @@ void main() {
     await abrir(tester, '/u/$codigo');
     expect(datosDe(f, 'ver_invitacion'), <String, Object?>{'p_clave': codigo});
     expect(find.text('Elsa Mora, te invitaron a'), findsOneWidget);
-    expect(find.text('Tus números: 2 números'), findsOneWidget);
+    expect(find.textContaining('Pagas RD\$'), findsOneWidget);
+    expect(find.textContaining('Cobras RD\$'), findsOneWidget);
+    expect(find.text('Organiza Berta L.'), findsOneWidget);
+    expect(find.textContaining('Ya no quedan lugares'), findsNothing);
+    expect(find.textContaining('Van '), findsNothing);
     expect(find.textContaining('quincenal (15 y 30)'), findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
     f.demora = const Duration(milliseconds: 30);
