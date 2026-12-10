@@ -187,9 +187,10 @@ void main() {
       expect(problemaDeFila(sinNumeros, 1000, hayFechas: false), 'Falta la cantidad de números');
       const FilaImportada fechaMala =
           FilaImportada(nombre: 'A', numeros: 2, fechaTexto: 'pronto');
-      // Un texto que no es fecha no es error: la persona queda sin fecha y sin pedido.
-      expect(problemaDeFila(fechaMala, 1000, hayFechas: true), isNull);
-      expect(problemaDeFila(fechaMala, 1000, hayFechas: false), isNull);
+      // Un texto que no es fecha se dice antes de crear (0.32.7): nada se ignora en silencio.
+      const String dicho = 'No entendimos la fecha “pronto”. Corrígela o déjala vacía.';
+      expect(problemaDeFila(fechaMala, 1000, hayFechas: true), dicho);
+      expect(problemaDeFila(fechaMala, 1000, hayFechas: false), dicho);
       expect(fechaMala.pedido, isNull);
       const FilaImportada sinFecha = FilaImportada(nombre: 'A', numeros: 2);
       expect(problemaDeFila(sinFecha, 1000, hayFechas: false), isNull);
