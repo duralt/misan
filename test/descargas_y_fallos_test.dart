@@ -34,13 +34,13 @@ void main() {
       await tocarTexto(tester, 'Traerlo de Excel');
       fallarDescargas = true;
       archivosDescargados.clear();
-      await tocarTexto(tester, 'Todavía no: descargar el modelo');
+      await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(find.text('No se pudo descargar el archivo. Inténtalo de nuevo.'), findsOneWidget);
       expect(find.textContaining('Descargamos'), findsNothing);
       expect(find.textContaining('Llénalo con Nombre'), findsNothing);
       // La pantalla sigue viva: el segundo toque funciona.
       fallarDescargas = false;
-      await tocarTexto(tester, 'Todavía no: descargar el modelo');
+      await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(archivosDescargados.length, 1);
       expect(find.text('Descargamos MiSan - plantilla.xlsx'), findsOneWidget);
       await cerrar(tester);
@@ -95,7 +95,8 @@ void main() {
       expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Seguir'), findsNothing);
       await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Seguir'), findsOneWidget);

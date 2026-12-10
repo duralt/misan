@@ -1656,7 +1656,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: TextButton.icon(
                   icon: const Icon(Icons.link_rounded),
-                  label: const Text('Invitar con un enlace'),
+                  label: const Text('Enlace general del san'),
                   onPressed: _irAlEnlace,
                 ),
               ),

@@ -152,7 +152,7 @@ class PantallaCuadre extends StatelessWidget {
                       final String nombre = 'Cuadre de ${san.nombre}.xlsx';
                       descargarConAviso(context, nombre, cuadreXlsx(c));
                     },
-                    child: const Text('Descargar el cuadre'),
+                    child: const Text('Descargar este cuadre (Excel)'),
                   ),
                 ),
             ],

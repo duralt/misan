@@ -75,15 +75,15 @@ void main() {
   Future<void> exportar(WidgetTester tester) async {
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Descargar Excel del san (cuadre)'));
+    await tester.tap(find.text('Descargar Excel completo del san'));
     await tester.pumpAndSettle();
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.32.2+113');
+    expect(versionCompilada, '0.32.3+114');
   });
 
-  testWidgets('quien participa ve «Descargar Excel del san (cuadre)» y baja el archivo sin pedir Plus', (tester) async {
+  testWidgets('quien participa ve «Descargar Excel completo del san» y baja el archivo sin pedir Plus', (tester) async {
     await abrir(tester, conSan());
     await exportar(tester);
     expect(find.textContaining('Plus'), findsNothing);

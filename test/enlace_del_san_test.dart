@@ -108,7 +108,7 @@ void main() {
     f.respuestasRpc['ver_invitacion'] = <Object?>[invitacion()];
     prepararReal(f);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Berta L. te invitó a formar parte de un san'), findsOneWidget);
+    expect(find.text('Berta L. te invita a su san'), findsOneWidget);
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), correo);
@@ -128,7 +128,7 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     // De vuelta sola en la invitación.
-    expect(find.text('Berta L. te invitó a formar parte de un san'), findsOneWidget);
+    expect(find.text('Berta L. te invita a su san'), findsOneWidget);
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
     expect(find.text('Berta L. te invitó al san San del colmado. ¿Estás de acuerdo?'), findsOneWidget);

@@ -3204,8 +3204,10 @@ void main() {
       final TextField campoCuota = tester.widget<TextField>(find.byType(TextField));
       expect(campoCuota.decoration!.labelText, 'Cuota en RD\$');
       expect(campoCuota.controller!.text, '1500');
-      await tocarTexto(tester, 'Atrás');
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text, 'San de la cuadra');
       await cerrar(tester);
     });

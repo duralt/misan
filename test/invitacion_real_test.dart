@@ -73,7 +73,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/ABCDEFGH');
-    expect(find.text('Berta Luna te invitó a formar parte de un san'), findsOneWidget);
+    expect(find.text('Berta Luna te invita a su san'), findsOneWidget);
     expect(find.text('San del colmado'), findsOneWidget);
     expect(find.text('Aceptar invitación'), findsOneWidget);
     expect(find.text('Ahora no'), findsOneWidget);

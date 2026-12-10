@@ -36,7 +36,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.32.2+113');
+    expect(versionCompilada, '0.32.3+114');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------
@@ -57,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     claveNavegador.currentState!.pushNamed('/llenar', arguments: sanPorId('s-9'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Con un enlace'));
+    await tester.tap(find.text('Enlace general del san'));
     await tester.pumpAndSettle();
     final VoidCallback alTocar =
         tester.widget<InkWell>(find.ancestor(of: find.text('Enviar por WhatsApp'), matching: find.byType(InkWell)).first).onTap!;

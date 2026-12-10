@@ -166,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cambiar el nombre'), findsOneWidget);
     expect(find.text('Guardar como plantilla'), findsNothing);
-    expect(find.text('Descargar Excel del san (cuadre)'), findsOneWidget); // 0.25.1: ya está conectado
+    expect(find.text('Descargar Excel completo del san'), findsOneWidget); // 0.25.1: ya está conectado
     expect(find.text('Preparar el próximo san'), findsNothing);
     await cerrar(tester);
   });

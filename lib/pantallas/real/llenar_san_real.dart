@@ -86,7 +86,7 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
                 hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Con un enlace',
+                    titulo: 'Enlace general del san',
                     tituloFuerte: true,
                     subtitulo: 'Mandas un enlace y cada persona entra sola al san.',
                     flecha: true,
@@ -94,7 +94,7 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.persona),
-                    titulo: 'Las agrego yo',
+                    titulo: 'Las llevo yo',
                     tituloFuerte: true,
                     subtitulo: 'Escribes sus nombres y armas las fechas tú.',
                     flecha: true,

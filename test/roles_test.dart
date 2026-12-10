@@ -349,7 +349,7 @@ void main() {
     'Sacar del san',
     'Lo tomo yo',
     'La cubro yo',
-    'Descargar el cuadre',
+    'Descargar este cuadre (Excel)',
     'Exportar a Excel',
     'Mandar a cada quien su parte',
     'Ver como si pagaran',
