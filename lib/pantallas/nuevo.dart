@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../ayudas.dart';
 import '../calculadora.dart';
-import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado, sanDeImportacion;
+import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado, sanDeImportacion, tamanoDeFecha;
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
@@ -315,7 +315,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Si en la lista de Excel va quien organiza (por su nombre): sus números salen de esa fila.
   bool _organizaEnLista(DatosExcel d) {
     String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    return d.filas.any((FilaImportada f) => plano(f.nombre) == plano(sanesReales.yoDelServidor?.nombre ?? yo.nombre));
+    return d.filas.any((FilaImportada f) => plano(f.nombre) == plano(yoDelServidor?.nombre ?? yo.nombre));
   }
 
   /// Empieza con lo que trajo Excel: por números, lo reparte quien organiza, el valor del número, cuántas

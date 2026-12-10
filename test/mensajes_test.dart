@@ -122,6 +122,6 @@ void main() {
     expect(fuera, isEmpty);
     final String src = File('lib/real/acciones_reales.dart').readAsStringSync();
     expect(src.contains("'codigo'"), isTrue);
-    expect(src.contains('codigos: codigosDelSan[sanId]'), isTrue);
+    expect(src.contains('codigos: codigosConocidos[sanId]'), isTrue);
   });
 }

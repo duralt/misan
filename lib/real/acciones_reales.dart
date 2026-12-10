@@ -125,7 +125,7 @@ Future<String> crearSanReal(SanNuevo n) async {
 Future<void> armarSanReal(String sanId, Armado a, {required bool soloPedidos, int? cupoAnterior}) async {
   await _conocerCodigos(sanId);
   final ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) d =
-      datosDeArmar(a, soloPedidos: soloPedidos, codigos: codigosDelSan[sanId] ?? const <String, String>{});
+      datosDeArmar(a, soloPedidos: soloPedidos, codigos: codigosConocidos[sanId] ?? const <String, String>{});
   final Map<String, Object?> datos = <String, Object?>{'p_san': sanId, 'p_fechas': d.fechas, 'p_gente': d.gente};
   if (cupoAnterior == null || a.cupo == cupoAnterior) {
     await _llamarYLeer('armar_san', datos);
@@ -583,11 +583,11 @@ Future<void> reportarProblemaReal(String texto, String pantalla, String version,
 
 /// Por san, el código del enlace personal de cada persona que no ha aceptado (por nombre): se manda en
 /// cada `armar_san` para que guardar otra vez no cambie un enlace que ya se envió.
-final Map<String, Map<String, String>> codigosDelSan = <String, Map<String, String>>{};
+final Map<String, Map<String, String>> codigosConocidos = <String, Map<String, String>>{};
 
 /// Lee los códigos del san una vez por sesión (si ya se leyeron, no llama). Si falla, se sigue sin ellos.
 Future<void> _conocerCodigos(String sanId) async {
-  if (codigosDelSan.containsKey(sanId)) return;
+  if (codigosConocidos.containsKey(sanId)) return;
   try {
     await porInvitarDelSan(sanId);
   } on ErrorDeServidor {
@@ -641,7 +641,7 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
   final Object? r =
       await vigilarSesion(() => servidor.rpc('invitaciones_del_san', <String, Object?>{'p_san': sanId}));
   final List<PorInvitar> gente = <PorInvitar>[];
-  final Map<String, String> codigos = codigosDelSan[sanId] = <String, String>{};
+  final Map<String, String> codigos = codigosConocidos[sanId] = <String, String>{};
   if (r is List) {
     for (final Object? x in r) {
       if (x is! Map || x['codigo'] == null) continue;
@@ -670,7 +670,7 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
   if (san == null) return null;
   Armado a = armadoInicial(san);
   String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-  final String miNombre = plano(sanesReales.yoDelServidor?.nombre ?? yo.nombre);
+  final String miNombre = plano(yoDelServidor?.nombre ?? yo.nombre);
   for (final FilaImportada f in d.filas) {
     int? u = f.unidades;
     if (u == null || u <= 0) continue;
