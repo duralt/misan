@@ -238,7 +238,8 @@ def leer_capturas(p, etiqueta):
 def rodar(p, dy):
     """Desplaza la pantalla (el WebKit de iPhone no admite Mouse.wheel: se manda el evento de rueda a la página)."""
     try:
-        p.mouse.move(195, 440)
+        if not u.DISPOSITIVO:
+            p.mouse.move(195, 440)
         p.mouse.wheel(0, dy)
     except Exception:
         p.evaluate("""(dy) => { const e = document.elementFromPoint(195, 440) || document.body;
@@ -753,6 +754,7 @@ def pasos(G):
             n_foto[0] += 1
             foto(p, f"pap-{clave}-{n_foto[0]:02d}", f"Paso a paso ({rama}): {desc}", "Nuevo san → Crear un san → …", abajo=abajo)
         tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
         esperar(p, r"¿Qué quieres hacer\?", espera=12)
         ver("qué", "«¿Qué quieres hacer?»")
         tocar(p, r"Crear un san")
@@ -1684,18 +1686,34 @@ def pasos(G):
             pasos_hechos.append("«Seguir»")
             tocar(p, r"^Seguir$", espera=8)
             p.wait_for_timeout(3000)
-            # el resto del asistente (nombre y cuenta) hasta llegar a Armar
-            for _ in range(8):
+            # 0.32.1: tras «Seguir» siguen solo las preguntas que faltan (nombre, orden, a quién se paga, comisión) y el resumen
+            vistas_x = []
+            for _ in range(14):
                 if hay(p, r"Armar el san"):
                     break
-                if hay(p, r"Nombre del san"):
-                    try:
-                        escribir_libre(p, r"Nombre del san", "San de los jueves" if camino == "si" else "San de la fábrica")
-                    except Exception:
-                        pass
-                if not opt(p, r"^Crear san$|^Seguir$", 4):
-                    break
-                p.wait_for_timeout(2500)
+                if hay(p, r"¿Cómo se llama tu san\?"):
+                    vistas_x.append("nombre")
+                    escribir_libre(p, r"Nombre del san", "San de los jueves" if camino == "si" else "San de la fábrica")
+                    tocar(p, r"^Seguir$", espera=6)
+                elif hay(p, r"¿Cómo se decide quién cobra primero"):
+                    vistas_x.append("orden")
+                    tocar(p, r"^Yo pongo las fechas", espera=6)
+                elif hay(p, r"¿A quién se le paga la cuota"):
+                    vistas_x.append("a quién")
+                    tocar(p, r"^A mí, y yo entrego", espera=6)
+                elif hay(p, r"¿Cobras comisión"):
+                    vistas_x.append("comisión")
+                    tocar(p, r"^No$", espera=6)
+                elif hay(p, r"Así queda tu san"):
+                    vistas_x.append("resumen")
+                    foto(p, f"excel-resumen-{camino}", "Resumen «Así queda tu san» con lo traído de Excel", "Desde Excel → preguntas que faltan", abajo=True)
+                    tocar(p, r"^Crear san$", espera=8)
+                elif hay(p, r"^Seguir$"):
+                    vistas_x.append("otra")
+                    nota(f"[Excel {camino}] pregunta no prevista: " + " | ".join(x[:40] for x in u.leidos(p))[:220])
+                    tocar(p, r"^Seguir$", espera=6)
+                p.wait_for_timeout(2200)
+            nota(f"[Excel {camino}] preguntas que siguieron tras «Seguir»: " + (" > ".join(vistas_x) or "ninguna"))
             esperar(p, r"Armar el san", espera=20)
             p.wait_for_timeout(2000)
             s = (sdb(f"sanes?organizadora_id=eq.{C.id}&select=id,nombre,estado&order=creado.desc&limit=1") or [{}])[0]
