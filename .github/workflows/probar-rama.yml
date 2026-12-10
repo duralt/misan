@@ -1,0 +1,45 @@
+# Prueba una rama de trabajo (trabajo/…) sin publicar nada y sin marcar la corrida como fallida:
+# así se puede iterar sin tocar main y sin que cada intento mande un correo de «falló».
+# El resultado se lee en las anotaciones: RAMA ANALISIS y RAMA PRUEBAS.
+name: Probar rama
+
+on:
+  push:
+    branches: ['trabajo/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Analizar
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
+          cat analyze.txt
+          grep -E "^ *(error|warning) " analyze.txt | head -40 | while IFS= read -r l; do echo "::warning::$l"; done
+          echo "::notice::RAMA ANALISIS: $(grep -cE '^ *error ' analyze.txt) errores · $(tail -n 1 analyze.txt)"
+      - name: Probar
+        run: |
+          set +e
+          flutter test --no-color --reporter expanded > test.log 2>&1
+          set -e
+          cat test.log
+          echo "::notice::RAMA PRUEBAS: $(tail -n 1 test.log)"
+          echo "::warning::FALLAN: $(grep -E '\[E\]' test.log | sed -E 's/^[0-9:]+ \+[0-9]+( -[0-9]+)?: //' | sort -u | head -30 | tr '\n' '|')"
+          echo "::warning::MENSAJE: $(grep -E -A6 'EXCEPTION CAUGHT|Expected:|The following' test.log | grep -vE '^--$' | head -24 | cut -c1-200 | tr '\n' '|')"
+          echo "::warning::OTROS: $(grep -E 'Expected:|Actual:|Bad state|No element|type .* is not|NoSuchMethod|Null check' test.log | sort -u | head -15 | tr '\n' '|')"
+          echo "::warning::DESBORDES: $(grep -E 'overflowed by' test.log | sort -u | head -15 | tr '\n' '|')"
+          exit 0
