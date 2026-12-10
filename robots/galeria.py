@@ -857,7 +857,39 @@ def pasos(G):
         u.abrir_app(A, "#/d/" + clave.replace("-", "").upper())
         p.wait_for_timeout(3000)
         esperar(p, r"te invita a llevar", espera=15)
-        foto(p, "invitacion-division", "Invitación de división (`/d/…`) vista por la invitada con cuenta", "enlace de la división")
+        foto(p, "invitacion-division", "Invitación de división (`/d/…`) vista por la invitada con cuenta", "enlace de la división: #/d/<clave> tal como lo arma la app")
+        def estado():
+            f = sdb(f"divisiones?san_id=eq.{G['s7']}&select=estado,numeros")
+            return ", ".join(f"{x.get('estado')}/{x.get('numeros')}" for x in f) or "sin filas"
+        def aceptar_div():
+            tocar(p, r"^Aceptar$", espera=8)
+            p.wait_for_timeout(3000)
+            nota("División: la invitada tocó «Aceptar»; la base dice (estado/números): " + estado() + "; en pantalla se lee: " + u.volcado(p, 160))
+            foto(p, "division-aceptada-invitada", "La invitada después de aceptar la división", "invitación de división → Aceptar", abajo=False)
+        T("aceptar la división (invitada)", aceptar_div)
+        def aprobar_div():
+            q = a_san(C, G["n7"])
+            tocar(q, r"^Cobros$")
+            q.wait_for_timeout(1000)
+            for _ in range(6):
+                if hay(q, r"Divisiones"):
+                    break
+                rodar(q, 500)
+                q.wait_for_timeout(500)
+            opt(q, r"Altagracia", 6)
+            q.wait_for_timeout(2500)
+            foto(q, "division-por-aprobar", "La división vista por quien organiza, lista para aprobar (si aplica)", "Tanda de fin de año → Cobros → Divisiones", abajo=False)
+            tocar(q, r"^Aprobar$", espera=8)
+            q.wait_for_timeout(3000)
+            nota("División: el organizador tocó «Aprobar»; la base dice (estado/números): " + estado())
+            foto(q, "division-aprobada", "La división después de aprobarla quien organiza", "Divisiones → Aprobar", abajo=False)
+        T("aprobar la división (organiza)", aprobar_div)
+        def san_dividido():
+            q = a_san(J, G["n7"])
+            tocar(q, r"^Miembros$", espera=8)
+            q.wait_for_timeout(2000)
+            foto(q, "san-con-numeros-divididos", "Miembros del san con el número de Josué dividido con Altagracia", "Tanda de fin de año → Miembros")
+        T("san con los números divididos", san_dividido)
     T("invitación de división", invitacion_division)
 
     # ---- invitaciones
