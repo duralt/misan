@@ -96,9 +96,9 @@ void main() {
     expect(find.text('Personas que agregaste tú'), findsOneWidget);
     expect(find.text('Apagado: solo entra quien tú agregues.'), findsOneWidget);
     expect(find.text('Copiar código'), findsOneWidget);
-    expect(find.text('Compartir enlace'), findsOneWidget);
+    expect(find.text('Copiar el mensaje'), findsOneWidget);
     expect(find.text('ABCD-EFGH'), findsOneWidget);
-    expect(find.text('Compartir su enlace'), findsOneWidget);
+    expect(find.text('Copiar su mensaje'), findsOneWidget);
     expect(find.text('Copiar su código'), findsOneWidget);
     // Encendido.
     await tester.tap(find.byType(Switch));
@@ -106,11 +106,12 @@ void main() {
     expect(veces(f, 'cambiar_entran_solos'), 1);
     expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-1', 'p_si': true});
     expect(find.text('Encendido: quien tenga el enlace entra, hasta llenar el cupo.'), findsOneWidget);
-    await tester.tap(find.text('Compartir enlace'));
+    await tester.tap(find.text('Copiar el mensaje'));
     await tester.pumpAndSettle();
     // Ya estaba encendida: no se vuelve a llamar.
     expect(veces(f, 'cambiar_entran_solos'), 1);
-    expect(copiado.last, 'https://duralt.github.io/misan/beta/#/u/ABCDEFGH');
+    expect(copiado.last, contains('te invita a su san'));
+    expect(copiado.last, endsWith('Entra aquí para ver los detalles y aceptar: https://duralt.github.io/misan/beta/#/u/ABCDEFGH'));
     await cerrar(tester);
   });
 

@@ -1,6 +1,7 @@
 import '../datos.dart';
 import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
+import 'mensajes.dart';
 import 'sanes_reales.dart';
 import 'opiniones.dart';
 import 'sesion_real.dart';
@@ -571,17 +572,17 @@ Future<void> reportarProblemaReal(String texto, String pantalla, String version,
 
 // ---------- Invitar por WhatsApp ----------
 
-/// Lo que se le escribe a quien se agregó al san, con su enlace personal.
-String mensajeDeInvitacion({required String nombre, required String san, required String enlace}) =>
-    'Hola $nombre, te invito a mi san “$san” en MiSan. Entra con este enlace para aceptar: $enlace';
-
 /// Una persona con la app a la que todavía no se le manda su invitación.
 class PorInvitar {
-  const PorInvitar({required this.fila, required this.nombre, required this.enlace, required this.telefono});
+  const PorInvitar(
+      {required this.fila, required this.nombre, required this.enlace, required this.telefono, required this.mensaje});
 
   final String fila;
   final String nombre;
   final String enlace;
+
+  /// Lo que se le manda por WhatsApp o se copia: el motivo y su enlace (`mensajes.dart`).
+  final String mensaje;
 
   /// Vacío si no se tiene su celular.
   final String telefono;
@@ -589,6 +590,27 @@ class PorInvitar {
 
 /// Las filas a las que ya se les tocó «Invitar por WhatsApp» en esta sesión.
 final Set<String> invitacionesEnviadas = <String>{};
+
+/// La invitación de la persona de la fila [fila] del san [sanId], con su mensaje (`mensajes.dart`).
+PorInvitar porInvitarDeFila(String sanId, String fila, String nombre, String codigo) {
+  final String enlace = enlacePersonal(codigo);
+  final San? san = sanPorId(sanId);
+  Miembro? miembro;
+  if (san != null) {
+    for (final Participacion p in san.participaciones) {
+      if (sanesReales.filaDeMiembro(sanId, p.miembro) == fila) miembro = p.miembro;
+    }
+  }
+  return PorInvitar(
+    fila: fila,
+    nombre: nombre,
+    enlace: enlace,
+    telefono: sanesReales.telefonoDeFila(fila),
+    mensaje: san == null
+        ? 'Hola $nombre, te invitan a un san en MiSan. Entra aquí para aceptar: $enlace'
+        : mensajeInvitacionDeLaPersona(san, miembro, nombre: nombre, enlace: enlace),
+  );
+}
 
 /// Quienes tienen la app y siguen sin responder, con su enlace personal (`invitaciones_del_san`).
 /// Quien llevas tú (sin la app) no sale: no tiene enlace.
@@ -601,12 +623,7 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
       if (x is! Map || x['codigo'] == null) continue;
       final String fila = '${x['miembro_id']}';
       if (sanesReales.libro.esSinAppFila(fila)) continue;
-      gente.add(PorInvitar(
-        fila: fila,
-        nombre: '${x['nombre'] ?? ''}',
-        enlace: enlacePersonal('${x['codigo']}'),
-        telefono: sanesReales.telefonoDeFila(fila),
-      ));
+      gente.add(porInvitarDeFila(sanId, fila, '${x['nombre'] ?? ''}', '${x['codigo']}'));
     }
   }
   return gente;
@@ -616,12 +633,3 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
 
 /// El enlace con el que cualquiera entra al san [sanId] (si quien organiza dejó entrar con el enlace).
 String enlaceDelSan(String sanId) => enlaceDeInvitacion(claveNormal(sanesReales.claveDe[sanId] ?? ''));
-
-/// Lo que se manda por WhatsApp con el enlace del san: cuota, frecuencia y enlace.
-String mensajeDelEnlace(San san, String enlace) =>
-    'Te invito a mi san “${san.nombre}” en MiSan: ${rd(san.cuota)} ${san.calendario == null ? san.frecuencia : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro)}. '
-    'Entra con este enlace: $enlace';
-
-/// WhatsApp sin número: deja elegir a quién o a qué grupo se manda.
-String urlWhatsAppDelSan(San san, String enlace) =>
-    'https://wa.me/?text=${Uri.encodeComponent(mensajeDelEnlace(san, enlace))}';

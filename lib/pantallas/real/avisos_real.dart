@@ -4,6 +4,7 @@ import '../../real/avisos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
+import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
@@ -105,7 +106,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     final DestinoDeAviso? destino = destinoDeAviso(a, sanEsMio: mio);
     final (String, String?) partes = partesDelAviso(a.texto);
     final String cuando = cuandoTexto(a.creada, ahora);
-    return Fila(
+    final Widget fila = Fila(
       inicio: CuadritoIcono(_icono(a.tipo)),
       titulo: partes.$1,
       subtitulo: partes.$2 == null ? cuando : '${partes.$2} · $cuando',
@@ -119,10 +120,53 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
               ),
             )
           : null,
-      alTocar: destino == null
+      alTocar: destino == null && !avisosReales.puedeOcultar
           ? null
-          : () => Navigator.of(context).pushNamed(destino.ruta, arguments: destino.argumentos),
+          : () {
+              final NavigatorState nav = Navigator.of(context);
+              // Se quita de la lista sin esperar la respuesta para abrirlo.
+              if (avisosReales.puedeOcultar) _ocultar(a.id);
+              if (destino != null) nav.pushNamed(destino.ruta, arguments: destino.argumentos);
+            },
     );
+    if (!avisosReales.puedeOcultar) return fila;
+    return Dismissible(
+      key: ValueKey<String>('aviso-${a.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: context.col.errorFondo,
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 24),
+        child: Text('Borrar', style: TextStyle(color: context.col.error, fontWeight: FontWeight.w600)),
+      ),
+      onDismissed: (_) {
+        _ocultar(a.id);
+        avisar(context, 'Aviso borrado');
+      },
+      child: fila,
+    );
+  }
+
+  /// Oculta el aviso; si falla por la red, vuelve a la lista y sale el aviso de sin conexión.
+  Future<void> _ocultar(String id) async {
+    final String? error = await avisosReales.ocultar(id);
+    if (error != null && mounted) avisar(context, error);
+  }
+
+  Future<void> _borrarTodos() async {
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        title: const Text('¿Borrar todos los avisos?'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Borrar todos')),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    final String? error = await avisosReales.ocultarTodos();
+    if (error != null && mounted) avisar(context, error);
   }
 
   Widget _grupo(BuildContext context, String titulo, List<AvisoReal> avisos, DateTime ahora) {
@@ -157,7 +201,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       return ListView(
         padding: const EdgeInsets.all(32),
         children: <Widget>[
-          Text('Todavía no tienes avisos.', textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
+          Text('No tienes avisos.', textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
           const SizedBox(height: 8),
           Text(
             'Aquí verás cuando alguien se una a tu san, te envíe un pago o te lo confirme.',
@@ -178,6 +222,14 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
+        if (avisosReales.puedeOcultar)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              'Toca un aviso para abrirlo; al abrirlo se quita de la lista. Desliza a la izquierda para borrarlo.',
+              style: t.textTheme.bodySmall!.copyWith(color: context.col.tintaSuave),
+            ),
+          ),
         _grupo(context, 'Hoy', hoy, ahora),
         _grupo(context, 'Esta semana', semana, ahora),
         _grupo(context, 'Antes', antes, ahora),
@@ -191,6 +243,10 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       appBar: AppBar(
         title: const Text('Avisos'),
         leading: BotonVolver('/inicio'),
+        actions: <Widget>[
+          if (avisosReales.puedeOcultar && avisosReales.lista.isNotEmpty)
+            TextButton(onPressed: _borrarTodos, child: const Text('Borrar todos')),
+        ],
       ),
       body: RefreshIndicator(onRefresh: _abrir, child: _cuerpo(context)),
     );

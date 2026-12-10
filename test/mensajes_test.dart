@@ -1,0 +1,114 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/real/mensajes.dart';
+
+void main() {
+  const String e = 'https://duralt.github.io/misan/beta/#/u/ABCDEFGH';
+
+  test('A1: el enlace general lleva quién invita, el san, la cuota y el enlace al final', () {
+    expect(
+        mensajeEnlaceGeneral(organiza: 'Ana', san: 'San de prueba', cuota: 500, frecuencia: 'cada semana', enlace: e),
+        'Ana te invita a su san “San de prueba” en MiSan: RD\$500 cada semana. '
+        'Entra aquí para ver los detalles y aceptar: $e');
+  });
+
+  group('A2: invitación personal', () {
+    test('con fecha', () {
+      expect(
+          mensajeInvitacionPersonal(
+              nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 2, cuota: 1000, frecuencia: 'cada semana',
+              fechaCobro: DateTime(2030, 2, 15), enlace: e),
+          'Hola Elsa, Ana te invita a su san “S” en MiSan: 2 números, RD\$2,000 cada semana. '
+          'Cobras el viernes 15 de febrero. Entra aquí para aceptar: $e');
+    });
+
+    test('medio número, y el turno por sorteo', () {
+      final String t = mensajeInvitacionPersonal(
+          nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 1, escala: 2, cuota: 1000,
+          frecuencia: 'cada semana', porSorteo: true, enlace: e);
+      expect(t, contains('medio número, RD\$500 cada semana.'));
+      expect(t, contains('El turno sale por sorteo. Entra aquí para aceptar: $e'));
+    });
+
+    test('sin fecha y sin sorteo: quien organiza dirá la fecha', () {
+      expect(
+          mensajeInvitacionPersonal(
+              nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 1, cuota: 1000, frecuencia: 'cada semana', enlace: e),
+          contains('1 número, RD\$1,000 cada semana. Quien organiza te dirá tu fecha. Entra aquí'));
+    });
+  });
+
+  group('A3: división', () {
+    test('completa', () {
+      expect(
+          mensajeDivision(
+              de: 'Ana', san: 'S', parte: 'medio número', cuotaB: 500, llegaB: 1000,
+              fechaCobro: DateTime(2030, 2, 15), enlace: e),
+          'Ana quiere dividir su número del san “S” contigo en MiSan: tú llevarías medio número, '
+          'pagarías RD\$500 cada fecha y recibirías RD\$1,000 el viernes 15 de febrero. '
+          'Entra aquí para aceptar o decir que no: $e');
+    });
+
+    test('sin fecha de cobro o sin lo que llega, se omite', () {
+      expect(mensajeDivision(de: 'Ana', san: 'S', parte: 'medio número', cuotaB: 500, llegaB: 1000, enlace: e),
+          contains('pagarías RD\$500 cada fecha y recibirías RD\$1,000. Entra'));
+      expect(mensajeDivision(de: 'Ana', san: 'S', parte: 'medio número', cuotaB: 500, enlace: e),
+          contains('pagarías RD\$500 cada fecha. Entra'));
+    });
+
+    test('la parte', () {
+      expect(parteDeDivisionTexto(0.5, 0.5), 'medio número');
+      expect(parteDeDivisionTexto(2, 3), '2 de sus 5 números');
+    });
+  });
+
+  group('A4: recordatorio de pago', () {
+    test('una cuota', () {
+      expect(
+          mensajeRecordatorioDePago(nombre: 'Elsa', san: 'S', monto: 500, fecha: '15 feb', enlace: e),
+          'Hola Elsa, te recuerdo tu cuota de RD\$500 del san “S” (15 feb). Puedes pagarla aquí: $e');
+    });
+
+    test('varias cuotas del mismo san', () {
+      expect(
+          mensajeRecordatorioDePago(nombre: 'Elsa', san: 'S', monto: 500, fecha: '15 feb', cuotas: 3, total: 1500, enlace: e),
+          'Hola Elsa, te recuerdo tus 3 cuotas del san “S”: RD\$1,500. Puedes pagarlas aquí: $e');
+    });
+  });
+
+  test('A5: la forma de cobro lleva el enlace a los sanes', () {
+    expect(mensajeFormaDeCobro(aviso: 'Hola Ana, ¿cómo vas a cobrar?', enlace: enlaceDeLaApp('sanes')),
+        'Hola Ana, ¿cómo vas a cobrar? Entra aquí: https://duralt.github.io/misan/beta/#/sanes');
+    expect(enlaceDeLaApp('/pagos'), 'https://duralt.github.io/misan/beta/#/pagos');
+  });
+
+  // Guardián: nada con un enlace de MiSan sale por WhatsApp ni al portapapeles si no viene de mensajes.dart.
+  test('guardián: WhatsApp y portapapeles solo reciben mensajes de mensajes.dart', () {
+    final List<String> fallas = <String>[];
+    for (final String dir in <String>['lib/pantallas/real', 'lib/real']) {
+      for (final FileSystemEntity f in Directory(dir).listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart') || f.path.endsWith('mensajes.dart')) continue;
+        // El recibo y la cuenta/monto no llevan enlace de MiSan.
+        if (f.path.endsWith('recibo_real.dart')) continue;
+        final String src = f.readAsStringSync();
+        // Funciones de texto armadas fuera de mensajes.dart.
+        for (final RegExpMatch m in RegExp(r'String\s+mensaje\w*\s*\(').allMatches(src)) {
+          fallas.add('${f.path}: define ${m.group(0)}');
+        }
+        for (final RegExpMatch m in RegExp(r'(Clipboard\.setData\(|urlWhatsApp\(|wa\.me)').allMatches(src)) {
+          if (src.startsWith('import', m.start - 0) || src.substring(src.lastIndexOf('\n', m.start) + 1, m.start).trimLeft().startsWith('import')) {
+            continue;
+          }
+          final int fin = src.indexOf(';', m.start);
+          final String sentencia = src.substring(m.start, fin < 0 ? src.length : fin);
+          final bool conEnlace = RegExp(r'enlace|clave|codigo|link', caseSensitive: false).hasMatch(sentencia);
+          if (conEnlace && !sentencia.contains('mensaje') && !sentencia.contains('.mensaje')) {
+            fallas.add('${f.path}: ${sentencia.split('\n').first}');
+          }
+        }
+      }
+    }
+    expect(fallas, isEmpty);
+  });
+}

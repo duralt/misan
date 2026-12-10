@@ -8,17 +8,17 @@ import '../../real/acciones_reales.dart';
 import '../../tema.dart';
 import '../../widgets/cerrar_hoja.dart';
 
-/// Abre WhatsApp con el número de la persona y su invitación (su enlace personal); sin número,
-/// copia el enlace. Anota que ya se le mandó.
+/// Abre WhatsApp con el número de la persona y su invitación (el motivo y su enlace personal); sin
+/// número, copia ese mismo mensaje. Anota que ya se le mandó.
 void invitarPorWhatsApp(BuildContext context, PorInvitar p, String san) {
   invitacionesEnviadas.add(p.fila);
-  final String enlace = p.enlace;
   if (p.telefono.trim().isEmpty) {
-    Clipboard.setData(ClipboardData(text: enlace));
-    avisar(context, 'Copiamos el enlace de ${p.nombre}');
+    // Sin celular no hay a quién abrirle WhatsApp: se copia el mismo mensaje, con su motivo.
+    Clipboard.setData(ClipboardData(text: p.mensaje));
+    avisar(context, 'Copiamos el mensaje con el enlace.');
     return;
   }
-  abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: mensajeDeInvitacion(nombre: p.nombre, san: san, enlace: enlace)));
+  abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
 }
 
 /// El botón de cada persona: «Invitar por WhatsApp» (con celular) o «Copiar su enlace» (sin él).
@@ -34,7 +34,7 @@ class BotonInvitar extends StatelessWidget {
     final bool conCelular = persona.telefono.trim().isNotEmpty;
     return TextButton.icon(
       icon: Icon(conCelular ? Icons.chat_rounded : Icons.link_rounded),
-      label: Text(conCelular ? 'Invitar por WhatsApp' : 'Copiar su enlace'),
+      label: Text(conCelular ? 'Invitar por WhatsApp' : 'Copiar su mensaje'),
       onPressed: () => unaVez('invitar-${persona.fila}', () async {
         invitarPorWhatsApp(context, persona, san);
         alTocar();

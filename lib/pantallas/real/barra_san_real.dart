@@ -4,7 +4,9 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
 import '../../archivos/archivos.dart';
+import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
+import '../../real/mensajes.dart';
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -252,8 +254,8 @@ Future<void> mostrarEnlaceReal(BuildContext context, San san) {
   );
 }
 
-void _copiar(BuildContext context, String enlace, String aviso) {
-  Clipboard.setData(ClipboardData(text: enlace));
+void _copiar(BuildContext context, String texto, String aviso) {
+  Clipboard.setData(ClipboardData(text: texto));
   avisar(context, aviso);
 }
 
@@ -351,7 +353,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
       if (_entranSolos != true || !mounted) return;
     }
     if (!cerrarUnaVez(context)) return;
-    abrirEnlaceUnaVez(urlWhatsAppDelSan(widget.san, enlace));
+    abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(widget.san, enlace)));
   }
 
   @override
@@ -417,9 +419,9 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                       children: <Widget>[
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: _cambiando ? null : () => _darEnlace(general, 'Copiamos el enlace'),
+                            onPressed: _cambiando ? null : () => _darEnlace(mensajeEnlaceDelSan(san, general), 'Copiamos el mensaje con el enlace.'),
                             icon: const Icon(Icons.share_rounded),
-                            label: const Text('Compartir enlace'),
+                            label: const Text('Copiar el mensaje'),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -486,22 +488,19 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                         children: <Widget>[
                           if (!sanesReales.libro.esSinAppFila(g.fila))
                             BotonInvitar(
-                              persona: PorInvitar(
-                                fila: g.fila,
-                                nombre: g.nombre,
-                                enlace: enlacePersonal(_codigos![g.fila]!),
-                                telefono: sanesReales.telefonoDeFila(g.fila),
-                              ),
+                              persona: porInvitarDeFila(san.id, g.fila, g.nombre, _codigos![g.fila]!),
                               san: san.nombre,
                               alTocar: () => setState(() {}),
                             ),
-                          TextButton.icon(
+                          // Sin celular, «Copiar su mensaje» ya es el botón de arriba.
+                          if (sanesReales.telefonoDeFila(g.fila).trim().isNotEmpty)
+                            TextButton.icon(
                             icon: const Icon(Icons.link_rounded),
-                            label: const Text('Compartir su enlace'),
+                            label: const Text('Copiar su mensaje'),
                             onPressed: () {
-                              final String enlace = enlacePersonal(_codigos![g.fila]!);
+                              final String mensaje = porInvitarDeFila(san.id, g.fila, g.nombre, _codigos![g.fila]!).mensaje;
                               if (!cerrarUnaVez(context)) return;
-                              _copiar(widget.avisarEn, enlace, 'Copiamos el enlace de ${g.nombre}');
+                              _copiar(widget.avisarEn, mensaje, 'Copiamos el mensaje con el enlace.');
                             },
                           ),
                           TextButton.icon(

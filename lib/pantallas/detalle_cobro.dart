@@ -12,8 +12,9 @@ import '../servidor/servidor.dart';
 import '../tema.dart';
 import '../paises.dart' show urlWhatsApp;
 import '../real/acciones_reales.dart' show anotarPagoPorReal;
+import '../real/mensajes.dart';
 import '../real/avisos_reales.dart' show cuandoTexto;
-import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
+import '../real/pagos_reales.dart' show CuotaReal, EstadoComision, PagoReal, estadoDeComision, pagoDeComision;
 import 'real/pagos_real.dart' show BotonEnviarComision, RevisarPagoTarjeta, fechaIdReal;
 import 'real/comprobante_real.dart' show verComprobanteReal;
 import 'real/recibo_real.dart' show BotonVerRecibo;
@@ -180,6 +181,34 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     }
   }
 
+  /// El recordatorio por WhatsApp a quien tiene la app (`mensajes.dart`): con su cuota de este cobro o,
+  /// si debe varias de este san, con todas juntas. Va al celular si se tiene; si no, WhatsApp deja elegir.
+  void _recordarPorWhatsApp(FilaDetalleCobro f) {
+    final String dia = fechaCorta(_a.fecha).substring(4);
+    int cuotas = 0;
+    int total = 0;
+    if (modoReal && f.miembroId != null) {
+      for (final CuotaReal c in sanesReales.libro.cuotas) {
+        if (c.sanId != _a.san.id || c.miembroId != f.miembroId) continue;
+        if (c.porMandar > 0 && !c.fecha.isAfter(_a.fecha)) {
+          cuotas++;
+          total += c.porMandar;
+        }
+      }
+    }
+    final bool varias = cuotas > 1;
+    abrirEnlaceUnaVez(urlWhatsApp(f.telefono ?? '',
+        texto: mensajeRecordatorioDePago(
+          nombre: f.nombre,
+          san: _a.san.nombre,
+          monto: f.monto,
+          fecha: dia,
+          cuotas: varias ? cuotas : 1,
+          total: varias ? total : null,
+          enlace: enlaceDeLaApp('pagos'),
+        )));
+  }
+
   /// «Recordarle»: siempre a la vista; abre una ventana que explica y, si se puede, pide confirmar.
   Future<void> _tocarRecordarle(FilaDetalleCobro f) async {
     final String id = f.miembroId ?? f.nombre;
@@ -221,18 +250,30 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       }
       return;
     }
-    final bool? enviar = await showDialog<bool>(
+    final String? eleccion = await showDialog<String>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
         title: Text('Recordarle a ${f.nombre}'),
-        content: Text('Le llegará un aviso en MiSan: le falta enviarte ${rd(f.monto)} de tu cobro del $dia.'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text('Le llegará un aviso en MiSan: le falta enviarte ${rd(f.monto)} de tu cobro del $dia.'),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => cerrarUnaVez(d, 'whatsapp'),
+              child: const Text('Recordarle por WhatsApp'),
+            ),
+          ],
+        ),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Enviar recordatorio')),
+          TextButton(onPressed: () => cerrarUnaVez(d, 'no'), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, 'enviar'), child: const Text('Enviar recordatorio')),
         ],
       ),
     );
-    if (enviar == true && mounted) await _recordar(f);
+    if (eleccion == 'whatsapp' && mounted) _recordarPorWhatsApp(f);
+    if (eleccion == 'enviar' && mounted) await _recordar(f);
   }
 
   PagoReal _pagoDe(FilaDetalleCobro f) {
@@ -367,6 +408,16 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 child: _recordando.contains(id)
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Text('Recordarle a ${f.nombre}'),
+              ),
+            ),
+          // Quien tiene la app y no se le puede (o ya no se le puede) recordar dentro de MiSan: WhatsApp siempre.
+          if (modoReal && faltaOno && _esMio && f.miembroId != null && !sinApp && !puedeRec)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: _estiloAccion(context),
+                onPressed: () => _recordarPorWhatsApp(f),
+                child: const Text('Recordarle por WhatsApp'),
               ),
             ),
           if (puedeWhatsApp)

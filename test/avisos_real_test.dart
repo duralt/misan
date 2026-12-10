@@ -146,13 +146,13 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('sin avisos: «Todavía no tienes avisos.» y no se marca nada', (WidgetTester tester) async {
+  testWidgets('sin avisos: «No tienes avisos.» y no se marca nada', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     f.respuestasRpc['mis_avisos'] = <Object?>[];
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/avisos');
-    expect(find.text('Todavía no tienes avisos.'), findsOneWidget);
+    expect(find.text('No tienes avisos.'), findsOneWidget);
     expect(find.text('Aquí verás cuando alguien se una a tu san, te envíe un pago o te lo confirme.'), findsOneWidget);
     expect(veces(f, 'marcar_leidas'), 0);
     await cerrar(tester);
@@ -166,7 +166,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/avisos');
-    expect(find.text('Todavía no tienes avisos.'), findsOneWidget);
+    expect(find.text('No tienes avisos.'), findsOneWidget);
     expect(find.text('Reintentar'), findsNothing);
     expect(find.text('Algo salió mal. Inténtalo otra vez.'), findsNothing);
     expect(veces(f, 'marcar_leidas'), 0);
@@ -216,6 +216,112 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PantallaSanReal), findsOneWidget);
     await cerrar(tester);
+  });
+
+  group('avisos que se borran (DB38)', () {
+    Future<ServidorFalso> conDos(WidgetTester tester, {void Function(ServidorFalso)? ajustar}) async {
+      final ServidorFalso f = servidorConSesion();
+      ponerSanDeEjemplo(f);
+      f.respuestasRpc['mis_avisos'] = <Object?>[
+        fila('a-1', 'Carla Mora se unió a Prueba'),
+        fila('a-2', 'Otro aviso de otro san', datos: <String, Object?>{'san_id': 's-99'}),
+      ];
+      ajustar?.call(f);
+      prepararReal(f);
+      telefonoReal(tester);
+      await abrir(tester, '/avisos');
+      return f;
+    }
+
+    testWidgets('enseña la línea de ayuda y «Borrar todos»', (WidgetTester tester) async {
+      await conDos(tester);
+      expect(find.text('Toca un aviso para abrirlo; al abrirlo se quita de la lista. Desliza a la izquierda para borrarlo.'),
+          findsOneWidget);
+      expect(find.text('Borrar todos'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('tocar un aviso sin destino lo quita de la lista', (WidgetTester tester) async {
+      final ServidorFalso f = await conDos(tester);
+      await tester.tap(find.text('Otro aviso de otro san'));
+      await tester.pumpAndSettle();
+      expect(find.text('Otro aviso de otro san'), findsNothing);
+      expect(find.text('Carla Mora se unió a Prueba'), findsOneWidget);
+      expect(datosDe(f, 'ocultar_aviso')['p_id'], 'a-2');
+      await cerrar(tester);
+    });
+
+    testWidgets('tocar un aviso con destino lo abre y lo quita', (WidgetTester tester) async {
+      final ServidorFalso f = await conDos(tester);
+      await tester.tap(find.text('Carla Mora se unió a Prueba'));
+      await tester.pumpAndSettle();
+      expect(datosDe(f, 'ocultar_aviso')['p_id'], 'a-1');
+      await cerrar(tester);
+    });
+
+    testWidgets('deslizar a la izquierda lo borra y sale «Aviso borrado»', (WidgetTester tester) async {
+      final ServidorFalso f = await conDos(tester);
+      await tester.drag(find.text('Carla Mora se unió a Prueba'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Carla Mora se unió a Prueba'), findsNothing);
+      expect(find.text('Aviso borrado'), findsOneWidget);
+      expect(datosDe(f, 'ocultar_aviso')['p_id'], 'a-1');
+      await cerrar(tester);
+    });
+
+    testWidgets('«Borrar todos» pregunta y vacía la lista', (WidgetTester tester) async {
+      final ServidorFalso f = await conDos(tester);
+      await tester.tap(find.text('Borrar todos'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Borrar todos los avisos?'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'ocultar_avisos'), 0);
+      expect(find.text('Carla Mora se unió a Prueba'), findsOneWidget);
+      await tester.tap(find.text('Borrar todos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Borrar todos')));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'ocultar_avisos'), 1);
+      expect(find.text('Carla Mora se unió a Prueba'), findsNothing);
+      expect(find.text('No tienes avisos.'), findsOneWidget);
+      expect(find.text('Borrar todos'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin las funciones en el servidor la pantalla queda como antes', (WidgetTester tester) async {
+      final ServidorFalso f = await conDos(tester, ajustar: (ServidorFalso f) {
+        f.alLlamar = (String funcion, Map<String, Object?> datos) {
+          if (funcion == 'ocultar_aviso' || funcion == 'ocultar_avisos') {
+            throw ErrorDeServidor('Algo salió mal.', funcionNoExiste: true);
+          }
+        };
+      });
+      await tester.tap(find.text('Otro aviso de otro san'));
+      await tester.pumpAndSettle();
+      // Vuelve, y ya no hay deslizar, línea de ayuda ni «Borrar todos».
+      expect(find.text('Otro aviso de otro san'), findsOneWidget);
+      expect(find.byType(Dismissible), findsNothing);
+      expect(find.text('Borrar todos'), findsNothing);
+      expect(find.textContaining('Desliza a la izquierda'), findsNothing);
+      expect(find.text('Algo salió mal.'), findsNothing);
+      expect(veces(f, 'ocultar_aviso'), 1);
+      await cerrar(tester);
+    });
+
+    testWidgets('si falla la red el aviso vuelve a la lista y sale el aviso de sin conexión',
+        (WidgetTester tester) async {
+      await conDos(tester, ajustar: (ServidorFalso f) {
+        f.alLlamar = (String funcion, Map<String, Object?> datos) {
+          if (funcion == 'ocultar_aviso') throw ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true);
+        };
+      });
+      await tester.tap(find.text('Otro aviso de otro san'));
+      await tester.pumpAndSettle();
+      expect(find.text('Otro aviso de otro san'), findsOneWidget);
+      expect(find.text('Sin conexión. Inténtalo otra vez.'), findsOneWidget);
+      await cerrar(tester);
+    });
   });
 }
 

@@ -5,7 +5,7 @@ import 'package:misan/main.dart';
 import 'package:misan/paises.dart' show celularBonito;
 import 'package:misan/pantallas/real/avisos_real.dart' show destinoDeAviso;
 import 'package:misan/real/avisos_reales.dart';
-import 'package:misan/pantallas/real/division_real.dart' show textoDeInvitacionDivision;
+import 'package:misan/real/mensajes.dart';
 import 'package:misan/real/divisiones_reales.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/version/version.dart';
@@ -19,6 +19,10 @@ import 'servidor_falso.dart';
 void main() {
   const String clave = 'ABCD-EFGH-JKLM';
   const String enlace = 'https://duralt.github.io/misan/beta/#/d/ABCDEFGHJKLM';
+  const String textoDivision =
+      'Ana quiere dividir su número del san “San de ejemplo” contigo en MiSan: tú llevarías medio número, '
+      'pagarías RD\$500 cada fecha y recibirías RD\$1,000 el viernes 15 de febrero. '
+      'Entra aquí para aceptar o decir que no: $enlace';
 
   Map<String, Object?> division({
     String estado = 'esperando',
@@ -120,16 +124,14 @@ void main() {
   }
 
   testWidgets('la versión es la 0.26.0', (tester) async {
-    expect(versionCompilada, '0.28.1+106');
+    expect(versionCompilada, '0.29.0+107');
   });
 
   test('el enlace de la división y el mensaje de WhatsApp', () {
     expect(enlaceDeDivision('abcd-efgh-jklm'), enlace);
     expect(rutaDelEnlace('/d/ABCDEFGHJKLM'), '/d/ABCDEFGHJKLM');
     final DivisionReal d = DivisionReal.deFila(division());
-    expect(textoDeInvitacionDivision(d, enlace),
-        'Ana te invita a llevar la mitad de su número en el san “San de ejemplo” de MiSan. '
-        'Entra con este enlace para ver y responder: $enlace');
+    expect(mensajeDivisionDe(d, enlace), textoDivision);
   });
 
   test('los avisos de división abren la división', () {
@@ -168,7 +170,7 @@ void main() {
     ]);
     // La pantalla de la división, con el enlace.
     expect(find.text('Enviarle el enlace por WhatsApp'), findsOneWidget);
-    expect(find.text('Copiar el enlace'), findsOneWidget);
+    expect(find.text('Copiar el mensaje'), findsOneWidget);
     expect(
         find.text('Elsa tiene que abrir este enlace con su cuenta de MiSan para aceptar. '
             'Después lo aprueba quien organiza (Berta).'),
@@ -178,9 +180,7 @@ void main() {
     final Uri u = Uri.parse(enlacesAbiertos.single);
     expect(u.host, 'wa.me');
     expect(u.path, '/18095550123');
-    expect(u.queryParameters['text'],
-        'Ana te invita a llevar la mitad de su número en el san “San de ejemplo” de MiSan. '
-        'Entra con este enlace para ver y responder: $enlace');
+    expect(u.queryParameters['text'], textoDivision);
     await cerrar(tester);
   });
 
@@ -206,7 +206,7 @@ void main() {
     expect(llamadas(f, 'ver_division'), <Map<String, Object?>>[
       <String, Object?>{'p_clave': 'ABCDEFGHJKLM'},
     ]);
-    expect(find.text('Ana te invita a llevar la mitad de su número.'), findsOneWidget);
+    expect(find.text('Ana quiere dividir su número contigo: tú llevarías medio número.'), findsOneWidget);
     expect(find.text('Aceptar'), findsOneWidget);
     expect(find.text('No aceptar'), findsOneWidget);
     await dobleToque(tester, find.widgetWithText(FilledButton, 'Aceptar'));
@@ -281,7 +281,7 @@ void main() {
     expect(llamadas(f, 'ver_division'), <Map<String, Object?>>[
       <String, Object?>{'p_clave': 'ABCDEFGHJKLM'},
     ]);
-    expect(find.text('Ana te invita a llevar la mitad de su número.'), findsOneWidget);
+    expect(find.text('Ana quiere dividir su número contigo: tú llevarías medio número.'), findsOneWidget);
     await cerrar(tester);
   });
 

@@ -65,7 +65,7 @@ void main() {
   setUp(() => usarAlmacenDeInvitacion(AlmacenEnMemoria()));
   tearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
 
-  testWidgets('«Compartir enlace» con la entrada apagada la enciende una vez y copia el enlace del san',
+  testWidgets('«Copiar el mensaje» con la entrada apagada la enciende una vez y copia el enlace del san',
       (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
@@ -79,11 +79,13 @@ void main() {
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
     expect(find.text('Mándalo a quien quieras invitar. Con él entra sola al san.'), findsOneWidget);
-    await tester.tap(find.text('Compartir enlace'));
+    await tester.tap(find.text('Copiar el mensaje'));
     await tester.pumpAndSettle();
     expect(veces(f, 'cambiar_entran_solos'), 1);
     expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-1', 'p_si': true});
-    expect(copiado, <String>['https://duralt.github.io/misan/beta/#/u/ABCDEFGH']);
+    expect(copiado.length, 1);
+    expect(copiado.single, contains('te invita a su san'));
+    expect(copiado.single, endsWith('Entra aquí para ver los detalles y aceptar: https://duralt.github.io/misan/beta/#/u/ABCDEFGH'));
     await cerrar(tester);
   });
 

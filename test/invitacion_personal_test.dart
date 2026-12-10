@@ -130,16 +130,16 @@ void main() {
     expect(find.text('Aceptó'), findsOneWidget);
     expect(find.text('No aceptó'), findsOneWidget);
     expect(find.text('Invitación sin responder'), findsOneWidget);
-    expect(find.text('Compartir su enlace'), findsOneWidget);
-    await tester.ensureVisible(find.text('Compartir su enlace'));
+    expect(find.text('Copiar su mensaje'), findsOneWidget);
+    await tester.ensureVisible(find.text('Copiar su mensaje'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Compartir su enlace'));
+    await tester.tap(find.text('Copiar su mensaje'));
     await tester.pumpAndSettle();
-    expect(find.text('Copiamos el enlace de Carlos Ruiz'), findsOneWidget);
+    expect(find.text('Copiamos el mensaje con el enlace.'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('«Compartir su enlace» tocado dos veces seguidas: el san sigue abierto (no se cierran dos rutas)',
+  testWidgets('«Copiar su mensaje» tocado dos veces seguidas: el san sigue abierto (no se cierran dos rutas)',
       (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
@@ -160,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
-    final Finder boton = find.ancestor(of: find.text('Compartir su enlace'), matching: find.bySubtype<TextButton>());
+    final Finder boton = find.ancestor(of: find.text('Copiar su mensaje'), matching: find.bySubtype<TextButton>());
     final VoidCallback alTocar = tester.widget<TextButton>(boton.first).onPressed!;
     alTocar();
     alTocar();

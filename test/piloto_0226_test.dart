@@ -4,6 +4,7 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/avisos_real.dart';
 import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/detalle_cobro.dart';
+import 'package:misan/real/mensajes.dart';
 import 'package:misan/servidor/servidor.dart';
 
 import 'real_ayuda.dart';

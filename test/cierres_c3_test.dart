@@ -131,7 +131,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('RD\$1,000 por fecha'), findsOneWidget);
     expect(find.textContaining('RD\$500 por fecha'), findsOneWidget);
-    expect(find.textContaining('— por fecha'), findsOneWidget);
+    // Sin la cifra del servidor ya no sale un guion: solo los números.
+    expect(find.textContaining('— por fecha'), findsNothing);
+    expect(find.textContaining('por fecha'), findsNWidgets(2));
     await cerrar(tester);
   });
 

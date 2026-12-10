@@ -80,7 +80,7 @@ void main() {
     expect(find.byType(PantallaNuevoSan), findsNothing);
     await tester.tap(find.byTooltip('Avisos'));
     await tester.pumpAndSettle();
-    expect(find.text('Todavía no tienes avisos.'), findsOneWidget);
+    expect(find.text('No tienes avisos.'), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     await cerrar(tester);

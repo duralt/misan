@@ -24,6 +24,7 @@ import '../../widgets/franja_fallo.dart' show claveNavegador;
 import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/abrir_una_vez.dart';
 import '../../paises.dart' show urlWhatsApp;
+import '../../real/mensajes.dart';
 
 /// Qué cuota se paga: el san y la fecha (por su id en el servidor).
 class ArgumentosPagarReal {
@@ -711,8 +712,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                             alignment: Alignment.centerLeft,
                             child: TextButton(
                               onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(telefonoDe,
-                                  texto: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
-                                      'Dímelo en MiSan para saber cómo pagarte.')),
+                                  texto: mensajeFormaDeCobro(
+                                      aviso: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
+                                          'Dímelo en MiSan para saber cómo pagarte.',
+                                      enlace: enlaceDeLaApp('sanes')))),
                               child: const Text('Avisarle por WhatsApp'),
                             ),
                           ),

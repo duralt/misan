@@ -856,7 +856,7 @@ class _PestanaMiembros extends StatelessWidget {
                           context,
                           san,
                           gente[i].miembro,
-                          '${_numerosTexto(gente[i].numeros, san.escala)} · ${rdReal(cuotaPorFechaReal(san, gente[i].miembro))} por fecha',
+                          _numerosYCuota(san, gente[i]),
                         )
                     : null,
                 // «Sacar del san» no va a la vista en cada renglón: queda en un menú ⋮ y pide confirmar.
@@ -876,7 +876,7 @@ class _PestanaMiembros extends StatelessWidget {
                       )
                     : null,
                 subtitulo:
-                    '${_numerosTexto(gente[i].numeros, san.escala)} · ${modoReal ? rdReal(cuotaPorFechaReal(san, gente[i].miembro)) : rd(san.cuotaDe(gente[i].miembro))} por fecha${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
+                    '${_numerosYCuota(san, gente[i])}${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: accionesSinApp(context, san, gente[i].miembro) ??
                     (modoReal
                     ? (organiza &&
@@ -1002,4 +1002,13 @@ class _BotonDividirReal extends StatelessWidget {
       },
     );
   }
+}
+
+/// «2 números · RD$2,000 por fecha». En el modo real la cifra es la del servidor (`estado_cuotas`, que a
+/// quien solo participa le deja ver lo suyo): si no la da, se dice solo «2 números», sin guion.
+String _numerosYCuota(San san, Participacion p) {
+  final String n = _numerosTexto(p.numeros, san.escala);
+  if (!modoReal) return '$n · ${rd(san.cuotaDe(p.miembro))} por fecha';
+  final int? c = cuotaPorFechaReal(san, p.miembro);
+  return c == null ? n : '$n · ${rd(c)} por fecha';
 }

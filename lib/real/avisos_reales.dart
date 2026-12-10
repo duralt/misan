@@ -148,11 +148,54 @@ class AvisosReales extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// El servidor tiene `ocultar_aviso`/`ocultar_avisos` (DB38). Mientras no se sepa lo contrario se
+  /// supone que sí; si responde «no existe», la pantalla queda como antes (sin deslizar ni «Borrar todos»).
+  bool puedeOcultar = true;
+
+  /// Quita el aviso de la lista al momento y lo oculta en el servidor. Si falla, el aviso vuelve a su
+  /// lugar. Devuelve el texto del error de red, o nulo si salió bien (o si el servidor no tiene la función).
+  Future<String?> ocultar(String id) async {
+    final int i = lista.indexWhere((AvisoReal a) => a.id == id);
+    if (i < 0) return null;
+    final AvisoReal quitado = lista[i];
+    lista = <AvisoReal>[...lista]..removeAt(i);
+    notifyListeners();
+    try {
+      await vigilarSesion(() => servidor.rpc('ocultar_aviso', <String, Object?>{'p_id': id}));
+      return null;
+    } on ErrorDeServidor catch (e) {
+      final List<AvisoReal> vuelta = <AvisoReal>[...lista];
+      vuelta.insert(i.clamp(0, vuelta.length), quitado);
+      lista = vuelta;
+      if (e.funcionNoExiste) puedeOcultar = false;
+      notifyListeners();
+      return e.funcionNoExiste || e.sesionVencida ? null : e.mensaje;
+    }
+  }
+
+  /// Oculta todos los avisos. Devuelve el texto del error si falló; si no, nulo.
+  Future<String?> ocultarTodos() async {
+    try {
+      await vigilarSesion(() => servidor.rpc('ocultar_avisos'));
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) {
+        puedeOcultar = false;
+        notifyListeners();
+        return null;
+      }
+      return e.sesionVencida ? null : e.mensaje;
+    }
+    lista = const <AvisoReal>[];
+    notifyListeners();
+    return null;
+  }
+
   /// Olvida todo (al cerrar o vencer la sesión).
   void limpiar() {
     lista = const <AvisoReal>[];
     cargando = false;
     error = null;
+    puedeOcultar = true;
     notifyListeners();
   }
 }

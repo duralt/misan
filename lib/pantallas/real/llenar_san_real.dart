@@ -5,7 +5,9 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../archivos/archivos.dart';
 import '../../datos.dart';
+import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
+import '../../real/mensajes.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/abrir_una_vez.dart';
@@ -216,17 +218,19 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
               FilledButton.icon(
                 icon: const Icon(Icons.chat_rounded),
                 label: const Text('Enviar por WhatsApp'),
-                onPressed: () => abrirEnlaceUnaVez(urlWhatsAppDelSan(_san, enlace)),
+                onPressed: () => abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(_san, enlace))),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar el enlace'),
+                label: const Text('Copiar el mensaje'),
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: enlace));
-                  avisar(context, 'Enlace copiado');
+                  Clipboard.setData(ClipboardData(text: mensajeEnlaceDelSan(_san, enlace)));
+                  avisar(context, 'Copiamos el mensaje con el enlace.');
                 },
               ),
+              const SizedBox(height: 8),
+              SelectableText(enlace, style: t.textTheme.bodySmall),
               const SizedBox(height: 16),
               Text(
                 'Cada persona que entre con el enlace queda en el san. Te avisamos cuando alguien entre. Caben $cupo.',

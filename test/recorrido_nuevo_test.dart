@@ -156,7 +156,7 @@ void main() {
     expect(find.text('Elsa Mora'), findsWidgets);
     expect(find.text('Sin la app · la llevas tú'), findsOneWidget);
     expect(find.text('Aceptó'), findsNothing);
-    await seguir(tester, 'Compartir su enlace', paso: 'enlace de Elsa');
+    await seguir(tester, 'Copiar su mensaje', paso: 'mensaje de Elsa');
     // Mientras Elsa no acepte no se sortea, y se dice por qué.
     expect(find.text('Falta que acepten: Elsa Mora.'), findsOneWidget);
     // Elsa acepta (en el servidor) y la app vuelve a leer.
@@ -328,17 +328,20 @@ void main() {
       expect(find.descendant(of: hoja, matching: find.text('Hugo Paz')), findsOneWidget);
       expect(find.descendant(of: hoja, matching: find.text('Gil Soto')), findsNothing);
       expect(find.text('Invitar por WhatsApp'), findsOneWidget);
-      expect(find.text('Copiar su enlace'), findsOneWidget);
+      expect(find.text('Copiar su mensaje'), findsOneWidget);
       await tester.tap(find.text('Invitar por WhatsApp'));
       await tester.pumpAndSettle();
-      expect(enlacesAbiertos, <String>[
-        'https://wa.me/18095550101?text=${Uri.encodeComponent('Hola Elsa Mora, te invito a mi san “San de prueba” en MiSan. Entra con este enlace para aceptar: $enlaceElsa')}',
-      ]);
+      expect(enlacesAbiertos.length, 1);
+      expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));
+      final String textoElsa = Uri.parse(enlacesAbiertos.single).queryParameters['text']!;
+      expect(textoElsa, startsWith('Hola Elsa Mora, '));
+      expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
+      expect(textoElsa, endsWith('Entra aquí para aceptar: $enlaceElsa'));
       expect(find.text('Invitación enviada'), findsOneWidget);
-      await tester.tap(find.text('Copiar su enlace'));
+      await tester.tap(find.text('Copiar su mensaje'));
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
-      expect(find.text('Copiamos el enlace de Hugo Paz'), findsOneWidget);
+      expect(find.text('Copiamos el mensaje con el enlace.'), findsOneWidget);
       await tester.tap(find.descendant(of: hoja, matching: find.text('Listo')));
       await tester.pumpAndSettle();
       expect(find.text('Invita a quienes tienen la app'), findsNothing);

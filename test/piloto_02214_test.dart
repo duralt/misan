@@ -86,7 +86,8 @@ void main() {
     final String enlace = enlaceDelSan('s-9');
     expect(enlace, startsWith('https://duralt.github.io/misan/beta/#/u/'));
     expect(find.text(codigoBonito(enlace)), findsOneWidget);
-    expect(find.text(enlace), findsNothing);
+    // El enlace queda a la vista y se puede seleccionar, debajo del botón de copiar.
+    expect(find.text(enlace), findsOneWidget);
     expect(find.textContaining('Cada persona que entre con el enlace queda en el san. Te avisamos cuando alguien entre. Caben '),
         findsOneWidget);
     await tester.tap(find.text('Enviar por WhatsApp'));
@@ -104,10 +105,12 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    await tester.tap(find.text('Copiar el enlace'));
+    await tester.tap(find.text('Copiar el mensaje'));
     await tester.pumpAndSettle();
-    expect(copiado, enlace);
-    expect(find.text('Enlace copiado'), findsOneWidget);
+    expect(copiado, texto);
+    expect(copiado, contains('San de prueba'));
+    expect(copiado, endsWith(enlace));
+    expect(find.text('Copiamos el mensaje con el enlace.'), findsOneWidget);
     await cerrar(tester);
   });
 

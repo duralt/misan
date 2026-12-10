@@ -221,7 +221,3 @@ Future<String> recordarPagoReal(String fechaId, String deMiembroId) async {
   final Object? t = v is Map ? (v.values.isEmpty ? null : v.values.first) : v;
   return '$t' == 'sin_app' ? 'sin_app' : 'aviso';
 }
-
-/// El mensaje de WhatsApp para recordarle una cuota a quien no tiene la app.
-String mensajeDeRecordatorio({required String nombre, required int monto, required String san, required String dia}) =>
-    'Hola, $nombre. Te recuerdo tu cuota de ${rd(monto)} del san $san (fecha $dia).';

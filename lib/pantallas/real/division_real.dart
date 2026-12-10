@@ -6,6 +6,7 @@ import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../datos.dart';
 import '../../paises.dart' show celularBonito, urlWhatsApp;
 import '../../real/divisiones_reales.dart';
+import '../../real/mensajes.dart';
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -37,11 +38,6 @@ String _organiza(String sanId) {
 
 const String textoCuentaNoDa =
     'La cuenta de lo que hay que devolver no da pesos enteros; pídele a quien organiza que lo revise.';
-
-/// El mensaje que lleva la persona invitada por WhatsApp.
-String textoDeInvitacionDivision(DivisionReal d, String enlace) =>
-    '${d.deNombre} te invita a llevar ${parteTexto(d.numeros)} de su número en el san “${d.sanNombre}” de MiSan. '
-    'Entra con este enlace para ver y responder: $enlace';
 
 /// Lo que dice la división, según quién la mira y en qué va.
 String textoDeDivision(DivisionReal d) {
@@ -375,16 +371,16 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
     return <Widget>[
       const SizedBox(height: 16),
       FilledButton(
-        onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(d.paraTelefono ?? '', texto: textoDeInvitacionDivision(d, enlace))),
+        onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(d.paraTelefono ?? '', texto: mensajeDivisionDe(d, enlace))),
         child: const Text('Enviarle el enlace por WhatsApp'),
       ),
       const SizedBox(height: 8),
       OutlinedButton(
         onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: enlace));
-          if (context.mounted) avisar(context, 'Copiamos el enlace.');
+          await Clipboard.setData(ClipboardData(text: mensajeDivisionDe(d, enlace)));
+          if (context.mounted) avisar(context, 'Copiamos el mensaje con el enlace.');
         },
-        child: const Text('Copiar el enlace'),
+        child: const Text('Copiar el mensaje'),
       ),
       const SizedBox(height: 8),
       SelectableText(enlace, style: t.textTheme.bodySmall),
@@ -497,7 +493,9 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
           }
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('Dividir mi número'), leading: const BotonVolver('/inicio')),
+          appBar: AppBar(
+              title: Text(d != null && d.miPapel == 'organizo' ? 'Dividir un número' : 'Dividir mi número'),
+              leading: const BotonVolver('/inicio')),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: cuerpo),
         );
       },
@@ -599,14 +597,15 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
     } else {
       cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
       cuerpo.add(const SizedBox(height: 8));
-      cuerpo.add(Text('${d.deNombre} te invita a llevar ${parteTexto(d.numeros)} de su número.',
+      cuerpo.add(Text('${d.deNombre} quiere dividir su número contigo: tú llevarías ${parteDeDivisionTexto(d.numeros, d.numerosQuedan)}.',
           style: t.textTheme.bodyLarge));
       if (d.cuotaB != null) {
         cuerpo.add(const SizedBox(height: 8));
-        cuerpo.add(Text('Pagarías ${rd(d.cuotaB!)} cada fecha${d.llegaB == null ? '' : ' y te llegarían ${rd(d.llegaB!)}'}.'));
-      }
-      if (d.fechaCobro != null) {
-        cuerpo.add(Text('Cobrarías el ${fechaCorta(d.fechaCobro!)} ${d.fechaCobro!.year}.'));
+        cuerpo.add(Text('Pagarías ${rd(d.cuotaB!)} cada fecha.'));
+        if (d.llegaB != null) {
+          cuerpo.add(Text(
+              'Recibirías ${rd(d.llegaB!)}${d.fechaCobro == null ? '' : ' el ${fechaLarga(d.fechaCobro!).toLowerCase()}'}.'));
+        }
       }
       if (d.sanEmpezado && d.monto != null) {
         cuerpo.add(Text('El san ya empezó: para entrar pagas ${rd(d.monto!)}.'));
