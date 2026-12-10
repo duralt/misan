@@ -263,7 +263,7 @@ select public.cubrir_cuota(current_setting('t.d1')::uuid, pg_temp.mi(current_set
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select results_eq($$ select para_nombre, monto, cubierta_por from public.mis_pagos_de_fecha(current_setting('t.d1')::uuid) $$,
   $$ values ('Marisol Cruz', 1000, 'Marisol Cruz') $$, 'Si Marisol cubrió la cuota de Junior, sale quién la cubrió');
-select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.d1')::uuid, pg_temp.mi(current_setting('t.d')::uuid, 'Marisol Cruz')) $$, 'P0001', 'Marisol Cruz cubrió esa cuota: págale a Marisol Cruz.', 'Con la cuota cubierta, la cuenta no se da (restricción nueva)');
+select throws_ok($$ select * from public.cuenta_para_pagar(current_setting('t.d1')::uuid, pg_temp.mi(current_setting('t.d')::uuid, 'Marisol Cruz')) $$, 'P0001', 'Marisol Cruz cubrió esa cuota: págale a esa persona.', 'Con la cuota cubierta, la cuenta no se da (restricción nueva)');
 
 -- cuenta_para_devolver con una cubierta: quien debía ve la cuenta de quien cubrió
 select set_config('t.cub', (select id::text from public.cubiertas where fecha_id = current_setting('t.d1')::uuid and deudor_miembro_id = pg_temp.mi(current_setting('t.d')::uuid, 'Junior') limit 1), true);

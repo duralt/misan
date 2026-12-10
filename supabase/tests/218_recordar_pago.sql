@@ -85,7 +85,7 @@ select is((select texto from public.notificaciones where tipo = 'recordatorio' a
 select is((select datos from public.notificaciones where tipo = 'recordatorio'), jsonb_build_object('san_id', current_setting('t.s'), 'fecha_id', current_setting('t.f')), 'con san_id y fecha_id');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.recordar_pago(current_setting('t.f')::uuid, current_setting('t.m2')::uuid) $$, 'P0001',
-  'Ya le recordaste hoy a ' || current_setting('t.n2') || '. Mañana puedes volver a recordarle.', 'Una vez cada 24 horas');
+  'A ' || current_setting('t.n2') || ' ya le recordaste hoy: mañana puedes volver a recordarle.', 'Una vez cada 24 horas');
 select ok((select ultimo_recordatorio from public.detalle_de_cobro(current_setting('t.f')::uuid) where de_miembro_id = current_setting('t.m2')::uuid) is not null, 'ultimo_recordatorio se llena');
 -- pasadas 24 horas, otra vez
 reset role;

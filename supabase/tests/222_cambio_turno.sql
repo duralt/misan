@@ -55,7 +55,7 @@ select is(pg_temp.avisos(6), 0, 'O todavía no sabe nada');
 select is(pg_temp.dato(3, 'cambio_pedido'), jsonb_build_object('san_id', current_setting('t.s'), 'cambio_id', current_setting('t.c')), 'El aviso lleva san_id y cambio_id');
 select pg_temp.como(pg_temp.p(3));
 select is(public.responder_cambio(current_setting('t.c')::uuid, true), 'por_aprobar', 'B acepta: falta O');
-select is(pg_temp.txt(6, 'cambio_por_aprobar'), (select public.nombre_corto(nombre) from public.miembros where id = pg_temp.m(2)) || ' y ' || (select public.nombre_corto(nombre) from public.miembros where id = pg_temp.m(3)) || ' quieren cambiar sus turnos en Cambios (' || pg_temp.d(2) || ' ↔ ' || pg_temp.d(3) || '). Falta tu aprobación.', 'O recibe el aviso de aprobar');
+select is(pg_temp.txt(6, 'cambio_por_aprobar'), (select public.nombre_corto(nombre) from public.miembros where id = pg_temp.m(2)) || ' y ' || (select public.nombre_corto(nombre) from public.miembros where id = pg_temp.m(3)) || ' quieren cambiar sus turnos en Cambios: ' || pg_temp.d(2) || ' por ' || pg_temp.d(3) || '. Falta tu aprobación.', 'O recibe el aviso de aprobar');
 select set_config('t.f2', pg_temp.f(2)::text, true);
 select set_config('t.f3', pg_temp.f(3)::text, true);
 select pg_temp.limpiar();

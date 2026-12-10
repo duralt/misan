@@ -190,7 +190,7 @@ select results_eq($$ select confirmado, cubierto, debe_a_quien_cubrio from publi
 select throws_ok($$ select public.cubrir_cuota(current_setting('t.f2')::uuid, current_setting('t.ana3')::uuid) $$, 'P0001', 'Esa cuota ya está cubierta', 'No se cubre dos veces');
 select pg_temp.como('a0000000-0000-4000-8000-000000000004');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f2')::uuid, current_setting('t.jun3')::uuid, 2000) $$, 'P0001',
-  'Marisol Cruz cubrió esa cuota: págale a Marisol Cruz.', 'Ana ya no le paga directo a Junior');
+  'Marisol Cruz cubrió esa cuota: págale a esa persona.', 'Ana ya no le paga directo a Junior');
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select lives_ok($$ select public.revisar_pago((select id from public.pagos where cubierta_id is not null), 'confirmado') $$, 'Junior confirma lo que le mandó quien organiza');
 select results_eq($$ select confirmado, cubierto, debe_a_quien_cubrio, al_dia from public.estado_cuotas
