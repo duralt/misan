@@ -175,12 +175,15 @@ def abrir(r, ruta="", oscuro=False, esperar_hola=True):
 GANCHO = """(() => { window.__cap = [];
   window.open = function (u) { window.__cap.push({k: 'open', v: String(u)}); return null; };
   try { if (navigator.clipboard) navigator.clipboard.writeText = function (t) { window.__cap.push({k: 'copy', v: String(t)}); return Promise.resolve(); }; } catch (e) {}
+  const co = URL.createObjectURL;
+  URL.createObjectURL = function (b) { const u = co.call(URL, b); window.__blobs = window.__blobs || {}; window.__blobs[u] = b; return u; };
   const oc = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
     if (this.download || String(this.href || '').startsWith('blob:')) {
       const n = this.download || 'archivo', h = this.href;
       window.__cap.push({k: 'download', v: n});
-      fetch(h).then(r => r.arrayBuffer()).then(b => { let s = ''; const u8 = new Uint8Array(b); for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); window.__dl = window.__dl || {}; window.__dl[n] = btoa(s); });
+      const bl = (window.__blobs || {})[h];
+      (bl ? bl.arrayBuffer() : fetch(h).then(r => r.arrayBuffer())).then(b => { let s = ''; const u8 = new Uint8Array(b); for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); window.__dl = window.__dl || {}; window.__dl[n] = btoa(s); });
       return;
     }
     return oc.apply(this, arguments);
@@ -1258,7 +1261,7 @@ def pasos(G):
             if not (m3 and cod3):
                 raise RuntimeError("la persona 3 no quedó como invitada con código")
             foto(q, f"armar-con-enlaces-{orden}", "Armar con tres personas agregadas «Con su enlace» (Sin aceptar, «Enviarle la invitación», «Copiar el mensaje»)", f"Armar ({nombre_san}) tras agregar con enlace")
-            antes = {m1["id"]: cods[m1["id"]] for m1 in (ms1[0], m2, m3)}
+            antes = {m1["id"]: cods[m1["id"]] for m1 in (m2, m3)}   # la que acepta pierde su código al entrar: no cuenta
             # --- la primera invitada abre SU enlace y acepta ANTES de «Listo»
             pasos_hechos.append("la persona 1 abre su enlace y acepta")
             inv = Y if orden == "a_mano" else W
@@ -1281,10 +1284,19 @@ def pasos(G):
             pasos_hechos.append("volver a Armar: «Aceptó»")
             q = armar_de(C, nombre_san)
             textos = " | ".join(u.leidos(q))
+            for _ in range(5):
+                rodar(q, 450)
+                q.wait_for_timeout(500)
+                textos += " | " + " | ".join(u.leidos(q))
+            rodar(q, -5000)
+            q.wait_for_timeout(500)
             nota(f"[{orden}] Armar al volver: " + ("sale «Aceptó»" if "Aceptó" in textos else "NO sale «Aceptó»") + "; " + ("con su nombre real (" + inv.nombre + ")" if inv.nombre in textos else "SIN su nombre real, se lee: " + textos[:240]))
             foto(q, f"armar-acepto-{orden}", "Armar de quien organiza con una persona que ya aceptó («Aceptó») y las otras «Sin aceptar»", f"Armar ({nombre_san}) al volver")
             # --- «Listo»
             pasos_hechos.append("tocar «Listo»")
+            if con_turnos and opt(q, r"^Acomodar a los que faltan", 6):
+                q.wait_for_timeout(3000)
+                nota(f"[{orden}] «Acomodar a los que faltan»: se lee: " + " | ".join(x[:50] for x in u.leidos(q))[:260])
             if not opt(q, r"^Listo$|^Guardar y seguir después", 10):
                 raise RuntimeError("no se encontró «Listo»")
             q.wait_for_timeout(4500)
@@ -1295,8 +1307,8 @@ def pasos(G):
             mismos = all(despues.get(k) == v for k, v in antes.items())
             ms_ = {m["id"]: m for m in miembros_de(s)}
             cob = sdb(f"cobros?miembro_id=eq.{ms1[0]['id']}&select=fecha_id")
-            nota(f"[{orden}] Tras «Listo»: la que aceptó sigue " + str(ms_.get(ms1[0]['id'], {}).get('estado')) + f" con {len(cob)} turno(s) → " + ("BIEN" if (ms_.get(ms1[0]['id'], {}).get('estado') == 'activo' and cob) else "MAL")
-                 + "; los códigos de las tres " + ("son LOS MISMOS que antes → BIEN" if mismos else "CAMBIARON → MAL"))
+            nota(f"[{orden}] Tras «Listo»: la que aceptó sigue " + str(ms_.get(ms1[0]['id'], {}).get('estado')) + f" con {len(cob)} turno(s) → " + ("BIEN" if (ms_.get(ms1[0]['id'], {}).get('estado') == 'activo' and (cob or not con_turnos)) else "MAL") + ("" if con_turnos else " (en sorteo los turnos salen al sortear)")
+                 + "; los códigos de las dos que no habían aceptado " + ("son LOS MISMOS que antes → BIEN" if mismos else "CAMBIARON → MAL"))
             v2 = ver_inv(cod2)
             nota(f"[{orden}] ver_invitacion de la persona 2 tras «Listo»: filas {len(v2)}; fecha de cobro: " + (str(v2[0].get('mi_fecha')) if v2 else "sin fila") + " → " + ("BIEN" if (v2 and v2[0].get('mi_fecha')) else ("sin turnos a mano: la fecha sale en el sorteo (no aplica)" if not con_turnos else "MAL")))
             if orden == "a_mano":
@@ -1351,6 +1363,8 @@ def pasos(G):
             capturado(p)
             tocar(p, r"^Descargar la plantilla$", espera=8)
             p.wait_for_timeout(2500)
+            hubo = [i for i in capturado(p) if i.get("k") == "download"]
+            nota(f"[Excel {camino}] «Descargar la plantilla»: la app " + (f"pidió descargar «{hubo[0]['v']}»" if hubo else "NO pidió ninguna descarga (ni anchor.click ni blob)") + "; avisó en pantalla: " + ("«Descargamos…»" if hay(p, r"Descargamos") else "nada"))
             b64 = p.evaluate("() => { const d = window.__dl || {}; const k = Object.keys(d)[0]; return k ? [k, d[k]] : null; }")
             if not b64:
                 raise RuntimeError("la app no entregó el archivo de la plantilla (no hubo descarga)")
