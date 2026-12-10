@@ -340,8 +340,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               : 'El san ${inv.nombre} ya terminó.',
           style: Theme.of(context).textTheme.bodyLarge));
     } else {
+      // El rechazo del servidor (p. ej. «Este san es de 3 personas y ya están completas») va ARRIBA, a la vista y en
+      // el árbol de accesibilidad (al final de la lista quedaba fuera de pantalla), con una salida a Inicio.
+      if (_error != null) {
+        hijos.addAll(<Widget>[
+          ErrorConIcono(_error!),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(onPressed: () => _ahoraNo(haySesion), child: const Text('Volver a Inicio')),
+          ),
+          const SizedBox(height: 12),
+        ]);
+      }
       hijos.addAll(_detalle(context, inv));
-      if (_error != null) hijos.add(ErrorConIcono(_error!));
     }
     final bool puede = inv != null && inv.libres > 0 && !_uniendo;
     final bool personal = inv != null && inv.personal;

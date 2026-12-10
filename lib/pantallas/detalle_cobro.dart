@@ -1,3 +1,4 @@
+import '../widgets/abrir_una_vez.dart';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -215,7 +216,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
         ),
       );
       if (escribir == true && f.telefono != null) {
-        abrirEnlace(urlWhatsApp(f.telefono!,
+        abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
             texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia)));
       }
       return;
@@ -310,7 +311,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
-                  onPressed: () => abrirEnlace(urlWhatsApp(f.telefono!,
+                  onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
                       texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia))),
                   child: const Text('Escribirle por WhatsApp'),
                 ),

@@ -1183,3 +1183,54 @@ String? lineaTuComisionReal(San san) {
   final int pendiente = llegadas > entregado ? llegadas - entregado : 0;
   return textoTuComision(total: total, entregado: entregado, pendiente: pendiente);
 }
+
+/// Mis pagos de cuota ya confirmados, del más reciente al más viejo.
+List<PagoReal> misPagosConfirmadosReal() {
+  final LibroReal l = sanesReales.libro;
+  final Set<String> mias = l.misFilas;
+  final List<PagoReal> r = <PagoReal>[
+    for (final PagoReal p in l.pagos)
+      if (p.tipo == 'cuota' && p.estado == 'confirmado' && mias.contains(p.de) && l.sanDeFecha(p.fechaId) != null) p,
+  ];
+  DateTime cuando(PagoReal p) => p.revisado ?? p.enviado ?? DateTime(2000);
+  r.sort((PagoReal a, PagoReal b) => cuando(b).compareTo(cuando(a)));
+  return r;
+}
+
+/// «Ya pagados» en Pagos: lo que ya pagué y me confirmaron, con «Ver recibo». Los últimos 20 y «Ver más».
+class SeccionYaPagados extends StatefulWidget {
+  const SeccionYaPagados({super.key});
+
+  @override
+  State<SeccionYaPagados> createState() => _EstadoYaPagados();
+}
+
+class _EstadoYaPagados extends State<SeccionYaPagados> {
+  int _limite = 20;
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: sanesReales, builder: (BuildContext context, Widget? _) => _contenido());
+
+  Widget _contenido() {
+    final LibroReal l = sanesReales.libro;
+    final List<PagoReal> todos = misPagosConfirmadosReal();
+    if (todos.isEmpty) return const SizedBox.shrink();
+    final List<PagoReal> ver = todos.length > _limite ? todos.sublist(0, _limite) : todos;
+    return Grupo(titulo: 'Ya pagados', sangria: 72, hijos: <Widget>[
+      for (final PagoReal p in ver)
+        Fila(
+          key: ValueKey<String>('pagado-${p.id}'),
+          inicio: const CuadritoIcono(IconoMiSan.cuota),
+          titulo: <String>[
+            '${sanPorId(l.sanDeFecha(p.fechaId)!)?.nombre ?? ''} · Cuota del '
+                '${l.diaDeFecha(p.fechaId) == null ? '' : fechaCorta(l.diaDeFecha(p.fechaId)!)}: ${rd(p.monto)}',
+            if ((p.revisado ?? p.enviado) != null) 'Confirmado el ${fechaCorta((p.revisado ?? p.enviado)!)}',
+          ].join(' · '),
+          pie: BotonVerRecibo(pagoId: p.id),
+        ),
+      if (todos.length > _limite)
+        Fila(titulo: 'Ver más', alTocar: () => setState(() => _limite += 20)),
+    ]);
+  }
+}

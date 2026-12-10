@@ -1,7 +1,7 @@
+import '../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
-import '../archivos/archivos.dart' show abrirEnlace;
 import '../datos.dart';
 import '../paises.dart' show urlWhatsApp;
 import '../real/acciones_reales.dart';
@@ -108,7 +108,7 @@ Future<void> anotarQuePago(BuildContext context, San san, Miembro m) async {
 Future<void> avisale(BuildContext context, San san, Miembro m) async {
   final String texto = textoAvisale(san, m);
   if (m.telefono.isNotEmpty) {
-    abrirEnlace(urlWhatsApp(m.telefono, texto: texto));
+    abrirEnlaceUnaVez(urlWhatsApp(m.telefono, texto: texto));
     return;
   }
   await Clipboard.setData(ClipboardData(text: texto));
@@ -130,7 +130,7 @@ Future<void> pasarlaALaApp(BuildContext context, San san, Miembro m) async {
   if (e == null || !context.mounted) return;
   final String texto = '${m.corto}, entra a ${san.nombre} en MiSan con tu enlace: $e';
   if (m.telefono.isNotEmpty) {
-    abrirEnlace(urlWhatsApp(m.telefono, texto: texto));
+    abrirEnlaceUnaVez(urlWhatsApp(m.telefono, texto: texto));
   } else {
     await Clipboard.setData(ClipboardData(text: texto));
     if (context.mounted) avisar(context, 'Copiamos su enlace: pégalo donde le escribas.');

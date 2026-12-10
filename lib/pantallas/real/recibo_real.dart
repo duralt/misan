@@ -1,3 +1,4 @@
+import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -47,7 +48,7 @@ class _HojaRecibo extends StatelessWidget {
     final Recibo r = recibo;
     if (!cerrarUnaVez(context)) return;
     final String? tel = r.cobraQuienLoAbre ? r.telefonoDeQuienPago : null;
-    abrirEnlace(tel != null
+    abrirEnlaceUnaVez(tel != null
         ? urlWhatsApp(tel, texto: r.texto)
         : 'https://wa.me/?text=${Uri.encodeComponent(r.texto)}');
   }

@@ -1,3 +1,4 @@
+import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -350,7 +351,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
       if (_entranSolos != true || !mounted) return;
     }
     if (!cerrarUnaVez(context)) return;
-    abrirEnlace(urlWhatsAppDelSan(widget.san, enlace));
+    abrirEnlaceUnaVez(urlWhatsAppDelSan(widget.san, enlace));
   }
 
   @override

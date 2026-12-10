@@ -1,3 +1,4 @@
+import '../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 
 import '../archivos/archivos.dart';
@@ -303,7 +304,7 @@ class PantallaSalida extends StatelessWidget {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
-                      onPressed: () => abrirEnlace(urlWhatsApp(s.tomador!.telefono,
+                      onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(s.tomador!.telefono,
                           texto: invitacionDeSalida(san, s, _enlaceDe(san)))),
                       child: const Text('Enviar invitación'),
                     ),
@@ -392,7 +393,7 @@ class _EstadoHojaOtraPersona extends State<_HojaOtraPersona> {
     }
     if (!estado.aceptarSalida(widget.salida.id, tomador: nuevo)) return;
     final SalidaDeSan s = estado.salidaPorId(widget.salida.id)!;
-    abrirEnlace(urlWhatsApp(nuevo.telefono,
+    abrirEnlaceUnaVez(urlWhatsApp(nuevo.telefono,
         texto: invitacionDeSalida(widget.san, s, _enlaceDe(widget.san))));
     Navigator.of(context).pop();
   }

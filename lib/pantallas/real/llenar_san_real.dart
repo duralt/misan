@@ -1,3 +1,4 @@
+import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -202,7 +203,7 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
               FilledButton.icon(
                 icon: const Icon(Icons.chat_rounded),
                 label: const Text('Enviar por WhatsApp'),
-                onPressed: () => abrirEnlace(urlWhatsAppDelSan(_san, enlace)),
+                onPressed: () => abrirEnlaceUnaVez(urlWhatsAppDelSan(_san, enlace)),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

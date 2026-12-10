@@ -246,6 +246,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (calc != null) _ponerDeCalculadora(calc);
     _inicial = _huella();
     if (modoReal && widget.restaurar) _restaurarLocal();
+    // Lo que llegó ya puesto desde la calculadora se guarda de una vez: si la página se recarga antes de que la
+    // persona toque algo, no se pierde (antes solo se guardaba lo distinto de lo inicial).
+    if (modoReal && calc != null && !widget.restaurar) _guardarLocal(forzar: true);
     final String? id = widget.sinTerminarId;
     final SinTerminar? st = id == null ? null : sinTerminar.de(id);
     if (st != null && st.origen == OrigenSinTerminar.nuevo) {
@@ -313,8 +316,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Modo real: deja lo escrito en el navegador (solo en este teléfono, nada va al servidor) en cada
   /// cambio, para recuperarlo si se recarga la página. Se borra al crear el san o al salir a propósito.
-  void _guardarLocal() {
-    if (_huella() == _inicial) return;
+  void _guardarLocal({bool forzar = false}) {
+    if (!forzar && _huella() == _inicial) return;
     final String ahora = jsonEncode(_campos());
     if (ahora == _ultimoGuardado) return;
     _ultimoGuardado = ahora;

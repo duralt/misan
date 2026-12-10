@@ -1,3 +1,4 @@
+import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -17,7 +18,7 @@ void invitarPorWhatsApp(BuildContext context, PorInvitar p, String san) {
     avisar(context, 'Copiamos el enlace de ${p.nombre}');
     return;
   }
-  abrirEnlace(urlWhatsApp(p.telefono, texto: mensajeDeInvitacion(nombre: p.nombre, san: san, enlace: enlace)));
+  abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: mensajeDeInvitacion(nombre: p.nombre, san: san, enlace: enlace)));
 }
 
 /// El botón de cada persona: «Invitar por WhatsApp» (con celular) o «Copiar su enlace» (sin él).

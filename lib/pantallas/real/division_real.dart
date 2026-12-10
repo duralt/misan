@@ -1,7 +1,8 @@
+import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo, abrirEnlace;
+import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../datos.dart';
 import '../../paises.dart' show celularBonito, urlWhatsApp;
 import '../../real/divisiones_reales.dart';
@@ -374,7 +375,7 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
     return <Widget>[
       const SizedBox(height: 16),
       FilledButton(
-        onPressed: () => abrirEnlace(urlWhatsApp(d.paraTelefono ?? '', texto: textoDeInvitacionDivision(d, enlace))),
+        onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(d.paraTelefono ?? '', texto: textoDeInvitacionDivision(d, enlace))),
         child: const Text('Enviarle el enlace por WhatsApp'),
       ),
       const SizedBox(height: 8),
