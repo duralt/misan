@@ -445,7 +445,7 @@ void main() {
     await tester.tap(find.text('Cómo cobro en este san'));
     await tester.pumpAndSettle();
     expect(find.text(textoPregunta), findsOneWidget);
-    expect(find.text('Elegido'), findsOneWidget);
+    expect(find.textContaining('Elegido', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Por transferencia o depósito'));
     await tester.pumpAndSettle();
     expect(llamadas(f, 'elegir_forma_de_cobro'), <Map<String, Object?>>[

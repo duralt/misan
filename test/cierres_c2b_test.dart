@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
+import 'package:misan/real/celular_propio.dart';
 import 'package:misan/pantallas/armar.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/sanes_reales.dart';
@@ -133,6 +134,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/invitacion');
+    // Aceptar primero revisa el celular propio: se lee antes para que el fallo caiga en responder_invitacion.
+    await celularPropio.cargar();
     f.fallarCon(ErrorDeServidor('El san ya empezó'));
     await tester.tap(find.text('Aceptar'));
     await tester.pumpAndSettle();
