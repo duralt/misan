@@ -43,3 +43,13 @@ jobs:
           echo "::warning::OTROS: $(grep -E 'Expected:|Actual:|Bad state|No element|type .* is not|NoSuchMethod|Null check' test.log | sort -u | head -15 | tr '\n' '|')"
           echo "::warning::DESBORDES: $(grep -E 'overflowed by' test.log | sort -u | head -15 | tr '\n' '|')"
           exit 0
+      - name: Probar en Chrome (sorteo y test/navegador)
+        run: |
+          set +e
+          EXTRA=""; [ -d test/navegador ] && EXTRA="test/navegador"
+          flutter test --no-color --platform chrome test/sorteo_test.dart $EXTRA > chrome.log 2>&1
+          set -e
+          cat chrome.log
+          echo "::notice::RAMA CHROME: $(tail -n 1 chrome.log)"
+          echo "::warning::CHROME FALLAN: $(grep -E '\[E\]|Error|TypeError' chrome.log | sort -u | head -15 | cut -c1-200 | tr '\n' '|')"
+          exit 0

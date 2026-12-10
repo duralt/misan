@@ -56,10 +56,12 @@ jobs:
       - name: Probar el sorteo en Chrome
         run: |
           # Si Chrome y la VM dan distinto, este paso falla y no se publica.
-          flutter test --no-color --platform chrome test/sorteo_test.dart > chrome.log 2>&1
+          # test/navegador/ son pruebas que SOLO corren en un navegador (@TestOn('browser')): lo que la VM no puede ver.
+          EXTRA=""; [ -d test/navegador ] && EXTRA="test/navegador"
+          flutter test --no-color --platform chrome test/sorteo_test.dart $EXTRA > chrome.log 2>&1
           code=$?
           cat chrome.log
-          echo "::notice::RESULTADO SORTEO CHROME: $(tail -n 1 chrome.log)"
+          echo "::notice::RESULTADO CHROME: $(tail -n 1 chrome.log)"
           if [ "$code" -ne 0 ]; then
             echo "::error::CHROME: $(grep -vE '^\s*$' chrome.log | head -25 | tr '\n' '|')"
           fi
