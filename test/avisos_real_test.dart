@@ -137,6 +137,11 @@ void main() {
     // El punto de esta visita se queda aunque ya se marcó como leído.
     expect(find.byWidgetPredicate((Widget w) => w is Semantics && w.properties.label == 'Sin leer'), findsOneWidget);
     expect(veces(f, 'marcar_leidas'), 1);
+    // El servidor ya los tiene leídos: al volver, Inicio los lee otra vez y no hay punto.
+    f.respuestasRpc['mis_avisos'] = <Object?>[
+      fila('a-1', 'Carla Mora se unió a Prueba', leida: true),
+      fila('a-2', 'Berta Luna confirmó tu pago', tipo: 'pago_revisado', leida: true, antes: const Duration(days: 2)),
+    ];
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Avisos'), findsOneWidget);
