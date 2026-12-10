@@ -154,7 +154,8 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
     if (sanesReales.libro.esSinAppFila(b.miembroId)) {
       return '${b.nombre} no tiene la app: lo aprueba quien organiza (${o.nombre}).';
     }
-    if (o.soyYo) return 'Le pediremos a ${b.nombre} que acepte.';
+    final bool esOrganiza = sanesReales.libro.filaOrganiza(widget.san.id) == b.miembroId;
+    if (o.soyYo || esOrganiza) return 'Le pediremos a ${b.nombre} que acepte.';
     return 'Le pediremos a ${b.nombre} que acepte. Después lo aprueba quien organiza (${o.nombre}).';
   }
 
