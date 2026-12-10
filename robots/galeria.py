@@ -29,6 +29,7 @@ INDICE = []
 EVID = []   # notas de evidencia (qué devolvió la base / qué se leyó), van al final del INDICE
 
 def nota(t):
+    t = re.sub(r"\+?1?\s?\(?\d{3}\)?[\s-]?\d{3}-?\d{4}", "<celular>", t)   # nunca se publican celulares
     EVID.append(t)
     print("      NOTA " + t[:150], flush=True)
 FALTAN = [0]
@@ -698,7 +699,7 @@ def pasos(G):
         p.wait_for_timeout(2500)
         import recorrido as RC
         d2 = date.fromisoformat(str(fch[2]["fecha"])[:10])
-        tocar(p, rf"Cuota del \S+ {d2.day} {RC.MESES[d2.month - 1]}", espera=12)
+        tocar(p, re.escape(n1) + rf".*Cuota del \S+ {d2.day} {RC.MESES[d2.month - 1]}", espera=12)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         if not hay(p, r"efectivo"):
@@ -712,7 +713,7 @@ def pasos(G):
         p = abrir(Y)
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(2500)
-        tocar(p, rf"Cuota del \S+ {d1.day} {RC.MESES[d1.month - 1]}", espera=12)
+        tocar(p, re.escape(n1) + rf".*Cuota del \S+ {d1.day} {RC.MESES[d1.month - 1]}", espera=12)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         boton = hay(p, r"^Ya pagué$")
@@ -846,6 +847,9 @@ def pasos(G):
             raise RuntimeError("la división no tiene clave (no se pudo pedir)")
         st, x = A.rpc("ver_division", p_clave=clave.replace("-", "").upper())
         nota(f"ver_division (la invitada, por la clave de 12 letras): HTTP {st}, filas {len(u.lista(x)) if st < 300 else 0}" + (f" — «{u.msg(x)[:100]}»" if st >= 300 else ""))
+        for quien, rr in (("Josué, que la pidió", J), ("Carmen, que organiza", C)):
+            st2, x2 = rr.rpc("ver_division", p_clave=clave.replace("-", "").upper())
+            nota(f"ver_division con la misma clave por {quien}: HTTP {st2}, filas {len(u.lista(x2)) if st2 < 300 else 0}")
         p = contexto(A)
         A.pagina = p
         u.abrir_app(A, "#/d/" + clave.replace("-", "").upper())
