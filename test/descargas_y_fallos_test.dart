@@ -76,6 +76,7 @@ void main() {
       ));
       await tester.tap(find.text('Tocar'));
       await tester.pump();
+      expect(tester.takeException(), isNotNull);
       expect(find.text('Algo salió mal. Inténtalo de nuevo.'), findsOneWidget);
       await tester.tap(find.text('Tocar'));
       await tester.pump();
