@@ -1330,13 +1330,15 @@ def pasos(G):
                 # --- quitar a la tercera (con enlace)
                 pasos_hechos.append("quitar a la tercera")
                 q = armar_de(C, nombre_san)
-                for _ in range(6):
-                    if opt(q, r"Nicolás F", 3):
+                for intento in range(4):
+                    opt(q, r"Nicolás F", 3, indice=min(intento, 1))
+                    q.wait_for_timeout(1500)
+                    if hay(q, r"Quitar del san"):
                         break
                     rodar(q, 450)
                     q.wait_for_timeout(500)
                 else:
-                    tocar(q, r"Nicolás F", espera=6)
+                    nota("Quitar a la tercera: no se llegó a «Quitar del san»; se lee: " + " | ".join(x[:50] for x in u.leidos(q))[:300])
                 q.wait_for_timeout(1500)
                 tocar(q, r"^Quitar del san$", espera=8)
                 q.wait_for_timeout(1500)
@@ -1373,10 +1375,13 @@ def pasos(G):
             p = abrir(C)
             tocar(p, r"^Nuevo san$")
             tocar(p, r"Crear un san")
-            p.wait_for_timeout(2000)
-            if not opt(p, r"Desde Excel", 10):
-                nota(f"[Excel {camino}] «Desde Excel» no se pudo tocar en Nuevo san; se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:260] + "; se abre la ruta /importar directamente")
-                p = abrir(C, ruta="#/importar", esperar_hola=False)
+            p.wait_for_timeout(2500)
+            # 0.32.0: Nuevo san es paso a paso: «¿Qué quieres hacer?» → «Traerlo de Excel» → «Sí, la subo ahora»
+            tocar(p, r"Traerlo de Excel", espera=12)
+            p.wait_for_timeout(1500)
+            esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+            foto(p, f"excel-ya-tienes-{camino}", "Nuevo san paso a paso: «¿Ya tienes tu lista en Excel?»", "Nuevo san → Traerlo de Excel", abajo=False)
+            tocar(p, r"Sí, la subo ahora", espera=8)
             esperar(p, r"Traer desde Excel", espera=15)
             p.wait_for_timeout(1000)
             pasos_hechos.append("«Subir archivo» y plantilla")
