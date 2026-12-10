@@ -1,4 +1,3 @@
-import '../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -85,7 +84,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
 
   /// «Ahora, lo mando yo»: abre WhatsApp con el mensaje y pasa a las respuestas.
   void _enviarPorWhatsApp() {
-    abrirEnlaceUnaVez('https://wa.me/?text=${Uri.encodeComponent(_mensaje())}');
+    abrirEnlace('https://wa.me/?text=${Uri.encodeComponent(_mensaje())}');
     estado.ponerDiasAvisoRenovacion(_san, 0);
     estado.preguntarRenovacion(_san);
   }

@@ -1,4 +1,3 @@
-import '../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 
 import '../archivos/archivos.dart';
@@ -155,7 +154,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
       celular: _celular.e164 ?? _celular.text.trim(),
       mitadesPasa: _pasa,
     );
-    if (!_c.empezo) abrirEnlaceUnaVez(enlaceDeWhatsApp(d));
+    if (!_c.empezo) abrirEnlace(enlaceDeWhatsApp(d));
     Navigator.of(context).pop(d);
   }
 
@@ -369,7 +368,7 @@ class _EstadoPropio extends StatelessWidget {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
-                  onPressed: () => abrirEnlaceUnaVez(enlaceDeWhatsApp(d)),
+                  onPressed: () => abrirEnlace(enlaceDeWhatsApp(d)),
                   child: const Text('Enviar invitación'),
                 ),
               ),
