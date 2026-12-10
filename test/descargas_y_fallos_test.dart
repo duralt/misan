@@ -36,13 +36,13 @@ void main() {
       archivosDescargados.clear();
       await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(find.text('No se pudo descargar el archivo. Inténtalo de nuevo.'), findsOneWidget);
-      expect(find.textContaining('Descargamos'), findsNothing);
+      expect(find.textContaining('Listo: descargamos'), findsNothing);
       expect(find.textContaining('Llénalo con Nombre'), findsNothing);
       // La pantalla sigue viva: el segundo toque funciona.
       fallarDescargas = false;
       await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(archivosDescargados.length, 1);
-      expect(find.text('Descargamos MiSan - plantilla.xlsx'), findsOneWidget);
+      expect(find.text('Listo: descargamos MiSan - plantilla.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
       await cerrar(tester);
     });
   });

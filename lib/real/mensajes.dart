@@ -48,11 +48,20 @@ String mensajeInvitacionPersonal({
       '${turno}Entra aquí para ver los detalles y aceptar o no: $enlace';
 }
 
-/// «medio número», o «2 de sus 5 números» (en un san por números).
+/// Lo que lleva quien recibe la división: «medio número», «1 número» o «2 de sus 5 números» (en un san por números).
 String parteDeDivisionTexto(double numeros, double numerosQuedan) {
   if (numeros < 1) return 'medio número';
   String entero(double x) => x == x.roundToDouble() ? '${x.round()}' : '$x';
+  // Sin lo que le queda a quien divide, «1 de sus 1 números» sonaba a que se quedaba sin nada.
+  if (numerosQuedan <= 0) return numeros == 1 ? '1 número' : '${entero(numeros)} números';
   return '${entero(numeros)} de sus ${entero(numeros + numerosQuedan)} números';
+}
+
+/// «medio número», «1 número», «2 números».
+String numerosTexto(double x) {
+  if (x < 1) return 'medio número';
+  final String n = x == x.roundToDouble() ? '${x.round()}' : '$x';
+  return x == 1 ? '1 número' : '$n números';
 }
 
 /// A3. Lo que se le manda a quien le dividen un número. Sin [llegaB] no dice lo que recibiría; sin

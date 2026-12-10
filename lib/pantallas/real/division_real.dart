@@ -597,15 +597,16 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
     } else {
       cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
       cuerpo.add(const SizedBox(height: 8));
-      cuerpo.add(Text('${d.deNombre} quiere dividir su número contigo: tú llevarías ${parteDeDivisionTexto(d.numeros, d.numerosQuedan)}.',
+      cuerpo.add(Text(
+          d.numerosQuedan > 0 && d.numeros >= 1
+              ? '${d.deNombre} se queda con ${numerosTexto(d.numerosQuedan)} y tú llevarías ${numerosTexto(d.numeros)}.'
+              : '${d.deNombre} quiere dividir su número contigo: tú llevarías ${parteDeDivisionTexto(d.numeros, d.numerosQuedan)}.',
           style: t.textTheme.bodyLarge));
       if (d.cuotaB != null) {
         cuerpo.add(const SizedBox(height: 8));
-        cuerpo.add(Text('Pagarías ${rd(d.cuotaB!)} cada fecha.'));
-        if (d.llegaB != null) {
-          cuerpo.add(Text(
-              'Recibirías ${rd(d.llegaB!)}${d.fechaCobro == null ? '' : ' el ${fechaLarga(d.fechaCobro!).toLowerCase()}'}.'));
-        }
+        cuerpo.add(Text(
+            'Pagarías ${rd(d.cuotaB!)} cada fecha'
+            '${d.llegaB == null ? '' : ' · cobrarías ${rd(d.llegaB!)}${d.fechaCobro == null ? '' : ' el ${fechaLarga(d.fechaCobro!).toLowerCase()}'}'}.'));
       }
       if (d.sanEmpezado && d.monto != null) {
         cuerpo.add(Text('El san ya empezó: para entrar pagas ${rd(d.monto!)}.'));

@@ -78,9 +78,10 @@ Future<void> llegarAlResumen(
       await tocarTexto(tester, '$porFecha por fecha · ${n ~/ int.parse(porFecha)} fechas');
     }
     if (maximoMenos == null) {
-      await tocarTexto(tester, 'Los que quiera');
+      await tester.tap(find.textContaining('Hasta ').first);
+      await tester.pumpAndSettle();
     } else {
-      await tocarTexto(tester, 'Pongo un máximo');
+      await tocarTexto(tester, 'Pongo otro máximo');
       for (int i = 0; i < maximoMenos; i++) {
         await tester.tap(find.byTooltip('Menos'));
         await tester.pumpAndSettle();

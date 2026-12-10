@@ -62,7 +62,8 @@ void main() {
       expect(find.text('En cada fecha, ¿cuántos números cobran?'), findsOneWidget);
       await tocarTexto(tester, 'Uno solo');
       expect(find.text('¿Cuántos números puede llevar una persona?'), findsOneWidget);
-      await tocarTexto(tester, 'Los que quiera');
+      await tester.tap(find.textContaining('Hasta ').first);
+      await tester.pumpAndSettle();
       expect(find.text('¿Quién reparte los números?'), findsOneWidget);
       await tocarTexto(tester, 'Yo los asigno');
       // Por números el orden lo sortea la app: no se pregunta.
@@ -76,7 +77,8 @@ void main() {
       await hastaElNombre(tester);
       // Aún no se sabe: se cuenta lo de «igual para todos» (con sorteo y pago directo).
       expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
-      expect(find.text('Pregunta 2 de 9'), findsOneWidget);
+      expect(find.text('Pregunta 2'), findsOneWidget);
+      expect(find.textContaining(' de 9'), findsNothing);
       await tocarTexto(tester, 'No, cada quien lleva los números que quiera');
       expect(find.text('Pregunta 3 de 11'), findsOneWidget);
       await tester.tap(find.byTooltip('Volver'));
@@ -120,14 +122,16 @@ void main() {
       await abrir(tester);
       await llegarAlResumen(tester, nombre: 'San viejo');
       await tocarTexto(tester, 'Nombre');
-      expect(find.text('¿Cómo se llama tu san?'), findsOneWidget);
+      expect(find.text('Cambiar el nombre'), findsOneWidget);
+      expect(find.textContaining('Pregunta '), findsNothing);
+      expect(find.text('Guardar y volver'), findsOneWidget);
       await escribirCampo(tester, 'Nombre del san', 'San nuevo');
-      await seguirPregunta(tester);
+      await tocarTexto(tester, 'Guardar y volver');
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('San nuevo'), findsOneWidget);
       // Una pregunta de opciones también regresa de una vez.
       await tocarTexto(tester, 'Quién cobra primero');
-      expect(find.text('¿Cómo se decide quién cobra primero?'), findsOneWidget);
+      expect(find.text('Cambiar quién cobra primero'), findsOneWidget);
       await tocarTexto(tester, 'Yo pongo las fechas');
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('Lo pones tú'), findsOneWidget);
@@ -224,7 +228,7 @@ void main() {
       await seguirPregunta(tester);
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('San calculado'), findsOneWidget);
-      expect(find.textContaining('Cada turno recibe ${rd(12000)}'), findsOneWidget);
+      expect(find.textContaining('Cada turno cobra ${rd(12000)}'), findsOneWidget);
       await cerrar(tester);
     });
 

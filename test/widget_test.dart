@@ -277,12 +277,7 @@ void main() {
       await abrir(tester, '/nuevo');
       await llegarAlResumen(tester, porNumeros: true, porFecha: '10', cadaQuienElige: true);
       expect(find.text('Así queda tu san'), findsOneWidget);
-      await tester.scrollUntilVisible(find.textContaining('Son 100 números'), 150,
-          scrollable: find.byType(Scrollable).first);
-      expect(
-        find.text('Son 100 números. Cada número cobra RD\$10,000. En cada fecha cobran 10 números.'),
-        findsOneWidget,
-      );
+      expect(find.text('Cada número cobra RD\$10,000'), findsOneWidget);
       await tocarTexto(tester, 'Más opciones');
       expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1783,9 +1778,9 @@ void main() {
     await escribirCampo(tester, 'Cada número paga (RD\$)', '1001');
     await tester.pump();
     expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar y volver')).onPressed, isNull);
     await escribirCampo(tester, 'Cada número paga (RD\$)', '1002');
-    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Guardar y volver');
     expect(find.text('Así queda tu san'), findsOneWidget);
     await cerrar(tester);
   });
@@ -2161,7 +2156,8 @@ void main() {
     await seguirPregunta(tester);
     await seguirPregunta(tester);
     await tocarTexto(tester, 'Uno solo');
-    await tocarTexto(tester, 'Los que quiera');
+    await tester.tap(find.textContaining('Hasta ').first);
+    await tester.pumpAndSettle();
     expect(find.text('¿Quién reparte los números?'), findsOneWidget);
     expect(find.text('Yo los asigno'), findsOneWidget);
     expect(find.text('Cada quien elige al entrar'), findsOneWidget);
@@ -2317,12 +2313,12 @@ void main() {
     await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(estado.plus, isTrue);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     // Con Plus, la función se abre directo.
     await abrirMenu(tester, 'Exportar a Excel');
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
@@ -2335,7 +2331,7 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsNothing);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsNothing);
     expect(estado.plus, isFalse);
     await cerrar(tester);
   });
@@ -2450,7 +2446,7 @@ void main() {
     await abrir(tester, '/importar');
     await tester.tap(find.text('Descargar modelo'));
     await tester.pump();
-    expect(find.text('Descargamos Modelo MiSan.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos Modelo MiSan.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.enterText(
         find.byType(TextField).first,
