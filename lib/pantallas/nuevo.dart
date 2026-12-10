@@ -1403,12 +1403,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           seguir: _maxPongo || _marca(_Q.maximo),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Los que quiera', 'Hasta lo que se cobra en una fecha', !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
+              _opcion('Hasta ${contar(_topeUsado, 'número', 'números')}', _porFecha > 10 ? 'El máximo que se permite' : 'Lo que cobra una fecha', !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
                 _maxPongo = false;
                 _topeTocado = false;
                 _avanzar();
               }),
-              _opcion('Pongo un máximo', 'Tú decides hasta cuántos', _maxPongo, () {
+              _opcion('Pongo otro máximo', 'Tú decides hasta cuántos', _maxPongo, () {
                 setState(() {
                   _maxPongo = true;
                   _topeTocado = true;
@@ -1705,7 +1705,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           if (_porNumeros) ...<Widget>[
             _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),
             _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
-            _filaResumen('Máximo por persona', _topeTocado ? '$_topeUsado' : 'Los que quiera', _Q.maximo),
+            _filaResumen('Máximo por persona', contar(_topeUsado, 'número', 'números'), _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
             _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),

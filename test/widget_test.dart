@@ -2161,7 +2161,8 @@ void main() {
     await seguirPregunta(tester);
     await seguirPregunta(tester);
     await tocarTexto(tester, 'Uno solo');
-    await tocarTexto(tester, 'Los que quiera');
+    await tester.tap(find.textContaining('Hasta ').first);
+    await tester.pumpAndSettle();
     expect(find.text('¿Quién reparte los números?'), findsOneWidget);
     expect(find.text('Yo los asigno'), findsOneWidget);
     expect(find.text('Cada quien elige al entrar'), findsOneWidget);

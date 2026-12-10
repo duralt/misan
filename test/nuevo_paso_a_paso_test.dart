@@ -62,7 +62,8 @@ void main() {
       expect(find.text('En cada fecha, ¿cuántos números cobran?'), findsOneWidget);
       await tocarTexto(tester, 'Uno solo');
       expect(find.text('¿Cuántos números puede llevar una persona?'), findsOneWidget);
-      await tocarTexto(tester, 'Los que quiera');
+      await tester.tap(find.textContaining('Hasta ').first);
+      await tester.pumpAndSettle();
       expect(find.text('¿Quién reparte los números?'), findsOneWidget);
       await tocarTexto(tester, 'Yo los asigno');
       // Por números el orden lo sortea la app: no se pregunta.
