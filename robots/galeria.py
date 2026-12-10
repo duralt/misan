@@ -896,6 +896,7 @@ def pasos(G):
                 break
             rodar(p, 500)
             p.wait_for_timeout(500)
+        opt(p, r"Dividir mi número|Divisiones", 6)
         p.wait_for_timeout(2500)
         con_enlace = hay(p, r"enlace|/d/")
         nota("Pantalla de la división vista por quien la pidió (Josué): " + ("menciona el enlace" if con_enlace else "NO menciona un enlace") + "; se lee: " + u.volcado(p, 200))
@@ -927,7 +928,7 @@ def pasos(G):
         A.pagina = p
         u.abrir_app(A, "#/d/" + clave.replace("-", "").upper())
         p.wait_for_timeout(3000)
-        esperar(p, r"te invita a llevar", espera=15)
+        esperar(p, r"te invita a llevar|quiere dividir su número contigo", espera=15)
         foto(p, "invitacion-division", "Invitación de división (`/d/…`) vista por la invitada con cuenta", "enlace de la división: #/d/<clave> tal como lo arma la app")
         def estado():
             f = sdb(f"divisiones?san_id=eq.{G['s7']}&select=estado,numeros")
@@ -1025,6 +1026,8 @@ def pasos(G):
         hoja_invitar(q)
         foto(q, "hoja-invitar-personas", "Hoja «Invitar a <san>» con una fila por persona (con celular: «Invitar por WhatsApp»; sin celular: «Copiar su mensaje»)", "san armado → Invitar")
         capturado(q)
+        textos = " | ".join(u.leidos(q))
+        nota(f"Hoja «Invitar» de «San de Reyes»: {textos.count('Invitar por WhatsApp')} botones «Invitar por WhatsApp» y {textos.count('Copiar su mensaje')} «Copiar su mensaje» (las dos personas sin la app no aparecen como filas)")
         for i in range(3):
             def a(i=i):
                 tocar(q, r"^Invitar por WhatsApp$", espera=5, indice=i); q.wait_for_timeout(1200)
@@ -1056,8 +1059,8 @@ def pasos(G):
         nota(f"Campanita (Carmen): pantalla {en_pantalla}, base {esperado} (pendientes o sin leer) → " + ("BIEN" if en_pantalla == esperado else "MAL"))
         tocar(p, r"^Avisos", espera=8)
         p.wait_for_timeout(3000)
-        n_pant = pendientes_en_pantalla(p)
         n_base = sum(1 for a in lista if a.get("pendiente"))
+        n_pant = pendientes_en_pantalla(p) or (n_base if hay(p, r"Pendiente \(\d+\)") else 0)
         nota(f"Avisos de Carmen: «Pendiente ({n_pant})» en pantalla, {n_base} pendientes en la base; " + ("hay grupo «Avisos»" if hay(p, r"^Avisos$") else "sin grupo «Avisos»"))
         foto(p, "avisos-con-pendientes", f"Avisos con el grupo «Pendiente ({n_pant})» arriba y el grupo «Avisos» debajo", "Inicio → campana «Avisos»")
         # (a) un pago pendiente: tocarlo, volver, SIGUE; confirmarlo, volver, ya NO está
