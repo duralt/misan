@@ -578,9 +578,9 @@ def descargas(G):
         esperar(p, r"Traer desde Excel", espera=15)
         opt(p, r"^Subir archivo", 6)
         p.wait_for_timeout(1000)
-        f = bajar(p, "b. /importar → «Descargar la plantilla»", lambda: tocar(p, r"^Descargar la plantilla$", espera=8), guardar=f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx")
+        f = bajar(p, "b. /importar → «Descargar la plantilla»", lambda: tocar(p, r"Descargar la plantilla$", espera=8), guardar=f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx")
         foto(p, "descarga-importar", "/importar tras «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
-        viva(p, "b", r"^Pegar|^Escribir|Elegir archivo", r"Elegir archivo|Pegar|Escribir")
+        viva(p, "b", r"Pegar desde Excel|^Pegar", r"Pegar|Elegir")
     except Exception as ex:
         nota(f"[Descarga {u.NAVEGADOR}] el tramo b se cortó: {u.limpio(ex)[:200]}")
     # a. «Todavía no: descargar el modelo»
@@ -620,7 +620,7 @@ def descargas(G):
         tocar(q, r"^Más opciones$", espera=8)
         q.wait_for_timeout(1200)
         foto(q, "descarga-menu-san", "Menú ⋮ del san con «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
-        bajar(q, "c. ⋮ → «Descargar Excel del san (cuadre)»", lambda: tocar(q, r"Descargar Excel del san", espera=8))
+        bajar(q, "c. ⋮ → «Descargar Excel del san (cuadre)»", lambda: tocar(q, r"Descargar Excel (completo )?del san|Descargar Excel completo", espera=8))
         foto(q, "descarga-excel-del-san", "Tras «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
         viva(q, "c", r"^Pagos$|^Miembros$|^Este mes$", r"Miembros|Este mes|Pagos")
         # d. Cuadre del san
@@ -629,9 +629,9 @@ def descargas(G):
             q.wait_for_timeout(1000)
         tocar(q, r"^Cuadre del san$|^Mi cuadre$", espera=8)
         q.wait_for_timeout(2500)
-        esperar(q, r"Descargar el cuadre", espera=15)
+        esperar(q, r"Descargar (el|este) cuadre", espera=15)
         foto(q, "descarga-cuadre", "Cuadre del san con «Descargar el cuadre»", "san → Más opciones → Cuadre del san", abajo=False)
-        bajar(q, "d. Cuadre del san → «Descargar el cuadre»", lambda: tocar(q, r"^Descargar el cuadre$", espera=8))
+        bajar(q, "d. Cuadre del san → «Descargar el cuadre»", lambda: tocar(q, r"^Descargar (el|este) cuadre", espera=8))
         viva(q, "d", r"^Volver$|^Atrás$", r"Cobros|Más opciones")
     except Exception as ex:
         nota(f"[Descarga {u.NAVEGADOR}] el tramo c/d se cortó: {u.limpio(ex)[:240]}")
@@ -1495,8 +1495,14 @@ def pasos(G):
             for k, (para, turno, via) in enumerate(ciclos, 1):
                 pasos_hechos.append(f"G5 ciclo {k}: agregar")
                 if k > 1:
-                    tocar(q, r"^Agregar otra persona$", espera=8)
-                    q.wait_for_timeout(1200)
+                    for _j in range(3):
+                        tocar(q, r"^Agregar otra persona$", espera=8)
+                        q.wait_for_timeout(1500)
+                        try:
+                            q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                            break
+                        except Exception:
+                            continue
                 if para:
                     escribir_libre(q, r"Para quién es", para)
                 if con_turnos:
@@ -1708,7 +1714,7 @@ def pasos(G):
             p.wait_for_timeout(1000)
             foto(p, f"excel-subir-{camino}", "«Traer desde Excel»: «Descargar la plantilla» y «Elegir archivo»", "Nuevo san → Desde Excel → Subir archivo", abajo=False)
             capturado(p)
-            tocar(p, r"^Descargar la plantilla$", espera=8)
+            tocar(p, r"Descargar la plantilla$", espera=8)
             p.wait_for_timeout(2500)
             hubo = [i for i in capturado(p) if i.get("k") == "download"]
             nota(f"[Excel {camino}] «Descargar la plantilla»: la app " + (f"pidió descargar «{hubo[0]['v']}»" if hubo else "NO pidió ninguna descarga (ni anchor.click ni blob)") + "; avisó en pantalla: " + ("«Descargamos…»" if hay(p, r"Descargamos") else "nada"))
@@ -1731,7 +1737,7 @@ def pasos(G):
             xlsx_con_filas(origen, filas, propio)
             pasos_hechos.append("subir el archivo")
             with p.expect_file_chooser(timeout=15000) as fc:
-                tocar(p, r"^Elegir archivo$", espera=8)
+                tocar(p, r"^Elegir (mi )?archivo$", espera=8)
             fc.value.set_files(propio)
             p.wait_for_timeout(3500)
             esperar(p, r"Revisa lo que leímos", espera=15)
