@@ -152,7 +152,7 @@ void main() {
       (WidgetTester tester) async {
     final ServidorFalso f = servidorQueArma();
     f.respuestasRpc['invitaciones_del_san'] = <Object?>[
-      <String, Object?>{'miembro_id': 'm-10', 'codigo': 'aB3-dE5_gH7jK9mN'},
+      <String, Object?>{'miembro_id': 'm-21', 'codigo': 'aB3-dE5_gH7jK9mN'},
     ];
     prepararReal(f);
     await crearSanIgual(tester);
@@ -183,7 +183,7 @@ void main() {
     // Elsa acepta (en el servidor) y la app vuelve a leer.
     f.tablas['miembros'] = <Map<String, Object?>>[
       for (final Map<String, Object?> m in f.tablas['miembros']!)
-        m['id'] == 'm-10' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
+        m['id'] == 'm-21' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
     ];
     await sanesReales.cargar();
     await tester.pumpAndSettle();
@@ -217,8 +217,8 @@ void main() {
     expect(find.textContaining('· 1 fecha'), findsOneWidget);
     await seguir(tester, 'Agregar personas', paso: 'barra');
     expect(find.byType(PantallaArmar), findsOneWidget);
-    await agregar(tester, 'Elsa Mora', celular: '8095550101');
-    await agregar(tester, 'Gil Soto', celular: '8095550102');
+    await agregar(tester, 'Elsa Mora', sinApp: true);
+    await agregar(tester, 'Gil Soto', sinApp: true);
     await agregar(tester, 'Ivo Paz', sinApp: true);
     await seguir(tester, 'Listo');
     expect(veces(f, 'cambiar_cupo'), 0);
@@ -236,7 +236,7 @@ void main() {
     f.alLlamar!('crear_san', const <String, Object?>{});
     await abrir(tester, '/san/s-9');
     await seguir(tester, 'Agregar personas');
-    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    await agregar(tester, 'Elsa Mora', sinApp: true);
     f.fallarCon(ErrorDeServidor('El san ya empezó'));
     await seguir(tester, 'Listo');
     expect(find.text('El san ya empezó'), findsOneWidget);
@@ -262,7 +262,7 @@ void main() {
     };
     await abrir(tester, '/san/s-9');
     await seguir(tester, 'Agregar personas');
-    await agregar(tester, 'Elsa Mora', celular: '8095550101');
+    await agregar(tester, 'Elsa Mora', sinApp: true);
     await seguir(tester, 'Listo');
     // Primero subió el cupo a 2 y, como el armado falló, volvió a 1.
     final List<Object?> cupos = <Object?>[
@@ -328,8 +328,8 @@ void main() {
     Future<ServidorFalso> armarConTres(WidgetTester tester) async {
       final ServidorFalso f = servidorConContactos(sinContacto: 'Hugo Paz');
       f.respuestasRpc['invitaciones_del_san'] = <Object?>[
-        <String, Object?>{'miembro_id': 'm-10', 'nombre': 'Elsa Mora', 'numeros': 1, 'codigo': 'aB3-dE5_gH7jK9mN'},
-        <String, Object?>{'miembro_id': 'm-11', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
+        <String, Object?>{'miembro_id': 'm-21', 'nombre': 'Elsa Mora', 'numeros': 1, 'codigo': 'aB3-dE5_gH7jK9mN'},
+        <String, Object?>{'miembro_id': 'm-22', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
       ];
       prepararReal(f);
       await crearSanIgual(tester);
@@ -352,7 +352,7 @@ void main() {
       await tester.tap(find.text('Enviar invitación').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
-      expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));
+      expect(enlacesAbiertos.single, startsWith('https://wa.me/?text='));
       final String textoElsa = Uri.parse(enlacesAbiertos.single).queryParameters['text']!;
       expect(textoElsa, startsWith('Hola Elsa Mora, '));
       expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
@@ -377,17 +377,17 @@ void main() {
       expect(find.text('Invitar por WhatsApp'), findsOneWidget);
       await tester.tap(find.text('Invitar por WhatsApp'));
       await tester.pumpAndSettle();
-      expect(enlacesAbiertos.single, startsWith('https://wa.me/18095550101?text='));
+      expect(enlacesAbiertos.single, startsWith('https://wa.me/?text='));
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
       // Elsa acepta: ya no hay botón para ella.
       enlacesAbiertos.clear();
       f.tablas['miembros'] = <Map<String, Object?>>[
         for (final Map<String, Object?> m in f.tablas['miembros']!)
-          m['id'] == 'm-10' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
+          m['id'] == 'm-21' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5'} : m,
       ];
       f.respuestasRpc['invitaciones_del_san'] = <Object?>[
-        <String, Object?>{'miembro_id': 'm-11', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
+        <String, Object?>{'miembro_id': 'm-22', 'nombre': 'Hugo Paz', 'numeros': 1, 'codigo': 'zZ9-yY8_xX7wV6uT'},
       ];
       await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-9'));
       await tester.pumpAndSettle();
@@ -407,6 +407,118 @@ void main() {
       await agregar(tester, 'Gil Soto', sinApp: true);
       await seguir(tester, 'Listo', paso: 'guardar la gente');
       expect(find.widgetWithText(AppBar, 'Invitaciones'), findsNothing);
+      await cerrar(tester);
+    });
+  });
+
+  group('0.31.0: «Con su enlace»', () {
+    Future<ServidorFalso> conElsa(WidgetTester tester, {String boton = 'Solo agregar'}) async {
+      enlacesAbiertos.clear();
+      invitacionesEnviadas.clear();
+      final ServidorFalso f = servidorQueArma();
+      prepararReal(f);
+      await crearSanIgual(tester);
+      await seguir(tester, 'Agregar persona', paso: 'abrir la hoja');
+      expect(find.widgetWithText(TextField, 'Teléfono'), findsNothing);
+      await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), 'Elsa');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(boton));
+      await tester.tap(find.text(boton), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      return f;
+    }
+
+    testWidgets('«Agregar y enviar por WhatsApp»: una sola llamada a agregar_enlace, abre wa.me y sin marca de teléfono',
+        (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester, boton: 'Agregar y enviar por WhatsApp');
+      expect(veces(f, 'agregar_enlace'), 1);
+      expect(datosDe(f, 'agregar_enlace')['p_para'], 'Elsa');
+      expect(enlacesAbiertos.length, 1);
+      expect(enlacesAbiertos.single, startsWith('https://wa.me/?text='));
+      final String texto = Uri.parse(enlacesAbiertos.single).queryParameters['text']!;
+      expect(texto, startsWith('Hola Elsa, '));
+      expect(texto, contains('cod1-aB3dE5gH7jK9mN'));
+      expect(find.text('Sin aceptar'), findsOneWidget);
+      expect(find.text('Enviarle la invitación'), findsOneWidget);
+      expect(find.text('Copiar el mensaje'), findsOneWidget);
+      expect(find.text('Falta el teléfono'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('«Agregar y copiar el mensaje» no abre WhatsApp', (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester, boton: 'Agregar y copiar el mensaje');
+      expect(veces(f, 'agregar_enlace'), 1);
+      expect(enlacesAbiertos, isEmpty);
+      expect(find.text('Sin aceptar'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('si agregar_enlace falla, la persona no se agrega y se ve el error del servidor',
+        (WidgetTester tester) async {
+      enlacesAbiertos.clear();
+      final ServidorFalso f = servidorQueArma();
+      prepararReal(f);
+      final void Function(String, Map<String, Object?>) normal = f.alLlamar!;
+      f.alLlamar = (String funcion, Map<String, Object?> d) {
+        if (funcion == 'agregar_enlace') throw ErrorDeServidor('Solo quedan 0 números');
+        normal(funcion, d);
+      };
+      await crearSanIgual(tester);
+      await seguir(tester, 'Agregar persona');
+      await tester.tap(find.text('Solo agregar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Solo quedan 0 números'), findsOneWidget);
+      expect(find.text('Sin aceptar'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('quitar a quien tiene enlace pide confirmar y llama a retirar_invitacion', (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester);
+      await tester.tap(find.text('Elsa').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Quitar del san'));
+      await tester.tap(find.text('Quitar del san'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Quitar a Elsa?'), findsOneWidget);
+      expect(find.text('Su enlace dejará de servir.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Quitar'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'retirar_invitacion'), 1);
+      expect(datosDe(f, 'retirar_invitacion')['p_miembro'], 'm-21');
+      expect(find.text('Sin aceptar'), findsNothing);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+    });
+
+    testWidgets('al volver a la pestaña se reconcilia: quien aceptó, con su nombre real; quien ya no está, con «Quitar»',
+        (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester);
+      f.tablas['miembros'] = <Map<String, Object?>>[
+        for (final Map<String, Object?> m in f.tablas['miembros']!)
+          m['id'] == 'm-21' ? <String, Object?>{...m, 'estado': 'activo', 'persona_id': 'p-5', 'nombre': 'Elsa Real'} : m,
+      ];
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Aceptó'), findsOneWidget);
+      expect(find.text('Elsa Real'), findsWidgets);
+      f.tablas['miembros'] = <Map<String, Object?>>[f.tablas['miembros']!.first];
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Ya no está'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Quitar'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+    });
+
+    testWidgets('«Listo» manda el miembro_id de quien tiene enlace, sin nombre ni teléfono', (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester);
+      await agregar(tester, 'Gil Soto', sinApp: true);
+      await seguir(tester, 'Listo', paso: 'guardar');
+      final List<Object?> gente = datosDe(f, 'armar_san')['p_gente']! as List<Object?>;
+      final Map<Object?, Object?> elsa = gente.cast<Map<Object?, Object?>>().firstWhere((Map<Object?, Object?> g) => g['miembro_id'] != null);
+      expect(elsa['miembro_id'], 'm-21');
+      expect(elsa.containsKey('nombre'), isFalse);
+      expect(elsa.containsKey('telefono'), isFalse);
       await cerrar(tester);
     });
   });
