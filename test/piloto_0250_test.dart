@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/acciones_reales.dart' show datosDeCrear;
@@ -82,39 +83,40 @@ void main() {
   });
 
   group('Nuevo san', () {
-    testWidgets('«Por números» tiene «Tope de personas (opcional)» con su ayuda; «Igual» no', (tester) async {
+    testWidgets('«Por números» tiene «Tope de personas (opcional)» en «Más opciones»; «Igual» no', (tester) async {
       await abrir(tester, servidorConSesion(), '/nuevo');
-      expect(find.text('¿Cuántas personas?'), findsOneWidget);
-      expect(find.text('De 2 a 100 personas. Cada una lleva un número.'), findsOneWidget);
+      await llegarAlResumen(tester);
+      await tocarTexto(tester, 'Más opciones');
       expect(find.text('Tope de personas (opcional)'), findsNothing);
-      await tester.tap(find.text('Por números'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reparte-fecha')), '20000');
-      await tester.pumpAndSettle();
+      await cerrar(tester);
+      await abrir(tester, servidorConSesion(), '/nuevo');
+      await llegarAlResumen(tester, porNumeros: true, numeros: '20', cadaQuienElige: true);
+      await tocarTexto(tester, 'Más opciones');
       expect(find.text('Tope de personas (opcional)'), findsOneWidget);
       expect(find.text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.'), findsOneWidget);
       await cerrar(tester);
     });
 
-    testWidgets('el rango se valida antes de seguir con el mensaje del servidor', (tester) async {
+    testWidgets('el rango se valida antes de crear con el mensaje del servidor', (tester) async {
       await abrir(tester, servidorConSesion(), '/nuevo');
-      await tester.tap(find.text('Por números'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reparte-fecha')), '20000');
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
-      await tester.pumpAndSettle();
-      // 20 números repartidos en 10 fechas.
-      await tester.enterText(find.byKey(const Key('tope-personas')), '1');
-      await tester.pumpAndSettle();
+      await llegarAlResumen(tester, porNumeros: true, numeros: '20', cadaQuienElige: true);
+      await tocarTexto(tester, 'Más opciones');
+      Future<void> poner(String v) async {
+        final Finder f = find.byKey(const Key('tope-personas'));
+        await tester.ensureVisible(f);
+        await tester.enterText(f, v);
+        await tester.pumpAndSettle();
+      }
+
+      bool crearApagado() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed == null;
+      await poner('1');
       expect(find.textContaining('El tope de personas va de 2 a '), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
-      await tester.enterText(find.byKey(const Key('tope-personas')), '21');
-      await tester.pumpAndSettle();
+      expect(crearApagado(), isTrue);
+      await poner('21');
       expect(find.textContaining('El tope de personas va de 2 a '), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('tope-personas')), '8');
-      await tester.pumpAndSettle();
+      await poner('8');
       expect(find.textContaining('El tope de personas va de 2 a '), findsNothing);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
+      expect(crearApagado(), isFalse);
       await cerrar(tester);
     });
   });

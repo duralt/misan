@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'nuevo_ayuda.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/estado_cuenta.dart';
@@ -171,17 +173,8 @@ void main() {
         home: const PantallaNuevoSan(dentro: 3),
       ));
       await tester.pump();
-      Future<void> hastaGanancia() async {
-        final Finder nombre = find.widgetWithText(TextField, 'Nombre del san');
-        await tester.enterText(nombre, 'San de prueba');
-        await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '1000');
-        await tester.pump();
-        await tester.tap(find.text('Seguir'));
-        await tester.pumpAndSettle();
-      }
-
-      await hastaGanancia();
-      await tester.scrollUntilVisible(find.text('Quien organiza cobra una comisión'), 150,
+      await llegarAlResumen(tester);
+      await tester.scrollUntilVisible(find.text('Ya hay gente dentro: no se puede cambiar.'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsOneWidget);
       expect(find.text('Sin comisión'), findsOneWidget);
@@ -196,13 +189,7 @@ void main() {
         home: const PantallaNuevoSan(),
       ));
       await tester.pump();
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
-      await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '1000');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Quien organiza cobra una comisión'), 150,
-          scrollable: find.byType(Scrollable).first);
+      await llegarAlResumen(tester);
       expect(find.text('Ya hay gente dentro: no se puede cambiar.'), findsNothing);
       expect(find.text('Sin comisión'), findsNothing);
       await tester.pumpWidget(const SizedBox());

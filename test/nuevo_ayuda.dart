@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Ayudas para recorrer «Nuevo san» paso a paso en las pruebas.
+Future<void> tocarTexto(WidgetTester tester, String texto) async {
+  final Finder f = find.text(texto);
+  expect(f, findsWidgets, reason: 'No hay «$texto» en la pantalla');
+  await tester.ensureVisible(f.first);
+  await tester.pumpAndSettle();
+  await tester.tap(f.first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> escribirCampo(WidgetTester tester, String etiqueta, String valor) async {
+  final Finder f = find.widgetWithText(TextField, etiqueta);
+  expect(f, findsOneWidget, reason: 'No hay el campo «$etiqueta»');
+  await tester.enterText(f, valor);
+  await tester.pump();
+}
+
+Future<void> seguirPregunta(WidgetTester tester) => tocarTexto(tester, 'Seguir');
+
+/// Responde las preguntas de «Nuevo san» (empezando en «¿Qué quieres hacer?» o en el nombre) hasta el
+/// resumen «Así queda tu san». Lo no dicho va con lo de siempre: quincenal 15 y 30, sorteo, directo, sin comisión.
+Future<void> llegarAlResumen(
+  WidgetTester tester, {
+  String nombre = 'San de prueba',
+  bool porNumeros = false,
+  String cuota = '1000',
+  String frecuencia = 'Quincenal',
+  String? personas,
+  String? numeros,
+
+  /// Por números: null = «Uno solo»; si no, cuántos cobran en cada fecha.
+  String? porFecha,
+
+  /// Por números: null = «Los que quiera».
+  bool cadaQuienElige = false,
+
+  /// Para «igual»: «Que lo sortee la app», «Yo pongo las fechas» o «Se rifa en cada entrega».
+  String orden = 'Que lo sortee la app',
+  bool pagaAMi = false,
+
+  /// Se detiene en «¿Cobras comisión por organizar?» sin responder.
+  bool pararEnComision = false,
+
+  /// Se detiene en «¿Cuándo se rifa?» sin responder.
+  bool pararEnRifa = false,
+}) async {
+  if (find.text('¿Qué quieres hacer?').evaluate().isNotEmpty) await tocarTexto(tester, 'Crear un san');
+  await escribirCampo(tester, 'Nombre del san', nombre);
+  await seguirPregunta(tester);
+  await tocarTexto(tester, porNumeros ? 'No, cada quien lleva los números que quiera' : 'Sí, todos pagan y cobran igual');
+  await escribirCampo(tester, porNumeros ? 'Cada número paga (RD\$)' : 'Cuota en RD\$', cuota);
+  await seguirPregunta(tester);
+  await tocarTexto(tester, frecuencia);
+  await seguirPregunta(tester);
+  await seguirPregunta(tester); // primer pago
+  if (porNumeros) {
+    if (numeros != null) await escribirCampo(tester, 'Números', numeros);
+    await seguirPregunta(tester);
+    if (porFecha == null) {
+      await tocarTexto(tester, 'Uno solo');
+    } else {
+      await tocarTexto(tester, 'Varios en la misma fecha');
+      await escribirCampo(tester, 'Números por fecha', porFecha);
+      await seguirPregunta(tester);
+    }
+    await tocarTexto(tester, 'Los que quiera');
+    await tocarTexto(tester, cadaQuienElige ? 'Cada quien elige al entrar' : 'Yo los asigno');
+  } else {
+    if (personas != null) await escribirCampo(tester, 'Personas', personas);
+    await seguirPregunta(tester);
+    await tocarTexto(tester, orden);
+    if (orden == 'Se rifa en cada entrega') {
+      if (pararEnRifa) return;
+      await tocarTexto(tester, 'Cuando se reúna el dinero');
+    }
+  }
+  if (find.text('¿A quién se le paga la cuota?').evaluate().isNotEmpty) {
+    await tocarTexto(tester, pagaAMi ? 'A mí, y yo entrego' : 'Directo a quien cobra');
+  }
+  if (pararEnComision) return;
+  if (find.text('¿Cobras comisión por organizar?').evaluate().isNotEmpty) await tocarTexto(tester, 'No');
+  expect(find.text('Así queda tu san'), findsOneWidget);
+}

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'nuevo_ayuda.dart';
 import 'package:misan/ayudas.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
@@ -168,19 +170,21 @@ void main() {
   });
 
   group('en su pantalla', () {
-    prueba('Nuevo san: «Igual para todos», «Por números» y la ganancia',
-        (WidgetTester tester) async {
+    prueba('Nuevo san: «Igual para todos» y «Por números»', (WidgetTester tester) async {
       await abrir(tester, '/nuevo');
+      await tocarTexto(tester, 'Crear un san');
+      await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
+      await seguirPregunta(tester);
       await comprobar(tester, Ayudas.igualParaTodos);
       await comprobar(tester, Ayudas.porNumeros);
-      await tester.tap(find.text('Por números'));
-      await tester.pump();
-      await tester.tap(find.text('Cada quien al entrar'));
-      await tester.pump();
-      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    prueba('Nuevo san: la ganancia', (WidgetTester tester) async {
+      await abrir(tester, '/nuevo');
+      await llegarAlResumen(tester,
+          nombre: 'San de la cuadra', porNumeros: true, cadaQuienElige: true, pararEnComision: true);
       await comprobar(tester, Ayudas.ganancia);
       expect(tester.takeException(), isNull);
       await cerrar(tester);

@@ -8,6 +8,7 @@ import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/servidor/modo.dart';
 import 'package:misan/servidor/servidor.dart';
 
+import 'nuevo_ayuda.dart';
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
 
@@ -165,15 +166,7 @@ void main() {
       };
     }
 
-    Future<void> llenarNuevo(WidgetTester tester) async {
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
-      await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '1000');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-    }
+    Future<void> llenarNuevo(WidgetTester tester) => llegarAlResumen(tester);
 
     testWidgets('«Crear san» llama una sola vez a crear_san y abre el san real', (WidgetTester tester) async {
       final ServidorFalso f = servidorConSesion();

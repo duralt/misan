@@ -254,7 +254,7 @@ void main() {
       ('San que se rifa', '/san/barrio', null, null),
       ('Confirmar pagos', '/validar', null, null),
       ('Invitación', '/invitacion', null, 'Sí, entro'),
-      ('Nuevo san: paso 1', '/nuevo', null, 'Seguir'),
+      ('Nuevo san: primera pregunta', '/nuevo', null, 'Crear un san'),
       ('Armar', '/armar', null, null),
     ];
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/calculadora.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
@@ -196,7 +197,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PantallaNuevoSan), findsOneWidget);
     expect(find.text('Nuevo san'), findsOneWidget);
-    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Cuota en RD\$')).controller!.text, '1500');
+    // Trae todo menos el nombre: pregunta solo eso y sigue al resumen.
+    expect(find.text('¿Cómo se llama tu san?'), findsOneWidget);
+    await escribirCampo(tester, 'Nombre del san', 'San de la calculadora');
+    await seguirPregunta(tester);
+    expect(find.text('Así queda tu san'), findsOneWidget);
+    expect(find.text(rd(1500)), findsWidgets);
     expect(find.textContaining('Cada turno recibe ${rd(12000)}'), findsOneWidget);
     await cerrar(tester);
   });

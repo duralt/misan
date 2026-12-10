@@ -175,10 +175,10 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester, '/nuevo');
-    // Conectado quedan «En blanco» y «Desde Excel».
-    expect(find.text('En blanco'), findsOneWidget);
+    // Conectado quedan «Crear un san», «Calcular un san primero» y «Traerlo de Excel».
+    expect(find.text('Crear un san'), findsOneWidget);
     expect(find.text('Desde una plantilla'), findsNothing);
-    expect(find.text('Desde Excel'), findsOneWidget);
+    expect(find.text('Traerlo de Excel'), findsOneWidget);
     expect(find.text('Desde una foto'), findsNothing);
     await cerrar(tester);
   });

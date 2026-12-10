@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
 import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
@@ -95,7 +96,12 @@ void main() {
     await tester.pumpAndSettle();
     claveNavegador.currentState!.pushNamed('/nuevo', arguments: restaurarNuevoSan);
     await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((Widget w) => w is TextField && w.controller?.text == '1000'), findsOneWidget);
+    // Vuelve a la misma pregunta (el nombre, lo único que faltaba) y trae lo que venía de la calculadora.
+    expect(find.text('¿Cómo se llama tu san?'), findsOneWidget);
+    await escribirCampo(tester, 'Nombre del san', 'San de la calculadora');
+    await seguirPregunta(tester);
+    expect(find.text('Así queda tu san'), findsOneWidget);
+    expect(find.textContaining('1,000'), findsWidgets);
     await cerrar(tester);
   });
 

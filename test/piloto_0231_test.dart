@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/main.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
@@ -107,7 +108,10 @@ void main() {
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
-    expect(find.text('De 2 a 100 personas. Cada una lleva un número.'), findsOneWidget);
+    expect(find.text('¿Cómo se llama tu san?'), findsOneWidget);
+    await escribirCampo(tester, 'Nombre del san', 'San grande');
+    await seguirPregunta(tester);
+    expect(find.text('Así queda tu san'), findsOneWidget);
     expect(find.text('80'), findsOneWidget);
     await cerrar(tester);
   });

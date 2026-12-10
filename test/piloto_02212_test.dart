@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
@@ -143,11 +144,9 @@ void main() {
     }
 
     Future<void> escribirYSeguir(WidgetTester tester) async {
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'Robots del barrio');
-      await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '1500');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
+      await tocarTexto(tester, 'Crear un san');
+      await escribirCampo(tester, 'Nombre del san', 'Robots del barrio');
+      await seguirPregunta(tester);
     }
 
     testWidgets('escribir, recargar con el mismo almacén: mismo paso y mismos valores', (tester) async {
@@ -157,17 +156,16 @@ void main() {
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
       await escribirYSeguir(tester);
       final String guardado = alm.leer(claveBorradorNuevo)!;
-      expect((jsonDecode(guardado) as Map<String, Object?>)['campos'], containsPair('paso', 1));
+      expect((jsonDecode(guardado) as Map<String, Object?>)['campos'], containsPair('pregunta', 'modalidad'));
       // «Recargar»: la página se va sin cerrar nada a propósito.
       await cerrar(tester);
       alm.guardar(claveBorradorNuevo, guardado);
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
-      // Sigue en el segundo paso: el nombre no está a la vista; al volver al primero, está lo escrito.
+      // Sigue en la misma pregunta; al volver a la anterior, está lo escrito.
+      expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Nombre del san'), findsNothing);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
+      await tocarTexto(tester, 'Atrás');
       expect(find.text('Robots del barrio'), findsOneWidget);
-      expect(find.text('1500'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -176,9 +174,10 @@ void main() {
       final AlmacenEnMemoria alm = AlmacenEnMemoria();
       cajaNegra.almacen = alm;
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'Robots del barrio');
-      await tester.pumpAndSettle();
+      await escribirYSeguir(tester);
       expect(alm.leer(claveBorradorNuevo), isNotEmpty);
+      await tocarTexto(tester, 'Atrás');
+      await tocarTexto(tester, 'Atrás');
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(alm.leer(claveBorradorNuevo), '');
@@ -206,9 +205,7 @@ void main() {
         cajaNegra.almacen = const AlmacenNulo();
       });
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
-      await escribirYSeguir(tester);
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
+      await llegarAlResumen(tester, nombre: 'Robots del barrio', cuota: '1500');
       expect(alm.leer(claveBorradorNuevo), isNotEmpty);
       await tester.tap(find.text('Crear san'));
       await tester.pumpAndSettle();
@@ -225,11 +222,11 @@ void main() {
         claveBorradorNuevo,
         jsonEncode(<String, Object?>{
           'hora': base.subtract(const Duration(hours: 25)).millisecondsSinceEpoch,
-          'campos': <String, Object?>{'paso': 1, 'nombre': 'Viejo', 'cuota': '900'},
+          'campos': <String, Object?>{'pregunta': 'modalidad', 'nombre': 'Viejo', 'cuota': '900'},
         }),
       );
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
-      expect(find.widgetWithText(TextField, 'Nombre del san'), findsOneWidget);
+      expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
       expect(find.text('Viejo'), findsNothing);
       await cerrar(tester);
     });
@@ -238,7 +235,8 @@ void main() {
       preparar();
       cajaNegra.almacen = _AlmacenQueFalla();
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'Robots del barrio');
+      await tocarTexto(tester, 'Crear un san');
+      await escribirCampo(tester, 'Nombre del san', 'Robots del barrio');
       await tester.pumpAndSettle();
       expect(find.text('Robots del barrio'), findsOneWidget);
       expect(tester.takeException(), isNull);

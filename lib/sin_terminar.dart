@@ -318,7 +318,7 @@ class SinTerminar {
   /// Lo que falta: las razones de /armar o el paso de /nuevo.
   String get lineaFalta {
     final Armado? a = armado;
-    if (a == null) return 'Vas por el paso ${paso + 1} de 3';
+    if (a == null) return paso >= 99 ? 'Falta revisar y crear el san' : 'Vas por la pregunta ${paso < 1 ? 1 : paso}';
     final List<String> r = a.razones;
     if (r.isEmpty) return 'Listo para terminar';
     return <String>[
@@ -331,7 +331,7 @@ class SinTerminar {
   /// completo está en [lineaFalta] y en la pantalla del san.
   String get faltaCorto {
     final Armado? a = armado;
-    if (a == null) return 'paso ${paso + 1} de 3';
+    if (a == null) return paso >= 99 ? 'por crear' : 'pregunta ${paso < 1 ? 1 : paso}';
     final int sd = a.sinDueno;
     if (sd > 0) {
       final bool uno = sd == a.escala || (a.escala == 2 && sd == 1);

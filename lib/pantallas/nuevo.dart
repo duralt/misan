@@ -496,7 +496,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final SinTerminar st = ya ??
         SinTerminar(id: id, origen: OrigenSinTerminar.nuevo, tocado: sinTerminar.hoy);
     st.nombre = _nombre.text.trim();
-    st.paso = _q.index;
+    final int pos = _lista().indexOf(_q);
+    st.paso = _q == _Q.resumen ? 99 : (pos < 0 ? 0 : pos + 1);
     st.campos = _campos();
     sinTerminar.guardar(st);
   }
@@ -1015,12 +1016,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   // ---------- Piezas ----------
 
-  Widget _opcion(String titulo, String detalle, bool elegida, VoidCallback alTocar) {
+  Widget _opcion(String titulo, String detalle, bool elegida, VoidCallback alTocar, {TextoAyuda? ayuda}) {
     return Fila(
       titulo: titulo,
       subtitulo: detalle,
       alTocar: alTocar,
-      fin: elegida ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+      fin: elegida || ayuda != null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (ayuda != null) BotonAyuda(ayuda),
+                if (elegida) Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary),
+              ],
+            )
+          : null,
     );
   }
 
@@ -1205,12 +1214,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _opcion('Sí, todos pagan y cobran igual', 'Una persona, un turno', !_porNumeros, () {
                 _modalidad = ModalidadSan.igual;
                 _avanzar();
-              }),
+              }, ayuda: Ayudas.igualParaTodos),
               _opcion('No, cada quien lleva los números que quiera', 'Quien lleva 2 números paga doble y cobra doble',
                   _porNumeros, () {
                 _modalidad = ModalidadSan.porNumeros;
                 _avanzar();
-              }),
+              }, ayuda: Ayudas.porNumeros),
             ]),
           ],
         );
@@ -1433,7 +1442,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _opcion('Se rifa en cada entrega', 'No hay orden fijo: en cada fecha se rifa entre los que faltan', _seRifa, () {
                 _orden = OrdenSan.rifaCadaEntrega;
                 _avanzar();
-              }),
+              }, ayuda: Ayudas.seRifa),
             ]),
           ],
         );
@@ -1508,7 +1517,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 _gananciaOn = false;
                 _avanzar();
               }),
-              _opcion('Sí', 'Un porcentaje de cada entrega', _gananciaOn, () => setState(() => _gananciaOn = true)),
+              _opcion('Sí', 'Un porcentaje de cada entrega', _gananciaOn, () => setState(() => _gananciaOn = true),
+                  ayuda: Ayudas.ganancia),
             ]),
             if (_gananciaOn) ...<Widget>[
               const SizedBox(height: 16),
@@ -1664,12 +1674,23 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
           if (!(_seRifa && _cuando == CuandoRifa.alReunir))
             _filaResumen('Se le paga', _pagoVia == PagoVia.organizadora ? 'A ti' : 'Directo a quien cobra', _Q.aQuien),
-          if (_puedeCambiarGanancia) _filaResumen('Comisión', _gananciaOn ? '$_gananciaPct %' : 'No', _Q.comision),
+          if (_puedeCambiarGanancia)
+            _filaResumen('Comisión', _gananciaOn ? '$_gananciaPct %' : 'No', _Q.comision)
+          else
+            Fila(
+              titulo: 'Comisión',
+              subtitulo: 'Ya hay gente dentro: no se puede cambiar.',
+              fin: Text(_gananciaOn ? '$_gananciaPct %' : 'Sin comisión', style: t.textTheme.bodyLarge),
+            ),
         ],
       ),
       if (_lineaCuentas.isNotEmpty) ...<Widget>[
         const SizedBox(height: 16),
         Semantics(liveRegion: true, child: Text(_lineaCuentas, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface))),
+      ],
+      if (_errorDe(_Q.cuota) != null) ...<Widget>[
+        const SizedBox(height: 12),
+        ErrorConIcono(_errorDe(_Q.cuota)!),
       ],
       const SizedBox(height: 16),
       Grupo(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/armar.dart';
@@ -121,11 +122,7 @@ void main() {
 
   Future<void> crearSanIgual(WidgetTester tester) async {
     await abrir(tester, '/nuevo');
-    await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
-    await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '500');
-    await tester.pump();
-    await seguir(tester, 'Seguir', paso: 'nuevo 1');
-    await seguir(tester, 'Seguir', paso: 'nuevo 2');
+    await llegarAlResumen(tester, cuota: '500');
     await seguir(tester, 'Crear san', paso: 'crear');
     expect(find.text('¿Cómo vas a llenar tu san?'), findsOneWidget);
     await seguir(tester, 'Las agrego yo', paso: 'elegir cómo llenarlo');

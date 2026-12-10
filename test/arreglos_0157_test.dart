@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'nuevo_ayuda.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
@@ -124,16 +126,7 @@ void main() {
 
       // Crea uno por números, «Cada quien al entrar»: lleva a Invitar, que es de quien organiza.
       await abrir(tester, '/nuevo');
-      await tester.tap(find.text('Por números'));
-      await tester.pump();
-      await tester.tap(find.text('Cada quien al entrar'));
-      await tester.pump();
-      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
+      await llegarAlResumen(tester, nombre: 'San de la cuadra', porNumeros: true, cadaQuienElige: true);
       await tester.tap(find.text('Crear san'));
       await tester.pumpAndSettle();
       expect(find.text(sinPermiso), findsNothing);

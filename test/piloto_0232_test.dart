@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/calculadora.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -61,14 +62,14 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('en «Nuevo san» el enlace a la calculadora está antes del primer campo y no al final', (tester) async {
+  testWidgets('en «Nuevo san» la calculadora es una de las primeras opciones', (tester) async {
     await abrir(tester, servidorConSesion(), '/nuevo');
-    const String texto = 'Calcula el san antes de crearlo';
+    const String texto = 'Calcular un san primero';
     expect(find.text(texto), findsOneWidget);
     expect(find.text('Solo quiero calcular'), findsNothing);
     final double enlace = tester.getTopLeft(find.text(texto)).dy;
-    final double campo = tester.getTopLeft(find.widgetWithText(TextField, 'Nombre del san')).dy;
-    expect(enlace, lessThan(campo));
+    final double excel = tester.getTopLeft(find.text('Traerlo de Excel')).dy;
+    expect(enlace, lessThan(excel));
     await tester.tap(find.text(texto));
     await tester.pumpAndSettle();
     expect(find.byType(PantallaCalculadora), findsOneWidget);

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart' show miembroImportado;
@@ -274,31 +275,16 @@ void main() {
     testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
-      await tester.scrollUntilVisible(find.text('Por números'), 200, scrollable: find.byType(Scrollable).first);
-      await Scrollable.ensureVisible(tester.element(find.text('Por números')), alignment: 0.4);
-      await tester.pump();
-      await tester.tap(find.text('Por números'));
-      await tester.pump();
-      // La lista es perezosa: se baja hasta cada pieza.
-      for (final String texto in <String>[
-        'Las cuentas',
-        'Cada número paga (por fecha)',
-        'En cada fecha se reparten',
-        'Fechas de pago',
-        'Tope de números por persona',
-      ]) {
-        await tester.scrollUntilVisible(find.text(texto), 150,
-            scrollable: find.byType(Scrollable).first);
-        expect(find.text(texto), findsOneWidget);
-      }
-      expect(find.text('Fechas de cobro'), findsNothing);
-      expect(find.text('Números que cobran en cada fecha'), findsNothing);
+      await llegarAlResumen(tester, porNumeros: true, cadaQuienElige: true);
+      expect(find.text('Así queda tu san'), findsOneWidget);
       await tester.scrollUntilVisible(find.textContaining('Son 100 números'), 150,
           scrollable: find.byType(Scrollable).first);
       expect(
         find.text('Son 100 números. Cada número cobra RD\$10,000. En cada fecha cobran 10 números.'),
         findsOneWidget,
       );
+      await tocarTexto(tester, 'Más opciones');
+      expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });
@@ -342,32 +328,10 @@ void main() {
     testWidgets('/nuevo con la opción de rifa a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
-      final Finder nombreSan = find.widgetWithText(TextField, 'Nombre del san');
-      await tester.scrollUntilVisible(nombreSan, 150, scrollable: find.byType(Scrollable).first);
-      await tester.enterText(nombreSan, 'San del barrio');
-      await tester.pump();
-      final Finder cuotaSan = find.widgetWithText(TextField, 'Cuota en RD\$');
-      await tester.scrollUntilVisible(cuotaSan, 150, scrollable: find.byType(Scrollable).first);
-      await tester.enterText(cuotaSan, '1000');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Se rifa en cada entrega'), 150,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.text('Se rifa en cada entrega'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('¿Cuándo se rifa?'), 150,
-          scrollable: find.byType(Scrollable).first);
+      await llegarAlResumen(tester, orden: 'Se rifa en cada entrega', pararEnRifa: true);
+      expect(find.text('¿Cuándo se rifa?'), findsOneWidget);
       expect(find.text('Cuando se reúna el dinero'), findsOneWidget);
-      await tester.scrollUntilVisible(
-          find.text('Con la rifa al reunir el dinero, todos le pagan a quien organiza'), 150,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.text('Unos días antes de cada fecha'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Días antes'), 150,
-          scrollable: find.byType(Scrollable).first);
+      await tocarTexto(tester, 'Unos días antes de cada fecha');
       expect(find.text('Días antes'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
@@ -1165,23 +1129,26 @@ void main() {
     bool encendido(String texto) => tester
         .widget<FilledButton>(find.widgetWithText(FilledButton, texto))
         .onPressed != null;
+    await tocarTexto(tester, 'Crear un san');
     expect(encendido('Seguir'), isFalse);
-    final Finder nombre = find.widgetWithText(TextField, 'Nombre del san');
-    await tester.scrollUntilVisible(nombre, 150, scrollable: find.byType(Scrollable).first);
-    await tester.enterText(nombre, 'San de la cuadra');
-    await tester.pump();
-    expect(encendido('Seguir'), isFalse);
-    final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
-    await tester.scrollUntilVisible(cuota, 150, scrollable: find.byType(Scrollable).first);
-    await tester.enterText(cuota, '1500');
-    await tester.pump();
+    expect(find.text('Falta el nombre del san.'), findsOneWidget);
+    await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
     expect(encendido('Seguir'), isTrue);
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 3'), findsOneWidget);
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    expect(find.text('Crear san'), findsOneWidget);
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
+    expect(encendido('Seguir'), isFalse);
+    expect(find.text('Falta la cuota.'), findsOneWidget);
+    await escribirCampo(tester, 'Cuota en RD\$', '1500');
+    expect(encendido('Seguir'), isTrue);
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Quincenal');
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Que lo sortee la app');
+    await tocarTexto(tester, 'Directo a quien cobra');
+    await tocarTexto(tester, 'No');
+    expect(find.text('Así queda tu san'), findsOneWidget);
     expect(encendido('Crear san'), isTrue);
     await cerrar(tester);
   });
@@ -1803,20 +1770,23 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    await tester.tap(find.text('Por números'));
-    await tester.pump();
+    await llegarAlResumen(tester, porNumeros: true, cuota: '1000', cadaQuienElige: true);
+    await tocarTexto(tester, 'Más opciones');
     expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
     expect(find.text('Un número'), findsOneWidget);
     expect(find.text('Medio número'), findsOneWidget);
-    expect(find.text('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'), findsNothing);
-    await tester.tap(find.text('Medio número'));
+    expect(find.textContaining('Medio número paga'), findsNothing);
+    await tocarTexto(tester, 'Medio número');
+    expect(find.textContaining('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'), findsOneWidget);
+    // Con una cuota impar, el medio número no cuadra: lo dice y apaga «Crear san».
+    await tocarTexto(tester, 'Cada número');
+    await escribirCampo(tester, 'Cada número paga (RD\$)', '1001');
     await tester.pump();
-    expect(find.textContaining('Medio número paga RD\$500 por fecha y cobra RD\$5,000.'),
-        findsOneWidget);
-    await tester.enterText(find.byKey(const Key('cuota-numero')), '1001');
-    await tester.enterText(find.byKey(const Key('reparte-fecha')), '100100');
-    await tester.pump();
+    await seguirPregunta(tester);
+    expect(find.text('Así queda tu san'), findsOneWidget);
     expect(find.text('Con medio número, lo que paga cada número tiene que ser par.'), findsOneWidget);
+    expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNull);
     await cerrar(tester);
   });
 
@@ -2176,36 +2146,32 @@ void main() {
     expect(a.tope, 10);
   });
 
-  testWidgets('/nuevo: «Por números» con «Quien organiza» lleva a /armar',
+  testWidgets('/nuevo: «Por números» con «Yo los asigno» lleva a /armar',
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    await tester.tap(find.text('Por números'));
-    await tester.pump();
-    expect(find.text('¿Quién decide cuántos números lleva cada quien?'), findsOneWidget);
-    expect(find.text('Quien organiza'), findsOneWidget);
-    expect(find.text('Tú asignas los números de cada persona y MiSan te ayuda a cuadrar.'),
-        findsOneWidget);
-    expect(find.text('Cada quien al entrar'), findsOneWidget);
-    expect(find.text('Cada invitado escoge cuántos lleva, hasta el tope.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-    await tester.pump();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    // Por números no se pregunta el orden: una línea dice cómo se arma.
-    expect(find.text('El orden'), findsOneWidget);
-    expect(
-        find.text(
-            'El orden lo armas en el paso siguiente: pones a quien pidió turno y MiSan sortea a los demás.'),
-        findsOneWidget);
-    expect(find.text('Sorteo en la app'), findsNothing);
-    expect(find.text('Ya tienen el orden'), findsNothing);
-    expect(find.text('Se rifa en cada entrega'), findsNothing);
-    expect(find.text('¿Cómo se decide el orden?'), findsNothing);
-    await tester.tap(find.text('Crear san'));
-    await tester.pumpAndSettle();
+    await tocarTexto(tester, 'Crear un san');
+    await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'No, cada quien lleva los números que quiera');
+    await escribirCampo(tester, 'Cada número paga (RD\$)', '1000');
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Quincenal');
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Uno solo');
+    await tocarTexto(tester, 'Los que quiera');
+    expect(find.text('¿Quién reparte los números?'), findsOneWidget);
+    expect(find.text('Yo los asigno'), findsOneWidget);
+    expect(find.text('Cada quien elige al entrar'), findsOneWidget);
+    await tocarTexto(tester, 'Yo los asigno');
+    // Por números no se pregunta cómo se decide el orden: el san se sortea.
+    expect(find.text('¿Cómo se decide quién cobra primero?'), findsNothing);
+    await tocarTexto(tester, 'Directo a quien cobra');
+    await tocarTexto(tester, 'No');
+    expect(find.text('Así queda tu san'), findsOneWidget);
+    await tocarTexto(tester, 'Crear san');
     expect(find.text('Armar el san'), findsOneWidget);
     expect(find.text('Quedan 100 de 100'), findsOneWidget);
     expect(find.text('Agregar persona'), findsOneWidget);
@@ -2219,51 +2185,31 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-    await tester.pump();
-    final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
-    await tester.scrollUntilVisible(cuota, 150, scrollable: find.byType(Scrollable).first);
-    await tester.enterText(cuota, '1000');
-    await tester.pump();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    expect(find.text('¿Cómo se decide el orden?'), findsOneWidget);
-    expect(find.text('Sorteo en la app'), findsOneWidget);
-    expect(find.text('Ya tienen el orden'), findsOneWidget);
+    await tocarTexto(tester, 'Crear un san');
+    await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
+    await escribirCampo(tester, 'Cuota en RD\$', '1000');
+    await seguirPregunta(tester);
+    await tocarTexto(tester, 'Quincenal');
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    await seguirPregunta(tester);
+    expect(find.text('¿Cómo se decide quién cobra primero?'), findsOneWidget);
+    expect(find.text('Que lo sortee la app'), findsOneWidget);
+    expect(find.text('Yo pongo las fechas'), findsOneWidget);
     expect(find.text('Se rifa en cada entrega'), findsOneWidget);
     expect(find.text('Papelitos en persona'), findsNothing);
     expect(find.text('Lo acuerdan entre todos'), findsNothing);
-    expect(find.text('¿Cómo eligen el orden?'), findsNothing);
-    expect(find.text('Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.'),
-        findsOneWidget);
-    await tester.tap(find.text('Ya tienen el orden'));
-    await tester.pump();
-    expect(find.text('Cuando estén todos, MiSan sortea y le manda a cada uno su número y su fecha.'),
-        findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('/nuevo: «Cada quien al entrar» sigue a /invitar', (WidgetTester tester) async {
+  testWidgets('/nuevo: «Cada quien elige al entrar» sigue a /invitar', (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    await tester.tap(find.text('Por números'));
-    await tester.pump();
-    await tester.tap(find.text('Cada quien al entrar'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-    await tester.pump();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    expect(find.text('El orden'), findsOneWidget);
-    expect(find.text('Cuando se llene el cupo, MiSan sortea las fechas y guarda una clave para comprobarlo.'),
-        findsOneWidget);
-    expect(find.textContaining('El orden lo armas'), findsNothing);
-    await tester.tap(find.text('Crear san'));
-    await tester.pumpAndSettle();
+    await llegarAlResumen(tester, nombre: 'San de la cuadra', porNumeros: true, cadaQuienElige: true);
+    expect(find.text('Así queda tu san'), findsOneWidget);
+    await tocarTexto(tester, 'Crear san');
     expect(find.text('Armar el san'), findsNothing);
     expect(find.textContaining('San de la cuadra'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -2275,20 +2221,10 @@ void main() {
     pantalla(tester, const Size(390, 2400));
     bool hayBorrador() => sinTerminar.lista.any((SinTerminar x) => x.id.startsWith('nuevo-'));
     await abrir(tester, '/nuevo');
-    await tester.tap(find.text('Por números'));
-    await tester.pump();
-    await tester.tap(find.text('Cada quien al entrar'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-    await tester.pump();
+    await llegarAlResumen(tester, nombre: 'San de la cuadra', porNumeros: true, cadaQuienElige: true);
     await tester.pump();
     expect(hayBorrador(), isTrue);
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Crear san'));
-    await tester.pumpAndSettle();
+    await tocarTexto(tester, 'Crear san');
     expect(hayBorrador(), isFalse);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
@@ -2408,12 +2344,15 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    expect(find.text('Empezar'), findsOneWidget);
-    expect(find.text('En blanco'), findsOneWidget);
-    await tester.tap(find.text('Desde Excel'));
+    expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
+    expect(find.text('Crear un san'), findsOneWidget);
+    await tester.tap(find.text('Traerlo de Excel'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
     await tester.tap(find.text('Activar Plus'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);
+    await tester.tap(find.text('Sí, la subo ahora'));
     await tester.pumpAndSettle();
     expect(find.text('Traer desde Excel'), findsOneWidget);
     expect(find.text('Pegar'), findsOneWidget);
@@ -3224,7 +3163,8 @@ void main() {
       await abrir(tester, '/nuevo');
       expect(find.text('Se guarda solo'), findsOneWidget);
       expect(sinTerminar.lista, isEmpty);
-      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+      await tocarTexto(tester, 'Crear un san');
+      await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
       await tester.pump();
       await tester.pump();
       expect(sinTerminar.lista.length, 1);
@@ -3232,46 +3172,44 @@ void main() {
       await cerrar(tester);
       final GestorSinTerminar otra = GestorSinTerminar()..usarAlmacen(alm);
       expect(otra.lista.single.nombre, 'San de la cuadra');
-      expect(otra.lista.single.paso, 0);
+      expect(otra.lista.single.paso, 1);
     });
 
-    testWidgets('«Seguir» vuelve al mismo paso y a los mismos datos', (WidgetTester tester) async {
+    testWidgets('«Seguir» vuelve a la misma pregunta y a los mismos datos', (WidgetTester tester) async {
       final AlmacenEnMemoria alm = AlmacenEnMemoria();
       sinTerminar.usarAlmacen(alm);
       sinTerminar.borrar('cooperativa');
       pantalla(tester, const Size(390, 2400));
       await abrir(tester, '/nuevo');
-      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+      await tocarTexto(tester, 'Crear un san');
+      await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
+      await seguirPregunta(tester);
+      await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
+      await escribirCampo(tester, 'Cuota en RD\$', '1500');
       await tester.pump();
-      final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
-      await tester.enterText(cuota, '1500');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 3'), findsOneWidget);
+      expect(find.textContaining('Pregunta 3 de '), findsOneWidget);
       await cerrar(tester);
       // Se cierra y se abre la app: el estado se lee del almacén.
       sinTerminar.usarAlmacen(alm);
       await abrir(tester, '/sanes');
       expect(find.text('Sin terminar'), findsOneWidget);
       expect(find.text('San de la cuadra'), findsOneWidget);
-      expect(find.text('Vas por el paso 2 de 3'), findsOneWidget);
+      expect(find.text('Vas por la pregunta 3'), findsOneWidget);
       expect(find.text('Lo tocaste hoy · se borra el 2 ene'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 3'), findsOneWidget);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
-      expect(find.text('Paso 1 de 3'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, 'San de la cuadra');
+      expect(find.textContaining('Pregunta 3 de '), findsOneWidget);
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Cuota en RD\$')).controller!.text, '1500');
+      await tocarTexto(tester, 'Atrás');
+      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text, 'San de la cuadra');
       await cerrar(tester);
     });
 
     testWidgets('abrir «Nuevo san» empieza uno en blanco aunque haya uno guardado', (WidgetTester tester) async {
       pantalla(tester, const Size(390, 2400));
       await abrir(tester, '/nuevo');
-      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '');
+      expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
       await cerrar(tester);
     });
 

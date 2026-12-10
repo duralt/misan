@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'nuevo_ayuda.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:misan/main.dart';
 import 'package:misan/real/fallos.dart';
@@ -125,13 +126,7 @@ void main() {
       fallos.activo = true;
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
-      await tester.enterText(find.widgetWithText(TextField, 'Cuota en RD\$'), '1000');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
+      await llegarAlResumen(tester);
       f.fallarCon(sinRed());
       await tester.tap(find.text('Crear san'));
       await tester.pumpAndSettle();

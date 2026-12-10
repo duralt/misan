@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader, TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'nuevo_ayuda.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/demostracion.dart';
@@ -281,22 +283,10 @@ void main() {
     testWidgets('Nuevo san: el interruptor muestra el porcentaje y la cuenta viva',
         (WidgetTester tester) async {
       await abrir(tester, '/nuevo');
-      await tester.tap(find.text('Por números'));
-      await tester.pump();
-      await tester.tap(find.text('Cada quien al entrar'));
-      await tester.pump();
-      await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
-      await tester.pump();
-      await tester.tap(find.text('Seguir'));
-      await tester.pumpAndSettle();
-      final Finder fila = find.widgetWithText(Fila, 'Quien organiza cobra una comisión');
-      await tester.ensureVisible(fila);
-      await tester.pump();
-      expect(find.text('Sin comisión: nadie cobra por organizar.'), findsOneWidget);
+      await llegarAlResumen(tester, nombre: 'San de la cuadra', porNumeros: true, cadaQuienElige: true, pararEnComision: true);
+      expect(find.text('¿Cobras comisión por organizar?'), findsOneWidget);
       expect(find.text('Porcentaje de cada entrega'), findsNothing);
-      await tester.tap(find.descendant(of: fila, matching: find.byType(Switch)));
-      await tester.pumpAndSettle();
-      expect(find.text('Sin comisión: nadie cobra por organizar.'), findsNothing);
+      await tocarTexto(tester, 'Sí');
       expect(find.text('Porcentaje de cada entrega'), findsOneWidget);
       expect(find.textContaining('se descuentan'), findsOneWidget);
       expect(find.text('Todo el mundo lo ve antes de entrar.'), findsOneWidget);
