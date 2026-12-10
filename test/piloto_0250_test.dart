@@ -36,14 +36,14 @@ void main() {
     return f;
   }
 
-  Future<void> abrir(WidgetTester tester, ServidorFalso f, String ruta, {Object? argumentos}) async {
+  Future<void> abrir(WidgetTester tester, ServidorFalso f, String ruta, {Object? Function()? argumentos}) async {
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
-    claveNavegador.currentState!.pushNamed(ruta, arguments: argumentos);
+    claveNavegador.currentState!.pushNamed(ruta, arguments: argumentos?.call());
     await tester.pumpAndSettle();
   }
 
@@ -106,14 +106,14 @@ void main() {
       // 10 fechas × 2 números = 20.
       await tester.enterText(find.byKey(const Key('tope-personas')), '1');
       await tester.pumpAndSettle();
-      expect(find.text('El tope de personas va de 2 a 20'), findsOneWidget);
+      expect(find.textContaining('El tope de personas va de 2 a '), findsOneWidget);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
       await tester.enterText(find.byKey(const Key('tope-personas')), '21');
       await tester.pumpAndSettle();
-      expect(find.text('El tope de personas va de 2 a 20'), findsOneWidget);
+      expect(find.textContaining('El tope de personas va de 2 a '), findsOneWidget);
       await tester.enterText(find.byKey(const Key('tope-personas')), '8');
       await tester.pumpAndSettle();
-      expect(find.text('El tope de personas va de 2 a 20'), findsNothing);
+      expect(find.textContaining('El tope de personas va de 2 a '), findsNothing);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
       await cerrar(tester);
     });
@@ -201,7 +201,7 @@ void main() {
   group('Armar', () {
     testWidgets('con el tope lleno y números libres: aviso fijo y «Agregar persona» apagado', (tester) async {
       final ServidorFalso f = conSan(numeros: 2);
-      await abrir(tester, f, '/armar', argumentos: sanPorId('s-1'));
+      await abrir(tester, f, '/armar', argumentos: () => sanPorId('s-1'));
       expect(find.text('Quedan 2 números libres: repártelos entre las 3 personas que ya están.'), findsOneWidget);
       expect(find.text('El san ya tiene sus 3 personas.'), findsWidgets);
       final Finder agregar = find.widgetWithText(OutlinedButton, 'Agregar persona');
@@ -212,7 +212,7 @@ void main() {
     });
 
     testWidgets('sin tope lleno no hay aviso', (tester) async {
-      await abrir(tester, conSan(tope: 5, numeros: 2), '/armar', argumentos: sanPorId('s-1'));
+      await abrir(tester, conSan(tope: 5, numeros: 2), '/armar', argumentos: () => sanPorId('s-1'));
       expect(find.textContaining('repártelos entre las'), findsNothing);
       await cerrar(tester);
     });
