@@ -664,11 +664,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ]);
       _frecTocada = true;
     } else if (widget.excel != null) {
+      // Si Excel trae fechas, trae también cada cuánto se paga y el primer pago; si no, se preguntan.
+      final bool hayFechas = widget.excel!.filas.any((FilaImportada f) => f.fecha != null);
       _vistas.addAll(<String>[
-        for (final _Q q in <_Q>[_Q.modalidad, _Q.cuota, _Q.frecuencia, _Q.primero, _Q.cuantas, _Q.porFecha, _Q.maximo, _Q.reparte])
+        for (final _Q q in <_Q>[
+          _Q.modalidad,
+          _Q.cuota,
+          _Q.cuantas,
+          _Q.porFecha,
+          _Q.maximo,
+          _Q.reparte,
+          if (hayFechas) _Q.frecuencia,
+          if (hayFechas) _Q.primero,
+        ])
           q.name,
       ]);
-      _frecTocada = true;
+      _frecTocada = hayFechas;
     }
     if (_precargado) {
       _q = _q == _Q.queHacer ? _primeraSinVer() : _q;
@@ -714,7 +725,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final SinTerminar st = sinTerminar.de('nuevo-$_codigo') ??
           SinTerminar(id: 'nuevo-$_codigo', origen: OrigenSinTerminar.nuevo, tocado: sinTerminar.hoy);
       st.nombre = san.nombre;
-      st.paso = _Q.resumen.index;
+      st.paso = 99;
       st.campos = _campos();
       st.sanNuevo = sanNuevoAJson(san);
       sinTerminar.guardar(st);

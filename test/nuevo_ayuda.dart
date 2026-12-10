@@ -44,6 +44,12 @@ Future<void> llegarAlResumen(
   /// Se detiene en «¿Cobras comisión por organizar?» sin responder.
   bool pararEnComision = false,
 
+  /// Por números: null = «Los que quiera»; si no, cuántas veces se baja el máximo con «Menos».
+  int? maximoMenos,
+
+  /// Cobra comisión (5 %, lo de siempre).
+  bool conComision = false,
+
   /// Se detiene en «¿Cuándo se rifa?» sin responder.
   bool pararEnRifa = false,
 }) async {
@@ -66,7 +72,16 @@ Future<void> llegarAlResumen(
       await escribirCampo(tester, 'Números por fecha', porFecha);
       await seguirPregunta(tester);
     }
-    await tocarTexto(tester, 'Los que quiera');
+    if (maximoMenos == null) {
+      await tocarTexto(tester, 'Los que quiera');
+    } else {
+      await tocarTexto(tester, 'Pongo un máximo');
+      for (int i = 0; i < maximoMenos; i++) {
+        await tester.tap(find.byTooltip('Menos'));
+        await tester.pumpAndSettle();
+      }
+      await seguirPregunta(tester);
+    }
     await tocarTexto(tester, cadaQuienElige ? 'Cada quien elige al entrar' : 'Yo los asigno');
   } else {
     if (personas != null) await escribirCampo(tester, 'Personas', personas);
@@ -81,6 +96,9 @@ Future<void> llegarAlResumen(
     await tocarTexto(tester, pagaAMi ? 'A mí, y yo entrego' : 'Directo a quien cobra');
   }
   if (pararEnComision) return;
-  if (find.text('¿Cobras comisión por organizar?').evaluate().isNotEmpty) await tocarTexto(tester, 'No');
+  if (find.text('¿Cobras comisión por organizar?').evaluate().isNotEmpty) {
+    await tocarTexto(tester, conComision ? 'Sí' : 'No');
+    if (conComision) await seguirPregunta(tester);
+  }
   expect(find.text('Así queda tu san'), findsOneWidget);
 }
