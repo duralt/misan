@@ -896,15 +896,15 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
 
   /// «Con su enlace»: se agrega YA en el servidor (`agregar_enlace`, que reserva sus números y crea su enlace)
   /// y luego en lo armado. Si falla, no se agrega nada y el error sube a la hoja.
-  Future<({String mensaje, String fila})> _agregarConEnlace(int numeros, String para, int? fecha) async {
+  Future<({String mensaje, String fila, String nombre})> _agregarConEnlace(int numeros, String para, int? fecha) async {
     final String sanId = widget.san.id;
     if (_a.cupo != _cupoEnElServidor) await cambiarCupoReal(sanId, _a.cupo, _a.escala);
     final EnlaceNuevo e = await agregarEnlaceReal(sanId, numerosDelServidor(numeros, _a.escala), para: para);
-    if (!mounted) return (mensaje: '', fila: e.fila);
+    if (!mounted) return (mensaje: '', fila: e.fila, nombre: e.nombre);
     final (Armado nuevo, String id) = _a.agregar(miembroImportado(e.nombre, null), numeros, fecha: fecha, filaId: e.fila);
     _poner(nuevo);
     setState(() => _estadoGente[id] = 'invitado');
-    return (mensaje: _mensajeDe(nuevo.persona(id), e.codigo), fila: e.fila);
+    return (mensaje: _mensajeDe(nuevo.persona(id), e.codigo), fila: e.fila, nombre: e.nombre);
   }
 
   /// «Cambiar los números de …»: abre la hoja de esa persona.
@@ -2079,7 +2079,7 @@ class _HojaAgregar extends StatefulWidget {
   final VoidCallback? alIrAlEnlace;
 
   /// Conectado, «Con su enlace»: agrega ya en el servidor; devuelve el mensaje de su invitación.
-  final Future<({String mensaje, String fila})> Function(int numeros, String para, int? fecha)? alAgregarConEnlace;
+  final Future<({String mensaje, String fila, String nombre})> Function(int numeros, String para, int? fecha)? alAgregarConEnlace;
   final int? fechaInicial;
   final void Function(Miembro miembro, int numeros, int? fecha, bool sinApp) alAgregar;
 
@@ -2102,6 +2102,10 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   bool get _conEnlace => modoReal && !_sinApp && widget.alAgregarConEnlace != null;
   bool _agregando = false;
   String? _errorEnlace;
+
+  /// Lo que quedó agregado con su enlace: la hoja sigue abierta con sus dos botones (WhatsApp y copiar), que abren
+  /// y copian en el MISMO toque. Safari no deja abrir WhatsApp ni copiar después de un `await`.
+  ({String mensaje, String fila, String nombre})? _hecho;
 
   /// «Va a medias con otra persona»: dos personas con medio número cada una (solo con medios).
   bool _medias = false;
@@ -2170,27 +2174,23 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     return miembroImportado(nombre, tel);
   }
 
-  /// Los tres botones de «Con su enlace»: agrega en el servidor y después manda, copia o solo deja agregada.
-  Future<void> _agregarConEnlace(String que) async {
+  /// «Agregar» de «Con su enlace»: agrega en el servidor y deja la hoja abierta con lo que sigue (no abre nada aquí:
+  /// ya no estamos en el toque).
+  Future<void> _agregarConEnlace() async {
     if (ModalRoute.of(context)?.isCurrent != true || !_puede) return;
     await unaVez('agregar-enlace', () async {
       setState(() {
         _agregando = true;
         _errorEnlace = null;
       });
-      final NavigatorState nav = Navigator.of(context);
       try {
-        final ({String mensaje, String fila}) r =
+        final ({String mensaje, String fila, String nombre}) r =
             await widget.alAgregarConEnlace!(_numeros, _nombre.text.trim(), _fecha);
         if (!mounted) return;
-        if (que == 'enviar') {
-          invitacionesEnviadas.add(r.fila);
-          abrirEnlaceUnaVez(urlWhatsApp('', texto: r.mensaje));
-        } else if (que == 'copiar') {
-          Clipboard.setData(ClipboardData(text: r.mensaje));
-          avisar(context, 'Copiamos el mensaje');
-        }
-        nav.pop();
+        setState(() {
+          _agregando = false;
+          _hecho = r;
+        });
       } on ErrorDeServidor catch (e) {
         if (mounted) {
           setState(() {
@@ -2200,6 +2200,60 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
         }
       }
     });
+  }
+
+  /// En el toque, con el mensaje de ESA persona ya preparado.
+  void _enviarAhora() {
+    final ({String mensaje, String fila, String nombre})? h = _hecho;
+    if (h == null) return;
+    invitacionesEnviadas.add(h.fila);
+    abrirEnlaceUnaVez(urlWhatsApp('', texto: h.mensaje));
+  }
+
+  void _copiarAhora() {
+    final ({String mensaje, String fila, String nombre})? h = _hecho;
+    if (h == null) return;
+    Clipboard.setData(ClipboardData(text: h.mensaje));
+    avisar(context, 'Copiamos el mensaje de ${h.nombre}. Pégalo en WhatsApp.');
+  }
+
+  Widget _confirmacion(ThemeData t) {
+    final ({String mensaje, String fila, String nombre}) h = _hecho!;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(header: true, child: Text('Agregar persona', style: t.textTheme.titleLarge)),
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text('Listo: agregamos a ${h.nombre}.', style: t.textTheme.bodyLarge),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _enviarAhora, child: const Text('Enviarle la invitación por WhatsApp')),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: _copiarAhora, child: const Text('Copiar el mensaje')),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => setState(() {
+              _hecho = null;
+              _nombre.clear();
+              _fecha = null;
+              _numeros = _a.escala;
+            }),
+            child: const Text('Agregar otra persona'),
+          ),
+          TextButton(
+            onPressed: () {
+              cerrarUnaVez(context);
+            },
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _agregar({required bool otra}) {
@@ -2300,6 +2354,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
+    if (_hecho != null) return _confirmacion(t);
     final int maximo = _maximo;
     if (_numeros > maximo && maximo >= 1) _numeros = maximo;
     return Padding(
@@ -2435,18 +2490,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ),
             if (_conEnlace) ...<Widget>[
               FilledButton(
-                onPressed: _puede ? () => _agregarConEnlace('enviar') : null,
-                child: const Text('Agregar y enviar por WhatsApp'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: _puede ? () => _agregarConEnlace('copiar') : null,
-                child: const Text('Agregar y copiar el mensaje'),
-              ),
-              const SizedBox(height: 4),
-              TextButton(
-                onPressed: _puede ? () => _agregarConEnlace('solo') : null,
-                child: const Text('Solo agregar'),
+                onPressed: _puede ? _agregarConEnlace : null,
+                child: const Text('Agregar'),
               ),
               if (widget.entranSolos && widget.alIrAlEnlace != null) ...<Widget>[
                 const SizedBox(height: 8),

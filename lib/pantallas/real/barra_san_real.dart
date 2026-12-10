@@ -339,8 +339,10 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
   /// enciende (una llamada a `cambiar_entran_solos`) y después copia.
   Future<void> _darEnlace(String texto, String aviso) async {
     if (_entranSolos != true) {
+      // Safari no deja copiar ni abrir WhatsApp después de esperar al servidor: se enciende y se pide otro toque.
       await _cambiarEntranSolos(true);
-      if (_entranSolos != true || !mounted) return;
+      if (_entranSolos == true && mounted) avisar(context, 'Listo: la entrada con el enlace está encendida. Toca otra vez.');
+      return;
     }
     if (!cerrarUnaVez(context)) return;
     _copiar(widget.avisarEn, texto, aviso);
@@ -350,7 +352,8 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
   Future<void> _enviarPorWhatsApp(String enlace) async {
     if (_entranSolos != true) {
       await _cambiarEntranSolos(true);
-      if (_entranSolos != true || !mounted) return;
+      if (_entranSolos == true && mounted) avisar(context, 'Listo: la entrada con el enlace está encendida. Toca otra vez.');
+      return;
     }
     if (!cerrarUnaVez(context)) return;
     abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(widget.san, enlace)));

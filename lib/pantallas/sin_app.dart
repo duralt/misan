@@ -129,12 +129,17 @@ Future<void> pasarlaALaApp(BuildContext context, San san, Miembro m) async {
   final String? e = enlace;
   if (e == null || !context.mounted) return;
   final String texto = '${m.corto}, entra a ${san.nombre} en MiSan con tu enlace: $e';
-  if (m.telefono.isNotEmpty) {
-    abrirEnlaceUnaVez(urlWhatsApp(m.telefono, texto: texto));
-  } else {
-    await Clipboard.setData(ClipboardData(text: texto));
-    if (context.mounted) avisar(context, 'Copiamos su enlace: pégalo donde le escribas.');
-  }
+  // Ya pasó el servidor: abrir WhatsApp o copiar aquí lo bloquea Safari. Se ofrece en un toque nuevo.
+  avisar(context, 'Listo: el enlace de ${m.corto} está preparado.',
+      accion: m.telefono.isNotEmpty ? 'Enviar por WhatsApp' : 'Copiar',
+      alTocar: () {
+        if (m.telefono.isNotEmpty) {
+          abrirEnlaceUnaVez(urlWhatsApp(m.telefono, texto: texto));
+        } else {
+          Clipboard.setData(ClipboardData(text: texto));
+          avisar(context, 'Copiamos su enlace: pégalo donde le escribas.');
+        }
+      });
 }
 
 /// «Ahora tiene la app» ([sinApp] falso) o «La llevo yo» ([sinApp] verdadero), con el san sin empezar.

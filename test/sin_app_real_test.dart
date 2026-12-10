@@ -148,6 +148,11 @@ void main() {
     await tocar(tester, find.descendant(of: filaDe('Dora Sosa'), matching: find.text('Pasarla a la app')));
     expect(veces(f, 'invitar_a_la_app'), 1);
     expect(datosDe(f, 'invitar_a_la_app'), <String, Object?>{'p_miembro': 'm-4'});
+    // Tras esperar al servidor no se copia solo (Safari lo bloquea): el aviso trae «Copiar» para un toque nuevo.
+    expect(copiado, isNull);
+    expect(find.textContaining('está preparado'), findsOneWidget);
+    await tester.tap(find.text('Copiar'));
+    await tester.pump();
     expect(copiado, contains('https://duralt.github.io/misan/beta/#/u/K7M2Q9XA'));
     expect(find.text('Copiamos su enlace: pégalo donde le escribas.'), findsOneWidget);
     await cerrar(tester);

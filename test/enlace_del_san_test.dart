@@ -81,6 +81,11 @@ void main() {
     expect(find.text('Mándalo a quien quieras invitar. Con él entra sola al san.'), findsOneWidget);
     await tester.tap(find.text('Copiar el mensaje'));
     await tester.pumpAndSettle();
+    // Esperar al servidor gasta el toque (Safari bloquea copiar después): se enciende y se copia con otro toque.
+    expect(copiado, isEmpty);
+    expect(find.text('Listo: la entrada con el enlace está encendida. Toca otra vez.'), findsOneWidget);
+    await tester.tap(find.text('Copiar el mensaje'));
+    await tester.pumpAndSettle();
     expect(veces(f, 'cambiar_entran_solos'), 1);
     expect(datosDe(f, 'cambiar_entran_solos'), <String, Object?>{'p_san': 's-1', 'p_si': true});
     expect(copiado.length, 1);

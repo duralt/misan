@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'nuevo_ayuda.dart';
 import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
@@ -140,7 +141,9 @@ void main() {
       // «Con su enlace»: se agrega ya en el servidor; el nombre es solo «para quién es».
       await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), nombre);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Solo agregar'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cerrar'));
     }
     await tester.pumpAndSettle();
   }
@@ -410,7 +413,9 @@ void main() {
   });
 
   group('0.31.0: «Con su enlace»', () {
-    Future<ServidorFalso> conElsa(WidgetTester tester, {String boton = 'Solo agregar'}) async {
+    /// Agrega a Elsa con su enlace; la hoja sigue abierta con «Enviarle…», «Copiar…» y «Cerrar». [despues]
+    /// es lo que se toca en la hoja antes de cerrarla (nada = solo cerrar).
+    Future<ServidorFalso> conElsa(WidgetTester tester, {String? despues}) async {
       enlacesAbiertos.clear();
       invitacionesEnviadas.clear();
       final ServidorFalso f = servidorQueArma();
@@ -420,15 +425,23 @@ void main() {
       expect(find.widgetWithText(TextField, 'Teléfono'), findsNothing);
       await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), 'Elsa');
       await tester.pumpAndSettle();
-      await tester.tap(find.text(boton));
-      await tester.tap(find.text(boton), warnIfMissed: false);
+      await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Agregar'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Listo: agregamos a Elsa.'), findsOneWidget);
+      expect(enlacesAbiertos, isEmpty, reason: 'agregar no abre nada: va en un toque nuevo');
+      if (despues != null) {
+        await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(despues)));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
       return f;
     }
 
-    testWidgets('«Agregar y enviar por WhatsApp»: una sola llamada a agregar_enlace, abre wa.me y sin marca de teléfono',
+    testWidgets('«Enviarle la invitación por WhatsApp» (tras agregar): una sola llamada a agregar_enlace, abre wa.me y sin marca de teléfono',
         (WidgetTester tester) async {
-      final ServidorFalso f = await conElsa(tester, boton: 'Agregar y enviar por WhatsApp');
+      final ServidorFalso f = await conElsa(tester, despues: 'Enviarle la invitación por WhatsApp');
       expect(veces(f, 'agregar_enlace'), 1);
       expect(datosDe(f, 'agregar_enlace')['p_para'], 'Elsa');
       expect(enlacesAbiertos.length, 1);
@@ -443,11 +456,55 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('«Agregar y copiar el mensaje» no abre WhatsApp', (WidgetTester tester) async {
-      final ServidorFalso f = await conElsa(tester, boton: 'Agregar y copiar el mensaje');
+    testWidgets('«Copiar el mensaje» (tras agregar) no abre WhatsApp', (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester, despues: 'Copiar el mensaje');
       expect(veces(f, 'agregar_enlace'), 1);
       expect(enlacesAbiertos, isEmpty);
       expect(find.text('Sin aceptar'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('dos personas seguidas: cada botón abre y copia el mensaje de SU persona, nunca el de la anterior',
+        (WidgetTester tester) async {
+      enlacesAbiertos.clear();
+      final ServidorFalso f = servidorQueArma();
+      prepararReal(f);
+      String? copiado;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
+        if (c.method == 'Clipboard.setData') copiado = (c.arguments as Map<Object?, Object?>)['text'] as String?;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await crearSanIgual(tester);
+      await seguir(tester, 'Agregar persona', paso: 'abrir la hoja');
+      Future<void> agregarUna(String nombre) async {
+        await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), nombre);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Listo: agregamos a $nombre.'), findsOneWidget);
+      }
+
+      Finder enHoja(String t) => find.descendant(of: find.byType(BottomSheet), matching: find.text(t));
+      await agregarUna('Elsa');
+      await tester.tap(enHoja('Enviarle la invitación por WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(enlacesAbiertos.length, 1);
+      expect(Uri.parse(enlacesAbiertos.last).queryParameters['text'], allOf(startsWith('Hola Elsa, '), contains('cod1-')));
+      await tester.tap(enHoja('Agregar otra persona'));
+      await tester.pumpAndSettle();
+      await agregarUna('Mercedes');
+      await tester.tap(enHoja('Copiar el mensaje'));
+      await tester.pumpAndSettle();
+      expect(copiado, allOf(startsWith('Hola Mercedes, '), contains('cod2-')));
+      expect(copiado, isNot(contains('cod1-')));
+      expect(find.text('Copiamos el mensaje de Mercedes. Pégalo en WhatsApp.'), findsOneWidget);
+      await tester.tap(enHoja('Enviarle la invitación por WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(enlacesAbiertos.length, 2);
+      expect(Uri.parse(enlacesAbiertos.last).queryParameters['text'], allOf(startsWith('Hola Mercedes, '), contains('cod2-')));
+      await tester.tap(find.text('Cerrar'));
+      await tester.pump(const Duration(seconds: 9));
       await cerrar(tester);
     });
 
@@ -463,7 +520,7 @@ void main() {
       };
       await crearSanIgual(tester);
       await seguir(tester, 'Agregar persona');
-      await tester.tap(find.text('Solo agregar'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
       await tester.pumpAndSettle();
       expect(find.text('Solo quedan 0 números'), findsOneWidget);
       expect(find.text('Sin aceptar'), findsNothing);
