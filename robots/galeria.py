@@ -291,9 +291,15 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
+SOLO = r"(descargas|R3)"   # solo estas pantallas (vacío = todas)
+CREADAS = []
+
+
 def T(nombre, fn):
     """Ejecuta una pantalla; si no se pudo, la anota como FALTA (nunca inventa otra captura en su lugar)."""
-    if u.NAVEGADOR == "chromium" and not re.match(r"(descargas|G\d)", nombre):
+    if SOLO and not re.match(SOLO, nombre):
+        return
+    if u.NAVEGADOR == "chromium" and not re.match(r"(descargas|G\d|R\d)", nombre):
         return   # chromium solo corre las pantallas de las descargas y las G
     try:
         fn()
@@ -1871,6 +1877,162 @@ def pasos(G):
         nota(f"[G1] ¿misma primera fecha en tarjeta y mensaje?: " + ("sí → BIEN" if (f_t and f_m and f_t[0][-6:] == f_m[0][-6:]) or (f_t and any(f_t[0][-6:] in x for x in [msg])) else "NO o no se pudo comparar → ver las notas de arriba"))
     T("G1 tarjeta y mensaje del san creado con el paso a paso", g1)
 
+    # ---- R3: Excel de punta a punta con muchos tipos de archivo .xlsx
+    def xlsx_hecho(ruta, filas, hoja="Hoja1", compartidas=False):
+        """Un .xlsx mínimo hecho a mano (como lo haría otra librería): celdas str/int/float o ('f', serie) para fecha de Excel."""
+        def col(c):
+            return "ABCDEFGH"[c]
+        textos = []
+        def celda(c, f, v):
+            ref = f"{col(c)}{f + 1}"
+            if v is None or v == "":
+                return ""
+            if isinstance(v, tuple):
+                return f'<c r="{ref}" s="1"><v>{v[1]}</v></c>'
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return f'<c r="{ref}"><v>{v}</v></c>'
+            t = str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            if compartidas:
+                textos.append(t)
+                return f'<c r="{ref}" t="s"><v>{len(textos) - 1}</v></c>'
+            return f'<c r="{ref}" t="inlineStr"><is><t>{t}</t></is></c>'
+        filas_xml = "".join(f'<row r="{i + 1}">' + "".join(celda(c, i, v) for c, v in enumerate(fila)) + "</row>" for i, fila in enumerate(filas))
+        ncol = max((len(f) for f in filas), default=1)
+        sheet = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:{col(ncol - 1)}{len(filas)}"/><sheetData>{filas_xml}</sheetData></worksheet>'
+        with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + ('<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' if compartidas else "") + '</Types>')
+            z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+            z.writestr("xl/workbook.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="{hoja}" sheetId="1" r:id="rId1"/></sheets></workbook>')
+            rels = '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            if compartidas:
+                rels += '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+            z.writestr("xl/_rels/workbook.xml.rels", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>')
+            z.writestr("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>')
+            z.writestr("xl/worksheets/sheet1.xml", sheet)
+            if compartidas:
+                z.writestr("xl/sharedStrings.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="%d" uniqueCount="%d">' % (len(textos), len(textos)) + "".join(f"<si><t>{t}</t></si>" for t in textos) + "</sst>")
+
+    H = ["Nombre", "Números", "Teléfono", "Fecha de cobro (opcional)"]
+    GENTE = [["Josefina Almonte", 2, "809-555-0141", ""], ["Hipólito Gómez", 1, "809-555-0142", ""], ["Dulce María Cabrera", 1, "809-555-0143", ""]]
+    VARIANTES = [
+        ("1 sharedStrings y hoja «Hoja1» (como Numbers/Google)", dict(filas=[H] + GENTE, compartidas=True)),
+        ("2 celdas de números como texto", dict(filas=[H] + [[f[0], str(f[1]), f[2], f[3]] for f in GENTE])),
+        ("3 hoja con otro nombre «Lista»", dict(filas=[H] + GENTE, hoja="Lista")),
+        ("4 títulos en minúsculas y sin tildes", dict(filas=[["nombre", "numeros", "telefono", "fecha de cobro"]] + GENTE)),
+        ("5 columnas en otro orden (Teléfono, Nombre, Números)", dict(filas=[["Teléfono", "Nombre", "Números"]] + [[f[2], f[0], f[1]] for f in GENTE])),
+        ("6 una columna extra «Notas» en medio", dict(filas=[["Nombre", "Notas", "Números", "Teléfono", "Fecha de cobro (opcional)"]] + [[f[0], "ojo", f[1], f[2], f[3]] for f in GENTE])),
+        ("7 filas vacías al final", dict(filas=[H] + GENTE + [[], ["", "", "", ""], [None, None]])),
+        ("8 números escritos «1.0» y 1.0 (float)", dict(filas=[H, ["Josefina Almonte", "2.0", "809-555-0141", ""], ["Hipólito Gómez", 1.0, "809-555-0142", ""], ["Dulce María Cabrera", "1.0", "809-555-0143", ""]])),
+        ("9 fecha de cobro como texto «14/01/2027»", dict(filas=[H, GENTE[0][:3] + ["14/01/2027"], GENTE[1], GENTE[2]])),
+        ("10 fecha de cobro como fecha de Excel (serie 46036)", dict(filas=[H, GENTE[0][:3] + [("f", 46036)], GENTE[1], GENTE[2]])),
+    ]
+
+    def preguntas_r3(p, etq):
+        vistas = []
+        for _ in range(16):
+            if hay(p, r"Armar el san|¿Cómo vas a llenar tu san\?|Invita con el enlace"):
+                break
+            if hay(p, r"¿Cómo se llama tu san\?"):
+                vistas.append("nombre")
+                escribir_libre(p, r"Nombre del san", f"San Excel {etq}")
+                opt(p, r"^Seguir$", 6)
+            elif hay(p, r"¿Cómo se decide quién cobra primero"):
+                vistas.append("orden"); opt(p, r"^Yo pongo las fechas", 6)
+            elif hay(p, r"En cada fecha, ¿cuántos números cobran"):
+                vistas.append("cuántos cobran")
+                opt(p, r"^Varios en la misma fecha", 4)
+                p.wait_for_timeout(1000)
+                if not opt(p, r"por fecha ·", 4):
+                    opt(p, r"^Uno solo", 4)
+            elif hay(p, r"¿A quién se le paga la cuota"):
+                vistas.append("a quién"); opt(p, r"^A mí, y yo entrego", 6)
+            elif hay(p, r"¿Cobras comisión"):
+                vistas.append("comisión"); opt(p, r"^No\b", 6)
+            elif hay(p, r"Así queda tu san"):
+                if vistas.count("resumen") == 0:
+                    vistas.append("resumen")
+                elif vistas.count("resumen") == 4:
+                    vistas.append("atascado: " + u.volcado(p, 260))
+                    break
+                else:
+                    vistas.append("resumen")
+                if hay(p, r"Así nadie ahorra"):
+                    opt(p, r"^Fechas\b|^Cobran por fecha", 5)
+                else:
+                    opt(p, r"^Crear san$", 8)
+            elif hay(p, r"^Seguir$|^Guardar y volver$"):
+                vistas.append("otra: " + " | ".join(x[:40] for x in u.leidos(p))[:140]); opt(p, r"^Seguir$|^Guardar y volver$", 6)
+            p.wait_for_timeout(2200)
+        return vistas
+
+    def r3_un(i, desc, ruta):
+        R = cuenta(f"x{i}", "Rosa", "Excel", creadas=CREADAS)
+        etq = f"v{i}"
+        try:
+            p = abrir(R)
+            tocar(p, r"^Nuevo san$")
+            tocar(p, r"Crear un san")
+            esperar(p, r"¿Qué quieres hacer\?", espera=12)
+            tocar(p, r"Traerlo de Excel", espera=12)
+            esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+            tocar(p, r"Sí, la subo ahora", espera=8)
+            esperar(p, r"Traer desde Excel", espera=15)
+            p.wait_for_timeout(1000)
+            with p.expect_file_chooser(timeout=15000) as fc:
+                tocar(p, r"^Elegir (mi )?archivo$", espera=8)
+            fc.value.set_files(ruta)
+            p.wait_for_timeout(3500)
+            if not hay(p, r"Revisa lo que leímos"):
+                nota(f"[R3 {etq}] {desc}: tras subir NO sale «Revisa lo que leímos»; se lee: " + u.volcado(p, 300))
+                foto(p, f"r3-{etq}-error", f"R3 {desc}: tras subir el archivo", "Excel → Elegir mi archivo", abajo=False)
+                return
+            leido = " | ".join(x[:70] for x in u.leidos(p))
+            resumen_lectura = re.search(r"\d+ personas? · [^|]*", leido)
+            nota(f"[R3 {etq}] {desc}: la app leyó «{resumen_lectura.group(0)[:90] if resumen_lectura else leido[:160]}»")
+            if not opt(p, r"^Seguir$", 8):
+                nota(f"[R3 {etq}] no se encontró «Seguir»; se lee: " + leido[:200])
+                return
+            p.wait_for_timeout(2500)
+            vistas = preguntas_r3(p, etq)
+            p.wait_for_timeout(3500)
+            pantalla = [x for x in u.leidos(p)]
+            titulo = " | ".join(x[:50] for x in pantalla[:4])
+            botones = [x[:60] for x in pantalla if re.search(r"enlace|nvi", x, re.I)]
+            s = (sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre&order=creado.desc&limit=1") or [{}])[0]
+            ms = miembros_de(s["id"]) if s.get("id") else []
+            cods = codigos_de(s["id"]) if s.get("id") else {}
+            nota(f"[R3 {etq}] {desc}: preguntas {' > '.join(vistas)}; tras «Crear san» llega a «{titulo}»; textos con «enlace» o «enviar»: {botones or 'ninguno'}; en la base: {len(ms)} miembros ({len(cods)} con código)")
+            foto(p, f"r3-{etq}-tras-crear", f"R3 {desc}: pantalla tras «Crear san»", "Excel → … → Crear san", abajo=False)
+            # «Listo» → Invitaciones
+            if hay(p, r"Armar el san"):
+                if opt(p, r"^Acomodar a los que faltan", 4):
+                    p.wait_for_timeout(2500)
+                if opt(p, r"^Listo$", 8):
+                    p.wait_for_timeout(5000)
+                    pant2 = u.leidos(p)
+                    filas_env = sum(1 for x in pant2 if re.search(r"^Enviar invitación", x))
+                    todos = any(re.search(r"Enviar a todos", x) for x in pant2)
+                    ms2 = miembros_de(s["id"]); c2 = codigos_de(s["id"])
+                    nota(f"[R3 {etq}] tras «Listo»: pantalla «{' | '.join(x[:40] for x in pant2[:3])}»; filas «Enviar invitación»: {filas_env}; «Enviar a todos, uno por uno»: {'sí' if todos else 'no'}; en la base {len(ms2)} miembros ({len(c2)} con código)")
+                    if i <= 3:
+                        foto(p, f"r3-{etq}-invitaciones", f"R3 {desc}: tras «Listo»", "Armar → Listo", abajo=False)
+                else:
+                    nota(f"[R3 {etq}] en Armar no se pudo tocar «Listo»; se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:200])
+        except Exception as ex:
+            nota(f"[R3 {etq}] {desc}: SE DETUVO: {type(ex).__name__} {u.limpio(ex)[:200]}")
+
+    def r3():
+        carpeta = "/tmp/r3"
+        os.makedirs(carpeta, exist_ok=True)
+        for n_, (desc, kw) in enumerate(VARIANTES, 1):
+            ruta = f"{carpeta}/v{n_}.xlsx"
+            xlsx_hecho(ruta, **kw)
+            r3_un(n_, desc, ruta)
+        orig = f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx"
+        if os.path.exists(orig):
+            r3_un(11, "11 la plantilla de la app sin tocar", orig)
+    T("R3 Excel con muchos tipos de archivo", r3)
+
     def oscuro():
         p = abrir(C, oscuro=True)
         foto(p, "oscuro-inicio", "Inicio en tema oscuro", "Inicio (iPhone en oscuro)")
@@ -1890,7 +2052,7 @@ def main():
         return 1
     from playwright.sync_api import sync_playwright
     t0 = time.time()
-    creadas = []
+    creadas = CREADAS
     ahora = None
     try:
         with urllib.request.urlopen(u.APP_URL + "ahora.json", timeout=20) as r:
