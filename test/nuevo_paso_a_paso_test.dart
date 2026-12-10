@@ -186,6 +186,7 @@ void main() {
 
   group('entradas con datos', () {
     testWidgets('desde la calculadora solo pregunta el nombre y sigue al resumen', (WidgetTester tester) async {
+      prepararReal(servidorConSesion());
       await abrir(tester, '/inicio');
       claveNavegador.currentState!.pushNamed('/nuevo',
           arguments: DatosCalculadora(
@@ -201,6 +202,7 @@ void main() {
     });
 
     testWidgets('desde Excel pregunta solo lo que Excel no trae y sigue al resumen', (WidgetTester tester) async {
+      prepararReal(servidorConSesion());
       await abrir(tester, '/inicio');
       claveNavegador.currentState!.pushNamed('/nuevo',
           arguments: DatosExcel(
@@ -222,6 +224,7 @@ void main() {
       await seguirPregunta(tester);
       expect(find.text('¿Cuándo es el primer pago?'), findsOneWidget);
       await seguirPregunta(tester);
+      expect(find.text('¿A quién se le paga la cuota?'), findsOneWidget);
       await tocarTexto(tester, 'Directo a quien cobra');
       await tocarTexto(tester, 'No');
       expect(find.text('Así queda tu san'), findsOneWidget);
@@ -230,7 +233,7 @@ void main() {
     });
 
     testWidgets('«Traerlo de Excel»: pregunta si ya hay lista; descargar el modelo no se va de la pantalla', (WidgetTester tester) async {
-      estado.activarPlus('nuevo');
+      prepararReal(servidorConSesion());
       await abrir(tester);
       await tocarTexto(tester, 'Traerlo de Excel');
       expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);

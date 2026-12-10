@@ -203,6 +203,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   Map<String, Object?> _campos() => <String, Object?>{
         'pregunta': _q.name,
         'editando': _editando,
+        'saltar': _saltar,
         'vistas': _vistas.toList(),
         'frecTocada': _frecTocada,
         'maxPongo': _maxPongo,
@@ -266,6 +267,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     // Un borrador de antes del paso a paso (con «paso») abre en el resumen.
     _q = pr is String ? _enum(_Q.values, pr, _Q.queHacer) : (c.containsKey('paso') ? _Q.resumen : _Q.queHacer);
     _editando = (c['editando'] as bool?) ?? false;
+    _saltar = (c['saltar'] as bool?) ?? false;
     _vistas
       ..clear()
       ..addAll(<String>[
@@ -682,6 +684,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _frecTocada = hayFechas;
     }
     if (_precargado) {
+      _saltar = true;
       _q = _q == _Q.queHacer ? _primeraSinVer() : _q;
       _inicio = _q;
     }
@@ -879,6 +882,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Verdadero si la persona ya respondió lo que traía el san (calculadora o Excel): solo se pregunta lo que falta.
   bool get _precargado => widget.inicial != null || widget.excel != null;
 
+  /// Vino con datos (calculadora o Excel): solo se pregunta lo que falta, también tras recargar la página.
+  bool _saltar = false;
+
   /// La primera pregunta aún sin ver (o el resumen).
   _Q _primeraSinVer() {
     for (final _Q q in _lista()) {
@@ -891,7 +897,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   void _avanzar() {
     _vistas.add(_q.name);
     setState(() {
-      if (_editando || _precargado) {
+      if (_editando || _saltar) {
         final _Q sig = _primeraSinVer();
         _q = sig;
         if (sig == _Q.resumen) _editando = false;
@@ -1832,7 +1838,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           razon: _puedeCrear ? null : 'Revisa lo que falta antes de crear el san.');
     } else if (k.seguir) {
       barra = _barraSeguir(t,
-          texto: 'Seguir', puede: _okDe(_q), alTocar: () => _enviar(_q), razon: _razonDe(_q));
+          texto: 'Seguir',
+          puede: _okDe(_q),
+          alTocar: () => _enviar(_q),
+          // El error de un campo ya se ve bajo el campo: no se repite junto al botón.
+          razon: _errorDe(_q) != null ? null : _razonDe(_q));
     } else {
       barra = null;
     }

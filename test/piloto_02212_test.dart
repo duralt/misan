@@ -165,7 +165,8 @@ void main() {
       expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Nombre del san'), findsNothing);
       await tocarTexto(tester, 'Atrás');
-      expect(find.text('Robots del barrio'), findsOneWidget);
+      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text,
+          'Robots del barrio');
       await cerrar(tester);
     });
 
@@ -238,7 +239,8 @@ void main() {
       await tocarTexto(tester, 'Crear un san');
       await escribirCampo(tester, 'Nombre del san', 'Robots del barrio');
       await tester.pumpAndSettle();
-      expect(find.text('Robots del barrio'), findsOneWidget);
+      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text,
+          'Robots del barrio');
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

@@ -275,7 +275,7 @@ void main() {
     testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
-      await llegarAlResumen(tester, porNumeros: true, cadaQuienElige: true);
+      await llegarAlResumen(tester, porNumeros: true, porFecha: '10', cadaQuienElige: true);
       expect(find.text('Así queda tu san'), findsOneWidget);
       await tester.scrollUntilVisible(find.textContaining('Son 100 números'), 150,
           scrollable: find.byType(Scrollable).first);
@@ -1770,7 +1770,7 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/nuevo');
-    await llegarAlResumen(tester, porNumeros: true, cuota: '1000', cadaQuienElige: true);
+    await llegarAlResumen(tester, porNumeros: true, cuota: '1000', porFecha: '10', cadaQuienElige: true);
     await tocarTexto(tester, 'Más opciones');
     expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
     expect(find.text('Un número'), findsOneWidget);
@@ -2348,11 +2348,11 @@ void main() {
     expect(find.text('Crear un san'), findsOneWidget);
     await tester.tap(find.text('Traerlo de Excel'));
     await tester.pumpAndSettle();
-    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
-    await tester.tap(find.text('Activar Plus'));
-    await tester.pumpAndSettle();
     expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);
     await tester.tap(find.text('Sí, la subo ahora'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esto es de MiSan Plus'), findsOneWidget);
+    await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(find.text('Traer desde Excel'), findsOneWidget);
     expect(find.text('Pegar'), findsOneWidget);
@@ -3199,6 +3199,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Seguir'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Pregunta 3 de '), findsOneWidget);
+      expect(find.text('¿De cuánto es la cuota de cada persona?'), findsOneWidget,
+          reason: 'campos: ${tester.widgetList<TextField>(find.byType(TextField)).map((TextField f) => f.decoration?.labelText).toList()}');
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Cuota en RD\$')).controller!.text, '1500');
       await tocarTexto(tester, 'Atrás');
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text, 'San de la cuadra');
