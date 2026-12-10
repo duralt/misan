@@ -21,13 +21,19 @@
         var r = e && e.reason;
         guardar((r && (r.message || r)) || 'promesa rechazada');
       });
-      // Cuenta 20 s solo mientras la pestaña está a la vista: una pestaña oculta no avanza.
+      // Cuenta solo mientras la pestaña está a la vista: una pestaña oculta no avanza.
+      // A los 20 s avisa que va lento (con datos del celular la primera carga de una versión
+      // nueva puede tardar) y SIGUE cargando; solo a los 60 s lo da por fallido.
       var visibles = 0;
       var reloj = setInterval(function () {
         if (window.__misanListo) { clearInterval(reloj); return; }
         if (document.visibilityState !== 'visible') return;
         visibles++;
-        if (visibles >= 20) {
+        if (visibles === 20) {
+          if (window.__misanLento) window.__misanLento();
+          else window.__misanLentoPendiente = true;
+        }
+        if (visibles >= 60) {
           clearInterval(reloj);
           if (window.__misanMostrarFallo) window.__misanMostrarFallo();
           else window.__misanEsperando = true;
@@ -163,7 +169,7 @@
           location.replace(u.toString());
         };
         document.getElementById('aviso').textContent = 'No se pudo cargar. Toca para reintentar';
-        var t = (window.__misanError ? 'Error: ' + window.__misanError + '\n' : 'Sin respuesta en 20 s\n') +
+        var t = (window.__misanError ? 'Error: ' + window.__misanError + '\n' : 'Sin respuesta en 60 s\n') +
           navigator.userAgent + '\nVersión ' + window.__misanSha;
         document.getElementById('diag').textContent = t;
         var v = document.getElementById('detalles');
@@ -175,7 +181,13 @@
         };
       };
       window.__misanMostrarFallo = intento;
-      if (window.__misanError) intento();
+      // Va lento pero no ha fallado: lo dice y sigue esperando.
+      window.__misanLento = function () {
+        if (window.__misanListo || window.__misanError) return;
+        document.getElementById('aviso').textContent = 'Está tardando más de lo normal. Sigue cargando…';
+      };
+      if (window.__misanLentoPendiente) window.__misanLento();
+      if (window.__misanError || window.__misanEsperando) intento();
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
