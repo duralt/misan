@@ -120,8 +120,27 @@ Future<Object?> _llamarYLeer(String funcion, Map<String, Object?> datos) async {
 
 /// Crea el san y devuelve su id.
 Future<String> crearSanReal(SanNuevo n) async {
-  final Object? id = await _llamarYLeer('crear_san', <String, Object?>{'p': datosDeCrear(n)});
+  final Object? id = await vigilarSesion(() => servidor.rpc('crear_san', <String, Object?>{'p': datosDeCrear(n)}));
+  // El san ya existe en el servidor: si volver a leer todo falla o tarda, no se pierde el id (antes eso dejaba
+  // el botón gris y sin respuesta, con el san ya creado).
+  try {
+    await recargarTrasGuardar().timeout(const Duration(seconds: 10));
+  } catch (_) {}
   return '$id';
+}
+
+/// Tras un intento de crear que no respondió: ¿el servidor sí lo creó? Vuelve a leer y busca un san que no estaba
+/// en [antes] con el mismo [nombre] que administras. Evita crear dos sanes al reintentar.
+Future<String?> sanCreadoSinRespuesta(Set<String> antes, String nombre) async {
+  try {
+    await recargarTrasGuardar().timeout(const Duration(seconds: 10));
+  } catch (_) {
+    return null;
+  }
+  for (final San s in sanesQueAdministras) {
+    if (!antes.contains(s.id) && s.nombre.trim() == nombre.trim()) return s.id;
+  }
+  return null;
 }
 
 /// Guarda lo armado con `armar_san`. Si el cupo armado ([a].cupo) no es el que tiene el servidor
@@ -710,7 +729,11 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
         continue;
       }
     }
-    a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
+    try {
+      a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
+    } catch (_) {
+      avisos.add('No pudimos poner a ${f.nombre}: agrégala desde aquí.');
+    }
   }
   // Quien organiza no está en la lista: lleva sus números aparte (el cupo ya los cuenta).
   final int? mis = d.misUnidades;
