@@ -82,6 +82,11 @@ class CabezaRegistro extends StatelessWidget {
           Text(texto, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           const SizedBox(height: 16),
         ],
+        // Sin barra pero con rótulo («Pregunta 2»): solo el rótulo.
+        if (!progreso && etiqueta != null) ...<Widget>[
+          Text(etiqueta!, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+          const SizedBox(height: 16),
+        ],
         Semantics(header: true, child: Text(titulo, style: t.textTheme.titleLarge)),
         if (detalle != null) ...<Widget>[
           const SizedBox(height: 8),

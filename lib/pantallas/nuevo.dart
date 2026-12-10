@@ -1888,6 +1888,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               Text(grande, style: t.textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(debajo, style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              if (_porNumeros && _cuentas.medios) ...<Widget>[
+                const SizedBox(height: 4),
+                Text('Medio número paga ${rd(_cuentas.pagaMedio)} por fecha y cobra ${rd(_cuentas.cobraMedio)}.',
+                    style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ],
             ],
           ),
         ),
@@ -2115,7 +2120,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             CabezaRegistro(
               paso: numerada ? n + 1 : l.length,
               total: l.isEmpty ? 1 : l.length,
-              etiqueta: numerada ? (totalFijo ? 'Pregunta ${n + 1} de ${l.length}' : 'Pregunta ${n + 1}') : null,
+              etiqueta: numerada && !cambiando ? (totalFijo ? 'Pregunta ${n + 1} de ${l.length}' : 'Pregunta ${n + 1}') : null,
               progreso: numerada && !cambiando && totalFijo,
               titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,

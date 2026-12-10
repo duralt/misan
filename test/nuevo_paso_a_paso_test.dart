@@ -126,7 +126,7 @@ void main() {
       expect(find.textContaining('Pregunta '), findsNothing);
       expect(find.text('Guardar y volver'), findsOneWidget);
       await escribirCampo(tester, 'Nombre del san', 'San nuevo');
-      await seguirPregunta(tester);
+      await tocarTexto(tester, 'Guardar y volver');
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('San nuevo'), findsOneWidget);
       // Una pregunta de opciones también regresa de una vez.

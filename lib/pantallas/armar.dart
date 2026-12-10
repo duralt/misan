@@ -1286,9 +1286,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   }
 
   Widget _filaInvitaciones() {
+    final Set<String> ids = <String>{for (final PersonaArmada p in _a.personas) p.id};
     final List<String> conEnlace = <String>[
       for (final MapEntry<String, String> e in _estadoGente.entries)
-        if (e.value == 'invitado') e.key,
+        if (e.value == 'invitado' && ids.contains(e.key)) e.key,
     ];
     final int sinEnviar = conEnlace.where((String id) => !invitacionesEnviadas.contains(_a.persona(id).filaId)).length;
     final String cuenta = sinEnviar > 0
