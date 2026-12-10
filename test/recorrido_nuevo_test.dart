@@ -522,5 +522,41 @@ void main() {
       expect(elsa.containsKey('telefono'), isFalse);
       await cerrar(tester);
     });
+
+    testWidgets('quien entró solo al san mientras armabas se suma como «Aceptó»; si se pasa el cupo, lo dice con cifras',
+        (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester);
+      f.tablas['miembros']!.add(filaMiembro('m-30', 's-9', 'p-7', 'Ana Entró', 1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Entró'), findsWidgets);
+      expect(find.text('Aceptó'), findsOneWidget);
+      expect(find.textContaining('sobra'), findsOneWidget);
+      expect(find.textContaining('El san tiene 2 números y ahora hay 3 repartidos'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+    });
+
+    testWidgets('si «Listo» responde «Falta incluir a …», Armar reconcilia solo y lo explica', (WidgetTester tester) async {
+      final ServidorFalso f = await conElsa(tester);
+      final void Function(String, Map<String, Object?>) normal = f.alLlamar!;
+      bool primera = true;
+      f.alLlamar = (String funcion, Map<String, Object?> d) {
+        if (funcion == 'armar_san' && primera) {
+          primera = false;
+          f.tablas['miembros']!.add(filaMiembro('m-30', 's-9', 'p-7', 'Ana Entró', 1));
+          throw ErrorDeServidor('Falta incluir a Ana Entró: ya entró al san');
+        }
+        normal(funcion, d);
+      };
+      await seguir(tester, 'Listo', paso: 'guardar');
+      expect(
+          find.text('Ana Entró entró al san mientras armabas. Ya está en la lista: colócale su turno y toca “Listo” otra vez.'),
+          findsOneWidget);
+      expect(find.text('Ana Entró'), findsWidgets);
+      expect(find.text('Aceptó'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+      await cerrar(tester);
+    });
   });
 }

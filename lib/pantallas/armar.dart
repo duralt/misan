@@ -247,11 +247,15 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       if (hayInvitaciones) nav.pushNamed('/invitaciones/${widget.san.id}');
       avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
     } on ErrorDeServidor catch (e) {
+      final RegExpMatch? entro = RegExp(r'Falta incluir a (.+): ya entró al san').firstMatch(e.mensaje);
       if (mounted) {
         setState(() {
           _ocupado = false;
-          _errorGuardado = e.mensaje;
+          _errorGuardado = entro == null
+              ? e.mensaje
+              : '${entro.group(1)} entró al san mientras armabas. Ya está en la lista: colócale su turno y toca “Listo” otra vez.';
         });
+        if (entro != null) _reconciliar();
       }
     }
   }
@@ -352,12 +356,41 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           est[p.id] = 'invitado';
         }
       }
+      // Quien ya está ACTIVO en el servidor y no está aquí (entró solo con el enlace del san, o aceptó desde otro
+      // dispositivo) se suma como «Aceptó», con sus números y sin turno: así «Listo» lo manda con su miembro_id.
+      final List<String> nuevos = <String>[];
+      final Set<String> conocidos = <String>{for (final PersonaArmada p in a.personas) if (p.filaId != null) p.filaId!};
+      final San? delServidor = sanesReales.sanParaArmar(widget.san.id);
+      for (final MapEntry<String, ({String estado, String nombre})> e in datos.entries) {
+        if (e.value.estado != 'activo' || conocidos.contains(e.key) || sanesReales.libro.esSinAppFila(e.key)) continue;
+        int unidades = 0;
+        for (final Participacion pa in delServidor?.participaciones ?? const <Participacion>[]) {
+          if (sanesReales.filaDeMiembro(widget.san.id, pa.miembro) == e.key) unidades = pa.numeros;
+        }
+        if (unidades <= 0) continue;
+        final (Armado conEl, String id) =
+            a.agregar(miembroImportado(e.value.nombre, null), unidades, filaId: e.key);
+        a = conEl;
+        est[id] = 'activo';
+        nuevos.add(e.value.nombre);
+      }
       setState(() {
         _a = a;
+        if (nuevos.isNotEmpty) _sucio = true;
         _estadoGente
           ..clear()
           ..addAll(est);
       });
+      if (nuevos.isNotEmpty) {
+        final int sobra = -a.sinDueno;
+        avisar(
+            context,
+            sobra > 0
+                ? '${nuevos.join(', ')} entró al san y ya tenía sus números reservados. El san tiene ${cantidadTexto(a.cupo, a.escala)} '
+                    'y ahora hay ${cantidadTexto(a.cupo + sobra, a.escala)} repartidos: sobran ${cantidadSola(sobra, a.escala)}. '
+                    'Quítale números a alguien o sube el cupo.'
+                : '${nuevos.join(', ')} entró al san. Ya está en la lista: colócale su turno.');
+      }
     } finally {
       _reconciliando = false;
     }

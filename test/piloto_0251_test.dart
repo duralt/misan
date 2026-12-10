@@ -80,7 +80,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.31.0+109');
+    expect(versionCompilada, '0.31.1+110');
   });
 
   testWidgets('quien participa ve «Descargar Excel del san (cuadre)» y baja el archivo sin pedir Plus', (tester) async {
@@ -165,6 +165,14 @@ void main() {
     final Armado? sinMi = armadoDeExcel('s-1',
         DatosExcel(filas: <FilaImportada>[fila('Zoe Nueva'), fila('Fila Mía')], valor: 500, conEnlace: true), <String>[]);
     expect(sinMi!.personas.any((PersonaArmada p) => p.miembro.nombre == 'Fila Mía'), isTrue);
+    await cerrar(tester);
+  });
+
+  testWidgets('Desde Excel: «Tus números» con medio número deja a quien organiza con medio número', (tester) async {
+    await abrir(tester, conSan(yoOrganizo: true));
+    final Armado? a = armadoDeExcel('s-1',
+        DatosExcel(filas: const <FilaImportada>[], valor: 500, conEnlace: true, misUnidades: 1), <String>[]);
+    expect(a!.numerosDe(a.organizaId!), 1);
     await cerrar(tester);
   });
 
