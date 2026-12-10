@@ -387,7 +387,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             context,
             sobra > 0
                 ? '${nuevos.join(', ')} entró al san y ya tenía sus números reservados. El san tiene ${cantidadTexto(a.cupo, a.escala)} '
-                    'y ahora hay ${cantidadTexto(a.cupo + sobra, a.escala)} repartidos: sobran ${cantidadSola(sobra, a.escala)}. '
+                    'y ahora hay ${cantidadSola(a.cupo + sobra, a.escala)} repartidos: sobran ${cantidadSola(sobra, a.escala)}. '
                     'Quítale números a alguien o sube el cupo.'
                 : '${nuevos.join(', ')} entró al san. Ya está en la lista: colócale su turno.');
       }
