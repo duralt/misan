@@ -28,7 +28,8 @@ import '../widgets/grupo.dart';
 import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/iconos.dart';
 import 'comprobar.dart';
-import 'real/invitar_whatsapp.dart';
+import '../widgets/abrir_una_vez.dart';
+import '../real/mensajes.dart' show mensajeInvitacionDeArmado;
 import 'real/llenar_san_real.dart' show ArgumentosInvitaEnlace;
 import 'invitar.dart' show HojaWhatsApp, contactosMuestra;
 import 'numeros.dart';
@@ -48,7 +49,7 @@ class PantallaArmar extends StatefulWidget {
   State<PantallaArmar> createState() => _EstadoPantallaArmar();
 }
 
-class _EstadoPantallaArmar extends State<PantallaArmar> {
+class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObserver {
   /// Lo armado vive en el estado de la app: si sales y vuelves, sigue igual.
   late Armado _a = modoReal
       ? conPedidosDelServidor(armadoInicial(widget.san), sanesReales.pedidos[widget.san.id] ?? const <String>{})
@@ -319,10 +320,53 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   GlobalKey _claveDePuesto(Puesto p) =>
       _clavesPuesto.putIfAbsent('${p.personaId}|${p.fecha}', GlobalKey.new);
 
+  /// Conectado: cómo está en el servidor cada persona que ya existe allá, por id de persona:
+  /// `invitado` (sin aceptar), `activo` (aceptó) o `ya no` (retirada o no aceptó). El servidor manda.
+  final Map<String, String> _estadoGente = <String, String>{};
+  bool _reconciliando = false;
+
+  /// Lee el servidor y pone al día a quienes ya existen allá: nombre real de quien aceptó y «Ya no está».
+  Future<void> _reconciliar() async {
+    if (!modoReal || _reconciliando || _ocupado) return;
+    _reconciliando = true;
+    try {
+      final Map<String, ({String estado, String nombre})>? datos = await leerGenteDelServidor(widget.san.id);
+      if (datos == null || !mounted) return;
+      Armado a = conFilasDelServidor(widget.san.id, _a);
+      final Map<String, String> est = <String, String>{};
+      for (final PersonaArmada p in a.personas) {
+        final String? fila = p.filaId;
+        if (fila == null) continue;
+        final ({String estado, String nombre})? d = datos[fila];
+        if (d == null || d.estado == 'rechazo') {
+          est[p.id] = 'ya no';
+        } else if (d.estado == 'activo') {
+          est[p.id] = 'activo';
+          if (d.nombre.trim().isNotEmpty && d.nombre != p.nombre) {
+            a = a.conPersona(p.copiar(miembro: miembroImportado(d.nombre, null)));
+          }
+        } else {
+          est[p.id] = 'invitado';
+        }
+      }
+      setState(() {
+        _a = a;
+        _estadoGente
+          ..clear()
+          ..addAll(est);
+      });
+    } finally {
+      _reconciliando = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     if (modoReal) {
+      WidgetsBinding.instance.addObserver(this);
+      _a = conFilasDelServidor(widget.san.id, _a);
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) => _reconciliar());
       // La caja negra apunta el san que se arma: si se recarga la página, se vuelve aquí.
       cajaNegra.armando(widget.san.id);
       // Abierto desde «Sanes sin terminar»: lo armado viene del borrador del servidor.
@@ -352,7 +396,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    // Al volver a la pestaña: quien aceptó o ya no está se ve al momento.
+    if (estado == AppLifecycleState.resumed) _reconciliar();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _reintento?.cancel();
     // Un cambio que esperaba su guardado se guarda igual al salir.
     if (_temporizador?.isActive ?? false) {
@@ -390,7 +441,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         for (int i = 0; i < a.fechas.length; i++) ...a.puestosEn(i),
       ];
       for (final Puesto p in orden) {
-        if (a.persona(p.personaId).telefono.trim().isEmpty &&
+        if (!modoReal && a.persona(p.personaId).telefono.trim().isEmpty &&
             !a.persona(p.personaId).sinApp &&
             p.personaId != a.organizaId) {
           if (p.fecha != null) setState(() => _abiertas.add(p.fecha!));
@@ -794,11 +845,27 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       builder: (BuildContext hoja) => _HojaAgregar(
         armado: () => _a,
         fechaInicial: fecha,
+        entranSolos: widget.san.entranSolos,
+        alIrAlEnlace: _irAlEnlace,
+        alAgregarConEnlace: _agregarConEnlace,
         alAgregar: (Miembro m, int numeros, int? f, bool sinApp) {
           _poner(_a.agregar(m, numeros, fecha: f, sinApp: sinApp).$1);
         },
       ),
     );
+  }
+
+  /// «Con su enlace»: se agrega YA en el servidor (`agregar_enlace`, que reserva sus números y crea su enlace)
+  /// y luego en lo armado. Si falla, no se agrega nada y el error sube a la hoja.
+  Future<({String mensaje, String fila})> _agregarConEnlace(int numeros, String para, int? fecha) async {
+    final String sanId = widget.san.id;
+    if (_a.cupo != _cupoEnElServidor) await cambiarCupoReal(sanId, _a.cupo, _a.escala);
+    final EnlaceNuevo e = await agregarEnlaceReal(sanId, numerosDelServidor(numeros, _a.escala), para: para);
+    if (!mounted) return (mensaje: '', fila: e.fila);
+    final (Armado nuevo, String id) = _a.agregar(miembroImportado(e.nombre, null), numeros, fecha: fecha, filaId: e.fila);
+    _poner(nuevo);
+    setState(() => _estadoGente[id] = 'invitado');
+    return (mensaje: _mensajeDe(nuevo.persona(id), e.codigo), fila: e.fila);
   }
 
   /// «Cambiar los números de …»: abre la hoja de esa persona.
@@ -819,8 +886,16 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
         personaId: puesto.personaId,
         fecha: puesto.fecha,
         alCambiar: _poner,
-        alQuitar: (Armado antes, String nombre) {
+        alQuitar: (Armado antes, String nombre) async {
           if (!cerrarUnaVez(hoja)) return;
+          final PersonaArmada persona = _a.persona(puesto.personaId);
+          if (modoReal && persona.filaId != null && !persona.sinApp) {
+            // Existe en el servidor: se retira allá (y no se puede deshacer: su enlace ya murió).
+            if (!await _retirarDelServidor(persona) || !mounted) return;
+            _poner(_a.quitar(puesto.personaId));
+            avisar(context, '$nombre ya no está');
+            return;
+          }
           _poner(antes.quitar(puesto.personaId));
           avisar(context, '$nombre ya no está', accion: 'Deshacer', alTocar: () => _poner(antes));
         },
@@ -1164,7 +1239,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
               p.eligio ||
               persona.excepcion ||
               persona.sinApp ||
-              (persona.telefono.trim().isEmpty && p.personaId != _a.organizaId) ||
+              (!modoReal && persona.telefono.trim().isEmpty && p.personaId != _a.organizaId) ||
+              (modoReal && persona.filaId != null && !persona.sinApp) ||
               _a.marcas[p.personaId] == Armado.marcaCambiado ||
               (p.fecha == null && _a.notaSinFecha(p.personaId) != null))
           ? Wrap(
@@ -1204,7 +1280,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                     style: t.textTheme.labelMedium!
                         .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
                   ),
-                if (persona.telefono.trim().isEmpty && !persona.sinApp && p.personaId != _a.organizaId)
+                if (modoReal && persona.filaId != null && !persona.sinApp) ..._marcasDeEnlace(t, persona),
+                if (!modoReal && persona.telefono.trim().isEmpty && !persona.sinApp && p.personaId != _a.organizaId)
                   Text(
                     'Falta el teléfono',
                     style: t.textTheme.labelMedium!
@@ -1216,6 +1293,83 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       alTocar: () => _abrirPersona(p),
     ),
     );
+  }
+
+  /// Conectado: lo de quien ya existe en el servidor: si aceptó, si ya no está, y cómo mandarle su invitación.
+  List<Widget> _marcasDeEnlace(ThemeData t, PersonaArmada persona) {
+    final String est = _estadoGente[persona.id] ?? 'invitado';
+    final String? codigo = persona.filaId == null ? null : codigosPorFila[persona.filaId!];
+    TextStyle? estilo(Color c) => t.textTheme.labelMedium!.copyWith(color: c, fontWeight: FontWeight.w600);
+    if (est == 'activo') return <Widget>[Text('Aceptó', style: estilo(t.colorScheme.secondary))];
+    if (est == 'ya no') {
+      return <Widget>[
+        Text('Ya no está', style: estilo(context.col.pendiente)),
+        TextButton(onPressed: () => _quitarDeArmar(persona), child: const Text('Quitar')),
+      ];
+    }
+    return <Widget>[
+      Text('Sin aceptar', style: estilo(context.col.pendiente)),
+      if (codigo != null) ...<Widget>[
+        TextButton(onPressed: () => _enviarInvitacion(persona, codigo), child: const Text('Enviarle la invitación')),
+        TextButton(onPressed: () => _copiarInvitacion(persona, codigo), child: const Text('Copiar el mensaje')),
+      ],
+    ];
+  }
+
+  String _mensajeDe(PersonaArmada persona, String codigo) =>
+      mensajeInvitacionDeArmado(widget.san, _a, persona, enlace: enlacePersonal(codigo));
+
+  void _enviarInvitacion(PersonaArmada persona, String codigo) {
+    final String fila = persona.filaId!;
+    unaVez('invitacion-$fila', () async {
+      final String mensaje = _mensajeDe(persona, codigo);
+      invitacionesEnviadas.add(fila);
+      abrirEnlaceUnaVez(urlWhatsApp(sanesReales.telefonoDeFila(fila), texto: mensaje));
+    });
+  }
+
+  void _copiarInvitacion(PersonaArmada persona, String codigo) {
+    Clipboard.setData(ClipboardData(text: _mensajeDe(persona, codigo)));
+    avisar(context, 'Copiamos el mensaje de ${persona.nombre}');
+  }
+
+  /// Quita de Armar a quien ya no está en el servidor (sin llamar al servidor).
+  void _quitarDeArmar(PersonaArmada persona) {
+    final Armado antes = _a;
+    _poner(antes.quitar(persona.id));
+    avisar(context, '${persona.nombre} ya no está');
+  }
+
+  /// Quita a quien existe en el servidor: con enlace y sin aceptar, confirma y retira la invitación (su enlace
+  /// deja de servir); si ya entró, no se puede desde aquí. Verdadero si se puede quitar de Armar.
+  Future<bool> _retirarDelServidor(PersonaArmada persona) async {
+    final String? fila = persona.filaId;
+    if (!modoReal || fila == null || persona.sinApp) return true;
+    final String est = _estadoGente[persona.id] ?? 'invitado';
+    if (est == 'activo') {
+      if (mounted) avisar(context, 'Ya entró al san');
+      return false;
+    }
+    if (est == 'ya no') return true;
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text('¿Quitar a ${persona.nombre}?'),
+        content: const Text('Su enlace dejará de servir.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Quitar')),
+        ],
+      ),
+    );
+    if (si != true) return false;
+    try {
+      await retirarInvitacionReal(widget.san.id, fila);
+      return true;
+    } on ErrorDeServidor catch (e) {
+      if (mounted) avisar(context, e.mensaje);
+      return false;
+    }
   }
 
   Widget _tira(int i) {
@@ -1334,7 +1488,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     final bool abierta = _abiertas.contains(i) ||
         (completa &&
             gente.any((Puesto p) =>
-                (a.persona(p.personaId).telefono.trim().isEmpty &&
+                (!modoReal &&
+                    a.persona(p.personaId).telefono.trim().isEmpty &&
                     !a.persona(p.personaId).sinApp &&
                     p.personaId != a.organizaId) ||
                 a.marcas[p.personaId] == Armado.marcaCambiado));
@@ -1464,6 +1619,21 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                   icon: const Icon(Icons.link_rounded),
                   label: const Text('Invitar con un enlace'),
                   onPressed: _irAlEnlace,
+                ),
+              ),
+            ),
+          if (modoReal && _estadoGente.values.any((String e) => e == 'invitado'))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.send_rounded),
+                  label: const Text('Invitaciones'),
+                  onPressed: () => unaVez('ver-invitaciones', () async {
+                    await Navigator.of(context).pushNamed('/invitaciones/${widget.san.id}');
+                    if (mounted) _reconciliar();
+                  }),
                 ),
               ),
             ),
@@ -1854,9 +2024,23 @@ String? _errorDeTelefonoArmado(Armado a, String personaId, String e164) {
 }
 
 class _HojaAgregar extends StatefulWidget {
-  const _HojaAgregar({required this.armado, required this.alAgregar, this.fechaInicial});
+  const _HojaAgregar({
+    required this.armado,
+    required this.alAgregar,
+    this.fechaInicial,
+    this.entranSolos = false,
+    this.alIrAlEnlace,
+    this.alAgregarConEnlace,
+  });
 
   final ValueGetter<Armado> armado;
+
+  /// Conectado: si el san deja entrar solos, al pie se ofrece el enlace del san.
+  final bool entranSolos;
+  final VoidCallback? alIrAlEnlace;
+
+  /// Conectado, «Con su enlace»: agrega ya en el servidor; devuelve el mensaje de su invitación.
+  final Future<({String mensaje, String fila})> Function(int numeros, String para, int? fecha)? alAgregarConEnlace;
   final int? fechaInicial;
   final void Function(Miembro miembro, int numeros, int? fecha, bool sinApp) alAgregar;
 
@@ -1874,6 +2058,11 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   /// «La llevo yo»: no usa la app (el celular es opcional y quien organiza anota por ella).
   bool _sinApp = false;
+
+  /// Conectado y «Con su enlace»: sin teléfono ni nombre propio; el servidor crea su enlace al momento.
+  bool get _conEnlace => modoReal && !_sinApp && widget.alAgregarConEnlace != null;
+  bool _agregando = false;
+  String? _errorEnlace;
 
   /// «Va a medias con otra persona»: dos personas con medio número cada una (solo con medios).
   bool _medias = false;
@@ -1919,7 +2108,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   }
 
   bool get _puede =>
-      _nombre.text.trim().isNotEmpty &&
+      (_conEnlace || _nombre.text.trim().isNotEmpty) &&
+      !_agregando &&
       !_telefonoMal &&
       _errorTelefono == null &&
       (!_medias || _errorTelefono2 == null) &&
@@ -1939,6 +2129,38 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     final Miembro? c = _contacto;
     if (c != null && c.nombre == nombre && (tel ?? '') == c.telefono) return c;
     return miembroImportado(nombre, tel);
+  }
+
+  /// Los tres botones de «Con su enlace»: agrega en el servidor y después manda, copia o solo deja agregada.
+  Future<void> _agregarConEnlace(String que) async {
+    if (ModalRoute.of(context)?.isCurrent != true || !_puede) return;
+    await unaVez('agregar-enlace', () async {
+      setState(() {
+        _agregando = true;
+        _errorEnlace = null;
+      });
+      final NavigatorState nav = Navigator.of(context);
+      try {
+        final ({String mensaje, String fila}) r =
+            await widget.alAgregarConEnlace!(_numeros, _nombre.text.trim(), _fecha);
+        if (!mounted) return;
+        if (que == 'enviar') {
+          invitacionesEnviadas.add(r.fila);
+          abrirEnlaceUnaVez(urlWhatsApp('', texto: r.mensaje));
+        } else if (que == 'copiar') {
+          Clipboard.setData(ClipboardData(text: r.mensaje));
+          avisar(context, 'Copiamos el mensaje');
+        }
+        nav.pop();
+      } on ErrorDeServidor catch (e) {
+        if (mounted) {
+          setState(() {
+            _agregando = false;
+            _errorEnlace = e.mensaje;
+          });
+        }
+      }
+    });
   }
 
   void _agregar({required bool otra}) {
@@ -2065,18 +2287,26 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ],
             ),
             const SizedBox(height: 4),
-            EleccionSinApp(sinApp: _sinApp, alCambiar: (bool v) => setState(() => _sinApp = v)),
+            EleccionSinApp(
+              sinApp: _sinApp,
+              alCambiar: (bool v) => setState(() => _sinApp = v),
+              conEnlace: modoReal && widget.alAgregarConEnlace != null,
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _nombre,
               focusNode: _foco,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
-              decoration: campo('Nombre'),
+              decoration: _conEnlace
+                  ? campo('¿Para quién es? (opcional)')
+                      .copyWith(helperText: 'Solo para que la reconozcas mientras no acepta.', helperMaxLines: 2)
+                  : campo('Nombre'),
               inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
               onChanged: (String _) => setState(() {}),
             ),
-            const SizedBox(height: 12),
+            if (!_conEnlace) const SizedBox(height: 12),
+            if (!_conEnlace)
             CampoCelular(
               controlador: _telefono,
               decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : _errorTelefono)
@@ -2088,7 +2318,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ),
               alCambiar: (String _) => setState(() {}),
             ),
-            if (_a.escala == 2)
+            if (_a.escala == 2 && !_conEnlace)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Va a medias con otra persona'),
@@ -2159,6 +2389,38 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               }),
             ),
             const SizedBox(height: 16),
+            if (_errorEnlace != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ErrorConIcono(_errorEnlace!),
+              ),
+            if (_conEnlace) ...<Widget>[
+              FilledButton(
+                onPressed: _puede ? () => _agregarConEnlace('enviar') : null,
+                child: const Text('Agregar y enviar por WhatsApp'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _puede ? () => _agregarConEnlace('copiar') : null,
+                child: const Text('Agregar y copiar el mensaje'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _puede ? () => _agregarConEnlace('solo') : null,
+                child: const Text('Solo agregar'),
+              ),
+              if (widget.entranSolos && widget.alIrAlEnlace != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('¿Prefieres que cada quien entre y elija sus números?', style: t.textTheme.bodyMedium),
+                TextButton(
+                  onPressed: () {
+                    if (!cerrarUnaVez(context)) return;
+                    widget.alIrAlEnlace!();
+                  },
+                  child: const Text('Invita con el enlace del san'),
+                ),
+              ],
+            ] else ...<Widget>[
             FilledButton(
               onPressed: _puede ? () => _agregar(otra: false) : null,
               child: const Text('Agregar'),
@@ -2168,6 +2430,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               onPressed: _puede ? () => _agregar(otra: true) : null,
               child: const Text('Agregar y poner otra'),
             ),
+            ],
           ],
         ),
       ),
@@ -2777,9 +3040,12 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
 
 /// La elección al agregar a alguien: «Tiene la app» (por defecto) o «La llevo yo».
 class EleccionSinApp extends StatelessWidget {
-  const EleccionSinApp({super.key, required this.sinApp, required this.alCambiar});
+  const EleccionSinApp({super.key, required this.sinApp, required this.alCambiar, this.conEnlace = false});
 
   final bool sinApp;
+
+  /// Conectado: «Con su enlace» y «La llevo yo» (con sus textos), en vez de «Tiene la app».
+  final bool conEnlace;
   final ValueChanged<bool> alCambiar;
 
   Widget _opcion(BuildContext context, {required bool valor, required String titulo, required String linea}) {
@@ -2803,8 +3069,18 @@ class EleccionSinApp extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _opcion(context, valor: false, titulo: 'Tiene la app', linea: 'Le mandas el enlace y acepta'),
-          _opcion(context, valor: true, titulo: 'La llevo yo', linea: 'No usa la app: tú anotas por esa persona'),
+          _opcion(context,
+              valor: false,
+              titulo: conEnlace ? 'Con su enlace' : 'Tiene la app',
+              linea: conEnlace
+                  ? 'Pones sus números y su turno. Su nombre lo pone esa persona al aceptar.'
+                  : 'Le mandas el enlace y acepta'),
+          _opcion(context,
+              valor: true,
+              titulo: 'La llevo yo',
+              linea: conEnlace
+                  ? 'No usa la app o no tiene WhatsApp: tú anotas por esa persona.'
+                  : 'No usa la app: tú anotas por esa persona'),
         ],
       );
 }

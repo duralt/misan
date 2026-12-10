@@ -70,7 +70,10 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
 /// Lo que se le manda a `armar_san` por lo armado en /armar. Con [soloPedidos] (san que se sortea
 /// en la app) solo van los turnos que quien organiza puso a mano; el resto lo sortea el servidor.
 ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) datosDeArmar(
-    Armado a, {required bool soloPedidos, Map<String, String> codigos = const <String, String>{}}) {
+    Armado a,
+    {required bool soloPedidos,
+    Map<String, String> codigos = const <String, String>{},
+    Map<String, String> filas = const <String, String>{}}) {
   final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
     for (int i = 0; i < a.fechas.length; i++) <String, Object?>{'n': i + 1, 'fecha': fechaIso(a.fechas[i])},
   ];
@@ -79,18 +82,21 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     final int suyos = a.numerosDe(p.id);
     if (suyos <= 0) continue;
     final bool esQuienOrganiza = p.id == a.organizaId;
+    // Quien ya existe en el servidor (con enlace o aceptada) va con su `miembro_id`: se conserva su fila y su enlace.
+    final String? fila = esQuienOrganiza || p.sinApp ? null : (filas[p.id] ?? p.filaId);
     gente.add(<String, Object?>{
-      'nombre': p.nombre,
+      if (fila != null) 'miembro_id': fila else 'nombre': p.nombre,
       'numeros': numerosDelServidor(suyos, a.escala),
       if (esQuienOrganiza)
         'yo': true
       else if (p.sinApp) ...<String, Object?>{
         'sin_app': true,
         if (p.telefono.trim().isNotEmpty) 'telefono': p.telefono,
-      } else
+      } else if (fila == null && p.telefono.trim().isNotEmpty)
         'telefono': p.telefono,
       // El enlace personal que ya se mandó: el servidor lo conserva si esa persona sigue sin aceptar.
-      if (!esQuienOrganiza && !p.sinApp && codigos[p.nombre.trim()] != null) 'codigo': codigos[p.nombre.trim()],
+      if (!esQuienOrganiza && !p.sinApp && fila == null && codigos[p.nombre.trim()] != null)
+        'codigo': codigos[p.nombre.trim()],
       'cobros': <Map<String, Object?>>[
         for (final Puesto x in a.puestos)
           if (x.personaId == p.id && x.fecha != null && (!soloPedidos || x.pedido))
@@ -124,8 +130,10 @@ Future<String> crearSanReal(SanNuevo n) async {
 /// luego `armar_san`) y, si el armado falla, se devuelve el cupo al valor anterior (mejor esfuerzo).
 Future<void> armarSanReal(String sanId, Armado a, {required bool soloPedidos, int? cupoAnterior}) async {
   await _conocerCodigos(sanId);
-  final ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) d =
-      datosDeArmar(a, soloPedidos: soloPedidos, codigos: codigosConocidos[sanId] ?? const <String, String>{});
+  final ({List<Map<String, Object?>> fechas, List<Map<String, Object?>> gente}) d = datosDeArmar(a,
+      soloPedidos: soloPedidos,
+      codigos: codigosConocidos[sanId] ?? const <String, String>{},
+      filas: filasDelServidor(sanId, a));
   final Map<String, Object?> datos = <String, Object?>{'p_san': sanId, 'p_fechas': d.fechas, 'p_gente': d.gente};
   if (cupoAnterior == null || a.cupo == cupoAnterior) {
     await _llamarYLeer('armar_san', datos);
@@ -669,9 +677,8 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
   final San? san = sanesReales.sanParaArmar(sanId);
   if (san == null) return null;
   Armado a = armadoInicial(san);
-  String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-  final String miNombre = plano(yoDelServidor?.nombre ?? yo.nombre);
-  for (final FilaImportada f in d.filas) {
+  for (int fi = 0; fi < d.filas.length; fi++) {
+    final FilaImportada f = d.filas[fi];
     int? u = f.unidades;
     if (u == null || u <= 0) continue;
     if (a.escala == 1) {
@@ -696,7 +703,7 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
       final int i = f.pedido == 0 ? 0 : a.fechas.length - 1;
       if (a.faltanEn(i) >= u) fecha = i;
     }
-    if (plano(f.nombre) == miNombre && a.organizaId != null) {
+    if (fi == d.yoFila && a.organizaId != null) {
       final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
       if (i >= 0) {
         a = a.cambiarPuesto(i, numeros: u, fecha: fecha);
@@ -706,4 +713,79 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
     a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
   }
   return a;
+}
+
+// ---------- Gente que ya existe en el servidor (0.31.0) ----------
+
+/// La fila del servidor de cada persona de [a] que ya existe allá (con enlace o aceptada): por su `filaId` o,
+/// si viene del servidor, por su miembro. Quien organiza y a quien llevas tú no tienen.
+Map<String, String> filasDelServidor(String sanId, Armado a) => <String, String>{
+      for (final PersonaArmada p in a.personas)
+        if (p.id != a.organizaId && !p.sinApp)
+          if ((p.filaId ?? sanesReales.filaDeMiembro(sanId, p.miembro)) != null)
+            p.id: (p.filaId ?? sanesReales.filaDeMiembro(sanId, p.miembro))!,
+    };
+
+/// [a] con el `filaId` puesto a quienes ya existen en el servidor.
+Armado conFilasDelServidor(String sanId, Armado a) {
+  final Map<String, String> f = filasDelServidor(sanId, a);
+  Armado r = a;
+  for (final PersonaArmada p in a.personas) {
+    final String? fila = f[p.id];
+    if (fila != null && p.filaId != fila) r = r.conPersona(p.copiar(filaId: fila));
+  }
+  return r;
+}
+
+/// Lo que crea `agregar_enlace`: la fila y el código de su enlace personal.
+class EnlaceNuevo {
+  const EnlaceNuevo(this.fila, this.codigo, this.nombre);
+
+  final String fila;
+  final String codigo;
+
+  /// «Invitación n» o lo que se puso en «¿Para quién es?».
+  final String nombre;
+}
+
+/// Agrega ya, en el servidor, a alguien con su enlace: reserva sus [numeros] (los del servidor, 1 = un número).
+/// Si falla, nada se agregó y el error es el del servidor.
+Future<EnlaceNuevo> agregarEnlaceReal(String sanId, num numeros, {String? para}) async {
+  final String? p = para == null || para.trim().isEmpty ? null : para.trim();
+  final Object? r = await _llamarYLeer(
+      'agregar_enlace', <String, Object?>{'p_san': sanId, 'p_numeros': numeros, if (p != null) 'p_para': p});
+  final Object? fila = r is List && r.isNotEmpty ? r.first : r;
+  if (fila is! Map || fila['miembro_id'] == null || fila['codigo'] == null) {
+    throw ErrorDeServidor('No pudimos crear el enlace. Prueba otra vez.');
+  }
+  final String id = '${fila['miembro_id']}';
+  final String codigo = '${fila['codigo']}';
+  String nombre = p ?? '';
+  if (nombre.isEmpty) {
+    for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(sanId)) {
+      if (g.fila == id) nombre = g.nombre;
+    }
+  }
+  if (nombre.isEmpty) nombre = 'Invitación';
+  codigosPorFila[id] = codigo;
+  (codigosConocidos[sanId] ??= <String, String>{})[nombre] = codigo;
+  return EnlaceNuevo(id, codigo, nombre);
+}
+
+/// El código del enlace personal de cada fila con enlace (solo en memoria: nunca va al borrador).
+final Map<String, String> codigosPorFila = <String, String>{};
+
+/// Lee el servidor y dice, por fila, el estado de quienes ya existen: `invitado`, `activo` o nada si ya no está.
+/// También deja en [codigosPorFila] sus códigos. Sin red devuelve nulo (se sigue con lo que hay).
+Future<Map<String, ({String estado, String nombre})>?> leerGenteDelServidor(String sanId) async {
+  try {
+    await recargarTrasGuardar();
+    await porInvitarDelSan(sanId);
+  } on ErrorDeServidor {
+    return null;
+  }
+  return <String, ({String estado, String nombre})>{
+    for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(sanId))
+      g.fila: (estado: g.estado, nombre: g.nombre),
+  };
 }

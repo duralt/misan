@@ -35,7 +35,7 @@ void main() {
       expect(
           mensajeInvitacionPersonal(
               nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 1, cuota: 1000, frecuencia: 'cada semana', enlace: e),
-          contains('1 número, RD\$1,000 cada semana. Quien organiza te dirá tu fecha. Entra aquí'));
+          contains('1 número, RD\$1,000 cada semana. Entra aquí'));
     });
   });
 
@@ -75,6 +75,21 @@ void main() {
           mensajeRecordatorioDePago(nombre: 'Elsa', san: 'S', monto: 500, fecha: '15 feb', cuotas: 3, total: 1500, enlace: e),
           'Hola Elsa, te recuerdo tus 3 cuotas del san “S”: RD\$1,500. Puedes pagarlas aquí: $e');
     });
+  });
+
+  test('A2 sin nombre: «Invitación 2» o vacío no se saluda por nombre, y sin turno no dice nada', () {
+    const String resto = 'Ana te invita a su san “S” en MiSan: 1 número, RD\$500 cada semana. '
+        'Entra aquí para ver los detalles y aceptar o no: $e';
+    for (final String n in <String>['', 'Invitación 2']) {
+      expect(
+          mensajeInvitacionPersonal(
+              nombre: n, organiza: 'Ana', san: 'S', unidades: 1, cuota: 500, frecuencia: 'cada semana', enlace: e),
+          'Hola, $resto');
+    }
+    expect(
+        mensajeInvitacionPersonal(
+            nombre: 'Elsa', organiza: 'Ana', san: 'S', unidades: 1, cuota: 500, frecuencia: 'cada semana', enlace: e),
+        'Hola Elsa, $resto');
   });
 
   test('A5: la forma de cobro lleva el enlace a los sanes', () {
@@ -122,6 +137,8 @@ void main() {
     expect(fuera, isEmpty);
     final String src = File('lib/real/acciones_reales.dart').readAsStringSync();
     expect(src.contains("'codigo'"), isTrue);
+    expect(src.contains("'miembro_id'"), isTrue);
+    expect(src.contains('filas: filasDelServidor(sanId, a)'), isTrue);
     expect(src.contains('codigos: codigosConocidos[sanId]'), isTrue);
   });
 }

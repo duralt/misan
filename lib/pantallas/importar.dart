@@ -165,6 +165,19 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   /// Conectado: cada persona entra con su enlace (por defecto) o la lleva quien organiza.
   bool _conEnlace = true;
 
+  /// «¿Tú estás en la lista?»: sin tocar, se busca por tu nombre. [_estoy] falso = «No estoy en la lista».
+  bool? _estoy;
+  int? _yoFila;
+
+  int? get _yoIndice {
+    if (_estoy == false) return null;
+    if (_estoy == true) return _yoFila != null && _yoFila! < _filas.length ? _yoFila : (_filas.isEmpty ? null : 0);
+    String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final String mio = plano(yo.nombre);
+    final int i = _filas.indexWhere((FilaImportada f) => plano(f.nombre) == mio && mio.isNotEmpty);
+    return i < 0 ? null : i;
+  }
+
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fecha != null);
 
   /// Cuántas fechas distintas trae la tabla.
@@ -218,7 +231,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     if (modoReal) {
       // Sigue «Nuevo san» con lo que falta (cuota, cuándo se paga…); al crearlo se abre Armar con esta gente.
       Navigator.of(context).pushReplacementNamed('/nuevo',
-          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace));
+          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace, yoFila: _yoIndice));
       return;
     }
     final San san = sanSinTerminarDeImportacion(_filas, _valor);
@@ -374,6 +387,44 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           onChanged: (bool? v) => setState(() => _conEnlace = false),
           title: const Text('Las llevo yo'),
           subtitle: const Text('No usan la app: tú anotas por ellas. Puedes cambiarlo después, persona por persona.'),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Semantics(header: true, child: Text('¿Tú estás en la lista?', style: t.textTheme.titleMedium)),
+        ),
+        RadioListTile<bool>(
+          value: true,
+          groupValue: _yoIndice != null,
+          onChanged: (bool? v) => setState(() {
+            _estoy = true;
+            _yoFila ??= 0;
+          }),
+          title: const Text('Sí, soy esta fila'),
+          subtitle: const Text('Tus números salen de esa fila y quedas como quien organiza.'),
+        ),
+        if (_yoIndice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DropdownButtonFormField<int>(
+              value: _yoIndice,
+              isExpanded: true,
+              decoration: campo('Tu fila'),
+              items: <DropdownMenuItem<int>>[
+                for (int i = 0; i < _filas.length; i++)
+                  DropdownMenuItem<int>(value: i, child: Text(_filas[i].nombre, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (int? v) => setState(() {
+                _estoy = true;
+                _yoFila = v;
+              }),
+            ),
+          ),
+        RadioListTile<bool>(
+          value: false,
+          groupValue: _yoIndice != null,
+          onChanged: (bool? v) => setState(() => _estoy = false),
+          title: const Text('No estoy en la lista'),
+          subtitle: const Text('Quien organiza lleva 1 número aparte, que se suma al total del san.'),
         ),
       ],
       for (final FilaImportada f in _filas)

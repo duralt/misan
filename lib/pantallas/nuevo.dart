@@ -313,10 +313,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   /// Si en la lista de Excel va quien organiza (por su nombre): sus números salen de esa fila.
-  bool _organizaEnLista(DatosExcel d) {
-    String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    return d.filas.any((FilaImportada f) => plano(f.nombre) == plano(yoDelServidor?.nombre ?? yo.nombre));
-  }
+  bool _organizaEnLista(DatosExcel d) => d.yoFila != null;
 
   /// Empieza con lo que trajo Excel: por números, lo reparte quien organiza, el valor del número, cuántas
   /// fechas y cuántos números por fecha; y, si trae fechas, su calendario y su primer cobro. Lo demás
@@ -332,7 +329,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     // Quien organiza lleva por lo menos un número: si no va en la lista, el cupo lo cuenta.
     int unidades = m.numeros + (_organizaEnLista(d) ? 0 : esc);
     int porFecha = m.numerosPorFecha;
-    if (!hayFechas && unidades % esc == 0) porFecha = esc * tamanoDeFecha(unidades ~/ esc);
+    // El cupo debe cuadrar justo con lo que hay (nada sobra ni falta): los números por fecha dividen el total.
+    if (porFecha <= 0 || unidades % porFecha != 0) {
+      porFecha = unidades % esc == 0 ? esc * tamanoDeFecha(unidades ~/ esc) : tamanoDeFecha(unidades);
+    }
     _nFechas = (porFecha <= 0 ? 1 : (unidades ~/ porFecha)).clamp(1, 60).toInt();
     _reparte.text = '${m.valorNumero * unidades ~/ esc}';
     _topeTocado = true;

@@ -585,7 +585,10 @@ Uint8List plantillaXlsx() => escribirXlsx(filasDeLaPlantilla(), hoja: 'San');
 /// Lo que se trae de Excel al crear un san conectado: las filas ya revisadas, el valor del número y si
 /// cada persona entra con su enlace o la lleva quien organiza.
 class DatosExcel {
-  const DatosExcel({required this.filas, required this.valor, required this.conEnlace});
+  const DatosExcel({required this.filas, required this.valor, required this.conEnlace, this.yoFila});
+
+  /// La posición (en [filas]) de la fila que es quien organiza; nulo si no está en la lista.
+  final int? yoFila;
 
   final List<FilaImportada> filas;
   final int valor;

@@ -2427,7 +2427,10 @@ String cantidadParaLector(int unidades, [int escala = 1]) {
 
 /// Una persona del san que se arma: su contacto. Puede tener más de un puesto.
 class PersonaArmada {
-  const PersonaArmada(this.id, this.miembro, {this.excepcion = false, this.sinApp = false});
+  const PersonaArmada(this.id, this.miembro, {this.excepcion = false, this.sinApp = false, this.filaId});
+
+  /// Conectado: la fila de esa persona en el servidor (con enlace o ya aceptada); nulo si todavía no existe allá.
+  final String? filaId;
 
   final String id;
   final Miembro miembro;
@@ -2443,9 +2446,9 @@ class PersonaArmada {
   /// Puede ir vacío.
   String get telefono => miembro.telefono;
 
-  PersonaArmada copiar({Miembro? miembro, bool? excepcion, bool? sinApp}) => PersonaArmada(
+  PersonaArmada copiar({Miembro? miembro, bool? excepcion, bool? sinApp, String? filaId}) => PersonaArmada(
       id, miembro ?? this.miembro,
-      excepcion: excepcion ?? this.excepcion, sinApp: sinApp ?? this.sinApp);
+      excepcion: excepcion ?? this.excepcion, sinApp: sinApp ?? this.sinApp, filaId: filaId ?? this.filaId);
 }
 
 /// Un puesto: una persona cobrando [numeros] en la fecha número [fecha] (posición en
@@ -3465,7 +3468,9 @@ class Armado {
   }
 
   /// Cuántas personas no tienen teléfono: se puede armar sin él, pero no terminar.
-  int get sinTelefono => personas
+  int get sinTelefono => modoReal
+      ? 0 // conectado: el teléfono ya no se exige (la persona entra con su enlace)
+      : personas
       .where((PersonaArmada p) => p.telefono.trim().isEmpty && !p.sinApp && p.id != organizaId)
       .length;
 
@@ -3566,11 +3571,11 @@ class Armado {
   /// Agrega a [miembro] con [numeros] en la fecha [fecha] (o sin fecha) y devuelve el armado nuevo.
   /// [id] queda en la persona nueva.
   (Armado, String) agregar(Miembro miembro, int numeros,
-      {int? fecha, bool sinApp = false}) {
+      {int? fecha, bool sinApp = false, String? filaId}) {
     final String id = _idNuevo();
     return (
       _con(
-        personas: <PersonaArmada>[...personas, PersonaArmada(id, miembro, sinApp: sinApp)],
+        personas: <PersonaArmada>[...personas, PersonaArmada(id, miembro, sinApp: sinApp, filaId: filaId)],
         puestos: <Puesto>[...puestos, Puesto(id, numeros, fecha, fecha != null)],
       ),
       id,

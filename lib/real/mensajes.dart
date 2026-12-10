@@ -38,12 +38,14 @@ String mensajeInvitacionPersonal({
   required String enlace,
 }) {
   final String turno = fechaCobro != null
-      ? 'Cobras el ${fechaLarga(fechaCobro).toLowerCase()}'
-      : (porSorteo ? 'El turno sale por sorteo' : 'Quien organiza te dirá tu fecha');
+      ? 'Cobras el ${fechaLarga(fechaCobro).toLowerCase()}. '
+      : (porSorteo ? 'El turno sale por sorteo. ' : '');
   final int total = (cuota * unidades / escala).round();
-  return 'Hola $nombre, $organiza te invita a su san “$san” en MiSan: '
+  // Sin nombre, o con «Invitación 2» (lo que pone el servidor), no se saluda por nombre.
+  final bool sinNombre = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
+  return '${sinNombre ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
       '${cantidadTexto(unidades, escala)}, ${rd(total)} $frecuencia. '
-      '$turno. Entra aquí para ver los detalles y aceptar o no: $enlace';
+      '${turno}Entra aquí para ver los detalles y aceptar o no: $enlace';
 }
 
 /// «medio número», o «2 de sus 5 números» (en un san por números).
@@ -147,3 +149,24 @@ String mensajeDivisionDe(DivisionReal d, String enlace) => mensajeDivision(
 /// Recordarle una cuota a quien no tiene la app (sin enlace: no puede entrar).
 String mensajeDeRecordatorio({required String nombre, required int monto, required String san, required String dia}) =>
     'Hola, $nombre. Te recuerdo tu cuota de ${rd(monto)} del san $san (fecha $dia).';
+
+/// A2 para alguien con enlace que se agregó en Armar: con los números y el turno tal como están en [a].
+String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required String enlace}) {
+  int? fecha;
+  for (final Puesto x in a.puestos) {
+    if (x.personaId == p.id && x.fecha != null) fecha = x.fecha;
+  }
+  final int unidades = a.numerosDe(p.id);
+  return mensajeInvitacionPersonal(
+    nombre: p.nombre,
+    organiza: _organizaDe(san),
+    san: san.nombre,
+    unidades: unidades <= 0 ? a.escala : unidades,
+    escala: a.escala,
+    cuota: san.valorNumero,
+    frecuencia: _frecuenciaDe(san),
+    fechaCobro: fecha == null || fecha >= a.fechas.length ? null : a.fechas[fecha],
+    porSorteo: san.orden == OrdenSan.sorteo,
+    enlace: enlace,
+  );
+}

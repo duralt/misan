@@ -260,7 +260,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     // Lo más que se puede llevar: el tope por persona o lo que queda, lo menor.
     final int tope = inv.tope ?? inv.libres;
     final int maximo = (inv.libres < tope ? inv.libres : tope) < 1 ? 1 : (inv.libres < tope ? inv.libres : tope);
-    final String para = (inv.paraNombre ?? '').trim();
+    // «Invitación 2» lo pone el servidor cuando nadie dijo para quién es: no se saluda por ese nombre.
+    final String paraCrudo = (inv.paraNombre ?? '').trim();
+    final String para = RegExp(r'^Invitación \d+$').hasMatch(paraCrudo) ? '' : paraCrudo;
     // F89: un san lleno no muestra cuentas ni botones de entrar: solo el aviso y «Volver a Inicio».
     final bool lleno = _lleno(inv);
     final bool llenoDePersonas = _personasLlenas(inv);
@@ -310,6 +312,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
             titulo: 'Cobras el ${fechaLarga(inv.miFecha!).toLowerCase()}',
+          ),
+        if (inv.personal && inv.miFecha == null && !inv.yaEmpezo)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo:
+                'Tu fecha de cobro se confirma cuando ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} termine de armar el san.',
           ),
         if (inv.porNumeros && inv.numerosPorFecha != null)
           Fila(
