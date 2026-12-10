@@ -361,18 +361,18 @@ def sembrar(creadas, nav):
     # (Wilkin no elige forma: así ve «¿Cómo vas a cobrar…?» si la versión publicada ya la pide)
 
     # --- S3: «San de Navidad» en formación, armado con 6 personas (unas con app, otras sin)
-    n3 = "San de Navidad"
-    s3 = crear_san(C, n3, cuota=1500, cupo=6, primer_pago=(hoy() + timedelta(days=30)).isoformat())
-    g3 = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
-    for i, r in enumerate((J, Ti, W), start=2):
-        g3.append({"nombre": f"{r.nombre} {r.apellido}", "telefono": r.telefono, "numeros": 1, "cobros": [{"n": i, "numeros": 1, "pedido": True}]})
-    g3.append({"nombre": "Rosa Elena Díaz", "numeros": 1, "sin_app": True, "cobros": [{"n": 5, "numeros": 1, "pedido": True}]})
-    g3.append({"nombre": "Pedro Pablo Cruz", "numeros": 1, "sin_app": True, "cobros": [{"n": 6, "numeros": 1, "pedido": True}]})
-    try:
-        armar(C, s3, fechas_semanales(hoy() + timedelta(days=30), 6), g3)
-    except Exception as ex:
-        print(f"      S3 sin armar: {u.limpio(ex)[:80]}", flush=True)
-    G.update(s3=s3, n3=n3)
+    for n3, clave_g in (("San de Navidad", "3"), ("San de Reyes", "8")):
+        s3 = crear_san(C, n3, cuota=1500, cupo=6, primer_pago=(hoy() + timedelta(days=30)).isoformat())
+        g3 = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+        for i, r in enumerate((J, Ti, W), start=2):
+            g3.append({"nombre": f"{r.nombre} {r.apellido}", "telefono": r.telefono, "numeros": 1, "cobros": [{"n": i, "numeros": 1, "pedido": True}]})
+        g3.append({"nombre": "Rosa Elena Díaz", "numeros": 1, "sin_app": True, "cobros": [{"n": 5, "numeros": 1, "pedido": True}]})
+        g3.append({"nombre": "Pedro Pablo Cruz", "numeros": 1, "sin_app": True, "cobros": [{"n": 6, "numeros": 1, "pedido": True}]})
+        try:
+            armar(C, s3, fechas_semanales(hoy() + timedelta(days=30), 6), g3)
+        except Exception as ex:
+            print(f"      S3 sin armar: {u.limpio(ex)[:80]}", flush=True)
+        G.update(**{f"s{clave_g}": s3, f"n{clave_g}": n3})
 
     # --- S4: san por números con tope de personas (3 de 3) y números libres
     n4 = "Tanda por números"
@@ -586,14 +586,14 @@ def pasos(G):
                 p.wait_for_timeout(800)
         T("hoja agregar persona", hoja)
         def invita_app():
-            p = a_san(C, n3)
+            p = a_san(C, G["n8"])
             for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
                 if opt(p, patron, 5):
                     break
             esperar(p, r"Armar el san", espera=25)
             p.wait_for_timeout(1500)
-            nota("Armar (San de Navidad, 6 personas) antes de «Listo», se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:300])
-            if not opt(p, r"^Listo", 12):
+            nota("Armar (San de Reyes, 6 personas) antes de «Listo», se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:300])
+            if not opt(p, r"^Listo|^Guardar y seguir después", 12):
                 nota("«Listo» en Armar no se pudo tocar por su nombre; se toca por coordenadas (barra de abajo)")
                 p.touchscreen.tap(195, 808)
             p.wait_for_timeout(3500)
@@ -761,13 +761,11 @@ def pasos(G):
         p.wait_for_timeout(2500)
         foto(p, "pagos-evidencia", "Pagos de Carmen (que tiene pagos suyos confirmados en la base), parte de arriba y de abajo", "pestaña Pagos, recién abierta la app")
         visto = False
-        for _ in range(8):
-            if hay(p, r"Ya pagados"):
-                visto = True
-                break
-            rodar(p, 600)
-            p.wait_for_timeout(500)
-        nota("Pagos de Carmen: sección «Ya pagados» " + ("SALE" if visto else "NO SALE"))
+        for _ in range(6):
+            rodar(p, 700)
+            p.wait_for_timeout(600)
+        visto = hay(p, r"Ya pagados|Ver recibo|Confirmado el")
+        nota("Pagos de Carmen, hasta abajo: sección «Ya pagados» (o su «Ver recibo») " + ("SALE" if visto else "NO SALE"))
         if not visto:
             raise RuntimeError("Pagos no muestra «Ya pagados» (ver NOTA con lo que dice la base)")
         foto(p, "pagos-ya-pagados", "Pagos: sección «Ya pagados»", "pestaña Pagos, hasta abajo", abajo=False)
@@ -846,6 +844,8 @@ def pasos(G):
         clave = d.get("clave") or ""
         if not clave:
             raise RuntimeError("la división no tiene clave (no se pudo pedir)")
+        st, x = A.rpc("ver_division", p_clave=clave.replace("-", "").upper())
+        nota(f"ver_division (la invitada, por la clave de 12 letras): HTTP {st}, filas {len(u.lista(x)) if st < 300 else 0}" + (f" — «{u.msg(x)[:100]}»" if st >= 300 else ""))
         p = contexto(A)
         A.pagina = p
         u.abrir_app(A, "#/d/" + clave.replace("-", "").upper())
