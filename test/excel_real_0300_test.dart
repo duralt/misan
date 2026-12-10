@@ -14,12 +14,12 @@ void main() {
     expect(t.filas[0].fecha, isNotNull);
     expect(t.filas[1].fecha, isNull);
     expect(nombreDePlantilla, 'MiSan - plantilla.xlsx');
-    expect(t.filas.every((FilaImportada f) => problemaDeFila(f) == null), isTrue);
+    expect(t.filas.every((FilaImportada f) => problemaDeFila(f, 500) == null), isTrue);
   });
 
   test('una fila sin nombre es un problema', () {
     final TablaLeida t = leerTabla('Nombre\tNúmeros\n\t2\nLuis\t1');
-    expect(t.filas.any((FilaImportada f) => problemaDeFila(f) != null), isTrue);
+    expect(t.filas.any((FilaImportada f) => problemaDeFila(f, 500) != null), isTrue);
   });
 
   test('celdaDeCuadre: los cinco estados', () {
