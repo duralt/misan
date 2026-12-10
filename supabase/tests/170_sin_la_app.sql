@@ -219,7 +219,7 @@ select is((select c.via::text from public.cobros c join public.miembros m on m.i
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select lives_ok($$ select public.aceptar_invitacion(current_setting('t.cod_h')) $$, 'Junior acepta con el san formando');
 reset role;
-select is((select c.via::text from public.cobros c join public.miembros m on m.id = c.miembro_id where m.san_id = current_setting('t.h')::uuid and m.nombre = 'Abuela'),
+select is((select c.via::text from public.cobros c join public.miembros m on m.id = c.miembro_id where m.san_id = current_setting('t.h')::uuid and m.persona_id = 'a0000000-0000-4000-8000-000000000003'),
           (select pago_via::text from public.sanes where id = current_setting('t.h')::uuid), 'Su cobro vuelve al camino del san');
 -- con el san activo no se cambia el camino del dinero (el san 1 de este archivo)
 select is((select c.via::text from public.cobros c join public.miembros m on m.id = c.miembro_id where m.id = current_setting('t.abu')::uuid), 'organizadora', 'Con el san activo, su cobro sigue por quien organiza');

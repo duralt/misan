@@ -1273,6 +1273,43 @@ def bloque_x(A, B, E):
     chk("X. mis_avisos queda vacío", st == 200 and lista(r) == [] and isinstance(n, int), f"{st} {msg(r)} {n}")
 
 
+def bloque_y(A, B, E):
+    """Enlace personal que sobrevive al armado y nombre de quien acepta (DB39): se salta mientras no esté en producción."""
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": "NOEXISTE00000000"}, llave=ANON)
+    if st == 404:
+        salto("Y. enlace personal", "ver_invitacion todavía no existe en la base de producción")
+        return
+    tel = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+    san = llamar("Y. crear_san", A, "crear_san", p={
+        "nombre": f"Enlace {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 2, "primer_pago": fecha_en(30), "mis_numeros": 1})
+    f1, f2 = fecha_en(30), fecha_en(37)
+
+    def armar(codigo):
+        inv = {"nombre": "Invitada Enlace", "telefono": tel, "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]}
+        if codigo:
+            inv["codigo"] = codigo
+        return A.rpc("armar_san", p_san=san, p_fechas=[{"n": 1, "fecha": f1}, {"n": 2, "fecha": f2}],
+                     p_gente=[{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]}, inv])
+    st, r = armar(None)
+    chk("Y. armar_san la primera vez", st < 300, f"{st} {msg(r)}")
+    filas = lista(llamar("Y. invitaciones_del_san", A, "invitaciones_del_san", p_san=san))
+    if len(filas) != 1:
+        raise Corte("sin código")
+    codigo = filas[0]["codigo"]
+    st, r = armar(codigo)
+    chk("Y. armar_san otra vez con el código devuelto", st < 300, f"{st} {msg(r)}")
+    filas = lista(llamar("Y. invitaciones_del_san otra vez", A, "invitaciones_del_san", p_san=san))
+    chk("Y. el código no cambió", len(filas) == 1 and filas[0].get("codigo") == codigo, str(len(filas)))
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": codigo}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("Y. el enlace viejo sigue sirviendo, con su fecha de cobro",
+        st == 200 and fila.get("personal") is True and fila.get("mi_fecha") == f2, f"{st} {msg(r)}")
+    llamar("Y. B acepta con el enlace viejo", B, "aceptar_invitacion", p_codigo=codigo)
+    st, r = A.get(f"miembros?san_id=eq.{san}&persona_id=eq.{B.id}&select=nombre")
+    chk("Y. el miembro queda con el nombre de la cuenta de B", st < 300 and lista(r) and lista(r)[0]["nombre"] != "Invitada Enlace", f"{st}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1359,7 +1396,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E))):
             try:
                 f()
             except Corte:

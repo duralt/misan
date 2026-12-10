@@ -54,12 +54,12 @@ select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1
 -- aceptar con el código
 select lives_ok($$ select public.aceptar_invitacion(current_setting('t.c1')) $$, 'Darío acepta con el código');
 reset role;
-select is((select persona_id from public.miembros where san_id = current_setting('t.s')::uuid and nombre = 'Uno'), 'a0000000-0000-4000-8000-000000000002'::uuid, 'Queda enganchado a su cuenta');
-select is((select estado from public.miembros where san_id = current_setting('t.s')::uuid and nombre = 'Uno'), 'activo', 'y activo');
+select is((select persona_id from public.miembros where san_id = current_setting('t.s')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000002'), 'a0000000-0000-4000-8000-000000000002'::uuid, 'Queda enganchado a su cuenta');
+select is((select estado from public.miembros where san_id = current_setting('t.s')::uuid and persona_id = 'a0000000-0000-4000-8000-000000000002'), 'activo', 'y activo');
 select is((select count(*)::int from public.miembros where san_id = current_setting('t.s')::uuid), 4, 'El san sigue con 4 miembros');
 select is((select count(*)::int from public.miembros_invitacion where codigo = current_setting('t.c1')), 0, 'El código se borró');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select is((select p.nombre from public.personas p join public.miembros m on m.persona_id = p.id where m.san_id = current_setting('t.s')::uuid and m.nombre = 'Uno'), 'Darío', 'Quien organiza ve el nombre de la cuenta que aceptó');
+select is((select p.nombre from public.personas p join public.miembros m on m.persona_id = p.id where m.san_id = current_setting('t.s')::uuid and m.persona_id = 'a0000000-0000-4000-8000-000000000002'), 'Darío', 'Quien organiza ve el nombre de la cuenta que aceptó');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c1')) $$, 'P0001', 'Esa invitación no existe o ya se usó.', 'Un solo uso');
 select throws_ok($$ select public.aceptar_invitacion(current_setting('t.c2')) $$, 'P0001', 'Ya estás en este san.', 'Quien ya es del san no toma otro lugar');
