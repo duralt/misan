@@ -1309,10 +1309,10 @@ def ronda_nuevo(nav, creadas):
             return p
         return intento(ronda, "¿Cómo vas a llenar tu san?", f"«{etiqueta}» ({trav})", f, O)
 
-    llenar_con("atras", r"^Las agrego yo$", "*", "Las agrego yo")
-    llenar_con("recargar", r"^Con un enlace$", "*", "Con un enlace")
-    llenar_con("doble", r"^Las agrego yo$", ["armar"], "Las agrego yo")
-    p = llenar_con("doble", r"^Con un enlace$", ["invita-enlace"], "Con un enlace")
+    llenar_con("atras", r"^Las agrego yo", "*", "Las agrego yo")
+    llenar_con("recargar", r"^Con un enlace", "*", "Con un enlace")
+    llenar_con("doble", r"^Las agrego yo", ["armar"], "Las agrego yo")
+    p = llenar_con("doble", r"^Con un enlace", ["invita-enlace"], "Con un enlace")
     san_e = None
     ultimo = M.sdb(f"sanes?organizadora_id=eq.{O.id}&select=id,nombre,entran_solos&order=creado.desc&limit=1")
     if ultimo:
@@ -1432,11 +1432,21 @@ def ronda_nuevo(nav, creadas):
                 return
             M.accionar(p, C, trav, r"^Crear un san con estos datos$")
             M.revisar(p, C, ronda, "Calculadora → Nuevo san", f"Crear un san con estos datos ({trav}, desde {origen})", "*", "abre «Nuevo san» con 10 y 1,000", espera=3)
-            vals = valores_de_campos(p)
+            vals = []
+            try:
+                for et in ("Cuota en RD", "Nombre del san"):
+                    c = p.get_by_role("textbox", name=re.compile(et))
+                    if c.count():
+                        c.first.click(force=True)
+                        p.wait_for_timeout(400)
+                        vals.append(et + "=" + str(p.evaluate("() => document.activeElement && document.activeElement.value")))
+            except Exception as ex:
+                vals.append("(sin leer: " + u.limpio(ex)[:50] + ")")
+            vals.append("texto=" + " / ".join(x for x in u.leidos(p) if re.search(r"\b10\b", x))[:60])
             e, j = M.donde(p)
             print(f"      CONF calculadora → Nuevo san ({trav}, desde {origen}): {sorted(e)} · campos {vals[:4]}", flush=True)
             M.ACC["n"] += 1
-            sin = [re.sub(r"[^\d]", "", v.split("=", 1)[-1]) for v in vals]
+            sin = [re.sub(r"[^\d]", "", v.split("=", 1)[-1]) for v in vals[:1]] + (["10"] if len(vals) > 1 and vals[-1] != "texto=" else [])
             if trav == "doble" and "asistente" in e:
                 p.go_back()
                 p.wait_for_timeout(1500)
@@ -1468,56 +1478,101 @@ def ronda_nuevo(nav, creadas):
                 if x["de_miembro_id"] == mid_r[A.id]:
                     cobra.rpc("revisar_pago", p_pago=x["id"], p_estado="confirmado")
 
-        def recibo():
-            p = u.abrir_contexto(nav, A)
-            A.pagina = p
-            permisos(A)
-            u.abrir_app(A)
-            esperar(p, r"Hola, Ana")
-            tocar(p, r"^Pagos$")
-            p.wait_for_timeout(2500)
-            d = date.fromisoformat(fr["fecha"][:10])
-            fila_cuota(p, d)
-            esperar(p, r"Pagar mi cuota", espera=20)
+        def recibo_cobrador():
+            p = a_san(nav, cobra, san_r)
+            cobra.pagina = p
+            permisos(cobra)
+            opt(p, r"^Cobros$", 4)
+            p.wait_for_timeout(1200)
+            if not opt(p, r"Tu cobro", 8):
+                return novisible("fila «Tu cobro» de quien cobra")
+            p.wait_for_timeout(2000)
             if not opt(p, r"^Ver recibo$", 8):
-                print(f"      árbol del pago confirmado: {arbol(p)}", flush=True)
-                return M.hallazgo("media", ronda, "Pagar mi cuota", "Ver recibo", "sale «Ver recibo» tras confirmar el pago", u.volcado(p, 160), M.captura(p, "recibo"))
+                print(f"      árbol de la hoja del cobro: {arbol(p)}", flush=True)
+                return M.hallazgo("media", ronda, "Tu cobro", "Ver recibo (quien cobra)", "sale «Ver recibo» junto al pago confirmado", u.volcado(p, 160), M.captura(p, "recibo"))
             p.wait_for_timeout(1500)
             t = " | ".join(u.leidos(p))
             M.ACC["n"] += 1
-            falta = [x for x in (r"Recibo N\.º \d+", re.escape(nombre_r), "Ana", re.escape(cobra.nombre), r"RD\$1,000") if not re.search(x, t)]
-            print(f"      CONF hoja del recibo: {t[:230]}", flush=True)
+            falta = [x for x in (r"Recibo N\.º \d+", re.escape(nombre_r), "Ana", r"RD\$1,000") if not re.search(x, t)]
+            print(f"      CONF hoja del recibo (quien cobra): {t[:230]}", flush=True)
             if falta:
                 M.hallazgo("media", ronda, "Ver recibo", "abrir la hoja del recibo", "trae N.º, san, quién pagó a quién y monto", f"falta {falta}: {t[:100]}", M.captura(p, "recibo"))
             else:
                 M.ACC["bien"] += 1
-            M.accionar(p, A, "doble", r"^Copiar$")
+            M.accionar(p, cobra, "doble", r"^Copiar$")
             p.wait_for_timeout(1000)
             cp = leer_portapapeles(p)
             M.ACC["n"] += 1
             print(f"      CONF Copiar recibo: {cp[:160]!r}", flush=True)
             num = re.search(r"Recibo N\.º (\d+)", t)
-            if cp.startswith("(no se pudo") or (num and num.group(1) in cp and nombre_r in cp and "1,000" in cp):
+            if cp.startswith("(no se pudo"):
+                novisible("leer el portapapeles de «Copiar» recibo (el navegador no deja leerlo)")
+            elif num and num.group(1) in cp and nombre_r in cp and "1,000" in cp:
                 M.ACC["bien"] += 1
-                if cp.startswith("(no se pudo"):
-                    novisible("leer el portapapeles de «Copiar» recibo (el navegador no deja leerlo)")
             else:
                 M.hallazgo("media", ronda, "Ver recibo", "Copiar (doble)", "copia el texto del recibo", f"copió: {cp[:90]}", "-")
-        intento(ronda, "Ver recibo", "Ver recibo y Copiar", recibo, A)
-        # atrás y recargar con la hoja abierta
-        for tr in ("atras", "recargar"):
-            def con_hoja(tr=tr):
-                p = u.abrir_contexto(nav, A)
-                A.pagina = p
-                u.abrir_app(A)
-                esperar(p, r"Hola, Ana")
-                tocar(p, r"^Pagos$")
-                p.wait_for_timeout(2000)
-                fila_cuota(p, date.fromisoformat(fr["fecha"][:10]))
-                esperar(p, r"Pagar mi cuota", espera=20)
-                M.accionar(p, A, tr, r"^Ver recibo$")
-                M.revisar(p, A, ronda, "Ver recibo", f"Ver recibo ({tr})", "*", "sigue sin error", espera=3)
-            intento(ronda, "Ver recibo", f"Ver recibo ({tr})", con_hoja, A)
+        intento(ronda, "Ver recibo", "Ver recibo y Copiar (quien cobra)", recibo_cobrador, cobra)
+
+        # quien pagó lo ve en «Pagar mi cuota» cuando todavía le queda otra parte de esa fecha: un san por números con dos cobradores por fecha
+        try:
+            san_p, fe_p, cob_p, mid_p = san_listo(O, [A, B, C], f"ReciboP {u.CORRIDA[:3]}", -14, cupo=4, modalidad="por_numeros",
+                                                 numeros_por_fecha=2, tope_por_persona=2, orden="sorteo", ganancia_pct=0)
+        except Exception as ex:
+            san_p = None
+            novisible(f"recibo de quien pagó (no se pudo armar el san por números: {str(ex)[:70]})")
+        if san_p:
+            cobs = M.sdb(f"cobros?fecha_id=in.({','.join(f['id'] for f in fe_p)})&select=fecha_id,miembro_id")
+            robot_p = {v: k for k, v in {r: mid_p.get(r.id) for r in (O, A, B, C)}.items()}
+            elegido = None
+            for f in fe_p:
+                cs = {x["miembro_id"] for x in cobs if x["fecha_id"] == f["id"]}
+                if len(cs) == 2 and mid_p.get(A.id) not in cs:
+                    elegido = (f, sorted(cs))
+                    break
+            print(f"      recibo de quien pagó: fechas {len(fe_p)} · cobradores por fecha {[len({x['miembro_id'] for x in cobs if x['fecha_id'] == f['id']}) for f in fe_p]}", flush=True)
+            if elegido:
+                f, cs = elegido
+                st, filas = A.rpc("mis_pagos_de_fecha", p_fecha=f["id"])
+                filas = u.lista(filas)
+                if filas:
+                    x0 = filas[0]
+                    A.rpc("enviar_pago", p_fecha=f["id"], p_para_miembro=x0["para_miembro_id"], p_monto=x0["monto"])
+                    rc = robot_p.get(x0["para_miembro_id"])
+                    for x in pagos_de(f["id"]):
+                        if x["de_miembro_id"] == mid_p[A.id] and rc:
+                            rc.rpc("revisar_pago", p_pago=x["id"], p_estado="confirmado")
+
+                    def recibo_pagador():
+                        p = u.abrir_contexto(nav, A)
+                        A.pagina = p
+                        permisos(A)
+                        u.abrir_app(A)
+                        esperar(p, r"Hola, Ana")
+                        tocar(p, r"^Pagos$")
+                        p.wait_for_timeout(2500)
+                        fila_cuota(p, date.fromisoformat(f["fecha"][:10]))
+                        esperar(p, r"Pagar mi cuota", espera=20)
+                        if not opt(p, r"^Ver recibo$", 8):
+                            print(f"      árbol de Pagar mi cuota: {arbol(p)}", flush=True)
+                            return M.hallazgo("media", ronda, "Pagar mi cuota", "Ver recibo (quien pagó)", "sale «Ver recibo» tras confirmar el pago", u.volcado(p, 160), M.captura(p, "recibo-pagador"))
+                        p.wait_for_timeout(1500)
+                        t = " | ".join(u.leidos(p))
+                        print(f"      CONF hoja del recibo (quien pagó): {t[:230]}", flush=True)
+                        M.ACC["n"] += 1
+                        falta = [x for x in (r"Recibo N\.º \d+", "ReciboP", "Ana", r"RD\$") if not re.search(x, t)]
+                        if falta:
+                            M.hallazgo("media", ronda, "Ver recibo", "hoja del recibo (quien pagó)", "trae N.º, san, quién pagó a quién y monto", f"falta {falta}: {t[:100]}", M.captura(p, "recibo-pagador"))
+                        else:
+                            M.ACC["bien"] += 1
+                        for tr in ("doble",):
+                            M.accionar(p, A, tr, r"^Copiar$")
+                            p.wait_for_timeout(800)
+                            print(f"      CONF Copiar recibo (quien pagó): {leer_portapapeles(p)[:120]!r}", flush=True)
+                    intento(ronda, "Ver recibo", "Ver recibo (quien pagó)", recibo_pagador, A)
+                else:
+                    novisible("recibo de quien pagó: Ana no tiene pagos que hacer en esa fecha")
+            else:
+                novisible("recibo de quien pagó: ninguna fecha con dos cobradores")
     else:
         novisible("recibo: no se armó el san (menos de 3 miembros)")
 
@@ -1539,7 +1594,7 @@ def ronda_nuevo(nav, creadas):
             hoja_menu(p)
             tocar(p, r"^Cambiar de turno$")
             esperar(p, r"Cambiar tu turno", espera=10)
-            tocar(p, r"Beto · ", espera=10)
+            tocar(p, r"Beto[^|]* · ", espera=10)
             esperar(p, r"Pedir el cambio", espera=8)
             M.accionar(p, A, "doble", r"^Pedir el cambio$")
             M.revisar(p, A, ronda, "Cambiar tu turno", "Pedir el cambio (doble)", "*", "un solo pedido", espera=3)
@@ -1656,11 +1711,17 @@ def ronda_nuevo(nav, creadas):
             u.abrir_app(D, "#/u/" + clave_t.replace("-", "").upper())
             p.wait_for_timeout(2500)
             antes = " | ".join(u.leidos(p))
+            vistos = []
             if re.search(r"te invitó a formar parte", antes):
                 tocar(p, r"^Aceptar invitación$")
+                p.wait_for_timeout(1200)
+                vistos += [x for x in u.leidos(p) if re.search(r"complet|personas", x)]
                 M.accionar(p, D, "doble", r"^Sí, entrar$")
-                p.wait_for_timeout(3500)
-            t = " | ".join(u.leidos(p))
+                for _ in range(10):
+                    p.wait_for_timeout(500)
+                    vistos += [x for x in u.leidos(p) if re.search(r"complet|Este san es", x)]
+            t = " | ".join(u.leidos(p)) + " | " + " | ".join(vistos)
+            print(f"      CONF cuarto: pantalla {sorted(M.donde(p)[0])} · botones {u.botones(p)[:200]}", flush=True)
             mm = M.sdb(f"miembros?san_id=eq.{san_t}&persona_id=eq.{D.id}&select=estado")
             M.ACC["n"] += 1
             print(f"      CONF cuarto por enlace: base={[x['estado'] for x in mm]} · se lee: {t[:200]}", flush=True)

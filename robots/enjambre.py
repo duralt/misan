@@ -251,7 +251,7 @@ def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso", llenar="
     if travesura not in ("atras", "recargar"):
         p.wait_for_timeout(2500)
         if "llenar" in donde(p)[0] and llenar:   # desde la 0.25.0 sale «¿Cómo vas a llenar tu san?»
-            tocar(p, r"^Las agrego yo$" if llenar == "agrego" else r"^Con un enlace$", espera=8)
+            tocar(p, r"^Las agrego yo" if llenar == "agrego" else r"^Con un enlace", espera=8)
             p.wait_for_timeout(1500)
     if llenar is None:
         revisar(p, robot, ronda, "Nuevo san → ¿Cómo vas a llenar?", accion, ["llenar"] if travesura not in ("atras", "recargar") else ["llenar", "armar", "san", "asistente"],
