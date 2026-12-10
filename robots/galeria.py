@@ -1,0 +1,793 @@
+"""Galería: un robot recorre la versión de prueba publicada con cuentas INVENTADAS y fotografía cada pantalla.
+
+No busca fallos. Deja cada pantalla en un estado representativo y toma una captura (iPhone 390x844, escala 2).
+Salida: robots/salida/galeria/NN-nombre.png + INDICE.md (una línea por captura; «FALTA — …» si no se pudo llegar).
+Para añadir una pantalla: agrega una entrada con `T("nombre", descripción, cómo se llega, función)` en `pasos()`.
+Solo cuentas prueba-<corrida>-<letra>@misan.test creadas aquí, con limpieza en `finally`.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+import uuid
+from datetime import date, timedelta
+
+import util as u
+from util import tocar, esperar, hay
+
+SAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida", "galeria")
+os.makedirs(SAL, exist_ok=True)
+for f in os.listdir(SAL):
+    if f.endswith(".png") or f == "INDICE.md":
+        os.remove(os.path.join(SAL, f))
+
+NN = [0]
+INDICE = []
+FALTAN = [0]
+VERSION = ["?"]
+GLOBAL = {"nav": None}
+
+
+# ---------------------------------------------------------------- cuentas con nombres creíbles
+def cuenta(letra, nombre, apellido, celular=True, con_nombre=True, creadas=None):
+    r = u.Robot(letra, nombre)
+    meta = {"nombre": nombre, "apellido": apellido} if con_nombre else {}
+    cuerpo = {"email": r.correo, "password": r.clave, "email_confirm": True, "user_metadata": meta}
+    if celular:
+        cuerpo.update({"phone": r.telefono.lstrip("+"), "phone_confirm": True})
+    st, x = u.http("POST", "/auth/v1/admin/users", cuerpo, llave=u.SERVICIO)
+    if st >= 300 or not isinstance(x, dict) or "id" not in x:
+        raise RuntimeError(f"no se pudo crear la cuenta {letra}: {st} {u.msg(x)}")
+    r.id = x["id"]
+    if creadas is not None:
+        creadas.append(r)
+    st, x = u.http("POST", "/auth/v1/token?grant_type=password", {"email": r.correo, "password": r.clave}, llave=u.ANON)
+    if st >= 300 or "access_token" not in x:
+        raise RuntimeError(f"no entró la cuenta {letra}")
+    r.sesion, r.jwt = x, x["access_token"]
+    if celular:
+        u.http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": r.id, "p_telefono": r.telefono}, llave=u.SERVICIO)
+    # el nombre que se ve (la cuenta se crea con el nombre en los metadatos; se asegura en personas)
+    u.http("PATCH", f"/rest/v1/personas?id=eq.{r.id}", {"nombre": nombre if con_nombre else "", "apellido": apellido if con_nombre else ""},
+           llave=u.SERVICIO)
+    r.apellido = apellido
+    return r
+
+
+def cuenta_de_cobro(r, banco, numero):
+    u.http("POST", "/rest/v1/cuentas_cobro",
+           {"persona_id": r.id, "banco": banco, "tipo": "ahorro", "numero": numero, "titular": f"{r.nombre} {r.apellido}", "documento": "00112345678"},
+           llave=u.SERVICIO)
+
+
+def sdb(ruta):
+    st, r = u.http("GET", "/rest/v1/" + ruta, llave=u.SERVICIO)
+    return u.lista(r) if st < 300 else []
+
+
+def hoy():
+    return date.today()
+
+
+def crear_san(dueno, nombre, **extra):
+    p = {"nombre": nombre, "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 1000, "cupo": 4,
+         "primer_pago": (hoy() - timedelta(days=14)).isoformat(), "mis_numeros": 1, "entran_solos": True, "ganancia_pct": 0}
+    p.update(extra)
+    st, r = dueno.rpc("crear_san", p=p)
+    if st >= 300:
+        raise RuntimeError(f"crear_san {nombre}: {st} {u.msg(r)[:100]}")
+    return r
+
+
+def clave_de(san):
+    return (sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
+
+
+def miembro_de(san, r):
+    f = sdb(f"miembros?san_id=eq.{san}&persona_id=eq.{r.id}&select=id")
+    return f[0]["id"] if f else None
+
+
+def armar(dueno, san, fechas, gente):
+    st, x = dueno.rpc("armar_san", p_san=san, p_fechas=fechas, p_gente=gente)
+    if st >= 300:
+        raise RuntimeError(f"armar_san: {st} {u.msg(x)[:100]}")
+
+
+def aceptar(san, r):
+    m = miembro_de(san, r)
+    if m:
+        r.rpc("responder_invitacion", p_miembro=m, p_acepta=True)
+
+
+def fechas_semanales(inicio, n):
+    return [{"n": i + 1, "fecha": (inicio + timedelta(days=7 * i)).isoformat()} for i in range(n)]
+
+
+def pagar(pagador, fecha, para, ruta_comprobante=None):
+    st, filas = pagador.rpc("mis_pagos_de_fecha", p_fecha=fecha)
+    fila = next((x for x in u.lista(filas) if x.get("para_miembro_id") == para), None)
+    if not fila:
+        return None
+    args = dict(p_fecha=fecha, p_para_miembro=para, p_monto=fila["monto"])
+    if ruta_comprobante:
+        datos = open(ruta_comprobante, "rb").read()
+        path = f"{pagador.id}/{uuid.uuid4()}.jpg"
+        req = urllib.request.Request(f"{u.URL}/storage/v1/object/capturas/{path}", data=datos, method="POST",
+                                     headers={"apikey": u.ANON, "Authorization": "Bearer " + pagador.jwt, "Content-Type": "image/jpeg"})
+        try:
+            urllib.request.urlopen(req, timeout=40).read()
+            args["p_captura_path"] = path
+        except Exception as ex:
+            print(f"      (comprobante no subido: {u.limpio(ex)[:60]})", flush=True)
+    st, r = pagador.rpc("enviar_pago", **args)
+    return r if st < 300 else None
+
+
+def confirmar(receptor, pago):
+    if pago:
+        receptor.rpc("revisar_pago", p_pago=pago, p_estado="confirmado")
+
+
+# ---------------------------------------------------------------- navegador y capturas
+def contexto(r, oscuro=False, sesion=True):
+    nav = GLOBAL["nav"]
+    if r.contexto:
+        try:
+            r.contexto.close()
+        except Exception:
+            pass
+    d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
+    d.update(viewport={"width": 390, "height": 844}, screen={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx = nav.new_context(**d, locale="es-DO", color_scheme="dark" if oscuro else "light")
+    ctx.set_default_timeout(15000)
+    if sesion and r.sesion:
+        ctx.add_init_script(u.script_sesion(r.sesion))
+    p = ctx.new_page()
+    r.errores, r.red, r.consola = [], [], []
+    r.contexto, r.pagina = ctx, p
+    return p
+
+
+def abrir(r, ruta="", oscuro=False, esperar_hola=True):
+    p = contexto(r, oscuro)
+    u.abrir_app(r, ruta)
+    if esperar_hola and not ruta:
+        esperar(p, r"Hola, ", espera=25)
+        p.wait_for_timeout(1200)
+    return p
+
+
+def estable(p, tope=8.0):
+    fin = time.time() + tope
+    previa = None
+    while time.time() < fin:
+        b = p.screenshot()
+        if previa is not None and b == previa:
+            return True
+        previa = b
+        p.wait_for_timeout(500)
+    return False
+
+
+def foto(p, nombre, desc, como, abajo=True):
+    quieta = estable(p)
+    NN[0] += 1
+    f = f"{NN[0]:02d}-{nombre}.png"
+    p.screenshot(path=os.path.join(SAL, f))
+    nota = "" if quieta else " (con animación: no se quedó quieta)"
+    INDICE.append(f"{f} — {desc}{nota} — {como}")
+    if abajo:
+        try:
+            antes = p.screenshot()
+            p.mouse.move(195, 440)
+            p.mouse.wheel(0, 3500)
+            p.wait_for_timeout(900)
+            estable(p, 3)
+            despues = p.screenshot()
+            if despues != antes:
+                NN[0] += 1
+                f2 = f"{NN[0]:02d}-{nombre}-abajo.png"
+                p.screenshot(path=os.path.join(SAL, f2))
+                INDICE.append(f"{f2} — {desc}, parte de abajo — {como}")
+            p.mouse.wheel(0, -7000)
+            p.wait_for_timeout(500)
+        except Exception:
+            pass
+
+
+def falta(pantalla, motivo):
+    FALTAN[0] += 1
+    INDICE.append(f"FALTA — {pantalla} — {motivo}")
+    print(f"      FALTA {pantalla}: {motivo}", flush=True)
+
+
+def T(nombre, fn):
+    """Ejecuta una pantalla; si no se pudo, la anota como FALTA (nunca inventa otra captura en su lugar)."""
+    try:
+        fn()
+    except Exception as ex:
+        falta(nombre, f"{type(ex).__name__}: {u.limpio(ex)[:150]}")
+
+
+def opt(p, patron, espera=4, **kw):
+    try:
+        tocar(p, patron, espera=espera, **kw)
+        return True
+    except AssertionError:
+        return False
+
+
+def a_san(r, nombre, oscuro=False):
+    p = abrir(r, oscuro=oscuro)
+    tocar(p, r"^Sanes$")
+    p.wait_for_timeout(1500)
+    tocar(p, re.escape(nombre), espera=20)
+    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones", espera=25)
+    p.wait_for_timeout(1500)
+    return p
+
+
+def escribir_libre(p, etiqueta, texto):
+    c = p.get_by_role("textbox", name=re.compile(etiqueta))
+    c.first.click(force=True)
+    p.wait_for_timeout(400)
+    p.keyboard.press("Control+A")
+    p.keyboard.insert_text(texto)
+    p.wait_for_timeout(500)
+
+
+# ---------------------------------------------------------------- la siembra
+def sembrar(creadas, nav):
+    G = {}
+    C = cuenta("c", "Carmen Luisa", "Peña", creadas=creadas)
+    J = cuenta("j", "Josué", "Batista", creadas=creadas)
+    Ti = cuenta("t", "Doña Tita", "Reyes", creadas=creadas)
+    W = cuenta("w", "Wilkin", "de la Cruz", creadas=creadas)
+    Y = cuenta("y", "Yaritza", "Mejía", creadas=creadas)
+    A = cuenta("a", "Altagracia", "Núñez", creadas=creadas)
+    G.update(C=C, J=J, T=Ti, W=W, Y=Y, A=A)
+    bancos = {"c": ("Banco Popular", "7801234567"), "j": ("Banreservas", "9601234567"), "t": ("Banco BHD", "1201234567"),
+              "w": ("Banco Popular", "7809876543"), "y": ("Asociación Cibao", "4001234567")}
+    for r in (C, J, Ti, W, Y):
+        cuenta_de_cobro(r, *bancos[r.letra])
+    # un comprobante de verdad (se dibuja en una página)
+    import recorrido as RC
+    pg = contexto(C)
+    pg.goto(u.APP_URL, wait_until="load", timeout=60000)
+    ruta_comp, _ = RC.imagen(pg, "jpg", 600, 800, False)
+    G["comprobante"] = ruta_comp
+
+    # --- S1: «San de la oficina», empezado, armado a mano (Carmen organiza), con comisión
+    n1 = "San de la oficina"
+    s1 = crear_san(C, n1, cuota=2500, cupo=6, ganancia_pct=5)
+    f0 = hoy() - timedelta(days=14)
+    fe = fechas_semanales(f0, 6)
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+    for i, r in enumerate((J, Ti, W, Y), start=2):
+        gente.append({"nombre": f"{r.nombre} {r.apellido}", "telefono": r.telefono, "numeros": 1, "cobros": [{"n": i, "numeros": 1, "pedido": True}]})
+    gente.append({"nombre": "Rafael Santana", "numeros": 1, "sin_app": True, "cobros": [{"n": 6, "numeros": 1, "pedido": True}]})
+    armar(C, s1, fe, gente)
+    for r in (J, Ti, W, Y):
+        aceptar(s1, r)
+    st, x = C.rpc("activar_san", p_san=s1)
+    if st >= 300:
+        C.rpc("sortear_reparto", p_san=s1)
+        st, x = C.rpc("activar_san", p_san=s1)
+    print(f"      S1 activar: {st} {u.msg(x)[:60] if st >= 300 else ''}", flush=True)
+    G.update(s1=s1, n1=n1)
+    fch = sdb(f"fechas?san_id=eq.{s1}&select=id,n,fecha&order=n")
+    mid = {r.letra: miembro_de(s1, r) for r in (C, J, Ti, W, Y)}
+    G["mid1"], G["fch1"] = mid, fch
+    # formas de cobro (0.27.0): Tita cobra en efectivo; las demás por transferencia. Si el servidor aún no las pide, no pasa nada.
+    for r in (C, J, W, Y):
+        r.rpc("elegir_forma_de_cobro", p_san=s1, p_forma="transferencia")
+    Ti.rpc("elegir_forma_de_cobro", p_san=s1, p_forma="efectivo")
+    if len(fch) >= 4:
+        f1, f2, f3 = fch[0]["id"], fch[1]["id"], fch[2]["id"]
+        # fecha 1 (cobra Carmen): Josué con comprobante y Tita sin él esperan confirmación; Wilkin ya confirmado; Yaritza falta
+        pj = pagar(J, f1, mid["c"], ruta_comp)
+        pt = pagar(Ti, f1, mid["c"])
+        pw = pagar(W, f1, mid["c"], ruta_comp)
+        confirmar(C, pw)
+        # fecha 2 (cobra Josué): Carmen y Tita confirmados; Wilkin con comprobante esperando; Yaritza falta
+        pc = pagar(C, f2, mid["j"])
+        confirmar(J, pc)
+        pt2 = pagar(Ti, f2, mid["j"])
+        confirmar(J, pt2)
+        pw2 = pagar(W, f2, mid["j"], ruta_comp)
+        # fecha 3 (cobra Tita, hoy): Carmen todavía debe (le toca pagar)
+        # cambio de turno: Yaritza (fecha 5) y Wilkin (fecha 4), aceptado por Wilkin, falta que apruebe Carmen
+        f4, f5 = fch[3]["id"], fch[4]["id"]
+        st, cid = Y.rpc("pedir_cambio", p_fecha_mia=f5, p_con_miembro=mid["w"], p_fecha_suya=f4)
+        if st < 300:
+            ca = sdb(f"cambios_turno?san_id=eq.{s1}&select=id&order=creado.desc&limit=1")
+            if ca:
+                W.rpc("responder_cambio", p_cambio=ca[0]["id"], p_acepta=True)
+        else:
+            print(f"      cambio de turno: {st} {u.msg(cid)[:60]}", flush=True)
+        # división: Wilkin pide llevar medio número con Altagracia
+        st, did = W.rpc("pedir_division", p_san=s1, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=0.5)
+        print(f"      división: {st} {u.msg(did)[:70] if st >= 300 else ''}", flush=True)
+        # recordatorio de Josué a Yaritza
+        J.rpc("recordar_pago", p_fecha=f2, p_de_miembro=mid["y"])
+        # un recordatorio de Carmen a Yaritza
+        C.rpc("recordar_pago", p_fecha=f1, p_de_miembro=mid["y"])
+
+    # --- S2: «Las muchachas del barrio»: organiza Josué; Carmen, Tita y Wilkin son miembros
+    n2 = "Las muchachas del barrio"
+    s2 = crear_san(J, n2, cuota=1000, cupo=4, primer_pago=(hoy() - timedelta(days=7)).isoformat())
+    cl2 = clave_de(s2)
+    for r in (C, Ti, W):
+        r.rpc("unirse_con_clave", p_clave=cl2, p_numeros=1)
+    J.rpc("sortear_reparto", p_san=s2)
+    st, x = J.rpc("activar_san", p_san=s2)
+    print(f"      S2 activar: {st}", flush=True)
+    G.update(s2=s2, n2=n2)
+    for r in (J, C, Ti):
+        r.rpc("elegir_forma_de_cobro", p_san=s2, p_forma="transferencia")
+    # (Wilkin no elige forma: así ve «¿Cómo vas a cobrar…?» si la versión publicada ya la pide)
+
+    # --- S3: «San de Navidad» en formación, armado con 6 personas (unas con app, otras sin)
+    n3 = "San de Navidad"
+    s3 = crear_san(C, n3, cuota=1500, cupo=6, primer_pago=(hoy() + timedelta(days=30)).isoformat())
+    g3 = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+    for i, r in enumerate((J, Ti, W), start=2):
+        g3.append({"nombre": f"{r.nombre} {r.apellido}", "telefono": r.telefono, "numeros": 1, "cobros": [{"n": i, "numeros": 1, "pedido": True}]})
+    g3.append({"nombre": "Rosa Elena Díaz", "numeros": 1, "sin_app": True, "cobros": [{"n": 5, "numeros": 1, "pedido": True}]})
+    g3.append({"nombre": "Pedro Pablo Cruz", "numeros": 1, "sin_app": True, "cobros": [{"n": 6, "numeros": 1, "pedido": True}]})
+    try:
+        armar(C, s3, fechas_semanales(hoy() + timedelta(days=30), 6), g3)
+    except Exception as ex:
+        print(f"      S3 sin armar: {u.limpio(ex)[:80]}", flush=True)
+    G.update(s3=s3, n3=n3)
+
+    # --- S4: san por números con tope de personas (3 de 3) y números libres
+    n4 = "Tanda por números"
+    try:
+        s4 = crear_san(C, n4, modalidad="por_numeros", cupo=6, numeros_por_fecha=2, tope_por_persona=3, orden="a_mano",
+                       tope_personas=3, medios=False, mis_numeros=2, primer_pago=(hoy() + timedelta(days=14)).isoformat(), cuota=1000)
+        cl4 = clave_de(s4)
+        for r in (J, Ti):
+            r.rpc("unirse_con_clave", p_clave=cl4, p_numeros=1)
+        G.update(s4=s4, n4=n4, cl4=cl4)
+    except Exception as ex:
+        print(f"      S4 sin crear: {u.limpio(ex)[:80]}", flush=True)
+
+    # --- S5: san abierto por enlace (para la invitación)
+    n5 = "San de los compadres"
+    s5 = crear_san(C, n5, cuota=2000, cupo=8, primer_pago=(hoy() + timedelta(days=21)).isoformat())
+    G.update(s5=s5, n5=n5, cl5=clave_de(s5))
+
+    # --- cuentas para «Tus datos» y «Antes de seguir, tu celular»
+    G["Z"] = cuenta("z", "", "", con_nombre=False, creadas=creadas)
+    try:
+        G["N"] = cuenta("n", "Nelson", "Ureña", celular=False, creadas=creadas)
+    except Exception as ex:
+        print(f"      cuenta sin celular: {u.limpio(ex)[:60]}", flush=True)
+    return G
+
+
+# ---------------------------------------------------------------- las pantallas
+def pasos(G):
+    C, J, Ti, W, Y, A = (G[k] for k in ("C", "J", "T", "W", "Y", "A"))
+    s1, n1, n2, n3, n4, n5 = G["s1"], G["n1"], G["n2"], G["n3"], G.get("n4"), G["n5"]
+    fch = G["fch1"]
+
+    # ---- entrada y registro
+    def entrar():
+        p = contexto(C, sesion=False)
+        C.pagina = p
+        p.goto(u.APP_URL, wait_until="load", timeout=60000)
+        u.listo(p)
+        p.wait_for_timeout(1500)
+        esperar(p, r"Enviarme el código|Entrar|correo", espera=15)
+        foto(p, "entrar", "Pantalla de entrada, sin sesión", "abrir la app sin cuenta")
+    T("entrar", entrar)
+
+    def terminos_datos():
+        r = G["Z"]
+        p = contexto(r)
+        r.pagina = p
+        p.goto(u.APP_URL, wait_until="load", timeout=60000)
+        u.listo(p)
+        p.wait_for_timeout(2000)
+        esperar(p, r"Acepto y sigo", espera=15)
+        foto(p, "terminos", "Términos «Antes de seguir» de una cuenta recién creada", "primera entrada de una cuenta nueva", abajo=False)
+        tocar(p, r"^Acepto y sigo$")
+        p.wait_for_timeout(2500)
+        T("tus-datos", lambda: (esperar(p, r"Tus datos", espera=15), foto(p, "tus-datos", "«Tus datos» de una cuenta nueva sin nombre", "después de aceptar los términos con una cuenta sin datos")))
+    T("términos / tus datos", terminos_datos)
+
+    def celular():
+        r = G.get("N")
+        if r is None:
+            raise RuntimeError("no se pudo crear una cuenta sin celular")
+        p = contexto(r)
+        r.pagina = p
+        p.goto(u.APP_URL, wait_until="load", timeout=60000)
+        u.listo(p)
+        p.wait_for_timeout(2000)
+        opt(p, r"^Acepto y sigo$", 6)
+        p.wait_for_timeout(2500)
+        esperar(p, r"tu celular", espera=12)
+        foto(p, "celular-obligatorio", "«Antes de seguir, tu celular» (cuenta sin celular, versión 0.27.0)", "cuenta nueva sin celular")
+    T("celular obligatorio (0.27.0)", celular)
+
+    # ---- principal (Carmen)
+    def principal():
+        p = abrir(C)
+        foto(p, "inicio", "Inicio de quien organiza: «Te toca» con cuotas por pagar y pagos por confirmar, y sus sanes", "Inicio")
+        for tab, nombre, desc in (("Sanes", "sanes", "Sanes: la lista de sus 5 sanes"), ("Pagos", "pagos", "Pagos: «Para ahora», «Más adelante» y lo por confirmar"),
+                                  ("Perfil", "perfil", "Perfil")):
+            T(nombre, lambda tab=tab, nombre=nombre, desc=desc: (tocar(p, rf"^{tab}$"), p.wait_for_timeout(2000), foto(p, nombre, desc, f"pestaña {tab}")))
+        def avisos():
+            tocar(p, r"^Inicio$")
+            p.wait_for_timeout(1500)
+            tocar(p, r"^Avisos", espera=8)
+            p.wait_for_timeout(2500)
+            foto(p, "avisos", "Avisos: invitaciones aceptadas, pagos, cambio de turno, división y recordatorios", "campana «Avisos» en Inicio")
+        T("avisos", avisos)
+    T("principal", principal)
+
+    # ---- crear
+    def calculadora():
+        p = abrir(C)
+        tocar(p, r"^Calculadora", espera=10)
+        esperar(p, r"Calculadora de san")
+        tocar(p, r"^Semanal$")
+        for _ in range(5):
+            tocar(p, r"^Más$", espera=3)
+            p.wait_for_timeout(200)
+        p.wait_for_timeout(800)
+        foto(p, "calculadora", "Calculadora de san: 10 números × RD$1,000 semanal con comisión de 5 %", "Inicio → Calculadora (semanal, comisión 5 %)")
+    T("calculadora", calculadora)
+
+    def asistente():
+        p = abrir(C)
+        tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
+        p.wait_for_timeout(2000)
+        foto(p, "nuevo-san-1", "Nuevo san, paso 1 de 3 (tipo de san)", "Inicio → Nuevo san → Crear un san")
+        escribir_libre(p, r"Nombre del san", "San de la familia")
+        u.escribir(p, r"Cuota en RD", "2500")
+        for _ in range(4):
+            if p.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+                break
+            if hay(p, r"Paso 2 de 3") and not G.get("_p2"):
+                G["_p2"] = True
+                foto(p, "nuevo-san-2", "Nuevo san, paso 2 de 3", "paso 1 → Seguir")
+            if hay(p, r"Paso 3 de 3") and not G.get("_p3"):
+                G["_p3"] = True
+                foto(p, "nuevo-san-3", "Nuevo san, paso 3 de 3 (resumen, «Crear san»)", "paso 2 → Seguir")
+            opt(p, r"^Seguir$", 5)
+            p.wait_for_timeout(1200)
+        if not G.get("_p2"):
+            falta("nuevo-san-2", "no se pudo detenerse en el paso 2")
+        if not G.get("_p3"):
+            if hay(p, r"Paso 3 de 3"):
+                foto(p, "nuevo-san-3", "Nuevo san, paso 3 de 3 (resumen, «Crear san»)", "paso 2 → Seguir")
+            else:
+                falta("nuevo-san-3", "no se llegó al paso 3")
+        tocar(p, r"^Crear san$", espera=8)
+        p.wait_for_timeout(3000)
+        T("llenar", lambda: (esperar(p, r"¿Cómo vas a llenar tu san\?", espera=12), foto(p, "como-llenar", "«¿Cómo vas a llenar tu san?» (Con un enlace / Las agrego yo)", "después de «Crear san»")))
+        def enlace():
+            tocar(p, r"^Con un enlace", espera=8)
+            esperar(p, r"Invita con el enlace", espera=12)
+            p.wait_for_timeout(1500)
+            foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san y «Enviar por WhatsApp»", "¿Cómo vas a llenar? → Con un enlace")
+        T("invita con el enlace", enlace)
+    T("asistente de Nuevo san", asistente)
+
+    def por_numeros():
+        p = abrir(C)
+        tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
+        p.wait_for_timeout(2000)
+        tocar(p, r"^Por números", espera=8)
+        p.wait_for_timeout(1500)
+        for _ in range(5):
+            if hay(p, r"Tope de personas"):
+                break
+            p.mouse.move(195, 500)
+            p.mouse.wheel(0, 500)
+            p.wait_for_timeout(700)
+        if not hay(p, r"Tope de personas"):
+            raise RuntimeError("no aparece «Tope de personas» (paso 1 con «Por números»)")
+        foto(p, "nuevo-san-por-numeros", "Nuevo san «por números» con «Tope de personas»", "Nuevo san → Por números", abajo=False)
+    T("nuevo san por números con tope", por_numeros)
+
+    # ---- armar (S3, formando, 6 personas)
+    def armar_s3():
+        p = a_san(C, n3)
+        for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
+            if opt(p, patron, 5):
+                break
+        esperar(p, r"Armar el san", espera=25)
+        p.wait_for_timeout(1500)
+        foto(p, "armar-6-personas", "Armar el san con 6 personas (tres con app invitadas, dos sin app, y quien organiza)", "San de Navidad → Personas y fechas")
+        def hoja():
+            tocar(p, r"^Agregar persona$", espera=10)
+            esperar(p, r"Agregar y poner otra", espera=12)
+            p.wait_for_timeout(1000)
+            foto(p, "hoja-agregar-persona", "Hoja «Agregar persona» (nombre, celular, «La llevo yo»)", "Armar → Agregar persona", abajo=False)
+            p.keyboard.press("Escape")
+            p.wait_for_timeout(1000)
+            if hay(p, r"Agregar y poner otra"):
+                opt(p, r"^Cerrar$", 3)
+                p.wait_for_timeout(800)
+        T("hoja agregar persona", hoja)
+        def invita_app():
+            tocar(p, r"^Listo$", espera=8)
+            p.wait_for_timeout(2500)
+            esperar(p, r"Invita a quienes tienen la app", espera=10)
+            foto(p, "invita-quienes-tienen-la-app", "«Invita a quienes tienen la app» al dar «Listo» en Armar", "Armar → Listo", abajo=False)
+        T("invita a quienes tienen la app", invita_app)
+    T("armar", armar_s3)
+
+    def libres():
+        if not n4:
+            raise RuntimeError("el san por números con tope no se pudo crear")
+        p = a_san(C, n4)
+        for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
+            if opt(p, patron, 5):
+                break
+        esperar(p, r"Armar el san", espera=25)
+        p.wait_for_timeout(1500)
+        for _ in range(4):
+            if hay(p, r"números? libres?"):
+                break
+            p.mouse.move(195, 500)
+            p.mouse.wheel(0, 400)
+            p.wait_for_timeout(600)
+        if not hay(p, r"números? libres?"):
+            raise RuntimeError("no sale el aviso de números libres")
+        foto(p, "armar-numeros-libres", "Armar con el tope de personas lleno y el aviso «Quedan 2 números libres»", "Tanda por números → Personas y fechas", abajo=False)
+    T("armar con números libres", libres)
+
+    # ---- san empezado: quien organiza (Carmen)
+    def cobros_org():
+        p = a_san(C, n1)
+        foto(p, "san-cobros-organiza", "San empezado visto por quien organiza: «Cobros» con su turno y las tarjetas «Cambios de turno» y «Divisiones»", "Sanes → San de la oficina → Cobros")
+        T("este mes", lambda: (tocar(p, r"^Este mes$"), p.wait_for_timeout(2000), foto(p, "san-este-mes", "Pestaña «Este mes» del san", "san → Este mes")))
+        T("miembros", lambda: (tocar(p, r"^Miembros$"), p.wait_for_timeout(2000), foto(p, "san-miembros", "Pestaña «Miembros» del san", "san → Miembros")))
+        def menu():
+            tocar(p, r"^Cobros$")
+            p.wait_for_timeout(1000)
+            tocar(p, r"^Más opciones$", espera=8)
+            p.wait_for_timeout(1200)
+            foto(p, "san-menu", "Menú ⋮ abierto (quien organiza)", "san → Más opciones", abajo=False)
+            p.keyboard.press("Escape")
+            p.wait_for_timeout(800)
+        T("menú del san", menu)
+        def divisiones():
+            tocar(p, r"^Cobros$")
+            p.wait_for_timeout(1000)
+            p.mouse.move(195, 500)
+            for _ in range(6):
+                if hay(p, r"Divisiones"):
+                    break
+                p.mouse.wheel(0, 500)
+                p.wait_for_timeout(500)
+            if not hay(p, r"Divisiones"):
+                raise RuntimeError("no sale la tarjeta «Divisiones»")
+            foto(p, "san-divisiones", "Tarjeta «Divisiones» con una división en espera", "san → Cobros → Divisiones", abajo=False)
+        T("tarjeta Divisiones", divisiones)
+        def cambios():
+            tocar(p, r"^Cobros$")
+            p.mouse.move(195, 500)
+            p.mouse.wheel(0, -4000)
+            p.wait_for_timeout(600)
+            for _ in range(6):
+                if hay(p, r"^Aprobar$|Cambios de turno"):
+                    break
+                p.mouse.wheel(0, 500)
+                p.wait_for_timeout(500)
+            if not hay(p, r"^Aprobar$"):
+                raise RuntimeError("no sale «Aprobar» (cambio de turno por aprobar)")
+            foto(p, "san-cambios-de-turno", "Tarjeta «Cambios de turno» con un cambio por aprobar (Aceptado por Wilkin)", "san → Cobros → Cambios de turno", abajo=False)
+        T("tarjeta Cambios de turno", cambios)
+    T("san empezado (organiza)", cobros_org)
+
+    def cobro_hoja_org():
+        p = a_san(C, n1)
+        tocar(p, r"^Cobros$")
+        p.wait_for_timeout(1000)
+        tocar(p, r"Tu cobro", espera=10)
+        p.wait_for_timeout(2500)
+        foto(p, "hoja-tu-cobro-organiza", "Hoja «Tu cobro del…» de quien organiza: quién ha pagado, quién falta", "san → Cobros → Tu cobro")
+        def recibo():
+            tocar(p, r"^Ver recibo$", espera=6)
+            p.wait_for_timeout(2000)
+            foto(p, "hoja-recibo", "Hoja «Recibo N.º …» (san, quién pagó a quién, monto)", "Tu cobro → Ver recibo", abajo=False)
+        T("hoja recibo", recibo)
+    T("hoja «Tu cobro» (organiza)", cobro_hoja_org)
+
+    # ---- pagos
+    def confirmar_pagos():
+        p = abrir(C)
+        tocar(p, r"pagos? por confirmar", espera=20)
+        esperar(p, r"Confirmar pagos", espera=15)
+        p.wait_for_timeout(2500)
+        foto(p, "confirmar-pagos", "«Confirmar pagos» con un comprobante por revisar", "Inicio → «pagos por confirmar»")
+        def visor():
+            tocar(p, r"^Ver comprobante$", espera=6)
+            p.wait_for_timeout(3500)
+            foto(p, "visor-comprobante", "Visor del comprobante de pago", "Confirmar pagos → Ver comprobante", abajo=False)
+        T("visor del comprobante", visor)
+    T("confirmar pagos", confirmar_pagos)
+
+    def pagar_cuota():
+        p = abrir(C)
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(2500)
+        tocar(p, r"Cuota del", espera=12)
+        esperar(p, r"Pagar mi cuota", espera=15)
+        p.wait_for_timeout(2000)
+        foto(p, "pagar-mi-cuota", "«Pagar mi cuota»: cuánto, a quién y la cuenta de quien cobra", "Pagos → una cuota por pagar")
+    T("pagar una cuota", pagar_cuota)
+
+    def pagar_efectivo():
+        p = abrir(C)
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(2500)
+        # la cuota que cobra Tita (en efectivo): la fila dice «Doña Tita»
+        filas = [x for x in u.leidos(p) if "Cuota del" in x]
+        objetivo = next((x for x in filas if "Tita" in x), None)
+        if objetivo is None:
+            raise RuntimeError(f"ninguna fila de cuota menciona a quien cobra en efectivo (filas: {len(filas)})")
+        tocar(p, re.escape(objetivo.split("\n")[0][:40]), espera=8)
+        esperar(p, r"Pagar mi cuota", espera=15)
+        p.wait_for_timeout(1500)
+        if not hay(p, r"efectivo"):
+            raise RuntimeError("la pantalla no menciona el cobro en efectivo (¿la versión publicada ya es la 0.27.0?)")
+        foto(p, "pagar-en-efectivo", "«Pagar mi cuota» a alguien que cobra en efectivo («entrégale el dinero y avísale aquí»)", "Pagos → cuota de quien cobra en efectivo")
+    T("pagar en efectivo (0.27.0)", pagar_efectivo)
+
+    # ---- san visto por un miembro
+    def miembro():
+        p = a_san(J, n1)
+        foto(p, "san-cobros-miembro", "San empezado visto por un miembro (Josué): «Cobros» con su turno", "Sanes → San de la oficina → Cobros", abajo=True)
+        def hoja():
+            tocar(p, r"^Cobros$")
+            p.wait_for_timeout(800)
+            tocar(p, r"Tu cobro", espera=10)
+            p.wait_for_timeout(2500)
+            foto(p, "hoja-tu-cobro-comision", "Hoja «Tu cobro del…» de un miembro: bloque «La comisión» y alguien que falta con «Recordarle»", "san → Cobros → Tu cobro")
+            def recordar():
+                tocar(p, r"^Recordarle$", espera=6)
+                p.wait_for_timeout(2500)
+                foto(p, "ventana-recordarle", "Lo que sale al tocar «Recordarle»", "Tu cobro → Recordarle", abajo=False)
+            T("ventana Recordarle", recordar)
+        T("hoja Tu cobro (miembro con comisión)", hoja)
+    T("san visto por un miembro", miembro)
+
+    def cambiar_turno():
+        p = a_san(Y, n1)
+        tocar(p, r"^Más opciones$", espera=8)
+        p.wait_for_timeout(1000)
+        tocar(p, r"^Cambiar de turno$", espera=6)
+        esperar(p, r"Cambiar tu turno", espera=10)
+        p.wait_for_timeout(2000)
+        foto(p, "hoja-cambiar-turno", "Hoja «Cambiar tu turno»: con quién cambiar", "san → ⋮ → Cambiar de turno", abajo=False)
+    T("hoja Cambiar tu turno", cambiar_turno)
+
+    def division():
+        p = a_san(W, n1)
+        tocar(p, r"^Cobros$")
+        p.mouse.move(195, 500)
+        for _ in range(6):
+            if hay(p, r"Divisiones|Dividir"):
+                break
+            p.mouse.wheel(0, 500)
+            p.wait_for_timeout(500)
+        opt(p, r"Enviarle el enlace|Copiar el enlace|Dividir mi número", 6)
+        p.wait_for_timeout(2500)
+        foto(p, "division-enlace", "La división con su enlace (lo ve quien la pidió)", "san → Divisiones / Dividir mi número")
+    T("pantalla de la división con el enlace", division)
+
+    def invitacion_division():
+        d = sdb(f"divisiones?san_id=eq.{s1}&select=clave&limit=1")
+        clave = (d[0].get("clave") if d else None) or ""
+        if not clave:
+            raise RuntimeError("la división no tiene clave (no se pudo pedir)")
+        p = contexto(A)
+        A.pagina = p
+        u.abrir_app(A, "#/d/" + clave.replace("-", "").upper())
+        p.wait_for_timeout(3000)
+        esperar(p, r"te invita a llevar", espera=15)
+        foto(p, "invitacion-division", "Invitación de división (`/d/…`) vista por la invitada con cuenta", "enlace de la división")
+    T("invitación de división", invitacion_division)
+
+    # ---- invitaciones
+    def invitacion_san():
+        p = contexto(A)
+        A.pagina = p
+        u.abrir_app(A, "#/u/" + G["cl5"].replace("-", "").upper())
+        p.wait_for_timeout(3000)
+        esperar(p, r"te invitó a formar parte", espera=15)
+        foto(p, "invitacion-san", "Invitación a un san (`/u/…`) vista por alguien con cuenta", "enlace del san")
+    T("invitación al san", invitacion_san)
+
+    def san_completo():
+        if not G.get("cl4"):
+            raise RuntimeError("no hay san con tope")
+        p = contexto(A)
+        A.pagina = p
+        u.abrir_app(A, "#/u/" + G["cl4"].replace("-", "").upper())
+        p.wait_for_timeout(2500)
+        esperar(p, r"te invitó a formar parte", espera=15)
+        tocar(p, r"^Aceptar invitación$")
+        p.wait_for_timeout(1200)
+        tocar(p, r"^Sí, entrar$", espera=6)
+        p.wait_for_timeout(2500)
+        foto(p, "san-completo", "Intento de entrar a un san de 3 personas que ya está completo (mensaje de que no cabe)", "enlace del san con tope → Sí, entrar", abajo=False)
+    T("san completo", san_completo)
+
+    def forma_cobro():
+        p = a_san(W, n2)
+        esperar(p, r"¿Cómo vas a cobrar en", espera=8)
+        foto(p, "como-vas-a-cobrar", "«¿Cómo vas a cobrar en <san>?» (obligatoria la primera vez, 0.27.0)", "abrir un san empezado sin haber elegido la forma", abajo=False)
+    T("¿Cómo vas a cobrar? (0.27.0)", forma_cobro)
+
+    # ---- tema oscuro
+    def oscuro():
+        p = abrir(C, oscuro=True)
+        foto(p, "oscuro-inicio", "Inicio en tema oscuro", "Inicio (iPhone en oscuro)")
+        p2 = a_san(C, n1, oscuro=True)
+        foto(p2, "oscuro-san-cobros", "Cobros del san en tema oscuro", "San de la oficina → Cobros", abajo=False)
+        tocar(p2, r"^Cobros$")
+        tocar(p2, r"Tu cobro", espera=10)
+        p2.wait_for_timeout(2500)
+        foto(p2, "oscuro-hoja-tu-cobro", "Hoja «Tu cobro del…» en tema oscuro", "san → Cobros → Tu cobro", abajo=False)
+    T("tema oscuro", oscuro)
+
+
+def main():
+    if not (u.URL and u.ANON and u.SERVICIO):
+        print("MAL   faltan variables de entorno")
+        print("RESULTADO: 0 capturas, 0 faltan")
+        return 1
+    from playwright.sync_api import sync_playwright
+    t0 = time.time()
+    creadas = []
+    ahora = None
+    try:
+        with urllib.request.urlopen(u.APP_URL + "ahora.json", timeout=20) as r:
+            ahora = json.loads(r.read().decode())
+            VERSION[0] = str(ahora.get("version", "?"))
+    except Exception as ex:
+        print(f"versión: no se pudo leer ahora.json ({u.limpio(ex)})", flush=True)
+    print(f"galería {u.CORRIDA} navegador {u.NAVEGADOR} versión {VERSION[0]}", flush=True)
+    try:
+        with sync_playwright() as pw:
+            GLOBAL["nav"] = u.lanzar(pw)
+            try:
+                G = sembrar(creadas, GLOBAL["nav"])
+                print(f"siembra lista en {int(time.time() - t0)} s", flush=True)
+                pasos(G)
+            finally:
+                for r in creadas:
+                    u.cerrar_contexto(r)
+                GLOBAL["nav"].close()
+    except Exception as ex:
+        print(f"MAL   galería: {type(ex).__name__} {u.limpio(ex)[:200]}", flush=True)
+        INDICE.append(f"FALTA — todo lo que sigue — la corrida se cortó: {type(ex).__name__} {u.limpio(ex)[:120]}")
+        FALTAN[0] += 1
+    finally:
+        u.limpiar(creadas)
+    cab = f"Versión publicada: {VERSION[0]} · navegador: {u.NAVEGADOR} · fecha: {datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC"
+    with open(os.path.join(SAL, "INDICE.md"), "w", encoding="utf-8") as f:
+        f.write(cab + "\n\n" + "\n".join(INDICE) + "\n")
+    print(cab, flush=True)
+    print(f"tardó {int(time.time() - t0)} s", flush=True)
+    print(f"RESULTADO: {sum(1 for x in INDICE if not x.startswith('FALTA'))} capturas, {FALTAN[0]} faltan", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
