@@ -57,6 +57,34 @@ void main() {
     expect(enlacePersonal(codigo), 'https://duralt.github.io/misan/beta/#/u/$codigo');
   });
 
+  testWidgets('invitación personal con «Invitación 3» y sin fecha: sin saludo por nombre y con la nota de la fecha',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[
+      <String, Object?>{...fila(), 'para_nombre': 'Invitación 3', 'mi_fecha': null},
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/$codigo');
+    expect(find.textContaining('Invitación 3'), findsNothing);
+    expect(find.text('Berta L. te invitó a formar parte de un san'), findsOneWidget);
+    expect(find.text('Tu fecha de cobro se confirma cuando Berta L. termine de armar el san.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('invitación personal con mi_fecha: «Cobras el …»', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[
+      <String, Object?>{...fila(), 'mi_fecha': '2030-01-15'},
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/$codigo');
+    expect(find.textContaining('Cobras el martes 15 de enero'), findsOneWidget);
+    expect(find.textContaining('Tu fecha de cobro se confirma'), findsNothing);
+    await cerrar(tester);
+  });
+
   testWidgets('invitación personal: se ve completa y «Aceptar» llama una vez a aceptar_invitacion con el código',
       (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();

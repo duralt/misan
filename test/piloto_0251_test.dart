@@ -154,6 +154,20 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('Desde Excel: «Sí, soy esta fila» no agrega a quien organiza como otra persona; «No estoy» sí agrega las demás',
+      (tester) async {
+    await abrir(tester, conSan(yoOrganizo: true));
+    FilaImportada fila(String nombre) => FilaImportada(nombre: nombre, numeros: 1);
+    final Armado? conmigo = armadoDeExcel('s-1',
+        DatosExcel(filas: <FilaImportada>[fila('Zoe Nueva'), fila('Fila Mía')], valor: 500, conEnlace: true, yoFila: 1), <String>[]);
+    expect(conmigo!.personas.any((PersonaArmada p) => p.miembro.nombre == 'Fila Mía'), isFalse);
+    expect(conmigo.personas.any((PersonaArmada p) => p.miembro.nombre == 'Zoe Nueva'), isTrue);
+    final Armado? sinMi = armadoDeExcel('s-1',
+        DatosExcel(filas: <FilaImportada>[fila('Zoe Nueva'), fila('Fila Mía')], valor: 500, conEnlace: true), <String>[]);
+    expect(sinMi!.personas.any((PersonaArmada p) => p.miembro.nombre == 'Fila Mía'), isTrue);
+    await cerrar(tester);
+  });
+
   testWidgets('quien solo participa no recibe celulares ajenos; quien organiza sí', (tester) async {
     await abrir(tester, conSan());
     await exportar(tester);
