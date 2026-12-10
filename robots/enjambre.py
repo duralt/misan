@@ -62,6 +62,12 @@ def donde(p):
         e.add("asistente")
     if "Empezar el san" in junto and "Armar el san" not in junto:
         e.add("san")
+    if "¿Cómo vas a llenar tu san?" in junto:
+        e.add("llenar")
+    if "Invita con el enlace" in junto:
+        e.add("invita-enlace")
+    if "Invita a quienes tienen la app" in junto:
+        e.add("invita-app")
     if re.search(r"Agregar y poner otra", junto):
         e.add("hoja-agregar")
     if re.search(r"Quitar del san", junto):
@@ -203,7 +209,7 @@ def escribir_libre(p, etiqueta, texto):
     p.wait_for_timeout(500)
 
 
-def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso"):
+def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso", llenar="agrego"):
     p = u.abrir_contexto(nav, robot)
     abrir_app(robot)
     esperar(p, rf"Hola, {robot.nombre}")
@@ -242,7 +248,16 @@ def crear_san_ui(nav, robot, nombre, travesura, ronda="dueno/travieso"):
                 tocar(p, r"^Crear san$", espera=5)
             except AssertionError:
                 pass
-    e = revisar(p, robot, ronda, "Nuevo san → Armar", accion, ["armar", "san", "asistente"] if travesura in ("atras", "recargar") else ["armar"],
+    if travesura not in ("atras", "recargar"):
+        p.wait_for_timeout(2500)
+        if "llenar" in donde(p)[0] and llenar:   # desde la 0.25.0 sale «¿Cómo vas a llenar tu san?»
+            tocar(p, r"^Las agrego yo$" if llenar == "agrego" else r"^Con un enlace$", espera=8)
+            p.wait_for_timeout(1500)
+    if llenar is None:
+        revisar(p, robot, ronda, "Nuevo san → ¿Cómo vas a llenar?", accion, ["llenar"] if travesura not in ("atras", "recargar") else ["llenar", "armar", "san", "asistente"],
+                "llega a «¿Cómo vas a llenar tu san?»", espera=3)
+        return p
+    e = revisar(p, robot, ronda, "Nuevo san → Armar", accion, ["armar", "san", "asistente", "llenar"] if travesura in ("atras", "recargar") else ["armar"],
                 "llega a «Armar el san»", espera=5)
     return p
 
@@ -459,9 +474,10 @@ def main():
                           ("webkit", lambda: E2.ronda_webkit(nav, creadas), None),
                           ("confirmaciones", lambda: E2.ronda_confirmaciones(nav, creadas), None),
                           ("recordar", lambda: E2.ronda_recordar(nav, creadas), None),
-                          ("recarga", lambda: E2.ronda_recarga(nav, creadas), None)]
+                          ("recarga", lambda: E2.ronda_recarga(nav, creadas), None),
+                          ("nuevo", lambda: E2.ronda_nuevo(nav, creadas), None)]
                 for nombre, f, r in rondas:
-                    if nombre in ("dinero", "webkit", "confirmaciones", "recordar", "recarga") and RONDA != nombre:
+                    if nombre in ("dinero", "webkit", "confirmaciones", "recordar", "recarga", "nuevo") and RONDA != nombre:
                         continue
                     if RONDA not in ("todas", nombre) and not (RONDA == "travieso" and nombre in ("crear", "personas")):
                         continue

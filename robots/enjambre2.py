@@ -169,7 +169,10 @@ def ronda_dueno(nav, creadas):
         M.accionar(p, P, "sinred", r"^Listo$")
         M.revisar(p, P, ronda, "Armar", "Listo (sinred)", ["armar"], "se queda en Armar y dice «No hay conexión»")
         M.accionar(p, P, "doble", r"^Listo$")
-        M.revisar(p, P, ronda, "Armar → San", "Listo (doble)", ["san"], "guarda y abre el san", espera=5)
+        p.wait_for_timeout(2500)
+        if "invita-app" in M.donde(p)[0]:   # desde la 0.25.0 puede salir «Invita a quienes tienen la app»
+            opt(p, r"^Listo$", 4)
+        M.revisar(p, P, ronda, "Armar → San", "Listo (doble)", ["san"], "guarda y abre el san", espera=4)
     intento(ronda, "Armar", "fase de armar", fase_armar, P)
     # medio número en un san aparte (si el servidor lo admite)
     try:
@@ -1241,3 +1244,442 @@ def ronda_confirmaciones(nav, creadas):
         print(f"      CONF (c) recargar con {donde_}: queda en {sorted(e)} · {j[:70]}", flush=True)
     M.ACC["n"] += 1
     M.ACC["bien"] += 1
+
+
+# ================================================================= ROBOTS 5: ronda `nuevo` (0.25.0)
+def san_listo(owner, otros, nombre, dias_primero, cupo=None, **extra):
+    """Un san por la API, con `otros` dentro, sorteado y activo. Devuelve (san, fechas, cobros, miembros)."""
+    cupo = cupo or len(otros) + 1
+    extra.setdefault("ganancia_pct", 0)
+    san = san_api(owner, nombre, cupo=cupo, primer_pago=(date.today() + timedelta(days=dias_primero)).isoformat(), **extra)
+    clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
+    for r in otros:
+        st, x = r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
+        if st >= 300:
+            print(f"      {r.nombre} no pudo unirse: {st} {u.msg(x)[:60]}", flush=True)
+    owner.rpc("sortear_reparto", p_san=san)
+    st, x = owner.rpc("activar_san", p_san=san)
+    if st >= 300:
+        print(f"      activar_san: {st} {u.msg(x)[:60]}", flush=True)
+    return (san,) + de_fecha(san)
+
+
+def leer_portapapeles(p):
+    try:
+        return p.evaluate("() => navigator.clipboard.readText()")
+    except Exception as ex:
+        return "(no se pudo leer: " + u.limpio(ex)[:60] + ")"
+
+
+def valores_de_campos(p):
+    try:
+        return p.evaluate("() => Array.from(document.querySelectorAll('input,textarea')).map(e => (e.getAttribute('aria-label') || '').slice(0, 24) + '=' + e.value)")
+    except Exception:
+        return []
+
+
+def clave_de(san):
+    return (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
+
+
+def ronda_nuevo(nav, creadas):
+    ronda = "nuevo"
+    import recorrido as RC
+    O = cuenta(creadas, "o", "Omar")
+    A = cuenta(creadas, "a", "Ana")
+    B = cuenta(creadas, "b", "Beto")
+    C = cuenta(creadas, "c", "Cami")
+
+    def permisos(r):
+        try:
+            r.contexto.grant_permissions(["clipboard-read", "clipboard-write"])
+        except Exception:
+            pass
+
+    # ------------------------------------------------ 1. llenar con enlace
+    def llenar_con(trav, boton, esperada, etiqueta):
+        nombre = f"Llenar{trav[:2]}{boton[:2]} {u.CORRIDA[:3]}"
+
+        def f():
+            p = M.crear_san_ui(nav, O, nombre, "ninguna", ronda, llenar=None)
+            O.pagina = p
+            permisos(O)
+            M.accionar(p, O, trav, boton)
+            M.revisar(p, O, ronda, "¿Cómo vas a llenar tu san?", f"«{etiqueta}» ({trav})", esperada, "abre lo que dice", espera=3)
+            return p
+        return intento(ronda, "¿Cómo vas a llenar tu san?", f"«{etiqueta}» ({trav})", f, O)
+
+    llenar_con("atras", r"^Las agrego yo$", "*", "Las agrego yo")
+    llenar_con("recargar", r"^Con un enlace$", "*", "Con un enlace")
+    llenar_con("doble", r"^Las agrego yo$", ["armar"], "Las agrego yo")
+    p = llenar_con("doble", r"^Con un enlace$", ["invita-enlace"], "Con un enlace")
+    san_e = None
+    ultimo = M.sdb(f"sanes?organizadora_id=eq.{O.id}&select=id,nombre,entran_solos&order=creado.desc&limit=1")
+    if ultimo:
+        san_e = ultimo[0]["id"]
+        M.ACC["n"] += 1
+        if ultimo[0].get("entran_solos"):
+            M.ACC["bien"] += 1
+        else:
+            M.hallazgo("media", ronda, "Invita con el enlace", "«Con un enlace»", "queda encendida la entrada por enlace", "entran_solos=false en la base", "-")
+    if san_e and p is not None and "invita-enlace" in M.donde(p)[0]:
+        clave = clave_de(san_e)
+        cn = clave.replace("-", "").upper()
+        ctx = O.contexto
+        abiertas = []
+        try:
+            ctx.route(re.compile(r"https://wa\.me/.*"), lambda r: r.fulfill(status=200, content_type="text/html", body="ok"))
+            ctx.on("page", lambda pg: abiertas.append(pg))
+        except Exception as ex:
+            print(f"      (no se pudo vigilar las ventanas: {u.limpio(ex)[:60]})", flush=True)
+
+        def whatsapp():
+            M.accionar(p, O, "doble", r"^Enviar por WhatsApp$")
+            p.wait_for_timeout(3000)
+            urls = [pg.url for pg in abiertas]
+            print(f"      CONF «Enviar por WhatsApp» (doble) abrió {len(urls)} ventana(s): {[x[:110] for x in urls]}", flush=True)
+            M.ACC["n"] += 1
+            wa = [x for x in urls if "wa.me" in x]
+            from urllib.parse import unquote
+            if not wa:
+                M.hallazgo("media", ronda, "Invita con el enlace", "Enviar por WhatsApp (doble)", "se abre una URL de wa.me", f"ventanas: {urls[:2]}", "-")
+            elif not wa[0].startswith("https://wa.me/?text=") or cn not in unquote(wa[0]):
+                M.hallazgo("media", ronda, "Invita con el enlace", "Enviar por WhatsApp", "URL «https://wa.me/?text=» con el enlace del san", f"{unquote(wa[0])[:120]}", "-")
+            elif len(wa) > 1:
+                M.hallazgo("media", ronda, "Invita con el enlace", "Enviar por WhatsApp (doble)", "una sola ventana", f"{len(wa)} ventanas", "-")
+            else:
+                M.ACC["bien"] += 1
+            for pg in abiertas:
+                try:
+                    pg.close()
+                except Exception:
+                    pass
+        intento(ronda, "Invita con el enlace", "Enviar por WhatsApp (doble)", whatsapp, O)
+
+        def copiar():
+            M.accionar(p, O, "doble", r"^Copiar el enlace$")
+            p.wait_for_timeout(1000)
+            t = leer_portapapeles(p)
+            M.ACC["n"] += 1
+            if cn in t.replace("-", "").upper():
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Invita con el enlace", "Copiar el enlace (doble)", "el portapapeles trae el enlace", f"trae: {t[:80]}", "-")
+        intento(ronda, "Invita con el enlace", "Copiar el enlace (doble)", copiar, O)
+
+        # un segundo robot entra con el enlace (con doble toque en «Sí, entrar»)
+        def entra():
+            pa = u.abrir_contexto(nav, A)
+            A.pagina = pa
+            u.abrir_app(A, "#/u/" + cn)
+            esperar(pa, r"te invitó a formar parte de un san", espera=20)
+            tocar(pa, r"^Aceptar invitación$")
+            M.accionar(pa, A, "doble", r"^Sí, entrar$")
+            pa.wait_for_timeout(5000)
+            e, j = M.donde(pa)
+            mm = M.sdb(f"miembros?san_id=eq.{san_e}&persona_id=eq.{A.id}&select=estado")
+            M.ACC["n"] += 1
+            print(f"      CONF Ana entra por el enlace: base={[x['estado'] for x in mm]} · pantalla={sorted(e)} · {j[:70]}", flush=True)
+            if len(mm) == 1 and mm[0]["estado"] == "activo" and not (e & {"blanco", "entrar", "error"}):
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Invitación", "entrar con el enlace (doble en «Sí, entrar»)", "queda en el san, una sola vez",
+                           f"base={mm} pantalla={sorted(e)}", M.captura(pa, "enlace"))
+        intento(ronda, "Invitación", "entrar con el enlace", entra, A)
+
+        def aviso_org():
+            st, r = O.rpc("mis_avisos")
+            ls = u.lista(r) if st < 300 else []
+            txt = [str(x.get("texto") or x.get("mensaje") or x)[:80] for x in ls]
+            hay_a = [t for t in txt if "Ana" in t]
+            pa = u.abrir_contexto(nav, O)
+            O.pagina = pa
+            u.abrir_app(O)
+            esperar(pa, r"Hola, Omar")
+            campana = [x for x in u.leidos(pa) if x.startswith("Avisos")]
+            print(f"      CONF aviso al organizador: {hay_a[:2]} · campana={campana[:1]}", flush=True)
+            M.ACC["n"] += 1
+            if hay_a:
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Avisos", "alguien entra por el enlace", "le llega un aviso a quien organiza", f"avisos: {txt[:3]}", "-")
+        intento(ronda, "Avisos", "aviso de que alguien entró", aviso_org, O)
+
+    # ------------------------------------------------ 2. calculadora
+    def calc_desde(origen, trav):
+        def f():
+            p = u.abrir_contexto(nav, C)
+            C.pagina = p
+            u.abrir_app(C)
+            esperar(p, r"Hola, Cami")
+            if origen == "Nuevo san":
+                tocar(p, r"^Nuevo san$")
+                tocar(p, r"Crear un san")
+                p.wait_for_timeout(1500)
+                tocar(p, r"Abre la calculadora", espera=10)
+            else:
+                tocar(p, r"^Calculadora", espera=10)
+            esperar(p, r"Calculadora de san", espera=12)
+            tocar(p, r"^Semanal$")
+            p.wait_for_timeout(800)
+            t = " | ".join(u.leidos(p))
+            M.ACC["n"] += 1
+            if "RD$10,000" in t and "RD$9,000" in t and "En cada fecha se recoge" in t and "Quien cobra recibe" in t:
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Calculadora", f"10 × RD$1,000 semanal 0 % (desde {origen})", "«se recoge» RD$10,000 y «cobra recibe» RD$9,000", u.volcado(p, 200), M.captura(p, "calc"))
+            if trav == "ninguna":
+                return
+            M.accionar(p, C, trav, r"^Crear un san con estos datos$")
+            M.revisar(p, C, ronda, "Calculadora → Nuevo san", f"Crear un san con estos datos ({trav}, desde {origen})", "*", "abre «Nuevo san» con 10 y 1,000", espera=3)
+            vals = valores_de_campos(p)
+            e, j = M.donde(p)
+            print(f"      CONF calculadora → Nuevo san ({trav}, desde {origen}): {sorted(e)} · campos {vals[:4]}", flush=True)
+            M.ACC["n"] += 1
+            sin = [re.sub(r"[^\d]", "", v.split("=", 1)[-1]) for v in vals]
+            if trav == "doble" and "asistente" in e:
+                p.go_back()
+                p.wait_for_timeout(1500)
+                if "asistente" in M.donde(p)[0]:
+                    M.hallazgo("media", ronda, "Calculadora → Nuevo san", "Crear un san con estos datos (doble)", "una sola pantalla «Nuevo san»", "atrás sigue en «Nuevo san»", M.captura(p, "calc-doble"))
+                    return
+            if "asistente" in e and not ("10" in sin and "1000" in sin):
+                M.hallazgo("media", ronda, "Calculadora → Nuevo san", f"Crear un san con estos datos ({trav})", "Nuevo san trae 10 y 1,000", f"campos {vals[:4]}", M.captura(p, "calc-campos"))
+            else:
+                M.ACC["bien"] += 1
+        return f
+    intento(ronda, "Calculadora", "desde Inicio", calc_desde("Inicio", "ninguna"), C)
+    intento(ronda, "Calculadora", "desde Nuevo san", calc_desde("Nuevo san", "ninguna"), C)
+    for t in ("doble", "atras", "recargar"):
+        intento(ronda, "Calculadora", f"Crear un san con estos datos ({t})", calc_desde("Inicio", t), C)
+
+    # ------------------------------------------------ 3. recibo
+    nombre_r = f"Recibo {u.CORRIDA[:4]}"
+    san_r, fe_r, cob_r, mid_r = san_listo(O, [A, B], nombre_r, -14)
+    robot_de = {mid_r.get(r.id): r for r in (O, A, B)}
+    fr = next((f for f in fe_r if cob_r.get(f["id"]) != mid_r.get(A.id)), None)
+    if fr and len(mid_r) == 3:
+        cobra = robot_de[cob_r[fr["id"]]]
+        st, fila = A.rpc("mis_pagos_de_fecha", p_fecha=fr["id"])
+        fila = next((x for x in u.lista(fila) if x.get("para_miembro_id") == cob_r[fr["id"]]), None)
+        if fila:
+            st, pid = A.rpc("enviar_pago", p_fecha=fr["id"], p_para_miembro=cob_r[fr["id"]], p_monto=fila["monto"])
+            for x in pagos_de(fr["id"]):
+                if x["de_miembro_id"] == mid_r[A.id]:
+                    cobra.rpc("revisar_pago", p_pago=x["id"], p_estado="confirmado")
+
+        def recibo():
+            p = u.abrir_contexto(nav, A)
+            A.pagina = p
+            permisos(A)
+            u.abrir_app(A)
+            esperar(p, r"Hola, Ana")
+            tocar(p, r"^Pagos$")
+            p.wait_for_timeout(2500)
+            d = date.fromisoformat(fr["fecha"][:10])
+            fila_cuota(p, d)
+            esperar(p, r"Pagar mi cuota", espera=20)
+            if not opt(p, r"^Ver recibo$", 8):
+                print(f"      árbol del pago confirmado: {arbol(p)}", flush=True)
+                return M.hallazgo("media", ronda, "Pagar mi cuota", "Ver recibo", "sale «Ver recibo» tras confirmar el pago", u.volcado(p, 160), M.captura(p, "recibo"))
+            p.wait_for_timeout(1500)
+            t = " | ".join(u.leidos(p))
+            M.ACC["n"] += 1
+            falta = [x for x in (r"Recibo N\.º \d+", re.escape(nombre_r), "Ana", re.escape(cobra.nombre), r"RD\$1,000") if not re.search(x, t)]
+            print(f"      CONF hoja del recibo: {t[:230]}", flush=True)
+            if falta:
+                M.hallazgo("media", ronda, "Ver recibo", "abrir la hoja del recibo", "trae N.º, san, quién pagó a quién y monto", f"falta {falta}: {t[:100]}", M.captura(p, "recibo"))
+            else:
+                M.ACC["bien"] += 1
+            M.accionar(p, A, "doble", r"^Copiar$")
+            p.wait_for_timeout(1000)
+            cp = leer_portapapeles(p)
+            M.ACC["n"] += 1
+            print(f"      CONF Copiar recibo: {cp[:160]!r}", flush=True)
+            num = re.search(r"Recibo N\.º (\d+)", t)
+            if cp.startswith("(no se pudo") or (num and num.group(1) in cp and nombre_r in cp and "1,000" in cp):
+                M.ACC["bien"] += 1
+                if cp.startswith("(no se pudo"):
+                    novisible("leer el portapapeles de «Copiar» recibo (el navegador no deja leerlo)")
+            else:
+                M.hallazgo("media", ronda, "Ver recibo", "Copiar (doble)", "copia el texto del recibo", f"copió: {cp[:90]}", "-")
+        intento(ronda, "Ver recibo", "Ver recibo y Copiar", recibo, A)
+        # atrás y recargar con la hoja abierta
+        for tr in ("atras", "recargar"):
+            def con_hoja(tr=tr):
+                p = u.abrir_contexto(nav, A)
+                A.pagina = p
+                u.abrir_app(A)
+                esperar(p, r"Hola, Ana")
+                tocar(p, r"^Pagos$")
+                p.wait_for_timeout(2000)
+                fila_cuota(p, date.fromisoformat(fr["fecha"][:10]))
+                esperar(p, r"Pagar mi cuota", espera=20)
+                M.accionar(p, A, tr, r"^Ver recibo$")
+                M.revisar(p, A, ronda, "Ver recibo", f"Ver recibo ({tr})", "*", "sigue sin error", espera=3)
+            intento(ronda, "Ver recibo", f"Ver recibo ({tr})", con_hoja, A)
+    else:
+        novisible("recibo: no se armó el san (menos de 3 miembros)")
+
+    # ------------------------------------------------ 4. cambio de turno
+    nombre_c = f"Cambio {u.CORRIDA[:4]}"
+    san_c, fe_c, cob_c, mid_c = san_listo(O, [A, B], nombre_c, 7)
+    if len(mid_c) == 3 and len(fe_c) == 3:
+        mA, mB, mO = mid_c[A.id], mid_c[B.id], mid_c[O.id]
+        dueno_de = lambda: {cob_c_.get("fecha_id"): cob_c_.get("miembro_id") for cob_c_ in M.sdb(f"cobros?fecha_id=in.({','.join(f['id'] for f in fe_c)})&select=fecha_id,miembro_id")}
+        ini = dueno_de()
+        fa = next(k for k, v in ini.items() if v == mA)
+        fb = next(k for k, v in ini.items() if v == mB)
+        cambios = lambda: M.sdb(f"cambios_turno?san_id=eq.{san_c}&select=id,estado")
+        print(f"      cambio de turno: Ana cobra {fa[:4]} y Beto {fb[:4]}", flush=True)
+
+        def pide():
+            p = a_san(nav, A, san_c)
+            A.pagina = p
+            hoja_menu(p)
+            tocar(p, r"^Cambiar de turno$")
+            esperar(p, r"Cambiar tu turno", espera=10)
+            tocar(p, r"Beto · ", espera=10)
+            esperar(p, r"Pedir el cambio", espera=8)
+            M.accionar(p, A, "doble", r"^Pedir el cambio$")
+            M.revisar(p, A, ronda, "Cambiar tu turno", "Pedir el cambio (doble)", "*", "un solo pedido", espera=3)
+            cs = cambios()
+            M.ACC["n"] += 1
+            print(f"      CONF pedir el cambio (doble): {[x['estado'] for x in cs]}", flush=True)
+            if len(cs) == 1 and cs[0]["estado"] == "pedido":
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("alta" if len(cs) > 1 else "media", ronda, "Cambiar tu turno", "Pedir el cambio (doble)", "un solo cambio «pedido»", f"{[x['estado'] for x in cs]}", "-")
+        intento(ronda, "Cambiar tu turno", "A pide el cambio", pide, A)
+
+        def tarjeta(r, texto_boton, dialogo, esperado, accion, travesura="doble"):
+            p = a_san(nav, r, san_c)
+            r.pagina = p
+            try:
+                esperar(p, r"Cambios de turno", espera=12)
+            except AssertionError:
+                print(f"      árbol del san ({r.nombre}, sin tarjeta): {arbol(p)}", flush=True)
+                raise
+            print(f"      CONF tarjeta «Cambios de turno» de {r.nombre}: {[x[:90] for x in u.leidos(p) if 'cambiar' in x.lower() or 'turno' in x.lower()][:3]}", flush=True)
+            tocar(p, texto_boton, espera=8)
+            if dialogo:
+                esperar(p, dialogo, espera=8)
+                M.accionar(p, r, travesura, texto_boton)
+            M.revisar(p, r, ronda, "Cambios de turno", accion, "*", "un solo cambio", espera=3)
+            cs = cambios()
+            M.ACC["n"] += 1
+            print(f"      CONF {accion}: {[x['estado'] for x in cs]}", flush=True)
+            if len(cs) == 1 and cs[0]["estado"] == esperado:
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("alta" if len(cs) > 1 else "media", ronda, "Cambios de turno", accion, f"un cambio en «{esperado}»", f"{[x['estado'] for x in cs]}", "-")
+        intento(ronda, "Cambios de turno", "B acepta (doble)", lambda: tarjeta(B, r"^Aceptar$", r"Si aceptas, pasas a cobrar", "por_aprobar", "B acepta (doble)"), B)
+        intento(ronda, "Cambios de turno", "O aprueba (doble)", lambda: tarjeta(O, r"^Aprobar$", r"cobrará el", "aceptado", "O aprueba (doble)"), O)
+        fin = dueno_de()
+        M.ACC["n"] += 1
+        print(f"      CONF cobros tras aprobar: Ana {'cobra la de Beto' if fin.get(fb) == mA else '?'} · Beto {'cobra la de Ana' if fin.get(fa) == mB else '?'}", flush=True)
+        if fin.get(fa) == mB and fin.get(fb) == mA:
+            M.ACC["bien"] += 1
+        else:
+            M.hallazgo("alta", ronda, "Cambios de turno", "aprobar el cambio", "los dos cobros intercambiados en la base", f"antes {[ini[fa][:4], ini[fb][:4]]} después {[fin.get(fa, '')[:4], fin.get(fb, '')[:4]]}", "-")
+        for r in (A, B):
+            st, av = r.rpc("mis_avisos")
+            ls = [x for x in (u.lista(av) if st < 300 else []) if "cambio" in str(x.get("tipo", "")).lower() or "turno" in str(x).lower()]
+            M.ACC["n"] += 1
+            print(f"      CONF avisos de {r.nombre}: {[(x.get('tipo'), str(x.get('texto') or x.get('mensaje'))[:70]) for x in ls][:3]}", flush=True)
+            if any("aprob" in str(x.get("tipo", "")) or "aprob" in str(x).lower() for x in ls):
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Avisos", f"aviso del cambio aprobado a {r.nombre}", "le llega el aviso con su fecha nueva", f"{len(ls)} avisos de cambio sin «aprobado»", "-")
+
+        # B dice que no / A retira (nuevos pedidos por la API; los botones son los de la pantalla)
+        def pedir_api():
+            ahora = dueno_de()
+            f1 = next(k for k, v in ahora.items() if v == mA)
+            f2 = next(k for k, v in ahora.items() if v == mB)
+            return A.rpc("pedir_cambio", p_fecha_mia=f1, p_con_miembro=mB, p_fecha_suya=f2)
+        st, x = pedir_api()
+        print(f"      segundo pedido de Ana: {st} {u.msg(x)[:50] if st >= 300 else ''}", flush=True)
+        intento(ronda, "Cambios de turno", "B no acepta", lambda: tarjeta(B, r"^No aceptar$", None, "rechazado", "B no acepta (doble)"), B) if st < 300 else novisible("segundo pedido de cambio")
+        st, x = pedir_api()
+        if st < 300:
+            def retira():
+                p = a_san(nav, A, san_c)
+                A.pagina = p
+                esperar(p, r"Cambios de turno", espera=12)
+                M.accionar(p, A, "doble", r"^Retirar el pedido$")
+                M.revisar(p, A, ronda, "Cambios de turno", "A retira (doble)", "*", "queda retirado", espera=3)
+                cs = cambios()
+                print(f"      CONF A retira (doble): {[x['estado'] for x in cs]}", flush=True)
+                M.ACC["n"] += 1
+                if sorted(x["estado"] for x in cs).count("cancelado") == 1:
+                    M.ACC["bien"] += 1
+                else:
+                    M.hallazgo("media", ronda, "Cambios de turno", "A retira (doble)", "un cambio «cancelado»", f"{[x['estado'] for x in cs]}", "-")
+            intento(ronda, "Cambios de turno", "A retira (doble)", retira, A)
+        else:
+            novisible("tercer pedido de cambio")
+    else:
+        novisible(f"san del cambio de turno incompleto ({len(mid_c)} miembros, {len(fe_c)} fechas)")
+
+    # ------------------------------------------------ 5. tope de personas
+    nombre_t = f"Tope {u.CORRIDA[:4]}"
+    D = cuenta(creadas, "d", "Dani")
+    try:
+        san_t = san_api(O, nombre_t, modalidad="por_numeros", cupo=6, numeros_por_fecha=2, tope_por_persona=3, orden="a_mano",
+                        tope_personas=3, medios=False, ganancia_pct=0, mis_numeros=2, primer_pago=u.pn.fecha_en(14))
+    except Exception as ex:
+        san_t = None
+        novisible(f"san con tope de personas (no se pudo crear: {str(ex)[:80]})")
+    if san_t:
+        clave_t = clave_de(san_t)
+        for r in (A, B):
+            st, x = r.rpc("unirse_con_clave", p_clave=clave_t, p_numeros=1)
+            print(f"      {r.nombre} se une al san con tope: {st} {u.msg(x)[:60] if st >= 300 else ''}", flush=True)
+
+        def cabecera():
+            p = a_san(nav, O, san_t)
+            O.pagina = p
+            t = " | ".join(u.leidos(p))
+            m = re.search(r"\d+ de 3 personas · [^|]*", t)
+            M.ACC["n"] += 1
+            print(f"      CONF cabecera del san con tope: {m.group(0) if m else u.volcado(p, 160)}", flush=True)
+            if m and "3 de 3 personas" in m.group(0) and "6 números" in m.group(0):
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "San", "cabecera con tope de personas", "«3 de 3 personas · 6 números»", m.group(0) if m else u.volcado(p, 160), M.captura(p, "tope"))
+        intento(ronda, "San", "cabecera con tope", cabecera, O)
+
+        def cuarto():
+            p = u.abrir_contexto(nav, D)
+            D.pagina = p
+            u.abrir_app(D, "#/u/" + clave_t.replace("-", "").upper())
+            p.wait_for_timeout(2500)
+            antes = " | ".join(u.leidos(p))
+            if re.search(r"te invitó a formar parte", antes):
+                tocar(p, r"^Aceptar invitación$")
+                M.accionar(p, D, "doble", r"^Sí, entrar$")
+                p.wait_for_timeout(3500)
+            t = " | ".join(u.leidos(p))
+            mm = M.sdb(f"miembros?san_id=eq.{san_t}&persona_id=eq.{D.id}&select=estado")
+            M.ACC["n"] += 1
+            print(f"      CONF cuarto por enlace: base={[x['estado'] for x in mm]} · se lee: {t[:200]}", flush=True)
+            if "ya están completas" in t and not any(x["estado"] == "activo" for x in mm):
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("alta" if any(x["estado"] == "activo" for x in mm) else "media", ronda, "Invitación", "el cuarto entra por enlace a un san de 3 personas",
+                           "«Este san es de 3 personas y ya están completas»", f"base={[x['estado'] for x in mm]} · {t[:90]}", M.captura(p, "tope-4"))
+        intento(ronda, "Invitación", "cuarto por enlace", cuarto, D)
+
+        def armar_libres():
+            p = a_armar(nav, O, san_t)
+            O.pagina = p
+            t = " | ".join(u.leidos(p))
+            m = re.search(r"Quedan? [^|]*números? libres?[^|]*", t)
+            M.ACC["n"] += 1
+            print(f"      CONF Armar con tope lleno: {m.group(0)[:120] if m else u.volcado(p, 200)}", flush=True)
+            if m:
+                M.ACC["bien"] += 1
+            else:
+                M.hallazgo("media", ronda, "Armar", "san con tope lleno y números sin repartir", "aviso de números libres", u.volcado(p, 160), M.captura(p, "tope-armar"))
+        intento(ronda, "Armar", "aviso de números libres", armar_libres, O)
