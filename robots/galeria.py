@@ -679,7 +679,7 @@ def pasos(G):
         r.pagina = p
         u.abrir_app(r, "#/u/" + G["cl6"].replace("-", "").upper())
         p.wait_for_timeout(2500)
-        esperar(p, r"te invitó a formar parte", espera=15)
+        esperar(p, r"te invitó a formar parte|te invita a su san", espera=15)
         tocar(p, r"^Aceptar invitación$")
         p.wait_for_timeout(1500)
         opt(p, r"^Sí, entrar$", 5)
@@ -1260,7 +1260,7 @@ def pasos(G):
         A.pagina = p
         u.abrir_app(A, "#/u/" + G["cl5"].replace("-", "").upper())
         p.wait_for_timeout(3000)
-        esperar(p, r"te invitó a formar parte", espera=15)
+        esperar(p, r"te invitó a formar parte|te invita a su san", espera=15)
         foto(p, "invitacion-san", "Invitación a un san (`/u/…`) vista por alguien con cuenta", "enlace del san")
     T("invitación al san", invitacion_san)
 
@@ -1271,7 +1271,7 @@ def pasos(G):
         A.pagina = p
         u.abrir_app(A, "#/u/" + G["cl4"].replace("-", "").upper())
         p.wait_for_timeout(2500)
-        esperar(p, r"te invitó a formar parte", espera=15)
+        esperar(p, r"te invitó a formar parte|te invita a su san", espera=15)
         if opt(p, r"^Aceptar invitación$", 4):   # hasta la 0.27.0 había botón; desde la 0.28.0 el san completo no lo trae
             p.wait_for_timeout(1200)
             opt(p, r"^Sí, entrar$", 6)
@@ -1583,7 +1583,7 @@ def pasos(G):
             inv.pagina = pi
             u.abrir_app(inv, "#/u/" + cod1)
             pi.wait_for_timeout(3000)
-            esperar(pi, r"te invitó|Aceptar invitación|invitación", espera=15)
+            esperar(pi, r"te invitó|te invita a su san|Aceptar invitación|[Ii]nvitación", espera=15)
             vista = u.volcado(pi, 700)
             tarjeta = " | ".join(u.leidos(pi))
             g6 = {"Pagas RD$…": r"Pagas RD\$[\d,]+ cada", "Cobras RD$… una vez": r"Cobras RD\$[\d,]+ una vez", "su fecha o su frase": r"Tu fecha de cobro:|Tu fecha sale por sorteo|Tu fecha la pone", "personas, contándote a ti": r"personas, contándote a ti"}
@@ -1850,7 +1850,7 @@ def pasos(G):
         Ti.pagina = pi
         u.abrir_app(Ti, "#/u/" + fila["clave"].replace("-", "").upper())
         pi.wait_for_timeout(3000)
-        esperar(pi, r"te invitó", espera=15)
+        esperar(pi, r"te invitó|te invita a su san", espera=15)
         tarjeta = " | ".join(u.leidos(pi))
         foto(pi, "g1-tarjeta-invitacion", f"Tarjeta de invitación del san «{nombre}» (creado con el paso a paso)", "enlace del san", abajo=True)
         rx = r"(?:lun|mar|mié|jue|vie|sáb|dom)\w*\.? \d{1,2} \w{3}"
