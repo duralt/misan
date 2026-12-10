@@ -1272,6 +1272,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   }
 
   /// G19: «Invitaciones · 2 sin enviar ›»: sale siempre que haya alguien con enlace.
+  /// Hay personas «con su enlace» o de una lista (sin marca de «la llevo yo»): «Listo» es el paso de enviar las invitaciones.
+  bool get _hayParaInvitar =>
+      modoReal && _a.personas.any((PersonaArmada p) => p.id != _a.organizaId && !p.sinApp);
+
   /// El paso que sigue: con «Listo» encendido, «Acomodar» va con borde (nunca dos botones llenos).
   Widget _botonAcomodar(int sin) {
     final bool listoEncendido = (_razon == null || _soloFaltaGente) && !_ocupado;
@@ -1700,6 +1704,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (modoReal && sanesReales.franjaArmar[widget.san.id] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Semantics(liveRegion: true, child: ErrorConIcono(sanesReales.franjaArmar[widget.san.id]!)),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
@@ -1708,7 +1717,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             ),
           ),
           _resumen(t),
-          if (modoReal)
+          if (modoReal && _a.sinDueno > 0)
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -1794,7 +1803,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   ),
                 FilledButton(
                   onPressed: (razon == null || _soloFaltaGente) && !_ocupado ? _listo : null,
-                  child: Text(razon != null && _soloFaltaGente ? 'Guardar y seguir después' : 'Listo'),
+                  child: Text(razon != null && _soloFaltaGente ? 'Guardar y seguir después' : (_hayParaInvitar ? 'Listo: enviar las invitaciones' : 'Listo')),
                 ),
               ],
             ),

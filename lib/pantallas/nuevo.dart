@@ -273,6 +273,24 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
   }
 
+  /// Lo que falta para cerrar solo el armado de Excel (nulo si está completo y válido para el servidor).
+  String? _faltaParaCerrar(Armado a, bool sorteo) {
+    if (a.sinDueno > 0) {
+      final int n = a.sinDueno;
+      return 'Faltan ${cantidadTexto(n, a.escala)} por repartir entre las personas.';
+    }
+    final List<String> r = <String>[
+      for (final String x in a.razones)
+        if (!(sorteo && (x.contains('sin fecha') || (x.startsWith('La fecha ') && !x.contains('quítale'))))) x,
+    ];
+    if (r.isEmpty) return null;
+    final int sin = a.personasSinFecha;
+    if (!sorteo && sin > 0) {
+      return 'Faltan $sin ${sin == 1 ? 'persona' : 'personas'} por colocar en una fecha.';
+    }
+    return '${r.first}.';
+  }
+
   Future<void> _despuesDeCrear(NavigatorState nav, String id, SanNuevo san) async {
     final DatosExcel? ex = _excel;
     if (ex != null) {
@@ -288,13 +306,43 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       }
       if (a != null) {
         sanesReales.armadoPendiente[id] = a;
+        final bool sorteo = san.orden == OrdenSan.sorteo;
+        final String? falta = avisos.isNotEmpty ? avisos.join(' ') : _faltaParaCerrar(a, sorteo);
+        if (falta == null) {
+          // Armado completo: se hace «Listo» aquí mismo y se aterriza en «Invitaciones».
+          try {
+            await armarSanReal(id, a, soloPedidos: sorteo, cupoAnterior: sanPorId(id)?.numeros);
+            sanesReales.armadoPendiente.remove(id);
+            List<PorInvitar> porInvitar = const <PorInvitar>[];
+            try {
+              porInvitar = await porInvitarDelSan(id);
+            } on ErrorDeServidor {
+              // Sin la lista no se abre «Invitaciones»: el san queda con sus personas.
+            }
+            if (!mounted) return;
+            nav.pushReplacementNamed('/san/$id');
+            if (porInvitar.isNotEmpty) {
+              nav.pushNamed('/invitaciones/$id');
+              avisar(context, 'Tu san quedó creado con ${a.personas.length} personas. Mándale a cada una su invitación.');
+            } else {
+              avisar(context, 'Tu san quedó creado con ${a.personas.length} personas.');
+            }
+            return;
+          } on ErrorDeServidor catch (e) {
+            sanesReales.franjaArmar[id] = '${e.mensaje} Resuélvelo y toca “Listo: enviar las invitaciones”.';
+          }
+        } else if (avisos.isNotEmpty) {
+          sanesReales.franjaArmar[id] = '$falta Revísalo y toca “Listo: enviar las invitaciones”.';
+        } else {
+          sanesReales.franjaArmar[id] = '$falta Resuélvelo y toca “Listo: enviar las invitaciones”.';
+        }
         nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
-        if (avisos.isNotEmpty && mounted) avisar(context, avisos.join(' '));
         return;
       }
       // No se pudo poner la gente de la lista: se dice, y se abre Armar vacío (nunca «Invita con el enlace»).
+      sanesReales.franjaArmar[id] =
+          'Creamos el san, pero no pudimos poner a la gente de tu lista. Agrégala desde aquí y toca “Listo: enviar las invitaciones”.';
       nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
-      if (mounted) avisar(context, 'Creamos el san, pero no pudimos poner a la gente de tu lista. Agrégala desde aquí.');
       return;
     }
     // Por números (lo reparte quien organiza) y cuota igual: a poner la gente y las fechas.

@@ -250,6 +250,9 @@ class SanesReales extends ChangeNotifier {
   /// Lo armado que se leyó de un borrador y espera a que /armar lo abra.
   final Map<String, Armado> armadoPendiente = <String, Armado>{};
 
+  /// Lo que Armar enseña fijo arriba cuando se abrió sin poder cerrar solo («Faltan 2 personas por colocar…»).
+  final Map<String, String> franjaArmar = <String, String>{};
+
   /// Por san, la fila de miembro de cada persona (por `Miembro.id`): para responder o retirar.
   final Map<String, Map<String, String>> filaDe = <String, Map<String, String>>{};
 
