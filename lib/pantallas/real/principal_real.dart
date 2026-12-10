@@ -331,7 +331,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             message: 'Avisos',
             child: InkWell(
               // Al volver de los avisos se repinta (el punto ya no está).
-              onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) => _repintar()),
+              onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) {
+                _repintar();
+                avisosReales.cargar();
+              }),
               customBorder: const CircleBorder(),
               child: SizedBox(
                 width: 48,

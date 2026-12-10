@@ -131,8 +131,8 @@ void main() {
     expect(find.descendant(of: find.byType(AppBar), matching: find.text('Avisos')), findsOneWidget);
     expect(find.text('Carla Mora se unió a Prueba'), findsOneWidget);
     expect(find.text('Berta Luna confirmó tu pago'), findsOneWidget);
-    expect(find.text('Hoy'), findsOneWidget);
-    expect(find.text('Esta semana'), findsOneWidget);
+    // El título de la pantalla y el del grupo «Avisos».
+    expect(find.text('Avisos'), findsNWidgets(2));
     expect(find.text('ahora'), findsOneWidget);
     // El punto de esta visita se queda aunque ya se marcó como leído.
     expect(find.byWidgetPredicate((Widget w) => w is Semantics && w.properties.label == 'Sin leer'), findsOneWidget);
@@ -233,11 +233,11 @@ void main() {
       return f;
     }
 
-    testWidgets('enseña la línea de ayuda y «Borrar todos»', (WidgetTester tester) async {
+    testWidgets('enseña la línea de ayuda y «Borrar los avisos»', (WidgetTester tester) async {
       await conDos(tester);
-      expect(find.text('Toca un aviso para abrirlo; al abrirlo se quita de la lista. Desliza a la izquierda para borrarlo.'),
+      expect(find.text('Lo pendiente se queda hasta que lo hagas. Lo demás se quita al abrirlo; desliza a la izquierda para borrarlo.'),
           findsOneWidget);
-      expect(find.text('Borrar todos'), findsOneWidget);
+      expect(find.text('Borrar los avisos'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -269,24 +269,87 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('«Borrar todos» pregunta y vacía la lista', (WidgetTester tester) async {
+    testWidgets('«Borrar los avisos» pregunta y vacía la lista', (WidgetTester tester) async {
       final ServidorFalso f = await conDos(tester);
-      await tester.tap(find.text('Borrar todos'));
+      await tester.tap(find.text('Borrar los avisos'));
       await tester.pumpAndSettle();
-      expect(find.text('¿Borrar todos los avisos?'), findsOneWidget);
+      expect(find.text('¿Borrar los avisos?'), findsOneWidget);
+      expect(find.text('Los que tienen algo pendiente se quedan.'), findsNothing);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
-      expect(veces(f, 'ocultar_avisos'), 0);
+      expect(veces(f, 'ocultar_aviso'), 0);
       expect(find.text('Carla Mora se unió a Prueba'), findsOneWidget);
-      await tester.tap(find.text('Borrar todos'));
+      await tester.tap(find.text('Borrar los avisos'));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Borrar todos')));
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Borrar')));
       await tester.pumpAndSettle();
-      expect(veces(f, 'ocultar_avisos'), 1);
+      expect(veces(f, 'ocultar_aviso'), 2);
       expect(find.text('Carla Mora se unió a Prueba'), findsNothing);
       expect(find.text('No tienes avisos.'), findsOneWidget);
-      expect(find.text('Borrar todos'), findsNothing);
+      expect(find.text('Borrar los avisos'), findsNothing);
       await cerrar(tester);
+    });
+
+    Future<ServidorFalso> conPendiente(WidgetTester tester) async {
+      final ServidorFalso f = servidorConSesion();
+      ponerSanDeEjemplo(f);
+      f.respuestasRpc['mis_avisos'] = <Object?>[
+        <String, Object?>{...fila('a-1', 'Berta Luna te envió un pago', tipo: 'recordatorio', datos: <String, Object?>{'san_id': 's-99'}), 'pendiente': true},
+        fila('a-2', 'Otro aviso de otro san', datos: <String, Object?>{'san_id': 's-99'}),
+      ];
+      prepararReal(f);
+      telefonoReal(tester);
+      await abrir(tester, '/avisos');
+      return f;
+    }
+
+    testWidgets('lo pendiente lleva su etiqueta y un grupo aparte, y tocarlo no lo quita', (WidgetTester tester) async {
+      final ServidorFalso f = await conPendiente(tester);
+      expect(find.text('Pendiente (1)'), findsOneWidget);
+      expect(find.text('Pendiente'), findsOneWidget);
+      await tester.tap(find.text('Berta Luna te envió un pago'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'ocultar_aviso'), 0);
+      await cerrar(tester);
+    });
+
+    testWidgets('deslizar lo pendiente es «Ignorar»: lo quita y dice que lo pendiente sigue en Inicio',
+        (WidgetTester tester) async {
+      final ServidorFalso f = await conPendiente(tester);
+      await tester.drag(find.text('Berta Luna te envió un pago'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Aviso ignorado. Lo pendiente sigue en Inicio.'), findsOneWidget);
+      expect(datosDe(f, 'ocultar_aviso')['p_id'], 'a-1');
+      await cerrar(tester);
+    });
+
+    testWidgets('«Borrar los avisos» deja los pendientes y lo dice', (WidgetTester tester) async {
+      final ServidorFalso f = await conPendiente(tester);
+      await tester.tap(find.text('Borrar los avisos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Los que tienen algo pendiente se quedan.'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Borrar')));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'ocultar_aviso'), 1);
+      expect(datosDe(f, 'ocultar_aviso')['p_id'], 'a-2');
+      expect(find.text('Berta Luna te envió un pago'), findsOneWidget);
+      expect(find.text('Borrar los avisos'), findsNothing);
+      await cerrar(tester);
+    });
+
+    test('sin «pendiente» en la respuesta todos son informativos; la campanita cuenta pendientes y no leídos', () {
+      final AvisoReal? a = AvisoReal.deFila(<String, Object?>{
+        'id': 'a-1', 'tipo': 'se_unio', 'texto': 'Hola', 'datos': <String, Object?>{}, 'leida': true,
+        'creada': '2026-12-06T14:00:00Z',
+      });
+      expect(a!.pendiente, isFalse);
+      final AvisoReal? p = AvisoReal.deFila(<String, Object?>{
+        'id': 'a-2', 'tipo': 'pago_enviado', 'texto': 'Pago', 'datos': <String, Object?>{}, 'leida': true,
+        'creada': '2026-12-06T14:00:00Z', 'pendiente': true,
+      });
+      expect(p!.pendiente, isTrue);
+      final AvisosReales r = AvisosReales()..lista = <AvisoReal>[a, p];
+      expect(r.sinLeer, 1);
     });
 
     testWidgets('sin las funciones en el servidor la pantalla queda como antes', (WidgetTester tester) async {
@@ -299,10 +362,10 @@ void main() {
       });
       await tester.tap(find.text('Otro aviso de otro san'));
       await tester.pumpAndSettle();
-      // Vuelve, y ya no hay deslizar, línea de ayuda ni «Borrar todos».
+      // Vuelve, y ya no hay deslizar, línea de ayuda ni «Borrar los avisos».
       expect(find.text('Otro aviso de otro san'), findsOneWidget);
       expect(find.byType(Dismissible), findsNothing);
-      expect(find.text('Borrar todos'), findsNothing);
+      expect(find.text('Borrar los avisos'), findsNothing);
       expect(find.textContaining('Desliza a la izquierda'), findsNothing);
       expect(find.text('Algo salió mal.'), findsNothing);
       expect(veces(f, 'ocultar_aviso'), 1);

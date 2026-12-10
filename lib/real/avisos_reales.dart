@@ -18,6 +18,7 @@ class AvisoReal {
     this.fechaId,
     this.pagoId,
     this.divisionId,
+    this.pendiente = false,
   });
 
   final String id;
@@ -35,6 +36,9 @@ class AvisoReal {
 
   /// La división a la que se refiere (`datos.division_id`), si la trae.
   final String? divisionId;
+
+  /// Pide algo que todavía no se hizo (DB40). Sin ese dato del servidor, siempre falso.
+  final bool pendiente;
 
   /// Lee una fila de `mis_avisos`. Nulo si no trae `id` o `texto` (no se puede enseñar).
   static AvisoReal? deFila(Map<String, Object?> fila) {
@@ -55,6 +59,7 @@ class AvisoReal {
       pagoId: pagoId == null || '$pagoId'.isEmpty ? null : '$pagoId',
       divisionId: divisionId == null || '$divisionId'.isEmpty ? null : '$divisionId',
       leida: fila['leida'] == true,
+      pendiente: fila['pendiente'] == true,
       creada: DateTime.tryParse('${fila['creada']}')?.toLocal() ?? DateTime.now(),
     );
   }
@@ -90,7 +95,10 @@ class AvisosReales extends ChangeNotifier {
   Future<void>? _enCurso;
   bool _vigilando = false;
 
-  int get sinLeer => lista.where((AvisoReal a) => !a.leida).length;
+  /// Lo que cuenta la campanita: los pendientes (aunque ya estén leídos) y los demás sin leer.
+  int get sinLeer => lista.where((AvisoReal a) => a.pendiente || !a.leida).length;
+
+  bool get hayPorMarcar => lista.any((AvisoReal a) => !a.leida);
 
   void _alCambiarSesion() {
     if (sesionReal.actual == null) limpiar();
@@ -133,7 +141,7 @@ class AvisosReales extends ChangeNotifier {
 
   /// Marca todos como leídos. Si falla no cambia nada y no enseña error.
   Future<void> marcarLeidos() async {
-    if (sinLeer == 0) return;
+    if (!hayPorMarcar) return;
     try {
       await vigilarSesion(() => servidor.rpc('marcar_leidas'));
     } on ErrorDeServidor {
@@ -143,13 +151,13 @@ class AvisosReales extends ChangeNotifier {
       for (final AvisoReal a in lista)
         AvisoReal(
           id: a.id, tipo: a.tipo, texto: a.texto, sanId: a.sanId, leida: true, creada: a.creada,
-          fechaId: a.fechaId, pagoId: a.pagoId, divisionId: a.divisionId),
+          fechaId: a.fechaId, pagoId: a.pagoId, divisionId: a.divisionId, pendiente: a.pendiente),
     ];
     notifyListeners();
   }
 
   /// El servidor tiene `ocultar_aviso`/`ocultar_avisos` (DB38). Mientras no se sepa lo contrario se
-  /// supone que sí; si responde «no existe», la pantalla queda como antes (sin deslizar ni «Borrar todos»).
+  /// supone que sí; si responde «no existe», la pantalla queda como antes (sin deslizar ni «Borrar los avisos»).
   bool puedeOcultar = true;
 
   /// Quita el aviso de la lista al momento y lo oculta en el servidor. Si falla, el aviso vuelve a su
@@ -173,20 +181,29 @@ class AvisosReales extends ChangeNotifier {
     }
   }
 
-  /// Oculta todos los avisos. Devuelve el texto del error si falló; si no, nulo.
-  Future<String?> ocultarTodos() async {
-    try {
-      await vigilarSesion(() => servidor.rpc('ocultar_avisos'));
-    } on ErrorDeServidor catch (e) {
-      if (e.funcionNoExiste) {
-        puedeOcultar = false;
-        notifyListeners();
-        return null;
+  /// Oculta los avisos que no son pendientes, uno por uno (`ocultar_aviso`); los pendientes se quedan.
+  /// Devuelve el texto del error si falló a medias; si no, nulo.
+  Future<String?> ocultarLosNoPendientes() async {
+    for (final String id in <String>[
+      for (final AvisoReal a in lista)
+        if (!a.pendiente) a.id,
+    ]) {
+      try {
+        await vigilarSesion(() => servidor.rpc('ocultar_aviso', <String, Object?>{'p_id': id}));
+      } on ErrorDeServidor catch (e) {
+        if (e.funcionNoExiste) {
+          puedeOcultar = false;
+          notifyListeners();
+          return null;
+        }
+        return e.sesionVencida ? null : e.mensaje;
       }
-      return e.sesionVencida ? null : e.mensaje;
+      lista = <AvisoReal>[
+        for (final AvisoReal a in lista)
+          if (a.id != id) a,
+      ];
+      notifyListeners();
     }
-    lista = const <AvisoReal>[];
-    notifyListeners();
     return null;
   }
 

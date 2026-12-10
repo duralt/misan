@@ -785,7 +785,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         child: TextButton.icon(
           onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
           icon: const Icon(Icons.calculate_outlined),
-          label: const Text('¿Solo quieres probar números? Calculadora', maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: const Text('Calcula el san antes de crearlo', maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
       const SizedBox(height: 24),

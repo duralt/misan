@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('en «Nuevo san» el enlace a la calculadora está antes del primer campo y no al final', (tester) async {
     await abrir(tester, servidorConSesion(), '/nuevo');
-    const String texto = '¿Solo quieres probar números? Calculadora';
+    const String texto = 'Calcula el san antes de crearlo';
     expect(find.text(texto), findsOneWidget);
     expect(find.text('Solo quiero calcular'), findsNothing);
     final double enlace = tester.getTopLeft(find.text(texto)).dy;

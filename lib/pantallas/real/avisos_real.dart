@@ -110,7 +110,13 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       inicio: CuadritoIcono(_icono(a.tipo)),
       titulo: partes.$1,
       subtitulo: partes.$2 == null ? cuando : '${partes.$2} · $cuando',
-      fin: _sinLeerAlEntrar.contains(a.id)
+      fin: a.pendiente
+          ? Text('Pendiente',
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium!
+                  .copyWith(color: context.col.secundario, fontWeight: FontWeight.w600))
+          : _sinLeerAlEntrar.contains(a.id)
           ? Semantics(
               label: 'Sin leer',
               child: Container(
@@ -120,13 +126,18 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
               ),
             )
           : null,
-      alTocar: destino == null && !avisosReales.puedeOcultar
+      alTocar: destino == null && (a.pendiente || !avisosReales.puedeOcultar)
           ? null
           : () {
               final NavigatorState nav = Navigator.of(context);
-              // Se quita de la lista sin esperar la respuesta para abrirlo.
-              if (avisosReales.puedeOcultar) _ocultar(a.id);
-              if (destino != null) nav.pushNamed(destino.ruta, arguments: destino.argumentos);
+              // Lo informativo se quita de la lista sin esperar la respuesta; lo pendiente se queda.
+              if (avisosReales.puedeOcultar && !a.pendiente) _ocultar(a.id);
+              if (destino != null) {
+                // Al volver se lee otra vez: lo pendiente que ya se hizo no viene.
+                nav.pushNamed(destino.ruta, arguments: destino.argumentos).then<void>((Object? _) {
+                  if (mounted && a.pendiente) avisosReales.cargar();
+                });
+              }
             },
     );
     if (!avisosReales.puedeOcultar) return fila;
@@ -134,14 +145,16 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       key: ValueKey<String>('aviso-${a.id}'),
       direction: DismissDirection.endToStart,
       background: Container(
-        color: context.col.errorFondo,
+        color: a.pendiente ? context.col.tarjeta : context.col.errorFondo,
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsetsDirectional.only(end: 24),
-        child: Text('Borrar', style: TextStyle(color: context.col.error, fontWeight: FontWeight.w600)),
+        child: Text(a.pendiente ? 'Ignorar' : 'Borrar',
+            style: TextStyle(color: a.pendiente ? context.col.tinta : context.col.error, fontWeight: FontWeight.w600)),
       ),
       onDismissed: (_) {
         _ocultar(a.id);
-        avisar(context, 'Aviso borrado');
+        avisar(context,
+            a.pendiente ? 'Aviso ignorado. Lo pendiente sigue en Inicio.' : 'Aviso borrado');
       },
       child: fila,
     );
@@ -157,15 +170,18 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: const Text('¿Borrar todos los avisos?'),
+        title: const Text('¿Borrar los avisos?'),
+        content: avisosReales.lista.any((AvisoReal a) => a.pendiente)
+            ? const Text('Los que tienen algo pendiente se quedan.')
+            : null,
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Borrar todos')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Borrar')),
         ],
       ),
     );
     if (si != true || !mounted) return;
-    final String? error = await avisosReales.ocultarTodos();
+    final String? error = await avisosReales.ocultarLosNoPendientes();
     if (error != null && mounted) avisar(context, error);
   }
 
@@ -212,13 +228,8 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       );
     }
     final DateTime ahora = DateTime.now();
-    final List<AvisoReal> hoy = <AvisoReal>[];
-    final List<AvisoReal> semana = <AvisoReal>[];
-    final List<AvisoReal> antes = <AvisoReal>[];
-    for (final AvisoReal a in todos) {
-      final int dias = diasEntre(a.creada, ahora);
-      (dias <= 0 ? hoy : (dias < 7 ? semana : antes)).add(a);
-    }
+    final List<AvisoReal> pendientes = <AvisoReal>[for (final AvisoReal a in todos) if (a.pendiente) a];
+    final List<AvisoReal> demas = <AvisoReal>[for (final AvisoReal a in todos) if (!a.pendiente) a];
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
@@ -226,13 +237,17 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              'Toca un aviso para abrirlo; al abrirlo se quita de la lista. Desliza a la izquierda para borrarlo.',
+              'Lo pendiente se queda hasta que lo hagas. Lo demás se quita al abrirlo; desliza a la izquierda para borrarlo.',
               style: t.textTheme.bodySmall!.copyWith(color: context.col.tintaSuave),
             ),
           ),
-        _grupo(context, 'Hoy', hoy, ahora),
-        _grupo(context, 'Esta semana', semana, ahora),
-        _grupo(context, 'Antes', antes, ahora),
+        if (pendientes.isNotEmpty)
+          Grupo(
+            titulo: 'Pendiente (${pendientes.length})',
+            sangria: 72,
+            hijos: <Widget>[for (final AvisoReal a in pendientes) _fila(context, a, ahora)],
+          ),
+        _grupo(context, 'Avisos', demas, ahora),
       ],
     );
   }
@@ -244,8 +259,8 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
         title: const Text('Avisos'),
         leading: BotonVolver('/inicio'),
         actions: <Widget>[
-          if (avisosReales.puedeOcultar && avisosReales.lista.isNotEmpty)
-            TextButton(onPressed: _borrarTodos, child: const Text('Borrar todos')),
+          if (avisosReales.puedeOcultar && avisosReales.lista.any((AvisoReal a) => !a.pendiente))
+            TextButton(onPressed: _borrarTodos, child: const Text('Borrar los avisos')),
         ],
       ),
       body: RefreshIndicator(onRefresh: _abrir, child: _cuerpo(context)),
