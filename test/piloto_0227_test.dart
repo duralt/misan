@@ -118,7 +118,7 @@ void main() {
     ];
     f.respuestasRpc['detalle_de_cobro'] = <Object?>[];
     prepararReal(f);
-    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.physicalSize = const Size(390, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-1'));

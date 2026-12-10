@@ -121,8 +121,8 @@ void main() {
     expect(si, findsWidgets);
     final Finder siDelVisor = find.descendant(of: find.byType(BottomSheet), matching: find.text('Me llegó'));
     expect(siDelVisor, findsOneWidget);
-    expect(tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.byType(OutlinedButton))),
-        tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.byType(FilledButton))));
+    expect(tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.widgetWithText(OutlinedButton, 'No me llegó'))),
+        tester.getSize(find.descendant(of: find.byType(BottomSheet), matching: find.widgetWithText(FilledButton, 'Me llegó'))));
     // «Me llegó» en el visor cierra el visor y confirma una sola vez.
     await tester.tap(siDelVisor);
     await tester.pumpAndSettle();

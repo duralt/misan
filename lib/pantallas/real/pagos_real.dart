@@ -195,12 +195,14 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
                       .bodyMedium!
                       .copyWith(color: context.col.error, fontWeight: FontWeight.w600),
                 ),
-                Text(
-                  ' · ${rd(c.debe)}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium!
-                      .copyWith(color: context.col.tinta, fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    ' · ${rd(c.debe)}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium!
+                        .copyWith(color: context.col.tinta, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

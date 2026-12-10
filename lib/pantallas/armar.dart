@@ -937,9 +937,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
           if (repartir && sin > 0)
             Row(
               children: <Widget>[
-                TextButton(
-                  onPressed: _ocupado ? null : _acomodar,
-                  child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
+                Flexible(
+                  child: TextButton(
+                    onPressed: _ocupado ? null : _acomodar,
+                    child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
+                  ),
                 ),
                 const BotonAyuda(Ayudas.acomodar),
               ],

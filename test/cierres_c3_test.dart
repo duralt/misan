@@ -122,7 +122,7 @@ void main() {
     await abrir(tester, '/san/s-1');
     // Enero: la línea de Berta y el total, los dos del servidor.
     expect(find.text('RD\$2,000'), findsNWidgets(2));
-    expect(find.text('RD\$750'), findsOneWidget);
+    expect(find.text('Te llegan RD\$750'), findsOneWidget);
     expect(find.text('Ver el detalle ›'), findsWidgets);
     expect(find.textContaining('− tu cuota'), findsNothing);
     // Febrero: falta la cifra de Carlos, así que su línea y el total dicen «—».

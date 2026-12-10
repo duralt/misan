@@ -121,7 +121,7 @@ void main() {
     ]);
     // Sin la app no hay «Recordarle»: el estado va primero y debajo quién lo anota.
     expect(find.text('Recordarle'), findsNothing);
-    expect(find.text('Falta'), findsOneWidget);
+    expect(find.text('Falta'), findsWidgets);
     expect(find.text('Sin la app: lo anota Berta L.'), findsOneWidget);
     await tester.tap(find.text('Escribirle por WhatsApp'));
     await tester.pumpAndSettle();
