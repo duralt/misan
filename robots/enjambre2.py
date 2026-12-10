@@ -1516,7 +1516,7 @@ def ronda_nuevo(nav, creadas):
         # quien pagó lo ve en «Pagar mi cuota» cuando todavía le queda otra parte de esa fecha: un san por números con dos cobradores por fecha
         try:
             san_p, fe_p, cob_p, mid_p = san_listo(O, [A, B, C], f"ReciboP {u.CORRIDA[:3]}", -14, cupo=4, modalidad="por_numeros",
-                                                 numeros_por_fecha=2, tope_por_persona=2, orden="sorteo", ganancia_pct=0)
+                                                 numeros_por_fecha=2, tope_por_persona=2, ganancia_pct=0)
         except Exception as ex:
             san_p = None
             novisible(f"recibo de quien pagó (no se pudo armar el san por números: {str(ex)[:70]})")
@@ -1608,6 +1608,9 @@ def ronda_nuevo(nav, creadas):
         intento(ronda, "Cambiar tu turno", "A pide el cambio", pide, A)
 
         def tarjeta(r, texto_boton, dialogo, esperado, accion, travesura="doble"):
+            previos = {}
+            for x in cambios():
+                previos[x["estado"]] = previos.get(x["estado"], 0) + 1
             p = a_san(nav, r, san_c)
             r.pagina = p
             try:
@@ -1624,7 +1627,8 @@ def ronda_nuevo(nav, creadas):
             cs = cambios()
             M.ACC["n"] += 1
             print(f"      CONF {accion}: {[x['estado'] for x in cs]}", flush=True)
-            if len(cs) == 1 and cs[0]["estado"] == esperado:
+            nuevos = sum(1 for x in cs if x["estado"] == esperado) - previos.get(esperado, 0)
+            if nuevos == 1 and len(cs) == sum(previos.values()) + 1:
                 M.ACC["bien"] += 1
             else:
                 M.hallazgo("alta" if len(cs) > 1 else "media", ronda, "Cambios de turno", accion, f"un cambio en «{esperado}»", f"{[x['estado'] for x in cs]}", "-")
@@ -1723,11 +1727,17 @@ def ronda_nuevo(nav, creadas):
             t = " | ".join(u.leidos(p)) + " | " + " | ".join(vistos)
             print(f"      CONF cuarto: pantalla {sorted(M.donde(p)[0])} · se lee {u.volcado(p, 600)}", flush=True)
             print(f"      CONF cuarto botones: {u.botones(p)[:400]}", flush=True)
+            st_s, x_s = D.rpc("unirse_con_clave", p_clave=clave_t, p_numeros=1)
+            print(f"      CONF cuarto, lo que responde el servidor: {st_s} {u.msg(x_s)[:90]}", flush=True)
             mm = M.sdb(f"miembros?san_id=eq.{san_t}&persona_id=eq.{D.id}&select=estado")
             M.ACC["n"] += 1
             print(f"      CONF cuarto por enlace: base={[x['estado'] for x in mm]} · se lee: {t[:200]}", flush=True)
             if "ya están completas" in t and not any(x["estado"] == "activo" for x in mm):
                 M.ACC["bien"] += 1
+            elif not any(x["estado"] == "activo" for x in mm) and "ya están completas" in u.msg(x_s):
+                M.hallazgo("media", ronda, "Invitación", "el cuarto entra por enlace a un san de 3 personas (rechazo)",
+                           "se lee en pantalla «Este san es de 3 personas y ya están completas»",
+                           "no entra (bien), pero el mensaje no aparece en lo que la pantalla deja leer; el servidor sí lo dice", M.captura(p, "tope-4"))
             else:
                 M.hallazgo("alta" if any(x["estado"] == "activo" for x in mm) else "media", ronda, "Invitación", "el cuarto entra por enlace a un san de 3 personas",
                            "«Este san es de 3 personas y ya están completas»", f"base={[x['estado'] for x in mm]} · {t[:90]}", M.captura(p, "tope-4"))
