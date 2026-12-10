@@ -164,7 +164,8 @@ void main() {
       // Sigue en la misma pregunta; al volver a la anterior, está lo escrito.
       expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Nombre del san'), findsNothing);
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text,
           'Robots del barrio');
       await cerrar(tester);
@@ -177,8 +178,10 @@ void main() {
       await abrir(tester, arranque: const Arranque.alVolver('/nuevo'));
       await escribirYSeguir(tester);
       expect(alm.leer(claveBorradorNuevo), isNotEmpty);
-      await tocarTexto(tester, 'Atrás');
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(alm.leer(claveBorradorNuevo), '');

@@ -1211,7 +1211,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   requierePlus(context, () => Navigator.of(context).pushNamed('/importar'), sanId: 'nuevo');
                 }
               }),
-              _opcion('Todavía no: descargar el modelo', 'Un archivo de ejemplo para llenar', _modeloBajado, _descargarModelo),
+              _opcion('Todavía no: descargar la plantilla', 'Un archivo de ejemplo para llenar', _modeloBajado, _descargarModelo),
             ]),
             if (_modeloBajado)
               Padding(
@@ -1317,7 +1317,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.cuantas:
         return (
           titulo: _porNumeros ? '¿Cuántos números tiene el san?' : '¿Cuántas personas son?',
-          ayuda: 'De $_minNumeros a $numerosMaximos.',
+          ayuda: _porNumeros ? 'De $_minNumeros a $numerosMaximos.' : 'Contándote a ti. De $_minNumeros a $numerosMaximos.',
           seguir: true,
           cuerpo: <Widget>[
             _campoGrande(
@@ -1692,11 +1692,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final TextStyle suave = t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant);
     final DateTime? pp = _diasOk ? _primerPago : null;
     return <Widget>[
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Toca una línea para cambiarla.', style: suave)),
       Grupo(
         margen: EdgeInsets.zero,
         hijos: <Widget>[
           _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
-          _filaResumen('Todos llevan lo mismo', _porNumeros ? 'No' : 'Sí', _Q.modalidad),
+          _filaResumen('Tipo de san', _porNumeros ? 'Por números' : 'Igual para todos', _Q.modalidad),
           _filaResumen(_porNumeros ? 'Cada número' : 'Cuota por persona', rd(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
           _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
           _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
@@ -1898,15 +1899,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: <Widget>[
-            if (_q != _Q.queHacer)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _atras,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  label: const Text('Atrás'),
-                ),
-              ),
             if (_tituloRapido.isNotEmpty && _q != _Q.queHacer && _q != _Q.excel && _q != _Q.plantillas)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),

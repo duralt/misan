@@ -54,17 +54,17 @@ void main() {
   testWidgets('la pantalla de elegir trae los dos textos exactos', (tester) async {
     await abrir(tester, '/llenar');
     expect(find.text('¿Cómo vas a llenar tu san?'), findsOneWidget);
-    expect(find.text('Con un enlace'), findsOneWidget);
+    expect(find.text('Enlace general del san'), findsOneWidget);
     expect(find.text('Mandas un enlace y cada persona entra sola al san.'), findsOneWidget);
-    expect(find.text('Las agrego yo'), findsOneWidget);
+    expect(find.text('Las llevo yo'), findsOneWidget);
     expect(find.text('Escribes sus nombres y armas las fechas tú.'), findsOneWidget);
     expect(find.text('Puedes usar las dos formas: después también podrás invitar o agregar.'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('«Las agrego yo» abre Armar; doble toque = una sola navegación', (tester) async {
+  testWidgets('«Las llevo yo» abre Armar; doble toque = una sola navegación', (tester) async {
     await abrir(tester, '/llenar');
-    final VoidCallback alTocar = alTocarOpcion(tester, 'Las agrego yo');
+    final VoidCallback alTocar = alTocarOpcion(tester, 'Las llevo yo');
     alTocar();
     alTocar();
     await tester.pumpAndSettle();
@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('«Con un enlace» enciende la entrada una vez y enseña el enlace con WhatsApp y copiar', (tester) async {
     final ServidorFalso f = await abrir(tester, '/llenar');
-    final VoidCallback alTocar = alTocarOpcion(tester, 'Con un enlace');
+    final VoidCallback alTocar = alTocarOpcion(tester, 'Enlace general del san');
     alTocar();
     alTocar();
     await tester.pumpAndSettle();
@@ -119,7 +119,7 @@ void main() {
     f.alLlamar = (String fn, Map<String, Object?> _) {
       if (fn == 'cambiar_entran_solos') throw ErrorDeServidor('No se pudo encender.');
     };
-    await tester.tap(find.text('Con un enlace'));
+    await tester.tap(find.text('Enlace general del san'));
     await tester.pumpAndSettle();
     expect(find.text(codigoBonito(enlaceDelSan('s-9'))), findsNothing);
     expect(find.text('Enviar por WhatsApp'), findsNothing);
@@ -145,7 +145,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('en Armar hay «Invitar con un enlace»; «Agregar personas yo» vuelve a Armar', (tester) async {
+  testWidgets('en Armar hay «Enlace general del san»; «Agregar personas yo» vuelve a Armar', (tester) async {
     await abrir(tester, '/san/s-9');
     final Finder ir = find.text('Agregar personas').evaluate().isNotEmpty
         ? find.text('Agregar personas')
@@ -155,7 +155,7 @@ void main() {
     await tester.tap(ir.first);
     await tester.pumpAndSettle();
     expect(find.text('Armar el san'), findsOneWidget);
-    await tester.tap(find.text('Invitar con un enlace'));
+    await tester.tap(find.text('Enlace general del san'));
     await tester.pumpAndSettle();
     expect(find.text('Invita con el enlace'), findsOneWidget);
     await tester.tap(find.text('Agregar personas yo'));

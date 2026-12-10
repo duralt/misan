@@ -185,7 +185,7 @@ class MenuSan extends StatelessWidget {
           PopupMenuItem<String>(value: 'dividir', child: Text(etiquetaDeDividirReal(san))),
         // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
         if (modoReal && entradaVisible('menuExportarExcel'))
-          const PopupMenuItem<String>(value: 'excel', child: Text('Descargar Excel del san (cuadre)')),
+          const PopupMenuItem<String>(value: 'excel', child: Text('Descargar Excel completo del san')),
         if (modoReal && formasDeCobro.disponible == true && (formasDeCobro.de(san.id)?.puedoCambiar ?? false))
           const PopupMenuItem<String>(value: 'formaCobro', child: Text('Cómo cobro en este san')),
         if (modoReal && puedoOfrecerCambio(san))

@@ -316,7 +316,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             ? '$para, te invitaron a'
             : (inv.organiza.isEmpty
                 ? 'Te invitaron a formar parte de un san'
-                : '${inv.organiza} te invitó a formar parte de un san'),
+                : '${inv.organiza} te invita a su san'),
         style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 4),

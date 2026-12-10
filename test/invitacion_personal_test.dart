@@ -67,7 +67,7 @@ void main() {
     telefonoReal(tester);
     await abrir(tester, '/u/$codigo');
     expect(find.textContaining('Invitación 3'), findsNothing);
-    expect(find.text('Berta L. te invitó a formar parte de un san'), findsOneWidget);
+    expect(find.text('Berta L. te invita a su san'), findsOneWidget);
     expect(find.text('Tu fecha sale por sorteo cuando todos acepten'), findsOneWidget);
     await cerrar(tester);
   });

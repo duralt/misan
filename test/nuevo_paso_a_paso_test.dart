@@ -79,7 +79,8 @@ void main() {
       expect(find.text('Pregunta 2 de 9'), findsOneWidget);
       await tocarTexto(tester, 'No, cada quien lleva los números que quiera');
       expect(find.text('Pregunta 3 de 11'), findsOneWidget);
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
       expect(find.text('Pregunta 3 de 9'), findsOneWidget);
       await cerrar(tester);
@@ -102,9 +103,11 @@ void main() {
       await hastaElNombre(tester, 'Robots del barrio');
       await tocarTexto(tester, 'Sí, todos pagan y cobran igual');
       await escribirCampo(tester, 'Cuota en RD\$', '2500');
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(find.text('¿Todos llevan lo mismo?'), findsOneWidget);
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre del san')).controller!.text,
           'Robots del barrio');
       await seguirPregunta(tester);
@@ -130,7 +133,8 @@ void main() {
       expect(find.text('Lo pones tú'), findsOneWidget);
       // «Atrás» desde una corrección vuelve al resumen, sin perder nada.
       await tocarTexto(tester, 'Cuota por persona');
-      await tocarTexto(tester, 'Atrás');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       expect(find.text('Así queda tu san'), findsOneWidget);
       await cerrar(tester);
     });
@@ -266,10 +270,10 @@ void main() {
       await tocarTexto(tester, 'Traerlo de Excel');
       expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);
       expect(find.text('Sí, la subo ahora'), findsOneWidget);
-      expect(find.text('Todavía no: descargar el modelo'), findsOneWidget);
+      expect(find.text('Todavía no: descargar la plantilla'), findsOneWidget);
       expect(find.text('Pegar desde Excel'), findsOneWidget);
       archivosDescargados.clear();
-      await tocarTexto(tester, 'Todavía no: descargar el modelo');
+      await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(archivosDescargados.map((d) => d.nombre), contains('MiSan - plantilla.xlsx'));
       expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);
       expect(

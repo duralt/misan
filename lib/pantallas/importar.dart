@@ -390,7 +390,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           value: true,
           groupValue: _conEnlace,
           onChanged: (bool? v) => setState(() => _conEnlace = true),
-          title: const Text('Les mando su enlace'),
+          title: const Text('Cada quien con su enlace'),
           subtitle: const Text('El nombre del Excel queda para reconocerlas; su teléfono sirve para abrir su WhatsApp.'),
         ),
         RadioListTile<bool>(

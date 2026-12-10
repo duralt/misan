@@ -183,7 +183,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                             final String nombre = 'Cuadre de ${san.nombre}.xlsx';
                             descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas), hoja: 'Cuadre'));
                           },
-                          child: const Text('Descargar el cuadre'),
+                          child: const Text('Descargar este cuadre (Excel)'),
                         ),
                       ),
                   ],

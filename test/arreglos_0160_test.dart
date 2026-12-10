@@ -330,7 +330,7 @@ void main() {
       expect(find.text('Debe RD\$2,000'), findsOneWidget);
       expect(find.text('Se le debe RD\$2,000'), findsOneWidget);
       expect(find.text(Gente.dario.nombre), findsOneWidget);
-      expect(find.text('Descargar el cuadre'), findsOneWidget);
+      expect(find.text('Descargar este cuadre (Excel)'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -341,7 +341,7 @@ void main() {
       expect(find.text('Mi cuadre'), findsOneWidget);
       expect(find.text(Gente.yokasta.nombre), findsOneWidget);
       expect(find.text(Gente.dario.nombre), findsNothing);
-      expect(find.text('Descargar el cuadre'), findsNothing);
+      expect(find.text('Descargar este cuadre (Excel)'), findsNothing);
       await cerrar(tester);
     });
 

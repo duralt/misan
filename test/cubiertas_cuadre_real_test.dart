@@ -200,7 +200,7 @@ void main() {
     expect(find.text('Se le debe RD\$1,500'), findsOneWidget);
     expect(find.text('Al día'), findsOneWidget);
     expect(find.text('Debe RD\$500'), findsOneWidget);
-    expect(find.text('Descargar el cuadre'), findsOneWidget);
+    expect(find.text('Descargar este cuadre (Excel)'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -216,7 +216,7 @@ void main() {
     expect(veces(f, 'cuadre_san'), 0);
     expect(datosDe(f, 'mi_cuadre'), <String, Object?>{'p_san': 's-1'});
     expect(find.text('Ana Pérez'), findsOneWidget);
-    expect(find.text('Descargar el cuadre'), findsNothing);
+    expect(find.text('Descargar este cuadre (Excel)'), findsNothing);
     await cerrar(tester);
   });
 

@@ -126,7 +126,7 @@ void main() {
     await llegarAlResumen(tester, cuota: '500');
     await seguir(tester, 'Crear san', paso: 'crear');
     expect(find.text('¿Cómo vas a llenar tu san?'), findsOneWidget);
-    await seguir(tester, 'Las agrego yo', paso: 'elegir cómo llenarlo');
+    await seguir(tester, 'Las llevo yo', paso: 'elegir cómo llenarlo');
   }
 
   Future<void> agregar(WidgetTester tester, String nombre, {String? celular, bool sinApp = false}) async {
@@ -358,7 +358,7 @@ void main() {
       expect(textoElsa, startsWith('Hola Elsa Mora, '));
       expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
       expect(textoElsa, endsWith('Entra aquí para ver los detalles y aceptar o no: $enlaceElsa'));
-      expect(find.text('Enviada'), findsOneWidget);
+      expect(find.text('Enviada · falta que acepte'), findsOneWidget);
       await tester.tap(find.text('Copiar su mensaje').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);

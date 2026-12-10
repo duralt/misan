@@ -245,7 +245,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       nav.pushReplacementNamed('/san/${widget.san.id}');
       // La pantalla «Invitaciones» queda encima del san: al volver se ve el san.
       if (hayInvitaciones) nav.pushNamed('/invitaciones/${widget.san.id}');
-      avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado.');
+      avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado. Cuando todos acepten, ya puedes empezar el san.');
     } on ErrorDeServidor catch (e) {
       final RegExpMatch? entro = RegExp(r'Falta incluir a (.+): ya entró al san').firstMatch(e.mensaje);
       if (mounted) {
@@ -1512,7 +1512,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Text(
-          'Caben ${cantidadSola(faltan, _a.escala)}: ${formas.map((List<(int, int)> f) => textoSugerencia(f, _a.escala)).join(' · ')}',
+          _a.escala != 1
+              ? 'Caben ${cantidadSola(faltan, _a.escala)}: ${formas.map((List<(int, int)> f) => textoSugerencia(f, _a.escala)).join(' · ')}'
+              : faltan == 1
+                  ? 'Queda 1 número libre en esta fecha.'
+                  : 'Quedan $faltan números libres en esta fecha: ${tope > 1 ? 'una persona puede llevar hasta $tope' : 'uno por persona'}.',
           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ),
@@ -1656,7 +1660,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: TextButton.icon(
                   icon: const Icon(Icons.link_rounded),
-                  label: const Text('Invitar con un enlace'),
+                  label: const Text('Enlace general del san'),
                   onPressed: _irAlEnlace,
                 ),
               ),
