@@ -75,7 +75,11 @@ def a_san(nav, robot, san):
     u.abrir_app(robot)
     esperar(p, rf"Hola, {robot.nombre}")
     tocar(p, re.escape(nombre_de(san) or ""), espera=20)
-    esperar(p, r"Empezar el san|Armar el san|Más opciones", espera=20)
+    esperar(p, r"Empezar el san|Armar el san|Más opciones|¿Cómo vas a cobrar en", espera=20)
+    if hay(p, r"¿Cómo vas a cobrar en"):   # 0.27.0: pantalla obligatoria en un san empezado
+        tocar(p, r"^En efectivo", espera=6)
+        p.wait_for_timeout(2500)
+        esperar(p, r"Empezar el san|Más opciones|Cobros", espera=20)
     p.wait_for_timeout(1000)
     return p
 

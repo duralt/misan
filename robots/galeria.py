@@ -161,6 +161,15 @@ def abrir(r, ruta="", oscuro=False, esperar_hola=True):
     return p
 
 
+def rodar(p, dy):
+    """Desplaza la pantalla (el WebKit de iPhone no admite Mouse.wheel: se manda el evento de rueda a la página)."""
+    try:
+        p.mouse.wheel(0, dy)
+    except Exception:
+        p.evaluate("""(dy) => { const e = document.elementFromPoint(195, 440) || document.body;
+          e.dispatchEvent(new WheelEvent('wheel', {deltaY: dy, clientX: 195, clientY: 440, bubbles: true, cancelable: true})); }""", dy)
+
+
 def estable(p, tope=8.0):
     fin = time.time() + tope
     previa = None
@@ -183,8 +192,7 @@ def foto(p, nombre, desc, como, abajo=True):
     if abajo:
         try:
             antes = p.screenshot()
-            p.mouse.move(195, 440)
-            p.mouse.wheel(0, 3500)
+            rodar(p, 3500)
             p.wait_for_timeout(900)
             estable(p, 3)
             despues = p.screenshot()
@@ -193,7 +201,7 @@ def foto(p, nombre, desc, como, abajo=True):
                 f2 = f"{NN[0]:02d}-{nombre}-abajo.png"
                 p.screenshot(path=os.path.join(SAL, f2))
                 INDICE.append(f"{f2} — {desc}, parte de abajo — {como}")
-            p.mouse.wheel(0, -7000)
+            rodar(p, -7000)
             p.wait_for_timeout(500)
         except Exception:
             pass
@@ -226,7 +234,11 @@ def a_san(r, nombre, oscuro=False):
     tocar(p, r"^Sanes$")
     p.wait_for_timeout(1500)
     tocar(p, re.escape(nombre), espera=20)
-    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones", espera=25)
+    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones|¿Cómo vas a cobrar en", espera=25)
+    if hay(p, r"¿Cómo vas a cobrar en"):   # 0.27.0: obligatoria la primera vez; se resuelve con «En efectivo»
+        tocar(p, r"^En efectivo", espera=6)
+        p.wait_for_timeout(2500)
+        esperar(p, r"Cobros|Más opciones", espera=20)
     p.wait_for_timeout(1500)
     return p
 
@@ -310,7 +322,10 @@ def sembrar(creadas, nav):
         else:
             print(f"      cambio de turno: {st} {u.msg(cid)[:60]}", flush=True)
         # división: Wilkin pide llevar medio número con Altagracia
-        st, did = W.rpc("pedir_division", p_san=s1, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=0.5)
+        for cuanto in (1, 0.5):
+            st, did = W.rpc("pedir_division", p_san=s1, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=cuanto)
+            if st < 300:
+                break
         print(f"      división: {st} {u.msg(did)[:70] if st >= 300 else ''}", flush=True)
         # recordatorio de Josué a Yaritza
         J.rpc("recordar_pago", p_fecha=f2, p_de_miembro=mid["y"])
@@ -363,7 +378,7 @@ def sembrar(creadas, nav):
     G.update(s5=s5, n5=n5, cl5=clave_de(s5))
 
     # --- cuentas para «Tus datos» y «Antes de seguir, tu celular»
-    G["Z"] = cuenta("z", "", "", con_nombre=False, creadas=creadas)
+    G["Z"] = cuenta("z", "", "", celular=False, con_nombre=False, creadas=creadas)
     try:
         G["N"] = cuenta("n", "Nelson", "Ureña", celular=False, creadas=creadas)
     except Exception as ex:
@@ -395,11 +410,13 @@ def pasos(G):
         p.goto(u.APP_URL, wait_until="load", timeout=60000)
         u.listo(p)
         p.wait_for_timeout(2000)
-        esperar(p, r"Acepto y sigo", espera=15)
-        foto(p, "terminos", "Términos «Antes de seguir» de una cuenta recién creada", "primera entrada de una cuenta nueva", abajo=False)
-        tocar(p, r"^Acepto y sigo$")
-        p.wait_for_timeout(2500)
-        T("tus-datos", lambda: (esperar(p, r"Tus datos", espera=15), foto(p, "tus-datos", "«Tus datos» de una cuenta nueva sin nombre", "después de aceptar los términos con una cuenta sin datos")))
+        esperar(p, r"Acepto y sigo|Tus datos", espera=15)
+        if hay(p, r"Acepto y sigo"):
+            foto(p, "terminos", "Términos «Antes de seguir» de una cuenta recién creada", "primera entrada de una cuenta nueva", abajo=False)
+            tocar(p, r"^Acepto y sigo$")
+            p.wait_for_timeout(2500)
+        esperar(p, r"Tus datos", espera=15)
+        foto(p, "tus-datos", "«Tus datos» de una cuenta nueva (nombre, celular personal obligatorio, términos), sin llenar", "cuenta nueva sin nombre ni celular")
     T("términos / tus datos", terminos_datos)
 
     def celular():
@@ -493,8 +510,7 @@ def pasos(G):
         for _ in range(5):
             if hay(p, r"Tope de personas"):
                 break
-            p.mouse.move(195, 500)
-            p.mouse.wheel(0, 500)
+            rodar(p, 500)
             p.wait_for_timeout(700)
         if not hay(p, r"Tope de personas"):
             raise RuntimeError("no aparece «Tope de personas» (paso 1 con «Por números»)")
@@ -522,6 +538,12 @@ def pasos(G):
                 p.wait_for_timeout(800)
         T("hoja agregar persona", hoja)
         def invita_app():
+            p = a_san(C, n3)
+            for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
+                if opt(p, patron, 5):
+                    break
+            esperar(p, r"Armar el san", espera=25)
+            p.wait_for_timeout(1500)
             tocar(p, r"^Listo$", espera=8)
             p.wait_for_timeout(2500)
             esperar(p, r"Invita a quienes tienen la app", espera=10)
@@ -541,8 +563,7 @@ def pasos(G):
         for _ in range(4):
             if hay(p, r"números? libres?"):
                 break
-            p.mouse.move(195, 500)
-            p.mouse.wheel(0, 400)
+            rodar(p, 400)
             p.wait_for_timeout(600)
         if not hay(p, r"números? libres?"):
             raise RuntimeError("no sale el aviso de números libres")
@@ -567,11 +588,10 @@ def pasos(G):
         def divisiones():
             tocar(p, r"^Cobros$")
             p.wait_for_timeout(1000)
-            p.mouse.move(195, 500)
             for _ in range(6):
                 if hay(p, r"Divisiones"):
                     break
-                p.mouse.wheel(0, 500)
+                rodar(p, 500)
                 p.wait_for_timeout(500)
             if not hay(p, r"Divisiones"):
                 raise RuntimeError("no sale la tarjeta «Divisiones»")
@@ -579,13 +599,12 @@ def pasos(G):
         T("tarjeta Divisiones", divisiones)
         def cambios():
             tocar(p, r"^Cobros$")
-            p.mouse.move(195, 500)
-            p.mouse.wheel(0, -4000)
+            rodar(p, -4000)
             p.wait_for_timeout(600)
             for _ in range(6):
                 if hay(p, r"^Aprobar$|Cambios de turno"):
                     break
-                p.mouse.wheel(0, 500)
+                rodar(p, 500)
                 p.wait_for_timeout(500)
             if not hay(p, r"^Aprobar$"):
                 raise RuntimeError("no sale «Aprobar» (cambio de turno por aprobar)")
@@ -635,18 +654,51 @@ def pasos(G):
         p = abrir(C)
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(2500)
-        # la cuota que cobra Tita (en efectivo): la fila dice «Doña Tita»
-        filas = [x for x in u.leidos(p) if "Cuota del" in x]
-        objetivo = next((x for x in filas if "Tita" in x), None)
-        if objetivo is None:
-            raise RuntimeError(f"ninguna fila de cuota menciona a quien cobra en efectivo (filas: {len(filas)})")
-        tocar(p, re.escape(objetivo.split("\n")[0][:40]), espera=8)
+        import recorrido as RC
+        d2 = date.fromisoformat(str(fch[2]["fecha"])[:10])
+        tocar(p, rf"Cuota del \S+ {d2.day} {RC.MESES[d2.month - 1]}", espera=12)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         if not hay(p, r"efectivo"):
             raise RuntimeError("la pantalla no menciona el cobro en efectivo (¿la versión publicada ya es la 0.27.0?)")
         foto(p, "pagar-en-efectivo", "«Pagar mi cuota» a alguien que cobra en efectivo («entrégale el dinero y avísale aquí»)", "Pagos → cuota de quien cobra en efectivo")
     T("pagar en efectivo (0.27.0)", pagar_efectivo)
+
+    def pagar_transferencia():
+        import recorrido as RC
+        d1 = date.fromisoformat(str(fch[1]["fecha"])[:10])
+        p = abrir(Y)
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(2500)
+        tocar(p, rf"Cuota del \S+ {d1.day} {RC.MESES[d1.month - 1]}", espera=12)
+        esperar(p, r"Pagar mi cuota", espera=15)
+        p.wait_for_timeout(1500)
+        foto(p, "pagar-transferencia", "«Pagar mi cuota» a alguien que cobra por transferencia: su cuenta y el comprobante (obligatorio)", "Pagos → cuota de quien cobra por transferencia")
+        def sin_comprobante():
+            tocar(p, r"^Ya pagué", espera=6)
+            p.wait_for_timeout(1500)
+            foto(p, "pagar-sin-comprobante", "Lo que sale al tocar «Ya pagué» sin adjuntar comprobante", "Pagar mi cuota → Ya pagué sin comprobante", abajo=False)
+        T("pagar sin comprobante", sin_comprobante)
+    T("pagar por transferencia", pagar_transferencia)
+
+    def ya_pagados():
+        p = abrir(C)
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(2500)
+        for _ in range(8):
+            if hay(p, r"Ya pagados"):
+                break
+            rodar(p, 600)
+            p.wait_for_timeout(500)
+        if not hay(p, r"Ya pagados"):
+            raise RuntimeError("Pagos no muestra «Ya pagados»")
+        foto(p, "pagos-ya-pagados", "Pagos: sección «Ya pagados»", "pestaña Pagos, hasta abajo", abajo=False)
+        def recibo():
+            tocar(p, r"^Ver recibo$", espera=6)
+            p.wait_for_timeout(2000)
+            foto(p, "pagos-recibo", "Recibo abierto desde «Ya pagados»", "Pagos → Ya pagados → Ver recibo", abajo=False)
+        T("recibo desde Ya pagados", recibo)
+    T("pagos: Ya pagados", ya_pagados)
 
     # ---- san visto por un miembro
     def miembro():
@@ -679,11 +731,10 @@ def pasos(G):
     def division():
         p = a_san(W, n1)
         tocar(p, r"^Cobros$")
-        p.mouse.move(195, 500)
         for _ in range(6):
             if hay(p, r"Divisiones|Dividir"):
                 break
-            p.mouse.wheel(0, 500)
+            rodar(p, 500)
             p.wait_for_timeout(500)
         opt(p, r"Enviarle el enlace|Copiar el enlace|Dividir mi número", 6)
         p.wait_for_timeout(2500)
@@ -729,8 +780,12 @@ def pasos(G):
     T("san completo", san_completo)
 
     def forma_cobro():
-        p = a_san(W, n2)
-        esperar(p, r"¿Cómo vas a cobrar en", espera=8)
+        p = abrir(W)
+        tocar(p, r"^Sanes$")
+        p.wait_for_timeout(1500)
+        tocar(p, re.escape(n2), espera=15)
+        esperar(p, r"¿Cómo vas a cobrar en", espera=15)
+        p.wait_for_timeout(1000)
         foto(p, "como-vas-a-cobrar", "«¿Cómo vas a cobrar en <san>?» (obligatoria la primera vez, 0.27.0)", "abrir un san empezado sin haber elegido la forma", abajo=False)
     T("¿Cómo vas a cobrar? (0.27.0)", forma_cobro)
 
