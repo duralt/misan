@@ -492,59 +492,63 @@ def sembrar(creadas, nav):
 
 
 # ---------------------------------------------------------------- las pantallas
-def diagnostico(G):
-    """¿Por qué «Descargar la plantilla» no descarga? Sin tocar nada de la app: solo se escucha consola, errores, descargas y clics."""
+def descargas(G):
+    """Descargas de verdad (sin ganchos): ¿pide descarga?, nombre, bytes, ¿zip con xl/workbook.xml?, aviso «Descargamos…», pageerror y pantalla viva después."""
     C, K, n1 = G["C"], G["K"], G["n1"]
-    ev = {"consola": [], "errores": [], "descargas": []}
+    ev = {"errores": []}
+    resumen = []
 
     def enganchar(p):
-        p.on("console", lambda m: ev["consola"].append(f"{m.type}: {m.text[:170]}"))
         p.on("pageerror", lambda e: ev["errores"].append(str(e)[:200]))
-        def baja(d):
-            try:
-                ruta = f"/tmp/diag-{len(ev['descargas'])}.bin"
-                d.save_as(ruta)
-                tam = os.path.getsize(ruta)
-                zip_ok = zipfile.is_zipfile(ruta)
-                ev["descargas"].append(f"«{d.suggested_filename}» {tam} bytes, " + ("abre como zip" if zip_ok else "NO abre como zip"))
-            except Exception as ex:
-                ev["descargas"].append(f"«{d.suggested_filename}» (no se pudo guardar: {u.limpio(ex)[:80]})")
-        p.on("download", baja)
 
-    def estado(p):
+    def bajar(p, etiqueta, accion, guardar=None):
+        ev["errores"].clear()
+        d = None
         try:
-            return p.evaluate("() => window.__esp || null")
-        except Exception:
-            return None
+            with p.expect_download(timeout=9000) as info:
+                accion()
+            d = info.value
+        except Exception as ex:
+            motivo = u.limpio(ex)[:90]
+        else:
+            motivo = ""
+        fila = {"etiqueta": etiqueta}
+        if d is not None:
+            ruta = f"/tmp/desc-{u.NAVEGADOR}-{len(resumen)}.bin"
+            d.save_as(ruta)
+            fila["nombre"] = d.suggested_filename
+            fila["bytes"] = os.path.getsize(ruta)
+            fila["zip"] = zipfile.is_zipfile(ruta)
+            if fila["zip"]:
+                with zipfile.ZipFile(ruta) as z:
+                    fila["workbook"] = "xl/workbook.xml" in z.namelist()
+            if guardar:
+                import shutil
+                shutil.copy(ruta, guardar)
+        else:
+            fila["sin_descarga"] = motivo
+        p.wait_for_timeout(1500)
+        fila["aviso"] = bool(hay(p, r"Descargamos"))
+        fila["pageerror"] = list(ev["errores"])[:2]
+        resumen.append(fila)
+        nota(f"[Descarga {u.NAVEGADOR}] {etiqueta}: " + (
+            f"descarga «{fila['nombre']}», {fila['bytes']} bytes, " + ("zip" if fila["zip"] else "NO es zip") + (", con xl/workbook.xml" if fila.get("workbook") else ", SIN xl/workbook.xml")
+            if d is not None else f"NO pidió descarga ({fila['sin_descarga']})") +
+            f"; aviso «Descargamos…»: {'sí' if fila['aviso'] else 'no'}; pageerror: {' || '.join(fila['pageerror']) or 'ninguno'}")
+        return fila
 
-    def informe(p, etiqueta):
-        p.wait_for_timeout(3000)
-        e = estado(p) or {}
-        nota(f"[Diagnóstico {u.NAVEGADOR}] {etiqueta}: clics de anchor {e.get('clicks')}; blobs creados {e.get('blobs')}; errores de la página {e.get('errores')}; "
-             f"consola ({len(ev['consola'])}): {' || '.join(ev['consola'][-6:]) or '-'}; pageerror ({len(ev['errores'])}): {' || '.join(ev['errores'][-4:]) or '-'}; "
-             f"descargas del navegador: {' ; '.join(ev['descargas']) or 'ninguna'}; aviso «Descargamos…» en pantalla: {'sí' if hay(p, r'Descargamos') else 'no'}")
-        p.evaluate("() => { if (window.__esp) { window.__esp.clicks = []; window.__esp.blobs = []; window.__esp.errores = []; } }")
-        ev["consola"].clear(); ev["errores"].clear(); ev["descargas"].clear()
-
-    def caja_de(p, patron):
-        rx = re.compile(patron)
-        for loc in u._candidatos(p, rx):
-            try:
-                if loc.count() > 0:
-                    b = loc.first.bounding_box()
-                    if b:
-                        return b
-            except Exception:
-                pass
-        return None
-
-    def descubrir(p, patron):
-        b = caja_de(p, patron)
-        if not b:
-            return None
-        cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
-        arriba = p.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.tagName + ' ' + (e.getAttribute('role') || '') + ' ' + String(e.getAttribute('aria-label') || '').slice(0, 40)) : null; }", [cx, cy])
-        return cx, cy, arriba
+    def viva(p, etiqueta, patron_toque, patron_nuevo):
+        """Tras la descarga, tocar otra cosa y ver que responde."""
+        try:
+            antes = " | ".join(u.leidos(p))[:200]
+            ok = opt(p, patron_toque, 5)
+            p.wait_for_timeout(1500)
+            ahora = " | ".join(u.leidos(p))[:200]
+            sigue = ok and (hay(p, patron_nuevo) or ahora != antes)
+        except Exception as ex:
+            sigue = False
+        nota(f"[Descarga {u.NAVEGADOR}] {etiqueta}: la pantalla {'sigue respondiendo' if sigue else 'NO respondió'} al tocar otra cosa después de descargar")
+        return sigue
 
     def hasta_excel():
         p = contexto(K, gancho=False)
@@ -559,74 +563,80 @@ def diagnostico(G):
         tocar(p, r"Traerlo de Excel", espera=12)
         p.wait_for_timeout(1500)
         esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
-        ev["consola"].clear(); ev["errores"].clear()
         return p
 
-    # a/b/c. /importar: «Descargar la plantilla» (toque normal y por coordenadas)
+    # b. /importar → «Descargar la plantilla»
     try:
         p = hasta_excel()
         tocar(p, r"Sí, la subo ahora", espera=8)
-        p.wait_for_timeout(2500)
-        nota(f"[Diagnóstico {u.NAVEGADOR}] tras «Sí, la subo ahora» se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:240])
         esperar(p, r"Traer desde Excel", espera=15)
         opt(p, r"^Subir archivo", 6)
         p.wait_for_timeout(1000)
-        ev["consola"].clear(); ev["errores"].clear()
-        d = descubrir(p, r"^Descargar la plantilla$")
-        nota(f"[Diagnóstico {u.NAVEGADOR}] Botón «Descargar la plantilla»: " + (f"centro ({int(d[0])},{int(d[1])}), el elemento en ese punto es «{d[2]}»" if d else "no se encontró su nodo"))
-        tocar(p, r"^Descargar la plantilla$", espera=8)
-        informe(p, "/importar → «Descargar la plantilla» (toque normal)")
-        if d:
-            p.mouse.click(d[0], d[1])
-            informe(p, "/importar → «Descargar la plantilla» (clic del ratón por coordenadas)")
-            try:
-                p.touchscreen.tap(d[0], d[1])
-                informe(p, "/importar → «Descargar la plantilla» (toque de pantalla por coordenadas)")
-            except Exception as ex:
-                nota(f"[Diagnóstico {u.NAVEGADOR}] toque por coordenadas no disponible: {u.limpio(ex)[:80]}")
-        foto(p, "diag-importar", "Diagnóstico: /importar tras tocar «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
+        f = bajar(p, "b. /importar → «Descargar la plantilla»", lambda: tocar(p, r"^Descargar la plantilla$", espera=8), guardar=f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx")
+        foto(p, "descarga-importar", "/importar tras «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
+        viva(p, "b", r"^Pegar|^Escribir|Elegir archivo", r"Elegir archivo|Pegar|Escribir")
     except Exception as ex:
-        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo de /importar se cortó: {u.limpio(ex)[:200]}")
-    # d'. «Todavía no: descargar el modelo» (en el paso a paso)
+        nota(f"[Descarga {u.NAVEGADOR}] el tramo b se cortó: {u.limpio(ex)[:200]}")
+    # a. «Todavía no: descargar el modelo»
     try:
         p = hasta_excel()
-        tocar(p, r"Todavía no: descargar el modelo", espera=8)
-        informe(p, "Paso a paso → «Todavía no: descargar el modelo» (toque normal)")
-        foto(p, "diag-modelo-paso-a-paso", "Diagnóstico: pantalla tras tocar «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
+        bajar(p, "a. «Todavía no: descargar el modelo»", lambda: tocar(p, r"Todavía no: descargar el modelo", espera=8))
+        foto(p, "descarga-modelo", "Paso a paso tras «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
+        viva(p, "a", r"Sí, la subo ahora", r"Traer desde Excel")
     except Exception as ex:
-        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo del modelo se cortó: {u.limpio(ex)[:200]}")
-    # una descarga que SÍ debería funcionar: ⋮ → Descargar Excel del san (cuadre)
-    q = contexto(C, gancho=False)
-    C.pagina = q
-    enganchar(q)
-    u.abrir_app(C)
-    esperar(q, r"Hola, ", espera=25)
-    tocar(q, r"^Sanes$")
-    q.wait_for_timeout(1500)
-    for _ in range(8):
-        if opt(q, re.escape(n1), 3):
-            break
-        rodar(q, 450)
-        q.wait_for_timeout(600)
-    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
-    if hay(q, r"¿Cómo vas a cobrar en"):
-        tocar(q, r"^En efectivo", espera=6)
+        nota(f"[Descarga {u.NAVEGADOR}] el tramo a se cortó: {u.limpio(ex)[:200]}")
+    # c y d. en un san con pagos
+    try:
+        q = contexto(C, gancho=False)
+        C.pagina = q
+        enganchar(q)
+        u.abrir_app(C)
+        esperar(q, r"Hola, ", espera=25)
+        tocar(q, r"^Sanes$")
+        q.wait_for_timeout(1500)
+        for _ in range(3):
+            rodar(q, -3000)
+        hallado = False
+        for _ in range(14):
+            if opt(q, re.escape(n1), 3):
+                hallado = True
+                break
+            rodar(q, 350)
+            q.wait_for_timeout(600)
+        nota(f"[Descarga {u.NAVEGADOR}] lista de Sanes: «{n1}» " + ("encontrado al rodar la lista" if hallado else "NO encontrado; se lee: " + " | ".join(x[:30] for x in u.leidos(q))[:200]))
+        esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
+        if hay(q, r"¿Cómo vas a cobrar en"):
+            tocar(q, r"^En efectivo", espera=6)
+            q.wait_for_timeout(2500)
+            esperar(q, r"Cobros|Más opciones", espera=20)
+        q.wait_for_timeout(1500)
+        tocar(q, r"^Más opciones$", espera=8)
+        q.wait_for_timeout(1200)
+        foto(q, "descarga-menu-san", "Menú ⋮ del san con «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
+        bajar(q, "c. ⋮ → «Descargar Excel del san (cuadre)»", lambda: tocar(q, r"Descargar Excel del san", espera=8))
+        foto(q, "descarga-excel-del-san", "Tras «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
+        viva(q, "c", r"^Pagos$|^Miembros$|^Este mes$", r"Miembros|Este mes|Pagos")
+        # d. Cuadre del san
+        if not hay(q, r"Cuadre del san") :
+            opt(q, r"^Más opciones$", 6)
+            q.wait_for_timeout(1000)
+        tocar(q, r"^Cuadre del san$|^Mi cuadre$", espera=8)
         q.wait_for_timeout(2500)
-        esperar(q, r"Cobros|Más opciones", espera=20)
-    tocar(q, r"^Más opciones$", espera=8)
-    q.wait_for_timeout(1200)
-    ev["consola"].clear(); ev["errores"].clear()
-    tocar(q, r"Descargar Excel del san", espera=8)
-    informe(q, "san → ⋮ → «Descargar Excel del san (cuadre)» (toque normal)")
-    foto(q, "diag-excel-del-san", "Diagnóstico: tras tocar «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
+        esperar(q, r"Descargar el cuadre", espera=15)
+        foto(q, "descarga-cuadre", "Cuadre del san con «Descargar el cuadre»", "san → Más opciones → Cuadre del san", abajo=False)
+        bajar(q, "d. Cuadre del san → «Descargar el cuadre»", lambda: tocar(q, r"^Descargar el cuadre$", espera=8))
+        viva(q, "d", r"^Volver$|^Atrás$", r"Cobros|Más opciones")
+    except Exception as ex:
+        nota(f"[Descarga {u.NAVEGADOR}] el tramo c/d se cortó: {u.limpio(ex)[:240]}")
 
 
 def pasos(G):
     C, J, Ti, W, Y, A = (G[k] for k in ("C", "J", "T", "W", "Y", "A"))
+    K = G["K"]
     s1, n1, n2, n3, n4, n5 = G["s1"], G["n1"], G["n2"], G["n3"], G.get("n4"), G["n5"]
     fch = G["fch1"]
 
-    T("diagnóstico de descargas", lambda: diagnostico(G))
+    T("descargas de verdad", lambda: descargas(G))
     if u.NAVEGADOR == "chromium":
         return
 
@@ -706,76 +716,174 @@ def pasos(G):
         foto(p, "calculadora", "Calculadora de san: 10 números × RD$1,000 semanal con comisión de 5 %", "Inicio → Calculadora (semanal, comisión 5 %)")
     T("calculadora", calculadora)
 
-    def asistente():
-        p = abrir(C)
+    def marcas(p):
+        """Cuántos píxeles de color hay en la columna derecha de las opciones: el ✓ de «elegida» es un icono en el color principal."""
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(p.screenshot())).convert("RGB")
+        w, h = im.size
+        k = w / 390.0
+        n = 0
+        for x in range(int(325 * k), int(385 * k), 2):
+            for y in range(int(120 * k), int(640 * k), 2):
+                r_, g_, b_ = im.getpixel((x, y))
+                if max(r_, g_, b_) - min(r_, g_, b_) > 70:
+                    n += 1
+        return n
+
+    def medir_san(r, nombre, esperado):
+        filas = sdb(f"sanes?organizadora_id=eq.{r.id}&nombre=eq.{urllib.parse.quote(nombre)}&select=*&order=creado.desc&limit=1") or []
+        if not filas:
+            nota(f"[Paso a paso] en la base NO hay un san «{nombre}» de esta cuenta")
+            falta(f"crear san ({nombre})", "no se creó en la base")
+            return None
+        s = filas[0]
+        vistos = {k: v for k, v in s.items() if v is not None and not re.search(r"(^id$|_id$|^creado|^actualizado|clave|codigo)", k)}
+        nota(f"[Paso a paso] «{nombre}» en la base: " + json.dumps(vistos, ensure_ascii=False, default=str)[:520])
+        mal = [f"{k}: esperado {v}, hay {s.get(k)}" for k, v in esperado.items() if str(s.get(k)) != str(v)]
+        nota(f"[Paso a paso] «{nombre}» contra lo respondido: " + ("todo coincide (" + ", ".join(esperado) + ")" if not mal else "NO coincide: " + "; ".join(mal)))
+        return s
+
+    def paso_a_paso(r, rama, nombre, clave):
+        p = abrir(r)
+        n_foto = [0]
+        vistas = []
+        def ver(titulo, desc, abajo=False):
+            n_foto[0] += 1
+            foto(p, f"pap-{clave}-{n_foto[0]:02d}", f"Paso a paso ({rama}): {desc}", "Nuevo san → Crear un san → …", abajo=abajo)
         tocar(p, r"^Nuevo san$")
+        esperar(p, r"¿Qué quieres hacer\?", espera=12)
+        ver("qué", "«¿Qué quieres hacer?»")
         tocar(p, r"Crear un san")
         p.wait_for_timeout(2000)
-        foto(p, "nuevo-san-1", "Nuevo san, paso 1 de 3 (tipo de san)", "Inicio → Nuevo san → Crear un san")
-        escribir_libre(p, r"Nombre del san", "San de la familia")
-        u.escribir(p, r"Cuota en RD", "2500")
-        for _ in range(4):
-            if p.get_by_role("button", name=re.compile(r"^Crear san$")).count() > 0:
+        def opcion(patron, dato=None):
+            """Una pregunta de opciones: ✓ antes de tocar (debe ser ninguno), toca, avanza."""
+            antes = marcas(p)
+            ver("", f"«{vistas[-1]}» (antes de elegir; píxeles de ✓: {antes})")
+            nota(f"[Paso a paso] ({rama}) «{vistas[-1]}»: sin elegir, píxeles de ✓ = {antes} " + ("(sin ✓: bien)" if antes < 12 else "(HAY ✓ antes de responder: mal)"))
+            tocar(p, patron, espera=8)
+            p.wait_for_timeout(1500)
+        def seguir():
+            tocar(p, r"^Seguir$", espera=8)
+            p.wait_for_timeout(1500)
+        giro = {"atras_hecho": False}
+        quedan = 20
+        titulo_r = r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es|¿Cada cuánto se paga\?|¿Cuándo es el primer pago\?|¿Cuántas personas son\?|¿Cuántos números tiene el san\?|En cada fecha, ¿cuántos números cobran\?|¿Cuántos números puede llevar una persona\?|¿Quién reparte los números\?|¿Cómo se decide quién cobra primero\?|¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san"
+        while quedan > 0:
+            quedan -= 1
+            leido = u.leidos(p)
+            t = next((x for x in leido for m in [re.search(titulo_r, x)] if m), None)
+            if t is None:
+                p.wait_for_timeout(1500)
+                if not any(re.search(titulo_r, x) for x in u.leidos(p)):
+                    falta(f"paso a paso ({rama})", "no se reconoce la pregunta: " + " | ".join(x[:40] for x in u.leidos(p))[:200])
+                    return None
+                continue
+            m = re.search(titulo_r, t).group(0)
+            vistas.append(m)
+            if m.startswith("Así queda"):
                 break
-            if hay(p, r"Paso 2 de 3") and not G.get("_p2"):
-                G["_p2"] = True
-                foto(p, "nuevo-san-2", "Nuevo san, paso 2 de 3", "paso 1 → Seguir")
-            if hay(p, r"Paso 3 de 3") and not G.get("_p3"):
-                G["_p3"] = True
-                foto(p, "nuevo-san-3", "Nuevo san, paso 3 de 3 (resumen, «Crear san»)", "paso 2 → Seguir")
-            opt(p, r"^Seguir$", 5)
-            p.wait_for_timeout(1200)
-        if not G.get("_p2"):
-            falta("nuevo-san-2", "no se pudo detenerse en el paso 2")
-        if not G.get("_p3"):
-            if hay(p, r"Paso 3 de 3"):
-                foto(p, "nuevo-san-3", "Nuevo san, paso 3 de 3 (resumen, «Crear san»)", "paso 2 → Seguir")
-            else:
-                falta("nuevo-san-3", "no se llegó al paso 3")
+            if m.startswith("¿Cómo se llama"):
+                ver("", "«¿Cómo se llama tu san?»")
+                escribir_libre(p, r"Nombre del san", nombre)
+                seguir()
+            elif m.startswith("¿Todos llevan"):
+                opcion(r"^No, cada quien" if rama == "por números" else r"^Sí, todos pagan")
+            elif m.startswith("¿De cuánto es"):
+                ver("", f"«{m}»")
+                escribir_libre(p, r"Cuota en RD|Cada número paga", "2500")
+                seguir()
+            elif m.startswith("¿Cada cuánto"):
+                ver("", "«¿Cada cuánto se paga?»")
+                opt(p, r"^Mensual$", 5)
+                p.wait_for_timeout(800)
+                seguir()
+            elif m.startswith("¿Cuándo es el primer"):
+                ver("", "«¿Cuándo es el primer pago?»")
+                seguir()
+            elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
+                ver("", f"«{m}»")
+                escribir_libre(p, r"^Personas|^Números", "8" if rama == "por números" else "6")
+                seguir()
+            elif m.startswith("En cada fecha"):
+                opcion(r"^Uno solo")
+            elif m.startswith("¿Cuántos números puede"):
+                opcion(r"^Los que quiera")
+            elif m.startswith("¿Quién reparte"):
+                opcion(r"^Yo los asigno")
+            elif m.startswith("¿Cómo se decide"):
+                opcion(r"^Se rifa en cada entrega")
+            elif m.startswith("¿Cuándo se rifa"):
+                nota(f"[Paso a paso] ({rama}) SE PREGUNTÓ «¿Cuándo se rifa?» (0.32.1 dice que ya no)")
+                falta(f"paso a paso ({rama})", "se preguntó «¿Cuándo se rifa?»")
+                ver("", "«¿Cuándo se rifa?» (no debería salir)")
+                opt(p, r"^Al reunir el dinero", 5)
+                p.wait_for_timeout(1200)
+            elif m.startswith("¿A quién se le paga"):
+                opcion(r"^A mí, y yo entrego")
+            elif m.startswith("¿Cobras comisión"):
+                ver("", "«¿Cobras comisión por organizar?»")
+                # (ii) atrás: la pregunta anterior debe salir con ✓ y con «Seguir»
+                if not giro["atras_hecho"]:
+                    giro["atras_hecho"] = True
+                    tocar(p, r"^Atrás$", espera=8)
+                    p.wait_for_timeout(1500)
+                    ant = next((x for x in u.leidos(p) if re.search(titulo_r, x)), "?")
+                    c_marca = marcas(p)
+                    nota(f"[Paso a paso] ({rama}) con «Atrás» desde la comisión se vuelve a «{ant[:50]}»: píxeles de ✓ = {c_marca} " + ("(sale ✓: bien)" if c_marca >= 12 else "(NO sale ✓: mal)") + "; botón «Seguir»: " + ("sí" if hay(p, r"^Seguir$") else "NO"))
+                    ver("", f"al volver con «Atrás» a «{ant[:40]}» (con ✓ y «Seguir»)")
+                    seguir()
+                    continue
+                opcion(r"^No$")
+        else:
+            falta(f"paso a paso ({rama})", "no se llegó al resumen")
+            return None
+        p.wait_for_timeout(1500)
+        nota(f"[Paso a paso] ({rama}) preguntas, en orden: " + " > ".join(x.rstrip('?¿')[:28] for x in vistas) + "; «¿Cuándo se rifa?» preguntada: " + ("SÍ" if any(x.startswith("¿Cuándo se rifa") for x in vistas) else "no") + "; «Cuándo se rifa» en el resumen: " + ("sí" if hay(p, r"Cuándo se rifa") else "no"))
+        leido = " | ".join(x[:46] for x in u.leidos(p))[:520]
+        nota(f"[Paso a paso] ({rama}) resumen: {leido}")
+        foto(p, f"pap-{clave}-resumen", f"Paso a paso ({rama}): «Así queda tu san» (cerrado)", "… → última pregunta", abajo=True)
+        opt(p, r"^Más opciones$", 6)
+        p.wait_for_timeout(1200)
+        rodar(p, 600)
+        p.wait_for_timeout(600)
+        foto(p, f"pap-{clave}-mas-opciones", f"Paso a paso ({rama}): resumen con «Más opciones» abierto", "resumen → Más opciones", abajo=True)
+        rodar(p, -3000)
+        opt(p, r"^Más opciones$", 6)
+        p.wait_for_timeout(800)
+        # editar una fila desde el resumen y volver
+        nuevo = nombre + " II"
+        tocar(p, r"^Nombre\b", espera=8)
+        p.wait_for_timeout(1500)
+        edit_ok = hay(p, r"¿Cómo se llama tu san\?")
+        foto(p, f"pap-{clave}-editar", f"Paso a paso ({rama}): editar «Nombre» desde el resumen", "resumen → fila «Nombre»")
+        escribir_libre(p, r"Nombre del san", nuevo)
+        seguir()
+        volvio = hay(p, r"Así queda tu san") and hay(p, re.escape(nuevo))
+        nota(f"[Paso a paso] ({rama}) editar «Nombre» desde el resumen: abrió la pregunta: {'sí' if edit_ok else 'NO'}; volvió al resumen con el nombre nuevo: {'sí' if volvio else 'NO'}")
+        foto(p, f"pap-{clave}-vuelve", f"Paso a paso ({rama}): de vuelta en el resumen con el nombre editado", "pregunta → Seguir", abajo=False)
+        nombre = nuevo
         tocar(p, r"^Crear san$", espera=8)
-        p.wait_for_timeout(3000)
-        T("llenar", lambda: (esperar(p, r"¿Cómo vas a llenar tu san\?", espera=12), foto(p, "como-llenar", "«¿Cómo vas a llenar tu san?» (Con un enlace / Las agrego yo)", "después de «Crear san»")))
+        p.wait_for_timeout(4000)
+        esperar(p, r"¿Cómo vas a llenar tu san\?", espera=15)
+        foto(p, f"pap-{clave}-creado", f"Paso a paso ({rama}): tras «Crear san»", "resumen → Crear san")
+        esperado = {"nombre": nombre}
+        medir_san(r, nombre, esperado)
+        return p
+
+    def asistente():
+        p = paso_a_paso(K, "igual para todos", "San de la familia", "igual")
+        if p is None:
+            return
         def enlace():
             tocar(p, r"^Con un enlace", espera=8)
             esperar(p, r"Invita con el enlace", espera=12)
             p.wait_for_timeout(1500)
             foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san, «Enviar por WhatsApp» y «Copiar el mensaje»", "¿Cómo vas a llenar? → Con un enlace")
-            capturado(p)
-            def w1():
-                tocar(p, r"^Enviar por WhatsApp$", espera=6); p.wait_for_timeout(1500)
-                leer_capturas(p, "Invitación general del san (al crearlo) → «Enviar por WhatsApp»")
-            T("mensaje: invitación al crear el san (WhatsApp)", w1)
-            def w2():
-                tocar(p, r"^Copiar el mensaje$", espera=6); p.wait_for_timeout(1500)
-                leer_capturas(p, "Invitación general del san (al crearlo) → «Copiar el mensaje»")
-            T("mensaje: invitación al crear el san (copiar)", w2)
         T("invita con el enlace", enlace)
-    T("asistente de Nuevo san", asistente)
+    T("paso a paso: igual para todos", asistente)
+    T("paso a paso: por números", lambda: paso_a_paso(C, "por números", "Tanda de los jueves", "numeros"))
 
-    def por_numeros_de(r, clave, quien):
-        p = abrir(r)
-        tocar(p, r"^Nuevo san$")
-        tocar(p, r"Crear un san")
-        p.wait_for_timeout(2000)
-        tocar(p, r"^Por números", espera=8)
-        p.wait_for_timeout(1500)
-        foto(p, f"nuevo-san-por-numeros-{clave}", f"Nuevo san, paso 1, con «Por números» elegido ({quien}), parte de arriba", f"Nuevo san → Por números, con {quien}", abajo=False)
-        visto = False
-        for _ in range(6):
-            if hay(p, r"Tope de personas"):
-                visto = True
-                break
-            rodar(p, 600)
-            p.wait_for_timeout(700)
-        etiquetas = [x[:40] for x in u.leidos(p) if re.search(r"Tope|Nombre del san|Cuota|reparten|Fechas de pago|Lo mínimo|Un número|medio", x)]
-        nota(f"Nuevo san por números con {quien}: «Tope de personas» " + ("SALE" if visto else "NO SALE") + " (por lectura de pantalla; mira la imagen -abajo); campos leídos: " + " | ".join(etiquetas)[:200])
-        foto(p, f"nuevo-san-por-numeros-{clave}-abajo", f"Nuevo san, paso 1, «Por números» ({quien}), parte de abajo: " + ("el campo «Tope de personas (opcional)» se lee" if visto else "el campo «Tope de personas (opcional)» no lo nombra la lectura de pantalla: se juzga por la imagen"), f"Nuevo san → Por números, con {quien}, hasta abajo", abajo=False)
-        return visto
-
-    T("nuevo san por números (cuenta nueva, sin sanes)", lambda: por_numeros_de(G["K"], "cuenta-nueva", "una cuenta nueva sin ningún san"))
-    T("nuevo san por números (cuenta con sanes)", lambda: por_numeros_de(C, "cuenta-con-sanes", "una cuenta que ya tiene sanes"))
-
-    # ---- armar (S3, formando, 6 personas)
     def armar_s3():
         p = a_san(C, n3)
         for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
