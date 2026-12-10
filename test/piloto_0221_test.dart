@@ -111,7 +111,7 @@ void main() {
 
   // ---------- 4. lo que no está conectado no se enseña ----------
 
-  testWidgets('el menú del san conectado no ofrece plantilla, Excel ni «próximo san»', (tester) async {
+  testWidgets('el menú del san conectado no ofrece plantilla ni «próximo san» (Excel sí, desde 0.25.1)', (tester) async {
     final ServidorFalso f = servidorConSesion();
     f.tablas['sanes']!.add(filaSan(estado: 'formando', organizadoraId: 'p-1', medios: false));
     f.tablas['miembros'] = <Map<String, Object?>>[
@@ -123,7 +123,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cambiar el nombre'), findsOneWidget);
     expect(find.text('Guardar como plantilla'), findsNothing);
-    expect(find.text('Exportar a Excel'), findsNothing);
+    expect(find.text('Exportar a Excel'), findsOneWidget); // 0.25.1: ya está conectado
     expect(find.text('Preparar el próximo san'), findsNothing);
     await cerrar(tester);
   });
