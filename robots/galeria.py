@@ -728,7 +728,10 @@ def pasos(G):
           const g = c.getContext('2d'); g.drawImage(im, 0, 0);
           const k = im.width / 390; let n = 0;
           const d = g.getImageData(Math.floor(325 * k), Math.floor(120 * k), Math.floor(60 * k), Math.floor(520 * k)).data;
-          for (let i = 0; i < d.length; i += 8) { if (Math.max(d[i], d[i+1], d[i+2]) - Math.min(d[i], d[i+1], d[i+2]) > 70) n++; }
+          const w = Math.floor(60 * k), h = Math.floor(520 * k);
+          for (let y = 0; y < h; y++) { let run = 0;
+            for (let x = 0; x < w; x++) { const i = (y * w + x) * 4;
+              if (Math.max(d[i], d[i+1], d[i+2]) - Math.min(d[i], d[i+1], d[i+2]) > 70) { run++; if (run >= 14) n++; } else run = 0; } }
           return n; }""", b64)
 
     def medir_san(r, nombre, esperado):
@@ -761,7 +764,7 @@ def pasos(G):
             """Una pregunta de opciones: ✓ antes de tocar (debe ser ninguno), toca, avanza."""
             antes = marcas(p)
             ver("", f"«{vistas[-1]}» (antes de elegir; píxeles de ✓: {antes})")
-            nota(f"[Paso a paso] ({rama}) «{vistas[-1]}»: sin elegir, píxeles de ✓ = {antes} " + ("(sin ✓: bien)" if antes < 12 else "(HAY ✓ antes de responder: mal)"))
+            nota(f"[Paso a paso] ({rama}) «{vistas[-1]}»: sin elegir, píxeles de ✓ = {antes} " + ("(sin ✓: bien)" if antes < 60 else "(HAY ✓ antes de responder: mal)"))
             tocar(p, patron, espera=8)
             p.wait_for_timeout(1500)
         def seguir():
@@ -796,7 +799,7 @@ def pasos(G):
                 seguir()
             elif m.startswith("¿Cada cuánto"):
                 ver("", "«¿Cada cuánto se paga?»")
-                opt(p, r"^Mensual$", 5)
+                opt(p, r"^Mensual\b", 5)
                 p.wait_for_timeout(800)
                 seguir()
             elif m.startswith("¿Cuándo es el primer"):
@@ -831,7 +834,7 @@ def pasos(G):
                     p.wait_for_timeout(1500)
                     ant = next((x for x in u.leidos(p) if re.search(titulo_r, x)), "?")
                     c_marca = marcas(p)
-                    nota(f"[Paso a paso] ({rama}) con «Atrás» desde la comisión se vuelve a «{ant[:50]}»: píxeles de ✓ = {c_marca} " + ("(sale ✓: bien)" if c_marca >= 12 else "(NO sale ✓: mal)") + "; botón «Seguir»: " + ("sí" if hay(p, r"^Seguir$") else "NO"))
+                    nota(f"[Paso a paso] ({rama}) con «Atrás» desde la comisión se vuelve a «{ant[:50]}»: píxeles de ✓ = {c_marca} " + ("(sale ✓: bien)" if c_marca >= 60 else "(NO sale ✓: mal)") + "; botón «Seguir»: " + ("sí" if hay(p, r"^Seguir$") else "NO"))
                     ver("", f"al volver con «Atrás» a «{ant[:40]}» (con ✓ y «Seguir»)")
                     seguir()
                     continue
@@ -1724,9 +1727,14 @@ def pasos(G):
                     vistas_x.append("comisión")
                     tocar(p, r"^No\b", espera=6)
                 elif hay(p, r"Así queda tu san"):
+                    if "resumen" not in vistas_x:
+                        foto(p, f"excel-resumen-{camino}", "Resumen «Así queda tu san» con lo traído de Excel", "Desde Excel → preguntas que faltan", abajo=True)
+                    elif vistas_x.count("resumen") == 2:
+                        nota(f"[Excel {camino}] el resumen sigue tras «Crear san»; se lee: " + " | ".join(x[:70] for x in u.leidos(p))[-420:])
                     vistas_x.append("resumen")
-                    foto(p, f"excel-resumen-{camino}", "Resumen «Así queda tu san» con lo traído de Excel", "Desde Excel → preguntas que faltan", abajo=True)
-                    tocar(p, r"^Crear san$", espera=8)
+                    opt(p, r"^Crear san$", 8)
+                    p.wait_for_timeout(1500)
+                    continue
                 elif hay(p, r"^Seguir$"):
                     vistas_x.append("otra")
                     nota(f"[Excel {camino}] pregunta no prevista: " + " | ".join(x[:40] for x in u.leidos(p))[:220])
