@@ -30,7 +30,10 @@ void main() {
 
   /// Toca el botón con [texto]; si no está (calle sin salida) la prueba falla con ese paso.
   Future<void> seguir(WidgetTester tester, String texto, {String paso = ''}) async {
-    final Finder f = find.text(texto);
+    // «Listo» pasa a decir «Listo: enviar las invitaciones» si hay personas con su enlace.
+    final Finder f = texto == 'Listo' && find.text('Listo').evaluate().isEmpty
+        ? find.text('Listo: enviar las invitaciones')
+        : find.text(texto);
     expect(f, findsWidgets, reason: 'No hay «$texto» para seguir${paso.isEmpty ? '' : ' ($paso)'}');
     await tester.ensureVisible(f.first);
     await tester.pumpAndSettle();

@@ -101,6 +101,26 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               child: Text(textoPersonasDelSan(san)!,
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ),
+          if (modoReal && puedeOrganizar(san))
+            Builder(builder: (BuildContext context) {
+              final int sinAceptar = sanesReales
+                  .genteDe(san.id)
+                  .where((({String fila, String nombre, String estado}) g) =>
+                      g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
+                  .length;
+              if (sinAceptar == 0) return const SizedBox.shrink();
+              return Grupo(
+                margen: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+                hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                    titulo: 'Invitaciones · $sinAceptar sin aceptar',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+                  ),
+                ],
+              );
+            }),
           // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
           if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
             Padding(

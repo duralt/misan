@@ -138,4 +138,59 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Crear san')).onPressed, isNull);
     await cerrar(tester);
   });
+
+  /// El servidor falso: crea el san por números s-9 con quien organiza (m-9) y, con armar_san, deja a cada persona
+  /// de la lista como invitada con su código.
+  ServidorFalso servidorExcel() {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['crear_san'] = 's-9';
+    int k = 10;
+    f.alLlamar = (String funcion, Map<String, Object?> d) {
+      if (funcion == 'crear_san') {
+        f.tablas['sanes']!.add(filaSan(
+          id: 's-9', nombre: 'San de Excel', modalidad: 'por_numeros', cupo: 4, numerosPorFecha: 1, tope: 1,
+          medios: false, estado: 'formando', organizadoraId: 'p-1', primerPago: '2030-01-15'));
+        f.tablas['miembros'] = <Map<String, Object?>>[
+          filaMiembro('m-9', 's-9', 'p-1', 'Ana Pérez', 1, rol: 'organizadora'),
+        ];
+      } else if (funcion == 'armar_san') {
+        final List<Map<String, Object?>> nuevos = <Map<String, Object?>>[];
+        for (final Object? x in d['p_gente']! as List<Object?>) {
+          final Map<Object?, Object?> g = x! as Map<Object?, Object?>;
+          if (g['yo'] == true) continue;
+          nuevos.add(filaMiembro('m-${k++}', 's-9', null, '${g['nombre']}', 1, estado: 'invitado'));
+        }
+        f.tablas['miembros'] = <Map<String, Object?>>[f.tablas['miembros']!.first, ...nuevos];
+        f.respuestasRpc['invitaciones_del_san'] = <Object?>[
+          for (final Map<String, Object?> m in nuevos)
+            <String, Object?>{'miembro_id': m['id'], 'nombre': m['nombre'], 'numeros': 1, 'codigo': 'cod-${m['id']}-aB3dE5gH7jK'},
+        ];
+      }
+    };
+    return f;
+  }
+
+  testWidgets('R3: crear desde Excel hace «Listo» solo y aterriza en «Invitaciones» con todas las personas',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorExcel();
+    prepararReal(f);
+    await abrir(tester);
+    claveNavegador.currentState!.pushNamed('/nuevo', arguments: lista);
+    await tester.pumpAndSettle();
+    await hastaElResumen(tester);
+    await tocarTexto(tester, 'Crear san');
+    await tester.pumpAndSettle();
+    final int llamadas = f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == 'armar_san').length;
+    expect(llamadas, 1);
+    final Map<String, Object?> datos =
+        f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'armar_san').$2;
+    expect((datos['p_gente']! as List<Object?>).length, 4);
+    expect(find.widgetWithText(AppBar, 'Invitaciones'), findsOneWidget);
+    expect(find.text('Enviar a todos, uno por uno (3)'), findsOneWidget);
+    expect(find.text('Zoe Nueva'), findsOneWidget);
+    expect(find.text('Pía Rara'), findsOneWidget);
+    expect(find.text('Ana Mora'), findsOneWidget);
+    expect(find.text('Invita con el enlace'), findsNothing);
+    await cerrar(tester);
+  });
 }
