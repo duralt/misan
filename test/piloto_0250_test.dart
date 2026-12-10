@@ -89,7 +89,7 @@ void main() {
       expect(find.text('Tope de personas (opcional)'), findsNothing);
       await tester.tap(find.text('Por números'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reparte-fecha')), '2000');
+      await tester.enterText(find.byKey(const Key('reparte-fecha')), '20000');
       await tester.pumpAndSettle();
       expect(find.text('Tope de personas (opcional)'), findsOneWidget);
       expect(find.text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.'), findsOneWidget);
@@ -100,10 +100,10 @@ void main() {
       await abrir(tester, servidorConSesion(), '/nuevo');
       await tester.tap(find.text('Por números'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reparte-fecha')), '2000');
+      await tester.enterText(find.byKey(const Key('reparte-fecha')), '20000');
       await tester.enterText(find.widgetWithText(TextField, 'Nombre del san'), 'San de prueba');
       await tester.pumpAndSettle();
-      // 10 fechas × 2 números = 20.
+      // 20 números repartidos en 10 fechas.
       await tester.enterText(find.byKey(const Key('tope-personas')), '1');
       await tester.pumpAndSettle();
       expect(find.textContaining('El tope de personas va de 2 a '), findsOneWidget);
