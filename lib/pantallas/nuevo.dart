@@ -1210,6 +1210,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? get _razonDeCrear {
     if (_puedeCrear) return null;
     if (_listaPerdida) return 'Se perdió tu lista: súbela otra vez.';
+    if (_filaSinLugar != null) return _filaSinLugar;
     if (_porNumeros && _fechasPorNumeros < 2 && _paso1Ok && _diasOk) {
       return 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.';
     }
@@ -1221,7 +1222,26 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? 'Revisa lo que falta antes de crear el san.';
   }
 
-  bool get _puedeCrear => !_listaPerdida && _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
+  /// Antes de crear: la primera fila de Excel que no tiene lugar en este san (su fecha no es de su calendario);
+  /// nulo si todo se puede colocar. Se dice aquí y no después, para no crear un san a medias.
+  String? get _filaSinLugar {
+    final DatosExcel? ex = _excel;
+    if (ex == null || !_diasOk) return null;
+    final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
+    if (fechas.isEmpty) return null;
+    for (int i = 0; i < ex.filas.length; i++) {
+      final FilaImportada f = ex.filas[i];
+      final DateTime? d = f.fecha;
+      if (d == null) continue;
+      if (!fechas.any((DateTime x) => x.year == d.year && x.month == d.month && x.day == d.day)) {
+        return 'Fila ${i + 1} · ${f.nombre}: el ${fechaCorta(d)} ${d.year} no es una fecha de este san. '
+            'Vuelve a «Traer desde Excel» y corrígela o déjala vacía.';
+      }
+    }
+    return null;
+  }
+
+  bool get _puedeCrear => !_listaPerdida && _filaSinLugar == null && _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
 
   // ---------- Piezas ----------
 

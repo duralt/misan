@@ -191,6 +191,14 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     return i < 0 ? null : i;
   }
 
+  /// En modo real, sin respuesta y sin una fila que se llame como tu cuenta: se pregunta, no se adivina.
+  bool get _yoPendiente {
+    if (!modoReal || _estoy != null || _filas.isEmpty) return false;
+    String plano(String x) => x.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final String mio = plano(yo.nombre);
+    return mio.isEmpty || !_filas.any((FilaImportada f) => plano(f.nombre) == mio);
+  }
+
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fecha != null);
 
   /// Cuántas fechas distintas trae la tabla.
@@ -435,7 +443,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         ),
         RadioListTile<bool>(
           value: true,
-          groupValue: _yoIndice != null,
+          groupValue: _yoPendiente ? null : _yoIndice != null,
           onChanged: (bool? v) => setState(() {
             _estoy = true;
             _yoFila ??= 0;
@@ -443,7 +451,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           title: const Text('Sí, soy esta fila'),
           subtitle: const Text('Tus números salen de esa fila y quedas como quien organiza.'),
         ),
-        if (_yoIndice != null)
+        if (_yoIndice != null && !_yoPendiente)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: DropdownButtonFormField<int>(
@@ -462,12 +470,12 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           ),
         RadioListTile<bool>(
           value: false,
-          groupValue: _yoIndice != null,
+          groupValue: _yoPendiente ? null : _yoIndice != null,
           onChanged: (bool? v) => setState(() => _estoy = false),
           title: const Text('No estoy en la lista'),
           subtitle: const Text('Tú también llevas números en este san: se suman a los del Excel.'),
         ),
-        if (_yoIndice == null) ...<Widget>[
+        if (_yoIndice == null && !_yoPendiente) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Row(
@@ -614,7 +622,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final int malas = problemas.where((String? p) => p != null).length;
     final List<String> deFechas = _hayFechas ? problemasDeFechas(_filas) : <String>[];
     final bool puede =
-        _filas.isNotEmpty && malas == 0 && deFechas.isEmpty && _errorMedios == null;
+        _filas.isNotEmpty && malas == 0 && deFechas.isEmpty && _errorMedios == null && !_yoPendiente;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Traer desde Excel'),
@@ -673,6 +681,15 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                                 .copyWith(color: context.col.tintaSuave),
                           ),
                         ),
+                      if (_yoPendiente && malas == 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Dinos si estás en la lista para seguir.',
+                            textAlign: TextAlign.center,
+                            style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
+                          ),
+                        ),
                       FilledButton(
                         onPressed: puede ? _seguir : null,
                         child: const Text('Seguir'),
@@ -701,12 +718,14 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
   late final ControladorCelular _telefono = ControladorCelular(celular: widget.fila.telefono);
   late final TextEditingController _numeros =
       TextEditingController(text: widget.fila.cantidadEditable);
+  late final TextEditingController _fecha = TextEditingController(text: widget.fila.fechaTexto);
 
   @override
   void dispose() {
     _nombre.dispose();
     _telefono.dispose();
     _numeros.dispose();
+    _fecha.dispose();
     super.dispose();
   }
 
@@ -743,12 +762,18 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: campo('Números'),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _fecha,
+              decoration: campo('Fecha de cobro (opcional)'),
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(widget.fila.copiar(
                     nombre: _nombre.text.trim(),
                     telefono: _telefono.e164 ?? _telefono.text.trim(),
                     cantidad: leerCantidad(_numeros.text),
+                    fechaTexto: _fecha.text.trim(),
                     sinTotal: true,
                   )),
               child: const Text('Guardar cambios'),
