@@ -1046,18 +1046,23 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                             onPressed: _ocupado || _topeLleno ? null : () => _abrirAgregar(),
                             child: const Text('Agregar persona'),
                           )
-                        : FilledButton(
-                        onPressed:
-                            _ocupado || (sin == 0 && _topeLleno) ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
-                        child: Text(sin == 0
-                            ? 'Agregar persona'
-                            : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
-                      )),
+                        : (sin > 0 && modoReal && _seSortea
+                            // G18: en un san con sorteo en la app las fechas las sortea quien organiza cuando
+                            // todos aceptan («Sortear» en el san): «Acomodar» aquí fallaba con invitaciones pendientes.
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text('Las fechas salen por sorteo cuando todos acepten.',
+                                      style: t.textTheme.bodyLarge),
+                                ),
+                              )
+                            : _botonAcomodar(sin))),
               ),
-              if (sin > 0 && !repartir) const BotonAyuda(Ayudas.acomodar),
+              if (sin > 0 && !repartir && !(modoReal && _seSortea)) const BotonAyuda(Ayudas.acomodar),
             ],
           ),
-          if (repartir && sin > 0)
+          if (repartir && sin > 0 && !(modoReal && _seSortea))
             Row(
               children: <Widget>[
                 Flexible(
@@ -1264,6 +1269,45 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   String? _enlaceSinNombre(String nombre) {
     final RegExpMatch? m = RegExp(r'^Invitación (\d+)\.?$').firstMatch(nombre.trim());
     return m == null ? null : 'Sin nombre (enlace ${m.group(1)})';
+  }
+
+  /// G19: «Invitaciones · 2 sin enviar ›»: sale siempre que haya alguien con enlace.
+  /// El paso que sigue: con «Listo» encendido, «Acomodar» va con borde (nunca dos botones llenos).
+  Widget _botonAcomodar(int sin) {
+    final bool listoEncendido = (_razon == null || _soloFaltaGente) && !_ocupado;
+    final bool sinCupo = _ocupado || (sin == 0 && _topeLleno);
+    final VoidCallback? alTocar = sinCupo ? null : (sin > 0 ? _acomodar : () => _abrirAgregar());
+    final Widget texto = Text(sin == 0
+        ? 'Agregar persona'
+        : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'));
+    return listoEncendido
+        ? OutlinedButton(onPressed: alTocar, child: texto)
+        : FilledButton(onPressed: alTocar, child: texto);
+  }
+
+  Widget _filaInvitaciones() {
+    final List<String> conEnlace = <String>[
+      for (final MapEntry<String, String> e in _estadoGente.entries)
+        if (e.value == 'invitado') e.key,
+    ];
+    final int sinEnviar = conEnlace.where((String id) => !invitacionesEnviadas.contains(_a.persona(id).filaId)).length;
+    final String cuenta = sinEnviar > 0
+        ? '$sinEnviar sin enviar'
+        : (conEnlace.length == 1 ? '1 sin aceptar' : 'todas enviadas · ${conEnlace.length} sin aceptar');
+    return Grupo(
+      margen: const EdgeInsets.only(top: 12),
+      hijos: <Widget>[
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.invitacion),
+          titulo: 'Invitaciones · $cuenta',
+          flecha: true,
+          alTocar: () => unaVez('ver-invitaciones', () async {
+            await Navigator.of(context).pushNamed('/invitaciones/${widget.san.id}');
+            if (mounted) _reconciliar();
+          }),
+        ),
+      ],
+    );
   }
 
   Widget _filaPuesto(ThemeData t, Puesto p, {required String subtitulo, Widget? fin}) {
@@ -1676,20 +1720,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               ),
             ),
           if (modoReal && _estadoGente.values.any((String e) => e == 'invitado'))
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                child: TextButton.icon(
-                  icon: const Icon(Icons.send_rounded),
-                  label: const Text('Invitaciones'),
-                  onPressed: () => unaVez('ver-invitaciones', () async {
-                    await Navigator.of(context).pushNamed('/invitaciones/${widget.san.id}');
-                    if (mounted) _reconciliar();
-                  }),
-                ),
-              ),
-            ),
+            _filaInvitaciones(),
           if (widget.san.id == 'cooperativa')
             DemoDePantalla(
               id: 'para-que-cuadre',
