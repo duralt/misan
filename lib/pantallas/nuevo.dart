@@ -327,7 +327,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _valor.text = '${m.valorNumero}';
     final bool hayFechas = d.filas.any((FilaImportada f) => f.fecha != null);
     // Quien organiza lleva por lo menos un número: si no va en la lista, el cupo lo cuenta.
-    int unidades = m.numeros + (_organizaEnLista(d) ? 0 : esc);
+    int unidades = m.numeros + (_organizaEnLista(d) ? 0 : (d.misUnidades ?? esc));
     int porFecha = m.numerosPorFecha;
     // El cupo debe cuadrar justo con lo que hay (nada sobra ni falta): los números por fecha dividen el total.
     if (porFecha <= 0 || unidades % porFecha != 0) {

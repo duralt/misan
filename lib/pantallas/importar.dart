@@ -169,6 +169,19 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   bool? _estoy;
   int? _yoFila;
 
+  /// Si no estás en la lista: tus números aparte, en unidades (1 = medio número cuando el san lo permite).
+  int _mis = 0;
+
+  /// Un paso de «Tus números»: medio número si hay medios, un número si no.
+  int get _pasoMis => _filas.any((FilaImportada f) => f.medio) ? 1 : 1;
+
+  int get _misUnidades => _mis > 0 ? _mis : (_filas.any((FilaImportada f) => f.medio) ? 2 : 1);
+
+  int get _totalUnidades {
+    final bool medios = _filas.any((FilaImportada f) => f.medio);
+    return _filas.fold(0, (int a, FilaImportada f) => a + (medios ? (f.unidades ?? 0) : (f.numeros ?? 0)));
+  }
+
   int? get _yoIndice {
     if (_estoy == false) return null;
     if (_estoy == true) return _yoFila != null && _yoFila! < _filas.length ? _yoFila : (_filas.isEmpty ? null : 0);
@@ -231,7 +244,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     if (modoReal) {
       // Sigue «Nuevo san» con lo que falta (cuota, cuándo se paga…); al crearlo se abre Armar con esta gente.
       Navigator.of(context).pushReplacementNamed('/nuevo',
-          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace, yoFila: _yoIndice));
+          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace, yoFila: _yoIndice, misUnidades: _yoIndice == null ? _misUnidades : null));
       return;
     }
     final San san = sanSinTerminarDeImportacion(_filas, _valor);
@@ -424,8 +437,36 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           groupValue: _yoIndice != null,
           onChanged: (bool? v) => setState(() => _estoy = false),
           title: const Text('No estoy en la lista'),
-          subtitle: const Text('Quien organiza lleva 1 número aparte, que se suma al total del san.'),
+          subtitle: const Text('Tú también llevas números en este san: se suman a los del Excel.'),
         ),
+        if (_yoIndice == null) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Row(
+              children: <Widget>[
+                const Expanded(child: Text('Tus números')),
+                IconButton(
+                  tooltip: 'Quitar',
+                  onPressed: _misUnidades > 1 ? () => setState(() => _mis = _misUnidades - _pasoMis) : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Text(cantidadSola(_misUnidades, esc)),
+                IconButton(
+                  tooltip: 'Agregar',
+                  onPressed: () => setState(() => _mis = _misUnidades + _pasoMis),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Text(
+              'El san queda con ${cantidadTexto(_totalUnidades + _misUnidades, esc)}: los ${cantidadSola(_totalUnidades, esc)} del Excel y los tuyos.',
+              style: t.textTheme.bodyMedium,
+            ),
+          ),
+        ],
       ],
       for (final FilaImportada f in _filas)
         if ((esc == 2 ? (f.unidades ?? 0) : (f.numeros ?? 0)) > 10 * esc)

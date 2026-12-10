@@ -712,6 +712,14 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
     }
     a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
   }
+  // Quien organiza no está en la lista: lleva sus números aparte (el cupo ya los cuenta).
+  final int? mis = d.misUnidades;
+  if (d.yoFila == null && mis != null && a.organizaId != null) {
+    final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
+    if (i >= 0 && a.puestos[i].numeros != mis && mis <= a.porFecha) {
+      a = a.cambiarPuesto(i, numeros: mis, fecha: a.puestos[i].fecha);
+    }
+  }
   return a;
 }
 
