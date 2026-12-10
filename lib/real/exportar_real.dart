@@ -7,6 +7,7 @@ import '../datos.dart';
 import '../excel.dart' show fechaDMA;
 import '../tema.dart';
 import '../xlsx/escribir_xlsx.dart';
+import '../pantallas/real/pagos_real.dart' show fechaIdReal;
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
