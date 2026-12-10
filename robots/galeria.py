@@ -534,7 +534,7 @@ def descargas(G):
         else:
             fila["sin_descarga"] = motivo
         p.wait_for_timeout(1500)
-        fila["aviso"] = bool(hay(p, r"Descargamos"))
+        fila["aviso"] = bool(hay(p, r"[Dd]escargamos"))
         fila["pageerror"] = list(ev["errores"])[:2]
         resumen.append(fila)
         nota(f"[Descarga {u.NAVEGADOR}] {etiqueta}: " + (
@@ -776,7 +776,7 @@ def pasos(G):
             tocar(p, patron, espera=8)
             p.wait_for_timeout(1500)
         def seguir():
-            tocar(p, r"^Seguir$", espera=8)
+            tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
             p.wait_for_timeout(1500)
         giro = {"atras_hecho": False}
         quedan = 20
@@ -831,7 +831,7 @@ def pasos(G):
                 tocar(p, r"^4 por fecha", espera=8)
                 p.wait_for_timeout(1500)
             elif m.startswith("¿Cuántos números puede"):
-                opcion(r"^Los que quiera")
+                opcion(r"^Hasta \d+ número|^Los que quiera")
             elif m.startswith("¿Quién reparte"):
                 opcion(r"^Yo los asigno")
             elif m.startswith("¿Cómo se decide"):
@@ -878,7 +878,7 @@ def pasos(G):
         nuevo = nombre + " II"
         tocar(p, r"^Nombre\b", espera=8)
         p.wait_for_timeout(1500)
-        edit_ok = hay(p, r"¿Cómo se llama tu san\?")
+        edit_ok = hay(p, r"¿Cómo se llama tu san\?|Cambiar el nombre")
         foto(p, f"pap-{clave}-editar", f"Paso a paso ({rama}): editar «Nombre» desde el resumen", "resumen → fila «Nombre»")
         escribir_libre(p, r"Nombre del san", nuevo)
         seguir()
@@ -1496,6 +1496,8 @@ def pasos(G):
                 pasos_hechos.append(f"G5 ciclo {k}: agregar")
                 if k > 1:
                     for _j in range(3):
+                        if q.get_by_role("textbox", name=re.compile(r"Para quién es")).count() > 0:
+                            break   # 0.32.5: tras enviar, la hoja ya vuelve sola al formulario vacío
                         tocar(q, r"^Agregar otra persona$", espera=8)
                         q.wait_for_timeout(1500)
                         try:
@@ -1717,7 +1719,7 @@ def pasos(G):
             tocar(p, r"Descargar la plantilla$", espera=8)
             p.wait_for_timeout(2500)
             hubo = [i for i in capturado(p) if i.get("k") == "download"]
-            nota(f"[Excel {camino}] «Descargar la plantilla»: la app " + (f"pidió descargar «{hubo[0]['v']}»" if hubo else "NO pidió ninguna descarga (ni anchor.click ni blob)") + "; avisó en pantalla: " + ("«Descargamos…»" if hay(p, r"Descargamos") else "nada"))
+            nota(f"[Excel {camino}] «Descargar la plantilla»: la app " + (f"pidió descargar «{hubo[0]['v']}»" if hubo else "NO pidió ninguna descarga (ni anchor.click ni blob)") + "; avisó en pantalla: " + ("«Descargamos…»" if hay(p, r"[Dd]escargamos") else "nada"))
             b64 = p.evaluate("() => { const d = window.__dl || {}; const k = Object.keys(d)[0]; return k ? [k, d[k]] : null; }")
             if not b64:
                 raise RuntimeError("la app no entregó el archivo de la plantilla (no hubo descarga)")
