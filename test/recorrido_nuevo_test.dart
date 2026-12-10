@@ -166,7 +166,8 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     // El cupo va dentro de `armar_san`: ya no hay una llamada aparte.
-    expect(veces(f, 'cambiar_cupo'), 0);
+    // Elsa tiene enlace: se agrega ya en el servidor y antes sube el cupo (una vez).
+    expect(veces(f, 'cambiar_cupo'), 1);
     expect(datosDe(f, 'armar_san')['p_cupo'], 3);
     expect(veces(f, 'armar_san'), 1);
     // Antes de sortear, las fechas no tienen quién cobra: «Sin turno todavía», sin «Total RD$0».
@@ -374,10 +375,10 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       await seguir(tester, 'Invitar', paso: 'invitar');
-      expect(find.text('Invitar por WhatsApp'), findsOneWidget);
-      await tester.tap(find.text('Invitar por WhatsApp'));
+      // Sin celular (entraron por su enlace), el botón de cada una copia su mensaje.
+      expect(find.text('Copiar su mensaje'), findsNWidgets(2));
+      await tester.tap(find.text('Copiar su mensaje').first);
       await tester.pumpAndSettle();
-      expect(enlacesAbiertos.single, startsWith('https://wa.me/?text='));
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
       // Elsa acepta: ya no hay botón para ella.
@@ -395,7 +396,7 @@ void main() {
       await tester.pumpAndSettle();
       await seguir(tester, 'Invitar', paso: 'invitar otra vez');
       expect(find.text('Aceptó'), findsOneWidget);
-      expect(find.text('Invitar por WhatsApp'), findsNothing);
+      expect(find.text('Copiar su mensaje'), findsOneWidget);
       await cerrar(tester);
     });
 
