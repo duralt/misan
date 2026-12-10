@@ -1243,8 +1243,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         final FilaImportada f = ex.filas[i];
         final int lleva = ((f.unidades ?? 0) + 1) ~/ 2;
         if (lleva > caben) {
+          final int cupo = _cuentas.numeros;
+          // Subir los que cobran por fecha solo sirve si hay un número por fecha que reparta el cupo en 2 fechas o más.
+          final bool hayOpcion = <int>[for (int d = lleva; d <= cupo ~/ 2; d++) if (cupo % d == 0) d].isNotEmpty;
           return 'Fila ${i + 1} · ${f.nombre}: lleva ${contar(lleva, 'número', 'números')} y en cada fecha '
-              '${caben == 1 ? 'se cobra 1' : 'se cobran $caben'}. Sube cuántos cobran por fecha o baja sus números.';
+              '${caben == 1 ? 'se cobra 1' : 'se cobran $caben'}. '
+              '${hayOpcion ? 'Sube cuántos cobran por fecha o baja sus números.' : 'Baja sus números en «Traer desde Excel».'}';
         }
       }
     }
