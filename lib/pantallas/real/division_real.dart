@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -498,7 +496,7 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
           }
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+          appBar: AppBar(title: const Text('Dividir mi número'), leading: const BotonVolver('/inicio')),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: cuerpo),
         );
       },
@@ -627,7 +625,7 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Dividir un número'), leading: BotonVolver('/inicio')),
+      appBar: AppBar(title: const Text('Dividir un número'), leading: const BotonVolver('/inicio')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: cuerpo),
     );
   }

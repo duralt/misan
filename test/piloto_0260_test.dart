@@ -5,6 +5,7 @@ import 'package:misan/main.dart';
 import 'package:misan/paises.dart' show celularBonito;
 import 'package:misan/pantallas/real/avisos_real.dart' show destinoDeAviso;
 import 'package:misan/real/avisos_reales.dart';
+import 'package:misan/pantallas/real/division_real.dart' show textoDeInvitacionDivision;
 import 'package:misan/real/divisiones_reales.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/version/version.dart';
