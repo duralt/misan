@@ -137,7 +137,10 @@ Future<void> pasarlaALaApp(BuildContext context, San san, Miembro m) async {
           abrirEnlaceUnaVez(urlWhatsApp(m.telefono, texto: texto));
         } else {
           Clipboard.setData(ClipboardData(text: texto));
-          avisar(context, 'Copiamos su enlace: pégalo donde le escribas.');
+          // La acción del aviso lo oculta justo al terminar: el nuevo aviso sale un instante después.
+          Future<void>.delayed(Duration.zero, () {
+            if (context.mounted) avisar(context, 'Copiamos su enlace: pégalo donde le escribas.');
+          });
         }
       });
 }
