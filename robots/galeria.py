@@ -564,24 +564,27 @@ def diagnostico(G):
     tocar(p, r"Todavía no: descargar el modelo", espera=8)
     informe(p, "Paso a paso → «Todavía no: descargar el modelo» (toque normal)")
     foto(p, "diag-modelo-paso-a-paso", "Diagnóstico: pantalla tras tocar «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
-    tocar(p, r"Sí, la subo ahora", espera=8)
-    esperar(p, r"Traer desde Excel", espera=15)
-    opt(p, r"^Subir archivo", 6)
-    p.wait_for_timeout(1000)
-    ev["consola"].clear(); ev["errores"].clear()
-    d = descubrir(p, r"^Descargar la plantilla$")
-    nota(f"[Diagnóstico {u.NAVEGADOR}] Botón «Descargar la plantilla»: " + (f"centro ({int(d[0])},{int(d[1])}), el elemento en ese punto es «{d[2]}»" if d else "no se encontró su nodo"))
-    tocar(p, r"^Descargar la plantilla$", espera=8)
-    informe(p, "/importar → «Descargar la plantilla» (toque normal)")
-    if d:
-        p.mouse.click(d[0], d[1])
-        informe(p, "/importar → «Descargar la plantilla» (clic del ratón por coordenadas)")
-        try:
-            p.touchscreen.tap(d[0], d[1])
-            informe(p, "/importar → «Descargar la plantilla» (toque de pantalla por coordenadas)")
-        except Exception as ex:
-            nota(f"[Diagnóstico {u.NAVEGADOR}] toque por coordenadas no disponible: {u.limpio(ex)[:80]}")
-    foto(p, "diag-importar", "Diagnóstico: /importar tras tocar «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
+    try:
+        tocar(p, r"Sí, la subo ahora", espera=8)
+        esperar(p, r"Traer desde Excel", espera=15)
+        opt(p, r"^Subir archivo", 6)
+        p.wait_for_timeout(1000)
+        ev["consola"].clear(); ev["errores"].clear()
+        d = descubrir(p, r"^Descargar la plantilla$")
+        nota(f"[Diagnóstico {u.NAVEGADOR}] Botón «Descargar la plantilla»: " + (f"centro ({int(d[0])},{int(d[1])}), el elemento en ese punto es «{d[2]}»" if d else "no se encontró su nodo"))
+        tocar(p, r"^Descargar la plantilla$", espera=8)
+        informe(p, "/importar → «Descargar la plantilla» (toque normal)")
+        if d:
+            p.mouse.click(d[0], d[1])
+            informe(p, "/importar → «Descargar la plantilla» (clic del ratón por coordenadas)")
+            try:
+                p.touchscreen.tap(d[0], d[1])
+                informe(p, "/importar → «Descargar la plantilla» (toque de pantalla por coordenadas)")
+            except Exception as ex:
+                nota(f"[Diagnóstico {u.NAVEGADOR}] toque por coordenadas no disponible: {u.limpio(ex)[:80]}")
+        foto(p, "diag-importar", "Diagnóstico: /importar tras tocar «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
+    except Exception as ex:
+        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo de /importar se cortó: {u.limpio(ex)[:200]}; en pantalla: " + " | ".join(x[:40] for x in u.leidos(p))[:240])
     # una descarga que SÍ debería funcionar: ⋮ → Descargar Excel del san (cuadre)
     q = contexto(C, gancho=False)
     C.pagina = q
