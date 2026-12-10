@@ -1246,6 +1246,33 @@ def bloque_w(A, B, C, E):
     chk("W. transferencia sin cuenta completa se niega con el mensaje", 400 <= st < 500 and "pon tu banco" in msg(r) or st < 300, f"{st} {msg(r)}")
 
 
+def bloque_x(A, B, E):
+    """Avisos que se pueden quitar (DB38): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("ocultar_avisos")
+    if st == 404:
+        salto("X. ocultar_avisos", "ocultar_avisos todavía no está en la base de producción")
+        return
+    chk("X. sin avisos, ocultar_avisos devuelve 0", st == 200 and r == 0, f"{st} {msg(r)}")
+    san = nuevo_san(A, "Ocultar", cupo=2)
+    llamar("X. B entra (A recibe el aviso «se unió»)", B, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    propio = lista(r)[0] if lista(r) else {}
+    chk("X. A tiene un aviso", st == 200 and bool(propio.get("id")), f"{st} {msg(r)}")
+    if not propio.get("id"):
+        return
+    st, r = B.rpc("ocultar_aviso", p_id=propio["id"])
+    chk("X. B no oculta el aviso de A (sin error)", st < 300, f"{st} {msg(r)}")
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    chk("X. y a A le sigue saliendo", st == 200 and any(x.get("id") == propio["id"] for x in lista(r)), f"{st}")
+    llamar("X. A oculta su aviso", A, "ocultar_aviso", p_id=propio["id"])
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    chk("X. ya no sale", st == 200 and not any(x.get("id") == propio["id"] for x in lista(r)), f"{st}")
+    llamar("X. ocultarlo otra vez no da error", A, "ocultar_aviso", p_id=propio["id"])
+    n = llamar("X. A oculta todos", A, "ocultar_avisos")
+    st, r = A.rpc("mis_avisos", p_limite=200)
+    chk("X. mis_avisos queda vacío", st == 200 and lista(r) == [] and isinstance(n, int), f"{st} {msg(r)} {n}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1332,7 +1359,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E))):
             try:
                 f()
             except Corte:
