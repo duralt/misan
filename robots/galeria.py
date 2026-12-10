@@ -546,26 +546,28 @@ def diagnostico(G):
         arriba = p.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.tagName + ' ' + (e.getAttribute('role') || '') + ' ' + String(e.getAttribute('aria-label') || '').slice(0, 40)) : null; }", [cx, cy])
         return cx, cy, arriba
 
-    # a. /importar: «Descargar la plantilla» (toque normal y luego por coordenadas)
-    p = contexto(K, gancho=False)
-    K.pagina = p
-    enganchar(p)
-    u.abrir_app(K)
-    esperar(p, r"Hola, ", espera=25)
-    p.wait_for_timeout(1200)
-    tocar(p, r"^Nuevo san$")
-    tocar(p, r"Crear un san")
-    p.wait_for_timeout(2500)
-    tocar(p, r"Traerlo de Excel", espera=12)
-    p.wait_for_timeout(1500)
-    esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
-    # d'. «Todavía no: descargar el modelo» (en el paso a paso)
-    ev["consola"].clear(); ev["errores"].clear()
-    tocar(p, r"Todavía no: descargar el modelo", espera=8)
-    informe(p, "Paso a paso → «Todavía no: descargar el modelo» (toque normal)")
-    foto(p, "diag-modelo-paso-a-paso", "Diagnóstico: pantalla tras tocar «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
+    def hasta_excel():
+        p = contexto(K, gancho=False)
+        K.pagina = p
+        enganchar(p)
+        u.abrir_app(K)
+        esperar(p, r"Hola, ", espera=25)
+        p.wait_for_timeout(1200)
+        tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
+        p.wait_for_timeout(2500)
+        tocar(p, r"Traerlo de Excel", espera=12)
+        p.wait_for_timeout(1500)
+        esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+        ev["consola"].clear(); ev["errores"].clear()
+        return p
+
+    # a/b/c. /importar: «Descargar la plantilla» (toque normal y por coordenadas)
     try:
+        p = hasta_excel()
         tocar(p, r"Sí, la subo ahora", espera=8)
+        p.wait_for_timeout(2500)
+        nota(f"[Diagnóstico {u.NAVEGADOR}] tras «Sí, la subo ahora» se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:240])
         esperar(p, r"Traer desde Excel", espera=15)
         opt(p, r"^Subir archivo", 6)
         p.wait_for_timeout(1000)
@@ -584,13 +586,20 @@ def diagnostico(G):
                 nota(f"[Diagnóstico {u.NAVEGADOR}] toque por coordenadas no disponible: {u.limpio(ex)[:80]}")
         foto(p, "diag-importar", "Diagnóstico: /importar tras tocar «Descargar la plantilla»", "Nuevo san → Traerlo de Excel → Sí, la subo ahora → Subir archivo", abajo=False)
     except Exception as ex:
-        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo de /importar se cortó: {u.limpio(ex)[:200]}; en pantalla: " + " | ".join(x[:40] for x in u.leidos(p))[:240])
+        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo de /importar se cortó: {u.limpio(ex)[:200]}")
+    # d'. «Todavía no: descargar el modelo» (en el paso a paso)
+    try:
+        p = hasta_excel()
+        tocar(p, r"Todavía no: descargar el modelo", espera=8)
+        informe(p, "Paso a paso → «Todavía no: descargar el modelo» (toque normal)")
+        foto(p, "diag-modelo-paso-a-paso", "Diagnóstico: pantalla tras tocar «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
+    except Exception as ex:
+        nota(f"[Diagnóstico {u.NAVEGADOR}] el tramo del modelo se cortó: {u.limpio(ex)[:200]}")
     # una descarga que SÍ debería funcionar: ⋮ → Descargar Excel del san (cuadre)
     q = contexto(C, gancho=False)
     C.pagina = q
     enganchar(q)
-    q.goto(u.APP_URL, wait_until="load", timeout=60000)
-    u.listo(q)
+    u.abrir_app(C)
     esperar(q, r"Hola, ", espera=25)
     tocar(q, r"^Sanes$")
     q.wait_for_timeout(1500)
