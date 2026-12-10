@@ -291,7 +291,7 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
-SOLO = r"(descargas|R3s)"   # solo estas pantallas (vacío = todas)
+SOLO = r""   # solo estas pantallas (vacío = todas)
 CREADAS = []
 
 
