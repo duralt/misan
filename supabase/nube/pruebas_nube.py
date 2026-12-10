@@ -1202,12 +1202,13 @@ def bloque_v(A, B, C, E):
     chk("V. quien divide ve la clave de su división", bool(clave), f"{st} {msg(r)}")
     if not clave:
         return
-    st, r = C.rpc("ver_division", p_clave=clave)
+    clave_app = clave.replace("-", "")   # así la manda la app en el enlace
+    st, r = C.rpc("ver_division", p_clave=clave_app)
     fila = lista(r)[0] if lista(r) else {}
     chk("V. C ve la división con la clave, sin teléfonos", st == 200 and fila.get("puedo_responder") is True and fila.get("para_telefono") is None and fila.get("clave") is None, f"{st} {msg(r)}")
     st, r = B.rpc("responder_division_con_clave", p_clave=clave, p_acepta=True)
     chk("V. quien divide no responde su propia división", 400 <= st < 500 and "la pediste tú" in msg(r), f"{st} {msg(r)}")
-    est = llamar("V. C acepta con la clave", C, "responder_division_con_clave", p_clave=clave, p_acepta=True)
+    est = llamar("V. C acepta con la clave (sin guiones)", C, "responder_division_con_clave", p_clave=clave_app.lower(), p_acepta=True)
     chk("V. queda aceptada por la persona, falta quien organiza", est == "aceptada_por_persona", f"{est}")
     st, r = E.rpc("responder_division_con_clave", p_clave=clave, p_acepta=True)
     chk("V. otra cuenta ya no puede", 400 <= st < 500 and "ya la respondió otra persona" in msg(r), f"{st} {msg(r)}")
