@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'iconos.dart';
+import '../tema.dart';
 
 /// Sección de filas sobre papel alto: radio 12, sin sombra, raya de 1 px entre filas.
 class Grupo extends StatelessWidget {
@@ -98,7 +99,11 @@ class Fila extends StatelessWidget {
     this.pie,
     this.tituloFuerte = false,
     this.alinearArriba = false,
+    this.tituloSuave = false,
   });
+
+  /// El título es un dato que falta (por ejemplo, «Sin nombre»): va en tinta suave.
+  final bool tituloSuave;
 
   final Widget? inicio;
   final String titulo;
@@ -130,7 +135,9 @@ class Fila extends StatelessWidget {
     final String? etiqueta = marca;
 
     final Widget textoTitulo = etiqueta == null
-        ? Text(titulo, style: tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)
+        ? Text(titulo,
+            style: (tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)!
+                .copyWith(color: tituloSuave ? context.col.tintaSuave : null))
         : Text.rich(
             TextSpan(
               text: titulo,

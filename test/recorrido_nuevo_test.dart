@@ -139,7 +139,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
     } else {
       // «Con su enlace»: se agrega ya en el servidor; el nombre es solo «para quién es».
-      await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), nombre);
+      await tester.enterText(find.widgetWithText(TextField, '¿A quién se lo mandas? (opcional)'), nombre);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
       await tester.pumpAndSettle();
@@ -423,7 +423,7 @@ void main() {
       await crearSanIgual(tester);
       await seguir(tester, 'Agregar persona', paso: 'abrir la hoja');
       expect(find.widgetWithText(TextField, 'Teléfono'), findsNothing);
-      await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), 'Elsa');
+      await tester.enterText(find.widgetWithText(TextField, '¿A quién se lo mandas? (opcional)'), 'Elsa');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
       await tester.tap(find.widgetWithText(FilledButton, 'Agregar'), warnIfMissed: false);
@@ -484,7 +484,7 @@ void main() {
       await crearSanIgual(tester);
       await seguir(tester, 'Agregar persona', paso: 'abrir la hoja');
       Future<void> agregarUna(String nombre) async {
-        await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), nombre);
+        await tester.enterText(find.widgetWithText(TextField, '¿A quién se lo mandas? (opcional)'), nombre);
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
         await tester.pumpAndSettle();

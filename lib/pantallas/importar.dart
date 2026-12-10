@@ -92,6 +92,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
   final TextEditingController _texto = TextEditingController();
   final TextEditingController _valorCtl = TextEditingController(text: '1000');
   int _vista = 0;
+  bool _pegando = false;
   List<FilaImportada> _filas = <FilaImportada>[];
   String? _archivo;
 
@@ -300,6 +301,34 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               _leerPegado();
             },
           ),
+        ],
+      ),
+    );
+  }
+
+  /// El paso de subir en la versión conectada: «Elegir mi archivo» primero y lleno.
+  Widget _subirReal(ThemeData t) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FilledButton(onPressed: _elegir, child: const Text('Elegir mi archivo')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _descargarModelo,
+              child: const Text('¿Todavía no la tienes? Descargar la plantilla'),
+            ),
+          ),
+          if (_archivo != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(_archivo!, style: t.textTheme.bodyMedium),
+          ],
+          if (_errorArchivo != null) ...<Widget>[
+            const SizedBox(height: 12),
+            ErrorConIcono(_errorArchivo!),
+          ],
         ],
       ),
     );
@@ -594,13 +623,29 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
-          SelectorSecciones(
-            etiquetas: const <String>['Pegar', 'Subir archivo'],
-            actual: _vista,
-            alElegir: (int v) => setState(() => _vista = v),
-          ),
-          _modelo(t),
-          if (_vista == 0) _pegar(t) else _subir(t),
+          if (modoReal) ...<Widget>[
+            // G24: lo principal es elegir el archivo; la plantilla y el pegado van como texto.
+            _subirReal(t),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextButton(
+                  onPressed: () => setState(() => _pegando = !_pegando),
+                  child: Text(_pegando ? 'Ocultar el pegado' : 'Pegar desde Excel'),
+                ),
+              ),
+            ),
+            if (_pegando) _pegar(t),
+          ] else ...<Widget>[
+            SelectorSecciones(
+              etiquetas: const <String>['Pegar', 'Subir archivo'],
+              actual: _vista,
+              alElegir: (int v) => setState(() => _vista = v),
+            ),
+            _modelo(t),
+            if (_vista == 0) _pegar(t) else _subir(t),
+          ],
           if (_filas.isNotEmpty) ..._vistaPrevia(t),
           for (final String d in deFechas)
             Padding(

@@ -1260,6 +1260,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     );
   }
 
+  /// «Invitación 1» (lo que pone el servidor cuando nadie dijo para quién es) -> «Sin nombre (enlace 1)».
+  String? _enlaceSinNombre(String nombre) {
+    final RegExpMatch? m = RegExp(r'^Invitación (\d+)\.?$').firstMatch(nombre.trim());
+    return m == null ? null : 'Sin nombre (enlace ${m.group(1)})';
+  }
+
   Widget _filaPuesto(ThemeData t, Puesto p, {required String subtitulo, Widget? fin}) {
     final PersonaArmada persona = _a.persona(p.personaId);
     final bool ayudaExcepcion = persona.excepcion && !_vioExcepcion;
@@ -1269,8 +1275,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     return KeyedSubtree(
       key: _claveDePuesto(p),
       child: Fila(
-      inicio: AvatarPersona(persona.miembro),
-      titulo: persona.nombre,
+      // G17: sin «para quién», el servidor lo llama «Invitación n»; aquí se dice lo que es.
+      inicio: _enlaceSinNombre(persona.nombre) != null
+          ? const CuadritoIcono(IconoMiSan.invitacion)
+          : AvatarPersona(persona.miembro),
+      titulo: _enlaceSinNombre(persona.nombre) ?? persona.nombre,
+      tituloSuave: _enlaceSinNombre(persona.nombre) != null,
       marca: persona.miembro == yo ? 'Tú' : null,
       subtitulo: subtitulo,
       fin: fin ?? (_repartirLibres ? _pasosDePuesto(p) : null),
@@ -2397,8 +2407,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               decoration: _conEnlace
-                  ? campo('¿Para quién es? (opcional)')
-                      .copyWith(helperText: 'Solo para que la reconozcas mientras no acepta.', helperMaxLines: 2)
+                  ? campo('¿A quién se lo mandas? (opcional)')
+                      .copyWith(helperText: 'Solo tú lo ves. Al aceptar, sale su nombre de verdad.', helperMaxLines: 2)
                   : campo('Nombre'),
               inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
               onChanged: (String _) => setState(() {}),
@@ -2449,6 +2459,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               ),
               const SizedBox(height: 8),
             ],
+            // G16: si cada persona lleva siempre 1, el contador no se puede usar: no se pone.
+            if (maximo > 1 || _a.escala == 2 || _medias)
             Row(
               children: <Widget>[
                 Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
@@ -2469,7 +2481,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 child: Text(_errorMedias!,
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
               ),
-            if (_numeros >= _a.porFecha)
+            if (_numeros >= _a.porFecha && (maximo > 1 || _a.escala == 2 || _medias))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(textoTopePorFecha(_a.porFecha, _a.escala),
@@ -2497,17 +2509,6 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 onPressed: _puede ? _agregarConEnlace : null,
                 child: const Text('Agregar'),
               ),
-              if (widget.entranSolos && widget.alIrAlEnlace != null) ...<Widget>[
-                const SizedBox(height: 8),
-                Text('¿Prefieres que cada quien entre y elija sus números?', style: t.textTheme.bodyMedium),
-                TextButton(
-                  onPressed: () {
-                    if (!cerrarUnaVez(context)) return;
-                    widget.alIrAlEnlace!();
-                  },
-                  child: const Text('Invita con el enlace del san'),
-                ),
-              ],
             ] else ...<Widget>[
             FilledButton(
               onPressed: _puede ? () => _agregar(otra: false) : null,

@@ -2317,12 +2317,12 @@ void main() {
     await tester.tap(find.text('Activar Plus'));
     await tester.pumpAndSettle();
     expect(estado.plus, isTrue);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     // Con Plus, la función se abre directo.
     await abrirMenu(tester, 'Exportar a Excel');
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
   });
@@ -2335,7 +2335,7 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     expect(find.text('Esto es de MiSan Plus'), findsNothing);
-    expect(find.text('Descargamos San de Contabilidad.xlsx'), findsNothing);
+    expect(find.text('Listo: descargamos San de Contabilidad.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsNothing);
     expect(estado.plus, isFalse);
     await cerrar(tester);
   });
@@ -2450,7 +2450,7 @@ void main() {
     await abrir(tester, '/importar');
     await tester.tap(find.text('Descargar modelo'));
     await tester.pump();
-    expect(find.text('Descargamos Modelo MiSan.xlsx'), findsOneWidget);
+    expect(find.text('Listo: descargamos Modelo MiSan.xlsx. Búscalo en Descargas (en iPhone, app Archivos).'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.enterText(
         find.byType(TextField).first,

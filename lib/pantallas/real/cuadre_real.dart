@@ -1,5 +1,6 @@
 import '../../archivos/descarga.dart';
 import 'package:flutter/material.dart';
+import '../../real/exportar_real.dart' show nombreDeCuadreReal;
 
 import '../../ayudas.dart';
 import '../../datos.dart';
@@ -180,7 +181,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                         child: OutlinedButton(
                           onPressed: () {
-                            final String nombre = 'Cuadre de ${san.nombre}.xlsx';
+                            final String nombre = nombreDeCuadreReal(san, DateTime.now());
                             descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas), hoja: 'Cuadre'));
                           },
                           child: const Text('Descargar este cuadre (Excel)'),

@@ -159,6 +159,10 @@ List<List<String>> filasDeSanReal(San san) {
   return r;
 }
 
+/// El cuadre empieza igual que el Excel completo: «MiSan - <nombre> - aaaa-mm-dd - cuadre.xlsx».
+String nombreDeCuadreReal(San san, DateTime dia) =>
+    nombreDeArchivoReal(san, dia).replaceFirst(RegExp(r'\.xlsx$'), ' - cuadre.xlsx');
+
 /// «MiSan - <nombre> - aaaa-mm-dd.xlsx»: solo letras, números, espacios y `. _ -`.
 String nombreDeArchivoReal(San san, DateTime dia) {
   final String limpio = san.nombre

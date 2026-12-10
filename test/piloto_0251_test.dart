@@ -80,7 +80,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.25.1', (tester) async {
-    expect(versionCompilada, '0.32.3+114');
+    expect(versionCompilada, '0.32.4+115');
   });
 
   testWidgets('quien participa ve «Descargar Excel completo del san» y baja el archivo sin pedir Plus', (tester) async {
@@ -90,7 +90,7 @@ void main() {
     expect(archivosDescargados.length, 1);
     expect(RegExp(r'^MiSan - San de ejemplo - \d{4}-\d{2}-\d{2}\.xlsx$').hasMatch(archivosDescargados.single.nombre),
         isTrue, reason: archivosDescargados.single.nombre);
-    expect(find.textContaining('Descargamos MiSan - San de ejemplo - '), findsOneWidget);
+    expect(find.textContaining('Listo: descargamos MiSan - San de ejemplo - '), findsOneWidget);
     await cerrar(tester);
   });
 
