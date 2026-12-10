@@ -1350,6 +1350,40 @@ def bloque_z(A, B, C, E):
     chk("Z. y al confirmar deja de salir", pendientes(quien, "pago_enviado") == [], "")
 
 
+def bloque_aa(A, B, C, E):
+    """Enlace personal al agregar (DB41): se salta mientras agregar_enlace no esté en la base de producción."""
+    st, r = E.rpc("agregar_enlace", p_san=CERO, p_numeros=1)
+    if st == 404:
+        salto("AA. enlace al agregar", "agregar_enlace todavía no está en la base de producción")
+        return
+    san = llamar("AA. crear_san", A, "crear_san", p={
+        "nombre": f"Agregar {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
+        "cuota": 1000, "cupo": 3, "orden": "a_mano", "primer_pago": fecha_en(30), "mis_numeros": 1})
+    fb = lista(llamar("AA. agregar_enlace para B", A, "agregar_enlace", p_san=san, p_numeros=1, p_para="Prima"))
+    fc = lista(llamar("AA. agregar_enlace para C", A, "agregar_enlace", p_san=san, p_numeros=1))
+    if len(fb) != 1 or len(fc) != 1:
+        raise Corte("sin enlaces")
+    chk("AA. cada enlace trae miembro_id y código", len(fb[0].get("codigo", "")) == 16 and len(fc[0].get("codigo", "")) == 16, "")
+    llamar("AA. B acepta ANTES de «Listo»", B, "aceptar_invitacion", p_codigo=fb[0]["codigo"])
+    f1, f2, f3 = fecha_en(30), fecha_en(37), fecha_en(44)
+    st, r = A.rpc("armar_san", p_san=san, p_fechas=[{"n": 1, "fecha": f1}, {"n": 2, "fecha": f2}, {"n": 3, "fecha": f3}],
+                  p_gente=[{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]},
+                           {"miembro_id": fc[0]["miembro_id"], "numeros": 1, "cobros": [{"n": 3, "numeros": 1}]}])
+    chk("AA. «Listo» sin incluir a B (ya entró) se niega", 400 <= st < 500 and "ya entró al san" in msg(r), f"{st} {msg(r)}")
+    llamar("AA. «Listo» con miembro_id de B y de C", A, "armar_san", p_san=san, p_fechas=[{"n": 1, "fecha": f1}, {"n": 2, "fecha": f2}, {"n": 3, "fecha": f3}],
+           p_gente=[{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]},
+                    {"miembro_id": fb[0]["miembro_id"], "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]},
+                    {"miembro_id": fc[0]["miembro_id"], "numeros": 1, "cobros": [{"n": 3, "numeros": 1}]}])
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": fc[0]["codigo"]}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("AA. el enlace de C sigue igual tras «Listo» y trae su fecha de cobro", st == 200 and fila.get("personal") is True and fila.get("mi_fecha") == f3, f"{st} {msg(r)}")
+    llamar("AA. C acepta con el enlace de antes", C, "aceptar_invitacion", p_codigo=fc[0]["codigo"])
+    st, r = A.get(f"miembros?san_id=eq.{san}&select=persona_id,nombre,estado")
+    nombres = {m["persona_id"]: m for m in lista(r)}
+    chk("AA. B y C quedan activos con el nombre de su cuenta",
+        all(nombres.get(P.id, {}).get("estado") == "activo" and nombres[P.id]["nombre"] not in ("Prima", "Invitación 1") for P in (B, C)), str(len(nombres)))
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1436,7 +1470,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E))):
             try:
                 f()
             except Corte:

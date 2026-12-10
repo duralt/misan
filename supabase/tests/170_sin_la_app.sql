@@ -134,7 +134,7 @@ select throws_ok($$ select public.llevar_sin_app(current_setting('t.dar')::uuid,
 
 -- invitar con sin_app
 select lives_ok($$ select public.invitar(current_setting('t.f')::uuid, 'Vecina', null, 1, true) $$, 'Invitar sin teléfono, sin la app');
-select throws_ok($$ select public.invitar(current_setting('t.f')::uuid, 'Otra', null, 1) $$, 'P0001', 'Falta el teléfono', 'Con la app el teléfono sigue siendo obligatorio');
+select throws_ok($$ select public.invitar(current_setting('t.f')::uuid, 'Otra', null, 1) $$, 'P0001', 'Solo quedan 0 números', 'Con la app el teléfono ya no es obligatorio: ahora falla por el cupo, no por el teléfono (DB41)');
 
 -- borradores ligados al san
 select set_config('t.b', public.guardar_borrador(null, 'Borrador', '{"x":1}'::jsonb)::text, true);

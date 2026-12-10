@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(73);
+select plan(74);
 -- las pruebas arman muchas veces con mucha gente: se sube el tope diario de personas de Marisol (DB19)
 insert into public.topes_personas (persona_id, tipo, limite) values ('a0000000-0000-4000-8000-000000000006', 'personas', 100000);
 
@@ -20,10 +20,14 @@ end $f$;
 -- =====================================================================
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.chico', public.crear_san('{"nombre":"San chico","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":500,"cupo":8,"numeros_por_fecha":2,"tope_por_persona":5,"orden":"a_mano","primer_pago":"2027-02-01","mis_numeros":1}'::jsonb)::text, true);
-select throws_ok($$ select public.invitar(current_setting('t.chico')::uuid, 'Sin Teléfono', null) $$,
-  'P0001', 'Falta el teléfono', 'invitar sin teléfono (nulo) falla');
-select throws_ok($$ select public.invitar(current_setting('t.chico')::uuid, 'Sin Teléfono', '  ') $$,
-  'P0001', 'Falta el teléfono', 'invitar sin teléfono (vacío) falla');
+select set_config('t.st1', public.invitar(current_setting('t.chico')::uuid, 'Sin Teléfono', null)::text, true);
+select is((select estado::text || '/' || (select count(*) from public.miembros_contacto c where c.miembro_id = m.id) from public.miembros m where m.id = current_setting('t.st1')::uuid), 'invitado/0',
+  'invitar sin teléfono (nulo) crea al invitado sin contacto (DB41)');
+select set_config('t.st2', public.invitar(current_setting('t.chico')::uuid, 'Sin Teléfono 2', '  ')::text, true);
+select is((select count(*)::int from public.miembros_contacto c where c.miembro_id = current_setting('t.st2')::uuid), 0,
+  'invitar con el teléfono vacío tampoco lo pide (DB41)');
+select public.retirar_invitacion(current_setting('t.chico')::uuid, current_setting('t.st1')::uuid);
+select public.retirar_invitacion(current_setting('t.chico')::uuid, current_setting('t.st2')::uuid);
 select set_config('t.m1', public.invitar(current_setting('t.chico')::uuid, 'Rosa Prueba', '809-555-0298')::text, true);
 select is((select nombre from public.miembros where id = current_setting('t.m1')::uuid), 'Rosa Prueba',
   'invitar con teléfono crea el miembro');
@@ -224,8 +228,8 @@ update public.miembros set estado = 'activo', persona_id = 'a0000000-0000-4000-8
  where san_id = current_setting('t.big')::uuid and nombre = 'Persona de prueba 12';
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
-  'P0001', 'Ya hay gente que entró a este san: cambia los números y las fechas uno por uno',
-  'Si alguien ya entró con su cuenta, no se rearma');
+  'P0001', 'Falta incluir a Persona de prueba 12: ya entró al san',
+  'Si alguien ya entró con su cuenta y no viene en la lista, no se rearma (DB41)');
 
 -- ---- más casos de armar_san ----
 reset role;
@@ -262,12 +266,14 @@ select is((select persona_id from public.miembros where san_id = current_setting
             and nombre = 'Persona de prueba 10'), 'a0000000-0000-4000-8000-000000000004'::uuid,
   'Un invitado enlazado a una cuenta sigue enlazado y sin duplicar');
 
-select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
-    jsonb_set(current_setting('t.gente')::jsonb, '{3,telefono}', 'null')) $$,
-  'P0001', 'Falta 1 teléfono', 'Falta el teléfono de una persona');
-select throws_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb,
     jsonb_set(jsonb_set(current_setting('t.gente')::jsonb, '{3,telefono}', '""'), '{4,telefono}', 'null')) $$,
-  'P0001', 'Faltan 2 teléfonos', 'Faltan los teléfonos de dos personas');
+  'El teléfono ya no es obligatorio en armar_san (DB41)');
+select is((select count(*)::int from public.miembros m where m.san_id = current_setting('t.big')::uuid and m.estado = 'invitado'
+             and not exists (select 1 from public.miembros_contacto c where c.miembro_id = m.id)), 2,
+  'y esas dos personas quedan invitadas sin contacto');
+select lives_ok($$ select public.armar_san(current_setting('t.big')::uuid, current_setting('t.fechas')::jsonb, current_setting('t.gente')::jsonb) $$,
+  'Se vuelve a guardar la lista con teléfonos');
 
 -- ---- invitar enlaza solo a quien se deja encontrar ----
 reset role;
