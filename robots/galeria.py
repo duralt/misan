@@ -2029,7 +2029,7 @@ def pasos(G):
         except Exception as ex:
             nota(f"[R3 {etq}] {desc}: SE DETUVO: {type(ex).__name__} {u.limpio(ex)[:200]}")
 
-    def r3_alexis(ruta=None, letra="xa"):
+    def r3_alexis(ruta=None, letra="xa", yo="si"):
         ruta = ruta or os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
         R = cuenta(letra, "Rosa", "Alexis", creadas=CREADAS)
         p = abrir(R)
@@ -2054,9 +2054,13 @@ def pasos(G):
             rodar(p, 450)
             p.wait_for_timeout(500)
         nota("[R3 Alexis] zona «¿Tú estás en la lista?»: " + u.volcado(p, 600))
-        opt(p, r"^Sí, soy esta fila", 6)
+        nota(f"[R3 Alexis] camino «{yo}»: antes de responder, «Seguir» " + ("se ve" if hay(p, r"^Seguir$") else "NO se ve") + "; " + u.volcado(p, 300))
+        if yo == "si":
+            opt(p, r"^Sí, soy esta fila", 6)
+        else:
+            opt(p, r"^No estoy en la lista", 6)
         p.wait_for_timeout(1200)
-        nota("[R3 Alexis] tras «Sí, soy esta fila»: " + u.volcado(p, 500))
+        nota(f"[R3 Alexis] tras responder «{yo}»: " + u.volcado(p, 500))
         foto(p, "r3a-estoy", "R3 Alexis: «¿Tú estás en la lista?»", "revisión", abajo=False)
         if not opt(p, r"^Seguir$", 8):
             raise RuntimeError("no hay «Seguir» tras la revisión")
@@ -2069,6 +2073,17 @@ def pasos(G):
         foto(p, "r3a-tras-crear", "R3 Alexis: pantalla tras «Crear san»", "… → Crear san", abajo=True)
         s = (sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre,cupo,cuota,frecuencia,dias,modalidad&order=creado.desc&limit=1") or [{}])[0]
         ms = sdb(f"miembros?san_id=eq.{s['id']}&select=id,nombre,estado,numeros,rol,sin_app") if s.get("id") else []
+        if hay(p, r"Manda a cada persona su enlace"):
+            pant = u.leidos(p)
+            filas_i = [x.replace("\n", " · ")[:110] for x in pant if re.search(r"números? ·|número ·", x)]
+            nota(f"[R3 Alexis] LLEGA A «Invitaciones»: «Enviar a todos»: " + ", ".join(x[:40] for x in pant if "Enviar a todos" in x) + f"; filas ({len(filas_i)}): " + " || ".join(filas_i))
+            for k_ in range(len(filas_i)):
+                capturado(p)
+                if opt(p, r"^Copiar su mensaje$", 4, indice=k_):
+                    p.wait_for_timeout(1000)
+                    leer_capturas(p, f"[R3 Alexis] mensaje de la fila {k_ + 1}")
+        cob = sdb(f"cobros?san_id=eq.{s['id']}&select=miembro_id,fecha_id") if s.get("id") else []
+        nota(f"[R3 Alexis] base: {len(ms)} miembros, números por miembro {[m.get('numeros') for m in ms]}, suma {sum(float(m.get('numeros') or 0) for m in ms)}, cobros pedidos {len(cob)}")
         nota("[R3 Alexis] base, san: " + json.dumps(s, ensure_ascii=False, default=str)[:260])
         nota("[R3 Alexis] base, miembros: " + "; ".join(f"{m['nombre']} {m['estado']} nº{m.get('numeros')} {m.get('rol')}" for m in ms))
         nota(f"[R3 Alexis] base: códigos {len(codigos_de(s['id']))}; fechas {len(sdb('fechas?san_id=eq.' + s['id'] + '&select=id') or [])}")
@@ -2098,8 +2113,9 @@ def pasos(G):
                 nota(f"[R3 Alexis] base tras «Listo»: {len(ms2)} miembros, {len(codigos_de(s['id']))} con código")
             else:
                 nota("[R3 Alexis] no se pudo tocar «Listo»; se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:260])
-    T("R3a Excel con la estructura del de Alexis", r3_alexis)
-    T("R3a Excel con la plantilla de la app sin tocar", lambda: r3_alexis(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "xp"))
+    T("R3a Excel de Alexis, «Sí, soy esta fila»", lambda: r3_alexis(None, "xa", "si"))
+    T("R3a Excel de Alexis, «No estoy en la lista»", lambda: r3_alexis(None, "xb", "no"))
+    T("R3a Excel con la plantilla de la app sin tocar", lambda: r3_alexis(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "xp", "si"))
 
     def r3_variantes():
         origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
