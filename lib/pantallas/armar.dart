@@ -24,7 +24,6 @@ import '../real/caja_negra.dart' show cajaNegra;
 import '../widgets/cerrar_hoja.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_demo.dart';
-import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/iconos.dart';

@@ -10,7 +10,6 @@ import '../real/sanes_reales.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import '../tema.dart';
-import '../archivos/archivos.dart';
 import '../paises.dart' show urlWhatsApp;
 import '../real/acciones_reales.dart' show anotarPagoPorReal;
 import '../real/avisos_reales.dart' show cuandoTexto;
@@ -471,7 +470,6 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
-    final ColoresMiSan col = context.col;
     TextStyle cifras(TextStyle b, {FontWeight? peso}) => b.copyWith(
         fontWeight: peso, fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
     final List<FilaDetalleCobro>? filas = _filas;

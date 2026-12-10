@@ -134,7 +134,7 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('F2 y F13: «N cuotas por pagar · RD$X» con las atrasadas y sus sanes; en Pagos, «Atrasada» en rojo con icono',
+  testWidgets('F2 y F13: «N cuotas por pagar · RD\$X» con las atrasadas y sus sanes; en Pagos, «Atrasada» en rojo con icono',
       (tester) async {
     telefono(tester);
     final ServidorFalso f = servidorConSesion();

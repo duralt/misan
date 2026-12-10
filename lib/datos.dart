@@ -178,10 +178,6 @@ class Calendario {
   }
 }
 
-/// Cierra una frase con punto sin duplicarlo cuando termina en el nombre corto de alguien («Yaritza M.»): el
-/// nombre ya trae su punto, así que no queda «Yaritza M..».
-String conPunto(String frase) => frase.endsWith('.') ? frase : '$frase.';
-
 /// La frase de frecuencia con el día sacado de las FECHAS reales del san (no de los días guardados): «semanal (los
 /// jueves)» si todas caen el mismo día de la semana; si las fechas no cuadran con los días guardados, solo la
 /// frecuencia («semanal»). Sin fechas todavía, como siempre.
