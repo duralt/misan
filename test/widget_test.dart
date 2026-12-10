@@ -1165,7 +1165,9 @@ void main() {
         .widget<FilledButton>(find.widgetWithText(FilledButton, texto))
         .onPressed != null;
     expect(encendido('Seguir'), isFalse);
-    await tester.enterText(find.byType(TextField).first, 'San de la cuadra');
+    final Finder nombre = find.widgetWithText(TextField, 'Nombre del san');
+    await tester.scrollUntilVisible(nombre, 150, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(nombre, 'San de la cuadra');
     await tester.pump();
     expect(encendido('Seguir'), isFalse);
     final Finder cuota = find.widgetWithText(TextField, 'Cuota en RD\$');
