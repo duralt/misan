@@ -286,6 +286,11 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           tooltip: 'Nuevo san',
           onPressed: () => _hojaNuevo(context),
         ),
+        IconButton(
+          icon: Icon(Icons.calculate_outlined, color: k.sobreBanda),
+          tooltip: 'Calculadora',
+          onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+        ),
         Semantics(
           label: avisosReales.sinLeer > 0 ? 'Avisos, ${avisosReales.sinLeer} sin leer' : 'Avisos',
           button: true,
@@ -372,15 +377,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: _botonUnirme(context),
                   ),
-                if (_sanes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
-                      icon: const Icon(Icons.calculate_outlined),
-                      label: const Text('Calculadora de san'),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('Calculadora'),
                   ),
+                ),
                 if (_sanes.isNotEmpty) ...<Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -424,6 +428,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Nuevo san'),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('Calculadora'),
                   ),
                 ),
                 Padding(

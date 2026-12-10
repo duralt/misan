@@ -48,6 +48,11 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           tooltip: 'Nuevo san',
           onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
         ),
+        IconButton(
+          icon: Icon(Icons.calculate_outlined, color: context.col.sobreBanda),
+          tooltip: 'Calculadora',
+          onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+        ),
         ListenableBuilder(
           listenable: estado,
           builder: (BuildContext context, Widget? _) {

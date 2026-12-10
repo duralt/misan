@@ -742,6 +742,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ];
     }
     return <Widget>[
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+          icon: const Icon(Icons.calculate_outlined),
+          label: const Text('¿Solo quieres ver los números? Abre la calculadora'),
+        ),
+      ),
       ...empezar,
       const SizedBox(height: 24),
       Semantics(
@@ -927,13 +935,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
         ),
       ],
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
-          child: const Text('Solo quiero calcular'),
-        ),
-      ),
     ];
   }
 

@@ -55,21 +55,33 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
       icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
       label: const Text('Unirme con un código'),
     );
+    final Widget calculadora = OutlinedButton.icon(
+      onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+      icon: const Icon(Icons.calculate_outlined),
+      label: const Text('Calculadora'),
+    );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[nuevo, const SizedBox(height: 8), unirme],
+        children: <Widget>[nuevo, const SizedBox(height: 8), unirme, const SizedBox(height: 8), calculadora],
       );
     }
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Expanded(child: nuevo),
-          const SizedBox(width: 8),
-          Expanded(child: unirme),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: nuevo),
+              const SizedBox(width: 8),
+              Expanded(child: unirme),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        calculadora,
+      ],
     );
   }
 
