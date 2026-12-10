@@ -1,0 +1,68 @@
+# Galería: un robot recorre la versión de prueba publicada con cuentas INVENTADAS y toma una captura de
+# cada pantalla (tamaño de iPhone). Las capturas se publican en la rama «capturas» (solo la última
+# corrida) para poder revisar el diseño sin la computadora del dueño. Nunca usa cuentas reales.
+name: Galería de capturas
+
+on:
+  workflow_dispatch:
+    inputs:
+      navegador:
+        description: 'Navegador (webkit = motor del iPhone)'
+        default: 'webkit'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pruebas-nube
+  cancel-in-progress: false
+
+jobs:
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Instalar el navegador
+        run: |
+          python3 -m pip install --quiet --user playwright
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Tomar las capturas
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          APP_URL: https://duralt.github.io/misan/beta/
+          NAVEGADOR: ${{ inputs.navegador }}
+        run: |
+          set -o pipefail
+          case "$NAVEGADOR" in chromium|webkit) ;; *) echo "::error::Navegador no válido"; exit 1;; esac
+          if [ ! -f robots/galeria.py ]; then echo "::error::falta robots/galeria.py"; exit 1; fi
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then echo "::error::GALERÍA: falta la llave de servicio."; exit 1; fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          python3 robots/galeria.py 2>&1 | tee galeria.log || true
+          echo "::notice::GALERÍA: $({ grep -E '^RESULTADO' galeria.log || echo 'sin resultado'; } | tail -n 1)"
+          ls robots/salida/galeria/*.png >/dev/null 2>&1 || { echo "::error::no se generó ninguna captura"; exit 1; }
+      - name: Publicar en la rama «capturas» (solo la última corrida)
+        run: |
+          set -e
+          tmp="$RUNNER_TEMP/capturas"; rm -rf "$tmp"; mkdir -p "$tmp"
+          cp robots/salida/galeria/*.png "$tmp/"
+          [ -f robots/salida/galeria/INDICE.md ] && cp robots/salida/galeria/INDICE.md "$tmp/" || true
+          sha="$(git rev-parse --short HEAD)"
+          cd "$tmp"
+          # Seguridad: solo imágenes y el índice; nada de registros ni llaves.
+          for f in *; do case "$f" in *.png|INDICE.md) ;; *) rm -f "$f";; esac; done
+          git init -q -b capturas
+          git config user.name "robots-misan"; git config user.email "robots@misan.test"
+          git add -A
+          git commit -q -m "Capturas de la versión publicada (código $sha, navegador ${{ inputs.navegador }})"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git push -q --force origin capturas
+          echo "::notice::GALERÍA publicada: $(ls *.png | wc -l) capturas en la rama capturas"

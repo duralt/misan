@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     # Un cambio solo de la base no vuelve a publicar la app (y no cancela una publicación en curso).
-    paths-ignore: ['supabase/**', 'robots/**', '.github/workflows/robots-app.yml', '.github/workflows/mundo-prueba.yml', '.github/workflows/limpieza.yml', '.github/workflows/admin.yml', '.github/workflows/subir-base.yml', '.github/workflows/piloto.yml', '.github/workflows/enjambre.yml', '.github/scripts/piloto_*.py']
+    paths-ignore: ['supabase/**', 'robots/**', '.github/workflows/robots-app.yml', '.github/workflows/mundo-prueba.yml', '.github/workflows/limpieza.yml', '.github/workflows/admin.yml', '.github/workflows/subir-base.yml', '.github/workflows/piloto.yml', '.github/workflows/enjambre.yml', '.github/workflows/capturas.yml', '.github/scripts/piloto_*.py']
   workflow_dispatch:
 
 permissions:
