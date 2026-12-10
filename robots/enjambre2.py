@@ -1493,7 +1493,7 @@ def ronda_nuevo(nav, creadas):
             p.wait_for_timeout(1500)
             t = " | ".join(u.leidos(p))
             M.ACC["n"] += 1
-            falta = [x for x in (r"Recibo N\.º \d+", re.escape(nombre_r), "Ana", r"RD\$1,000") if not re.search(x, t)]
+            falta = [x for x in (r"Recibo N\.º [0-9A-F]+", re.escape(nombre_r), "Ana", r"RD\$1,000") if not re.search(x, t)]
             print(f"      CONF hoja del recibo (quien cobra): {t[:230]}", flush=True)
             if falta:
                 M.hallazgo("media", ronda, "Ver recibo", "abrir la hoja del recibo", "trae N.º, san, quién pagó a quién y monto", f"falta {falta}: {t[:100]}", M.captura(p, "recibo"))
@@ -1504,7 +1504,7 @@ def ronda_nuevo(nav, creadas):
             cp = leer_portapapeles(p)
             M.ACC["n"] += 1
             print(f"      CONF Copiar recibo: {cp[:160]!r}", flush=True)
-            num = re.search(r"Recibo N\.º (\d+)", t)
+            num = re.search(r"Recibo N\.º ([0-9A-F]+)", t)
             if cp.startswith("(no se pudo"):
                 novisible("leer el portapapeles de «Copiar» recibo (el navegador no deja leerlo)")
             elif num and num.group(1) in cp and nombre_r in cp and "1,000" in cp:
@@ -1559,7 +1559,7 @@ def ronda_nuevo(nav, creadas):
                         t = " | ".join(u.leidos(p))
                         print(f"      CONF hoja del recibo (quien pagó): {t[:230]}", flush=True)
                         M.ACC["n"] += 1
-                        falta = [x for x in (r"Recibo N\.º \d+", "ReciboP", "Ana", r"RD\$") if not re.search(x, t)]
+                        falta = [x for x in (r"Recibo N\.º [0-9A-F]+", "ReciboP", "Ana", r"RD\$") if not re.search(x, t)]
                         if falta:
                             M.hallazgo("media", ronda, "Ver recibo", "hoja del recibo (quien pagó)", "trae N.º, san, quién pagó a quién y monto", f"falta {falta}: {t[:100]}", M.captura(p, "recibo-pagador"))
                         else:
@@ -1627,8 +1627,8 @@ def ronda_nuevo(nav, creadas):
             cs = cambios()
             M.ACC["n"] += 1
             print(f"      CONF {accion}: {[x['estado'] for x in cs]}", flush=True)
-            nuevos = sum(1 for x in cs if x["estado"] == esperado) - previos.get(esperado, 0)
-            if nuevos == 1 and len(cs) == sum(previos.values()) + 1:
+            despues = [x["estado"] for x in cs]
+            if len(despues) == sum(previos.values()) and despues.count(esperado) == previos.get(esperado, 0) + 1:
                 M.ACC["bien"] += 1
             else:
                 M.hallazgo("alta" if len(cs) > 1 else "media", ronda, "Cambios de turno", accion, f"un cambio en «{esperado}»", f"{[x['estado'] for x in cs]}", "-")
