@@ -16,7 +16,7 @@ void main() {
 
   Future<void> cerrar(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 9));
   }
 
   int veces(ServidorFalso f, String funcion) =>

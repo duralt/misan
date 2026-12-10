@@ -156,7 +156,7 @@ void main() {
     expect(find.text('Elsa Mora'), findsWidgets);
     expect(find.text('Sin la app · la llevas tú'), findsOneWidget);
     expect(find.text('Aceptó'), findsNothing);
-    await seguir(tester, 'Copiar su mensaje', paso: 'mensaje de Elsa');
+    await seguir(tester, 'Copiar su código', paso: 'código de Elsa');
     // Mientras Elsa no acepte no se sortea, y se dice por qué.
     expect(find.text('Falta que acepten: Elsa Mora.'), findsOneWidget);
     // Elsa acepta (en el servidor) y la app vuelve a leer.
