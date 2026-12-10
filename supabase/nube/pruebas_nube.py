@@ -1282,7 +1282,7 @@ def bloque_y(A, B, E):
     tel = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
     san = llamar("Y. crear_san", A, "crear_san", p={
         "nombre": f"Enlace {CORRIDA}", "modalidad": "igual", "frecuencia": "semanal", "dias": [1],
-        "cuota": 1000, "cupo": 2, "primer_pago": fecha_en(30), "mis_numeros": 1})
+        "cuota": 1000, "cupo": 2, "orden": "a_mano", "primer_pago": fecha_en(30), "mis_numeros": 1})
     f1, f2 = fecha_en(30), fecha_en(37)
 
     def armar(codigo):
