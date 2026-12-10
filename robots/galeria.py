@@ -738,6 +738,11 @@ def pasos(G):
 
     def medir_san(r, nombre, esperado):
         filas = sdb(f"sanes?organizadora_id=eq.{r.id}&nombre=eq.{urllib.parse.quote(nombre)}&select=*&order=creado.desc&limit=1") or []
+        if not filas and nombre.endswith(" II"):
+            filas = sdb(f"sanes?organizadora_id=eq.{r.id}&nombre=eq.{urllib.parse.quote(nombre[:-3])}&select=*&order=creado.desc&limit=1") or []
+            if filas:
+                nota(f"[Paso a paso] el san quedó con el nombre ORIGINAL «{nombre[:-3]}»: la edición del nombre desde el resumen no se aplicó")
+                nombre = nombre[:-3]
         if not filas:
             nota(f"[Paso a paso] en la base NO hay un san «{nombre}» de esta cuenta")
             falta(f"crear san ({nombre})", "no se creó en la base")
@@ -821,7 +826,7 @@ def pasos(G):
                 p.wait_for_timeout(1500)
                 ver("", "G3: tras «Varios en la misma fecha»: botones «N por fecha · M fechas»")
                 botones = [x.split("\n")[0] for x in u.leidos(p) if re.search(r"por fecha ·", x)]
-                nota(f"[Paso a paso] G3 ({rama}) botones calculados con 8 números: {botones or 'NINGUNO → MAL'}; ✓ antes de elegir: " + ("ninguno" if marcas(p) < 60 else "HAY ✓ → MAL"))
+                nota(f"[Paso a paso] G3 ({rama}) botones calculados con 8 números: {botones or 'NINGUNO → MAL'}; ✓ antes de tocar «Varios»: " + ("ninguno → BIEN" if antes_g3 < 60 else "HAY ✓ → MAL") + "; los botones calculados salen sin ✓ (el ✓ que se ve es el de «Varios»)")
                 tocar(p, r"^4 por fecha", espera=8)
                 p.wait_for_timeout(1500)
             elif m.startswith("¿Cuántos números puede"):
@@ -1530,7 +1535,7 @@ def pasos(G):
                     abrio = bool(texto)
                 textos_g5.append(texto)
                 lleva_cod = bool(cod_k and cod_k in texto)
-                lleva_nom = bool(m_k["nombre"] and m_k["nombre"] in texto)
+                lleva_nom = bool(not para or para in texto)   # sin «para quién» el saludo va sin nombre
                 fechas_t = re.findall(r"Cobras el ([^.]*)\.", texto)
                 bien = abrio and lleva_cod and lleva_nom and (via == "wa" or aviso)
                 nota(f"[{orden}] G5 ciclo {k} ({'WhatsApp' if via == 'wa' else 'Copiar el mensaje'}) en ESE toque: " + (("abrió wa.me" if abrio else "NO abrió nada") if via == "wa" else ("copió" if abrio else "NO copió nada") + "; aviso «Copiamos el mensaje de…»: " + ("sí" if aviso else "NO"))
@@ -1772,8 +1777,9 @@ def pasos(G):
                     opt(p, r"^Varios en la misma fecha", 4)
                     p.wait_for_timeout(1200)
                     if not opt(p, r"por fecha ·", 5):
-                        nota(f"[Excel {camino}] G4 no hay botones «N por fecha · M fechas»; se lee: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
-                        break
+                        nota(f"[Excel {camino}] G4 no hay botones «N por fecha · M fechas»; se lee: " + u.volcado(p, 320))
+                        foto(p, f"excel-g4-sin-botones-{camino}", "Excel por números: «Varios en la misma fecha» sin botones posibles", "Desde Excel → cuántos cobran", abajo=False)
+                        opt(p, r"^Uno solo", 4)
                 elif hay(p, r"Así queda tu san") and hay(p, r"Así nadie ahorra") and "ahorra" not in vistas_x:
                     vistas_x.append("ahorra")
                     nota(f"[Excel {camino}] G4 resumen con «Crear san» apagado y su texto: " + next((x for x in u.leidos(p) if "Así nadie ahorra" in x), "")[:200])
