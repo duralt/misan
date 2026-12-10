@@ -468,6 +468,12 @@ void main() {
         (WidgetTester tester) async {
       enlacesAbiertos.clear();
       final ServidorFalso f = servidorQueArma();
+      final void Function(String, Map<String, Object?>) base = f.alLlamar!;
+      f.alLlamar = (String funcion, Map<String, Object?> d) {
+        base(funcion, d);
+        // Cupo para tres: dos personas con enlace caben sin tocar nada más.
+        if (funcion == 'crear_san') f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'cupo': 3};
+      };
       prepararReal(f);
       String? copiado;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {

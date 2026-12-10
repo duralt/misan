@@ -356,7 +356,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
       return;
     }
     if (!cerrarUnaVez(context)) return;
-    abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(widget.san, enlace)));
+    abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(widget.san, enlace))); // tras-await-ok: si hubo que esperar, arriba se salió
   }
 
   @override

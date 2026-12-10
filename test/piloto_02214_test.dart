@@ -171,6 +171,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar por WhatsApp'));
     await tester.pumpAndSettle();
+    expect(enlacesAbiertos, isEmpty); // enciende la entrada; abrir va en el toque siguiente
+    await tester.tap(find.text('Enviar por WhatsApp'));
+    await tester.pumpAndSettle();
     expect(enlacesAbiertos.single, startsWith('https://wa.me/?text='));
     expect(Uri.parse(enlacesAbiertos.single).queryParameters['text'], contains(enlaceDelSan('s-9')));
     await cerrar(tester);

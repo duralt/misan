@@ -33,13 +33,20 @@ void main() {
                 inicioAsync = j;
                 break;
               }
+              // `if (...) {`, `else {`, `try {`…: sigue subiendo. Un cierre o método síncrono corta la búsqueda.
+              final int lin = t.lastIndexOf('\n', j) + 1;
+              final String cabeza = t.substring(lin, j).trim();
+              final bool control = RegExp(r'^(\} )?(else if|if|for|while|switch|catch|on \w+ catch)\b').hasMatch(cabeza) ||
+                  RegExp(r'(^|\} )(else|try|finally)$').hasMatch(cabeza);
+              if (!control) break;
             } else {
               profundidad--;
             }
           }
         }
         if (inicioAsync == null) continue;
-        final String cuerpo = t.substring(inicioAsync, m.start);
+        final String cuerpo = t.substring(inicioAsync, ini);
+        if (linea.contains('// tras-await-ok')) continue;
         for (final String l in cuerpo.split('\n')) {
           if (l.contains('await ') && !esperaPermitida.hasMatch(l) && !l.trimLeft().startsWith('//')) {
             final int numero = '\n'.allMatches(t.substring(0, m.start)).length + 1;

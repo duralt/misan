@@ -152,7 +152,7 @@ void main() {
     expect(copiado, isNull);
     expect(find.textContaining('está preparado'), findsOneWidget);
     await tester.tap(find.text('Copiar'));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(copiado, contains('https://duralt.github.io/misan/beta/#/u/K7M2Q9XA'));
     expect(find.text('Copiamos su enlace: pégalo donde le escribas.'), findsOneWidget);
     await cerrar(tester);
