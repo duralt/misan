@@ -290,6 +290,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agregar persona').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('La llevo yo'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa Mora');
     await tester.enterText(find.widgetWithText(TextField, 'Teléfono'), '8095550101');
     await tester.pumpAndSettle();

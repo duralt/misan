@@ -74,6 +74,8 @@ void main() {
     Future<void> escribirYAgregar(WidgetTester tester, ServidorFalso f, {bool sinRedAhora = false}) async {
       await tester.tap(find.text('Agregar persona').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('La llevo yo'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Elsa Mora');
       await tester.pumpAndSettle();
       if (sinRedAhora) f.fallarCon(sinRed());

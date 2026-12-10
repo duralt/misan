@@ -44,7 +44,10 @@ void main() {
 
   /// Un servidor falso que hace lo justo: crea el san igual (cupo 1, solo quien organiza), cambia el
   /// cupo, arma la gente y las fechas, sortea y empieza.
+  int enlacesCreados = 0;
+
   ServidorFalso servidorQueArma() {
+    enlacesCreados = 0;
     final ServidorFalso f = servidorConSesion();
     f.respuestasRpc['crear_san'] = 's-9';
     f.respuestasRpc['sortear_reparto'] = <String, Object?>{'ok': true, 'clave': 'K7M2-Q9XA'};
@@ -61,6 +64,15 @@ void main() {
         case 'cambiar_cupo':
           f.tablas['sanes']![0] = <String, Object?>{...f.tablas['sanes']![0], 'cupo': d['p_cupo']};
           break;
+        case 'agregar_enlace':
+          final int n = ++enlacesCreados;
+          final String id = 'm-${20 + n}';
+          final String nombre = (d['p_para'] as String?) ?? 'Invitación $n';
+          f.tablas['miembros']!.add(filaMiembro(id, 's-9', null, nombre, d['p_numeros']! as num, estado: 'invitado'));
+          f.respuestasRpc['agregar_enlace'] = <Object?>[
+            <String, Object?>{'miembro_id': id, 'codigo': 'cod$n-aB3dE5gH7jK9mN'},
+          ];
+          break;
         case 'armar_san':
           // El cupo viaja en la misma llamada (`p_cupo`).
           if (d.containsKey('p_cupo')) {
@@ -72,10 +84,15 @@ void main() {
               filaFecha('f-${(x! as Map)['n']}', 's-9', (x as Map)['n']! as int, x['fecha']! as String),
           ];
           int k = 10;
-          f.tablas['miembros'] = <Map<String, Object?>>[f.tablas['miembros']!.first];
+          final List<Map<String, Object?>> antes = f.tablas['miembros']!;
+          f.tablas['miembros'] = <Map<String, Object?>>[antes.first];
           for (final Object? x in d['p_gente']! as List<Object?>) {
             final Map<Object?, Object?> g = x! as Map<Object?, Object?>;
             if (g['yo'] == true) continue;
+            if (g['miembro_id'] != null) {
+              f.tablas['miembros']!.add(antes.firstWhere((Map<String, Object?> m) => m['id'] == g['miembro_id']));
+              continue;
+            }
             final bool sinApp = g['sin_app'] == true;
             f.tablas['miembros']!.add(<String, Object?>{
               ...filaMiembro('m-${k++}', 's-9', null, '${g['nombre']}', 1, estado: sinApp ? 'activo' : 'invitado'),
@@ -119,11 +136,15 @@ void main() {
     if (sinApp) {
       await tester.tap(find.text('La llevo yo'));
       await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre'), nombre);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+    } else {
+      // «Con su enlace»: se agrega ya en el servidor; el nombre es solo «para quién es».
+      await tester.enterText(find.widgetWithText(TextField, '¿Para quién es? (opcional)'), nombre);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Solo agregar'));
     }
-    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), nombre);
-    if (celular != null) await tester.enterText(find.widgetWithText(TextField, 'Teléfono'), celular);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
     await tester.pumpAndSettle();
   }
 
