@@ -238,6 +238,7 @@ def leer_capturas(p, etiqueta):
 def rodar(p, dy):
     """Desplaza la pantalla (el WebKit de iPhone no admite Mouse.wheel: se manda el evento de rueda a la página)."""
     try:
+        p.mouse.move(195, 440)
         p.mouse.wheel(0, dy)
     except Exception:
         p.evaluate("""(dy) => { const e = document.elementFromPoint(195, 440) || document.body;
