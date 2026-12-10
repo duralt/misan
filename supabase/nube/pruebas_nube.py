@@ -1163,6 +1163,30 @@ def bloque_t(A, B, C, E):
     chk("T. el san queda sin tope", st == 200 and lista(r) and lista(r)[0].get("tope_personas") is None, f"{st} {msg(r)}")
 
 
+def bloque_u(A, B, C, E):
+    """Lecturas de «Dividir mi número» (DB33): se salta mientras no estén en la base de producción."""
+    st, r = E.rpc("mis_divisiones")
+    if st == 404:
+        salto("U. mis_divisiones", "mis_divisiones todavía no está en la base de producción")
+        return
+    chk("U. una persona sin divisiones recibe una lista vacía", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+    san = nuevo_san(A, "Dividir", cupo=4, modalidad="por_numeros", numeros_por_fecha=2, tope_por_persona=2, mis_numeros=2)
+    llamar("U. B entra con 2 números", B, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=2)
+    div = llamar("U. B pide dividir su número con C", B, "pedir_division", p_san=san, p_nombre=C.nombre, p_telefono=C.telefono, p_numeros=1)
+    st, r = B.rpc("mis_divisiones", p_san=san)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("U. B la ve: divido, esperando, puede cancelar", st == 200 and fila.get("id") == div and fila.get("mi_papel") == "divido"
+        and fila.get("estado") == "esperando" and fila.get("puedo_cancelar") is True and fila.get("puedo_responder") is False, f"{st} {msg(r)}")
+    st, r = A.rpc("mis_divisiones", p_san=san)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("U. quien organiza la ve y puede aprobar (con el teléfono)", st == 200 and fila.get("mi_papel") == "organizo" and fila.get("puedo_aprobar") is True and fila.get("para_telefono"), f"{st} {msg(r)}")
+    st, r = E.rpc("mis_divisiones", p_san=san)
+    chk("U. una ajena no ve nada", st == 200 and lista(r) == [], f"{st} {msg(r)}")
+    llamar("U. B cancela", B, "cancelar_division", p_division=div)
+    st, r = B.rpc("mis_divisiones", p_san=san)
+    chk("U. cancelada se ve resuelta", st == 200 and lista(r) and lista(r)[0].get("estado") == "cancelada" and lista(r)[0].get("resuelta"), f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1249,7 +1273,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E))):
             try:
                 f()
             except Corte:
