@@ -358,7 +358,7 @@ void main() {
       expect(textoElsa, startsWith('Hola Elsa Mora, '));
       expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
       expect(textoElsa, endsWith('Entra aquí para ver los detalles y aceptar o no: $enlaceElsa'));
-      expect(find.text('Enviada'), findsOneWidget);
+      expect(find.text('Enviada · falta que acepte'), findsOneWidget);
       await tester.tap(find.text('Copiar su mensaje').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);

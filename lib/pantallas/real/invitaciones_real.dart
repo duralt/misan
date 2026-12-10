@@ -22,7 +22,7 @@ String estadoDeInvitacion(String estado, {required bool enviada}) {
     case 'rechazo':
       return 'No aceptó';
     default:
-      return enviada ? 'Enviada' : 'Sin enviar';
+      return enviada ? 'Enviada · falta que acepte' : 'Sin enviar';
   }
 }
 
@@ -67,6 +67,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
 
   void _copiar(PorInvitar p) {
     Clipboard.setData(ClipboardData(text: p.mensaje));
+    setState(() => invitacionesEnviadas.add(p.fila));
     avisar(context, 'Copiamos el mensaje con el enlace.');
   }
 
@@ -145,6 +146,14 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                     );
                   }),
               ],
+            ),
+          if (san != null && _porFila != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: FilledButton(
+                onPressed: () => volver(context, '/san/${widget.sanId}'),
+                child: const Text('Ir al san'),
+              ),
             ),
           if (san != null && _porFila != null && gente.isEmpty)
             Padding(
