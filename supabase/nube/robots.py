@@ -1056,6 +1056,25 @@ def avisos_de(P, san):
     return out
 
 
+def aviso_de_pago(P, pago):
+    """Los avisos pago_enviado de ese pago que mis_avisos le devuelve a P (DB40)."""
+    st, r = P.rpc("mis_avisos", p_limite=200)
+    return [x for x in L(r) if x.get("tipo") == "pago_enviado" and isinstance(x.get("datos"), dict) and x["datos"].get("pago_id") == pago] if st < 300 else None
+
+
+def revisar_con_avisos(nombre, X, P, pago, estado="confirmado"):
+    """Antes de confirmar, quien recibe ve el aviso como pendiente; después ya no sale y quien pagó ve «pago revisado» sin pendiente."""
+    antes = aviso_de_pago(X, pago)
+    pn.chk(f"{nombre}. antes de confirmar, quien recibe ve «pago enviado» con pendiente = true",
+           antes is not None and len(antes) == 1 and antes[0].get("pendiente") is True, str(antes))
+    paso(X, "revisar_pago", "confirmar", p_pago=pago, p_estado=estado)
+    despues = aviso_de_pago(X, pago)
+    pn.chk(f"{nombre}. después de confirmar, ese «pago enviado» ya no sale", despues == [], str(despues))
+    st, r = P.rpc("mis_avisos", p_limite=200)
+    rev = [x for x in L(r) if x.get("tipo") == "pago_revisado" and isinstance(x.get("datos"), dict) and x["datos"].get("pago_id") == pago]
+    pn.chk(f"{nombre}. quien pagó ve su «pago revisado» con pendiente = false", len(rev) >= 1 and all(x.get("pendiente") is False for x in rev), str(rev))
+
+
 def cierre_ciclo(nombre, A, san, fechas, miembros, cuota, n_personas):
     """Lo que tiene que cumplirse al final de cualquier ciclo."""
     pend = L(sv(f"pagos?fecha_id=in.({','.join(fechas)})&estado=in.(pendiente,enviado,rechazado,no_llego)&select=id,estado"))
@@ -1113,6 +1132,7 @@ def ciclo_igual(A, B, C):
     deudor = next(P for P in (B, C) if P is not cobrador_c)
     f_rechazo = next(f["id"] for f in fe if f["id"] != f_cubre)
     rechazo_hecho = False
+    avisos_vistos = False
     for f in fe:
         fid = f["id"]
         X = gente[quien[co[fid]]]
@@ -1132,7 +1152,11 @@ def ciclo_igual(A, B, C):
                 st, r = P.rpc("mis_pagos_de_fecha", p_fecha=fid)
                 pn.chk("ciclo igual. tras el rechazo mis_pagos_de_fecha dice «rechazado»", L(r) and L(r)[0]["estado"] == "rechazado", f"{st} {pn.limpio(str(r))}")
                 pago = paso(P, "enviar_pago", "reenviar", p_fecha=fid, p_para_miembro=cm, p_monto=filas[0]["monto"])
-            paso(X, "revisar_pago", "confirmar", p_pago=pago, p_estado="confirmado")
+            if not avisos_vistos:
+                avisos_vistos = True
+                revisar_con_avisos("ciclo igual", X, P, pago)
+            else:
+                paso(X, "revisar_pago", "confirmar", p_pago=pago, p_estado="confirmado")
             st, r = P.rpc("mis_pagos_de_fecha", p_fecha=fid)
             if not (L(r) and L(r)[0]["estado"] == "confirmado"):
                 pn.fallo("ciclo igual. tras confirmar mis_pagos_de_fecha dice «confirmado»", f"{st} {pn.limpio(str(r))}")
@@ -1154,7 +1178,7 @@ def ciclo_igual(A, B, C):
     a = avisos_de(A, san)
     b = avisos_de(B, san)
     c = avisos_de(C, san)
-    pn.chk("ciclo igual. A recibió «se unió» y avisos de pagos enviados", a.get("se_unio", 0) >= 1 and a.get("pago_enviado", 0) + b.get("pago_enviado", 0) + c.get("pago_enviado", 0) >= 3, str(a))
+    pn.chk("ciclo igual. A recibió «se unió» y ya no queda ningún «pago enviado» pendiente de nadie", a.get("se_unio", 0) >= 1 and a.get("pago_enviado", 0) + b.get("pago_enviado", 0) + c.get("pago_enviado", 0) == 0, f"A {a} B {b} C {c}")
     pn.chk("ciclo igual. quien paga recibe «pago revisado»", all(x.get("pago_revisado", 0) >= 1 for x in (b, c)), f"B {b} C {c}")
 
 
@@ -1221,7 +1245,7 @@ def ciclo_numeros(A, B):
 
     # fecha 1 cobra A: B envía, A confirma; A anota la de la persona sin la app
     p = paso(B, "enviar_pago", "B envía f1", p_fecha=f1, p_para_miembro=mA, p_monto=cuota_de(B, f1, mA))
-    paso(A, "revisar_pago", "A confirma f1", p_pago=p, p_estado="confirmado")
+    revisar_con_avisos("ciclo por números", A, B, p)
     paso(A, "anotar_pago_por", "anotar f1", p_fecha=f1, p_miembro=mS)
     # fecha 2 cobra B: A envía, B rechaza, A reenvía, B confirma; A anota la de la persona sin la app y B la confirma
     p = paso(A, "enviar_pago", "A envía f2", p_fecha=f2, p_para_miembro=mB, p_monto=cuota_de(A, f2, mB))
@@ -1248,7 +1272,7 @@ def ciclo_numeros(A, B):
     invariante_detalle(nombre, A, san, [f1, f2, f3])
     cierre_ciclo(nombre, A, san, [f1, f2, f3], [mA, mB, mS], 1000, 3)
     a, b = avisos_de(A, san), avisos_de(B, san)
-    pn.chk("ciclo por números. A y B recibieron avisos de pago enviado", a.get("pago_enviado", 0) >= 1 and b.get("pago_enviado", 0) >= 1, f"A {a} B {b}")
+    pn.chk("ciclo por números. ya no queda ningún «pago enviado» pendiente", a.get("pago_enviado", 0) == 0 and b.get("pago_enviado", 0) == 0, f"A {a} B {b}")
     pn.chk("ciclo por números. B recibió «pago revisado»", b.get("pago_revisado", 0) >= 1, str(b))
 
 
