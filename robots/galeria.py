@@ -12,6 +12,7 @@ import re
 import sys
 import time
 import urllib.parse
+import zipfile
 import urllib.request
 import uuid
 from datetime import date, timedelta
@@ -651,16 +652,16 @@ def pasos(G):
                 p.touchscreen.tap(195, 808)
             p.wait_for_timeout(3500)
             nota("Después de tocar «Listo» en Armar, se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:300])
-            if not hay(p, r"Invita a quienes tienen la app"):
+            if not hay(p, r"Manda a cada persona su enlace|Invita a quienes tienen la app"):
                 foto(p, "armar-tras-listo", "Armar tras tocar «Listo»: no salió «Invita a quienes tienen la app» (queda lo que se ve)", "Armar → Listo", abajo=False)
-            esperar(p, r"Invita a quienes tienen la app", espera=6)
-            foto(p, "invita-quienes-tienen-la-app", "«Invita a quienes tienen la app» al dar «Listo» en Armar", "Armar → Listo", abajo=False)
+            esperar(p, r"Manda a cada persona su enlace|Invita a quienes tienen la app", espera=8)
+            foto(p, "invitaciones", "Pantalla «Invitaciones» (una fila por persona con la app: estado, «Enviar invitación», «Copiar su mensaje») al dar «Listo» en Armar", "Armar → Listo")
             capturado(p)
             for i in range(3):
                 def inv(i=i):
-                    tocar(p, r"^Invitar por WhatsApp$", espera=5, indice=i)
+                    tocar(p, r"^Enviar invitación$", espera=5, indice=i)
                     p.wait_for_timeout(1200)
-                    leer_capturas(p, f"Diálogo «Invita a quienes tienen la app» → «Invitar por WhatsApp» (persona {i + 1}, con celular)")
+                    leer_capturas(p, f"Pantalla «Invitaciones» → «Enviar invitación» (persona {i + 1}, con celular)")
                 T(f"mensaje: invita a quienes tienen la app ({i + 1})", inv)
         T("invita a quienes tienen la app", invita_app)
     T("armar", armar_s3)
@@ -1160,6 +1161,261 @@ def pasos(G):
         nota("Avisos de Altagracia: " + ("tiene grupo «Pendiente»" if con else "sin pendientes") + "; se lee: " + u.volcado(p, 160))
         foto(p, "avisos-" + ("con" if con else "sin") + "-pendientes-invitada", "Avisos de una cuenta " + ("con" if con else "sin") + " pendientes (Altagracia)", "Inicio → campana «Avisos»")
     T("avisos (otra cuenta)", avisos_sin_pendientes)
+
+    # ---- «Con su enlace» de punta a punta (0.31.0), con medición contra la base
+    def miembros_de(s):
+        return sdb(f"miembros?san_id=eq.{s}&select=id,nombre,estado,numeros,persona_id,sin_app,rol")
+
+    def codigos_de(s):
+        ids = [m["id"] for m in miembros_de(s)]
+        if not ids:
+            return {}
+        return {x["miembro_id"]: x["codigo"] for x in sdb(f"miembros_invitacion?miembro_id=in.({','.join(ids)})&select=miembro_id,codigo")}
+
+    def ver_inv(cod):
+        st, x = u.http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": cod}, llave=u.ANON)
+        return u.lista(x) if st < 300 else []
+
+    def armar_de(r, nombre):
+        q = a_san(r, nombre)
+        for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
+            if opt(q, patron, 5):
+                break
+        esperar(q, r"Armar el san", espera=25)
+        q.wait_for_timeout(1500)
+        return q
+
+    def e2e_enlace(orden, nombre_san, cupo, con_turnos):
+        pasos_hechos = ["crear el san"]
+        try:
+            s = crear_san(C, nombre_san, cuota=1500, cupo=cupo, orden=orden, entran_solos=False, primer_pago=(hoy() + timedelta(days=21)).isoformat())
+            q = armar_de(C, nombre_san)
+            pasos_hechos.append("abrir Armar")
+            # --- persona 1: sin «para quién», 1 número, con turno; «Agregar y enviar por WhatsApp» con doble toque
+            tocar(q, r"^Agregar persona$", espera=10)
+            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(1000)
+            foto(q, f"hoja-agregar-con-su-enlace-{orden}", "Hoja «Agregar persona» en la 0.31.0: «Con su enlace» / «La llevo yo», «¿Para quién es? (opcional)», números, turno y los tres botones", f"Armar ({nombre_san}) → Agregar persona")
+            capturado(q)
+            if con_turnos:
+                tocar(q, r"^El primero$", espera=6)
+                q.wait_for_timeout(800)
+            pasos_hechos.append("persona 1: agregar y enviar por WhatsApp (doble toque)")
+            tocar(q, r"^Agregar y enviar por WhatsApp$", espera=8, doble=True)
+            q.wait_for_timeout(3500)
+            ms = [m for m in miembros_de(s) if m.get("rol") != "organizadora" and m.get("persona_id") is None]
+            cods = codigos_de(s)
+            ms1 = [m for m in ms if m["id"] in cods]
+            items = capturado(q)
+            url = next((i["v"] for i in items if i["k"] == "open"), "")
+            texto = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("text", [""])[0] if url else ""
+            cod1 = cods.get(ms1[0]["id"]) if ms1 else None
+            nota(f"[{orden}] Persona 1, «Agregar y enviar por WhatsApp» con DOBLE toque: filas de invitados en la base {len(ms1)} (esperado 1) → " + ("BIEN" if len(ms1) == 1 else "MAL")
+                 + f"; estado {ms1[0]['estado'] if ms1 else '-'}, nombre «{ms1[0]['nombre'] if ms1 else '-'}», con código: {'sí' if cod1 else 'NO'}")
+            nota(f"[{orden}] Persona 1, wa.me abierto: " + (urllib.parse.unquote(url).replace(cod1 or '§', '<código>')[:300] if url else "no abrió nada") + "; el texto lleva su código: " + ("sí → BIEN" if (cod1 and cod1 in texto) else "NO → MAL"))
+            if len(ms1) != 1 or not cod1:
+                raise RuntimeError("la persona 1 no quedó como invitada con código")
+            # --- persona 2: con «para quién» + «Agregar y copiar el mensaje»
+            pasos_hechos.append("persona 2: agregar y copiar el mensaje")
+            tocar(q, r"^Agregar persona$", espera=10)
+            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(800)
+            escribir_libre(q, r"Para quién es", "Doña Mercedes Rosario")
+            if con_turnos:
+                tocar(q, r"^El último$", espera=6)
+                q.wait_for_timeout(800)
+            tocar(q, r"^Agregar y copiar el mensaje$", espera=8)
+            q.wait_for_timeout(3000)
+            leer_capturas(q, f"[{orden}] Persona 2 «Agregar y copiar el mensaje»")
+            m2 = next((m for m in miembros_de(s) if m["nombre"] == "Doña Mercedes Rosario"), None)
+            cods = codigos_de(s)
+            cod2 = cods.get(m2["id"]) if m2 else None
+            nota(f"[{orden}] Persona 2 en la base: " + (f"estado {m2['estado']}, con código: {'sí' if cod2 else 'NO'}" if m2 else "NO existe → MAL"))
+            if not (m2 and cod2):
+                raise RuntimeError("la persona 2 no quedó como invitada con código")
+            # --- persona 3: «Solo agregar»
+            pasos_hechos.append("persona 3: solo agregar")
+            tocar(q, r"^Agregar persona$", espera=10)
+            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(800)
+            escribir_libre(q, r"Para quién es", "Nicolás Ferreira")
+            tocar(q, r"^Solo agregar$", espera=8)
+            q.wait_for_timeout(3000)
+            m3 = next((m for m in miembros_de(s) if m["nombre"] == "Nicolás Ferreira"), None)
+            cods = codigos_de(s)
+            cod3 = cods.get(m3["id"]) if m3 else None
+            nota(f"[{orden}] Persona 3 «Solo agregar»: " + (f"estado {m3['estado']}, con código: {'sí' if cod3 else 'NO'}" if m3 else "NO existe → MAL"))
+            if not (m3 and cod3):
+                raise RuntimeError("la persona 3 no quedó como invitada con código")
+            foto(q, f"armar-con-enlaces-{orden}", "Armar con tres personas agregadas «Con su enlace» (Sin aceptar, «Enviarle la invitación», «Copiar el mensaje»)", f"Armar ({nombre_san}) tras agregar con enlace")
+            antes = {m1["id"]: cods[m1["id"]] for m1 in (ms1[0], m2, m3)}
+            # --- la primera invitada abre SU enlace y acepta ANTES de «Listo»
+            pasos_hechos.append("la persona 1 abre su enlace y acepta")
+            inv = Y if orden == "a_mano" else W
+            pi = contexto(inv)
+            inv.pagina = pi
+            u.abrir_app(inv, "#/u/" + cod1)
+            pi.wait_for_timeout(3000)
+            esperar(pi, r"te invitó|Aceptar invitación|invitación", espera=15)
+            vista = " | ".join(x[:70] for x in u.leidos(pi))[:420]
+            fecha_visible = bool(re.search(r"Cobras|cobras|Tu fecha de cobro|cobro", vista))
+            nota(f"[{orden}] Lo que ve la invitada al abrir SU enlace antes de «Listo»: {vista} → " + ("menciona su cobro" if fecha_visible else "no menciona fecha de cobro"))
+            foto(pi, f"enlace-personal-invitada-{orden}", "Invitación personal (`/u/<código>`) vista por quien tiene cuenta, antes de que quien organiza toque «Listo»", "enlace personal de «Con su enlace»")
+            tocar(pi, r"^Aceptar invitación$", espera=8)
+            pi.wait_for_timeout(1500)
+            opt(pi, r"^Sí, entrar$", 6)
+            pi.wait_for_timeout(3500)
+            mm = next((m for m in miembros_de(s) if m["id"] == ms1[0]["id"]), None)
+            nota(f"[{orden}] Tras aceptar la invitada: en la base estado «{mm['estado'] if mm else '-'}», persona ligada: {'sí' if (mm and mm.get('persona_id')) else 'no'} → " + ("BIEN" if (mm and mm['estado'] == 'activo') else "MAL") + "; en pantalla se lee: " + u.volcado(pi, 120))
+            # --- quien organiza vuelve a Armar: «Aceptó» con su nombre real
+            pasos_hechos.append("volver a Armar: «Aceptó»")
+            q = armar_de(C, nombre_san)
+            textos = " | ".join(u.leidos(q))
+            nota(f"[{orden}] Armar al volver: " + ("sale «Aceptó»" if "Aceptó" in textos else "NO sale «Aceptó»") + "; " + ("con su nombre real (" + inv.nombre + ")" if inv.nombre in textos else "SIN su nombre real, se lee: " + textos[:240]))
+            foto(q, f"armar-acepto-{orden}", "Armar de quien organiza con una persona que ya aceptó («Aceptó») y las otras «Sin aceptar»", f"Armar ({nombre_san}) al volver")
+            # --- «Listo»
+            pasos_hechos.append("tocar «Listo»")
+            if not opt(q, r"^Listo$|^Guardar y seguir después", 10):
+                raise RuntimeError("no se encontró «Listo»")
+            q.wait_for_timeout(4500)
+            donde = " | ".join(x[:60] for x in u.leidos(q))[:300]
+            nota(f"[{orden}] Tras «Listo» se lee: {donde}")
+            foto(q, f"tras-listo-{orden}", "Lo que sale al tocar «Listo» en Armar con personas agregadas «Con su enlace»", "Armar → Listo")
+            despues = codigos_de(s)
+            mismos = all(despues.get(k) == v for k, v in antes.items())
+            ms_ = {m["id"]: m for m in miembros_de(s)}
+            cob = sdb(f"cobros?miembro_id=eq.{ms1[0]['id']}&select=fecha_id")
+            nota(f"[{orden}] Tras «Listo»: la que aceptó sigue " + str(ms_.get(ms1[0]['id'], {}).get('estado')) + f" con {len(cob)} turno(s) → " + ("BIEN" if (ms_.get(ms1[0]['id'], {}).get('estado') == 'activo' and cob) else "MAL")
+                 + "; los códigos de las tres " + ("son LOS MISMOS que antes → BIEN" if mismos else "CAMBIARON → MAL"))
+            v2 = ver_inv(cod2)
+            nota(f"[{orden}] ver_invitacion de la persona 2 tras «Listo»: filas {len(v2)}; fecha de cobro: " + (str(v2[0].get('mi_fecha')) if v2 else "sin fila") + " → " + ("BIEN" if (v2 and v2[0].get('mi_fecha')) else ("sin turnos a mano: la fecha sale en el sorteo (no aplica)" if not con_turnos else "MAL")))
+            if orden == "a_mano":
+                # --- quitar a la tercera (con enlace)
+                pasos_hechos.append("quitar a la tercera")
+                q = armar_de(C, nombre_san)
+                tocar(q, r"Nicolás Ferreira", espera=10)
+                q.wait_for_timeout(1500)
+                tocar(q, r"^Quitar del san$", espera=8)
+                q.wait_for_timeout(1500)
+                foto(q, "quitar-con-enlace-confirmar", "Confirmación «¿Quitar a <nombre>?» (su enlace dejará de servir)", "Armar → persona → Quitar del san", abajo=False)
+                tocar(q, r"^Quitar$", espera=8)
+                q.wait_for_timeout(3500)
+                v3 = ver_inv(cod3)
+                personal3 = bool(v3 and v3[0].get("personal"))
+                m3b = next((m for m in miembros_de(s) if m["id"] == m3["id"]), None)
+                nota(f"Quitar a la tercera (con enlace): miembro en la base " + (f"«{m3b['estado']}»" if m3b else "ya no existe") + f"; su código en miembros_invitacion: {'sigue' if cod3 in codigos_de(s).values() else 'ya no está'}; ver_invitacion(su código): {'aún devuelve su invitación personal → MAL' if personal3 else 'ya no sirve → BIEN'}")
+        except Exception as ex:
+            nota(f"[{orden}] SE DETUVO en el paso «{pasos_hechos[-1]}»: {u.limpio(ex)[:260]}")
+            raise
+
+    T("Con su enlace de punta a punta (orden a mano)", lambda: e2e_enlace("a_mano", "San del taller", 4, True))
+    T("Con su enlace en un san por sorteo", lambda: e2e_enlace("sorteo_app", "San de la cuadra", 4, False))
+
+    # ---- «Desde Excel» con la plantilla que descarga la app (0.31.0)
+    def xlsx_con_filas(origen, filas, destino):
+        def celda(c, f, v):
+            v = str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            return f'<c r="{"ABCDEFG"[c]}{f + 1}" t="inlineStr"><is><t xml:space="preserve">{v}</t></is></c>'
+        datos = "".join(f'<row r="{i + 1}">' + "".join(celda(c, i, v) for c, v in enumerate(fila) if str(v) != "") + "</row>" for i, fila in enumerate(filas))
+        with zipfile.ZipFile(origen) as zi, zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                cont = zi.read(it.filename)
+                if it.filename == "xl/worksheets/sheet1.xml":
+                    cont = re.sub(r"<sheetData>.*</sheetData>", lambda _m: f"<sheetData>{datos}</sheetData>", cont.decode("utf-8"), flags=re.S).encode("utf-8")
+                zo.writestr(it.filename, cont)
+
+    def excel_flujo(camino):
+        pasos_hechos = ["abrir «Desde Excel»"]
+        try:
+            p = abrir(C)
+            tocar(p, r"^Nuevo san$")
+            tocar(p, r"Crear un san")
+            p.wait_for_timeout(2000)
+            tocar(p, r"Desde Excel", espera=10)
+            esperar(p, r"Traer desde Excel", espera=15)
+            p.wait_for_timeout(1000)
+            pasos_hechos.append("«Subir archivo» y plantilla")
+            opt(p, r"^Subir archivo", 6)
+            p.wait_for_timeout(1000)
+            foto(p, f"excel-subir-{camino}", "«Traer desde Excel»: «Descargar la plantilla» y «Elegir archivo»", "Nuevo san → Desde Excel → Subir archivo", abajo=False)
+            with p.expect_download(timeout=20000) as d:
+                tocar(p, r"^Descargar la plantilla$", espera=8)
+            origen = f"/tmp/plantilla-{camino}.xlsx"
+            d.value.save_as(origen)
+            with zipfile.ZipFile(origen) as z:
+                hoja = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            titulos = re.findall(r"<t[^>]*>([^<]*)</t>", hoja)[:4]
+            nota(f"[Excel {camino}] La app descargó «{d.value.suggested_filename}»; encabezados: {', '.join(titulos)}")
+            mio = "Carmen Luisa Peña" if camino == "si" else "Josefina Almonte"
+            filas = [titulos[:4] if titulos else ["Nombre", "Números", "Teléfono", "Fecha de cobro (opcional)"],
+                     ["Josefina Almonte", "2", "809-555-0141", "14 ene 2027"],
+                     ["Hipólito Gómez", "1", "", ""],
+                     ["Dulce María Cabrera", "1", "809-555-0143", ""]]
+            propio = f"/tmp/mi-excel-{camino}.xlsx"
+            xlsx_con_filas(origen, filas, propio)
+            pasos_hechos.append("subir el archivo")
+            with p.expect_file_chooser(timeout=15000) as fc:
+                tocar(p, r"^Elegir archivo$", espera=8)
+            fc.value.set_files(propio)
+            p.wait_for_timeout(3500)
+            esperar(p, r"Revisa lo que leímos", espera=15)
+            leido = " | ".join(x[:60] for x in u.leidos(p))[:400]
+            nota(f"[Excel {camino}] Revisión: {leido}")
+            foto(p, f"excel-revision-{camino}", "«Revisa lo que leímos»: 3 filas inventadas (una sin teléfono, una con fecha)", "Desde Excel → Elegir archivo")
+            pasos_hechos.append("«¿Tú estás en la lista?»")
+            for _ in range(5):
+                if hay(p, r"¿Tú estás en la lista\?"):
+                    break
+                rodar(p, 500)
+                p.wait_for_timeout(500)
+            if camino == "si":
+                opt(p, r"^Sí, soy esta fila", 6)
+            else:
+                opt(p, r"^No estoy en la lista", 6)
+            p.wait_for_timeout(1200)
+            foto(p, f"excel-estoy-{camino}", "«¿Tú estás en la lista?» con " + ("«Sí, soy esta fila»" if camino == "si" else "«No estoy en la lista»"), "Desde Excel → revisión → ¿Tú estás en la lista?", abajo=False)
+            pasos_hechos.append("«Seguir»")
+            tocar(p, r"^Seguir$", espera=8)
+            p.wait_for_timeout(3000)
+            # el resto del asistente (nombre y cuenta) hasta llegar a Armar
+            for _ in range(8):
+                if hay(p, r"Armar el san"):
+                    break
+                if hay(p, r"Nombre del san"):
+                    try:
+                        escribir_libre(p, r"Nombre del san", "San de los jueves" if camino == "si" else "San de la fábrica")
+                    except Exception:
+                        pass
+                if not opt(p, r"^Crear san$|^Seguir$", 4):
+                    break
+                p.wait_for_timeout(2500)
+            esperar(p, r"Armar el san", espera=20)
+            p.wait_for_timeout(2000)
+            s = (sdb(f"sanes?organizadora_id=eq.{C.id}&select=id,nombre,estado&order=creado.desc&limit=1") or [{}])[0]
+            ms = miembros_de(s["id"]) if s.get("id") else []
+            cods = codigos_de(s["id"]) if s.get("id") else {}
+            nota(f"[Excel {camino}] San creado «{s.get('nombre')}»: {len(ms)} miembros en la base (" + ", ".join(sorted({m['estado'] for m in ms})) + f"), {len(cods)} con código de invitación; sin teléfono con código: " + ("sí" if any(m['nombre'] == 'Hipólito Gómez' and m['id'] in cods for m in ms) else "NO"))
+            foto(p, f"excel-armar-{camino}", "Armar con la gente traída de Excel", "Desde Excel → Seguir → Armar")
+            if camino == "si":
+                pasos_hechos.append("«Listo» → Invitaciones")
+                if not opt(p, r"^Listo$|^Guardar y seguir después", 10):
+                    raise RuntimeError("no se encontró «Listo»")
+                p.wait_for_timeout(4500)
+                esperar(p, r"Manda a cada persona su enlace", espera=15)
+                foto(p, "excel-invitaciones", "«Invitaciones» tras armar con la gente de Excel", "Armar → Listo")
+                capturado(p)
+                tocar(p, r"^Copiar su mensaje$", espera=6, indice=0)
+                p.wait_for_timeout(1500)
+                leer_capturas(p, "[Excel] «Invitaciones» → «Copiar su mensaje» de la primera fila")
+                tocar(p, r"^Enviar invitación$", espera=6, indice=0)
+                p.wait_for_timeout(1500)
+                leer_capturas(p, "[Excel] «Invitaciones» → «Enviar invitación» de la primera fila")
+        except Exception as ex:
+            nota(f"[Excel {camino}] SE DETUVO en el paso «{pasos_hechos[-1]}»: {u.limpio(ex)[:260]}")
+            raise
+
+    T("Desde Excel (camino «Sí, soy esta fila»)", lambda: excel_flujo("si"))
+    T("Desde Excel (camino «No estoy en la lista»)", lambda: excel_flujo("no"))
 
     # ---- tema oscuro
     def oscuro():
