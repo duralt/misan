@@ -1310,6 +1310,46 @@ def bloque_y(A, B, E):
     chk("Y. el miembro queda con el nombre de la cuenta de B", st < 300 and lista(r) and lista(r)[0]["nombre"] != "Invitada Enlace", f"{st}")
 
 
+def bloque_z(A, B, C, E):
+    """Avisos que se quedan hasta resolverse (DB40): se salta mientras mis_avisos no traiga `pendiente`."""
+    san = nuevo_san(A, "Pendientes", cupo=3)
+    for P in (B, C):
+        llamar(f"Z. {P.letra} entra", P, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    llamar("Z. sortear", A, "sortear_reparto", p_san=san)
+    llamar("Z. activar", A, "activar_san", p_san=san)
+    st, r = A.rpc("mis_avisos", p_limite=50)
+    if st == 200 and lista(r) and "pendiente" not in lista(r)[0]:
+        salto("Z. avisos pendientes", "mis_avisos todavía no trae `pendiente` en la base de producción")
+        return
+    mB, mC = mi_miembro(B, san), mi_miembro(C, san)
+
+    def fecha_de(P, m):
+        st, f = P.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+        for fe in lista(f):
+            st, c = P.get(f"cobros?fecha_id=eq.{fe['id']}&miembro_id=eq.{m['id']}&select=id")
+            if lista(c):
+                return fe["id"]
+        return None
+
+    def pendientes(P, tipo):
+        st, r = P.rpc("mis_avisos", p_limite=200)
+        return [x for x in lista(r) if x.get("tipo") == tipo and x.get("pendiente") is True] if st == 200 else None
+    fb, fc = fecha_de(B, mB), fecha_de(C, mC)
+    if not fb or not fc:
+        salto("Z. avisos pendientes", "no se encontraron las fechas de B y C")
+        return
+    cambio = llamar("Z. B pide el cambio con C", B, "pedir_cambio", p_fecha_mia=fb, p_con_miembro=mC["id"], p_fecha_suya=fc)
+    chk("Z. el aviso del cambio sale como pendiente para C", len(pendientes(C, "cambio_pedido") or []) == 1, "")
+    llamar("Z. C responde", C, "responder_cambio", p_cambio=cambio, p_acepta=False)
+    chk("Z. y al responder deja de salir", pendientes(C, "cambio_pedido") == [], "")
+    # pago: B paga a C en la fecha de C
+    pago = llamar("Z. B envía su pago a C", B, "enviar_pago", p_fecha=fc, p_para_miembro=mC["id"], p_monto=1000)
+    quien = C
+    chk("Z. el pago sale como pendiente para quien recibe", len(pendientes(quien, "pago_enviado") or []) >= 1, "")
+    llamar("Z. quien recibe confirma", quien, "revisar_pago", p_pago=pago, p_estado="confirmado")
+    chk("Z. y al confirmar deja de salir", pendientes(quien, "pago_enviado") == [], "")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1396,7 +1436,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E))):
             try:
                 f()
             except Corte:
