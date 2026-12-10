@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../real/personas_san.dart';
 import '../servidor/modo.dart';
 import 'cargando.dart';
 import 'grupo.dart';
@@ -63,10 +64,17 @@ class ResumenSanNumeros extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: SizedBox(
               width: double.infinity,
-              child: Text(
-                linea,
-                textAlign: TextAlign.start,
-                style: t.textTheme.bodyMedium,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (modoReal && textoPersonasDelSan(san) != null)
+                    Text(textoPersonasDelSan(san)!, style: t.textTheme.bodyMedium),
+                  Text(
+                    linea,
+                    textAlign: TextAlign.start,
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ],
               ),
             ),
           ),

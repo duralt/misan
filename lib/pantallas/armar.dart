@@ -729,7 +729,19 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
     _poner(_a.cambiarFecha(i, nueva));
   }
 
+  /// Conectado: el tope de personas del san (nulo si no hay o el servidor no lo manda).
+  int? get _topeP => modoReal && widget.san.sabePersonas ? widget.san.topePersonas : null;
+
+  /// El tope de personas ya está lleno: no entra nadie nuevo (a quien ya está se le pueden dar más números).
+  bool get _topeLleno => _topeP != null && _a.personas.length >= _topeP!;
+
+  String get _textoTopeLleno => 'El san ya tiene sus $_topeP personas.';
+
   void _abrirAgregar({int? fecha}) {
+    if (_topeLleno) {
+      avisar(context, _textoTopeLleno);
+      return;
+    }
     // Conectado: si ya no queda lugar, se agrega una fecha (y sus lugares) para que quepa alguien más;
     // al guardar, el servidor cambia el cupo (`cambiar_cupo`) antes de `armar_san`.
     if (modoReal && _a.sinDueno <= 0 && widget.san.calendario != null && _a.fechas.isNotEmpty) {
@@ -872,7 +884,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
             children: <Widget>[
               Expanded(
                 child: FilledButton(
-                  onPressed: _ocupado ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
+                  onPressed: _ocupado || (sin == 0 && _topeLleno) ? null : (sin > 0 ? _acomodar : () => _abrirAgregar()),
                   child: Text(sin == 0
                       ? 'Agregar persona'
                       : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)')),
@@ -881,6 +893,26 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
               if (sin > 0) const BotonAyuda(Ayudas.acomodar),
             ],
           ),
+          if (_topeLleno) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                a.sinDueno > 0
+                    ? (a.sinDueno == a.escala
+                        ? 'Queda 1 número libre: repártelo entre las ${a.personas.length} personas que ya están.'
+                        : 'Quedan ${cantidadSola(a.sinDueno, a.escala)} números libres: repártelos entre las ${a.personas.length} personas que ya están.')
+                    : _textoTopeLleno,
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
+            if (a.sinDueno > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(_textoTopeLleno,
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
+          ],
           if (sin > 0 || a.eleccionAbierta || a.sinDueno > 0) ...<Widget>[
             const SizedBox(height: 8),
             IntrinsicHeight(
@@ -890,7 +922,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
                   if (sin > 0)
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _abrirAgregar(),
+                        onPressed: _topeLleno ? null : () => _abrirAgregar(),
                         child: const Text('Agregar persona'),
                       ),
                     ),
@@ -1311,7 +1343,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> {
       hijos.add(Fila(
         inicio: Icon(Icons.add_rounded, color: t.colorScheme.primary),
         titulo: 'Agregar aquí',
-        alTocar: () => _abrirAgregar(fecha: i),
+        alTocar: _topeLleno ? null : () => _abrirAgregar(fecha: i),
       ));
       hijos.add(_ayuda(t, i));
     }

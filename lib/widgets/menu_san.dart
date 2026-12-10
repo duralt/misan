@@ -104,6 +104,8 @@ class MenuSan extends StatelessWidget {
             cambiarNombreDelSanReal(context, san);
           } else if (v == 'cuota') {
             cambiarCuotaDelSanReal(context, san);
+          } else if (v == 'topePersonas') {
+            cambiarTopeDePersonasReal(context, san);
           } else if (v == 'borrar') {
             borrarSanConAvisoReal(context, san);
           } else if (v == 'salirFormando') {
@@ -174,6 +176,8 @@ class MenuSan extends StatelessWidget {
           const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
         if (modoReal && admin)
           const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
+        if (modoReal && admin && san.porNumeros && san.sabePersonas && sanesReales.estadoDe[san.id] == 'formando')
+          const PopupMenuItem<String>(value: 'topePersonas', child: Text('Cambiar el tope de personas')),
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
           const PopupMenuItem<String>(value: 'cuota', child: Text('Cambiar la cuota')),
         if (modoReal && !admin && sanesReales.estadoDe[san.id] == 'formando')

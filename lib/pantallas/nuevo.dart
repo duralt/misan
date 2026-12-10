@@ -65,6 +65,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   final TextEditingController _cuota = TextEditingController();
   final TextEditingController _valor = TextEditingController(text: '1000');
   final TextEditingController _reparte = TextEditingController(text: '100000');
+  final TextEditingController _topePers = TextEditingController();
   int _paso = 0;
   int _participantes = 10;
 
@@ -148,6 +149,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'cuota': _cuota.text,
         'valor': _valor.text,
         'reparte': _reparte.text,
+        'topePers': _topePers.text,
         'participantes': _participantes,
         'modalidad': _modalidad.name,
         'tope': _tope,
@@ -200,6 +202,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _cuota.text = (c['cuota'] as String?) ?? '';
     _valor.text = (c['valor'] as String?) ?? _valor.text;
     _reparte.text = (c['reparte'] as String?) ?? _reparte.text;
+    _topePers.text = (c['topePers'] as String?) ?? '';
     _participantes = (c['participantes'] as int?) ?? _participantes;
     _modalidad = _enum(ModalidadSan.values, c['modalidad'], _modalidad);
     _tope = (c['tope'] as int?) ?? _tope;
@@ -359,6 +362,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     for (final _ExtraEditable e in _extras) {
       e.nombre.dispose();
     }
+    _topePers.dispose();
     _nombre.dispose();
     _cuota.dispose();
     _valor.dispose();
@@ -462,7 +466,24 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// El cupo (fechas × números por fecha) debe repartirse exacto; misma guarda que el modelo.
   bool get _paso1Ok =>
       _nombre.text.trim().isNotEmpty &&
-      (_porNumeros ? _cuentas.cuadra && !_cupoGrande : _cuotaValor > 0);
+      (_porNumeros ? _cuentas.cuadra && !_cupoGrande && _errorTopePersonas == null : _cuotaValor > 0);
+
+  /// El tope de personas escrito (nulo si está vacío o no es número).
+  int? get _topePersonas => int.tryParse(_topePers.text.trim());
+
+  /// Hasta cuántas personas caben: una por número (dos con medios), y nunca más de 100.
+  int get _maxPersonas {
+    final int caben = _nFechas * _porFecha * (_medios ? 2 : 1);
+    return caben < 100 ? caben : 100;
+  }
+
+  /// Solo en modo real y por números; vacío = sin tope.
+  String? get _errorTopePersonas {
+    if (!modoReal || !_porNumeros || !_cuentas.cuadra || _topePers.text.trim().isEmpty) return null;
+    final int? v = _topePersonas;
+    if (v == null || v < 2 || v > _maxPersonas) return 'El tope de personas va de 2 a $_maxPersonas';
+    return null;
+  }
 
   /// Por números: fechas × números de cada fecha pasa del tope de un san.
   bool get _cupoGrande => _porNumeros && _cuentas.cuadra && _nFechas * _porFecha > numerosMaximos;
@@ -511,6 +532,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       numerosPorFecha: _porNumeros ? _porFecha * (_medios ? 2 : 1) : 1,
       asignaNumeros: _asigna,
       medios: _porNumeros && _medios,
+      topePersonas: modoReal && _porNumeros ? _topePersonas : null,
     );
     if (modoReal) {
       _crearReal(san);
@@ -845,6 +867,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             liveRegion: true,
             child: Text(linea, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
           ),
+        if (modoReal) ...<Widget>[
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('tope-personas'),
+            controller: _topePers,
+            keyboardType: TextInputType.number,
+            inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+            decoration: campo('Tope de personas (opcional)', errorText: _errorTopePersonas),
+            onChanged: (String _) => setState(() {}),
+          ),
+          const SizedBox(height: 4),
+          Text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.',
+              style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
+        ],
         const SizedBox(height: 16),
         Grupo(
           margen: EdgeInsets.zero,
@@ -913,7 +949,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           margen: EdgeInsets.zero,
           hijos: <Widget>[
             Fila(
-              titulo: 'Participantes',
+              titulo: modoReal ? '¿Cuántas personas?' : 'Participantes',
               fin: PasoContador(
                 valor: _participantes,
                 // Conectado, el servidor admite desde 2; la maqueta sigue desde 3 (sus muestras y pruebas).
@@ -927,6 +963,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         const SizedBox(height: 4),
         Text('De ${modoReal ? 2 : 3} a $numerosMaximos números',
             style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
+        if (modoReal)
+          Text('Cada persona lleva un número.',
+              style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
       ],
       if (!_porNumeros) ...<Widget>[
         const SizedBox(height: 12),

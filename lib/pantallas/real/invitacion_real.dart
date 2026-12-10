@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
+import '../../real/personas_san.dart' show textoVanEnInvitacion;
 import '../../real/sanes_reales.dart' show frecuenciaDe, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
@@ -234,6 +235,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               ? 'Ya no quedan lugares'
               : 'Quedan ${cantidadTexto(inv.libres, inv.escala)}',
         ),
+        if (textoVanEnInvitacion(inv.personas, inv.topePersonas) != null)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.persona),
+            titulo: textoVanEnInvitacion(inv.personas, inv.topePersonas)!,
+          ),
         if (inv.gananciaPct > 0)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),

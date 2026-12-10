@@ -16,6 +16,7 @@ import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
 import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
+import '../real/personas_san.dart';
 import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
@@ -88,6 +89,12 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
+          if (modoReal && textoPersonasDelSan(san) != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              child: Text(textoPersonasDelSan(san)!,
+                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
           BandaSalida(san: san),
           SelectorSecciones(
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],

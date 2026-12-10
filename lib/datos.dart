@@ -322,6 +322,7 @@ class SanNuevo {
     this.diasAntesRifa = 2,
     this.medios = false,
     this.eleccion,
+    this.topePersonas,
   }) {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
@@ -342,6 +343,9 @@ class SanNuevo {
       throw ArgumentError(textoMediosOEnteros);
     }
   }
+
+  /// Tope de personas (opcional, solo modo real).
+  final int? topePersonas;
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
@@ -942,6 +946,8 @@ class San {
     this.escala = 1,
     this.quienOrganiza,
     this.entregadas,
+    this.topePersonas,
+    this.sabePersonas = false,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -968,6 +974,12 @@ class San {
   /// Porcentaje de cada entrega que gana quien organiza (0 a 10). Es lo que vale; [ganancia] ya no
   /// se usa.
   final int gananciaPct;
+
+  /// Tope de personas del san (opcional; solo modo real). Nulo = sin tope.
+  final int? topePersonas;
+
+  /// Verdadero si el servidor ya manda `tope_personas` (si no, la app no enseña nada de personas).
+  final bool sabePersonas;
 
   /// La ganancia de quien organiza sobre una entrega de [cobro] pesos (hacia abajo).
   int gananciaDe(int cobro) => cobro * gananciaPct ~/ 100;

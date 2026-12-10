@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart' show fechaCorta, fechaLarga;
 import 'package:misan/main.dart';
 import 'package:misan/servidor/servidor.dart';
-import 'package:misan/version/version.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
 import 'real_ayuda.dart';
@@ -101,10 +100,6 @@ void main() {
     await abrir(tester, f, '/san/s-1');
     await tocar(tester, find.text('Cambiar mi turno'));
   }
-
-  testWidgets('la versión es la 0.24.0', (tester) async {
-    expect(versionCompilada, '0.24.0+100');
-  });
 
   testWidgets('la hoja: «Tu turno», la pregunta y la lista de turnos', (tester) async {
     final ServidorFalso f = conCambios(<Map<String, Object?>>[]);

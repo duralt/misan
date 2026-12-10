@@ -113,6 +113,44 @@ Future<void> cambiarCuotaDelSanReal(BuildContext context, San san) async {
   }
 }
 
+/// «Cambiar el tope de personas» (solo en formación, por números): el campo y «Quitar el tope».
+Future<void> cambiarTopeDePersonasReal(BuildContext context, San san) async {
+  final int? actual = san.topePersonas;
+  final String? v = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (BuildContext h) => _HojaCampo(
+      titulo: 'Cambiar el tope de personas',
+      etiqueta: 'Tope de personas',
+      inicial: actual == null ? '' : '$actual',
+      maximo: 3,
+      soloNumeros: true,
+      boton: 'Guardar el tope',
+      quitar: actual == null ? null : 'Quitar el tope',
+      ayuda: actual == null
+          ? 'Hoy no hay tope: el san se llena cuando se repartan todos los números.'
+          : 'Hoy el tope es de $actual personas.',
+      validar: (String t) {
+        final int? n = int.tryParse(t.trim());
+        return n != null && n != actual;
+      },
+    ),
+  );
+  if (v == null || !context.mounted || _ocupado) return;
+  final int? nuevo = v.isEmpty ? null : int.tryParse(v.trim());
+  if (v.isNotEmpty && nuevo == null) return;
+  _ocupado = true;
+  try {
+    final bool ok = await _correr(context, () => cambiarTopePersonasReal(san.id, nuevo));
+    if (ok && context.mounted) {
+      avisar(context, nuevo == null ? 'Ya no hay tope de personas.' : 'El tope ahora es de $nuevo personas.');
+    }
+  } finally {
+    _ocupado = false;
+  }
+}
+
 /// «Borrar este san» (solo en formación): confirma con el nombre y cuántas personas ya entraron.
 Future<void> borrarSanConAvisoReal(BuildContext context, San san) async {
   final int n = personasQueYaEntraron(san.id);
@@ -210,6 +248,7 @@ class _HojaCampo extends StatefulWidget {
     this.soloNumeros = false,
     this.ayuda,
     this.frase,
+    this.quitar,
   });
 
   final String titulo;
@@ -221,6 +260,9 @@ class _HojaCampo extends StatefulWidget {
   final String? ayuda;
   final bool Function(String) validar;
   final String? Function(String)? frase;
+
+  /// Si no es nulo, un botón que cierra la hoja con «» (vacío) para quitar el valor.
+  final String? quitar;
 
   @override
   State<_HojaCampo> createState() => _EstadoHojaCampo();
@@ -272,6 +314,8 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
             onPressed: widget.validar(_c.text) ? () => cerrarUnaVez(context, _c.text) : null,
             child: Text(widget.boton),
           ),
+          if (widget.quitar != null)
+            TextButton(onPressed: () => cerrarUnaVez(context, ''), child: Text(widget.quitar!)),
         ],
       ),
     );

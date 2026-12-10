@@ -53,6 +53,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'cupo': porNumeros ? numerosDelServidor(cupo, escala) : n.participantes,
     'numeros_por_fecha': porNumeros ? numerosDelServidor(porFecha, escala) : 1,
     if (porNumeros) 'tope_por_persona': numerosDelServidor(n.topeNumeros, escala),
+    if (porNumeros && n.topePersonas != null) 'tope_personas': n.topePersonas,
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
     'orden': ordenDelServidor(n.orden),
@@ -261,9 +262,15 @@ class InvitacionReal {
     this.porSalida = false,
     this.saleNombre,
     this.estado,
+    this.personas,
+    this.topePersonas,
   });
 
   final String clave;
+
+  /// Personas que van y tope de personas (nulos si el servidor todavía no lo manda).
+  final int? personas;
+  final int? topePersonas;
 
   /// Lo que trae `ver_invitacion` desde DB11 (nulo si el servidor todavía no lo manda).
   final OrdenSan? orden;
@@ -334,6 +341,8 @@ class InvitacionReal {
       porSalida: f['por_salida'] == true,
       saleNombre: f['sale_nombre'] as String?,
       estado: f['estado'] as String?,
+      personas: f['personas'] == null ? null : entero(f['personas']),
+      topePersonas: f['tope_personas'] == null ? null : entero(f['tope_personas']),
     );
   }
 }
@@ -531,6 +540,10 @@ Future<void> quitarMiembroReal(String miembroId) =>
     _llamarYLeer('quitar_miembro', <String, Object?>{'p_miembro': miembroId});
 
 /// `cambiar_san`: el nombre y/o la cuota (pesos enteros por número). Solo viaja lo que cambia.
+/// Pone, cambia o quita (con nulo) el tope de personas de un san en formación.
+Future<void> cambiarTopePersonasReal(String sanId, int? tope) =>
+    _llamarYLeer('cambiar_tope_personas', <String, Object?>{'p_san': sanId, 'p_tope': tope});
+
 Future<void> cambiarSanReal(String sanId, {String? nombre, int? cuota}) => _llamarYLeer('cambiar_san', <String, Object?>{
       'p_san': sanId,
       if (nombre != null) 'p_nombre': nombre,
