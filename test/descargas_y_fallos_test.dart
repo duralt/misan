@@ -112,7 +112,7 @@ void main() {
 
     testWidgets('«¿Cuándo se rifa?» en real no se pregunta: va en el resumen con su explicación', (WidgetTester tester) async {
       await abrir(tester, '/nuevo', real: true);
-      await llegarAlResumen(tester, orden: 'Se rifa en cada entrega', pararEnRifa: true);
+      await llegarAlResumen(tester, orden: 'Se rifa en cada entrega', pararEnComision: true);
       expect(find.text('¿Cuándo se rifa?'), findsNothing);
       expect(find.text('¿Cobras comisión por organizar?'), findsOneWidget);
       await tocarTexto(tester, 'No');
