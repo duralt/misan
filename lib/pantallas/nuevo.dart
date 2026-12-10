@@ -1,3 +1,4 @@
+import '../archivos/descarga.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -868,10 +869,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _Q.primero,
         _Q.cuantas,
         if (_porNumeros) ...<_Q>[_Q.porFecha, _Q.maximo, _Q.reparte] else _Q.orden,
-        if (_seRifa) _Q.cuandoRifa,
+        // En modo real (o sin «unos días antes») solo hay una opción: no se pregunta; va en el resumen.
+        if (_seRifa && _rifaTieneOpciones) _Q.cuandoRifa,
         if (!(_seRifa && _cuando == CuandoRifa.alReunir)) _Q.aQuien,
         if (_puedeCambiarGanancia) _Q.comision,
       ];
+
+  /// «¿Cuándo se rifa?» solo se pregunta si hay más de una opción (en real, «unos días antes» no está disponible).
+  bool get _rifaTieneOpciones => !modoReal && entradaVisible('rifaDiasAntes');
+
+  /// Una opción lleva ✓ solo si la persona ya respondió esa pregunta: un valor por defecto no se pinta marcado.
+  bool _marca(_Q q) => _vistas.contains(q.name);
 
   /// Cada pregunta con su orden fijo, para ir hacia atrás aunque la rama haya cambiado.
   static const List<_Q> _ordenCompleto = <_Q>[
@@ -1225,15 +1233,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Todos llevan lo mismo?',
           ayuda: null,
-          seguir: false,
+          seguir: _marca(_Q.modalidad),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Sí, todos pagan y cobran igual', 'Una persona, un turno', !_porNumeros, () {
+              _opcion('Sí, todos pagan y cobran igual', 'Una persona, un turno', !_porNumeros && _marca(_Q.modalidad), () {
                 _modalidad = ModalidadSan.igual;
                 _avanzar();
               }, ayuda: Ayudas.igualParaTodos),
               _opcion('No, cada quien lleva los números que quiera', 'Quien lleva 2 números paga doble y cobra doble',
-                  _porNumeros, () {
+                  _porNumeros && _marca(_Q.modalidad), () {
                 _modalidad = ModalidadSan.porNumeros;
                 _avanzar();
               }, ayuda: Ayudas.porNumeros),
@@ -1323,10 +1331,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: 'En cada fecha, ¿cuántos números cobran?',
           ayuda: null,
-          seguir: _kVarios,
+          seguir: _kVarios || _marca(_Q.porFecha),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Uno solo', 'Una fecha por cada número', !_kVarios && _kFecha == 1, () {
+              _opcion('Uno solo', 'Una fecha por cada número', !_kVarios && _kFecha == 1 && _marca(_Q.porFecha), () {
                 _kVarios = false;
                 _kFecha = 1;
                 _sincronizar();
@@ -1376,10 +1384,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Cuántos números puede llevar una persona?',
           ayuda: null,
-          seguir: _maxPongo,
+          seguir: _maxPongo || _marca(_Q.maximo),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Los que quiera', 'Hasta lo que se cobra en una fecha', !_maxPongo && !_topeTocado, () {
+              _opcion('Los que quiera', 'Hasta lo que se cobra en una fecha', !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
                 _maxPongo = false;
                 _topeTocado = false;
                 _avanzar();
@@ -1426,14 +1434,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Quién reparte los números?',
           ayuda: null,
-          seguir: false,
+          seguir: _marca(_Q.reparte),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Yo los asigno', 'Tú decides cuántos lleva cada quien', _asigna == AsignaNumeros.organizadora, () {
+              _opcion('Yo los asigno', 'Tú decides cuántos lleva cada quien', _asigna == AsignaNumeros.organizadora && _marca(_Q.reparte), () {
                 _asigna = AsignaNumeros.organizadora;
                 _avanzar();
               }),
-              _opcion('Cada quien elige al entrar', 'Con el enlace del san', _asigna == AsignaNumeros.cadaQuien, () {
+              _opcion('Cada quien elige al entrar', 'Con el enlace del san', _asigna == AsignaNumeros.cadaQuien && _marca(_Q.reparte), () {
                 _asigna = AsignaNumeros.cadaQuien;
                 _avanzar();
               }),
@@ -1444,10 +1452,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Cómo se decide quién cobra primero?',
           ayuda: null,
-          seguir: false,
+          seguir: _marca(_Q.orden),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Que lo sortee la app', 'Automático y parejo para todos', _orden == OrdenSan.sorteo, () {
+              _opcion('Que lo sortee la app', 'Automático y parejo para todos', _orden == OrdenSan.sorteo && _marca(_Q.orden), () {
                 _orden = OrdenSan.sorteo;
                 _avanzar();
               }),
@@ -1467,11 +1475,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Cuándo se rifa?',
           ayuda: null,
-          seguir: _cuando == CuandoRifa.diasAntes && !modoReal,
+          seguir: _marca(_Q.cuandoRifa) || (_cuando == CuandoRifa.diasAntes && !modoReal),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
               _opcion('Cuando se reúna el dinero', 'Todos le pagan a quien organiza, que después de la rifa le entrega al que salió',
-                  _cuando == CuandoRifa.alReunir, () {
+                  _cuando == CuandoRifa.alReunir && _marca(_Q.cuandoRifa), () {
                 _cuando = CuandoRifa.alReunir;
                 _avanzar();
               }),
@@ -1509,14 +1517,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿A quién se le paga la cuota?',
           ayuda: null,
-          seguir: false,
+          seguir: _marca(_Q.aQuien),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('A mí, y yo entrego', 'Tú recibes y le das a quien cobra', _pagoVia == PagoVia.organizadora, () {
+              _opcion('A mí, y yo entrego', 'Tú recibes y le das a quien cobra', _pagoVia == PagoVia.organizadora && _marca(_Q.aQuien), () {
                 _pagoVia = PagoVia.organizadora;
                 _avanzar();
               }),
-              _opcion('Directo a quien cobra', 'Cada quien le paga a la persona del turno', _pagoVia == PagoVia.directo, () {
+              _opcion('Directo a quien cobra', 'Cada quien le paga a la persona del turno', _pagoVia == PagoVia.directo && _marca(_Q.aQuien), () {
                 _pagoVia = PagoVia.directo;
                 _avanzar();
               }),
@@ -1527,10 +1535,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return (
           titulo: '¿Cobras comisión por organizar?',
           ayuda: 'Todo el mundo lo ve antes de entrar.',
-          seguir: _gananciaOn,
+          seguir: _gananciaOn || _marca(_Q.comision),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('No', 'Nadie cobra por organizar', !_gananciaOn, () {
+              _opcion('No', 'Nadie cobra por organizar', !_gananciaOn && _marca(_Q.comision), () {
                 _gananciaOn = false;
                 _avanzar();
               }),
@@ -1573,14 +1581,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   void _descargarModelo() {
-    if (modoReal) {
-      descargarBytes(nombreDePlantilla, plantillaXlsx(), _tipoXlsx);
-      avisar(context, 'Descargamos $nombreDePlantilla');
-    } else {
-      descargarBytes('Modelo MiSan.xlsx', modeloXlsx(), _tipoXlsx);
-      avisar(context, 'Descargamos Modelo MiSan.xlsx');
-    }
-    setState(() => _modeloBajado = true);
+    final bool listo = modoReal
+        ? descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx)
+        : descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
+    if (listo) setState(() => _modeloBajado = true);
   }
 
   /// Semanal · Quincenal · Mensual; al elegir, aparece el control del día.
@@ -1687,7 +1691,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
             _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),
-            if (_seRifa) _filaResumen('Cuándo se rifa', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa),
+            if (_seRifa && _rifaTieneOpciones)
+              _filaResumen('Cuándo se rifa', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa)
+            else if (_seRifa)
+              const Fila(
+                titulo: 'Cuándo se rifa',
+                subtitulo: 'Cuando se reúna el dinero: todos le pagan a quien organiza, que después de la rifa le entrega al que salió.',
+              ),
           ],
           if (!(_seRifa && _cuando == CuandoRifa.alReunir))
             _filaResumen('Se le paga', _pagoVia == PagoVia.organizadora ? 'A ti' : 'Directo a quien cobra', _Q.aQuien),

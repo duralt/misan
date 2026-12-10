@@ -1,3 +1,4 @@
+import '../archivos/descarga.dart';
 import '../real/conectado.dart';
 import '../servidor/modo.dart';
 import 'package:flutter/material.dart';
@@ -78,9 +79,7 @@ void exportarSan(BuildContext context, San san) {
     return;
   }
   final String nombre = '${san.nombre}.xlsx';
-  descargarBytes(nombre, exportarXlsx(san),
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  avisar(context, 'Descargamos $nombre');
+  descargarConAviso(context, nombre, exportarXlsx(san));
 }
 
 /// El menú ⋮ «Más opciones» de los detalles de san. Quien administra ve las cuatro entradas;

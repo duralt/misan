@@ -1,6 +1,6 @@
+import '../../archivos/descarga.dart';
 import 'package:flutter/material.dart';
 
-import '../../archivos/archivos.dart' show descargarBytes;
 import '../../ayudas.dart';
 import '../../datos.dart';
 import '../../real/pagos_reales.dart';
@@ -181,9 +181,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         child: OutlinedButton(
                           onPressed: () {
                             final String nombre = 'Cuadre de ${san.nombre}.xlsx';
-                            descargarBytes(nombre, escribirXlsx(filasDelCuadreReal(filas), hoja: 'Cuadre'),
-                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-                            avisar(context, 'Descargamos $nombre');
+                            descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas), hoja: 'Cuadre'));
                           },
                           child: const Text('Descargar el cuadre'),
                         ),

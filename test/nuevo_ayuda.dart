@@ -91,7 +91,8 @@ Future<void> llegarAlResumen(
     if (personas != null) await escribirCampo(tester, 'Personas', personas);
     await seguirPregunta(tester);
     await tocarTexto(tester, orden);
-    if (orden == 'Se rifa en cada entrega') {
+    // En real «¿Cuándo se rifa?» tiene una sola opción y no se pregunta.
+    if (orden == 'Se rifa en cada entrega' && find.text('¿Cuándo se rifa?').evaluate().isNotEmpty) {
       if (pararEnRifa) return;
       await tocarTexto(tester, 'Cuando se reúna el dinero');
     }

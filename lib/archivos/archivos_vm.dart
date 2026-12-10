@@ -6,7 +6,13 @@ import 'archivo_elegido.dart';
 void descargarTexto(String nombre, String contenido) {}
 
 /// En la VM no hay navegador: no descarga nada.
-void descargarBytes(String nombre, Uint8List bytes, String tipo) => archivosDescargados.add((nombre: nombre, bytes: bytes));
+void descargarBytes(String nombre, Uint8List bytes, String tipo) {
+  if (fallarDescargas) throw StateError('El navegador no pudo descargar');
+  archivosDescargados.add((nombre: nombre, bytes: bytes));
+}
+
+/// Para las pruebas: hace que la descarga falle como si el navegador la negara.
+bool fallarDescargas = false;
 
 /// Los archivos que se pidió descargar (solo en la VM: las pruebas miran aquí qué se bajaría).
 final List<({String nombre, Uint8List bytes})> archivosDescargados = <({String nombre, Uint8List bytes})>[];

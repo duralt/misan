@@ -1,3 +1,4 @@
+import '../archivos/descarga.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -154,12 +155,10 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
 
   void _descargarModelo() {
     if (modoReal) {
-      descargarBytes(nombreDePlantilla, plantillaXlsx(), _tipoXlsx);
-      avisar(context, 'Descargamos $nombreDePlantilla');
+      descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx);
       return;
     }
-    descargarBytes('Modelo MiSan.xlsx', modeloXlsx(), _tipoXlsx);
-    avisar(context, 'Descargamos Modelo MiSan.xlsx');
+    descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
   }
 
   /// Conectado: cada persona entra con su enlace (por defecto) o la lleva quien organiza.

@@ -1,8 +1,8 @@
+import '../archivos/descarga.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../archivos/archivos.dart' show descargarBytes;
 import '../datos.dart';
 import '../excel.dart' show fechaDMA;
 import '../tema.dart';
@@ -178,10 +178,9 @@ void exportarSanReal(BuildContext context, San san) {
   final DateTime ahora = DateTime.now();
   final DateTime? antes = _ultima[san.id];
   if (antes != null && ahora.difference(antes) < const Duration(seconds: 2)) return;
-  _ultima[san.id] = ahora;
   final String nombre = nombreDeArchivoReal(san, hoy);
-  descargarBytes(nombre, exportarSanRealXlsx(san), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  avisar(context, 'Descargamos $nombre');
+  // El candado de 2 s solo se pone si la descarga salió: si falla, el siguiente toque vuelve a intentarlo.
+  if (descargarConAviso(context, nombre, exportarSanRealXlsx(san))) _ultima[san.id] = ahora;
 }
 
 /// Para las pruebas: olvida las exportaciones recientes.

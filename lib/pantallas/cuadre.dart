@@ -1,3 +1,4 @@
+import '../archivos/descarga.dart';
 import 'package:flutter/material.dart';
 
 import '../archivos/archivos.dart';
@@ -149,9 +150,7 @@ class PantallaCuadre extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () {
                       final String nombre = 'Cuadre de ${san.nombre}.xlsx';
-                      descargarBytes(nombre, cuadreXlsx(c),
-                          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-                      avisar(context, 'Descargamos $nombre');
+                      descargarConAviso(context, nombre, cuadreXlsx(c));
                     },
                     child: const Text('Descargar el cuadre'),
                   ),

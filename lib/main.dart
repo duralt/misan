@@ -1,3 +1,4 @@
+import 'red_de_seguridad.dart';
 import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -80,6 +81,8 @@ void main() {
     estado.usarAlmacen(almacen);
     sinTerminar.revisar();
   }
+  // Un error que nadie atrapó en un toque se dice con un aviso y no deja la pantalla muda.
+  instalarRedDeSeguridad();
   // Avisa si se publicó otra versión (lee ahora.json al arrancar, cada 5 minutos y al volver).
   avisoDeVersion.empezar();
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,

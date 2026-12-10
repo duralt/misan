@@ -16,6 +16,7 @@ external void _liberarUrl(String url);
 @JS('window.open')
 external void _abrirVentana(String url, String destino);
 
+@JS('Blob')
 extension type _Blob._(JSObject _) implements JSObject {
   external factory _Blob(JSArray<JSAny> partes, _OpcionesBlob opciones);
 }
@@ -86,7 +87,8 @@ void descargarBytes(String nombre, Uint8List bytes, String tipo) {
   _documento.body.append(a);
   a.click();
   a.remove();
-  _liberarUrl(url);
+  // Safari puede cancelar la descarga si la dirección se libera enseguida: se libera más tarde.
+  Timer(const Duration(seconds: 60), () => _liberarUrl(url));
 }
 
 /// Abre el selector de archivos del navegador (.xlsx y .csv) y devuelve lo que se eligió.
