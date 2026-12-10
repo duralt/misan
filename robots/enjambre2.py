@@ -1611,9 +1611,9 @@ def ronda_nuevo(nav, creadas):
             p = a_san(nav, r, san_c)
             r.pagina = p
             try:
-                esperar(p, r"Cambios de turno", espera=12)
+                esperar(p, texto_boton, espera=15)
             except AssertionError:
-                print(f"      árbol del san ({r.nombre}, sin tarjeta): {arbol(p)}", flush=True)
+                print(f"      árbol del san ({r.nombre}, sin el botón {texto_boton}): {arbol(p)}", flush=True)
                 raise
             print(f"      CONF tarjeta «Cambios de turno» de {r.nombre}: {[x[:90] for x in u.leidos(p) if 'cambiar' in x.lower() or 'turno' in x.lower()][:3]}", flush=True)
             tocar(p, texto_boton, espera=8)
@@ -1661,7 +1661,7 @@ def ronda_nuevo(nav, creadas):
             def retira():
                 p = a_san(nav, A, san_c)
                 A.pagina = p
-                esperar(p, r"Cambios de turno", espera=12)
+                esperar(p, r"^Retirar el pedido$", espera=15)
                 M.accionar(p, A, "doble", r"^Retirar el pedido$")
                 M.revisar(p, A, ronda, "Cambios de turno", "A retira (doble)", "*", "queda retirado", espera=3)
                 cs = cambios()
@@ -1721,7 +1721,8 @@ def ronda_nuevo(nav, creadas):
                     p.wait_for_timeout(500)
                     vistos += [x for x in u.leidos(p) if re.search(r"complet|Este san es", x)]
             t = " | ".join(u.leidos(p)) + " | " + " | ".join(vistos)
-            print(f"      CONF cuarto: pantalla {sorted(M.donde(p)[0])} · botones {u.botones(p)[:200]}", flush=True)
+            print(f"      CONF cuarto: pantalla {sorted(M.donde(p)[0])} · se lee {u.volcado(p, 600)}", flush=True)
+            print(f"      CONF cuarto botones: {u.botones(p)[:400]}", flush=True)
             mm = M.sdb(f"miembros?san_id=eq.{san_t}&persona_id=eq.{D.id}&select=estado")
             M.ACC["n"] += 1
             print(f"      CONF cuarto por enlace: base={[x['estado'] for x in mm]} · se lee: {t[:200]}", flush=True)
