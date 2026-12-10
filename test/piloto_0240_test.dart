@@ -180,10 +180,12 @@ void main() {
     expect(find.text('Berta quiere cambiar su turno del $dBerta por el tuyo del $dAna.'), findsOneWidget);
     await tocar(tester, find.widgetWithText(FilledButton, 'Aceptar'));
     expect(find.text('Si aceptas, pasas a cobrar el $dBerta en vez del $dAna.'), findsOneWidget);
+    f.respuestasRpc['responder_cambio'] = 'por_aprobar';
     await tocar(tester, find.widgetWithText(FilledButton, 'Aceptar').last);
     expect(llamadas(f, 'responder_cambio'), <Map<String, Object?>>[
       <String, Object?>{'p_cambio': 'k-1', 'p_acepta': true},
     ]);
+    expect(find.text('Listo: falta que Berta lo apruebe.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -234,6 +236,17 @@ void main() {
     ]);
     await abrir(tester, f, '/san/s-1');
     expect(find.text('Esperando a que Berta lo apruebe.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('pido y también organizo (B sin app): Aprobar, No aprobar y Retirar según los booleanos', (tester) async {
+    final ServidorFalso f = conCambios(<Map<String, Object?>>[
+      cambio(estado: 'por_aprobar', papel: 'pido', aprobar: true, cancelar: true, deBerta: false),
+    ]);
+    await abrir(tester, f, '/san/s-1');
+    expect(find.widgetWithText(FilledButton, 'Aprobar'), findsOneWidget);
+    expect(find.text('No aprobar'), findsOneWidget);
+    expect(find.text('Retirar el pedido'), findsOneWidget);
     await cerrar(tester);
   });
 

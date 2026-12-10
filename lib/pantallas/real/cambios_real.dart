@@ -315,7 +315,16 @@ class _FilaCambio extends StatelessWidget {
         FilledButton.tonal(
           onPressed: () async {
             if (!await _confirmar(context, 'Si aceptas, pasas a cobrar el $a en vez del $b.', 'Aceptar')) return;
-            if (context.mounted) await _accion(context, 'acepta', () => responderCambioReal(c, true));
+            if (!context.mounted) return;
+            await _accion(context, 'acepta', () async {
+              final String? r = await responderCambioReal(c, true);
+              if (!context.mounted) return;
+              if (r == 'por_aprobar') {
+                avisar(context, 'Listo: falta que $_organiza lo apruebe.');
+              } else if (r == 'aceptado') {
+                avisar(context, 'Listo: ya se cambiaron los turnos.');
+              }
+            });
           },
           child: const Text('Aceptar'),
         ),

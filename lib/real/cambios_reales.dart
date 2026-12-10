@@ -157,10 +157,12 @@ Future<void> pedirCambioReal(String sanId, String fechaMiaId, String conMiembro,
   await _recargar(sanId);
 }
 
-Future<void> responderCambioReal(CambioReal c, bool acepta) async {
+/// Devuelve el estado resultante que da el servidor («rechazado», «por_aprobar» o «aceptado»).
+Future<String?> responderCambioReal(CambioReal c, bool acepta) async {
   try {
-    await vigilarSesion(
+    final Object? r = await vigilarSesion(
         () => servidor.rpc('responder_cambio', <String, Object?>{'p_cambio': c.id, 'p_acepta': acepta}));
+    return r is String ? r : null;
   } finally {
     // Aunque se niegue, se relee: el cambio sigue abierto y la tarjeta tiene que decirlo.
     await _recargar(c.sanId);
