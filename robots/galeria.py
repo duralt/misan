@@ -719,19 +719,17 @@ def pasos(G):
     T("calculadora", calculadora)
 
     def marcas(p):
-        """Cuántos píxeles de color hay en la columna derecha de las opciones: el ✓ de «elegida» es un icono en el color principal."""
-        import io
-        from PIL import Image
-        im = Image.open(io.BytesIO(p.screenshot())).convert("RGB")
-        w, h = im.size
-        k = w / 390.0
-        n = 0
-        for x in range(int(325 * k), int(385 * k), 2):
-            for y in range(int(120 * k), int(640 * k), 2):
-                r_, g_, b_ = im.getpixel((x, y))
-                if max(r_, g_, b_) - min(r_, g_, b_) > 70:
-                    n += 1
-        return n
+        """Cuántos píxeles de color hay en la columna derecha de las opciones (se cuenta en la página): el ✓ de «elegida» es un icono en el color principal."""
+        import base64
+        b64 = base64.b64encode(p.screenshot()).decode()
+        return p.evaluate("""async (b64) => {
+          const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+          const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+          const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+          const k = im.width / 390; let n = 0;
+          const d = g.getImageData(Math.floor(325 * k), Math.floor(120 * k), Math.floor(60 * k), Math.floor(520 * k)).data;
+          for (let i = 0; i < d.length; i += 8) { if (Math.max(d[i], d[i+1], d[i+2]) - Math.min(d[i], d[i+1], d[i+2]) > 70) n++; }
+          return n; }""", b64)
 
     def medir_san(r, nombre, esperado):
         filas = sdb(f"sanes?organizadora_id=eq.{r.id}&nombre=eq.{urllib.parse.quote(nombre)}&select=*&order=creado.desc&limit=1") or []
@@ -837,7 +835,7 @@ def pasos(G):
                     ver("", f"al volver con «Atrás» a «{ant[:40]}» (con ✓ y «Seguir»)")
                     seguir()
                     continue
-                opcion(r"^No$")
+                opcion(r"^No\b")
         else:
             falta(f"paso a paso ({rama})", "no se llegó al resumen")
             return None
@@ -1454,8 +1452,15 @@ def pasos(G):
             q = armar_de(C, nombre_san)
             pasos_hechos.append("abrir Armar")
             # --- persona 1: sin «para quién», 1 número, con turno; «Agregar y enviar por WhatsApp» con doble toque
-            tocar(q, r"^Agregar persona$", espera=10)
-            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(1500)
+            for _i in range(3):
+                tocar(q, r"^Agregar persona$", espera=10)
+                try:
+                    esperar(q, r"Con su enlace", espera=8)
+                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                    break
+                except Exception:
+                    q.wait_for_timeout(1500)
             q.wait_for_timeout(1000)
             foto(q, f"hoja-agregar-con-su-enlace-{orden}", "Hoja «Agregar persona» en la 0.31.0: «Con su enlace» / «La llevo yo», «¿Para quién es? (opcional)», números, turno y los tres botones", f"Armar ({nombre_san}) → Agregar persona")
             capturado(q)
@@ -1479,8 +1484,15 @@ def pasos(G):
                 raise RuntimeError("la persona 1 no quedó como invitada con código")
             # --- persona 2: con «para quién» + «Agregar y copiar el mensaje»
             pasos_hechos.append("persona 2: agregar y copiar el mensaje")
-            tocar(q, r"^Agregar persona$", espera=10)
-            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(1500)
+            for _i in range(3):
+                tocar(q, r"^Agregar persona$", espera=10)
+                try:
+                    esperar(q, r"Con su enlace", espera=8)
+                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                    break
+                except Exception:
+                    q.wait_for_timeout(1500)
             q.wait_for_timeout(800)
             escribir_libre(q, r"Para quién es", "Doña Mercedes Rosario")
             if con_turnos:
@@ -1500,8 +1512,15 @@ def pasos(G):
                 raise RuntimeError("la persona 2 no quedó como invitada con código")
             # --- persona 3: «Solo agregar»
             pasos_hechos.append("persona 3: solo agregar")
-            tocar(q, r"^Agregar persona$", espera=10)
-            esperar(q, r"Con su enlace", espera=12)
+            q.wait_for_timeout(1500)
+            for _i in range(3):
+                tocar(q, r"^Agregar persona$", espera=10)
+                try:
+                    esperar(q, r"Con su enlace", espera=8)
+                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                    break
+                except Exception:
+                    q.wait_for_timeout(1500)
             q.wait_for_timeout(800)
             escribir_libre(q, r"Para quién es", "Nicolás Ferreira")
             tocar(q, r"^Solo agregar$", espera=8)
@@ -1703,7 +1722,7 @@ def pasos(G):
                     tocar(p, r"^A mí, y yo entrego", espera=6)
                 elif hay(p, r"¿Cobras comisión"):
                     vistas_x.append("comisión")
-                    tocar(p, r"^No$", espera=6)
+                    tocar(p, r"^No\b", espera=6)
                 elif hay(p, r"Así queda tu san"):
                     vistas_x.append("resumen")
                     foto(p, f"excel-resumen-{camino}", "Resumen «Así queda tu san» con lo traído de Excel", "Desde Excel → preguntas que faltan", abajo=True)
