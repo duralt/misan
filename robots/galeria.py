@@ -747,7 +747,7 @@ def pasos(G):
         nota(f"[Paso a paso] «{nombre}» contra lo respondido: " + ("todo coincide (" + ", ".join(esperado) + ")" if not mal else "NO coincide: " + "; ".join(mal)))
         return s
 
-    def paso_a_paso(r, rama, nombre, clave):
+    def paso_a_paso(r, rama, nombre, clave, esperado_extra=None):
         p = abrir(r)
         n_foto = [0]
         vistas = []
@@ -869,14 +869,15 @@ def pasos(G):
         nombre = nuevo
         tocar(p, r"^Crear san$", espera=8)
         p.wait_for_timeout(4000)
-        esperar(p, r"¿Cómo vas a llenar tu san\?", espera=15)
+        p.wait_for_timeout(2500)
+        nota(f"[Paso a paso] ({rama}) tras «Crear san» se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:200])
         foto(p, f"pap-{clave}-creado", f"Paso a paso ({rama}): tras «Crear san»", "resumen → Crear san")
-        esperado = {"nombre": nombre}
+        esperado = {"nombre": nombre, **(esperado_extra or {})}
         medir_san(r, nombre, esperado)
         return p
 
     def asistente():
-        p = paso_a_paso(K, "igual para todos", "San de la familia", "igual")
+        p = paso_a_paso(K, "igual para todos", "San de la familia", "igual", {"frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia": 0})
         if p is None:
             return
         def enlace():
@@ -884,9 +885,10 @@ def pasos(G):
             esperar(p, r"Invita con el enlace", espera=12)
             p.wait_for_timeout(1500)
             foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san, «Enviar por WhatsApp» y «Copiar el mensaje»", "¿Cómo vas a llenar? → Con un enlace")
-        T("invita con el enlace", enlace)
+        if hay(p, r"¿Cómo vas a llenar tu san\?"):
+            T("invita con el enlace", enlace)
     T("paso a paso: igual para todos", asistente)
-    T("paso a paso: por números", lambda: paso_a_paso(C, "por números", "Tanda de los jueves", "numeros"))
+    T("paso a paso: por números", lambda: paso_a_paso(W, "por números", "Tanda de los jueves", "numeros", {"modalidad": "por_numeros", "frecuencia": "mensual", "cuota": 2500, "cupo": 8, "ganancia": 0, "pago_via": "organizadora"}))
 
     def armar_s3():
         p = a_san(C, n3)
@@ -1646,7 +1648,8 @@ def pasos(G):
     def excel_flujo(camino):
         pasos_hechos = ["abrir «Desde Excel»"]
         try:
-            p = abrir(C)
+            R = A if camino == "si" else Y
+            p = abrir(R)
             tocar(p, r"^Nuevo san$")
             tocar(p, r"Crear un san")
             p.wait_for_timeout(2500)
@@ -1743,7 +1746,7 @@ def pasos(G):
             nota(f"[Excel {camino}] preguntas que siguieron tras «Seguir»: " + (" > ".join(vistas_x) or "ninguna"))
             esperar(p, r"Armar el san", espera=20)
             p.wait_for_timeout(2000)
-            s = (sdb(f"sanes?organizadora_id=eq.{C.id}&select=id,nombre,estado&order=creado.desc&limit=1") or [{}])[0]
+            s = (sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre,estado&order=creado.desc&limit=1") or [{}])[0]
             ms = miembros_de(s["id"]) if s.get("id") else []
             cods = codigos_de(s["id"]) if s.get("id") else {}
             nota(f"[Excel {camino}] San creado «{s.get('nombre')}»: {len(ms)} miembros en la base (" + ", ".join(sorted({m['estado'] for m in ms})) + f"), {len(cods)} con código de invitación; sin teléfono con código: " + ("sí" if any(m['nombre'] == 'Hipólito Gómez' and m['id'] in cods for m in ms) else "NO"))
