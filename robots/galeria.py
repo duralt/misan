@@ -291,7 +291,7 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
-SOLO = r"R3a"   # solo estas pantallas (vacío = todas)
+SOLO = r"R3v"   # solo estas pantallas (vacío = todas)
 CREADAS = []
 
 
@@ -1965,7 +1965,7 @@ def pasos(G):
             p.wait_for_timeout(2200)
         return vistas
 
-    def r3_un(i, desc, ruta):
+    def r3_un(i, desc, ruta, yo="si"):
         R = cuenta(f"x{i}", "Rosa", "Excel", creadas=CREADAS)
         etq = f"v{i}"
         try:
@@ -1989,6 +1989,14 @@ def pasos(G):
             leido = " | ".join(x[:70] for x in u.leidos(p))
             resumen_lectura = re.search(r"\d+ personas? · [^|]*", leido)
             nota(f"[R3 {etq}] {desc}: la app leyó «{resumen_lectura.group(0)[:90] if resumen_lectura else leido[:160]}»")
+            if yo == "no":
+                for _ in range(6):
+                    if hay(p, r"No estoy en la lista"):
+                        break
+                    rodar(p, 450)
+                    p.wait_for_timeout(500)
+                opt(p, r"^No estoy en la lista", 6)
+                p.wait_for_timeout(1000)
             if not opt(p, r"^Seguir$", 8):
                 nota(f"[R3 {etq}] no se encontró «Seguir»; se lee: " + leido[:200])
                 return
@@ -2091,6 +2099,29 @@ def pasos(G):
             else:
                 nota("[R3 Alexis] no se pudo tocar «Listo»; se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:260])
     T("R3a Excel con la estructura del de Alexis", r3_alexis)
+
+    def r3_variantes():
+        origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+        def editar(destino, f):
+            with zipfile.ZipFile(origen) as zi, zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zo:
+                for it in zi.infolist():
+                    c = zi.read(it.filename)
+                    if it.filename == "xl/worksheets/sheet1.xml":
+                        c = f(c.decode("utf-8")).encode("utf-8")
+                    zo.writestr(it.filename, c)
+        os.makedirs("/tmp/r3", exist_ok=True)
+        casos = [
+            ("A el original, pero «No estoy en la lista»", lambda x: x, "no"),
+            ("B sin la fecha de quien organiza (fila 2)", lambda x: x.replace('<c r="D2" t="s"><v>4</v></c>', ""), "si"),
+            ("C sin la fecha de Pedro (fila 5, «17ene2027»)", lambda x: x.replace('<c r="D5" t="s"><v>11</v></c>', ""), "si"),
+            ("D sin ninguna fecha", lambda x: x.replace('<c r="D2" t="s"><v>4</v></c>', "").replace('<c r="D5" t="s"><v>11</v></c>', ""), "si"),
+            ("E teléfonos todos como texto", lambda x: re.sub(r'<c r="(C[3-6])" s="1"><v>(\d+)</v></c>', lambda m: f'<c r="{m.group(1)}" t="inlineStr"><is><t>{m.group(2)}</t></is></c>', x), "si"),
+        ]
+        for n_, (desc, f, yo) in enumerate(casos, 20):
+            ruta = f"/tmp/r3/a{n_}.xlsx"
+            editar(ruta, f)
+            r3_un(n_, desc, ruta, yo)
+    T("R3v variantes del Excel de Alexis", r3_variantes)
 
     def r3():
         carpeta = "/tmp/r3"
