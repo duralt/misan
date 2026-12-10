@@ -277,12 +277,7 @@ void main() {
       await abrir(tester, '/nuevo');
       await llegarAlResumen(tester, porNumeros: true, porFecha: '10', cadaQuienElige: true);
       expect(find.text('Así queda tu san'), findsOneWidget);
-      await tester.scrollUntilVisible(find.textContaining('Son 100 números'), 150,
-          scrollable: find.byType(Scrollable).first);
-      expect(
-        find.text('Son 100 números. Cada número cobra RD\$10,000. En cada fecha cobran 10 números.'),
-        findsOneWidget,
-      );
+      expect(find.text('Cada número cobra RD\$10,000'), findsOneWidget);
       await tocarTexto(tester, 'Más opciones');
       expect(find.text('Lo mínimo que se puede llevar'), findsOneWidget);
       expect(tester.takeException(), isNull);

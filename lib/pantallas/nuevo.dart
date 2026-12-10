@@ -1587,6 +1587,38 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
   }
 
+  /// «Cambiar el nombre», «Cambiar la cuota»…: el título de una pregunta abierta desde el resumen.
+  String _tituloDeCambio(_Q q, String propio) {
+    switch (q) {
+      case _Q.nombre:
+        return 'Cambiar el nombre';
+      case _Q.modalidad:
+        return 'Cambiar el tipo de san';
+      case _Q.cuota:
+        return 'Cambiar la cuota';
+      case _Q.frecuencia:
+        return 'Cambiar cada cuánto se paga';
+      case _Q.primero:
+        return 'Cambiar el primer pago';
+      case _Q.cuantas:
+        return _porNumeros ? 'Cambiar cuántos números' : 'Cambiar cuántas personas';
+      case _Q.porFecha:
+        return 'Cambiar cuántos cobran por fecha';
+      case _Q.maximo:
+        return 'Cambiar el máximo por persona';
+      case _Q.reparte:
+        return 'Cambiar quién reparte los números';
+      case _Q.orden:
+        return 'Cambiar quién cobra primero';
+      case _Q.aQuien:
+        return 'Cambiar a quién se le paga';
+      case _Q.comision:
+        return 'Cambiar la comisión';
+      default:
+        return propio;
+    }
+  }
+
   int get _minNumeros => _porNumeros ? 2 : _minPersonas;
 
   /// «Seguir» de una pregunta de escribir o de elegir con control: si está bien, sigue.
@@ -1676,6 +1708,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return Fila(
       titulo: etiqueta,
       alTocar: () => _abrir(q),
+      flecha: true,
       fin: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
         child: Text(valor, textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
@@ -1687,11 +1720,49 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ? 'Se rifa en cada entrega'
       : (_orden == OrdenSan.sorteo ? 'Sorteo de la app' : 'Lo pones tú');
 
+  /// G10: lo que más importa antes de «Crear san», arriba y grande: lo que cobra cada turno (o número) y hasta cuándo dura.
+  List<Widget> _cifraDelResumen(ThemeData t) {
+    if (!_diasOk) return const <Widget>[];
+    final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
+    if (fechas.isEmpty) return const <Widget>[];
+    String f(DateTime d) => '${fechaCorta(d)} ${d.year}';
+    final String grande;
+    final String debajo;
+    if (_porNumeros) {
+      final CuentasPorNumeros cu = _cuentas;
+      if (!cu.cuadra) return const <Widget>[];
+      grande = 'Cada número cobra ${rd(cu.cadaNumeroCobra)}';
+      debajo = '${contar(fechas.length, 'fecha', 'fechas')} · termina el ${f(fechas.last)}.';
+    } else {
+      final int entrega = _cuotaValor * _participantes;
+      if (entrega <= 0) return const <Widget>[];
+      grande = 'Cada turno cobra ${rd(entrega)}';
+      debajo = 'Empieza el ${f(fechas.first)} y termina el ${f(fechas.last)}.';
+    }
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(grande, style: t.textTheme.headlineSmall),
+              const SizedBox(height: 4),
+              Text(debajo, style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _cuerpoResumen(ThemeData t) {
     final ColorScheme c = t.colorScheme;
     final TextStyle suave = t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant);
     final DateTime? pp = _diasOk ? _primerPago : null;
     return <Widget>[
+      ..._cifraDelResumen(t),
       Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Toca una línea para cambiarla.', style: suave)),
       Grupo(
         margen: EdgeInsets.zero,
@@ -1729,10 +1800,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ),
         ],
       ),
-      if (_lineaCuentas.isNotEmpty) ...<Widget>[
-        const SizedBox(height: 16),
-        Semantics(liveRegion: true, child: Text(_lineaCuentas, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface))),
-      ],
       if (_errorDe(_Q.cuota) != null) ...<Widget>[
         const SizedBox(height: 12),
         ErrorConIcono(_errorDe(_Q.cuota)!),
@@ -1857,6 +1924,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final List<_Q> l = _lista();
     final int n = l.indexOf(_q);
     final bool numerada = n >= 0;
+    // G9: al cambiar una respuesta desde el resumen no hay barra ni «Pregunta n de N».
+    final bool cambiando = _editando && _q != _Q.resumen && numerada;
+    // G8 (barato): mientras no se sabe si todos llevan lo mismo, el total aún no es fijo: no se dice.
+    final bool totalFijo = _vistas.contains(_Q.modalidad.name);
     final Widget? barra;
     if (_q == _Q.resumen) {
       barra = _barraSeguir(t,
@@ -1870,7 +1941,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   : 'Revisa lo que falta antes de crear el san.'));
     } else if (k.seguir) {
       barra = _barraSeguir(t,
-          texto: 'Seguir',
+          texto: cambiando ? 'Guardar y volver' : 'Seguir',
           puede: _okDe(_q),
           alTocar: () => _enviar(_q),
           // El error de un campo ya se ve bajo el campo: no se repite junto al botón.
@@ -1908,9 +1979,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             CabezaRegistro(
               paso: numerada ? n + 1 : l.length,
               total: l.isEmpty ? 1 : l.length,
-              etiqueta: numerada ? 'Pregunta ${n + 1} de ${l.length}' : null,
-              progreso: numerada,
-              titulo: k.titulo,
+              etiqueta: numerada ? (totalFijo ? 'Pregunta ${n + 1} de ${l.length}' : 'Pregunta ${n + 1}') : null,
+              progreso: numerada && !cambiando && totalFijo,
+              titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,
             ),
             ...k.cuerpo,

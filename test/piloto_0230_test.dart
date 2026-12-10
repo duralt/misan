@@ -203,7 +203,7 @@ void main() {
     await seguirPregunta(tester);
     expect(find.text('Así queda tu san'), findsOneWidget);
     expect(find.text(rd(1500)), findsWidgets);
-    expect(find.textContaining('Cada turno recibe ${rd(12000)}'), findsOneWidget);
+    expect(find.textContaining('Cada turno cobra ${rd(12000)}'), findsOneWidget);
     await cerrar(tester);
   });
 }
