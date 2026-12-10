@@ -12,6 +12,7 @@ import '../pantallas/real/salida_real.dart' show pedirSalirReal;
 import '../pantallas/real/gestion_san_real.dart';
 import '../pantallas/real/cambios_real.dart' show cambiarDeTurnoDesdeMenu, puedoOfrecerCambio;
 import '../real/cambios_reales.dart' show cambiosReales;
+import '../real/exportar_real.dart' show exportarSanReal;
 import '../real/sanes_reales.dart' show sanesReales;
 import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
@@ -104,6 +105,9 @@ class MenuSan extends StatelessWidget {
             cambiarNombreDelSanReal(context, san);
           } else if (v == 'cuota') {
             cambiarCuotaDelSanReal(context, san);
+          } else if (v == 'excel') {
+            // PLUS: en el piloto no se pide Plus (no hay cómo pagarlo); activarlo después con requierePlus.
+            exportarSanReal(context, san);
           } else if (v == 'topePersonas') {
             cambiarTopeDePersonasReal(context, san);
           } else if (v == 'borrar') {
@@ -172,6 +176,9 @@ class MenuSan extends StatelessWidget {
             value: 'dividir',
             child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
           ),
+        // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
+        if (modoReal && entradaVisible('menuExportarExcel'))
+          const PopupMenuItem<String>(value: 'excel', child: Text('Exportar a Excel')),
         if (modoReal && puedoOfrecerCambio(san))
           const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
         if (modoReal && admin)
@@ -188,7 +195,7 @@ class MenuSan extends StatelessWidget {
               value: 'plantilla',
               child: Text('Guardar como plantilla'),
             ),
-          if (entradaVisible('menuExportarExcel'))
+          if (!modoReal && entradaVisible('menuExportarExcel'))
             const PopupMenuItem<String>(
               value: 'excel',
               child: TextoConPlus('Exportar a Excel'),

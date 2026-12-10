@@ -51,7 +51,6 @@ const Set<String> entradasSinConectar = <String>{
   'pagosExtra', // Nuevo san → «Hay meses con pagos extra»
   'rifaDiasAntes', // Nuevo san (rifa) → «Unos días antes de cada fecha»
   'menuGuardarPlantilla', // Menú ⋮ del san → «Guardar como plantilla»
-  'menuExportarExcel', // Menú ⋮ del san → «Exportar a Excel»
   'menuProximoSan', // Menú ⋮ del san → «Preparar el próximo san»
   'menuDividir', // Menú ⋮ del san → dividir mi número
 };
