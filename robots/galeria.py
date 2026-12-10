@@ -291,7 +291,7 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
-SOLO = r"(descargas|R3a)"   # solo estas pantallas (vacío = todas)
+SOLO = r"(descargas|R3s)"   # solo estas pantallas (vacío = todas)
 CREADAS = []
 
 
@@ -1927,8 +1927,9 @@ def pasos(G):
         ("10 fecha de cobro como fecha de Excel (serie 46036)", dict(filas=[H, GENTE[0][:3] + [("f", 46036)], GENTE[1], GENTE[2]])),
     ]
 
-    def preguntas_r3(p, etq):
+    def preguntas_r3(p, etq, tras_crear=None):
         vistas = []
+        hecho_tc = [False]
         for _ in range(16):
             if hay(p, r"Armar el san|¿Cómo vas a llenar tu san\?|Invita con el enlace"):
                 break
@@ -1959,7 +1960,9 @@ def pasos(G):
                 if hay(p, r"Así nadie ahorra"):
                     opt(p, r"^Fechas\b|^Cobran por fecha", 5)
                 else:
-                    opt(p, r"^Crear san$", 8)
+                    if opt(p, r"^Crear san$", 8) and tras_crear and not hecho_tc[0]:
+                        hecho_tc[0] = True
+                        tras_crear()
             elif hay(p, r"^Seguir$|^Guardar y volver$"):
                 vistas.append("otra: " + " | ".join(x[:40] for x in u.leidos(p))[:140]); opt(p, r"^Seguir$|^Guardar y volver$", 6)
             p.wait_for_timeout(2200)
@@ -2139,6 +2142,104 @@ def pasos(G):
             editar(ruta, f)
             r3_un(n_, desc, ruta, yo)
     T("R3v variantes del Excel de Alexis", r3_variantes)
+
+    def r3_trazas(ruta, letra, yo, etq):
+        R = cuenta(letra, "Rosa", "Alexis", creadas=CREADAS)
+        p = abrir(R)
+        reg = {"on": False, "llamadas": [], "errores": [], "consola": [], "pageerror": [], "armar": [], "otras": []}
+        t0 = [time.time()]
+        host = urllib.parse.urlsplit(u.URL).netloc
+        def respuesta(resp):
+            if not reg["on"] or host not in resp.url:
+                return
+            sp = urllib.parse.urlsplit(resp.url)
+            if "/rpc/" in sp.path:
+                nombre = "rpc " + sp.path.split("/rpc/")[1]
+            elif sp.path.startswith("/rest/v1/"):
+                nombre = sp.path.split("/rest/v1/")[1].split("?")[0] + (" (" + resp.request.method + ")")
+            else:
+                nombre = sp.path[:30]
+            if "/auth/" in sp.path or "storage" in sp.path:
+                return
+            reg["llamadas"].append(f"{nombre} {resp.status}")
+            try:
+                cuerpo_env = resp.request.post_data or ""
+            except Exception:
+                cuerpo_env = ""
+            if resp.status >= 300:
+                try:
+                    t = resp.text()[:300]
+                except Exception:
+                    t = "(sin cuerpo)"
+                reg["errores"].append(f"{nombre} {resp.status}: {t}")
+            if nombre in ("rpc armar_san", "rpc cambiar_cupo", "rpc guardar_borrador", "rpc crear_san"):
+                try:
+                    j = json.loads(cuerpo_env)
+                except Exception:
+                    j = {}
+                gente = j.get("p_gente") if isinstance(j, dict) else None
+                forma = ""
+                if isinstance(gente, list):
+                    forma = f"p_gente={len(gente)} elementos; claves del primero {sorted(gente[0].keys()) if gente and isinstance(gente[0], dict) else '-'}; " + "; ".join(
+                        "{" + ", ".join(f"{k}={v}" for k, v in g.items() if isinstance(g, dict) and not re.search(r"tel|phone|cel|nombre|name", k, re.I) and not isinstance(v, (dict, list))) + "}" for g in gente)
+                otras = {k: v for k, v in (j.items() if isinstance(j, dict) else []) if k not in ("p_gente", "p_fechas") and not re.search(r"tel|phone|cel", k, re.I) and not isinstance(v, (dict, list))}
+                reg["armar"].append(f"{nombre}: {forma} otros {otras}")
+        p.on("response", respuesta)
+        p.on("console", lambda m: reg["on"] and reg["consola"].append(f"{m.type}: {m.text[:200]}"))
+        p.on("pageerror", lambda e: reg["pageerror"].append(str(e)[:300]) if reg["on"] else None)
+        tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
+        esperar(p, r"¿Qué quieres hacer\?", espera=12)
+        tocar(p, r"Traerlo de Excel", espera=12)
+        esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+        tocar(p, r"Sí, la subo ahora", espera=8)
+        esperar(p, r"Traer desde Excel", espera=15)
+        with p.expect_file_chooser(timeout=15000) as fc:
+            tocar(p, r"^Elegir (mi )?archivo$", espera=8)
+        fc.value.set_files(ruta)
+        p.wait_for_timeout(4000)
+        for _ in range(6):
+            if hay(p, r"¿Tú estás en la lista\?"):
+                break
+            rodar(p, 450)
+            p.wait_for_timeout(500)
+        opt(p, r"^Sí, soy esta fila" if yo == "si" else r"^No estoy en la lista", 6)
+        p.wait_for_timeout(1000)
+        opt(p, r"^Seguir$", 8)
+        p.wait_for_timeout(2500)
+        reg["on"] = True
+        franjas = []
+        def mirar():
+            t_ini = time.time()
+            vistos = []
+            while time.time() - t_ini < 8:
+                try:
+                    for x in u.leidos(p):
+                        x1 = x.replace("\n", " · ")[:90]
+                        if x1 not in vistos:
+                            vistos.append(x1)
+                except Exception:
+                    pass
+                p.wait_for_timeout(300)
+            franjas.extend(vistos)
+        preguntas_r3(p, etq, tras_crear=mirar)
+        p.wait_for_timeout(3000)
+        reg["on"] = False
+        T0 = f"[R3 trazas {etq} {yo}]"
+        cad = " > ".join(reg["llamadas"])
+        for i_ in range(0, len(cad), 800):
+            nota(f"{T0} llamadas a Supabase (en orden) {i_ // 800 + 1}: {cad[i_:i_ + 800]}")
+        nota(f"{T0} errores no-2xx: {' || '.join(reg['errores']) or 'ninguno'}")
+        nota(f"{T0} forma de armar_san / cambiar_cupo / guardar_borrador / crear_san: {' || '.join(reg['armar'])[:1500] or 'NO SE LLAMÓ a ninguno'}")
+        nota(f"{T0} console ({len(reg['consola'])}): {' || '.join(reg['consola'])[:900] or '-'}")
+        nota(f"{T0} pageerror ({len(reg['pageerror'])}): {' || '.join(reg['pageerror'])[:600] or 'ninguno'}")
+        nota(f"{T0} textos vistos en pantalla durante 8 s tras «Crear san» (cada 300 ms): " + " | ".join(franjas)[:1500])
+        nota(f"{T0} pantalla final: " + " | ".join(x[:60] for x in u.leidos(p))[:400])
+        foto(p, f"r3s-{etq}-final", f"R3 trazas {etq}: pantalla final tras «Crear san» ({yo})", "Excel → Crear san", abajo=False)
+    ALEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+    T("R3s trazas plantilla, «Sí»", lambda: r3_trazas(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "sa", "si", "plantilla"))
+    T("R3s trazas Alexis, «Sí»", lambda: r3_trazas(ALEX, "sb", "si", "alexis"))
+    T("R3s trazas Alexis, «No»", lambda: r3_trazas(ALEX, "sc", "no", "alexis"))
 
     def r3():
         carpeta = "/tmp/r3"
