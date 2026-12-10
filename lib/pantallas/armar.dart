@@ -325,6 +325,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   final Map<String, String> _estadoGente = <String, String>{};
   bool _reconciliando = false;
 
+  /// Si el san deja entrar con su enlace (se lee al abrir; falso mientras no se sabe).
+  bool _entranSolos = false;
+
   /// Lee el servidor y pone al día a quienes ya existen allá: nombre real de quien aceptó y «Ya no está».
   Future<void> _reconciliar() async {
     if (!modoReal || _reconciliando || _ocupado) return;
@@ -367,6 +370,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       WidgetsBinding.instance.addObserver(this);
       _a = conFilasDelServidor(widget.san.id, _a);
       WidgetsBinding.instance.addPostFrameCallback((Duration _) => _reconciliar());
+      entranSolosDeReal(widget.san.id).then((bool si) {
+        if (mounted) setState(() => _entranSolos = si);
+      }, onError: (Object _) {});
       // La caja negra apunta el san que se arma: si se recarga la página, se vuelve aquí.
       cajaNegra.armando(widget.san.id);
       // Abierto desde «Sanes sin terminar»: lo armado viene del borrador del servidor.
@@ -845,7 +851,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       builder: (BuildContext hoja) => _HojaAgregar(
         armado: () => _a,
         fechaInicial: fecha,
-        entranSolos: widget.san.entranSolos,
+        entranSolos: _entranSolos,
         alIrAlEnlace: _irAlEnlace,
         alAgregarConEnlace: _agregarConEnlace,
         alAgregar: (Miembro m, int numeros, int? f, bool sinApp) {
