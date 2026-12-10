@@ -291,7 +291,7 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
-SOLO = r"(descargas|R3)"   # solo estas pantallas (vacío = todas)
+SOLO = r"R3a"   # solo estas pantallas (vacío = todas)
 CREADAS = []
 
 
@@ -2020,6 +2020,77 @@ def pasos(G):
                     nota(f"[R3 {etq}] en Armar no se pudo tocar «Listo»; se lee: " + " | ".join(x[:40] for x in u.leidos(p))[:200])
         except Exception as ex:
             nota(f"[R3 {etq}] {desc}: SE DETUVO: {type(ex).__name__} {u.limpio(ex)[:200]}")
+
+    def r3_alexis():
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+        R = cuenta("xa", "Rosa", "Alexis", creadas=CREADAS)
+        p = abrir(R)
+        tocar(p, r"^Nuevo san$")
+        tocar(p, r"Crear un san")
+        esperar(p, r"¿Qué quieres hacer\?", espera=12)
+        tocar(p, r"Traerlo de Excel", espera=12)
+        esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
+        tocar(p, r"Sí, la subo ahora", espera=8)
+        esperar(p, r"Traer desde Excel", espera=15)
+        p.wait_for_timeout(1000)
+        nota(f"[R3 Alexis] pantalla de subir: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
+        with p.expect_file_chooser(timeout=15000) as fc:
+            tocar(p, r"^Elegir (mi )?archivo$", espera=8)
+        fc.value.set_files(ruta)
+        p.wait_for_timeout(4000)
+        nota("[R3 Alexis] «Revisa lo que leímos» (parte de arriba): " + u.volcado(p, 900))
+        foto(p, "r3a-revision", "R3 con la estructura del Excel de Alexis: «Revisa lo que leímos»", "Excel → Elegir mi archivo", abajo=True)
+        for _ in range(6):
+            if hay(p, r"¿Tú estás en la lista\?"):
+                break
+            rodar(p, 450)
+            p.wait_for_timeout(500)
+        nota("[R3 Alexis] zona «¿Tú estás en la lista?»: " + u.volcado(p, 600))
+        opt(p, r"^Sí, soy esta fila", 6)
+        p.wait_for_timeout(1200)
+        nota("[R3 Alexis] tras «Sí, soy esta fila»: " + u.volcado(p, 500))
+        foto(p, "r3a-estoy", "R3 Alexis: «¿Tú estás en la lista?»", "revisión", abajo=False)
+        if not opt(p, r"^Seguir$", 8):
+            raise RuntimeError("no hay «Seguir» tras la revisión")
+        p.wait_for_timeout(2500)
+        nota("[R3 Alexis] primera pantalla tras «Seguir»: " + u.volcado(p, 300))
+        vistas = preguntas_r3(p, "alexis")
+        p.wait_for_timeout(4000)
+        pantalla = u.leidos(p)
+        nota(f"[R3 Alexis] preguntas: {' > '.join(vistas)}; pantalla tras «Crear san»: " + " | ".join(x[:70] for x in pantalla)[:700])
+        foto(p, "r3a-tras-crear", "R3 Alexis: pantalla tras «Crear san»", "… → Crear san", abajo=True)
+        s = (sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre,cupo,cuota,frecuencia,dias,modalidad&order=creado.desc&limit=1") or [{}])[0]
+        ms = sdb(f"miembros?san_id=eq.{s['id']}&select=id,nombre,estado,numeros,rol,sin_app") if s.get("id") else []
+        nota("[R3 Alexis] base, san: " + json.dumps(s, ensure_ascii=False, default=str)[:260])
+        nota("[R3 Alexis] base, miembros: " + "; ".join(f"{m['nombre']} {m['estado']} nº{m.get('numeros')} {m.get('rol')}" for m in ms))
+        nota(f"[R3 Alexis] base: códigos {len(codigos_de(s['id']))}; fechas {len(sdb('fechas?san_id=eq.' + s['id'] + '&select=id') or [])}")
+        # lo que tocaría quien quiere «enviar el enlace»
+        capturado(p)
+        if opt(p, r"Enlace general del san", 6):
+            p.wait_for_timeout(2500)
+            nota("[R3 Alexis] tocar «Enlace general del san» lleva a: " + " | ".join(x[:60] for x in u.leidos(p))[:420])
+            foto(p, "r3a-enlace-general", "R3 Alexis: lo que sale al tocar «Enlace general del san»", "Armar → Enlace general del san", abajo=False)
+            leer_capturas(p, "[R3 Alexis] «Enlace general del san»")
+            opt(p, r"^Cerrar$|^Volver$", 3)
+            p.wait_for_timeout(1200)
+        if hay(p, r"Armar el san"):
+            if opt(p, r"^Acomodar a los que faltan", 4):
+                p.wait_for_timeout(2500)
+            nota("[R3 Alexis] antes de «Listo»: " + " | ".join(x[:50] for x in u.leidos(p))[:300])
+            if opt(p, r"^Listo$", 8):
+                p.wait_for_timeout(5000)
+                pant2 = u.leidos(p)
+                nota("[R3 Alexis] tras «Listo»: " + " | ".join(x[:60] for x in pant2)[:700])
+                foto(p, "r3a-tras-listo", "R3 Alexis: tras «Listo»", "Armar → Listo", abajo=True)
+                capturado(p)
+                if opt(p, r"^Enviar invitación$", 5):
+                    p.wait_for_timeout(1500)
+                    leer_capturas(p, "[R3 Alexis] «Enviar invitación» (primera fila)")
+                ms2 = sdb(f"miembros?san_id=eq.{s['id']}&select=id,nombre,estado,numeros")
+                nota(f"[R3 Alexis] base tras «Listo»: {len(ms2)} miembros, {len(codigos_de(s['id']))} con código")
+            else:
+                nota("[R3 Alexis] no se pudo tocar «Listo»; se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:260])
+    T("R3a Excel con la estructura del de Alexis", r3_alexis)
 
     def r3():
         carpeta = "/tmp/r3"
