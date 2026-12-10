@@ -178,7 +178,9 @@ void main() {
       f.demora = const Duration(milliseconds: 20);
       await tester.tap(find.text('Crear san'));
       await tester.pump();
-      await tester.tap(find.text('Crear san'), warnIfMissed: false);
+      // Mientras crea el botón dice «Creando tu san…» y no hace nada más.
+      expect(find.text('Creando tu san…'), findsOneWidget);
+      await tester.tap(find.text('Creando tu san…'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(veces(f, 'crear_san'), 1);
       final Map<String, Object?> p = datosDe(f, 'crear_san')['p']! as Map<String, Object?>;

@@ -59,7 +59,9 @@ void main() {
     await tester.pumpAndSettle();
     await hastaElResumen(tester);
     f.demora = const Duration(seconds: 40);
-    await tocarTexto(tester, 'Crear san');
+    await tester.ensureVisible(find.text('Crear san'));
+    await tester.pump();
+    await tester.tap(find.text('Crear san'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Creando tu san…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);

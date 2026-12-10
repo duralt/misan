@@ -1169,7 +1169,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (falta != _Q.resumen && _errorDe(falta) == null) return 'Falta responder una pregunta: vuelve con la flecha y termina las preguntas.';
     if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
     if (!_diasOk) return 'Revisa los días de pago.';
-    return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? _errorDe(_Q.cuota) ?? 'Revisa lo que falta antes de crear el san.';
+    if (_errorDe(_Q.cuota) != null) return 'Corrige la cuota para poder crear el san.';
+    return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? 'Revisa lo que falta antes de crear el san.';
   }
 
   bool get _puedeCrear => !_listaPerdida && _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
