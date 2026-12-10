@@ -1,0 +1,352 @@
+import 'package:flutter/material.dart';
+
+import '../../datos.dart';
+import '../../real/cambios_reales.dart';
+import '../../real/pagos_reales.dart' show LibroReal;
+import '../../real/sanes_reales.dart';
+import '../../servidor/modo.dart';
+import '../../servidor/servidor.dart';
+import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/iconos.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+import 'pagos_real.dart' show fechaIdReal;
+
+/// El primer nombre.
+String _corto(String n) => n.trim().split(' ').first;
+
+/// «vie 18 dic».
+String _dia(DateTime? d) => d == null ? '' : fechaCorta(d);
+
+/// «Viernes 18 de diciembre de 2026».
+String _diaLargo(DateTime d) => '${fechaLarga(d)} de ${d.year}';
+
+/// Los turnos míos que todavía no llegan: sus posiciones en la lista de fechas del san.
+List<int> misTurnosPorVenir(San san) {
+  final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
+  final List<DateTime> fechas = san.fechasCobro;
+  final List<int> r = <int>[];
+  for (int i = 0; i < fechas.length && i < san.cobros.length; i++) {
+    final DateTime f = DateTime(fechas[i].year, fechas[i].month, fechas[i].day);
+    if (f.isAfter(h) && san.cobros[i].any((Cobro c) => c.miembro == yo)) r.add(i);
+  }
+  return r;
+}
+
+/// Las entradas de «Cambiar mi turno» salen solo si el san anda y el servidor tiene las funciones.
+bool puedoOfrecerCambio(San san) =>
+    modoReal && cambiosReales.disponible == true && sanesReales.estadoDe[san.id] == 'activo' && misTurnosPorVenir(san).isNotEmpty;
+
+/// «Cambiar mi turno» en la tarjeta de mi cobro de la fecha [indice].
+class EnlaceCambiarMiTurno extends StatelessWidget {
+  const EnlaceCambiarMiTurno({super.key, required this.san, required this.indice});
+
+  final San san;
+  final int indice;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: cambiosReales,
+      builder: (BuildContext context, Widget? _) {
+        if (!puedoOfrecerCambio(san) || !misTurnosPorVenir(san).contains(indice)) return const SizedBox.shrink();
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => mostrarCambiarTurno(context, san, indice),
+            child: const Text('Cambiar mi turno'),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// «Cambiar de turno» del menú ⋮: si tengo un solo turno por venir va directo; si tengo varios, primero elijo.
+Future<void> cambiarDeTurnoDesdeMenu(BuildContext context, San san) async {
+  final List<int> mios = misTurnosPorVenir(san);
+  if (mios.isEmpty) return;
+  if (mios.length == 1) return mostrarCambiarTurno(context, san, mios.first);
+  final int? i = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext hoja) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: <Widget>[
+          Semantics(header: true, child: Text('¿Cuál turno quieres cambiar?', style: Theme.of(hoja).textTheme.titleLarge)),
+          const SizedBox(height: 8),
+          Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
+            for (final int k in mios)
+              Fila(
+                titulo: _diaLargo(san.fechasCobro[k]),
+                flecha: true,
+                alTocar: () => cerrarUnaVez(hoja, k),
+              ),
+          ]),
+        ],
+      ),
+    ),
+  );
+  if (i != null && context.mounted) await mostrarCambiarTurno(context, san, i);
+}
+
+/// La hoja «Cambiar tu turno» de la fecha [indice].
+Future<void> mostrarCambiarTurno(BuildContext context, San san, int indice) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (BuildContext hoja) => _HojaCambiarTurno(san: san, indice: indice, avisarEn: context),
+  );
+}
+
+class _HojaCambiarTurno extends StatefulWidget {
+  const _HojaCambiarTurno({required this.san, required this.indice, required this.avisarEn});
+
+  final San san;
+  final int indice;
+  final BuildContext avisarEn;
+
+  @override
+  State<_HojaCambiarTurno> createState() => _EstadoHojaCambiar();
+}
+
+class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
+  List<TurnoParaCambiar>? _turnos;
+  String? _error;
+  TurnoParaCambiar? _elegido;
+
+  String? get _miFechaId => fechaIdReal(widget.san.id, widget.indice);
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    final String? id = _miFechaId;
+    if (id == null) {
+      setState(() => _turnos = const <TurnoParaCambiar>[]);
+      return;
+    }
+    try {
+      final List<TurnoParaCambiar> t = await turnosParaCambiarReal(id);
+      if (mounted) setState(() => _turnos = t);
+    } on ErrorDeServidor catch (e) {
+      if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+    }
+  }
+
+  /// Quién organiza (su nombre) y si soy yo.
+  ({String nombre, bool soyYo}) get _organiza {
+    final LibroReal l = sanesReales.libro;
+    final String? fila = l.filaOrganiza(widget.san.id);
+    return (nombre: fila == null ? 'quien organiza' : _corto(l.nombreDe(fila)), soyYo: fila != null && l.misFilas.contains(fila));
+  }
+
+  String _explicacion(TurnoParaCambiar b) {
+    final ({String nombre, bool soyYo}) o = _organiza;
+    if (sanesReales.libro.esSinAppFila(b.miembroId)) {
+      return '${b.nombre} no tiene la app: lo aprueba quien organiza (${o.nombre}).';
+    }
+    if (o.soyYo) return 'Le pediremos a ${b.nombre} que acepte.';
+    return 'Le pediremos a ${b.nombre} que acepte. Después lo aprueba quien organiza (${o.nombre}).';
+  }
+
+  Future<void> _pedir() async {
+    final TurnoParaCambiar? b = _elegido;
+    final String? mia = _miFechaId;
+    if (b == null || mia == null) return;
+    await unaVez('pedir-cambio-${widget.san.id}', () async {
+      try {
+        await pedirCambioReal(widget.san.id, mia, b.miembroId, b.fechaId);
+        if (!mounted) return;
+        final BuildContext donde = widget.avisarEn;
+        if (!cerrarUnaVez(context)) return;
+        if (donde.mounted) avisar(donde, 'Listo: le avisamos a ${b.nombre}.');
+      } on ErrorDeServidor catch (e) {
+        if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final DateTime mia = widget.san.fechasCobro[widget.indice];
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: <Widget>[
+          Semantics(header: true, child: Text('Cambiar tu turno', style: t.textTheme.titleLarge)),
+          const SizedBox(height: 4),
+          Text('Tu turno: ${_diaLargo(mia)}', style: t.textTheme.bodyLarge),
+          const SizedBox(height: 16),
+          Text('¿Con quién quieres cambiar?', style: t.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          if (_turnos == null && _error == null)
+            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+          else if (_turnos != null && _turnos!.isEmpty)
+            Text(
+              'No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.',
+              style: t.textTheme.bodyMedium,
+            )
+          else if (_turnos != null)
+            Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
+              for (final TurnoParaCambiar x in _turnos!)
+                Fila(
+                  titulo: '${x.nombre} · ${_dia(x.fecha)}',
+                  marca: identical(x, _elegido) ? 'Elegido' : null,
+                  alTocar: () => setState(() {
+                    _elegido = x;
+                    _error = null;
+                  }),
+                ),
+            ]),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            ErrorConIcono(_error!),
+          ],
+          if (_elegido != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(_explicacion(_elegido!), style: t.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _pedir, child: const Text('Pedir el cambio')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// «Cambios de turno» en la pantalla del san: una fila por cambio, con los botones que el servidor permite.
+class TarjetaCambiosDeTurno extends StatelessWidget {
+  const TarjetaCambiosDeTurno({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: cambiosReales,
+      builder: (BuildContext context, Widget? _) {
+        final List<CambioReal> lista = cambiosReales.de(san.id);
+        if (cambiosReales.disponible != true || lista.isEmpty) return const SizedBox.shrink();
+        return Grupo(titulo: 'Cambios de turno', hijos: <Widget>[
+          for (final CambioReal c in lista) _FilaCambio(key: ValueKey<String>('cambio-${c.id}'), cambio: c),
+        ]);
+      },
+    );
+  }
+}
+
+class _FilaCambio extends StatelessWidget {
+  const _FilaCambio({super.key, required this.cambio});
+
+  final CambioReal cambio;
+
+  String get _organiza {
+    final LibroReal l = sanesReales.libro;
+    final String? fila = l.filaOrganiza(cambio.sanId);
+    return fila == null ? 'quien organiza' : _corto(l.nombreDe(fila));
+  }
+
+  String get _texto {
+    final CambioReal c = cambio;
+    final String a = _dia(c.fechaDe);
+    final String b = _dia(c.fechaCon);
+    switch (c.estado) {
+      case 'pedido':
+        if (c.puedoResponder) return '${c.deNombre} quiere cambiar su turno del $a por el tuyo del $b.';
+        if (c.miPapel == 'pido') return 'Esperando a que ${c.conNombre} acepte.';
+        return '${c.deNombre} pidió cambiar su turno del $a por el de ${c.conNombre} del $b. Falta que ${c.conNombre} acepte.';
+      case 'por_aprobar':
+        if (c.puedoAprobar) return '${c.deNombre} y ${c.conNombre} quieren cambiar sus turnos: $a ↔ $b.';
+        return 'Esperando a que $_organiza lo apruebe.';
+      case 'aceptado':
+        if (c.miPapel == 'pido') return 'Cambio aprobado: ahora cobras el $b.';
+        if (c.miPapel == 'me_piden') return 'Cambio aprobado: ahora cobras el $a.';
+        return 'Cambio aprobado: ${c.deNombre} cobra el $b y ${c.conNombre} el $a.';
+      case 'rechazado':
+        return 'No se aceptó el cambio.';
+      case 'cancelado':
+        return c.miPapel == 'pido' ? 'Retiraste el pedido.' : '${c.deNombre} retiró el pedido.';
+    }
+    return '';
+  }
+
+  Future<void> _accion(BuildContext context, String clave, Future<void> Function() hacer) async {
+    await unaVez('cambio-$clave-${cambio.id}', () async {
+      try {
+        await hacer();
+      } on ErrorDeServidor catch (e) {
+        if (context.mounted && !e.sesionVencida) avisar(context, e.mensaje);
+      }
+    });
+  }
+
+  Future<bool> _confirmar(BuildContext context, String texto, String boton) async {
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        content: Text(texto),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(boton)),
+        ],
+      ),
+    );
+    return si == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final CambioReal c = cambio;
+    final String a = _dia(c.fechaDe);
+    final String b = _dia(c.fechaCon);
+    final List<Widget> botones = <Widget>[
+      if (c.puedoResponder) ...<Widget>[
+        FilledButton.tonal(
+          onPressed: () async {
+            if (!await _confirmar(context, 'Si aceptas, pasas a cobrar el $a en vez del $b.', 'Aceptar')) return;
+            if (context.mounted) await _accion(context, 'acepta', () => responderCambioReal(c, true));
+          },
+          child: const Text('Aceptar'),
+        ),
+        TextButton(
+          onPressed: () => _accion(context, 'noacepta', () => responderCambioReal(c, false)),
+          child: const Text('No aceptar'),
+        ),
+      ],
+      if (c.puedoAprobar) ...<Widget>[
+        FilledButton.tonal(
+          onPressed: () async {
+            if (!await _confirmar(context, '${c.deNombre} cobrará el $b y ${c.conNombre} el $a.', 'Aprobar')) return;
+            if (context.mounted) await _accion(context, 'aprueba', () => resolverCambioReal(c, true));
+          },
+          child: const Text('Aprobar'),
+        ),
+        TextButton(
+          onPressed: () => _accion(context, 'noaprueba', () => resolverCambioReal(c, false)),
+          child: const Text('No aprobar'),
+        ),
+      ],
+      if (c.puedoCancelar)
+        TextButton(
+          onPressed: () => _accion(context, 'retira', () => cancelarCambioReal(c)),
+          child: const Text('Retirar el pedido'),
+        ),
+    ];
+    return Fila(
+      inicio: const CuadritoIcono(IconoMiSan.ronda),
+      titulo: _texto,
+      pie: botones.isEmpty ? null : Wrap(spacing: 8, runSpacing: 4, children: botones),
+    );
+  }
+}

@@ -14,6 +14,8 @@ import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComisi
 import '../real/detalle_cobro.dart' show FilaDetalleCobro, textoPersonasQuePagaron;
 import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
+import 'real/cambios_real.dart';
+import '../real/cambios_reales.dart' show cambiosReales;
 import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
@@ -49,6 +51,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   void initState() {
     super.initState();
     _vista = widget.pestana.clamp(0, 2).toInt();
+    if (modoReal) cambiosReales.cargarSan((widget.san ?? contabilidad).id);
   }
 
   @override
@@ -137,6 +140,7 @@ class _PestanaCobros extends StatelessWidget {
       builder: (BuildContext context, Widget? _) => ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
+          if (modoReal) TarjetaCambiosDeTurno(san: san),
           if (fechas.isEmpty)
             Grupo(hijos: <Widget>[
               Fila(
@@ -373,6 +377,7 @@ class _FilaFecha extends StatelessWidget {
           child: Text('Ver el detalle ›',
               style: tt.labelMedium!.copyWith(color: context.col.primario, fontWeight: FontWeight.w600)),
         ),
+        if (modoReal) EnlaceCambiarMiTurno(san: san, indice: indice),
       ],
     );
   }

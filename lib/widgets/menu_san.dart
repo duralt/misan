@@ -10,6 +10,8 @@ import '../sin_terminar.dart' show sinTerminar;
 import '../pantallas/salida.dart' show hojaPedirSalir;
 import '../pantallas/real/salida_real.dart' show pedirSalirReal;
 import '../pantallas/real/gestion_san_real.dart';
+import '../pantallas/real/cambios_real.dart' show cambiarDeTurnoDesdeMenu, puedoOfrecerCambio;
+import '../real/cambios_reales.dart' show cambiosReales;
 import '../real/sanes_reales.dart' show sanesReales;
 import '../pantallas/dividir.dart';
 import '../pantallas/estado_cuenta.dart';
@@ -106,6 +108,8 @@ class MenuSan extends StatelessWidget {
             borrarSanConAvisoReal(context, san);
           } else if (v == 'salirFormando') {
             salirDeEsteSanReal(context, san);
+          } else if (v == 'cambiarTurno') {
+            cambiarDeTurnoDesdeMenu(context, san);
           } else if (v == 'reportar') {
             Navigator.of(context).pushNamed('/reportar', arguments: '/san/${san.id}');
           } else {
@@ -166,6 +170,8 @@ class MenuSan extends StatelessWidget {
             value: 'dividir',
             child: Text(etiquetaDeDividir(contextoDeSan(san)!)),
           ),
+        if (modoReal && puedoOfrecerCambio(san))
+          const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
         if (modoReal && admin)
           const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')

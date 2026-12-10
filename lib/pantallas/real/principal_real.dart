@@ -4,6 +4,7 @@ import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
+import '../../real/cambios_reales.dart';
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
@@ -73,6 +74,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   void initState() {
     super.initState();
     sanesReales.addListener(_repintar);
+    cambiosReales.addListener(_repintar);
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
     adminReal.addListener(_repintar);
@@ -84,6 +86,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   @override
   void dispose() {
     sanesReales.removeListener(_repintar);
+    cambiosReales.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
     adminReal.removeListener(_repintar);
@@ -184,6 +187,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       });
       // Los avisos se leen aparte: no frenan Inicio ni enseñan error aquí.
       avisosReales.cargar();
+      cambiosReales.cargarTodos();
       celularPropio.cargar();
       adminReal.preguntar();
       _pedirTerminos(leida);
@@ -400,7 +404,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Fila(
                     inicio: Icon(Icons.info_outline_rounded),
                     titulo: 'Versión de prueba',
-                    subtitulo: 'Dividir un número y cambios de turno llegan después.',
+                    subtitulo: 'Dividir un número llega después.',
                   ),
                 ]),
               ]),
@@ -455,6 +459,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
       if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
       ...filasDePagosReal(context, resumen: true),
+      for (final CambioReal c in cambiosReales.todos)
+        if (c.puedoResponder || c.puedoAprobar)
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.ronda),
+            titulo: 'Cambio de turno en ${c.sanNombre}: falta tu respuesta',
+            flecha: true,
+            alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
+          ),
       if (sanesReales.misInvitaciones.isNotEmpty)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
