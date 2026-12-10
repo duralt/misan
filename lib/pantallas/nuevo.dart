@@ -191,6 +191,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     };
   }
 
+  FilaImportada _filaDeJson(Map<String, Object?> x) => FilaImportada(
+        nombre: x['n']! as String,
+        telefono: x['t']! as String,
+        numeros: x['u'] as int?,
+        medio: x['m']! as bool,
+        fraccion: x['fr']! as bool,
+        total: x['to'] as int?,
+        fechaTexto: x['f']! as String,
+      );
+
   void _leerExcelDeCampos(Map<String, Object?> c) {
     if (widget.excel != null) return;
     if (c['conExcel'] != true) return;
@@ -202,16 +212,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         yoFila: e['yoFila'] as int?,
         misUnidades: e['misUnidades'] as int?,
         filas: <FilaImportada>[
-          for (final Object? x in e['filas']! as List<Object?>)
-            FilaImportada(
-              nombre: (x! as Map<String, Object?>)['n']! as String,
-              telefono: x['t']! as String,
-              numeros: x['u'] as int?,
-              medio: x['m']! as bool,
-              fraccion: x['fr']! as bool,
-              total: x['to'] as int?,
-              fechaTexto: x['f']! as String,
-            ),
+          for (final Object? x in e['filas']! as List<Object?>) _filaDeJson(x! as Map<String, Object?>),
         ],
       );
     } catch (_) {
