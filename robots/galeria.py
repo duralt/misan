@@ -291,7 +291,7 @@ def falta(pantalla, motivo):
     print(f"      FALTA {pantalla}: {motivo}", flush=True)
 
 
-SOLO = r"R3v"   # solo estas pantallas (vacío = todas)
+SOLO = r"(descargas|R3a)"   # solo estas pantallas (vacío = todas)
 CREADAS = []
 
 
@@ -2029,9 +2029,9 @@ def pasos(G):
         except Exception as ex:
             nota(f"[R3 {etq}] {desc}: SE DETUVO: {type(ex).__name__} {u.limpio(ex)[:200]}")
 
-    def r3_alexis():
-        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
-        R = cuenta("xa", "Rosa", "Alexis", creadas=CREADAS)
+    def r3_alexis(ruta=None, letra="xa"):
+        ruta = ruta or os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+        R = cuenta(letra, "Rosa", "Alexis", creadas=CREADAS)
         p = abrir(R)
         tocar(p, r"^Nuevo san$")
         tocar(p, r"Crear un san")
@@ -2099,6 +2099,7 @@ def pasos(G):
             else:
                 nota("[R3 Alexis] no se pudo tocar «Listo»; se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:260])
     T("R3a Excel con la estructura del de Alexis", r3_alexis)
+    T("R3a Excel con la plantilla de la app sin tocar", lambda: r3_alexis(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "xp"))
 
     def r3_variantes():
         origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
