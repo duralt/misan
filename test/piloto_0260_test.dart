@@ -114,6 +114,9 @@ void main() {
     alPulsar!();
     alPulsar();
     await tester.pumpAndSettle();
+    // El servidor falso demora: se espera su respuesta y lo que sigue.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('la versión es la 0.26.0', (tester) async {
