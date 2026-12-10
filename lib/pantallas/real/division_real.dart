@@ -518,6 +518,7 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
   bool _cargando = true;
   bool _ocupado = false;
   String? _error;
+  String? _respuesta;
   DivisionReal? _d;
 
   bool get _haySesion => sesionReal.actual != null;
@@ -559,17 +560,16 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
       _ocupado = true;
       _error = null;
     });
-    final NavigatorState nav = Navigator.of(context);
     try {
       await responderDivisionConClaveReal(widget.clave, acepta);
       divisionPendiente = null;
       if (!mounted) return;
-      nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
-      avisar(
-          context,
-          acepta
-              ? 'Listo: aceptaste. Falta que quien organiza lo apruebe.'
-              : 'Listo: le avisamos a ${d.deNombre} que no aceptaste.');
+      setState(() {
+        _ocupado = false;
+        _respuesta = acepta
+            ? 'Listo: aceptaste. Falta que quien organiza lo apruebe.'
+            : 'Listo: le avisamos a ${d.deNombre} que no aceptaste.';
+      });
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       setState(() {
@@ -610,7 +610,10 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
       if (d.sanEmpezado && d.monto != null) {
         cuerpo.add(Text('El san ya empezó: para entrar pagas ${rd(d.monto!)}.'));
       }
-      if (d.puedoResponder) {
+      if (_respuesta != null) {
+        cuerpo.add(const SizedBox(height: 16));
+        cuerpo.add(Text(_respuesta!, style: t.textTheme.titleMedium));
+      } else if (d.puedoResponder) {
         cuerpo.add(const SizedBox(height: 16));
         cuerpo.add(FilledButton(onPressed: _ocupado ? null : () => _responder(true), child: const Text('Aceptar')));
         cuerpo.add(const SizedBox(height: 8));

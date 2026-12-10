@@ -115,6 +115,8 @@ class MenuSan extends StatelessWidget {
             borrarSanConAvisoReal(context, san);
           } else if (v == 'salirFormando') {
             salirDeEsteSanReal(context, san);
+          } else if (v == 'dividir') {
+            dividirMiNumeroReal(context, san);
           } else if (v == 'cambiarTurno') {
             cambiarDeTurnoDesdeMenu(context, san);
           } else if (v == 'reportar') {
@@ -147,10 +149,6 @@ class MenuSan extends StatelessWidget {
             requierePlus(context, () => exportarSan(context, san), sanId: san.id);
             break;
           case 'dividir':
-            if (modoReal) {
-              dividirMiNumeroReal(context, san);
-              break;
-            }
             final ContextoDivision? c = contextoDeSan(san);
             if (c != null) dividirMiNumero(context, c);
             break;
