@@ -308,7 +308,7 @@ def e2(nav, ana, beto, caro, est):
 # ---------------------------------------------------------------- E3
 def e3(nav, ana, beto, caro, est):
     san, nombre = est["san"], est["nombre"]
-    cupo_tres = lambda n: {"nombre": n, "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 500,
+    cupo_tres = lambda n: {"nombre": n, "modalidad": "igual", "frecuencia": "semanal", "dias": u.dia_de(u.pn.fecha_en(30)), "cuota": 500,
                            "cupo": 3, "primer_pago": u.pn.fecha_en(30), "mis_numeros": 1, "entran_solos": True}
     st, secreto = ana.rpc("crear_san", p=cupo_tres(f"Secreto Robot {u.CORRIDA[:4]}"))
     if st >= 300:
@@ -545,7 +545,7 @@ def e4(nav, ana, beto, caro, est):
     nombre = f"Comprobantes {u.CORRIDA[:4]}"
     f_a, f_b = date.today() - timedelta(days=14), date.today() - timedelta(days=7)
     f_c = date.today() + timedelta(days=7)
-    st, san = ana.rpc("crear_san", p={"nombre": nombre, "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [1],
+    st, san = ana.rpc("crear_san", p={"nombre": nombre, "modalidad": "por_numeros", "frecuencia": "semanal", "dias": u.dia_de(f_a.isoformat()),
                                        "cuota": 1000, "cupo": 3, "numeros_por_fecha": 1, "tope_por_persona": 1,
                                        "orden": "a_mano", "primer_pago": f_a.isoformat(), "mis_numeros": 1})
     if st >= 300:

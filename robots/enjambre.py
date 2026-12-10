@@ -382,7 +382,7 @@ def volver_a_armar(nav, robot, p, nombre_san):
 def ronda_personas(nav, robot):
     print("-- agregar y editar personas", flush=True)
     st, san = robot.rpc("crear_san", p={"nombre": f"Personas {u.CORRIDA[:4]}", "modalidad": "igual", "frecuencia": "semanal",
-                                         "dias": [1], "cuota": 1000, "cupo": 20, "primer_pago": u.pn.fecha_en(30),
+                                         "dias": u.dia_de(u.pn.fecha_en(30)), "cuota": 1000, "cupo": 20, "primer_pago": u.pn.fecha_en(30),
                                          "mis_numeros": 1, "entran_solos": True})
     if st >= 300:
         fallo("enjambre: crear el san de personas", f"{st} {u.msg(san)}")

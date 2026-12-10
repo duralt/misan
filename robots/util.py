@@ -397,3 +397,9 @@ def botones(pagina):
     except Exception:
         return "(no se pudo leer)"
     return limpio(" | ".join(v))
+
+
+def dia_de(fecha):
+    """Día de la semana (1 = lunes) de una fecha ISO: el primer pago de un san semanal debe caer en su día."""
+    import datetime as _d
+    return [_d.date.fromisoformat(str(fecha)[:10]).isoweekday()]

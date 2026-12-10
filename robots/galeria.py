@@ -84,6 +84,8 @@ def crear_san(dueno, nombre, **extra):
     p = {"nombre": nombre, "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 1000, "cupo": 4,
          "primer_pago": (hoy() - timedelta(days=14)).isoformat(), "mis_numeros": 1, "entran_solos": True, "ganancia_pct": 0}
     p.update(extra)
+    if "dias" not in extra or p["frecuencia"] == "semanal" and (date.fromisoformat(p["primer_pago"]).isoweekday() not in p["dias"]):
+        p["dias"] = u.dia_de(p["primer_pago"])   # el primer pago siempre cae en su día
     st, r = dueno.rpc("crear_san", p=p)
     if st >= 300:
         raise RuntimeError(f"crear_san {nombre}: {st} {u.msg(r)[:100]}")
@@ -291,6 +293,8 @@ def falta(pantalla, motivo):
 
 def T(nombre, fn):
     """Ejecuta una pantalla; si no se pudo, la anota como FALTA (nunca inventa otra captura en su lugar)."""
+    if u.NAVEGADOR == "chromium" and not re.match(r"(descargas|G\d)", nombre):
+        return   # chromium solo corre las pantallas de las descargas y las G
     try:
         fn()
     except Exception as ex:
@@ -639,8 +643,6 @@ def pasos(G):
     fch = G["fch1"]
 
     T("descargas de verdad", lambda: descargas(G))
-    if u.NAVEGADOR == "chromium":
-        return
 
     # ---- entrada y registro
     def entrar():
@@ -810,7 +812,18 @@ def pasos(G):
                 escribir_libre(p, r"^Personas|^Números", "8" if rama == "por números" else "6")
                 seguir()
             elif m.startswith("En cada fecha"):
-                opcion(r"^Uno solo")
+                # G3 (0.32.2): sin opción marcada; «Varios» ofrece botones calculados («N por fecha · M fechas»)
+                antes_g3 = marcas(p)
+                ver("", "«En cada fecha, ¿cuántos números cobran?» al entrar (sin opción marcada)")
+                leido_g3 = " | ".join(x[:60] for x in u.leidos(p))[:260]
+                nota(f"[Paso a paso] G3 ({rama}) al entrar: {leido_g3}")
+                tocar(p, r"^Varios en la misma fecha", espera=8)
+                p.wait_for_timeout(1500)
+                ver("", "G3: tras «Varios en la misma fecha»: botones «N por fecha · M fechas»")
+                botones = [x.split("\n")[0] for x in u.leidos(p) if re.search(r"por fecha ·", x)]
+                nota(f"[Paso a paso] G3 ({rama}) botones calculados con 8 números: {botones or 'NINGUNO → MAL'}; ✓ antes de elegir: " + ("ninguno" if marcas(p) < 60 else "HAY ✓ → MAL"))
+                tocar(p, r"^4 por fecha", espera=8)
+                p.wait_for_timeout(1500)
             elif m.startswith("¿Cuántos números puede"):
                 opcion(r"^Los que quiera")
             elif m.startswith("¿Quién reparte"):
@@ -873,7 +886,8 @@ def pasos(G):
         nota(f"[Paso a paso] ({rama}) tras «Crear san» se lee: " + " | ".join(x[:50] for x in u.leidos(p))[:200])
         foto(p, f"pap-{clave}-creado", f"Paso a paso ({rama}): tras «Crear san»", "resumen → Crear san")
         esperado = {"nombre": nombre, **(esperado_extra or {})}
-        medir_san(r, nombre, esperado)
+        fila_san = medir_san(r, nombre, esperado)
+        G["pap_" + clave] = fila_san
         return p
 
     def asistente():
@@ -887,8 +901,8 @@ def pasos(G):
             foto(p, "invita-enlace", "«Invita con el enlace»: el enlace del san, «Enviar por WhatsApp» y «Copiar el mensaje»", "¿Cómo vas a llenar? → Con un enlace")
         if hay(p, r"¿Cómo vas a llenar tu san\?"):
             T("invita con el enlace", enlace)
-    T("paso a paso: igual para todos", asistente)
-    T("paso a paso: por números", lambda: paso_a_paso(W, "por números", "Tanda de los jueves", "numeros", {"modalidad": "por_numeros", "frecuencia": "mensual", "cuota": 2500, "cupo": 8, "ganancia": 0, "pago_via": "organizadora"}))
+    T("G2 paso a paso: igual para todos", asistente)
+    T("G3 paso a paso: por números", lambda: paso_a_paso(W, "por números", "Tanda de los jueves", "numeros", {"modalidad": "por_numeros", "frecuencia": "mensual", "cuota": 2500, "cupo": 8, "numeros_por_fecha": 4, "ganancia": 0, "pago_via": "organizadora"}))
 
     def armar_s3():
         p = a_san(C, n3)
@@ -1456,7 +1470,8 @@ def pasos(G):
             s = crear_san(C, nombre_san, cuota=1500, cupo=cupo, orden=orden, entran_solos=False, primer_pago=(hoy() + timedelta(days=21)).isoformat())
             q = armar_de(C, nombre_san)
             pasos_hechos.append("abrir Armar")
-            # --- persona 1: sin «para quién», 1 número, con turno; «Agregar y enviar por WhatsApp» con doble toque
+            # --- G5 (0.32.2): «Agregar» deja la hoja con «Listo: agregamos a X.»; WhatsApp / copiar salen en ESE toque; 3 ciclos sin cerrar la hoja
+            pasos_hechos.append("G5: abrir la hoja Agregar persona")
             q.wait_for_timeout(1500)
             for _i in range(3):
                 tocar(q, r"^Agregar persona$", espera=10)
@@ -1467,75 +1482,93 @@ def pasos(G):
                 except Exception:
                     q.wait_for_timeout(1500)
             q.wait_for_timeout(1000)
-            foto(q, f"hoja-agregar-con-su-enlace-{orden}", "Hoja «Agregar persona» en la 0.31.0: «Con su enlace» / «La llevo yo», «¿Para quién es? (opcional)», números, turno y los tres botones", f"Armar ({nombre_san}) → Agregar persona")
-            capturado(q)
-            if con_turnos:
-                tocar(q, r"^El primero$", espera=6)
-                q.wait_for_timeout(800)
-            pasos_hechos.append("persona 1: agregar y enviar por WhatsApp (doble toque)")
-            tocar(q, r"^Agregar y enviar por WhatsApp$", espera=8, doble=True)
-            q.wait_for_timeout(3500)
-            ms = [m for m in miembros_de(s) if m.get("rol") != "organizadora" and m.get("persona_id") is None]
-            cods = codigos_de(s)
-            ms1 = [m for m in ms if m["id"] in cods]
-            items = capturado(q)
-            url = next((i["v"] for i in items if i["k"] == "open"), "")
-            texto = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("text", [""])[0] if url else ""
-            cod1 = cods.get(ms1[0]["id"]) if ms1 else None
-            nota(f"[{orden}] Persona 1, «Agregar y enviar por WhatsApp» con DOBLE toque: filas de invitados en la base {len(ms1)} (esperado 1) → " + ("BIEN" if len(ms1) == 1 else "MAL")
-                 + f"; estado {ms1[0]['estado'] if ms1 else '-'}, nombre «{ms1[0]['nombre'] if ms1 else '-'}», con código: {'sí' if cod1 else 'NO'}")
-            nota(f"[{orden}] Persona 1, wa.me abierto: " + (urllib.parse.unquote(url).replace(cod1 or '§', '<código>')[:300] if url else "no abrió nada") + "; el texto lleva su código: " + ("sí → BIEN" if (cod1 and cod1 in texto) else "NO → MAL"))
-            if len(ms1) != 1 or not cod1:
-                raise RuntimeError("la persona 1 no quedó como invitada con código")
-            # --- persona 2: con «para quién» + «Agregar y copiar el mensaje»
-            pasos_hechos.append("persona 2: agregar y copiar el mensaje")
+            foto(q, f"hoja-agregar-con-su-enlace-{orden}", "Hoja «Agregar persona» (0.32.2): «Con su enlace» / «La llevo yo», «¿Para quién es? (opcional)», números, turno y el botón «Agregar»", f"Armar ({nombre_san}) → Agregar persona")
+            previos = set(codigos_de(s).keys())
+            ciclos = [("", "El primero", "wa"), ("Doña Mercedes Rosario", "El último", "copia"), ("Nicolás Ferreira", "El último", "wa")]
+            nuevos, textos_g5 = [], []
+            for k, (para, turno, via) in enumerate(ciclos, 1):
+                pasos_hechos.append(f"G5 ciclo {k}: agregar")
+                if k > 1:
+                    tocar(q, r"^Agregar otra persona$", espera=8)
+                    q.wait_for_timeout(1200)
+                if para:
+                    escribir_libre(q, r"Para quién es", para)
+                if con_turnos:
+                    tocar(q, rf"^{turno}$", espera=6)
+                    q.wait_for_timeout(800)
+                capturado(q)
+                tocar(q, r"^Agregar$", espera=8)
+                esperar(q, r"Listo: agregamos a", espera=15)
+                q.wait_for_timeout(1200)
+                frase = next((x for x in u.leidos(q) if "Listo: agregamos a" in x), "")
+                nombre_k = re.sub(r"^.*Listo: agregamos a (.*?)\.?$", r"\1", frase.split("\n")[0]).strip()
+                cods_k = codigos_de(s)
+                nm = [m for m in miembros_de(s) if m["id"] in cods_k and m["id"] not in previos]
+                previos |= {m["id"] for m in nm}
+                m_k = nm[0] if nm else None
+                cod_k = cods_k.get(m_k["id"]) if m_k else None
+                nota(f"[{orden}] G5 ciclo {k}: tras «Agregar» la hoja dice «{frase[:80]}»; en la base nuevas filas con código: {len(nm)} (esperado 1) → " + ("BIEN" if len(nm) == 1 else "MAL") + f"; nombre «{m_k['nombre'] if m_k else '-'}»")
+                if k == 1:
+                    foto(q, f"hoja-agregada-{orden}", "Hoja tras «Agregar»: «Listo: agregamos a X.» con «Enviarle la invitación por WhatsApp», «Copiar el mensaje», «Agregar otra persona» y «Cerrar»", f"Armar ({nombre_san}) → Agregar persona → Agregar", abajo=False)
+                if not m_k:
+                    raise RuntimeError(f"el ciclo {k} no creó a la persona")
+                nuevos.append(m_k)
+                capturado(q)
+                if via == "wa":
+                    tocar(q, r"^Enviarle la invitación por WhatsApp$", espera=8)
+                else:
+                    tocar(q, r"^Copiar el mensaje$", espera=8)
+                q.wait_for_timeout(1500)
+                aviso = bool(hay(q, r"Copiamos el mensaje de"))
+                items = capturado(q)
+                if via == "wa":
+                    url = next((i["v"] for i in items if i["k"] == "open"), "")
+                    texto = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("text", [""])[0] if url else ""
+                    abrio = "wa.me" in url
+                else:
+                    texto = next((i["v"] for i in items if i["k"] == "copy"), "")
+                    abrio = bool(texto)
+                textos_g5.append(texto)
+                lleva_cod = bool(cod_k and cod_k in texto)
+                lleva_nom = bool(m_k["nombre"] and m_k["nombre"] in texto)
+                fechas_t = re.findall(r"Cobras el ([^.]*)\.", texto)
+                bien = abrio and lleva_cod and lleva_nom and (via == "wa" or aviso)
+                nota(f"[{orden}] G5 ciclo {k} ({'WhatsApp' if via == 'wa' else 'Copiar el mensaje'}) en ESE toque: " + (("abrió wa.me" if abrio else "NO abrió nada") if via == "wa" else ("copió" if abrio else "NO copió nada") + "; aviso «Copiamos el mensaje de…»: " + ("sí" if aviso else "NO"))
+                     + f"; el texto lleva el código de ESA persona: {'sí' if lleva_cod else 'NO'}; su nombre: {'sí' if lleva_nom else 'NO'}; su fecha: {fechas_t[0] if fechas_t else '(sin «Cobras el»)'} → " + ("BIEN" if bien else "MAL")
+                     + f"; texto exacto: «{texto.replace(chr(10), ' ⏎ ').replace(cod_k or chr(167), '<código>')}»")
+            if len(set(textos_g5)) == 3:
+                nota(f"[{orden}] G5: los tres mensajes de los tres ciclos son distintos entre sí → BIEN")
+            else:
+                nota(f"[{orden}] G5: hay mensajes repetidos entre ciclos → MAL")
+            tocar(q, r"^Cerrar$", espera=8)
             q.wait_for_timeout(1500)
-            for _i in range(3):
-                tocar(q, r"^Agregar persona$", espera=10)
-                try:
-                    esperar(q, r"Con su enlace", espera=8)
-                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
-                    break
-                except Exception:
-                    q.wait_for_timeout(1500)
-            q.wait_for_timeout(800)
-            escribir_libre(q, r"Para quién es", "Doña Mercedes Rosario")
-            if con_turnos:
-                tocar(q, r"^El último$", espera=6)
-                q.wait_for_timeout(800)
-            tocar(q, r"^Agregar y copiar el mensaje$", espera=8)
-            q.wait_for_timeout(1200)
-            aviso_pantalla = hay(q, r"Copiamos el mensaje")
-            q.wait_for_timeout(1800)
-            nota(f"[{orden}] Persona 2: el aviso «Copiamos el mensaje» " + ("salió" if aviso_pantalla else "no se vio") + " en pantalla")
-            leer_capturas(q, f"[{orden}] Persona 2 «Agregar y copiar el mensaje»")
-            m2 = next((m for m in miembros_de(s) if m["nombre"] == "Doña Mercedes Rosario"), None)
+            ms1, m2, m3 = [nuevos[0]], nuevos[1], nuevos[2]
             cods = codigos_de(s)
-            cod2 = cods.get(m2["id"]) if m2 else None
-            nota(f"[{orden}] Persona 2 en la base: " + (f"estado {m2['estado']}, con código: {'sí' if cod2 else 'NO'}" if m2 else "NO existe → MAL"))
-            if not (m2 and cod2):
-                raise RuntimeError("la persona 2 no quedó como invitada con código")
-            # --- persona 3: «Solo agregar»
-            pasos_hechos.append("persona 3: solo agregar")
-            q.wait_for_timeout(1500)
-            for _i in range(3):
-                tocar(q, r"^Agregar persona$", espera=10)
-                try:
-                    esperar(q, r"Con su enlace", espera=8)
-                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
-                    break
-                except Exception:
-                    q.wait_for_timeout(1500)
-            q.wait_for_timeout(800)
-            escribir_libre(q, r"Para quién es", "Nicolás Ferreira")
-            tocar(q, r"^Solo agregar$", espera=8)
-            q.wait_for_timeout(3000)
-            m3 = next((m for m in miembros_de(s) if m["nombre"] == "Nicolás Ferreira"), None)
-            cods = codigos_de(s)
-            cod3 = cods.get(m3["id"]) if m3 else None
-            nota(f"[{orden}] Persona 3 «Solo agregar»: " + (f"estado {m3['estado']}, con código: {'sí' if cod3 else 'NO'}" if m3 else "NO existe → MAL"))
-            if not (m3 and cod3):
-                raise RuntimeError("la persona 3 no quedó como invitada con código")
+            cod1, cod2, cod3 = cods.get(ms1[0]["id"]), cods.get(m2["id"]), cods.get(m3["id"])
+            # filas de Armar: «Enviarle la invitación» / «Copiar el mensaje»
+            pasos_hechos.append("G5: filas de Armar")
+            for etiqueta, patron in (("Enviarle la invitación", r"^Enviarle la invitación$"), ("Copiar el mensaje", r"^Copiar el mensaje$")):
+                capturado(q)
+                if not opt(q, patron, 6):
+                    for _r in range(4):
+                        rodar(q, 450)
+                        q.wait_for_timeout(500)
+                        if opt(q, patron, 2):
+                            break
+                    else:
+                        nota(f"[{orden}] G5 fila de Armar «{etiqueta}»: no se encontró en pantalla (con turno la fila va plegada en la fecha); se lee: " + " | ".join(x[:40] for x in u.leidos(q))[:200])
+                        rodar(q, -5000)
+                        continue
+                q.wait_for_timeout(1500)
+                its = capturado(q)
+                tx = next((i["v"] for i in its if i["k"] in ("open", "copy")), "")
+                tx = urllib.parse.parse_qs(urllib.parse.urlsplit(tx).query).get("text", [tx])[0] if tx.startswith("http") and "wa.me" in tx else tx
+                de = [n_ for n_, c_ in (("persona 1", cod1), ("persona 2", cod2), ("persona 3", cod3)) if c_ and c_ in tx]
+                nota(f"[{orden}] G5 fila de Armar «{etiqueta}» (la primera visible): " + ("sin salida" if not tx else f"salió el mensaje con el código de {', '.join(de) or 'NINGUNA persona conocida → MAL'}; aviso «Copiamos…»: " + ("sí" if hay(q, r"Copiamos el mensaje de") else "no")))
+                rodar(q, -5000)
+            for n_i, (m_i, c_i) in enumerate(((ms1[0], cod1), (m2, cod2), (m3, cod3)), 1):
+                if not c_i:
+                    raise RuntimeError(f"la persona {n_i} no quedó como invitada con código")
             foto(q, f"armar-con-enlaces-{orden}", "Armar con tres personas agregadas «Con su enlace» (Sin aceptar, «Enviarle la invitación», «Copiar el mensaje»)", f"Armar ({nombre_san}) tras agregar con enlace")
             antes = {m1["id"]: cods[m1["id"]] for m1 in (m2, m3)}   # la que acepta pierde su código al entrar: no cuenta
             # --- la primera invitada abre SU enlace y acepta ANTES de «Listo»
@@ -1547,7 +1580,10 @@ def pasos(G):
             pi.wait_for_timeout(3000)
             esperar(pi, r"te invitó|Aceptar invitación|invitación", espera=15)
             vista = u.volcado(pi, 700)
-            fecha_visible = bool(re.search(r"Cobras el|Cobra el", vista))
+            tarjeta = " | ".join(u.leidos(pi))
+            g6 = {"Pagas RD$…": r"Pagas RD\$[\d,]+ cada", "Cobras RD$… una vez": r"Cobras RD\$[\d,]+ una vez", "su fecha o su frase": r"Tu fecha de cobro:|Tu fecha sale por sorteo|Tu fecha la pone", "personas, contándote a ti": r"personas, contándote a ti"}
+            nota(f"[{orden}] G6 tarjeta de invitación personal: " + "; ".join(f"{k_}: {'sí' if re.search(v_, tarjeta) else 'NO'}" for k_, v_ in g6.items()) + f"; «Ya no quedan lugares»: {'SÍ → MAL' if re.search('Ya no quedan lugares', tarjeta) else 'no → BIEN'}; se lee: " + tarjeta[:520])
+            fecha_visible = bool(re.search(r"Cobras el|Cobra el|Tu fecha de cobro", vista))
             nota(f"[{orden}] Lo que ve la invitada al abrir SU enlace antes de «Listo»: {vista} → " + ("muestra su fecha de cobro" if fecha_visible else ("dice «Tu fecha de cobro se confirma cuando…» (sin fecha)" if "se confirma" in vista else "sin fecha de cobro")))
             foto(pi, f"enlace-personal-invitada-{orden}", "Invitación personal (`/u/<código>`) vista por quien tiene cuenta, antes de que quien organiza toque «Listo»", "enlace personal de «Con su enlace»")
             tocar(pi, r"^Aceptar$|^Aceptar invitación$", espera=8)
@@ -1629,8 +1665,8 @@ def pasos(G):
             nota(f"[{orden}] SE DETUVO en el paso «{pasos_hechos[-1]}»: {u.limpio(ex)[:260]}")
             raise
 
-    T("Con su enlace de punta a punta (orden a mano)", lambda: e2e_enlace("a_mano", "San del taller", 4, True))
-    T("Con su enlace en un san por sorteo", lambda: e2e_enlace("sorteo_app", "San de la cuadra", 4, False))
+    T("G5 Con su enlace de punta a punta (orden a mano)", lambda: e2e_enlace("a_mano", "San del taller", 4, True))
+    T("G5 Con su enlace en un san por sorteo", lambda: e2e_enlace("sorteo_app", "San de la cuadra", 4, False))
 
     # ---- «Desde Excel» con la plantilla que descarga la app (0.31.0)
     def xlsx_con_filas(origen, filas, destino):
@@ -1729,6 +1765,23 @@ def pasos(G):
                 elif hay(p, r"¿Cobras comisión"):
                     vistas_x.append("comisión")
                     tocar(p, r"^No\b", espera=6)
+                elif hay(p, r"En cada fecha, ¿cuántos números cobran"):
+                    vistas_x.append("cuántos cobran")
+                    nota(f"[Excel {camino}] G4 se preguntó «En cada fecha, ¿cuántos números cobran?»; se lee: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
+                    foto(p, f"excel-g4-porfecha-{camino}", "Excel por números: «En cada fecha, ¿cuántos números cobran?»", "Desde Excel → Seguir", abajo=False)
+                    opt(p, r"^Varios en la misma fecha", 4)
+                    p.wait_for_timeout(1200)
+                    if not opt(p, r"por fecha ·", 5):
+                        nota(f"[Excel {camino}] G4 no hay botones «N por fecha · M fechas»; se lee: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
+                        break
+                elif hay(p, r"Así queda tu san") and hay(p, r"Así nadie ahorra") and "ahorra" not in vistas_x:
+                    vistas_x.append("ahorra")
+                    nota(f"[Excel {camino}] G4 resumen con «Crear san» apagado y su texto: " + next((x for x in u.leidos(p) if "Así nadie ahorra" in x), "")[:200])
+                    foto(p, f"excel-g4-sin-fechas-{camino}", "Excel por números con 1 sola fecha: «Crear san» apagado y «Así nadie ahorra…»", "Desde Excel → resumen", abajo=True)
+                    if not (opt(p, r"^Fechas\b", 5) or opt(p, r"^Cobran por fecha", 5)):
+                        nota(f"[Excel {camino}] G4 no se pudo abrir la fila de las fechas")
+                        break
+                    p.wait_for_timeout(1500)
                 elif hay(p, r"Así queda tu san"):
                     if "resumen" not in vistas_x:
                         foto(p, f"excel-resumen-{camino}", "Resumen «Así queda tu san» con lo traído de Excel", "Desde Excel → preguntas que faltan", abajo=True)
@@ -1769,10 +1822,40 @@ def pasos(G):
             nota(f"[Excel {camino}] SE DETUVO en el paso «{pasos_hechos[-1]}»: {u.limpio(ex)[:260]}")
             raise
 
-    T("Desde Excel (camino «Sí, soy esta fila»)", lambda: excel_flujo("si"))
-    T("Desde Excel (camino «No estoy en la lista»)", lambda: excel_flujo("no"))
+    T("G4 Desde Excel (camino «Sí, soy esta fila»)", lambda: excel_flujo("si"))
+    T("G4 Desde Excel (camino «No estoy en la lista»)", lambda: excel_flujo("no"))
 
     # ---- tema oscuro
+    def g1():
+        fila = G.get("pap_numeros") or G.get("pap_igual")
+        if not fila:
+            raise RuntimeError("no hay un san creado con el paso a paso para comparar")
+        nombre = fila["nombre"]
+        dueno = W if G.get("pap_numeros") else K
+        q = a_san(dueno, nombre)
+        hoja_invitar(q)
+        capturado(q)
+        tocar(q, r"^Enviar por WhatsApp$", espera=8)
+        q.wait_for_timeout(2000)
+        its = capturado(q)
+        url = next((i["v"] for i in its if i["k"] == "open"), "")
+        msg = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("text", [""])[0] if url else ""
+        pi = contexto(Ti)
+        Ti.pagina = pi
+        u.abrir_app(Ti, "#/u/" + fila["clave"].replace("-", "").upper())
+        pi.wait_for_timeout(3000)
+        esperar(pi, r"te invitó", espera=15)
+        tarjeta = " | ".join(u.leidos(pi))
+        foto(pi, "g1-tarjeta-invitacion", f"Tarjeta de invitación del san «{nombre}» (creado con el paso a paso)", "enlace del san", abajo=True)
+        rx = r"(?:lun|mar|mié|jue|vie|sáb|dom)\w*\.? \d{1,2} \w{3}"
+        f_t, f_m = re.findall(rx, tarjeta), re.findall(rx, msg)
+        dia_t = re.findall(r"cada (lunes|martes|miércoles|jueves|viernes|sábado|domingo)", tarjeta)
+        dia_m = re.findall(r"\((?:los |el )?([^)]*)\)", msg)
+        nota(f"[G1] San «{nombre}» creado con el paso a paso. Tarjeta: «{re.search(r'Se paga[^|]*', tarjeta).group(0) if re.search(r'Se paga[^|]*', tarjeta) else '(no se leyó «Se paga»)'}»; fechas en la tarjeta {f_t[:2]}; día en la tarjeta {dia_t[:1]}")
+        nota(f"[G1] Mensaje de WhatsApp: «{msg.replace(chr(10), ' ⏎ ')[:300]}»; fechas en el mensaje {f_m[:2]}; entre paréntesis {dia_m[:1]}")
+        nota(f"[G1] ¿misma primera fecha en tarjeta y mensaje?: " + ("sí → BIEN" if (f_t and f_m and f_t[0][-6:] == f_m[0][-6:]) or (f_t and any(f_t[0][-6:] in x for x in [msg])) else "NO o no se pudo comparar → ver las notas de arriba"))
+    T("G1 tarjeta y mensaje del san creado con el paso a paso", g1)
+
     def oscuro():
         p = abrir(C, oscuro=True)
         foto(p, "oscuro-inicio", "Inicio en tema oscuro", "Inicio (iPhone en oscuro)")

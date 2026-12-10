@@ -56,9 +56,12 @@ def san_api(owner, nombre, **extra):
          "primer_pago": (date.today() - timedelta(days=14)).isoformat(), "mis_numeros": 1, "entran_solos": True,
          "ganancia_pct": 5}
     p.update(extra)
+    if "dias" not in extra:
+        p["dias"] = u.dia_de(p["primer_pago"])
     st, r = owner.rpc("crear_san", p=p)
     if st >= 300 and "primer_pago" in p and "fecha" in u.msg(r).lower():
         p["primer_pago"] = u.pn.fecha_en(7)
+        p["dias"] = u.dia_de(p["primer_pago"])
         st, r = owner.rpc("crear_san", p=p)
     if st >= 300:
         raise AssertionError(f"crear_san: {st} {u.msg(r)[:100]}")
