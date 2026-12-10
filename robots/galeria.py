@@ -26,6 +26,11 @@ for f in os.listdir(SAL):
 
 NN = [0]
 INDICE = []
+EVID = []   # notas de evidencia (qué devolvió la base / qué se leyó), van al final del INDICE
+
+def nota(t):
+    EVID.append(t)
+    print("      NOTA " + t[:150], flush=True)
 FALTAN = [0]
 VERSION = ["?"]
 GLOBAL = {"nav": None}
@@ -324,6 +329,7 @@ def sembrar(creadas, nav):
         # división: Wilkin pide llevar medio número con Altagracia
         for cuanto in (1, 0.5):
             st, did = W.rpc("pedir_division", p_san=s1, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=cuanto)
+            nota(f"pedir_division en «San de la oficina» (igual para todos, 1 número por persona), Wilkin, p_numeros={cuanto}: HTTP {st}" + (f" — «{u.msg(did)[:120]}»" if st >= 300 else " — aceptada"))
             if st < 300:
                 break
         print(f"      división: {st} {u.msg(did)[:70] if st >= 300 else ''}", flush=True)
@@ -366,9 +372,14 @@ def sembrar(creadas, nav):
         s4 = crear_san(C, n4, modalidad="por_numeros", cupo=6, numeros_por_fecha=2, tope_por_persona=3, orden="a_mano",
                        tope_personas=3, medios=False, mis_numeros=2, primer_pago=(hoy() + timedelta(days=14)).isoformat(), cuota=1000)
         cl4 = clave_de(s4)
-        for r in (J, Ti):
-            r.rpc("unirse_con_clave", p_clave=cl4, p_numeros=1)
+        J.rpc("unirse_con_clave", p_clave=cl4, p_numeros=2)
+        Ti.rpc("unirse_con_clave", p_clave=cl4, p_numeros=1)
         G.update(s4=s4, n4=n4, cl4=cl4)
+        st, did = J.rpc("pedir_division", p_san=s4, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=1)
+        nota(f"pedir_division en «Tanda por números» (por números, tope 3), Josué (no organiza, lleva 2), p_numeros=1: HTTP {st}" + (f" — «{u.msg(did)[:120]}»" if st >= 300 else " — aceptada"))
+        if st < 300:
+            dv = sdb(f"divisiones?san_id=eq.{s4}&select=clave,estado,numeros&limit=1")
+            G["div4"] = dv[0] if dv else None
     except Exception as ex:
         print(f"      S4 sin crear: {u.limpio(ex)[:80]}", flush=True)
 
@@ -376,8 +387,12 @@ def sembrar(creadas, nav):
     n5 = "San de los compadres"
     s5 = crear_san(C, n5, cuota=2000, cupo=8, primer_pago=(hoy() + timedelta(days=21)).isoformat())
     G.update(s5=s5, n5=n5, cl5=clave_de(s5))
+    n6 = "San de los vecinos"
+    s6 = crear_san(C, n6, cuota=1500, cupo=8, primer_pago=(hoy() + timedelta(days=21)).isoformat())
+    G.update(s6=s6, n6=n6, cl6=clave_de(s6))
 
     # --- cuentas para «Tus datos» y «Antes de seguir, tu celular»
+    G["K"] = cuenta("k", "Marisol", "Ferreira", creadas=creadas)
     G["Z"] = cuenta("z", "", "", celular=False, con_nombre=False, creadas=creadas)
     try:
         G["N"] = cuenta("n", "Nelson", "Ureña", celular=False, creadas=creadas)
@@ -425,14 +440,19 @@ def pasos(G):
             raise RuntimeError("no se pudo crear una cuenta sin celular")
         p = contexto(r)
         r.pagina = p
-        p.goto(u.APP_URL, wait_until="load", timeout=60000)
-        u.listo(p)
-        p.wait_for_timeout(2000)
-        opt(p, r"^Acepto y sigo$", 6)
+        u.abrir_app(r, "#/u/" + G["cl6"].replace("-", "").upper())
         p.wait_for_timeout(2500)
-        esperar(p, r"tu celular", espera=12)
-        foto(p, "celular-obligatorio", "«Antes de seguir, tu celular» (cuenta sin celular, versión 0.27.0)", "cuenta nueva sin celular")
-    T("celular obligatorio (0.27.0)", celular)
+        esperar(p, r"te invitó a formar parte", espera=15)
+        tocar(p, r"^Aceptar invitación$")
+        p.wait_for_timeout(1500)
+        opt(p, r"^Sí, entrar$", 5)
+        p.wait_for_timeout(2500)
+        leido = u.volcado(p, 200)
+        if not hay(p, r"celular"):
+            nota("Aceptar invitación con una cuenta SIN celular: no pidió el celular; se lee: " + leido)
+            raise RuntimeError("no pidió el celular: " + leido[:120])
+        foto(p, "celular-al-aceptar", "Aceptar una invitación con una cuenta sin celular: pide «Tu celular personal» (0.27.0)", "enlace del san → Aceptar invitación → Sí, entrar, con una cuenta sin celular", abajo=False)
+    T("celular al aceptar una invitación (0.27.0)", celular)
 
     # ---- principal (Carmen)
     def principal():
@@ -500,22 +520,28 @@ def pasos(G):
         T("invita con el enlace", enlace)
     T("asistente de Nuevo san", asistente)
 
-    def por_numeros():
-        p = abrir(C)
+    def por_numeros_de(r, clave, quien):
+        p = abrir(r)
         tocar(p, r"^Nuevo san$")
         tocar(p, r"Crear un san")
         p.wait_for_timeout(2000)
         tocar(p, r"^Por números", espera=8)
         p.wait_for_timeout(1500)
-        for _ in range(5):
+        foto(p, f"nuevo-san-por-numeros-{clave}", f"Nuevo san, paso 1, con «Por números» elegido ({quien}), parte de arriba", f"Nuevo san → Por números, con {quien}", abajo=False)
+        visto = False
+        for _ in range(6):
             if hay(p, r"Tope de personas"):
+                visto = True
                 break
-            rodar(p, 500)
+            rodar(p, 600)
             p.wait_for_timeout(700)
-        if not hay(p, r"Tope de personas"):
-            raise RuntimeError("no aparece «Tope de personas» (paso 1 con «Por números»)")
-        foto(p, "nuevo-san-por-numeros", "Nuevo san «por números» con «Tope de personas»", "Nuevo san → Por números", abajo=False)
-    T("nuevo san por números con tope", por_numeros)
+        etiquetas = [x[:40] for x in u.leidos(p) if re.search(r"Tope|Nombre del san|Cuota|reparten|Fechas de pago|Lo mínimo|Un número|medio", x)]
+        nota(f"Nuevo san por números con {quien}: «Tope de personas» " + ("SALE" if visto else "NO SALE") + "; campos leídos abajo: " + " | ".join(etiquetas)[:200])
+        foto(p, f"nuevo-san-por-numeros-{clave}-abajo", f"Nuevo san, paso 1, «Por números» ({quien}), parte de abajo: " + ("con «Tope de personas»" if visto else "SIN el campo «Tope de personas»"), f"Nuevo san → Por números, con {quien}, hasta abajo", abajo=False)
+        return visto
+
+    T("nuevo san por números (cuenta nueva, sin sanes)", lambda: por_numeros_de(G["K"], "cuenta-nueva", "una cuenta nueva sin ningún san"))
+    T("nuevo san por números (cuenta con sanes)", lambda: por_numeros_de(C, "cuenta-con-sanes", "una cuenta que ya tiene sanes"))
 
     # ---- armar (S3, formando, 6 personas)
     def armar_s3():
@@ -544,7 +570,9 @@ def pasos(G):
                     break
             esperar(p, r"Armar el san", espera=25)
             p.wait_for_timeout(1500)
-            tocar(p, r"^Listo$", espera=8)
+            if not opt(p, r"^Listo$", 12):
+                nota("«Listo» en Armar no se pudo tocar por su nombre; se lee: " + u.volcado(p, 220) + ". Se toca por coordenadas (barra de abajo).")
+                p.touchscreen.tap(195, 808)
             p.wait_for_timeout(2500)
             esperar(p, r"Invita a quienes tienen la app", espera=10)
             foto(p, "invita-quienes-tienen-la-app", "«Invita a quienes tienen la app» al dar «Listo» en Armar", "Armar → Listo", abajo=False)
@@ -567,7 +595,7 @@ def pasos(G):
             p.wait_for_timeout(600)
         if not hay(p, r"números? libres?"):
             raise RuntimeError("no sale el aviso de números libres")
-        foto(p, "armar-numeros-libres", "Armar con el tope de personas lleno y el aviso «Quedan 2 números libres»", "Tanda por números → Personas y fechas", abajo=False)
+        foto(p, "armar-numeros-libres", "Armar con el tope de personas lleno y el aviso «Quedan N números libres»", "Tanda por números → Personas y fechas", abajo=False)
     T("armar con números libres", libres)
 
     # ---- san empezado: quien organiza (Carmen)
@@ -585,18 +613,6 @@ def pasos(G):
             p.keyboard.press("Escape")
             p.wait_for_timeout(800)
         T("menú del san", menu)
-        def divisiones():
-            tocar(p, r"^Cobros$")
-            p.wait_for_timeout(1000)
-            for _ in range(6):
-                if hay(p, r"Divisiones"):
-                    break
-                rodar(p, 500)
-                p.wait_for_timeout(500)
-            if not hay(p, r"Divisiones"):
-                raise RuntimeError("no sale la tarjeta «Divisiones»")
-            foto(p, "san-divisiones", "Tarjeta «Divisiones» con una división en espera", "san → Cobros → Divisiones", abajo=False)
-        T("tarjeta Divisiones", divisiones)
         def cambios():
             tocar(p, r"^Cobros$")
             rodar(p, -4000)
@@ -673,25 +689,61 @@ def pasos(G):
         tocar(p, rf"Cuota del \S+ {d1.day} {RC.MESES[d1.month - 1]}", espera=12)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
-        foto(p, "pagar-transferencia", "«Pagar mi cuota» a alguien que cobra por transferencia: su cuenta y el comprobante (obligatorio)", "Pagos → cuota de quien cobra por transferencia")
-        def sin_comprobante():
-            tocar(p, r"^Ya pagué", espera=6)
-            p.wait_for_timeout(1500)
-            foto(p, "pagar-sin-comprobante", "Lo que sale al tocar «Ya pagué» sin adjuntar comprobante", "Pagar mi cuota → Ya pagué sin comprobante", abajo=False)
-        T("pagar sin comprobante", sin_comprobante)
+        boton = hay(p, r"^Ya pagué$")
+        aviso = hay(p, r"Adjunta el comprobante")
+        nota("Pagar a quien cobra por TRANSFERENCIA sin comprobante: botón «Ya pagué» " + ("SALE" if boton else "NO sale") + "; texto «Adjunta el comprobante de la transferencia» " + ("SALE" if aviso else "NO sale"))
+        foto(p, "pagar-transferencia", "«Pagar mi cuota» a quien cobra por transferencia, SIN comprobante: su cuenta, «Adjuntar comprobante» y el texto «Adjunta el comprobante de la transferencia» en lugar del botón «Ya pagué»", "Pagos → cuota de quien cobra por transferencia")
     T("pagar por transferencia", pagar_transferencia)
 
-    def ya_pagados():
+    def pagar_sin_forma():
+        s2 = G["s2"]
+        mw = miembro_de(s2, W)
+        fecha = None
+        for f in sdb(f"fechas?san_id=eq.{s2}&select=id,fecha&order=fecha"):
+            st, filas = C.rpc("mis_pagos_de_fecha", p_fecha=f["id"])
+            if any(x.get("para_miembro_id") == mw for x in u.lista(filas)):
+                fecha = f
+                break
+        if not fecha:
+            raise RuntimeError("Carmen no tiene ninguna cuota que pagarle a Wilkin en «Las muchachas del barrio»")
+        import recorrido as RC
+        d = date.fromisoformat(str(fecha["fecha"])[:10])
         p = abrir(C)
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(2500)
+        tocar(p, rf"Cuota del \S+ {d.day} {RC.MESES[d.month - 1]}", espera=12)
+        esperar(p, r"Pagar mi cuota", espera=15)
+        p.wait_for_timeout(1500)
+        if not hay(p, r"todavía no ha dicho cómo va a cobrar"):
+            nota("Pagar a alguien que aún no eligió cómo cobrar: no salió «todavía no ha dicho cómo va a cobrar»; se lee: " + u.volcado(p, 200))
+        foto(p, "pagar-sin-forma-de-cobro", "«Pagar mi cuota» a alguien que todavía no ha dicho cómo va a cobrar", "Pagos → cuota de quien aún no eligió su forma de cobro")
+    T("pagar a quien no ha elegido cómo cobrar", pagar_sin_forma)
+
+    def ya_pagados():
+        # lo que dice la base de los pagos de Carmen como quien paga (en cualquier san)
+        mios = [x["id"] for x in sdb(f"miembros?persona_id=eq.{C.id}&select=id")]
+        filas = []
+        for mi in mios:
+            filas += sdb(f"pagos?de_miembro_id=eq.{mi}&select=tipo,estado,revisado")
+        cuenta_ = {}
+        for x in filas:
+            k = f"{x.get('tipo')}/{x.get('estado')}" + ("+revisado" if x.get("revisado") else "")
+            cuenta_[k] = cuenta_.get(k, 0) + 1
+        nota("Base, pagos que Carmen hizo como quien paga (tipo/estado): " + (", ".join(f"{k} x{v}" for k, v in sorted(cuenta_.items())) or "ninguno"))
+        p = abrir(C)
+        tocar(p, r"^Pagos$")
+        p.wait_for_timeout(2500)
+        foto(p, "pagos-evidencia", "Pagos de Carmen (que tiene pagos suyos confirmados en la base), parte de arriba y de abajo", "pestaña Pagos, recién abierta la app")
+        visto = False
         for _ in range(8):
             if hay(p, r"Ya pagados"):
+                visto = True
                 break
             rodar(p, 600)
             p.wait_for_timeout(500)
-        if not hay(p, r"Ya pagados"):
-            raise RuntimeError("Pagos no muestra «Ya pagados»")
+        nota("Pagos de Carmen: sección «Ya pagados» " + ("SALE" if visto else "NO SALE"))
+        if not visto:
+            raise RuntimeError("Pagos no muestra «Ya pagados» (ver NOTA con lo que dice la base)")
         foto(p, "pagos-ya-pagados", "Pagos: sección «Ya pagados»", "pestaña Pagos, hasta abajo", abajo=False)
         def recibo():
             tocar(p, r"^Ver recibo$", espera=6)
@@ -728,22 +780,44 @@ def pasos(G):
         foto(p, "hoja-cambiar-turno", "Hoja «Cambiar tu turno»: con quién cambiar", "san → ⋮ → Cambiar de turno", abajo=False)
     T("hoja Cambiar tu turno", cambiar_turno)
 
+    def tarjeta_divisiones():
+        if not G.get("div4"):
+            raise RuntimeError("no se pudo pedir la división (ver NOTA con el mensaje exacto de pedir_division)")
+        p = a_san(C, n4)
+        tocar(p, r"^Cobros$")
+        p.wait_for_timeout(1000)
+        for _ in range(6):
+            if hay(p, r"Divisiones"):
+                break
+            rodar(p, 500)
+            p.wait_for_timeout(500)
+        visto = hay(p, r"Divisiones")
+        nota("«Tanda por números» visto por quien organiza, con una división pedida (estado " + str(G["div4"].get("estado")) + "): tarjeta «Divisiones» " + ("SALE" if visto else "NO SALE"))
+        if not visto:
+            raise RuntimeError("no sale la tarjeta «Divisiones»")
+        foto(p, "san-divisiones", "Tarjeta «Divisiones» con una división en espera (san por números, vista por quien organiza)", "Tanda por números → Cobros → Divisiones", abajo=False)
+    T("tarjeta Divisiones", tarjeta_divisiones)
+
     def division():
-        p = a_san(W, n1)
+        if not G.get("div4"):
+            raise RuntimeError("no se pudo pedir la división")
+        p = a_san(J, n4)
         tocar(p, r"^Cobros$")
         for _ in range(6):
             if hay(p, r"Divisiones|Dividir"):
                 break
             rodar(p, 500)
             p.wait_for_timeout(500)
-        opt(p, r"Enviarle el enlace|Copiar el enlace|Dividir mi número", 6)
+        opt(p, r"Enviarle el enlace|Copiar el enlace|Dividir mi número|Divisiones", 6)
         p.wait_for_timeout(2500)
-        foto(p, "division-enlace", "La división con su enlace (lo ve quien la pidió)", "san → Divisiones / Dividir mi número")
-    T("pantalla de la división con el enlace", division)
+        con_enlace = hay(p, r"enlace|/d/")
+        nota("Pantalla de la división vista por quien la pidió (Josué): " + ("menciona el enlace" if con_enlace else "NO menciona un enlace") + "; se lee: " + u.volcado(p, 200))
+        foto(p, "division-pantalla", "Lo que ve quien pidió la división (Josué, san por números)" + (", con su enlace" if con_enlace else ", sin enlace visible"), "Tanda por números → Cobros → Divisiones / Dividir mi número")
+    T("pantalla de la división", division)
 
     def invitacion_division():
-        d = sdb(f"divisiones?san_id=eq.{s1}&select=clave&limit=1")
-        clave = (d[0].get("clave") if d else None) or ""
+        d = G.get("div4") or {}
+        clave = d.get("clave") or ""
         if not clave:
             raise RuntimeError("la división no tiene clave (no se pudo pedir)")
         p = contexto(A)
@@ -838,6 +912,8 @@ def main():
     cab = f"Versión publicada: {VERSION[0]} · navegador: {u.NAVEGADOR} · fecha: {datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC"
     with open(os.path.join(SAL, "INDICE.md"), "w", encoding="utf-8") as f:
         f.write(cab + "\n\n" + "\n".join(INDICE) + "\n")
+        if EVID:
+            f.write("\nEVIDENCIA (lo que devolvió la base o lo que se leyó en pantalla; no son capturas)\n\n" + "\n".join("NOTA — " + x for x in EVID) + "\n")
     print(cab, flush=True)
     print(f"tardó {int(time.time() - t0)} s", flush=True)
     print(f"RESULTADO: {sum(1 for x in INDICE if not x.startswith('FALTA'))} capturas, {FALTAN[0]} faltan", flush=True)
