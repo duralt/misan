@@ -325,7 +325,7 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/armar'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'));
+      await tester.tap(find.text('Yokasta R. · 5 números, Ana Lucía F. · 3 números, Ramón P. · 2 números'));
       await tester.pump();
       await tester.tap(find.text('Ramón Peña'));
       await tester.pumpAndSettle();

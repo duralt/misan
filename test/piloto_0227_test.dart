@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('fecha que llegó sin enviar: «pendiente de enviar» con botón que llama una vez', (tester) async {
     final ServidorFalso f = await abrirHoja(tester, fecha: '2020-02-15');
-    expect(find.textContaining('Le debes '), findsOneWidget);
+    expect(find.textContaining('Le debes'), findsOneWidget);
     await tester.tap(find.text('Ver el detalle ›'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Te falta mandarle'), findsOneWidget);

@@ -274,6 +274,7 @@ void main() {
     testWidgets('/nuevo en modo por números a ${tam.width.toInt()}', (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/nuevo');
+      await tester.scrollUntilVisible(find.text('Por números'), 200, scrollable: find.byType(Scrollable).first);
       await Scrollable.ensureVisible(tester.element(find.text('Por números')), alignment: 0.4);
       await tester.pump();
       await tester.tap(find.text('Por números'));
@@ -1411,7 +1412,7 @@ void main() {
     expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 3'), findsOneWidget);
     expect(find.text('Faltan 10'), findsOneWidget);
-    expect(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'), findsOneWidget);
+    expect(find.text('Yokasta R. · 5 números, Ana Lucía F. · 3 números, Ramón P. · 2 números'), findsOneWidget);
     expect(find.text('Nadie cobra todavía en esta fecha.'), findsOneWidget);
     expect(find.text('Caben 3: 1 persona de 3 · 3 personas de 1'), findsOneWidget);
     // Las completas van plegadas, sin lápiz y sin tira; las que faltan, con las dos.
@@ -1433,12 +1434,12 @@ void main() {
     pantalla(tester, grande);
     await abrir(tester, '/armar');
     expect(find.text('Ramón Peña'), findsNothing);
-    await tester.tap(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'));
+    await tester.tap(find.text('Yokasta R. · 5 números, Ana Lucía F. · 3 números, Ramón P. · 2 números'));
     await tester.pump();
     expect(find.text('Ramón Peña'), findsOneWidget);
     expect(find.byTooltip('Cambiar la fecha 1'), findsOneWidget);
     expect(find.text('RD\$50,000'), findsWidgets);
-    await tester.tap(find.text('Yokasta R. 5 · Ana Lucía F. 3 · Ramón P. 2'));
+    await tester.tap(find.text('Yokasta R. · 5 números, Ana Lucía F. · 3 números, Ramón P. · 2 números'));
     await tester.pump();
     expect(find.text('Ramón Peña'), findsNothing);
     await cerrar(tester);
@@ -1928,7 +1929,7 @@ void main() {
     await tester.pump();
     expect(find.text('Por aceptar (1)'), findsNothing);
     // Eligió una fecha: al abrir la fecha se ve «Eligió este turno».
-    await tester.tap(find.textContaining('Nicolás F. 2'));
+    await tester.tap(find.textContaining('Nicolás F. · 2 números'));
     await tester.pump();
     expect(find.text('Eligió este turno'), findsOneWidget);
     // El segundo pedido: que se lo rifen; «No» lo quita y «Deshacer» lo devuelve.

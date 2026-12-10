@@ -140,7 +140,7 @@ void main() {
       expect(find.text('San de ejemplo'), findsOneWidget);
       expect(find.text('Por números · participas · en marcha'), findsOneWidget);
       expect(find.text('En marcha'), findsNothing);
-      expect(find.textContaining('cobran Berta L.'), findsOneWidget);
+      expect(find.textContaining('cobra Berta L.'), findsOneWidget);
       sinMuestra();
       await tester.tap(find.text('San de ejemplo'));
       await tester.pumpAndSettle();

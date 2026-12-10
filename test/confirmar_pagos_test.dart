@@ -190,7 +190,7 @@ void main() {
     expect(find.text('¿Confirmar estos pagos?'), findsOneWidget);
     await tester.tap(find.text('Seguir revisando'));
     await tester.pumpAndSettle();
-    expect(find.text('No me llegó'), findsOneWidget);
+    expect(find.text('No llegó'), findsOneWidget);
     expect(find.text('Llegó'), findsOneWidget);
     await cerrar(tester);
   });

@@ -77,7 +77,7 @@ void main() {
     f.respuestasRpc['recordar_pago'] = 'aviso';
     await tester.tap(find.descendant(of: find.byType(TextButton), matching: find.textContaining('Recordarle a ')));
     await tester.pumpAndSettle();
-    expect(find.text('Recordarle a Beto R.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('Recordarle a Beto R.')), findsOneWidget);
     expect(find.textContaining('Le llegará un aviso en MiSan: le falta enviarte RD\$1,000 de tu cobro del '),
         findsOneWidget);
     final VoidCallback alTocar =

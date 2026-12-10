@@ -117,7 +117,7 @@ void main() {
     expect(find.textContaining('RD\$500 esperados'), findsOneWidget);
     final Finder no = find.widgetWithText(OutlinedButton, 'No me llegó');
     final Finder si = find.widgetWithText(FilledButton, 'Me llegó');
-    expect(no, findsOneWidget);
+    expect(no, findsNWidgets(2));
     expect(si, findsWidgets);
     final Finder siDelVisor = find.descendant(of: find.byType(BottomSheet), matching: find.text('Me llegó'));
     expect(siDelVisor, findsOneWidget);
@@ -175,7 +175,8 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester, '/nuevo');
-    expect(find.text('En blanco'), findsOneWidget);
+    // Con una sola opción («En blanco») no hay nada que decidir: el grupo no sale.
+    expect(find.text('En blanco'), findsNothing);
     expect(find.text('Desde una plantilla'), findsNothing);
     expect(find.text('Desde Excel'), findsNothing);
     expect(find.text('Desde una foto'), findsNothing);

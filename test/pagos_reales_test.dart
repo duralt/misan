@@ -300,7 +300,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/pagos');
-    expect(find.textContaining('Le debes '), findsOneWidget);
+    expect(find.textContaining('Le debes'), findsOneWidget);
     await tester.tap(find.textContaining('Ya le mandé los'));
     await tester.pumpAndSettle();
     expect(veces(f, 'enviar_ganancia'), 1);
