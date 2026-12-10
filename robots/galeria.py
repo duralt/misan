@@ -586,7 +586,7 @@ def descargas(G):
     # a. «Todavía no: descargar el modelo»
     try:
         p = hasta_excel()
-        bajar(p, "a. «Todavía no: descargar el modelo»", lambda: tocar(p, r"Todavía no: descargar el modelo", espera=8))
+        bajar(p, "a. «Todavía no: descargar el modelo»", lambda: tocar(p, r"Todavía no: descargar (el modelo|la plantilla)", espera=8))
         foto(p, "descarga-modelo", "Paso a paso tras «Todavía no: descargar el modelo»", "Nuevo san → Traerlo de Excel", abajo=False)
         viva(p, "a", r"Sí, la subo ahora", r"Traer desde Excel")
     except Exception as ex:
@@ -597,6 +597,7 @@ def descargas(G):
         C.pagina = q
         enganchar(q)
         u.abrir_app(C)
+        opt(q, r"^Acepto y sigo$", 6)
         esperar(q, r"Hola, ", espera=25)
         tocar(q, r"^Sanes$")
         q.wait_for_timeout(1500)
@@ -848,7 +849,7 @@ def pasos(G):
                 # (ii) atrás: la pregunta anterior debe salir con ✓ y con «Seguir»
                 if not giro["atras_hecho"]:
                     giro["atras_hecho"] = True
-                    tocar(p, r"^Atrás$", espera=8)
+                    tocar(p, r"^Volver$|^Atrás$", espera=8)
                     p.wait_for_timeout(1500)
                     ant = next((x for x in u.leidos(p) if re.search(titulo_r, x)), "?")
                     c_marca = marcas(p)
