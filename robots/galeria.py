@@ -2285,9 +2285,14 @@ def main():
         with sync_playwright() as pw:
             GLOBAL["nav"] = u.lanzar(pw)
             try:
-                G = sembrar(creadas, GLOBAL["nav"])
-                print(f"siembra lista en {int(time.time() - t0)} s", flush=True)
-                pasos(G)
+                if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_ACEPTACION")):
+                    sys.modules.setdefault("galeria", sys.modules[__name__])
+                    import aceptacion   # suite fija de aceptación (R1…): no hace falta la siembra grande
+                    aceptacion.correr({})
+                else:
+                    G = sembrar(creadas, GLOBAL["nav"])
+                    print(f"siembra lista en {int(time.time() - t0)} s", flush=True)
+                    pasos(G)
             finally:
                 for r in creadas:
                     u.cerrar_contexto(r)
