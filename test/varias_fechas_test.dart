@@ -162,6 +162,15 @@ void main() {
       expect(abierto.pendientesDe(p1), 0);
     });
 
+    test('PASO 1: quien cobra en dos fechas todavía no ve «Dividir»', () {
+      final Armado a = elDeAlexis().acomodar(semilla: 'K7M2-QX9P').armado;
+      final San s = sanArmado(contabilidad, a);
+      final Miembro pedro = s.participaciones.firstWhere((Participacion x) => x.miembro.nombre == 'Pedro Prueba').miembro;
+      final Miembro luis = s.participaciones.firstWhere((Participacion x) => x.miembro.nombre == 'Luis Prueba').miembro;
+      expect(contextoDeSan(s, de: pedro), isNull);
+      expect(contextoDeSan(s, de: luis), isNotNull);
+    });
+
     test('textos: todas las fechas y lo que llega en cada una', () {
       expect(frasePuestos(<DateTime>[DateTime(2026, 12, 17)]), 'el 17 dic');
       expect(frasePuestos(<DateTime>[DateTime(2026, 12, 17), DateTime(2027, 3, 17)]), 'el 17 dic y el 17 mar');

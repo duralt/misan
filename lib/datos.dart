@@ -2923,6 +2923,14 @@ ContextoDivision? contextoDeSan(San san, {Miembro? de}) {
   // [san] ya trae las divisiones aceptadas (véase [sanConDivisiones]): no se restan otra vez.
   final int mitades = san.numerosDe(de) * 2 ~/ san.escala;
   if (mitades <= 0) return null;
+  // 0.33.0 (PASO 1): quien cobra en más de una fecha todavía no divide (el servidor lo rechaza con
+  // «Todavía no se puede dividir si llevas más de un turno.»): no se ofrece la entrada.
+  if (<int>[
+        for (int i = 0; i < san.cobros.length; i++)
+          if (san.cobros[i].any((Cobro c) => c.miembro == de)) i,
+      ].length > 1) {
+    return null;
+  }
   String? fecha;
   if (san.porNumeros) {
     final List<DateTime> fechas = san.fechasCobro;
