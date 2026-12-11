@@ -1417,12 +1417,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         seguir: _marca(_Q.orden),
         cuerpo: <Widget>[
           _grupoOpciones(<Widget>[
-            _opcion('Que lo sortee la app', 'Cada persona lleva hasta lo que cobra una fecha',
+            _opcion('Que lo sortee la app', textoSubtituloSorteo(_porFecha),
                 !_aMano && _marca(_Q.orden), () {
               _orden = OrdenSan.sorteo;
               _avanzar();
             }),
-            _opcion('Yo pongo las fechas', 'Quien lleva 2 números cobra en 2 fechas', _aMano && _marca(_Q.orden), () {
+            _opcion('Yo pongo las fechas', textoSubtituloAMano, _aMano && _marca(_Q.orden), () {
               _orden = OrdenSan.acuerdo;
               _avanzar();
             }),
@@ -1439,11 +1439,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       seguir: _topeAMano || _marca(_Q.maximo),
       cuerpo: <Widget>[
         _grupoOpciones(<Widget>[
-          _opcion('Sin tope', 'Quien lleva 2 números cobra en 2 fechas', !_topeAMano && _marca(_Q.maximo), () {
+          _opcion('Sin tope', textoSubtituloSinTope, !_topeAMano && _marca(_Q.maximo), () {
             _topeAMano = false;
             _avanzar();
           }),
-          _opcion('Pongo un máximo', 'Tú decides hasta cuántos', _topeAMano, () {
+          _opcion('Pongo un máximo', textoSubtituloMaximo, _topeAMano, () {
             setState(() {
               _topeAMano = true;
               if (_topeMano > todos) _topeMano = todos;
@@ -2346,3 +2346,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     );
   }
 }
+
+/// H8: lo que dice «Que lo sortee la app» en la pregunta del orden de un san por números.
+String textoSubtituloSorteo(int cobranPorFecha) => cobranPorFecha <= 1
+    ? 'MiSan sortea las fechas. Cada persona lleva 1 número.'
+    : 'MiSan sortea las fechas. Cada persona lleva hasta $cobranPorFecha números y los cobra todos el mismo día.';
+
+/// H8: lo que dice «Yo pongo las fechas».
+const String textoSubtituloAMano = 'Tú decides quién cobra cuándo. Quien lleva 2 números cobra en 2 fechas distintas.';
+
+/// H9: «Sin tope» y «Pongo un máximo».
+const String textoSubtituloSinTope = 'Cada quien lleva los números que quiera. Cada número cobra en su propia fecha.';
+const String textoSubtituloMaximo = 'Tú decides hasta cuántos números puede llevar una persona.';

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/nuevo.dart' show textoSubtituloAMano, textoSubtituloMaximo, textoSubtituloSinTope, textoSubtituloSorteo;
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/mensajes.dart';
 import 'package:misan/servidor/servidor.dart' show ErrorDeServidor;
@@ -452,7 +453,9 @@ void main() {
     await seguirPregunta(tester);
     await tocarTexto(tester, 'Uno solo');
     expect(find.text('¿Cómo se decide quién cobra primero?'), findsOneWidget);
-    expect(find.text('Quien lleva 2 números cobra en 2 fechas'), findsOneWidget);
+    expect(find.text(textoSubtituloAMano), findsOneWidget);
+    expect(find.text(textoSubtituloSorteo(1)), findsOneWidget);
+    expect(textoSubtituloSorteo(4), 'MiSan sortea las fechas. Cada persona lleva hasta 4 números y los cobra todos el mismo día.');
     await tocarTexto(tester, 'Que lo sortee la app');
     expect(find.text('¿Cuántos números puede llevar una persona?'), findsOneWidget);
     expect(find.textContaining('Con sorteo, cada persona lleva hasta 1 número.'), findsOneWidget);
@@ -471,6 +474,8 @@ void main() {
     expect(find.text('Así queda tu san'), findsOneWidget);
     expect(find.text('Tú pones las fechas'), findsOneWidget);
     expect(find.text('Sin tope'), findsOneWidget);
+    expect(textoSubtituloSinTope, 'Cada quien lleva los números que quiera. Cada número cobra en su propia fecha.');
+    expect(textoSubtituloMaximo, 'Tú decides hasta cuántos números puede llevar una persona.');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
