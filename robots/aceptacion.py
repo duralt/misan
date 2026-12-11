@@ -2056,7 +2056,7 @@ def r18():
 
     def print(*a, **k):
         builtins.print(*_enmascara(*a), **k)
-    R, p, sid, faltas0, san0 = _r17x("lista_abril_estructura.xlsx", "r18", "r18", completo=False, directo=True)
+    R, p, sid, faltas0, san0 = _r17x("lista_abril_estructura.xlsx", "r18", "r18z", completo=False, directo=True)
     faltas = [("creación: " + x) for x in faltas0]
     nombre_san = san0["nombre"]
     ms = miembros_de(sid)
@@ -2065,7 +2065,7 @@ def r18():
     cuentas, por_miembro = {}, {}
     for i, m in enumerate(inv):
         partes = m["nombre"].split()
-        c = g.cuenta(f"r18{i:02d}", partes[0], " ".join(partes[1:]) or "X", creadas=g.CREADAS)
+        c = g.cuenta(f"r18z{i:02d}", partes[0], " ".join(partes[1:]) or "X", creadas=g.CREADAS)
         cuentas[m["id"]] = c
         por_miembro[m["id"]] = c
     org = next(m for m in ms if m["rol"] == "organizadora")
