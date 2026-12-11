@@ -1574,6 +1574,22 @@ def r16():
                     print(f"DIAG R16 D {m['nombre'].split()[0]} acepta (por RPC): HTTP {st} {u.msg(x)[:100] if st >= 300 else 'ok'}", flush=True)
         st, x = R.rpc("activar_san", p_san=sid)
         print(f"DIAG R16 D activar_san: HTTP {st} {u.msg(x)[:160] if st >= 300 else 'activo'}", flush=True)
+        if st >= 300:
+            q = g.a_san(R, san)
+            if g.opt(q, r"^Empezar el san", 5):
+                q.wait_for_timeout(2500)
+                print("DIAG R16 D «Empezar el san» (pantalla): " + pant(q, 500), flush=True)
+                g.opt(q, r"^(Sí, empezar|Empezar|Empezar el san|Sí)$", 3)
+                q.wait_for_timeout(5000)
+                print("DIAG R16 D tras empezar por la pantalla: " + pant(q, 400) + " || " + estado_miembros(sid)[2], flush=True)
+            else:
+                print("DIAG R16 D no hay «Empezar el san» en la pantalla del san: " + pant(q, 300), flush=True)
+            if (g.sdb(f"sanes?id=eq.{sid}&select=estado") or [{}])[0].get("estado") != "activo":
+                st1, x1 = R.rpc("sortear_reparto", p_san=sid)
+                st, x = R.rpc("activar_san", p_san=sid)
+                print(f"DIAG R16 D por RPC sortear_reparto: HTTP {st1} {u.msg(x1)[:100] if st1 >= 300 else 'ok'}; activar_san: HTTP {st} {u.msg(x)[:120] if st >= 300 else 'activo'}", flush=True)
+            else:
+                st = 0
         ms, por, b = estado_miembros(sid)
         print("DIAG R16 D estado final: " + b, flush=True)
         exige(st < 300, "el san debe poder iniciarse", None, u.msg(x)[:140] + " || " + b)
