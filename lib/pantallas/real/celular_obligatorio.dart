@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../real/celular_propio.dart';
+import '../../real/sanes_reales.dart' show sanesReales;
 import '../../tema.dart';
 import '../../widgets/campo_celular.dart';
 import '../../widgets/cerrar_hoja.dart';
@@ -19,6 +20,13 @@ Future<bool> asegurarCelularReal(BuildContext context) async {
     builder: (BuildContext hoja) => const _HojaCelularObligatorio(),
   );
   return listo == true;
+}
+
+/// El párrafo de la hoja: de quién queda el número. [nombre] es el de la cuenta, tal como la app ya lo tiene.
+String textoCelularDeLaCuenta(String? nombre) {
+  final String n = (nombre ?? '').trim();
+  return 'Es obligatorio: el que usas con WhatsApp. Queda guardado como el celular de tu cuenta'
+      '${n.isEmpty ? '' : ' ($n)'}. No pongas el de otra persona.';
 }
 
 class _HojaCelularObligatorio extends StatefulWidget {
@@ -71,8 +79,7 @@ class _EstadoHojaCelular extends State<_HojaCelularObligatorio> {
           children: <Widget>[
             Semantics(header: true, child: Text('Antes de seguir, tu celular', style: t.textTheme.titleLarge)),
             const SizedBox(height: 8),
-            Text('Es obligatorio: el que usas con WhatsApp. Con él te encuentran quienes organizan contigo.',
-                style: t.textTheme.bodyMedium),
+            Text(textoCelularDeLaCuenta(sanesReales.persona?.nombreCompleto), style: t.textTheme.bodyMedium),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _campo,
