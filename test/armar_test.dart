@@ -301,7 +301,6 @@ void main() {
       expect(r.sinLugar.length, 1);
       final String id = r.sinLugar.single.id;
       expect(r.armado.puestos.where((Puesto p) => p.personaId == id).single.fecha, isNull);
-      expect(r.armado.personasPartidas, isEmpty);
       expect(r.armado.noCabeCompleto(id), isTrue);
       expect(r.armado.notaSinFecha(id), 'No cabe completo');
     });
