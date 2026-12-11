@@ -49,7 +49,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   return <String, Object?>{
     'nombre': n.nombre.trim(),
     'modalidad': porNumeros ? 'por_numeros' : 'igual',
-    'frecuencia': n.calendario.frecuencia.name,
+    'frecuencia': n.aMedida ? frecuenciaAMedida : n.calendario.frecuencia.name,
     'dias': List<int>.of(n.calendario.dias),
     'cuota': n.cuota,
     'cupo': porNumeros ? numerosDelServidor(cupo, escala) : n.participantes,
@@ -59,8 +59,10 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     if (porNumeros && n.topePersonas != null) 'tope_personas': n.topePersonas,
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
-    'orden': ordenDelServidor(n.orden),
+    // 0.34.0: con fechas a la medida van las fechas exactas y el orden siempre a mano (DB46).
+    'orden': n.aMedida ? 'a_mano' : ordenDelServidor(n.orden),
     'primer_pago': fechaIso(n.primerPago),
+    if (n.aMedida) 'fechas': <String>[for (final DateTime d in n.fechasAMedida!) fechaIso(d)],
     'mis_numeros': numerosDelServidor(misUnidades, escala),
     'medios': n.medios,
     'ganancia_pct': n.gananciaPct,
@@ -299,7 +301,14 @@ class InvitacionReal {
     this.topePersonas,
     this.miFecha,
     this.misFechas = const <DateTime>[],
+    this.fechas = const <DateTime>[],
   });
+
+  /// 0.34.0: todas las fechas del san (`fechas` de `ver_invitacion`, en orden); vacía si no viene.
+  final List<DateTime> fechas;
+
+  /// El san tiene las fechas a la medida.
+  bool get aMedida => frecuencia == frecuenciaAMedida;
 
   final String clave;
 
@@ -385,6 +394,11 @@ class InvitacionReal {
       personas: f['personas'] == null ? null : entero(f['personas']),
       topePersonas: f['tope_personas'] == null ? null : entero(f['tope_personas']),
       miFecha: f['mi_fecha'] == null ? null : DateTime.tryParse('${f['mi_fecha']}'),
+      fechas: <DateTime>[
+        if (f['fechas'] is List)
+          for (final Object? d in f['fechas']! as List)
+            if (DateTime.tryParse('$d') != null) DateTime.tryParse('$d')!,
+      ]..sort(),
       misFechas: <DateTime>[
         if (f['mis_fechas'] is List)
           for (final Object? d in f['mis_fechas']! as List)
@@ -706,10 +720,13 @@ String enlaceDelSan(String sanId) => enlaceDeInvitacion(claveNormal(sanesReales.
 /// 0.33.0: quien lleva más números de los que cobra una fecha cobra en varias fechas: la fecha de su fila es
 /// la de UNO de sus turnos (pedido, de hasta lo que cobra una fecha) y el resto queda sin fecha. Con [aMano]
 /// (san con fechas a mano) la app coloca después a todos los que quedaron sin fecha ([Armado.acomodar]).
-Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMano = false}) {
+///
+/// 0.34.0: con [fechas] (las de un san a la medida) el armado usa esas fechas exactas.
+Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMano = false, List<DateTime>? fechas}) {
   final San? san = sanesReales.sanParaArmar(sanId);
   if (san == null) return null;
   Armado a = armadoInicial(san);
+  if (fechas != null) a = a.conFechas(fechas);
   for (int fi = 0; fi < d.filas.length; fi++) {
     final FilaImportada f = d.filas[fi];
     int? u = f.unidades;

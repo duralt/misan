@@ -298,6 +298,28 @@ TablaLeida leerTabla(String texto) {
   return _leerTabla(texto);
 }
 
+/// 0.34.0: si el texto de una celda es un celular: 10 dígitos, u 11 empezando en 1, con o sin guiones, espacios,
+/// puntos, paréntesis o «+».
+bool pareceCelular(String texto) {
+  final String t = texto.trim();
+  if (t.isEmpty || !RegExp(r'^[\d\s\-().+]+$').hasMatch(t)) return false;
+  final String d = t.replaceAll(RegExp(r'[^0-9]'), '');
+  return d.length == 10 || (d.length == 11 && d.startsWith('1'));
+}
+
+/// Una columna cuyos datos son celulares (la mayoría de sus celdas llenas) es la de teléfono, diga lo que diga su
+/// título («Numero», «Cel», «Contacto»).
+bool _esColumnaDeTelefonos(List<List<String>> filas, int i) {
+  int llenas = 0;
+  int celulares = 0;
+  for (final List<String> f in filas.skip(1)) {
+    if (i >= f.length || f[i].trim().isEmpty) continue;
+    llenas++;
+    if (pareceCelular(f[i])) celulares++;
+  }
+  return llenas > 0 && celulares * 2 > llenas;
+}
+
 /// Una columna cuyos datos son fechas es la de fechas, diga lo que diga su título («Cobra»).
 bool _esColumnaDeFechas(List<List<String>> filas, int i) {
   for (final List<String> f in filas.skip(1)) {
@@ -333,6 +355,11 @@ TablaLeida _leerTabla(String texto) {
   for (int i = 0; i < primera.length; i++) {
     final String c = primera[i];
     if (c.isEmpty || c == 'cobra en total') continue;
+    // 0.34.0: una columna de celulares es la de teléfono aunque su título diga «Numero».
+    if (!c.contains('nombre') && !c.contains('participante') && _esColumnaDeTelefonos(filas, i)) {
+      poner('telefono', i);
+      continue;
+    }
     if (c.contains('nombre') ||
         c.contains('participante') ||
         c.contains('integrante') ||
@@ -484,7 +511,9 @@ Set<int> filasEnDosFechas(List<FilaImportada> filas) {
   };
 }
 
-/// Los avisos por fecha: cada fecha debe sumar lo mismo. Vacío si todo cuadra o no hay fechas.
+/// Los avisos por fecha: cada fecha debe sumar lo mismo. Vacío si todo cuadra o no hay fechas. 0.34.0: un solo
+/// aviso con hasta 3 ejemplos: «Cada fecha tiene que sumar los mismos números: el 17 dic 2026 suma 9 y el 24 dic
+/// 2026 suma 11.»
 List<String> problemasDeFechas(List<FilaImportada> filas) {
   final Map<DateTime, int> sumas = <DateTime, int>{};
   for (final FilaImportada f in filas) {
@@ -492,7 +521,7 @@ List<String> problemasDeFechas(List<FilaImportada> filas) {
     if (d == null || f.unidades == null) continue;
     sumas[d] = (sumas[d] ?? 0) + f.unidades!;
   }
-  if (sumas.length < 2) return <String>[];
+  if (sumas.length < 2 || sumas.values.toSet().length == 1) return <String>[];
   final Map<int, int> frecuencia = <int, int>{};
   for (final int s in sumas.values) {
     frecuencia[s] = (frecuencia[s] ?? 0) + 1;
@@ -503,11 +532,73 @@ List<String> problemasDeFechas(List<FilaImportada> filas) {
     if (e.value > actual || (e.value == actual && e.key > comun)) comun = e.key;
   }
   final List<DateTime> fechas = sumas.keys.toList()..sort();
-  return <String>[
+  final List<DateTime> distintas = <DateTime>[
     for (final DateTime d in fechas)
-      if (sumas[d] != comun)
-        '${fechaConAnio(d)} suma ${cantidadTexto(sumas[d]!, 2)}; las demás ${cantidadSola(comun, 2)}',
+      if (sumas[d] != comun) d,
   ];
+  List<DateTime> ejemplos = distintas.take(3).toList();
+  if (ejemplos.length == 1) {
+    // Con una sola distinta se pone al lado una de las que sí suman lo de las demás.
+    final DateTime otra = fechas.firstWhere((DateTime d) => sumas[d] == comun);
+    ejemplos = <DateTime>[otra, ejemplos.first]..sort();
+  }
+  final List<String> partes = <String>[
+    for (final DateTime d in ejemplos) 'el ${fechaConAnio(d)} suma ${cantidadSola(sumas[d]!, 2)}',
+  ];
+  final String lista = partes.length == 1
+      ? partes.first
+      : '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
+  return <String>['Cada fecha tiene que sumar los mismos números: $lista.'];
+}
+
+/// 0.34.0: si TODAS las filas traen fecha y cada fecha suma lo mismo (S, en mitades de número) y S × fechas = el
+/// total, devuelve S: es lo que cobra cada fecha. Nulo si no se puede saber así.
+int? porFechaDeFilas(List<FilaImportada> filas) {
+  final Map<DateTime, int> sumas = <DateTime, int>{};
+  int total = 0;
+  for (final FilaImportada f in filas) {
+    final int? u = f.unidades;
+    if (u == null || u <= 0) continue;
+    final DateTime? d = f.fecha;
+    if (d == null) return null;
+    sumas[d] = (sumas[d] ?? 0) + u;
+    total += u;
+  }
+  if (sumas.isEmpty || sumas.values.toSet().length != 1) return null;
+  final int s = sumas.values.first;
+  return s * sumas.length == total ? s : null;
+}
+
+/// 0.34.0: las fechas del Excel, en orden, si el san tiene que ser «a la medida»: todas las filas traen fecha,
+/// cada fecha suma lo mismo y esas fechas NO calzan con un calendario semanal, quincenal o mensual de los que
+/// la app sabe hacer. Nulo si calzan (todo sigue como siempre) o si no se puede saber.
+List<DateTime>? fechasAMedida(List<FilaImportada> filas) {
+  if (porFechaDeFilas(filas) == null) return null;
+  final List<DateTime> distintas = <DateTime>{
+    for (final FilaImportada f in filas)
+      if (f.fecha != null) f.fecha!,
+  }.toList()
+    ..sort();
+  if (distintas.length < 2) return null;
+  final DateTime p = distintas.first;
+  final Set<int> dias = <int>{for (final DateTime d in distintas) d.day};
+  final List<Calendario> candidatos = <Calendario>[
+    Calendario(Frecuencia.mensual, <int>[p.day]),
+    Calendario(Frecuencia.semanal, <int>[p.weekday]),
+    if (dias.length == 2) Calendario(Frecuencia.quincenal, dias.toList()..sort()),
+  ];
+  bool iguales(List<DateTime> a, List<DateTime> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].year != b[i].year || a[i].month != b[i].month || a[i].day != b[i].day) return false;
+    }
+    return true;
+  }
+
+  for (final Calendario c in candidatos) {
+    if (iguales(fechasDePago(c, p, distintas.length), distintas)) return null;
+  }
+  return distintas;
 }
 
 String _celdaCsv(String s) =>
@@ -740,7 +831,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
     nombre: nombre,
     rol: Rol.administras,
     cuota: valor,
-    frecuencia: calendario.frecuencia.name,
+    frecuencia: fechasAMedida(filas) != null ? frecuenciaAMedida : calendario.frecuencia.name,
     numeros: total,
     ganancia: 0,
     entrega: valor * total ~/ escala,

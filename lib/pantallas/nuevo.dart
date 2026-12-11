@@ -8,7 +8,9 @@ import '../archivos/archivos.dart' show descargarBytes;
 import '../ayudas.dart';
 import '../calculadora.dart';
 import '../excel.dart'
-    show DatosExcel, FilaImportada, miembroImportado, modeloXlsx, nombreDePlantilla, plantillaXlsx, sanDeImportacion, tamanoDeFecha;
+    show DatosExcel, FilaImportada, fechasAMedida, miembroImportado, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
+        sanDeImportacion, tamanoDeFecha;
+import 'importar.dart' show verFechasAMedida;
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
@@ -230,6 +232,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   static const String _noCreo = 'No pudimos crear el san. Revisa tu conexión e inténtalo de nuevo.';
 
+  /// 0.34.0: lo que se dice si el servidor todavía no conoce las fechas a la medida (no se crea nada).
+  static const String textoSinAMedida =
+      'Todavía no se pueden crear sanes con fechas a la medida. Actualiza en unos minutos.';
+
+  /// El servidor viejo rechaza `frecuencia: 'a_medida'` como dato malo (o la función no lo acepta).
+  static bool _noConoceAMedida(ErrorDeServidor e) =>
+      e.funcionNoExiste ||
+      e.mensaje.contains('Revisa los datos del san') ||
+      e.mensaje.contains('frecuencia_san') ||
+      e.mensaje.contains('a_medida');
+
   Future<void> _crearReal(SanNuevo san) async {
     if (_creando) return;
     setState(() {
@@ -252,7 +265,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (!mounted) return;
       setState(() {
         _creando = false;
-        _errorReal = e.mensaje;
+        _errorReal = san.aMedida && _noConoceAMedida(e) ? textoSinAMedida : e.mensaje;
       });
       return;
     } catch (_) {
@@ -302,7 +315,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final List<String> avisos = <String>[];
       Armado? a;
       try {
-        a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo);
+        a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo, fechas: san.fechasAMedida);
       } catch (_) {
         a = null;
       }
@@ -312,7 +325,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           await recargarTrasGuardar().timeout(const Duration(seconds: 10));
         } catch (_) {}
         try {
-          a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo);
+          a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo, fechas: san.fechasAMedida);
         } catch (_) {
           a = null;
         }
@@ -714,7 +727,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   OrdenSan get _ordenUsado {
     if (!_porNumeros) return _orden;
     if (!modoReal) return OrdenSan.sorteo;
-    if (_excelVarios) return OrdenSan.acuerdo;
+    if (_excelVarios || _medida != null) return OrdenSan.acuerdo;
     if (_excel != null || _listaPerdida) return OrdenSan.sorteo;
     return _orden == OrdenSan.acuerdo || _orden == OrdenSan.papelitos ? OrdenSan.acuerdo : OrdenSan.sorteo;
   }
@@ -869,7 +882,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Las próximas fechas del calendario contando desde hoy.
   List<DateTime> get _proximas => fechasDePago(_calendario, hoy, 8);
 
-  DateTime get _primerPago => _proximas[_primero.clamp(0, 7)];
+  DateTime get _primerPago => _medida?.first ?? _proximas[_primero.clamp(0, 7)];
+
+  /// 0.34.0 (conectado, desde Excel): las fechas exactas si no siguen un calendario parejo; nulo si sí.
+  List<DateTime>? get _medida {
+    final DatosExcel? ex = _excel;
+    if (ex == null || !modoReal || !_porNumeros) return null;
+    final List<DateTime>? f = fechasAMedida(ex.filas);
+    return f != null && f.length == _cantidad ? f : null;
+  }
+
+  /// Las fechas del san: las de la lista (a la medida) o las del calendario.
+  List<DateTime> get _fechasSan => _medida ?? fechasDePago(_calendario, _primerPago, _cantidad);
 
   void _cambiarCalendario(VoidCallback cambio) {
     setState(() {
@@ -898,6 +922,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _Q.reparte,
           if (hayFechas) _Q.frecuencia,
           if (hayFechas) _Q.primero,
+          // 0.34.0: si todas las filas traen fecha y cada fecha suma lo mismo, eso es lo que cobra cada fecha.
+          if (porFechaDeFilas(_excel!.filas) != null) _Q.porFecha,
         ])
           q.name,
       ]);
@@ -935,6 +961,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       asignaNumeros: _asigna,
       medios: _porNumeros && _medios,
       topePersonas: modoReal && _porNumeros ? _topePersonas : null,
+      fechasAMedida: _medida,
     );
 
   void _crear() {
@@ -1149,7 +1176,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_vistas.contains(_Q.cuota.name)) {
       final int c = _porNumeros ? _valorNumero : _cuotaValor;
       if (c > 0) {
-        final String frec = _vistas.contains(_Q.frecuencia.name) ? ' ${_frecuenciaTexto.toLowerCase()}' : '';
+        final String frec = _medida != null
+            ? ' · ${textoFechasAMedida(_medida!.length)}'
+            : (_vistas.contains(_Q.frecuencia.name) ? ' ${_frecuenciaTexto.toLowerCase()}' : '');
         partes.add('${rd(c)}$frec');
       }
     }
@@ -1174,7 +1203,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// El total del san en una línea (lo que cobra cada turno).
   String get _lineaCuentas {
-    final DateTime ultimo = fechasDePago(_calendario, _primerPago, _cantidad).last;
+    final DateTime ultimo = _fechasSan.last;
     final String termina = 'termina el ${fechaCorta(ultimo)} ${ultimo.year}';
     if (_porNumeros) {
       final CuentasPorNumeros cu = _cuentas;
@@ -1291,7 +1320,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (ex == null || !_diasOk) return null;
     // 0.33.0: quien lleva más números de los que se cobran en una fecha ya no bloquea: el san va con fechas
     // a mano y esa persona cobra en varias fechas ([_excelVarios]).
-    final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
+    final List<DateTime> fechas = _fechasSan;
     if (fechas.isEmpty) return null;
     for (int i = 0; i < ex.filas.length; i++) {
       final FilaImportada f = ex.filas[i];
@@ -2066,7 +2095,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// G10: lo que más importa antes de «Crear san», arriba y grande: lo que cobra cada turno (o número) y hasta cuándo dura.
   List<Widget> _cifraDelResumen(ThemeData t) {
     if (!_diasOk) return const <Widget>[];
-    final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
+    final List<DateTime> fechas = _fechasSan;
     if (fechas.isEmpty) return const <Widget>[];
     String f(DateTime d) => '${fechaCorta(d)} ${d.year}';
     final String grande;
@@ -2123,8 +2152,24 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
           _filaResumen('Tipo de san', _porNumeros ? 'Por números' : 'Igual para todos', _Q.modalidad),
           _filaResumen(_porNumeros ? 'Cada número' : 'Cuota por persona', rd(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
-          _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
-          _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+          if (_medida != null) ...<Widget>[
+            Fila(
+              titulo: 'Se paga',
+              alTocar: () => verFechasAMedida(context, _medida!),
+              flecha: true,
+              fin: Text(textoEnFechasAMedida(_medida!.length),
+                  textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            Fila(
+              titulo: 'Primer pago',
+              fin: Text('${fechaCorta(_medida!.first)} ${_medida!.first.year}',
+                  textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            const Fila(titulo: 'Quién cobra primero', subtitulo: 'Las fechas las trae tu lista.'),
+          ] else ...<Widget>[
+            _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
+            _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+          ],
           _filaResumen(_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}', _Q.cuantas),
           if (_porNumeros) ...<Widget>[
             _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),

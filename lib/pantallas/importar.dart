@@ -201,6 +201,9 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
 
   bool get _hayFechas => _filas.any((FilaImportada f) => f.fecha != null);
 
+  /// 0.34.0: las fechas del Excel si no siguen un calendario parejo (el san se crea con ellas, a la medida).
+  List<DateTime>? get _aMedida => fechasAMedida(_filas);
+
   /// Cuántas fechas distintas trae la tabla.
   int get _fechas => <DateTime>{
         for (final FilaImportada f in _filas)
@@ -529,6 +532,23 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: ErrorConIcono(_errorMedios!),
         ),
+      if (modoReal && _aMedida != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(textoAvisoAMedida(_aMedida!), style: t.textTheme.bodyLarge),
+                TextButton(
+                  onPressed: () => verFechasAMedida(context, _aMedida!),
+                  child: const Text('Ver todas'),
+                ),
+              ],
+            ),
+          ),
+        ),
       if (_corregidas > 0)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -591,6 +611,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                           ? null
                           : (_filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!)),
                       telefono: _filas[i].telefono.isEmpty ? null : celularBonito(_filas[i].telefono),
+                      cobranPorFecha: porFechaDeFilas(_filas),
                     )
                   : <String>[
                       if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
@@ -786,11 +807,16 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
 
 /// «2 números · paga RD$2,000 cada fecha · cobra el 17 ene 2027 y otra fecha que pone MiSan» y, en una segunda línea,
 /// el teléfono. Quien lleva más de un número cobra en varias fechas: una es la del Excel y la otra la pone MiSan.
-String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telefono}) {
-  final bool varios = unidades != null && unidades >= 4; // dos números enteros o más (unidades van en medios)
+///
+/// 0.34.0: con [cobranPorFecha] (en mitades, lo que cobra cada fecha según el Excel), quien no pasa de ahí cobra
+/// en UNA fecha: «cobra el 24 dic 2026». La frase de dos fechas queda para quien de verdad pasa de lo que cobra
+/// una fecha, o cuando todavía no se sabe.
+String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telefono, int? cobranPorFecha}) {
+  final bool varios = unidades != null &&
+      (cobranPorFecha != null ? unidades > cobranPorFecha : unidades >= 4); // unidades van en medios
   final String cobra = fecha == null
       ? 'Se asigna sola'
-      : (varios ? 'cobra el $fecha y otra fecha que pone MiSan' : fecha);
+      : (varios ? 'cobra el $fecha y otra fecha que pone MiSan' : (cobranPorFecha != null ? 'cobra el $fecha' : fecha));
   final String primera = <String>[
     if (unidades != null) cantidadTexto(unidades, 2),
     if (paga != null) 'paga ${rd(paga)} cada fecha',
@@ -798,3 +824,43 @@ String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telef
   ].join(' · ');
   return telefono == null ? primera : '$primera\n$telefono';
 }
+
+/// «Tu lista trae 10 fechas que no siguen un calendario parejo. El san se crea con esas mismas fechas: 17 dic 2026,
+/// 24 dic 2026, 12 ene 2027… (ver todas).»
+String textoAvisoAMedida(List<DateTime> fechas) {
+  final List<String> tres = <String>[for (final DateTime d in fechas.take(3)) fechaConAnio(d)];
+  return 'Tu lista trae ${fechas.length} fechas que no siguen un calendario parejo. El san se crea con esas mismas '
+      'fechas: ${tres.join(', ')}${fechas.length > 3 ? '…' : '.'} (ver todas).';
+}
+
+/// La hoja con la lista numerada de las fechas a la medida (solo lectura).
+Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) {
+        final ThemeData t = Theme.of(hoja);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text('Las ${fechas.length} fechas del san', style: t.textTheme.titleLarge),
+              ),
+              const SizedBox(height: 8),
+              for (int i = 0; i < fechas.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('${i + 1}. ${fechaCorta(fechas[i])} ${fechas[i].year}', style: t.textTheme.bodyLarge),
+                ),
+              const SizedBox(height: 8),
+              Text('Para mover una fecha, usa el lápiz en Armar.',
+                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        );
+      },
+    );

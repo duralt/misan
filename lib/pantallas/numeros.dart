@@ -90,7 +90,9 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
+              san.aMedida
+                  ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
+                  : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
               '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),

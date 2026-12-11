@@ -42,6 +42,17 @@ class ServidorFalso implements Servidor {
     final List<Object?> gente = d['p_gente']! as List<Object?>;
     final int n = cupo ~/ porFecha;
     if (fechas.length != n) throw ErrorDeServidor('El san necesita $n fechas y vienen ${fechas.length}');
+    // DB46: con fechas a la medida, las fechas del armado siguen siendo estrictamente crecientes y sin repetir.
+    if (san['frecuencia'] == 'a_medida') {
+      final List<String> f = <String>[for (final Object? x in fechas) '${(x! as Map<Object?, Object?>)['fecha']}'];
+      for (int i = 1; i < f.length; i++) {
+        if (f[i].compareTo(f[i - 1]) <= 0) throw ErrorDeServidor('Las fechas tienen que ir en orden y sin repetirse.');
+      }
+      final Object? delSan = san['fechas'];
+      if (delSan is List && delSan.join(',') != f.join(',')) {
+        throw ErrorDeServidor('Las fechas del armado no son las del san.');
+      }
+    }
     int orgs = 0;
     num total = 0;
     final Map<int, num> sumas = <int, num>{};
@@ -80,6 +91,33 @@ class ServidorFalso implements Servidor {
       final num r = sumas[i] ?? 0;
       if ((!sorteo && r != porFecha) || (sorteo && r > porFecha)) throw ErrorDeServidor('La fecha $i suma $r de $porFecha');
     }
+  }
+
+  /// DB46: `crear_san` con [estricto]. Si [conoceAMedida] es falso, se porta como la base vieja (rechaza la
+  /// frecuencia nueva con «Revisa los datos del san»).
+  bool conoceAMedida = true;
+
+  void _validarCrear(Map<String, Object?> d) {
+    final Map<String, Object?> p = Map<String, Object?>.from(d['p']! as Map<Object?, Object?>);
+    final String frecuencia = '${p['frecuencia']}';
+    if (!<String>['semanal', 'quincenal', 'mensual', if (conoceAMedida) 'a_medida'].contains(frecuencia)) {
+      throw ErrorDeServidor('Revisa los datos del san');
+    }
+    if (frecuencia != 'a_medida') return;
+    if (p['orden'] == 'sorteo_app') throw ErrorDeServidor('Este san tiene las fechas a la medida: se ponen a mano.');
+    if (p['orden'] == 'rifa_cada_entrega') throw ErrorDeServidor('Este san tiene las fechas a la medida: se ponen a mano.');
+    final List<String> f = <String>[for (final Object? x in (p['fechas'] as List<Object?>? ?? const <Object?>[])) '$x'];
+    final num cupo = p['cupo']! as num;
+    final num npf = (p['numeros_por_fecha'] as num?) ?? 1;
+    final int k = cupo ~/ npf;
+    if (f.length != k) throw ErrorDeServidor('Con $cupo números y $npf por fecha hacen falta $k fechas.');
+    for (int i = 1; i < f.length; i++) {
+      if (f[i].compareTo(f[i - 1]) <= 0) throw ErrorDeServidor('Las fechas tienen que ir en orden y sin repetirse.');
+    }
+    final DateTime h = DateTime.now();
+    final String hoyIso =
+        '${h.year.toString().padLeft(4, '0')}-${h.month.toString().padLeft(2, '0')}-${h.day.toString().padLeft(2, '0')}';
+    if (f.first.compareTo(hoyIso) < 0) throw ErrorDeServidor('La primera fecha ya pasó.');
   }
 
   /// 0.33.3: `activar_san` con [estricto] pide lo mismo que el servidor real: en cada fecha del san, lo que suman los
@@ -175,6 +213,7 @@ class ServidorFalso implements Servidor {
     await _esperar();
     _revisar();
     if (estricto && funcion == 'armar_san') _validarArmar(datos);
+    if (estricto && funcion == 'crear_san') _validarCrear(datos);
     if (estricto && funcion == 'activar_san') _validarActivar(datos);
     alLlamar?.call(funcion, datos);
     return respuestasRpc[funcion];

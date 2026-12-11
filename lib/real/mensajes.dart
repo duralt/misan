@@ -126,8 +126,13 @@ String mensajeFormaDeCobro({required String aviso, required String enlace}) => '
 // ---------- Armados con los datos de un san ----------
 
 /// La frecuencia que se dice en los mensajes: «cada semana», «el 15 y el 30»…
-String _frecuenciaDe(San san) =>
-    san.calendario == null ? san.frecuencia : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro);
+String _frecuenciaDe(San san) => san.aMedida
+    ? textoFechasAMedida(san.fechasCobro.length)
+    : (san.calendario == null ? san.frecuencia : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro));
+
+/// Lo que va tras «pagas RD$5,000»: «cada mes (el día 17)» o, a la medida, «en cada una de las 10 fechas (la
+/// primera, el 17 de diciembre)».
+String _cadaDe(San san) => san.aMedida ? cadaFechaAMedida(san.fechasCobro) : cadaDeFrecuencia(_frecuenciaDe(san));
 
 /// Quién organiza, como se nombra en los mensajes.
 String _organizaDe(San san) => san.quienOrganiza?.corto ?? 'Quien organiza';
@@ -193,7 +198,7 @@ String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre
       fechaCobro: m == null ? null : fechaDeCobroDe(san, m),
       fechasCobro: m == null ? const <DateTime>[] : fechasDeCobroDe(san, m),
       cobroPorTurno: m == null ? null : cobroPorTurnoDe(san, m),
-      cadaTexto: cadaDeFrecuencia(_frecuenciaDe(san)),
+      cadaTexto: _cadaDe(san),
       porSorteo: san.orden == OrdenSan.sorteo,
       enlace: enlace,
     );
@@ -240,7 +245,7 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
     fechaCobro: fecha == null || fecha >= a.fechas.length ? null : a.fechas[fecha],
     fechasCobro: todas,
     cobroPorTurno: cobroDeArmado,
-    cadaTexto: cadaDeFrecuencia(_frecuenciaDe(san)),
+    cadaTexto: _cadaDe(san),
     porSorteo: san.orden == OrdenSan.sorteo,
     enlace: enlace,
   );

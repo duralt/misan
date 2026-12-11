@@ -84,6 +84,11 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
   String? _detalle(San san, String fila) {
     for (final Participacion pa in san.participaciones) {
       if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
+      if (san.aMedida) {
+        // «5 números · RD$5,000 por fecha (10 fechas)».
+        return '${cantidadTexto(pa.numeros, san.escala)} · ${rd(san.cuotaDeUnidades(pa.numeros))} por fecha '
+            '(${san.fechasCobro.length} fechas)';
+      }
       final String frec = san.calendario == null
           ? san.frecuencia
           : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro);

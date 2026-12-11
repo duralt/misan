@@ -130,6 +130,25 @@ String fechaLarga(DateTime d) {
   return '${dia[0].toUpperCase()}${dia.substring(1)} ${d.day} de ${_mesesLargos[d.month - 1]}';
 }
 
+// ---------- 0.34.0: fechas a la medida ----------
+
+/// El valor de `frecuencia` de un san con fechas a la medida (las trae la lista, no siguen un calendario).
+const String frecuenciaAMedida = 'a_medida';
+
+/// «En 10 fechas a la medida».
+String textoEnFechasAMedida(int n) => 'En $n fechas a la medida';
+
+/// «10 fechas a la medida».
+String textoFechasAMedida(int n) => '$n fechas a la medida';
+
+/// «17 de diciembre».
+String diaDeMes(DateTime d) => '${d.day} de ${_mesesLargos[d.month - 1]}';
+
+/// «en cada una de las 10 fechas (la primera, el 17 de diciembre)»: lo que va tras «pagas RD$5,000».
+String cadaFechaAMedida(List<DateTime> fechas) => fechas.isEmpty
+    ? 'en cada fecha'
+    : 'en cada una de las ${fechas.length} fechas (la primera, el ${diaDeMes(fechas.first)})';
+
 /// Un pago extra: un día más de pago en un mes (por ejemplo, diciembre con la regalía).
 /// Cada extra es una cuota más del mismo monto y un turno más.
 class PagoExtra {
@@ -380,6 +399,7 @@ class SanNuevo {
     this.eleccion,
     this.topePersonas,
     this.sinTope = false,
+    this.fechasAMedida,
   }) {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
@@ -404,6 +424,11 @@ class SanNuevo {
 
   /// «Sin tope» de números por persona (san por números con fechas a mano): `tope_por_persona` va nulo.
   final bool sinTope;
+
+  /// 0.34.0: las fechas exactas de un san «a la medida» (traídas de Excel); nulo con un calendario parejo.
+  final List<DateTime>? fechasAMedida;
+
+  bool get aMedida => fechasAMedida != null;
 
   /// Verdadero si el san admite medio número como lo mínimo.
   final bool medios;
@@ -520,7 +545,7 @@ class SanNuevo {
 
   int get entrega => cuota * participantes;
 
-  List<DateTime> get fechas => fechasDePago(calendario, primerPago, participantes);
+  List<DateTime> get fechas => fechasAMedida ?? fechasDePago(calendario, primerPago, participantes);
 
   String get enlace => 'misan.do/u/${codigo.replaceAll('-', '')}';
 
@@ -550,6 +575,7 @@ class SanNuevo {
 
   /// «Quincenal, los 12 y 27».
   String get frecuenciaLinea {
+    if (aMedida) return textoEnFechasAMedida(fechasAMedida!.length);
     switch (calendario.frecuencia) {
       case Frecuencia.quincenal:
         return 'Quincenal, los ${calendario.descripcion}';
@@ -606,7 +632,8 @@ class SanNuevo {
   }
 
   /// «RD$1,500 quincenal (12 y 27)».
-  String get cuotaTexto => '${rd(cuota)} ${calendario.frecuenciaTexto}';
+  String get cuotaTexto =>
+      aMedida ? '${rd(cuota)} · ${textoFechasAMedida(fechasAMedida!.length)}' : '${rd(cuota)} ${calendario.frecuenciaTexto}';
 }
 
 /// San de muestra al que te invitan (organiza Ana Lucía F.; 5 ya dentro).
@@ -1127,6 +1154,9 @@ class San {
       '$clave-${fecha.year}-${_dos(fecha.month)}-${_dos(fecha.day)}-$quedaban-$sufijo';
 
   bool get porNumeros => modalidad == ModalidadSan.porNumeros;
+
+  /// 0.34.0: el san tiene las fechas a la medida (las de [fechasCobro], sin calendario parejo).
+  bool get aMedida => frecuencia == frecuenciaAMedida;
 
   /// En «igual» es la cuota.
   int get valorNumero => _valorNumero ?? cuota;
@@ -3665,6 +3695,10 @@ class Armado {
         eligenHasta: sinEleccion ? null : (eligenHasta ?? this.eligenHasta),
         porAceptar: porAceptar ?? this.porAceptar,
       );
+
+  /// 0.34.0: las mismas personas con estas [nuevas] fechas (las de un san a la medida); misma cantidad.
+  Armado conFechas(List<DateTime> nuevas) =>
+      nuevas.length == fechas.length ? _con(fechas: <DateTime>[for (final DateTime d in nuevas) _soloDia(d)]) : this;
 
   /// Con una fecha más ([fecha]) y [porFecha] lugares más en el cupo (para que quepa más gente).
   Armado conOtraFecha(DateTime fecha) => Armado(
