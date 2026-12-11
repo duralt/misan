@@ -1472,6 +1472,133 @@ def bloque_ad(A, B, C):
     chk("AD. activar sin fecha para C dice quién falta", 400 <= st < 500 and "no tiene fecha de cobro" in msg(r), f"{st} {msg(r)}")
 
 
+def _a_medida_no_existe(st, r):
+    m = msg(r)
+    return st >= 400 and ("enum" in m or "Revisa los datos" in m or "frecuencia_san" in m)
+
+
+def bloque_ae(A, B, C):
+    """Fechas a la medida (DB46): se salta mientras la base de producción no conozca `a_medida`."""
+    f = [fecha_en(10), fecha_en(12), fecha_en(40)]
+    cuerpo = {"nombre": f"Medida {CORRIDA}"[:60], "modalidad": "por_numeros", "frecuencia": "a_medida", "cuota": 1000, "cupo": 3,
+              "numeros_por_fecha": 1, "mis_numeros": 1, "entran_solos": True, "fechas": f}
+    st, san = A.rpc("crear_san", p=cuerpo)
+    if _a_medida_no_existe(st, san):
+        salto("AE. fechas a la medida", "la base de producción todavía no conoce a_medida")
+        return
+    chk("AE. crear_san a la medida con 3 fechas sueltas", st < 300, f"{st} {msg(san)}")
+    if st >= 300:
+        raise Corte("sin san")
+    st, r = A.get(f"fechas?san_id=eq.{san}&select=n,fecha&order=n")
+    chk("AE. el san nace con sus fechas exactas", st < 300 and [x["fecha"] for x in lista(r)] == f, f"{st} {len(lista(r))}")
+    st, r = A.get(f"sanes?id=eq.{san}&select=orden,primer_pago")
+    chk("AE. orden a mano y primer pago = primera fecha", st < 300 and lista(r) and lista(r)[0]["orden"] == "a_mano" and lista(r)[0]["primer_pago"] == f[0], f"{st}")
+    clave = clave_del(A, san)
+    st, r = http("POST", "/rest/v1/rpc/ver_invitacion", {"p_clave": clave}, llave=ANON)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("AE. ver_invitacion trae las fechas y dice a_medida", st == 200 and fila.get("fechas") == f and fila.get("frecuencia") == "a_medida", f"{st} {msg(r)}")
+    for que, cuerpo2, texto in (
+        ("primera fecha pasada", {"fechas": [fecha_en(-2), fecha_en(5), fecha_en(9)]}, "La primera fecha ya pasó."),
+        ("fechas repetidas", {"fechas": [fecha_en(5), fecha_en(5), fecha_en(9)]}, "Las fechas tienen que ir en orden y sin repetirse."),
+        ("faltan fechas", {"fechas": [fecha_en(5), fecha_en(9)]}, "hacen falta 3 fechas"),
+        ("rifa", {"orden": "rifa_cada_entrega"}, "Este san tiene las fechas a la medida: se ponen a mano."),
+    ):
+        st, r = A.rpc("crear_san", p={**cuerpo, "nombre": f"Medida x {CORRIDA}"[:60], **cuerpo2})
+        chk(f"AE. no se crea con {que}", 400 <= st < 500 and texto in msg(r), f"{st} {msg(r)}")
+    st, r = A.rpc("sortear_reparto", p_san=san)
+    chk("AE. no se sortea", 400 <= st < 500 and "fechas a la medida" in msg(r), f"{st} {msg(r)}")
+    llamar("AE. B entra", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    llamar("AE. C entra", C, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    mB, mC = mi_miembro(B, san), mi_miembro(C, san)
+    llamar("AE. armar con las fechas del san", A, "armar_san", p_san=san, p_fechas=[{"n": i + 1, "fecha": f[i]} for i in range(3)], p_gente=[
+        {"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]},
+        {"miembro_id": mB["id"], "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]},
+        {"miembro_id": mC["id"], "numeros": 1, "cobros": [{"n": 3, "numeros": 1}]}])
+    llamar("AE. activar", A, "activar_san", p_san=san)
+    st, fs = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    f1 = lista(fs)[0]["id"]
+    for P, nombre in ((B, "B"), (C, "C")):
+        r = lista(llamar(f"AE. {nombre} ve a quién pagar", P, "mis_pagos_de_fecha", p_fecha=f1))
+        chk(f"AE. {nombre} debe RD$1,000 en la fecha 1", len(r) == 1 and r[0]["monto"] == 1000, str(r))
+        pago = llamar(f"AE. {nombre} paga", P, "enviar_pago", p_fecha=f1, p_para_miembro=r[0]["para_miembro_id"], p_monto=r[0]["monto"])
+        llamar(f"AE. quien cobra confirma a {nombre}", A, "revisar_pago", p_pago=pago, p_estado="confirmado")
+    st, r = A.rpc("cuadre_san", p_san=san)
+    chk("AE. cuadre en cero", st == 200 and all(x.get("saldo") == 0 for x in lista(r)), f"{st} {msg(r)}")
+
+
+def bloque_af(A, B, C, D, E, creadas):
+    """Tiempos del caso «Abril» completo (27 personas inventadas, 100 números, 10 fechas): solo imprime, sin datos de personas."""
+    st, r = A.rpc("crear_san", p={"nombre": f"Prueba {CORRIDA}"[:60], "modalidad": "por_numeros", "frecuencia": "a_medida", "cuota": 1000, "cupo": 2,
+                                  "numeros_por_fecha": 1, "mis_numeros": 1, "fechas": [fecha_en(5), fecha_en(9)]})
+    if _a_medida_no_existe(st, r):
+        salto("AF. tiempos de Abril", "la base de producción todavía no conoce a_medida")
+        return
+    extras = []
+    for i in range(22):
+        p = Persona(f"x{i + 1}", f"Extra{i + 1}")
+        crear_persona(p)
+        creadas.append(p)
+        extras.append(p)
+        http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
+    gente = [A, B, C, D, E] + extras
+    g = [[1, 4, 3, 2], [4, 4, 2], [5, 5], [4, 1, 1, 4], [5, 5], [5, 5], [3, 4, 3], [5, 5], [4, 5, 1], [5, 5]]
+    saltos_d = [3, 10, 14, 30, 45, 59, 73, 90, 104, 118]
+    fechas = [fecha_en(d) for d in saltos_d]
+    t = {}
+
+    def medir(nombre, f):
+        t0 = time.perf_counter()
+        r = f()
+        t[nombre] = t.get(nombre, 0) + (time.perf_counter() - t0) * 1000
+        return r
+
+    san = medir("crear", lambda: llamar("AF. crear Abril", A, "crear_san", p={
+        "nombre": f"Abril {CORRIDA}"[:60], "modalidad": "por_numeros", "frecuencia": "a_medida", "cuota": 1000, "cupo": 100,
+        "numeros_por_fecha": 10, "mis_numeros": 1, "entran_solos": True, "fechas": fechas}))
+    clave = clave_del(A, san)
+    nums = [n for grupo in g for n in grupo]
+    maxj = 0.0
+    for P, n in list(zip(gente, nums))[1:]:
+        t0 = time.perf_counter()
+        llamar("AF. entra", P, "unirse_con_clave", p_clave=clave, p_numeros=n)
+        d = (time.perf_counter() - t0) * 1000
+        t["entran (26)"] = t.get("entran (26)", 0) + d
+        maxj = max(maxj, d)
+    t["entra (la más lenta)"] = maxj
+    mi = {}
+    for P in gente:
+        mi[P.letra] = mi_miembro(P, san)["id"]
+    quien_es = {mi[P.letra]: P for P in gente}
+    fj, gj, k = [], [], 0
+    for i, grupo in enumerate(g):
+        fj.append({"n": i + 1, "fecha": fechas[i]})
+        for n in grupo:
+            cob = [{"n": i + 1, "numeros": n}]
+            if k == 0:
+                gj.append({"nombre": "Yo", "numeros": n, "yo": True, "cobros": cob})
+            else:
+                gj.append({"miembro_id": mi[gente[k].letra], "numeros": n, "cobros": cob})
+            k += 1
+    medir("armar_san", lambda: llamar("AF. armar", A, "armar_san", p_san=san, p_fechas=fj, p_gente=gj))
+    medir("activar_san", lambda: llamar("AF. activar", A, "activar_san", p_san=san))
+    st, fs = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    f1 = lista(fs)[0]["id"]
+    npagos = 0
+    for P in gente:
+        filas = lista(medir("mis_pagos_de_fecha (27)", lambda: llamar("AF. ve a quién pagar", P, "mis_pagos_de_fecha", p_fecha=f1)))
+        for fila in filas:
+            pago = medir("enviar_pago", lambda: llamar("AF. paga", P, "enviar_pago", p_fecha=f1, p_para_miembro=fila["para_miembro_id"], p_monto=fila["monto"]))
+            npagos += 1
+            quien = quien_es[fila["para_miembro_id"]]
+            medir("revisar_pago", lambda: llamar("AF. confirma", quien, "revisar_pago", p_pago=pago, p_estado="confirmado"))
+    st, r = medir("estado_cuotas del san", lambda: A.get(f"estado_cuotas?san_id=eq.{san}&select=al_dia,n"))
+    f1_ok = [x for x in lista(r) if x["n"] == 1]
+    chk("AF. Abril: la fecha 1 queda pagada y confirmada por las 27 personas", len(f1_ok) == 27 and all(x["al_dia"] for x in f1_ok), f"{len(f1_ok)}")
+    st, r = medir("cuadre_san", lambda: A.rpc("cuadre_san", p_san=san))
+    chk("AF. Abril: cuadre en cero", st == 200 and len(lista(r)) == 27 and all(x.get("saldo") == 0 for x in lista(r)), f"{st}")
+    print("      tiempos de Abril en la base (ms, con la red): " + "; ".join(f"{k} {v:.0f}" for k, v in t.items()) + f"; pagos de la fecha 1: {npagos}", flush=True)
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1558,7 +1685,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AF", lambda: bloque_af(A, B, C, D, E, creadas))):
             try:
                 f()
             except Corte:
