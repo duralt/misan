@@ -39,7 +39,25 @@ String mensajeInvitacionPersonal({
 
   /// 0.33.0: todas sus fechas, si cobra en más de una («Cobras el 17 dic y el 17 mar.»).
   List<DateTime> fechasCobro = const <DateTime>[],
+
+  /// 0.33.1: lo que cobra en cada turno y «cada mes (el día 17)». Con los dos y una fecha, el mensaje dice cuánto
+  /// paga y cuánto cobra (y cuántas veces, si son varias).
+  int? cobroPorTurno,
+  String? cadaTexto,
 }) {
+  final List<DateTime> fechasSuyas = fechasCobro.length > 1 ? fechasCobro : <DateTime>[if (fechaCobro != null) fechaCobro];
+  if (cobroPorTurno != null && cadaTexto != null && fechasSuyas.isNotEmpty) {
+    final int pagas = (cuota * unidades / escala).round();
+    final bool sinNombre0 = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
+    final String dias = <String>[for (final DateTime d in fechasSuyas) 'el ${fechaLarga(d).toLowerCase()}']
+        .reduce((String a, String b) => '$a y $b');
+    final String cobras = fechasSuyas.length > 1
+        ? 'Cobras ${fechasSuyas.length} veces, ${rd(cobroPorTurno)} cada vez: $dias.'
+        : 'Cobras ${rd(cobroPorTurno)} $dias.';
+    return '${sinNombre0 ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
+        'llevas ${cantidadTexto(unidades, escala)} y pagas ${rd(pagas)} $cadaTexto. $cobras '
+        'Entra aquí para ver los detalles y aceptar o no: $enlace';
+  }
   final String turno = fechasCobro.length > 1
       ? 'Cobras ${frasePuestos(fechasCobro)}. '
       : fechaCobro != null
@@ -143,6 +161,24 @@ List<DateTime> fechasDeCobroDe(San san, Miembro m) {
   ];
 }
 
+/// «mensual (el día 17)» → «cada mes (el día 17)»; lo que no se reconoce queda igual.
+String cadaDeFrecuencia(String f) {
+  if (f.startsWith('mensual')) return 'cada mes${f.substring(7)}';
+  if (f.startsWith('quincenal')) return 'cada quincena${f.substring(9)}';
+  if (f.startsWith('semanal')) return 'cada semana${f.substring(7)}';
+  return f;
+}
+
+/// Lo que cobra [m] en cada una de sus fechas, si en todas es lo mismo; nulo si no cobra o si cambia.
+int? cobroPorTurnoDe(San san, Miembro m) {
+  final Set<int> montos = <int>{};
+  for (final List<Cobro> f in san.cobros) {
+    final int u = f.where((Cobro c) => c.miembro == m).fold(0, (int a, Cobro c) => a + c.numeros);
+    if (u > 0) montos.add(san.cobroDeUnidades(u));
+  }
+  return montos.length == 1 ? montos.first : null;
+}
+
 /// A2 con los datos de [san] y de [m] (sus números y su fecha tal como quedaron guardados). Sin [m]
 /// (no se encontró), habla de un número.
 String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre, required String enlace}) =>
@@ -156,6 +192,8 @@ String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre
       frecuencia: _frecuenciaDe(san),
       fechaCobro: m == null ? null : fechaDeCobroDe(san, m),
       fechasCobro: m == null ? const <DateTime>[] : fechasDeCobroDe(san, m),
+      cobroPorTurno: m == null ? null : cobroPorTurnoDe(san, m),
+      cadaTexto: cadaDeFrecuencia(_frecuenciaDe(san)),
       porSorteo: san.orden == OrdenSan.sorteo,
       enlace: enlace,
     );
@@ -186,6 +224,11 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
       if (f < a.fechas.length) a.fechas[f],
   ];
   final int unidades = a.numerosDe(p.id);
+  final Set<int> montos = <int>{
+    for (final Puesto x in a.puestos)
+      if (x.personaId == p.id && x.fecha != null) a.montoDe(x.numeros),
+  };
+  final int? cobroDeArmado = montos.length == 1 ? montos.first : null;
   return mensajeInvitacionPersonal(
     nombre: p.nombre,
     organiza: _organizaDe(san),
@@ -196,6 +239,8 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
     frecuencia: _frecuenciaDe(san),
     fechaCobro: fecha == null || fecha >= a.fechas.length ? null : a.fechas[fecha],
     fechasCobro: todas,
+    cobroPorTurno: cobroDeArmado,
+    cadaTexto: cadaDeFrecuencia(_frecuenciaDe(san)),
     porSorteo: san.orden == OrdenSan.sorteo,
     enlace: enlace,
   );

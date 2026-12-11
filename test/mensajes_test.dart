@@ -39,6 +39,26 @@ void main() {
     });
   });
 
+  test('A2 con lo que cobra: 2 turnos y 1 turno (H12)', () {
+    expect(
+        mensajeInvitacionPersonal(
+            nombre: 'Pedro Rosario', organiza: 'Rosa E.', san: 'San R3', unidades: 2, cuota: 1000,
+            frecuencia: 'mensual (el día 17)', cobroPorTurno: 7000, cadaTexto: cadaDeFrecuencia('mensual (el día 17)'),
+            fechaCobro: DateTime(2027, 1, 17), fechasCobro: <DateTime>[DateTime(2027, 1, 17), DateTime(2027, 3, 17)],
+            enlace: e),
+        'Hola Pedro Rosario, Rosa E. te invita a su san “San R3” en MiSan: llevas 2 números y pagas RD\$2,000 '
+        'cada mes (el día 17). Cobras 2 veces, RD\$7,000 cada vez: el domingo 17 de enero y el miércoles 17 de marzo. '
+        'Entra aquí para ver los detalles y aceptar o no: $e');
+    expect(
+        mensajeInvitacionPersonal(
+            nombre: 'Luis Gomez', organiza: 'Rosa E.', san: 'San R3', unidades: 1, cuota: 1000,
+            frecuencia: 'mensual (el día 17)', cobroPorTurno: 7000, cadaTexto: 'cada mes (el día 17)',
+            fechaCobro: DateTime(2027, 5, 17), enlace: e),
+        'Hola Luis Gomez, Rosa E. te invita a su san “San R3” en MiSan: llevas 1 número y pagas RD\$1,000 '
+        'cada mes (el día 17). Cobras RD\$7,000 el lunes 17 de mayo. '
+        'Entra aquí para ver los detalles y aceptar o no: $e');
+  });
+
   group('A3: división', () {
     test('completa', () {
       expect(

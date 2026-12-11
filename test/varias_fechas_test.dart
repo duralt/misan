@@ -396,12 +396,16 @@ void main() {
       final List<DateTime> suyas = fechasDeCobroDe(san, mi);
       final bool dos = p.nombre == 'Pedro Rosario';
       expect(suyas.length, dos ? 2 : 1, reason: p.nombre);
-      expect(p.mensaje, contains(dos ? '2 números, RD\$2,000' : '1 número, RD\$1,000'), reason: p.mensaje);
+      expect(p.mensaje, contains(dos ? 'llevas 2 números y pagas RD\$2,000 cada mes' : 'llevas 1 número y pagas RD\$1,000 cada mes'),
+          reason: p.mensaje);
       if (dos) {
-        expect(p.mensaje, contains('Cobras ${frasePuestos(suyas)}.'), reason: p.mensaje);
+        expect(
+            p.mensaje,
+            contains('Cobras 2 veces, RD\$7,000 cada vez: ${suyas.map((DateTime d) => 'el ${fechaLarga(d).toLowerCase()}').join(' y ')}.'),
+            reason: p.mensaje);
         expect(suyas, contains(d2));
       } else {
-        expect(p.mensaje, contains('Cobras el ${fechaLarga(suyas.single).toLowerCase()}.'), reason: p.mensaje);
+        expect(p.mensaje, contains('Cobras RD\$7,000 el ${fechaLarga(suyas.single).toLowerCase()}.'), reason: p.mensaje);
       }
     }
 
