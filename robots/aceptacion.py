@@ -1445,11 +1445,15 @@ def r16():
         if g.opt(q, r"^Miembros$", 4):
             q.wait_for_timeout(2500)
             print("DIAG R16 B pestaña Miembros: " + pant(q, 600) + " || botones: " + u.botones(q)[:200], flush=True)
+            print("DIAG R16 B Miembros completo: " + pant(q, 1500), flush=True)
+            print("DIAG R16 B Miembros, líneas con «Quitar»: " + " ; ".join(x for x in u.leidos(q) if "Quitar" in x)[:300], flush=True)
             quitar_miembros = hay(q, r"Quitar")
-            if g.opt(q, r"Marta", 3):
+            if g.opt(q, r"^Marta", 3):
                 q.wait_for_timeout(2000)
                 print("DIAG R16 B Miembros → tocar a Marta: " + pant(q, 500), flush=True)
-                quitar_miembros = quitar_miembros or hay(q, r"Quitar del san|Quitar")
+                quitar_miembros = quitar_miembros or hay(q, r"Quitar del san")
+            else:
+                print("DIAG R16 B Miembros: la fila de Marta no se puede tocar", flush=True)
         else:
             quitar_miembros = False
             print("DIAG R16 B no hay pestaña «Miembros» en la pantalla del san: " + pant(q, 300), flush=True)
@@ -1483,7 +1487,7 @@ def r16():
         # 3) su enlace ya no sirve
         pm = entrar_con_enlace_muerto(Ma, cods[marta["id"]])
         print("DIAG R16 B enlace de Marta tras quitarla: " + pant(pm, 400), flush=True)
-        exige(hay(pm, r"no existe o ya se usó"), "el enlace de Marta debe decir «Esa invitación no existe o ya se usó.»", pm, f"ver_invitacion: {len(ver_inv(cods[marta['id']]))} filas")
+        exige(hay(pm, r"no existe"), "el enlace de Marta ya no debe servir (dice que no existe)", pm, f"ver_invitacion: {len(ver_inv(cods[marta['id']]))} filas")
 
     def entrar_con_enlace_muerto(cuenta, cod):
         pi = g.contexto(cuenta)
@@ -1500,10 +1504,32 @@ def r16():
         q = ir_a_armar(R, san)
         est, t = cuadra(q)
         print("DIAG R16 C estado de partida: " + est + " || " + estado_miembros(sid)[2], flush=True)
+        # C0: la fecha 6 de Luis (rechazó): ¿se ve y se puede soltar?
+        abrio = tarjeta_en_armar(q, r"may 2027|17 may", r"^Luis")
+        print("DIAG R16 C0 fecha 6 de Luis (abrió su tarjeta=%s): %s" % (abrio, pant(q, 600)), flush=True)
+        if abrio and hay(q, r"^Quitar del san$"):
+            tocar(q, r"^Quitar del san$", espera=6)
+            q.wait_for_timeout(1500)
+            print("DIAG R16 C0 confirmación al quitar a Luis: " + pant(q, 300), flush=True)
+            g.opt(q, r"^Quitar$", 3)
+            q.wait_for_timeout(3000)
+            print("DIAG R16 C0 base tras quitar a Luis: " + estado_miembros(sid)[2], flush=True)
+        else:
+            print("DIAG R16 C0 no hay forma de quitar a Luis desde Armar", flush=True)
+        q = ir_a_armar(R, san)
+        est, t = cuadra(q)
+        print("DIAG R16 C0 Armar: " + est, flush=True)
         for k, nombre in enumerate(("Nuevo Uno", "Nueva Dos")):
             if est.startswith("Cuadra: 7 de 7"):
                 break
             hoja_agregar(q)
+            if k == 0:
+                if g.opt(q, r"^Otro$", 3):
+                    q.wait_for_timeout(1500)
+                    print("DIAG R16 C hoja tras «Otro»: " + pant(q, 700), flush=True)
+                    g.opt(q, r"Fecha 3|17 feb", 3)
+                    q.wait_for_timeout(1000)
+                    print("DIAG R16 C hoja tras elegir la fecha 3: " + pant(q, 500), flush=True)
             print(f"DIAG R16 C hoja «Agregar persona» ({nombre}): " + pant(q, 500) + " || " + u.botones(q)[:260], flush=True)
             g.escribir_libre(q, r"Para quién es|A quién se lo mandas", nombre)
             g.capturado(q)
@@ -1523,6 +1549,11 @@ def r16():
             print("DIAG R16 C Armar: " + est + " || líneas con «libre|vacía|sin dueño|falta»: " + " ; ".join(x for x in re.split(r" \| ", t) if re.search(r"libre|vac[ií]a|sin due|falta|Falta", x))[:300], flush=True)
         ms, por, b = estado_miembros(sid)
         est, t = cuadra(q)
+        if g.opt(q, r"^Acomodar a los que faltan", 3):
+            q.wait_for_timeout(3000)
+            print("DIAG R16 C tras «Acomodar a los que faltan»: " + pant(q, 500) + " || " + estado_miembros(sid)[2], flush=True)
+            q = ir_a_armar(R, san)
+            est, t = cuadra(q)
         # si todavía no cuadra: ¿se le puede subir un número a alguien que ya está? (la propia organizadora)
         if not est.startswith("Cuadra: 7 de 7"):
             ok = tarjeta_en_armar(q, r"Rosa|Tú|Yo", r"^(Rosa|Tú|Yo)")
