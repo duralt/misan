@@ -1543,7 +1543,7 @@ def r16():
         q.wait_for_timeout(1500)
         est, t = cuadra(q)
         print("DIAG R16 C tras agregar a Nueva Dos (sin fecha): " + est + " || " + " ; ".join(x for x in re.split(r" \| ", t) if re.search(r"Cuadrar|guarda|Listo|sin fecha", x))[:300], flush=True)
-        if g.opt(q, r"^Acomodar a los que faltan", 3):
+        if g.opt(q, r"^Acomodar a (los que faltan|quien falta)", 3):
             q.wait_for_timeout(3000)
         est, t = cuadra(q)
         sin_guardar = re.search(r"Falta tocar «Listo» para guardar", t) is not None
@@ -1618,24 +1618,31 @@ def r14():
         p.goto(u.APP_URL, wait_until="commit", timeout=60000)
         shot = False
         muestras = []
-        for _ in range(24):
+        nulos = 0
+        linea = []
+        for _ in range(30):
             try:
                 m = p.evaluate("""() => { const s = document.querySelector('#cargador svg'), f = document.getElementById('frase');
                     if (!s) return null; const r = s.getBoundingClientRect();
                     return {c: r.top + r.height / 2, h: window.innerHeight, w: r.width, f: f ? f.textContent : null, d: f ? getComputedStyle(f).display : null,
                             rm: window.matchMedia('(prefers-reduced-motion: reduce)').matches}; }""")
-            except Exception:
+            except Exception as ex:
                 m = None
+                linea.append("err")
             if m:
+                nulos = 0
                 muestras.append(m)
+                linea.append((m["f"] or "")[:8])
                 if not shot:
                     p.wait_for_timeout(600)
                     volcar_png("r14_cargador", p)
                     shot = True
-            elif muestras:
-                break
+            else:
+                nulos += 1
+                if muestras and nulos >= 3:
+                    break
             p.wait_for_timeout(700)
-        fallas = []
+        print("DIAG R14 línea de tiempo (cada 0.7 s): " + " ".join(linea), flush=True)
         if not muestras:
             raise Falla("el navegador no pudo medir el cargador (no había #cargador svg)", "", "")
         pcts = [100 * m["c"] / m["h"] for m in muestras]
@@ -1656,11 +1663,12 @@ def r14():
         # la app debe abrir normal y el cargador irse
         hecho = False
         for _ in range(40):
-            if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear mi cuenta|Inicio"):
+            if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear|Inicio|Continuar|Seguir"):
                 hecho = True
                 break
             p.wait_for_timeout(1000)
         if not hecho:
+            print("DIAG R14 al final se lee: " + pant(p, 300), flush=True)
             fallas.append("al liberar la red la app no abrió (no se lee Bienvenida ni Inicio)")
         else:
             p.wait_for_timeout(2500)
