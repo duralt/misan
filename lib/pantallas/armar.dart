@@ -105,7 +105,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       if (e.sinRed) {
         _sinConexion();
       } else if (mounted && !e.sesionVencida) {
-        avisar(context, 'No se pudo guardar.', accion: 'Reintentar', alTocar: _guardarBorrador);
+        avisar(context, 'No se pudo guardar. ${e.mensaje}', accion: 'Reintentar', alTocar: _guardarBorrador);
       }
       return false;
     }
@@ -256,6 +256,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               : '${entro.group(1)} entró al san mientras armabas. Ya está en la lista: colócale su turno y toca “Listo” otra vez.';
         });
         if (entro != null) _reconciliar();
+      }
+    } catch (_) {
+      // Un fallo que no es del servidor: no se queda el botón apagado y en silencio.
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _errorGuardado = 'No se pudo guardar. Vuelve a intentarlo.';
+        });
       }
     }
   }
@@ -1007,7 +1015,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   TextSpan(
                     style: grande,
                     children: <InlineSpan>[
-                      TextSpan(text: cuadra ? 'Cuadra: ' : 'Quedan '),
+                      // Conectado y con cambios que solo están en el borrador, «Cuadra» sería decir que ya quedó guardado.
+                      TextSpan(text: cuadra ? (modoReal && _sucio ? 'Cuadraría: ' : 'Cuadra: ') : 'Quedan '),
                       TextSpan(
                           text: cantidadSola(cuadra ? a.cupo : a.sinDueno, a.escala), style: cifra),
                       TextSpan(text: ' de ${cantidadSola(a.cupo, a.escala)}'),
@@ -1689,7 +1698,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String? razon = _razon;
     return Scaffold(
       appBar: AppBar(
-        title: const TituloSeGuarda('Armar el san'),
+        title: TituloSeGuarda('Armar el san', pendiente: modoReal && _sucio),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           tooltip: 'Volver',
