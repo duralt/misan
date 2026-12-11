@@ -874,7 +874,11 @@ def flujo_excel(R):
                 p.wait_for_timeout(2500)
             continue
         if t.startswith("Así queda"):
-            tocar(p, r"^Crear san$", espera=8)
+            try:
+                tocar(p, r"^Crear san$", espera=8)
+            except AssertionError:
+                if not hay(p, r"Manda a cada persona su enlace"):
+                    raise
             p.wait_for_timeout(5000)
             continue
         responder(p, t, "San R3", False)
