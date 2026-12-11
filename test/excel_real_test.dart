@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart' show textoExcelVarios;
+import 'package:misan/pantallas/importar.dart' show textoFilaRevision;
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -223,5 +224,11 @@ void main() {
         'Ana Pérez lleva 2 números: cobra en 2 fechas. $cola');
     expect(textoExcelVarios(<String>['A A', 'B B', 'C C', 'D D'], <int>[2, 2, 2, 2], <int>[2, 2, 2, 2]),
         'A A, B B y 2 más llevan 2 números: cada uno cobra en 2 fechas. $cola');
+  });
+
+  test('H6: la fila de «Revisa lo que leímos» dice cuánto paga cada fecha y que MiSan pone la otra', () {
+    expect(textoFilaRevision(unidades: 4, paga: 2000, fecha: '17 ene 2027', telefono: '+1 (849) 555-0104'),
+        '2 números · paga RD\$2,000 cada fecha · cobra el 17 ene 2027 y otra fecha que pone MiSan\n+1 (849) 555-0104');
+    expect(textoFilaRevision(unidades: 2, paga: 1000, fecha: null), '1 número · paga RD\$1,000 cada fecha · Se asigna sola');
   });
 }

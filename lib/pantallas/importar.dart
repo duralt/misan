@@ -584,15 +584,14 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               ),
               titulo: _filas[i].nombre.isEmpty ? '—' : _filas[i].nombre,
               subtitulo: modoReal
-                  ? <String>[
-                      if (_filas[i].unidades != null) cantidadTexto(_filas[i].unidades!, 2),
-                      if (_filas[i].unidades != null) 'paga ${rd(_filas[i].unidades! * valor ~/ 2)} por fecha',
-                      if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
-                      if (_filas[i].fechaTexto.isEmpty)
-                        'Se asigna sola'
-                      else
-                        (_filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!)),
-                    ].join(' · ')
+                  ? textoFilaRevision(
+                      unidades: _filas[i].unidades,
+                      paga: _filas[i].unidades == null ? null : _filas[i].unidades! * valor ~/ 2,
+                      fecha: _filas[i].fechaTexto.isEmpty
+                          ? null
+                          : (_filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!)),
+                      telefono: _filas[i].telefono.isEmpty ? null : celularBonito(_filas[i].telefono),
+                    )
                   : <String>[
                       if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
                       if (_filas[i].unidades != null)
@@ -783,4 +782,19 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
       ),
     );
   }
+}
+
+/// «2 números · paga RD$2,000 cada fecha · cobra el 17 ene 2027 y otra fecha que pone MiSan» y, en una segunda línea,
+/// el teléfono. Quien lleva más de un número cobra en varias fechas: una es la del Excel y la otra la pone MiSan.
+String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telefono}) {
+  final bool varios = unidades != null && unidades >= 4; // dos números enteros o más (unidades van en medios)
+  final String cobra = fecha == null
+      ? 'Se asigna sola'
+      : (varios ? 'cobra el $fecha y otra fecha que pone MiSan' : fecha);
+  final String primera = <String>[
+    if (unidades != null) cantidadTexto(unidades, 2),
+    if (paga != null) 'paga ${rd(paga)} cada fecha',
+    cobra,
+  ].join(' · ');
+  return telefono == null ? primera : '$primera\n$telefono';
 }
