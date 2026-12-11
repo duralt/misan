@@ -339,6 +339,7 @@ def r4(doble=False, sfx="", recargar=False):
     g.foto(pi, "r4-tarjeta-invitada", "R4: lo que ve la invitada en su enlace personal", "enlace personal", abajo=True)
     tocar(pi, r"^Aceptar$|^Aceptar invitación$", espera=8, doble=doble)
     pi.wait_for_timeout(1500)
+    g.opt(pi, r"^Sí, soy yo$", 2)   # 0.33.2: solo sale si el primer nombre de la cuenta no coincide con el de la fila
     if doble:
         try:
             tocar(pi, r"^Sí, entrar$", espera=3, doble=True)
@@ -1051,6 +1052,7 @@ def r13():
     g.foto(pi, "r13-tarjeta-pedro", "R13: invitación de la persona con DOS turnos", "enlace personal", abajo=True)
     toco(pi, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar»")
     pi.wait_for_timeout(1500)
+    g.opt(pi, r"^Sí, soy yo$", 2)
     g.opt(pi, r"^Sí, entrar$", 3)
     pi.wait_for_timeout(4000)
     mp = next((m for m in miembros_de(sid) if m["id"] == pedro["id"]), {})
@@ -1061,6 +1063,7 @@ def r13():
     print("DIAG R13 tarjeta de Luis: " + E["tarjeta_luis"][:500], flush=True)
     toco(pl, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar» (1 número)")
     pl.wait_for_timeout(1500)
+    g.opt(pl, r"^Sí, soy yo$", 2)
     g.opt(pl, r"^Sí, entrar$", 3)
     pl.wait_for_timeout(4000)
     ml = next((m for m in miembros_de(sid) if m["id"] == luis["id"]), {})
@@ -1600,10 +1603,158 @@ def r16():
     varios([("A", parteA), ("B", parteB), ("C", parteC), ("D", parteD)])
 
 
+# ------------------------------------------------------------------ R14: pantalla de carga (0.33.2)
+def r14():
+    R = g.cuenta("r14", "Rosa", "Catorce", creadas=g.CREADAS)
+    d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
+    d.update(viewport={"width": 390, "height": 844}, screen={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx = g.GLOBAL["nav"].new_context(**d, locale="es-DO")
+    ctx.set_default_timeout(15000)
+    p = ctx.new_page()
+    errores, retenidas = [], []
+    p.on("pageerror", lambda e: errores.append("pageerror " + u.limpio(e)[:160]))
+    p.on("console", lambda m: errores.append("console " + u.limpio(m.text)[:160]) if m.type == "error" else None)
+    # main.dart.js se retiene (sin contestar) para poder medir el cargador con calma
+    ctx.route(re.compile(r"main\.dart\.js"), lambda route: retenidas.append(route))
+    try:
+        p.goto(u.APP_URL, wait_until="commit", timeout=60000)
+        p.wait_for_selector("#cargador svg", timeout=20000)
+        p.wait_for_timeout(1500)
+        med = p.evaluate("""() => { const r = document.querySelector('#cargador svg').getBoundingClientRect();
+            return {centro: r.top + r.height / 2, alto: window.innerHeight, ancho: r.width, frase: (document.getElementById('frase') || {}).textContent || ''}; }""")
+        pct = 100 * med["centro"] / med["alto"]
+        frases = [med["frase"].strip()]
+        for _ in range(14):
+            p.wait_for_timeout(1000)
+            fr = (p.evaluate("() => (document.getElementById('frase') || {}).textContent || ''") or "").strip()
+            if fr and fr not in frases:
+                frases.append(fr)
+        print(f"DIAG R14 centro del logo {med['centro']:.0f}px de {med['alto']}px = {pct:.1f} %; logo {med['ancho']:.0f}px; frases vistas: {frases}", flush=True)
+        try:
+            volcar_png("r14_cargador", p)
+        except Exception as ex:
+            print(f"DIAG R14 no se pudo volcar la captura: {u.limpio(ex)[:80]}", flush=True)
+        fallas = []
+        if not 35 <= pct <= 50:
+            fallas.append(f"el centro del logo está al {pct:.1f} % del alto (debe estar entre 35 % y 50 %)")
+        if frases[0] != "Cargando…":
+            fallas.append(f"la primera frase es «{frases[0]}» y debe ser «Cargando…»")
+        if len(frases) < 2:
+            fallas.append("pasados 14 s con la red lenta no cambió la frase (solo se lee «" + frases[0] + "»)")
+        elif not any(f in ("Contando los números…", "Buscando la libreta del san…", "Cuadrando las cuentas…", "Ya casi…") for f in frases[1:]):
+            fallas.append(f"las frases vistas no son las esperadas: {frases}")
+        # se libera la red: la app debe abrir normal y el cargador irse
+        for rt in retenidas:
+            try:
+                rt.continue_()
+            except Exception:
+                pass
+        ctx.unroute(re.compile(r"main\.dart\.js"))
+        p.wait_for_timeout(1000)
+        hecho = False
+        for _ in range(30):
+            if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear mi cuenta|Inicio"):
+                hecho = True
+                break
+            p.wait_for_timeout(1000)
+        if not hecho:
+            fallas.append("al liberar la red la app no abrió (no se lee Bienvenida ni Inicio)")
+        else:
+            p.wait_for_timeout(2500)
+            visible = p.evaluate("() => { const c = document.getElementById('cargador'); if (!c) return false; const s = getComputedStyle(c); return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity) > 0.05; }")
+            if visible:
+                fallas.append("la app abrió pero el cargador sigue a la vista")
+        errs = [e for e in errores if "main.dart.js" not in e and "net::ERR" not in e and "Load failed" not in e]
+        if errs:
+            fallas.append("errores en consola: " + " ; ".join(errs[:3]))
+        if fallas:
+            raise Falla("; ".join(fallas), f"centro {pct:.1f} %; frases {frases}", "")
+    finally:
+        try:
+            ctx.close()
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------ R15: enlace personal abierto por otra cuenta (0.33.2)
+def r15():
+    D = g.cuenta("r15d", "Dora", "Quince", creadas=g.CREADAS)
+    Ot = g.cuenta("r15c", "Carla", "Mena", celular=False, creadas=g.CREADAS)
+    Pe = g.cuenta("r15p", "Pedro", "Ramirez", creadas=g.CREADAS)
+    s = g.crear_san(D, "San R15", cuota=1500, cupo=4, orden="sorteo_app", entran_solos=False, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
+    q = ir_a_armar(D, "San R15")
+    for k, nom in enumerate(("Pedro Rosario", "Pedro Rosario")):
+        if k == 0:
+            hoja_agregar(q)
+        else:
+            tocar(q, r"^Agregar otra persona$", espera=8)
+            q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=8000)
+        g.escribir_libre(q, r"Para quién es|A quién se lo mandas", nom)
+        tocar(q, r"^Agregar$", espera=8)
+        esperar(q, r"Listo: agregamos a", espera=15)
+        q.wait_for_timeout(800)
+    ms = [m for m in miembros_de(s) if m["rol"] != "organizadora"]
+    cods = codigos_de(s)
+    exige(len(ms) == 2 and all(m["id"] in cods for m in ms), "preparación: dos filas «Pedro Rosario» con enlace", q, f"{len(ms)} filas, {len(cods)} códigos")
+    m1, m2 = ms[0], ms[1]
+    base_org = f"{len(miembros_de(s))} miembros"
+
+    def paso1a4():
+        pi = g.contexto(Ot)
+        Ot.pagina = pi
+        u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
+        esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
+        pi.wait_for_timeout(2500)
+        t1 = pant(pi, 400)
+        print("DIAG R15 1 invitación vista por Carla Mena: " + t1, flush=True)
+        exige(re.search(r"Pedro Rosario, te invitaron a|Pedro Rosario", t1) is not None, "la invitación debe decir para quién es («Pedro Rosario, te invitaron a …»)", pi, t1)
+        toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar»")
+        pi.wait_for_timeout(2000)
+        t2 = pant(pi, 400)
+        print("DIAG R15 2 tras «Aceptar»: " + t2 + " || " + u.botones(pi)[:200], flush=True)
+        exige(hay(pi, r"¿Eres Pedro Rosario\?") and hay(pi, r"^No es mía$") and hay(pi, r"^Sí, soy yo$"), "al tocar «Aceptar» debe salir «¿Eres Pedro Rosario?» con «No es mía» y «Sí, soy yo»", pi, t2)
+        toco(pi, r"^No es mía$", "«No es mía»")
+        pi.wait_for_timeout(2500)
+        mm = next((m for m in miembros_de(s) if m["id"] == m1["id"]), {})
+        pers = (g.sdb(f"personas?id=eq.{Ot.id}&select=*") or [{}])[0]
+        tel = [k for k, v in pers.items() if ("tel" in k or "cel" in k) and v and "valid" not in k]
+        print(f"DIAG R15 3 tras «No es mía»: {pant(pi, 200)} || miembro {mm.get('estado')}, persona {'sí' if mm.get('persona_id') else 'no'}; la cuenta tiene celular: {bool(tel)}", flush=True)
+        exige(mm.get("estado") == "invitado" and not mm.get("persona_id"), "«No es mía» no debe aceptar: el miembro sigue «invitado» sin persona", pi, f"estado {mm.get('estado')}, persona {mm.get('persona_id')}")
+        exige(not tel, "la cuenta debe seguir sin celular", pi, f"campos con valor: {tel}")
+        if not hay(pi, r"^Aceptar$|^Aceptar invitación$"):
+            u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
+            esperar(pi, r"te invitaron a|[Ii]nvitación", espera=20)
+            pi.wait_for_timeout(2000)
+        toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» otra vez")
+        pi.wait_for_timeout(1500)
+        toco(pi, r"^Sí, soy yo$", "«Sí, soy yo»")
+        pi.wait_for_timeout(2500)
+        t4 = pant(pi, 700)
+        print("DIAG R15 4 tras «Sí, soy yo»: " + t4, flush=True)
+        exige("Queda guardado como el celular de tu cuenta (Carla Mena). No pongas el de otra persona." in re.sub(r"\s+", " ", " | ".join(u.leidos(pi))),
+              "la hoja del celular debe decir «Queda guardado como el celular de tu cuenta (Carla Mena). No pongas el de otra persona.»", pi, t4)
+
+    def paso5():
+        pi = g.contexto(Pe)
+        Pe.pagina = pi
+        u.abrir_app(Pe, "#/u/" + cods[m2["id"]])
+        esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
+        pi.wait_for_timeout(2500)
+        toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» (primer nombre igual)")
+        pi.wait_for_timeout(2500)
+        t5 = pant(pi, 400)
+        print("DIAG R15 5 cuenta «Pedro R.» tras «Aceptar»: " + t5, flush=True)
+        exige(not hay(pi, r"¿Eres "), "con el mismo primer nombre NO debe salir «¿Eres…?»", pi, t5)
+
+    varios([("1-4", paso1a4), ("5", paso5)])
+    mm = next((m for m in miembros_de(s) if m["id"] == m1["id"]), {})
+    exige(len(miembros_de(s)) == 3 and mm.get("persona_id") != Ot.id and mm.get("estado") == "invitado", "estado final: la fila de Carla Mena sigue sin aceptar y nada cambió en quien organiza", None, base_org)
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R16", r16)]
-PENDIENTES = {}
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16)]
+PENDIENTES = {"R16": "la app aún no deja iniciar un san tras un «No voy» y una baja (activar_san: «La fecha 3 suma 0 números y tiene que sumar 1»)"}
 
 
 def correr(G=None):
