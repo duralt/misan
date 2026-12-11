@@ -1768,31 +1768,41 @@ def r15():
 
 # ------------------------------------------------------------------ R17: Excel «San Abril» (descubrimiento)
 def r17():
-    _r17x("lista_abril_estructura.xlsx", "r17", "r17")
+    _r17x("lista_abril_estructura.xlsx", "r17", "r17", con_telefono=False)
 
 
 def r17b():
-    _r17x("lista_abril_con_numero.xlsx", "r17b", "r17b")
+    _r17x("lista_abril_con_numero.xlsx", "r17b", "r17b", con_telefono=True)
 
 
-def _r17x(archivo, etq, letra):
+FECHAS_ABRIL = ["2026-12-17", "2026-12-24", "2027-01-12", "2027-01-28", "2027-02-12", "2027-02-28", "2027-03-12", "2027-03-28", "2027-04-12", "2027-04-28"]
+
+
+def _enmascara(*a):
+    return [re.sub(r"\+?1?[ -]?\(?\d{3}\)?[ -]?\d{3}[ -]?\d{4}", "[celular]", str(x)) for x in a]
+
+
+def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="Elena Marin"):
+    """Crea el «San Abril» desde Excel por el camino normal y comprueba lo que la app debe lograr (0.34.0, fechas a la medida).
+    Devuelve (R, p, sid, faltas)."""
     import builtins
 
     def print(*a, **k):   # ningún celular llega al registro (ni inventado)
-        builtins.print(*[re.sub(r"\+?1?[ -]?\(?\d{3}\)?[ -]?\d{3}[ -]?\d{4}", "[celular]", str(x)) for x in a], **k)
-    R = g.cuenta(letra, "Rosa", "Diecisiete", creadas=g.CREADAS)
+        builtins.print(*_enmascara(*a), **k)
+    R = g.cuenta(letra, nombre_org.split()[0], nombre_org.split()[1], creadas=g.CREADAS)
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), archivo)
     n_foto = [0]
     faltas = []
+    textos_todos = []
 
     def foto17(p, slug):
         n_foto[0] += 1
         nombre = f"{etq}-{n_foto[0]:02d}-{slug}"
         try:
             volcar_png(nombre, p)
-            print(f"DIAG R17 captura {nombre}", flush=True)
+            print(f"DIAG {etq} captura {nombre}", flush=True)
         except Exception as ex:
-            print(f"DIAG R17 captura {nombre} NO salió: {u.limpio(ex)[:80]}", flush=True)
+            print(f"DIAG {etq} captura {nombre} NO salió: {u.limpio(ex)[:80]}", flush=True)
 
     def todo_el_texto(p, pasos=16):
         vistos, orden = set(), []
@@ -1805,7 +1815,11 @@ def _r17x(archivo, etq, letra):
             p.wait_for_timeout(450)
         g.rodar(p, -9000)
         p.wait_for_timeout(500)
+        textos_todos.extend(orden)
         return orden
+
+    def norm(t):
+        return re.sub(r"\s+", " ", t)
 
     p = g.abrir(R)
     toco(p, r"^Nuevo san$", "Nuevo san")
@@ -1815,80 +1829,72 @@ def _r17x(archivo, etq, letra):
     veo(p, r"¿Ya tienes tu lista en Excel", "debe preguntar si ya tiene la lista", espera=12)
     toco(p, r"Sí, la subo ahora", "Sí, la subo ahora")
     veo(p, r"Traer desde Excel", "debe abrir «Traer desde Excel»")
-    foto17(p, "traer-desde-excel")
     with p.expect_file_chooser(timeout=15000) as fc:
         toco(p, r"^Elegir (mi )?archivo$", "Elegir mi archivo")
     fc.value.set_files(ruta)
     p.wait_for_timeout(5000)
-    lee = False
     for _ in range(10):
         if hay(p, r"Revisa lo que leímos"):
-            lee = True
             break
         p.wait_for_timeout(1500)
-    if not lee:
-        print("DIAG R17 1 NO sale «Revisa lo que leímos». Se lee: " + pant(p, 700), flush=True)
-        foto17(p, "tras-subir-sin-revision")
+    else:
         raise Falla("tras subir el archivo no sale «Revisa lo que leímos»", leido(p), "")
     p.wait_for_timeout(1500)
-    foto17(p, "revisa-lo-que-leimos-arriba")
+    foto17(p, "revisa-lo-que-leimos")
     txt = todo_el_texto(p)
-    print("DIAG R17 1 «Revisa lo que leímos» (todo lo que se lee, sin repetir): " + re.sub(r"\s+", " ", " | ".join(txt))[:3500], flush=True)
-    junto = " | ".join(txt)
-    filas_leidas = [re.sub(r"\s+", " ", x) for x in txt if re.search(r"números? · paga|número · paga", x)]
-    print(f"DIAG R17 1 filas leídas ({len(filas_leidas)}): " + " ## ".join(x.replace(" · paga ", "/").replace(" cada fecha", "") for x in filas_leidas)[:4500], flush=True)
-    for rot, rx in (("personas", r"\b2[67] personas"), ("números", r"\b100 números"), ("fechas", r"\b10 fechas"), ("Totales", r"Totales"),
-                    ("Participantes", r"Participantes"), ("Fechas de entrega", r"Fechas de entrega"), ("Montos", r"Montos"),
-                    ("fecha corregida", r"corregid|al revés|invertid|cambiamos|ajustamos")):
-        m = re.search(rx, junto)
-        print(f"DIAG R17 1 ¿se lee «{rot}»? {'sí: ' + junto[max(0, m.start() - 60):m.end() + 80].replace(chr(10), ' ') if m else 'no'}", flush=True)
-    # fotos de la lista, bajando
-    for k in range(3):
-        g.rodar(p, 600)
-        p.wait_for_timeout(500)
-        foto17(p, f"revision-bajando-{k + 1}")
-    g.rodar(p, -9000)
-    # «¿Tú estás en la lista?» → Elena Marin
+    rev = norm(" | ".join(txt))
+    print(f"DIAG {etq} 1 «Revisa lo que leímos» (inicio): " + rev[:1800], flush=True)
+    filas = [norm(x) for x in txt if re.search(r"números? · paga|número · paga|cobra el", x)]
+    print(f"DIAG {etq} 1 filas ({len(filas)}): " + " ## ".join(x.replace(" · paga ", "/").replace(" cada fecha", "") for x in filas)[:3800], flush=True)
+    if not re.search(r"\b27 personas · 100 números", rev): faltas.append("la revisión no dice «27 personas · 100 números»")
+    if "y otra fecha que pone" in rev: faltas.append("la revisión todavía dice «y otra fecha que pone MiSan»")
+    if not re.search(r"10 fechas", rev) or not re.search(r"calendario|parej|a la medida|mismas fechas", rev): faltas.append("la revisión no avisa de las 10 fechas que no siguen un calendario parejo")
+    if not re.search(r"Ver todas", rev): faltas.append("la revisión no tiene «Ver todas»")
+    if not any(re.search(r"Elena Marin.*cobra el (lun )?12 ene 2027", x) for x in filas): faltas.append("Elena Marin debe decir «cobra el 12 ene 2027»")
+    if con_telefono and re.search(r"27 personas les falta el teléfono", rev): faltas.append("con la columna «Numero» sigue diciendo «A 27 personas les falta el teléfono»")
+    if con_telefono:
+        mt = re.search(r"A (\d+) personas? les falta el teléfono|(\d+) con teléfono|falta el teléfono", rev)
+        print(f"DIAG {etq} 1 aviso de teléfonos: " + (mt.group(0) if mt else "(no hay aviso de teléfonos)"), flush=True)
+    if not con_telefono and not re.search(r"les falta el teléfono", rev): print(f"DIAG {etq} 1 (sin columna de celular y no avisa de teléfonos)", flush=True)
+    # ver todas las fechas
+    if g.opt(p, r"Ver todas", 3):
+        p.wait_for_timeout(1500)
+        lista = norm(" | ".join(u.leidos(p)))
+        print(f"DIAG {etq} 1 «Ver todas»: " + lista[:900], flush=True)
+        foto17(p, "ver-todas-las-fechas")
+        textos_todos.append(lista)
+        g.opt(p, r"^Cerrar$|^Listo$|^Volver$", 2)
+        p.wait_for_timeout(800)
+    # valor del número (en el archivo sin valores guardados se pregunta)
+    if hay(p, r"¿Cuánto vale cada número\?"):
+        print(f"DIAG {etq} 1 la revisión pregunta «¿Cuánto vale cada número?» (anotado, no es falla)", flush=True)
+        try:
+            g.escribir_libre(p, r"Valor del número", "1000")
+        except Exception as ex:
+            print(f"DIAG {etq} 1 no se pudo escribir el valor: {u.limpio(ex)[:60]}", flush=True)
     for _ in range(14):
         if hay(p, r"¿Tú estás en la lista\?"):
             break
         g.rodar(p, 450)
         p.wait_for_timeout(450)
-    seccion = pant(p, 900)
-    print("DIAG R17 4 «¿Tú estás en la lista?»: " + seccion, flush=True)
-    foto17(p, "tu-estas-en-la-lista")
     elegido = g.opt(p, r"^Sí, soy esta fila", 6)
     p.wait_for_timeout(1500)
-    print(f"DIAG R17 4 tras «Sí, soy esta fila» (tocado={elegido}): " + pant(p, 900) + " || " + u.botones(p)[:300], flush=True)
-    foto17(p, "tras-si-soy-esta-fila")
     fila_ok = False
     for _ in range(12):
         if hay(p, r"^Tu fila"):
             break
         g.rodar(p, -350)
         p.wait_for_timeout(300)
-    if g.opt(p, r"^Tu fila", 4):
+    if elegido and g.opt(p, r"^Tu fila", 4):
         p.wait_for_timeout(1500)
-        print("DIAG R17 4 tras tocar «Tu fila Marta Luna Vidal»: " + pant(p, 900) + " || " + u.botones(p)[:300], flush=True)
-        foto17(p, "tu-fila-elegir")
-        if g.opt(p, r"Elena Marin", 4):
-            fila_ok = True
-            p.wait_for_timeout(1500)
-            if hay(p, r"^Elegir|^Listo|^Guardar|^Aceptar"):
-                g.opt(p, r"^Elegir|^Listo|^Guardar|^Aceptar", 3)
-                p.wait_for_timeout(1000)
-            print("DIAG R17 4 tras elegir a Elena: " + pant(p, 500), flush=True)
-    else:
-        print("DIAG R17 4 «Tu fila …» no es tocable", flush=True)
-    if hay(p, r"^Cerrar$") and hay(p, r"Corregir esta fila"):
-        g.opt(p, r"^Cerrar$", 3)
-    if not (elegido and fila_ok):
-        faltas.append("no se pudo elegir la fila «Elena Marin» desde «Tu fila»")
-    p.wait_for_timeout(1200)
+        fila_ok = g.opt(p, nombre_org, 4)
+        p.wait_for_timeout(1200)
+    print(f"DIAG {etq} 3 fila de {nombre_org} elegida: {fila_ok}", flush=True)
+    if not fila_ok: faltas.append(f"no se pudo elegir la fila «{nombre_org}»")
     foto17(p, "fila-elegida")
     toco(p, r"^Seguir$", "Seguir tras la revisión")
     p.wait_for_timeout(3000)
-    # preguntas: se anota lo que propone la app y se intenta dejar 1,000 / 100 / 10 por fecha, a mano
+    intentos_crear = 0
     for vuelta in range(40):
         if hay(p, r"Manda a cada persona su enlace"):
             break
@@ -1897,32 +1903,33 @@ def _r17x(archivo, etq, letra):
             if g.opt(p, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 3):
                 p.wait_for_timeout(5000)
                 continue
-            msg = pant(p, 500)
-            print("DIAG R17 pantalla sin pregunta reconocida: " + msg, flush=True)
-            if vuelta == 4:
-                foto17(p, "pantalla-sin-pregunta")
+            if vuelta in (4, 12):
+                print(f"DIAG {etq} pantalla sin pregunta reconocida: " + pant(p, 500), flush=True)
             p.wait_for_timeout(1500)
-            if g.opt(p, r"^Acomodar a (los que faltan|quien falta)", 2):
-                p.wait_for_timeout(2500)
-            if vuelta > 8:
+            if vuelta > 20:
                 break
             continue
-        print(f"DIAG R17 pregunta «{t}» — se lee: " + pant(p, 700) + " || botones: " + u.botones(p)[:300], flush=True)
-        foto17(p, "pregunta-" + re.sub(r"[^a-z]+", "-", t.lower())[:30].strip("-"))
+        print(f"DIAG {etq} pregunta «{t}» — se lee: " + pant(p, 600), flush=True)
         if t.startswith("Así queda"):
-            intentos_crear = locals().get("intentos_crear", 0) + 1
+            intentos_crear += 1
             if intentos_crear > 2:
-                print("DIAG R17 3 «Crear san» tocado 2 veces: la pantalla no avanza ni dice nada nuevo; se deja de insistir", flush=True)
-                for linea in (r"^Se paga", r"^Fechas", r"^Primer pago"):
-                    if g.opt(p, linea, 3):
-                        p.wait_for_timeout(1500)
-                        print(f"DIAG R17 3 al tocar la línea «{linea[1:]}»: " + pant(p, 700) + " || " + u.botones(p)[:200], flush=True)
-                        foto17(p, "linea-" + linea[1:].lower().replace(" ", "-"))
-                        g.opt(p, r"^Cerrar$|^Cancelar$|^Volver$", 2)
-                        p.wait_for_timeout(800)
+                print(f"DIAG {etq} 3 «Crear san» tocado 2 veces y no avanza: " + pant(p, 600), flush=True)
                 break
-            resumen = re.sub(r"\s+", " ", " | ".join(todo_el_texto(p, 8)))
-            print("DIAG R17 3 «Así queda tu san»: " + resumen[:1800], flush=True)
+            foto17(p, "asi-queda-tu-san")
+            resumen = norm(" | ".join(todo_el_texto(p, 8)))
+            print(f"DIAG {etq} 3 «Así queda tu san»: " + resumen[:1500], flush=True)
+            if not re.search(r"Se paga\s*\|?\s*En 10 fechas a la medida", resumen): faltas.append("«Así queda tu san» debe decir «Se paga: En 10 fechas a la medida»")
+            if "Las fechas las trae tu lista." not in resumen: faltas.append("«Así queda tu san» debe decir «Las fechas las trae tu lista.»")
+            if re.search(r"Fila \d+ ·", resumen): faltas.append("«Así queda tu san» todavía avisa de una fecha que no es del san")
+            if g.opt(p, r"^Se paga", 3):
+                p.wait_for_timeout(1500)
+                lf = norm(" | ".join(u.leidos(p)))
+                print(f"DIAG {etq} 3 al tocar «Se paga»: " + lf[:800], flush=True)
+                foto17(p, "se-paga-lista-de-fechas")
+                textos_todos.append(lf)
+                if not re.search(r"17 dic", lf) or not re.search(r"28 abr", lf): faltas.append("al tocar «Se paga» la lista de fechas debe traer 17 dic … 28 abr")
+                g.opt(p, r"^Cerrar$|^Guardar y volver$|^Volver$|^Listo$", 2)
+                p.wait_for_timeout(1000)
             try:
                 tocar(p, r"^Crear san$", espera=8)
             except AssertionError:
@@ -1937,23 +1944,19 @@ def _r17x(archivo, etq, letra):
             g.escribir_libre(p, r"^Personas|^Números", "100")
             tocar(p, r"^Seguir$", espera=8)
         elif t.startswith("En cada fecha"):
+            faltas.append("sigue preguntando «En cada fecha, ¿cuántos números cobran?» (con la lista debe deducirlo)")
             if g.opt(p, r"^Varios en la misma fecha", 4):
                 p.wait_for_timeout(1200)
-                print("DIAG R17 3 opciones de «cuántos por fecha»: " + pant(p, 500), flush=True)
-                if not g.opt(p, r"^10 por fecha", 4):
-                    faltas.append("no hay opción «10 por fecha»")
-                    g.opt(p, r"^Otro|^Otra", 3)
+                g.opt(p, r"^10 por fecha", 4)
         else:
             responder(p, t, "San Abril", True, a_mano=True)
         p.wait_for_timeout(1800)
-    # ¿hay un mensaje de error en pantalla?
     p.wait_for_timeout(2500)
     fin = pant(p, 900)
-    print("DIAG R17 5 pantalla final: " + fin, flush=True)
-    foto17(p, "pantalla-final")
+    foto17(p, "invitaciones")
     sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
     if not sanes:
-        print("DIAG R17 5 NO se creó ningún san. Mensaje/pantalla: " + fin, flush=True)
+        print(f"DIAG {etq} 5 NO se creó ningún san. Pantalla: " + fin, flush=True)
         raise Falla("la app no creó el san", fin[:300], "0 sanes en la base")
     san = sanes[0]
     sid = san["id"]
@@ -1965,30 +1968,83 @@ def _r17x(archivo, etq, letra):
         suma[c["fecha_id"]] = suma.get(c["fecha_id"], 0) + float(c["numeros"])
     cods = codigos_de(sid)
     lista_f = [str(x["fecha"])[:10] for x in fechas]
-    por_fecha = [f"{str(x['fecha'])[:10]}={suma.get(x['id'], 0):g}" for x in fechas]
-    print(f"DIAG R17 5 BASE: orden={san.get('orden')} modalidad={san.get('modalidad')} cuota={san.get('cuota')} cupo={san.get('cupo')} "
-          f"numeros_por_fecha={san.get('numeros_por_fecha')} frecuencia={san.get('frecuencia')} tope_por_persona={san.get('tope_por_persona')} estado={san.get('estado')}", flush=True)
-    print(f"DIAG R17 5 BASE fechas ({len(fechas)}): {lista_f}", flush=True)
-    print(f"DIAG R17 5 BASE miembros={len(ms)} (números {sum(float(m['numeros'] or 0) for m in ms):g}); cobros={len(cob)}; números por fecha: {por_fecha}; códigos={len(cods)}", flush=True)
-    org = next((m for m in ms if m.get("rol") == "organizadora"), None)
-    if org:
-        fo = sorted(str(c['fechas']['fecha'])[:10] for c in cob if c["miembro_id"] == org["id"])
-        print(f"DIAG R17 4 BASE quien organiza: «{org['nombre']}», {org['numeros']} números, fechas {fo}", flush=True)
-    pant_t = u.leidos(p)
-    filas = [x for x in pant_t if re.search(r"^Enviar invitación|^Copiar su mensaje|^Compartir", x)]
-    print(f"DIAG R17 5 «Invitaciones»: ¿se ve «Manda a cada persona su enlace»? {hay(p, 'Manda a cada persona su enlace')}; botones de enviar/copiar a la vista: {len(filas)}", flush=True)
-    esperado = ["2026-12-17", "2026-12-24", "2027-01-12", "2027-01-28", "2027-02-12", "2027-02-28", "2027-03-12", "2027-03-28", "2027-04-12", "2027-04-28"]
+    por_fecha = [f"{str(x['fecha'])[5:10]}={suma.get(x['id'], 0):g}" for x in fechas]
+    print(f"DIAG {etq} 5 BASE: orden={san.get('orden')} modalidad={san.get('modalidad')} cuota={san.get('cuota')} cupo={san.get('cupo')} numeros_por_fecha={san.get('numeros_por_fecha')} "
+          f"frecuencia={san.get('frecuencia')} tope={san.get('tope_por_persona')} estado={san.get('estado')}; fechas {lista_f}; miembros {len(ms)}; cobros {len(cob)}; por fecha {por_fecha}; códigos {len(cods)}", flush=True)
+    print(f"DIAG {etq} 5 columnas del san sobre cobro: " + ", ".join(f"{k}={v}" for k, v in san.items() if re.search(r"cobro|directo|recibe|entrega", k)), flush=True)
     if san.get("orden") != "a_mano": faltas.append(f"orden {san.get('orden')} (esperado a_mano)")
+    if san.get("frecuencia") != "a_medida": faltas.append(f"frecuencia {san.get('frecuencia')} (esperado a_medida)")
     if int(san.get("cuota") or 0) != 1000: faltas.append(f"cuota {san.get('cuota')} (esperado 1000)")
     if int(san.get("cupo") or 0) != 100: faltas.append(f"cupo {san.get('cupo')} (esperado 100)")
     if int(san.get("numeros_por_fecha") or 0) != 10: faltas.append(f"numeros_por_fecha {san.get('numeros_por_fecha')} (esperado 10)")
-    if lista_f != esperado: faltas.append(f"fechas {lista_f} (esperado {esperado})")
+    if lista_f != FECHAS_ABRIL: faltas.append(f"fechas {lista_f} (esperado {FECHAS_ABRIL})")
     if len(ms) != 27: faltas.append(f"{len(ms)} miembros (esperado 27)")
     if len(cob) != 27: faltas.append(f"{len(cob)} cobros (esperado 27)")
-    if any(abs(v - 10) > 1e-9 for v in suma.values()) or len(suma) != 10: faltas.append(f"números por fecha {por_fecha} (esperado 10 en cada una)")
+    if len(suma) != 10 or any(abs(v - 10) > 1e-9 for v in suma.values()): faltas.append(f"números por fecha {por_fecha} (esperado 10 en cada una)")
     if len(cods) != 26: faltas.append(f"{len(cods)} enlaces de invitación (esperado 26)")
+    if not completo:
+        return R, p, sid, faltas, san
+    # «Invitaciones»: 26 filas
+    inv = todo_el_texto(p, 20)
+    invn = norm(" | ".join(inv))
+    filas_inv = [x for x in inv if re.search(r"por fecha \(10 fechas\)", x)]
+    print(f"DIAG {etq} 5 «Invitaciones»: {len(filas_inv)} filas con «por fecha (10 fechas)»; ejemplo: " + (norm(filas_inv[0])[:200] if filas_inv else "-"), flush=True)
+    if len(filas_inv) != 26: faltas.append(f"«Invitaciones» tiene {len(filas_inv)} filas con «N números · RD$X por fecha (10 fechas)» (esperado 26)")
+    if not any(re.search(r"Ignacio Bravo.*5 números · RD\$5,000 por fecha \(10 fechas\)", norm(x)) for x in filas_inv): faltas.append("la fila de Ignacio Bravo debe decir «5 números · RD$5,000 por fecha (10 fechas)»")
+    # mensaje de WhatsApp (o copiar) de Ignacio, que es la 6.ª invitada
+    g.capturado(p)
+    boton = r"^Enviar invitación" if con_telefono else r"^Copiar su mensaje"
+    try:
+        tocar(p, boton, espera=6, indice=5)
+        p.wait_for_timeout(1500)
+        its = g.capturado(p)
+        _, texto = texto_de_wa(its)
+        texto = texto or next((x["v"] for x in its if x["k"] == "copy"), "")
+    except AssertionError:
+        texto = ""
+    texto = norm(texto)
+    print(f"DIAG {etq} 5 mensaje de la 6.ª fila: " + texto[:600], flush=True)
+    textos_todos.append(texto)
+    if not re.search(r"pagas RD\$5,000 en cada una de las 10 fechas \(la primera, el 17 de diciembre\)", texto): faltas.append("el mensaje de Ignacio debe decir «…pagas RD$5,000 en cada una de las 10 fechas (la primera, el 17 de diciembre)»")
+    if not re.search(r"Cobras RD\$50,000 el jueves 24 de diciembre", texto): faltas.append("el mensaje de Ignacio debe decir «Cobras RD$50,000 el jueves 24 de diciembre»")
+    # filas con celular / sin celular
+    n_env = sum(1 for x in inv if re.match(r"Enviar invitación", x))
+    n_cop = sum(1 for x in inv if re.match(r"Copiar su mensaje", x))
+    print(f"DIAG {etq} 5 botones distintos a la vista: «Enviar invitación»={n_env}, «Copiar su mensaje»={n_cop} (cuentan solo los textos distintos)", flush=True)
+    # cabecera del san
+    q = g.a_san(R, "San Abril")
+    cab = norm(" | ".join(u.leidos(q)))
+    print(f"DIAG {etq} 5 pantalla del san: " + cab[:700], flush=True)
+    foto17(q, "pantalla-del-san")
+    textos_todos.append(cab)
+    if "RD$1,000 el número · 10 fechas a la medida" not in cab: faltas.append("la cabecera del san debe decir «RD$1,000 el número · 10 fechas a la medida»")
+    # la invitación de Ignacio (5 números, cobra la fecha 2)
+    Ig = g.cuenta(letra + "i", "Ignacio", "Bravo", creadas=g.CREADAS)
+    mi = next((m for m in ms if m["nombre"].startswith("Ignacio")), None)
+    if mi and mi["id"] in cods:
+        pi = entrar_con_enlace(Ig, cods[mi["id"]])
+        t_i = norm(armar_textos(pi))
+        print(f"DIAG {etq} 5 invitación de Ignacio: " + t_i[:800], flush=True)
+        textos_todos.append(t_i)
+        foto17(pi, "invitacion-5-numeros")
+        if not re.search(r"Pagas RD\$5,000 en cada fecha \(5 números × RD\$1,000\)", t_i): faltas.append("la invitación de Ignacio debe decir «Pagas RD$5,000 en cada fecha (5 números × RD$1,000)»")
+        if not re.search(r"Son 10 fechas; la primera, jue 17 dic 2026", t_i): faltas.append("la invitación de Ignacio debe decir «Son 10 fechas; la primera, jue 17 dic 2026.»")
+        if "Ver las 10 fechas" not in t_i: faltas.append("la invitación de Ignacio debe tener «Ver las 10 fechas»")
+        if g.opt(pi, r"Ver las 10 fechas", 4):
+            pi.wait_for_timeout(1500)
+            vl = norm(" | ".join(u.leidos(pi)))
+            print(f"DIAG {etq} 5 «Ver las 10 fechas»: " + vl[:600], flush=True)
+            foto17(pi, "ver-las-10-fechas")
+            textos_todos.append(vl)
+    # nada crudo en ningún texto
+    junto = norm(" | ".join(textos_todos))
+    for crudo in (r"\bmensual\b", r"a_medida", r"\bnull\b"):
+        m = re.search(crudo, junto, re.I)
+        if m:
+            faltas.append(f"se lee «{m.group(0)}» en pantalla: …{junto[max(0, m.start() - 50):m.end() + 40]}…")
     if faltas:
-        raise Falla("; ".join(faltas)[:380], fin[:200], "")
+        raise Falla("; ".join(faltas)[:420], fin[:200], "")
+    return R, p, sid, faltas, san
 
 
 # ------------------------------------------------------------------ la suite
