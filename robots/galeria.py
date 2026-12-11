@@ -2290,7 +2290,11 @@ def main():
         with sync_playwright() as pw:
             GLOBAL["nav"] = u.lanzar(pw)
             try:
-                if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_CAPTURAS7")):
+                if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_CAPTURAS8")):
+                    sys.modules.setdefault("galeria", sys.modules[__name__])
+                    import capturas8   # 10 capturas de la 0.33.1
+                    capturas8.correr()
+                elif os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_CAPTURAS7")):
                     sys.modules.setdefault("galeria", sys.modules[__name__])
                     import capturas7   # capturas de lo nuevo de la 0.33.0 (sin la siembra grande)
                     capturas7.correr()
