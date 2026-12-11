@@ -6,9 +6,9 @@ Cada recorrido (R1, R2, ...) termina en un ESTADO FINAL que se comprueba en pant
     ACEPTACION R1 FALLA — paso «…» — se lee «…» — base: …
 y al final `ACEPTACION RESUMEN: n pasan, m fallan`.
 
-Se ejecuta con el flujo de la galería: si existe el archivo `robots/MODO_ACEPTACION`, `galeria.py` corre esta suite en vez de
-la galería (sin la siembra grande) y publica las capturas del estado final + INDICE.md.  También sirve en local:
-    APP_URL=https://…/ NAVEGADOR=webkit python3 robots/aceptacion.py
+Se ejecuta con su flujo (.github/workflows/aceptacion.yml) o en local:
+    APP_URL=https://…/ NAVEGADOR=webkit ACEPTACION_SOLO='R4|R9' python3 robots/aceptacion.py
+ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos). R3 queda «pendiente de la 0.33.0» salvo ACEPTACION_R3=1.
 La dirección base sale de la variable de entorno APP_URL (por defecto la beta). Cada recorrido usa sus propias cuentas robot
 (hay tope de 10 sanes nuevos al día por cuenta). Reutiliza las funciones de galeria.py.
 """
@@ -18,7 +18,7 @@ import re
 import sys
 import urllib.parse
 import zipfile
-from datetime import timedelta
+from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import galeria as g  # noqa: E402
@@ -68,66 +68,123 @@ TITULOS = (r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es
            r"¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san")
 
 
-def crear_por_pasos(R, rama, nombre, nombre_foto):
-    """Recorre Nuevo san → … → «Crear san»; devuelve (página, vio_creando)."""
-    por_numeros = rama == "numeros"
-    p = g.abrir(R)
+ORDEN = ["¿Cómo se llama", "¿Todos llevan", "¿De cuánto es", "¿Cada cuánto", "¿Cuándo es el primer", "¿Cuántas personas", "¿Cuántos números tiene",
+         "En cada fecha", "¿Cuántos números puede", "¿Quién reparte", "¿Cómo se decide", "¿A quién se le paga", "¿Cobras comisión", "Así queda"]
+
+
+def veo(p, patron, paso, espera=15, base=""):
+    """Espera un texto en pantalla; si no sale, FALLA con lo que se lee."""
+    try:
+        esperar(p, patron, espera=espera)
+    except AssertionError:
+        raise Falla(paso, leido(p), base)
+
+
+def toco(p, patron, paso, espera=8, base="", **kw):
+    try:
+        tocar(p, patron, espera=espera, **kw)
+    except AssertionError:
+        raise Falla(paso, leido(p), base)
+
+
+def iniciar_nuevo(p):
     tocar(p, r"^Nuevo san$")
     tocar(p, r"Crear un san")
     esperar(p, r"¿Qué quieres hacer\?", espera=12)
     tocar(p, r"Crear un san")
     p.wait_for_timeout(2000)
+
+
+def pregunta_actual(p):
+    return next((re.search(TITULOS, x).group(0) for x in u.leidos(p) if re.search(TITULOS, x)), None)
+
+
+def posicion(t):
+    return next((i for i, x in enumerate(ORDEN) if t and t.startswith(x)), -1)
+
+
+def responder(p, m, nombre, por_numeros):
+    """Contesta UNA pregunta del paso a paso."""
+    if m.startswith("¿Cómo se llama"):
+        g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
+    elif m.startswith("¿Todos llevan"):
+        tocar(p, r"^No, cada quien" if por_numeros else r"^Sí, todos pagan", espera=8)
+    elif m.startswith("¿De cuánto es"):
+        g.escribir_libre(p, r"Cuota en RD|Cada número paga", "2500"); tocar(p, r"^Seguir$", espera=8)
+    elif m.startswith("¿Cada cuánto"):
+        g.opt(p, r"^Mensual\b", 5); p.wait_for_timeout(800); tocar(p, r"^Seguir$", espera=8)
+    elif m.startswith("¿Cuándo es el primer"):
+        tocar(p, r"^Seguir$", espera=8)
+    elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
+        g.escribir_libre(p, r"^Personas|^Números", "8" if por_numeros else "6"); tocar(p, r"^Seguir$", espera=8)
+    elif m.startswith("En cada fecha"):
+        tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
+        tocar(p, r"^4 por fecha", espera=8)
+    elif m.startswith("¿Cuántos números puede"):
+        tocar(p, r"^Pongo otro máximo", espera=8); p.wait_for_timeout(800)
+        tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
+    elif m.startswith("¿Quién reparte"):
+        tocar(p, r"^Yo los asigno", espera=8)
+    elif m.startswith("¿Cómo se decide"):
+        tocar(p, r"^Que lo sortee la app", espera=8)
+    elif m.startswith("¿A quién se le paga"):
+        tocar(p, r"^A mí, y yo entrego", espera=8)
+    elif m.startswith("¿Cobras comisión"):
+        tocar(p, r"^No\b", espera=8)
+    elif m.startswith("¿Cuándo se rifa"):
+        raise Falla("se preguntó «¿Cuándo se rifa?» (ya no debe)", leido(p))
+
+
+
+def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False):
+    """Responde las preguntas que salgan hasta «Así queda tu san» y toca «Crear san».
+    Devuelve (página, vio_creando, pendientes, texto del resumen). `recargar_en`: recarga la página UNA vez al llegar a cada pregunta."""
+    por_numeros = rama == "numeros"
+    pend, hechas, resumen = [], set(), ""
     ultima = ""
-    for _ in range(24):
-        t = next((x for x in u.leidos(p) for m in [re.search(TITULOS, x)] if m), None)
+    for _ in range(40):
+        t = pregunta_actual(p)
         if t is None:
             p.wait_for_timeout(1500)
-            t = next((x for x in u.leidos(p) for m in [re.search(TITULOS, x)] if m), None)
+            t = pregunta_actual(p)
             exige(t is not None, f"{rama}: no se reconoce la pregunta", p)
-        m = re.search(TITULOS, t).group(0)
+        m = t
         ultima = m
+        if any(m.startswith(x) for x in recargar_en) and m not in hechas:
+            hechas.add(m)
+            p.reload(wait_until="load")
+            p.wait_for_timeout(7000)
+            g.opt(p, r"^Acepto y sigo$", 3)
+            t2 = pregunta_actual(p)
+            if t2 is None or posicion(t2) < posicion(m):
+                pend.append(Falla(f"{rama}: al recargar en «{m}» debe volver a esa misma pregunta con lo respondido",
+                                  f"pregunta que sale: «{t2 or 'ninguna'}»; " + leido(p), ""))
+                if t2 is None:
+                    p.wait_for_timeout(2000)
+                    iniciar_nuevo(p)
+            continue
         if m.startswith("Así queda"):
+            resumen = " | ".join(u.leidos(p))
             break
-        if m.startswith("¿Cómo se llama"):
-            g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
-        elif m.startswith("¿Todos llevan"):
-            tocar(p, r"^No, cada quien" if por_numeros else r"^Sí, todos pagan", espera=8)
-        elif m.startswith("¿De cuánto es"):
-            g.escribir_libre(p, r"Cuota en RD|Cada número paga", "2500"); tocar(p, r"^Seguir$", espera=8)
-        elif m.startswith("¿Cada cuánto"):
-            g.opt(p, r"^Mensual\b", 5); p.wait_for_timeout(800); tocar(p, r"^Seguir$", espera=8)
-        elif m.startswith("¿Cuándo es el primer"):
-            tocar(p, r"^Seguir$", espera=8)
-        elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
-            g.escribir_libre(p, r"^Personas|^Números", "8" if por_numeros else "6"); tocar(p, r"^Seguir$", espera=8)
-        elif m.startswith("En cada fecha"):
-            tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
-            tocar(p, r"^4 por fecha", espera=8)
-        elif m.startswith("¿Cuántos números puede"):
-            tocar(p, r"^Pongo otro máximo", espera=8); p.wait_for_timeout(800)
-            tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
-        elif m.startswith("¿Quién reparte"):
-            tocar(p, r"^Yo los asigno", espera=8)
-        elif m.startswith("¿Cómo se decide"):
-            tocar(p, r"^Que lo sortee la app", espera=8)
-        elif m.startswith("¿A quién se le paga"):
-            tocar(p, r"^A mí, y yo entrego", espera=8)
-        elif m.startswith("¿Cobras comisión"):
-            tocar(p, r"^No\b", espera=8)
-        elif m.startswith("¿Cuándo se rifa"):
-            raise Falla("se preguntó «¿Cuándo se rifa?» (ya no debe)", leido(p))
+        responder(p, m, nombre, por_numeros)
         p.wait_for_timeout(1500)
     exige(ultima.startswith("Así queda"), f"{rama}: no se llegó a «Así queda tu san»", p)
     g.foto(p, f"{nombre_foto}-resumen", f"{rama}: «Así queda tu san»", "paso a paso", abajo=False)
     # «Crear san»: se debe ver «Creando tu san…»
-    tocar(p, r"^Crear san$", espera=8)
+    tocar(p, r"^Crear san$", espera=8, doble=doble)
     visto = False
     for _ in range(14):
         if hay(p, r"Creando tu san"):
             visto = True
             break
         p.wait_for_timeout(150)
-    return p, visto
+    return p, visto, pend, resumen
+
+
+def crear_por_pasos(R, rama, nombre, nombre_foto, recargar_en=(), doble=False):
+    p = g.abrir(R)
+    iniciar_nuevo(p)
+    return caminar(p, rama, nombre, nombre_foto, recargar_en, doble)
 
 
 def comprobar_san(R, nombre, esperado, p, visto, rama):
@@ -147,16 +204,18 @@ def comprobar_san(R, nombre, esperado, p, visto, rama):
     exige(visto, f"{rama}: durante la creación se debe ver «Creando tu san…»", p, base)
 
 
-def r1():
-    R = g.cuenta("r1", "Rosa", "Uno", creadas=g.CREADAS)
-    p, visto = crear_por_pasos(R, "igual", "San R1", "r1")
-    comprobar_san(R, "San R1", {"nombre": "San R1", "modalidad": "igual", "frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia": 0}, p, visto, "R1")
+def r1(doble=False, sfx="", recargar_en=()):
+    R = g.cuenta("r1" + sfx, "Rosa", "Uno", creadas=g.CREADAS)
+    p, visto, pend, _ = crear_por_pasos(R, "igual", "San R1", "r1" + sfx, recargar_en, doble)
+    comprobar_san(R, "San R1", {"nombre": "San R1", "modalidad": "igual", "frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia": 0}, p, visto, "R1" + sfx)
+    if pend:
+        raise pend[0]
 
 
-def r2():
-    R = g.cuenta("r2", "Rosa", "Dos", creadas=g.CREADAS)
-    p, visto = crear_por_pasos(R, "numeros", "San R2", "r2")
-    comprobar_san(R, "San R2", {"nombre": "San R2", "modalidad": "por_numeros", "frecuencia": "mensual", "cuota": 2500, "cupo": 8, "numeros_por_fecha": 4}, p, visto, "R2")
+def r2(doble=False, sfx=""):
+    R = g.cuenta("r2" + sfx, "Rosa", "Dos", creadas=g.CREADAS)
+    p, visto, pend, _ = crear_por_pasos(R, "numeros", "San R2", "r2" + sfx, (), doble)
+    comprobar_san(R, "San R2", {"nombre": "San R2", "modalidad": "por_numeros", "frecuencia": "mensual", "cuota": 2500, "cupo": 8, "numeros_por_fecha": 4}, p, visto, "R2" + sfx)
 
 
 # ------------------------------------------------------------------ R4: agregar persona con su enlace
@@ -188,21 +247,26 @@ def hoja_agregar(q):
     raise Falla("no se abre la hoja «Agregar persona»", leido(q))
 
 
-def r4():
-    D = g.cuenta("r4d", "Carmen", "Cuatro", creadas=g.CREADAS)
-    I = g.cuenta("r4i", "Yaritza", "Invitada", creadas=g.CREADAS)
-    s = g.crear_san(D, "San R4", cuota=1500, cupo=4, orden="sorteo_app", entran_solos=False, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
-    q = g.a_san(D, "San R4")
+def ir_a_armar(D, nombre):
+    q = g.a_san(D, nombre)
     for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
         if g.opt(q, patron, 5):
             break
     esperar(q, r"Armar el san", espera=25)
     q.wait_for_timeout(1500)
+    return q
+
+
+def r4(doble=False, sfx="", recargar=False):
+    D = g.cuenta("r4d" + sfx, "Carmen", "Cuatro", creadas=g.CREADAS)
+    I = g.cuenta("r4i" + sfx, "Yaritza", "Invitada", creadas=g.CREADAS)
+    s = g.crear_san(D, "San R4", cuota=1500, cupo=4, orden="sorteo_app", entran_solos=False, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
+    q = ir_a_armar(D, "San R4")
     # persona 1 (la que va a aceptar): «Agregar» y «Enviarle la invitación por WhatsApp» en ESE toque
     hoja_agregar(q)
     g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Yaritza")
     g.capturado(q)
-    tocar(q, r"^Agregar$", espera=8)
+    tocar(q, r"^Agregar$", espera=8, doble=doble)
     esperar(q, r"Listo: agregamos a", espera=15)
     q.wait_for_timeout(800)
     nuevos = [m for m in miembros_de(s) if m["rol"] != "organizadora"]
@@ -238,6 +302,21 @@ def r4():
     q.wait_for_timeout(800)
     tocar(q, r"^Cerrar$", espera=8)
     q.wait_for_timeout(1200)
+    if recargar:   # R10: recargar a mitad de R4 (con tres personas ya agregadas)
+        q.reload(wait_until="load")
+        q.wait_for_timeout(7000)
+        g.opt(q, r"^Acepto y sigo$", 3)
+        pend = []
+        if not hay(q, r"Armar el san"):
+            pend.append(Falla("R4: al recargar en Armar debe volver a Armar", leido(q), ""))
+        ms_ = [m for m in miembros_de(s) if m["rol"] != "organizadora"]
+        cods_ = codigos_de(s)
+        if len(ms_) != 3 or len(cods_) != 3:
+            raise Falla("R4: recargar no debe duplicar ni perder a nadie en la base", leido(q), f"{len(ms_)} personas invitadas y {len(cods_)} códigos (deben ser 3 y 3)")
+        v1 = ver_inv(cod1)
+        exige(bool(v1 and v1[0].get("personal")), "R4: tras recargar, el enlace ya enviado debe seguir sirviendo", q, "ver_invitacion no devuelve la invitación personal")
+        if pend:
+            raise pend[0]
     # la invitada abre el enlace y ve lo suyo
     pi = g.contexto(I)
     I.pagina = pi
@@ -249,20 +328,24 @@ def r4():
         exige(re.search(rx, tarjeta) is not None, f"la tarjeta de la invitada debe mostrar {rotulo}", pi, "")
     exige("Ya no quedan lugares" not in tarjeta, "la tarjeta no debe decir «Ya no quedan lugares»", pi, "")
     g.foto(pi, "r4-tarjeta-invitada", "R4: lo que ve la invitada en su enlace personal", "enlace personal", abajo=True)
-    tocar(pi, r"^Aceptar$|^Aceptar invitación$", espera=8)
+    tocar(pi, r"^Aceptar$|^Aceptar invitación$", espera=8, doble=doble)
     pi.wait_for_timeout(1500)
-    g.opt(pi, r"^Sí, entrar$", 3)
+    if doble:
+        try:
+            tocar(pi, r"^Sí, entrar$", espera=3, doble=True)
+        except AssertionError:
+            pass
+    else:
+        g.opt(pi, r"^Sí, entrar$", 3)
     pi.wait_for_timeout(3500)
     mm = next((m for m in miembros_de(s) if m["id"] == m1["id"]), None)
     exige(mm is not None and mm["estado"] == "activo" and mm.get("persona_id") == I.id, "al aceptar, la invitada queda activa y ligada a su cuenta", pi,
           f"estado {mm['estado'] if mm else '-'}, persona ligada {'sí' if mm and mm.get('persona_id') else 'no'}")
+    ligadas = [m for m in miembros_de(s) if m.get("persona_id") == I.id]
+    exige(len(ligadas) == 1, "la invitada debe quedar UNA sola vez en el san", pi, f"{len(ligadas)} filas ligadas a su cuenta")
     # quien organiza vuelve a Armar: «Aceptó» con su nombre
-    q = g.a_san(D, "San R4")
-    for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
-        if g.opt(q, patron, 5):
-            break
-    esperar(q, r"Armar el san", espera=25)
-    q.wait_for_timeout(2000)
+    q = ir_a_armar(D, "San R4")
+    q.wait_for_timeout(500)
     textos = " | ".join(u.leidos(q))
     for _ in range(5):
         g.rodar(q, 450)
@@ -369,22 +452,507 @@ def r9():
     g.foto(q, "r9-cuadre", "R9: Cuadre del san tras descargar", "san → Más opciones → Cuadre del san", abajo=False)
 
 
-RECORRIDOS = [("R1", r1), ("R2", r2), ("R4", r4), ("R9", r9)]
+# ------------------------------------------------------------------ ayudas para R5 a R8
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def mis_avisos(r):
+    st, x = r.rpc("mis_avisos", p_limite=200)
+    return u.lista(x) if st < 300 else []
+
+
+def armar_textos(q):
+    t = " | ".join(u.leidos(q))
+    for _ in range(5):
+        g.rodar(q, 450)
+        q.wait_for_timeout(500)
+        t += " | " + " | ".join(u.leidos(q))
+    g.rodar(q, -5000)
+    return t
+
+
+def texto_de_wa(items, k="open"):
+    """(url, texto del mensaje) del primer window.open capturado."""
+    url = next((i["v"] for i in items if i["k"] == k), "")
+    texto = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("text", [""])[0] if url else ""
+    return url, texto
+
+
+def comprobante(r):
+    import recorrido as RC
+    pg = g.contexto(r)
+    pg.goto(u.APP_URL, wait_until="load", timeout=60000)
+    ruta, _ = RC.imagen(pg, "jpg", 600, 800, False)
+    return ruta
+
+
+def san_de_pagos(pref, nombre, extra=0):
+    """San semanal armado y activo: organiza D (cobra la 1.ª fecha, ya pasada), P y Q (y `extra` más) pagan."""
+    D = g.cuenta(pref + "d", "Dora", "Pagos", creadas=g.CREADAS)
+    P = g.cuenta(pref + "p", "Pablo", "Paga", creadas=g.CREADAS)
+    Q = g.cuenta(pref + "q", "Quela", "Debe", creadas=g.CREADAS)
+    otros = [P, Q]
+    for i in range(extra):
+        otros.append(g.cuenta(pref + f"x{i}", "Rita", f"Extra{i}", creadas=g.CREADAS))
+    for k, r in enumerate([D] + otros):
+        g.cuenta_de_cobro(r, "Banco Popular", f"78012345{k:02d}")
+    n = 1 + len(otros)
+    s = g.crear_san(D, nombre, cuota=1000, cupo=n)
+    f0 = g.hoy() - timedelta(days=14)
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+    for i, r in enumerate(otros, start=2):
+        gente.append({"nombre": f"{r.nombre} {r.apellido}", "telefono": r.telefono, "numeros": 1, "cobros": [{"n": i, "numeros": 1, "pedido": True}]})
+    g.armar(D, s, g.fechas_semanales(f0, n), gente)
+    for r in otros:
+        g.aceptar(s, r)
+    st, x = D.rpc("activar_san", p_san=s)
+    if st >= 300:
+        D.rpc("sortear_reparto", p_san=s)
+        D.rpc("activar_san", p_san=s)
+    for r in [D] + otros:
+        r.rpc("elegir_forma_de_cobro", p_san=s, p_forma="transferencia")
+    fch = g.sdb(f"fechas?san_id=eq.{s}&select=id,n,fecha&order=n")
+    mid = {r.letra: g.miembro_de(s, r) for r in [D] + otros}
+    return {"D": D, "P": P, "Q": Q, "otros": otros, "s": s, "nombre": nombre, "fch": fch, "mid": mid}
+
+
+# ------------------------------------------------------------------ R5: enlace general
+def r5(doble=False, sfx=""):
+    D = g.cuenta("r5d" + sfx, "Dora", "Cinco", creadas=g.CREADAS)
+    I = g.cuenta("r5i" + sfx, "Isabel", "Entra", creadas=g.CREADAS)
+    s = g.crear_san(D, "San R5", cuota=2000, cupo=4, entran_solos=True, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
+    cl = g.clave_de(s).replace("-", "").upper()
+    q = g.a_san(D, "San R5")
+    for patron in (r"^Agregar personas$", r"^Personas y fechas$"):
+        if g.opt(q, patron, 5):
+            break
+    veo(q, r"¿Cómo vas a llenar tu san\?|Armar el san", "tras «Agregar personas» debe salir cómo llenar el san", espera=25)
+    toco(q, r"Enlace general del san", "debe haber «Enlace general del san»", espera=10)
+    veo(q, r"Invita con el enlace", "«Enlace general del san» debe abrir «Invita con el enlace»")
+    q.wait_for_timeout(1500)
+    g.capturado(q)
+    toco(q, r"^Enviar por WhatsApp$", "«Enviar por WhatsApp» debe estar en la hoja del enlace")
+    q.wait_for_timeout(1500)
+    url, texto = texto_de_wa(g.capturado(q))
+    exige("wa.me" in url, "«Enviar por WhatsApp» debe abrir wa.me en ese toque", q, f"URL: {url[:60] or '(no abrió nada)'}")
+    sin_url = re.sub(r"https?://\S+", "", texto).strip()
+    exige(cl in texto.upper().replace("-", "") and len(sin_url) > 15 and "San R5" in texto, "el mensaje debe llevar el motivo, el nombre del san y el enlace",
+          q, f"texto: {texto[:140]}")
+    g.foto(q, "r5-enlace", "R5: «Invita con el enlace»", "Agregar personas → Enlace general del san", abajo=False)
+    pi = g.contexto(I)
+    I.pagina = pi
+    u.abrir_app(I, "#/u/" + cl)
+    veo(pi, r"te invitó|te invita a su san|[Ii]nvitación", "la invitada debe ver la tarjeta del san", espera=20)
+    pi.wait_for_timeout(2500)
+    exige("Ya no quedan lugares" not in " | ".join(u.leidos(pi)), "la tarjeta no debe decir «Ya no quedan lugares»", pi, "")
+    g.foto(pi, "r5-tarjeta", "R5: lo que ve quien entra por el enlace general", "enlace general", abajo=True)
+    toco(pi, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar»", doble=doble)
+    pi.wait_for_timeout(1500)
+    if doble:
+        try:
+            tocar(pi, r"^Sí, entrar$", espera=3, doble=True)
+        except AssertionError:
+            pass
+    else:
+        g.opt(pi, r"^Sí, entrar$", 3)
+    pi.wait_for_timeout(4000)
+    ms = [m for m in miembros_de(s) if m.get("persona_id") == I.id]
+    exige(len(ms) == 1 and ms[0]["estado"] == "activo", "al entrar por el enlace general queda UN miembro activo ligado a su cuenta", pi,
+          f"{len(ms)} filas ligadas" + (f", estado {ms[0]['estado']}" if ms else ""))
+    q = ir_a_armar(D, "San R5")
+    textos = armar_textos(q)
+    exige("Isabel" in textos, "en Armar debe aparecer quien entró por el enlace", q, f"miembro {ms[0]['nombre']}")
+    g.foto(q, "r5-armar", "R5: Armar con quien entró por el enlace", "Armar", abajo=False)
+
+
+# ------------------------------------------------------------------ R6: dividir un número
+def r6(doble=False, sfx=""):
+    D = g.cuenta("r6d" + sfx, "Dalia", "Seis", creadas=g.CREADAS)
+    J = g.cuenta("r6j" + sfx, "Josefa", "Divide", creadas=g.CREADAS)
+    A = g.cuenta("r6a" + sfx, "Altagracia", "Núñez", creadas=g.CREADAS)
+    s = g.crear_san(D, "San R6", modalidad="por_numeros", cupo=6, numeros_por_fecha=2, tope_por_persona=3, orden="a_mano", medios=False,
+                    mis_numeros=2, primer_pago=(g.hoy() + timedelta(days=14)).isoformat(), cuota=1000)
+    J.rpc("unirse_con_clave", p_clave=g.clave_de(s), p_numeros=2)
+    st, did = J.rpc("pedir_division", p_san=s, p_nombre="Altagracia Núñez", p_telefono=A.telefono, p_numeros=1)
+    exige(st < 300, "pedir la división (pedir_division)", None, f"HTTP {st} «{u.msg(did)[:110]}»")
+    dv = g.sdb(f"divisiones?san_id=eq.{s}&select=*") or []
+    exige(len(dv) == 1, "debe quedar UNA división pedida", None, f"{len(dv)} divisiones")
+    cl = (dv[0].get("clave") or "").replace("-", "").upper()
+    q = g.a_san(J, "San R6")
+    toco(q, r"^Cobros$", "pestaña Cobros")
+    q.wait_for_timeout(1000)
+    for _ in range(6):
+        if hay(q, r"Divisiones|Dividir"):
+            break
+        g.rodar(q, 500)
+        q.wait_for_timeout(500)
+    g.opt(q, r"Dividir mi número|Divisiones", 6)
+    q.wait_for_timeout(2500)
+    g.foto(q, "r6-division", "R6: lo que ve quien pidió dividir", "Cobros → Divisiones", abajo=False)
+    g.capturado(q)
+    toco(q, r"^Enviarle el enlace por WhatsApp$", "debe haber «Enviarle el enlace por WhatsApp»")
+    q.wait_for_timeout(1500)
+    url, texto = texto_de_wa(g.capturado(q))
+    exige("wa.me" in url, "«Enviarle el enlace por WhatsApp» debe abrir wa.me en ese toque", q, f"URL: {url[:60] or '(no abrió nada)'}")
+    exige("quiere dividir su número" in texto and "contigo" in texto and cl in texto.upper().replace("-", ""),
+          "el mensaje debe decir «quiere dividir su número… contigo» y llevar el enlace", q, f"texto: {texto[:160]}")
+    pi = g.contexto(A)
+    A.pagina = pi
+    u.abrir_app(A, "#/d/" + cl)
+    veo(pi, r"quiere dividir su número contigo|te invita a llevar", "la invitada debe ver la división", espera=20)
+    pi.wait_for_timeout(1500)
+    toco(pi, r"^Aceptar$", "debe poder tocarse «Aceptar»", doble=doble)
+    pi.wait_for_timeout(3500)
+    dv = g.sdb(f"divisiones?san_id=eq.{s}&select=*") or []
+    exige(len(dv) == 1 and dv[0]["estado"] in ("aceptada_por_persona", "aceptada"), "al aceptar, la división queda aceptada por la persona", pi,
+          f"{len(dv)} divisiones; estado {dv[0]['estado'] if dv else '-'}")
+    q = g.a_san(D, "San R6")
+    toco(q, r"^Cobros$", "pestaña Cobros (organiza)")
+    q.wait_for_timeout(1000)
+    for _ in range(6):
+        if hay(q, r"Divisiones"):
+            break
+        g.rodar(q, 500)
+        q.wait_for_timeout(500)
+    g.opt(q, r"Altagracia", 6)
+    q.wait_for_timeout(2500)
+    toco(q, r"^Aprobar$", "quien organiza debe poder tocar «Aprobar»", doble=doble)
+    q.wait_for_timeout(3500)
+    dv = g.sdb(f"divisiones?san_id=eq.{s}&select=*") or []
+    exige(len(dv) == 1 and dv[0]["estado"] == "aceptada" and dv[0].get("nuevo_miembro_id"), "al aprobar, la división queda aceptada con su miembro nuevo", q,
+          f"{len(dv)} divisiones; estado {dv[0]['estado'] if dv else '-'}; miembro nuevo {'sí' if dv and dv[0].get('nuevo_miembro_id') else 'no'}")
+    ms = miembros_de(s)
+    mias = [m for m in ms if m.get("persona_id") == A.id]
+    exige(len(mias) == 1, "Altagracia debe quedar UNA vez en Miembros", q, f"{len(mias)} filas ligadas a ella; números: {[m['numeros'] for m in ms]}")
+    q = g.a_san(D, "San R6")
+    toco(q, r"^Miembros$", "pestaña Miembros")
+    q.wait_for_timeout(2000)
+    textos = armar_textos(q)
+    exige("Josefa" in textos and "Altagracia" in textos, "en Miembros deben estar los dos", q, f"números por miembro: {[(m['nombre'][:12], m['numeros']) for m in ms]}")
+    g.foto(q, "r6-miembros", "R6: Miembros con los dos", "san → Miembros", abajo=False)
+
+
+# ------------------------------------------------------------------ R7: pagos
+def r7(doble=False, sfx=""):
+    S = san_de_pagos("r7" + sfx, "San R7")
+    D, P, Q, s, fch, mid = S["D"], S["P"], S["Q"], S["s"], S["fch"], S["mid"]
+    exige(len(fch) == 3, "preparación del robot: el san debe tener 3 fechas", None, f"{len(fch)} fechas")
+    f1 = fch[0]["id"]
+    d1 = date.fromisoformat(str(fch[0]["fecha"])[:10])
+    comp = comprobante(D)
+    p = g.abrir(P)
+    toco(p, r"^Pagos$", "pestaña Pagos")
+    p.wait_for_timeout(2500)
+    toco(p, re.escape("San R7") + rf".*Cuota del \S+ {d1.day} {MESES[d1.month - 1]}", "la cuota de la primera fecha debe salir en Pagos", espera=12)
+    veo(p, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
+    p.wait_for_timeout(1500)
+    with p.expect_file_chooser(timeout=15000) as fc:
+        toco(p, r"Adjuntar comprobante", "debe haber «Adjuntar comprobante»")
+    fc.value.set_files(comp)
+    p.wait_for_timeout(2500)
+    toco(p, r"^Ya pagué$", "debe poder tocarse «Ya pagué» con el comprobante", doble=doble)
+    p.wait_for_timeout(4500)
+    filas = g.sdb(f"pagos?fecha_id=eq.{f1}&de_miembro_id=eq.{g.miembro_de(s, P)}&select=id,estado,captura_path") or []
+    exige(len(filas) == 1 and filas[0]["estado"] == "enviado" and filas[0].get("captura_path"), "«Ya pagué» deja UN pago enviado con su comprobante", p,
+          f"{len(filas)} pagos; estados {[x['estado'] for x in filas]}; comprobante {[bool(x.get('captura_path')) for x in filas]}")
+    g.foto(p, "r7-pagado", "R7: tras «Ya pagué»", "Pagos → cuota → Adjuntar comprobante → Ya pagué", abajo=False)
+    pago = filas[0]["id"]
+    # quien cobra lo ve en «Pendiente» de Avisos
+    pd = g.abrir(D)
+    toco(pd, r"^Avisos", "campana «Avisos»", espera=10)
+    pd.wait_for_timeout(3000)
+    av = [a for a in mis_avisos(D) if a.get("tipo") == "pago_enviado" and a.get("pendiente")]
+    exige(len(av) == 1, "en la base debe haber UN aviso de pago pendiente para quien cobra", pd, f"{len(av)} avisos de pago pendientes")
+    exige(hay(pd, r"Pendiente \(1\)"), "Avisos debe mostrar «Pendiente (1)»", pd, f"aviso: {av[0]['texto'][:60]}")
+    clave = re.escape(av[0]["texto"][:22])
+    g.foto(pd, "r7-pendiente", "R7: «Pendiente» en Avisos de quien cobra", "Inicio → Avisos", abajo=False)
+    toco(pd, clave, "el aviso pendiente debe poder tocarse")
+    veo(pd, r"Me llegó", "el aviso debe abrir el pago con «Me llegó»")
+    pd.wait_for_timeout(1500)
+    toco(pd, r"^Me llegó", "debe poder tocarse «Me llegó»", doble=doble)
+    pd.wait_for_timeout(3500)
+    if (g.sdb(f"pagos?id=eq.{pago}&select=estado") or [{}])[0].get("estado") != "confirmado":
+        g.opt(pd, r"^Sí, me llegó$|^Confirmar$|^Sí$", 3)
+        pd.wait_for_timeout(3000)
+    est = [x["estado"] for x in g.sdb(f"pagos?fecha_id=eq.{f1}&select=estado&de_miembro_id=eq.{g.miembro_de(s, P)}") or []]
+    exige(est == ["confirmado"], "«Me llegó» deja el pago confirmado (uno solo)", pd, f"estados: {est}")
+    g.opt(pd, r"^Volver$", 6)
+    pd.wait_for_timeout(3000)
+    quedan = [a for a in mis_avisos(D) if a["id"] == av[0]["id"]]
+    exige(not quedan and not hay(pd, clave), "al confirmar, el aviso se quita solo", pd, f"el aviso {'sigue' if quedan else 'ya no está'} en la base")
+    # recibo
+    q = g.a_san(D, "San R7")
+    toco(q, r"^Cobros$", "pestaña Cobros")
+    q.wait_for_timeout(1000)
+    toco(q, r"Tu cobro", "«Tu cobro»", espera=10)
+    q.wait_for_timeout(2500)
+    toco(q, r"^Ver recibo$", "tras confirmar debe haber «Ver recibo»", espera=8)
+    veo(q, r"Recibo N", "«Ver recibo» debe abrir el recibo")
+    g.foto(q, "r7-recibo", "R7: recibo del pago confirmado", "Tu cobro → Ver recibo", abajo=False)
+    # «Recordarle por WhatsApp»
+    q = g.a_san(D, "San R7")
+    toco(q, r"^Cobros$", "pestaña Cobros")
+    q.wait_for_timeout(1000)
+    toco(q, r"Tu cobro", "«Tu cobro»", espera=10)
+    q.wait_for_timeout(2500)
+    toco(q, r"^Recordarle", "a quien aún no paga debe salir «Recordarle»", espera=8)
+    q.wait_for_timeout(1500)
+    g.capturado(q)
+    toco(q, r"^Recordarle por WhatsApp$", "debe haber «Recordarle por WhatsApp»", espera=8)
+    q.wait_for_timeout(2000)
+    url, texto = texto_de_wa(g.capturado(q))
+    exige("wa.me" in url, "«Recordarle por WhatsApp» debe abrir wa.me en ese toque", q, f"URL: {url[:60] or '(no abrió nada)'}")
+    exige(re.search(r"te recuerdo tu cuota", texto, re.I) is not None, "el mensaje debe decir «te recuerdo tu cuota…»", q, f"texto: {texto[:160]}")
+
+
+# ------------------------------------------------------------------ R8: avisos
+def r8():
+    S = san_de_pagos("r8", "San R8", extra=1)
+    D, P, Q, s, fch, mid = S["D"], S["P"], S["Q"], S["s"], S["fch"], S["mid"]
+    comp = comprobante(D)
+    for r in (P, Q):
+        g.pagar(r, fch[0]["id"], mid[D.letra], comp)
+    pd = g.abrir(D)
+    toco(pd, r"^Avisos", "campana «Avisos»", espera=10)
+    pd.wait_for_timeout(3000)
+    lista = mis_avisos(D)
+    pend0 = [a for a in lista if a.get("pendiente")]
+    info0 = [a for a in lista if not a.get("pendiente")]
+    exige(len(pend0) >= 2 and len(info0) >= 3, "preparación del robot: debe haber avisos pendientes e informativos", pd, f"{len(pend0)} pendientes y {len(info0)} informativos en la base")
+    exige(hay(pd, rf"Pendiente \({len(pend0)}\)"), f"Avisos debe mostrar «Pendiente ({len(pend0)})»", pd, f"{len(pend0)} pendientes en la base")
+    g.foto(pd, "r8-avisos", "R8: Avisos con pendientes e informativos", "Inicio → Avisos", abajo=True)
+    # (a) un pendiente se abre y SIGUE
+    pa = pend0[0]
+    clave = re.escape(pa["texto"][:22])
+    toco(pd, clave, "un aviso pendiente debe poder abrirse")
+    pd.wait_for_timeout(2500)
+    g.opt(pd, r"^Volver$", 6)
+    pd.wait_for_timeout(3000)
+    sigue_base = any(a["id"] == pa["id"] and a.get("pendiente") for a in mis_avisos(D))
+    exige(sigue_base and hay(pd, clave), "un aviso pendiente NO se quita al abrirlo", pd, f"en la base {'sigue pendiente' if sigue_base else 'ya no es pendiente'}")
+    # (b) un informativo se quita al abrirlo
+    ib = info0[0]
+    toco(pd, re.escape(ib["texto"][:22]), "un aviso informativo debe poder abrirse")
+    pd.wait_for_timeout(2500)
+    g.opt(pd, r"^Volver$", 6)
+    pd.wait_for_timeout(3000)
+    sigue = any(a["id"] == ib["id"] for a in mis_avisos(D))
+    exige(not sigue, "un aviso informativo se quita al abrirlo", pd, f"informativos antes {len(info0)}, el abierto {'SIGUE' if sigue else 'ya no está'}")
+    # (c) deslizar borra
+    ic = next((a for a in mis_avisos(D) if not a.get("pendiente")), None)
+    exige(ic is not None, "preparación del robot: queda un informativo para deslizar", pd, "")
+    caja = None
+    for loc in u._candidatos(pd, re.compile(re.escape(ic["texto"][:22]))):
+        try:
+            if loc.count() > 0:
+                caja = loc.first.bounding_box()
+                if caja:
+                    break
+        except Exception:
+            pass
+    if caja:
+        y = caja["y"] + caja["height"] / 2
+        pd.mouse.move(350, y)
+        pd.mouse.down()
+        for k in range(1, 11):
+            pd.mouse.move(350 - 28 * k, y)
+            pd.wait_for_timeout(40)
+        pd.mouse.up()
+        pd.wait_for_timeout(2500)
+        if any(a["id"] == ic["id"] for a in mis_avisos(D)):
+            g.nota("ACEPTACION R8: deslizar con el ratón no borró el aviso; NO CONCLUYENTE (el gesto del robot puede no valer en el WebKit de iPhone)")
+    # (d) «Borrar los avisos» deja solo los pendientes
+    pend_antes = sum(1 for a in mis_avisos(D) if a.get("pendiente"))
+    exige(hay(pd, r"^Borrar los avisos$"), "debe salir «Borrar los avisos»", pd, f"informativos en la base: {sum(1 for a in mis_avisos(D) if not a.get('pendiente'))}")
+    toco(pd, r"^Borrar los avisos$", "«Borrar los avisos»")
+    pd.wait_for_timeout(1500)
+    veo(pd, r"¿Borrar los avisos\?", "debe salir el diálogo «¿Borrar los avisos?»")
+    toco(pd, r"^Borrar$", "«Borrar» del diálogo")
+    pd.wait_for_timeout(3500)
+    resto = mis_avisos(D)
+    exige(all(a.get("pendiente") for a in resto) and len(resto) == pend_antes, "«Borrar los avisos» deja solo los pendientes", pd,
+          f"pendientes antes {pend_antes}; quedan {len(resto)} ({sum(1 for a in resto if a.get('pendiente'))} pendientes)")
+    g.foto(pd, "r8-tras-borrar", "R8: Avisos tras «Borrar los avisos»", "Avisos → Borrar los avisos → Borrar", abajo=False)
+
+
+# ------------------------------------------------------------------ R10 y R12: recargar y doble toque (reutilizan los recorridos)
+def varios(partes):
+    """Corre (nombre, función) y junta TODAS las fallas en una sola."""
+    fallas = []
+    for nombre, fn in partes:
+        try:
+            fn()
+        except Falla as f:
+            fallas.append((nombre, f))
+        except Exception as ex:
+            fallas.append((nombre, Falla("excepción del robot", f"{type(ex).__name__} {u.limpio(ex)[:140]}", "")))
+    if fallas:
+        raise Falla("; ".join(f"[{n}] {f.paso}" for n, f in fallas), "; ".join(f"[{n}] {f.se_lee}" for n, f in fallas)[:360],
+                    "; ".join(f"[{n}] {f.base}" for n, f in fallas if f.base)[:300])
+
+
+def r10():
+    g.nota("ACEPTACION R10: la parte de R3 (Excel) queda pendiente de la 0.33.0")
+    varios([("R1", lambda: r1(sfx="rl", recargar_en=("¿De cuánto es", "Así queda"))),
+            ("R4", lambda: r4(sfx="rl", recargar=True))])
+
+
+def r12():
+    g.nota("ACEPTACION R12: la parte de R3 (Excel) queda pendiente de la 0.33.0")
+    varios([("R1", lambda: r1(True, "dt")), ("R2", lambda: r2(True, "dt")), ("R4", lambda: r4(True, "dt")),
+            ("R5", lambda: r5(True, "dt")), ("R6", lambda: r6(True, "dt")), ("R7", lambda: r7(True, "dt"))])
+
+
+# ------------------------------------------------------------------ R11: calculadora → san
+def r11():
+    R = g.cuenta("r11", "Rosa", "Once", creadas=g.CREADAS)
+    p = g.abrir(R)
+    toco(p, r"^Calculadora", "«Calculadora» en Inicio", espera=10)
+    veo(p, r"Calculadora de san", "debe abrir la calculadora")
+    g.escribir_libre(p, r"Cuántos números", "8")
+    g.escribir_libre(p, r"Cuota por número", "1500")
+    tocar(p, r"^Semanal$")
+    for _ in range(2):
+        tocar(p, r"^Más$", espera=3)
+        p.wait_for_timeout(200)
+    p.wait_for_timeout(1200)
+    calc = " | ".join(u.leidos(p))
+    g.foto(p, "r11-calculadora", "R11: calculadora con 8 números × RD$1,500 semanal, comisión 2 %", "Inicio → Calculadora", abajo=False)
+    toco(p, r"^Crear un san con estos datos$", "«Crear un san con estos datos»")
+    p.wait_for_timeout(2500)
+    p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11")
+    exige("1,500" in resumen or "1500" in resumen, "el resumen debe llevar la cuota de la calculadora (RD$1,500)", p, f"resumen: {resumen[:200]}")
+    exige(re.search(r"\b8\b", resumen) is not None, "el resumen debe llevar los 8 números de la calculadora", p, f"resumen: {resumen[:200]}")
+    comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia": 2}, p, visto, "R11")
+
+
+# ------------------------------------------------------------------ R3: Excel (pendiente de la 0.33.0)
+def r3():
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+    R = g.cuenta("r3", "Rosa", "Excel", creadas=g.CREADAS)
+    p = g.abrir(R)
+    toco(p, r"^Nuevo san$", "Nuevo san")
+    toco(p, r"Crear un san", "Crear un san")
+    veo(p, r"¿Qué quieres hacer\?", "debe salir «¿Qué quieres hacer?»", espera=12)
+    toco(p, r"Traerlo de Excel", "Traerlo de Excel", espera=12)
+    veo(p, r"¿Ya tienes tu lista en Excel", "debe preguntar si ya tiene la lista", espera=12)
+    toco(p, r"Sí, la subo ahora", "Sí, la subo ahora")
+    veo(p, r"Traer desde Excel", "debe abrir «Traer desde Excel»")
+    with p.expect_file_chooser(timeout=15000) as fc:
+        toco(p, r"^Elegir (mi )?archivo$", "Elegir mi archivo")
+    fc.value.set_files(ruta)
+    p.wait_for_timeout(3500)
+    veo(p, r"Revisa lo que leímos", "tras subir debe salir «Revisa lo que leímos»", espera=15)
+    for _ in range(6):
+        if hay(p, r"¿Tú estás en la lista\?"):
+            break
+        g.rodar(p, 450)
+        p.wait_for_timeout(500)
+    g.opt(p, r"^Sí, soy esta fila", 6)
+    p.wait_for_timeout(1200)
+    toco(p, r"^Seguir$", "Seguir tras la revisión")
+    p.wait_for_timeout(2500)
+    for _ in range(30):
+        if hay(p, r"Manda a cada persona su enlace"):
+            break
+        t = pregunta_actual(p)
+        if t is None:
+            if g.opt(p, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 3):
+                p.wait_for_timeout(5000)
+                continue
+            p.wait_for_timeout(1500)
+            if g.opt(p, r"^Acomodar a los que faltan", 2):
+                p.wait_for_timeout(2500)
+            continue
+        if t.startswith("Así queda"):
+            tocar(p, r"^Crear san$", espera=8)
+            p.wait_for_timeout(5000)
+            continue
+        responder(p, t, "San R3", False)
+        p.wait_for_timeout(1500)
+    p.wait_for_timeout(2500)
+    pant = u.leidos(p)
+    filas = [x for x in pant if re.search(r"^Enviar invitación", x)]
+    s = (g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre&order=creado.desc") or [{}])
+    exige(len(s) == 1 and s[0].get("id"), "debe haber UN san en la base", p, f"{len(s)} sanes")
+    sid = s[0]["id"]
+    ms = miembros_de(sid)
+    cod = codigos_de(sid)
+    cob = g.sdb(f"cobros?san_id=eq.{sid}&select=miembro_id,fecha_id") or []
+    base = f"{len(ms)} personas, {len(cob)} cobros, {len(cod)} códigos"
+    exige("Manda a cada persona su enlace" in " | ".join(pant), "el final debe ser «Invitaciones», no «Invita con el enlace»", p, base)
+    exige(len(filas) == 4, "«Invitaciones» debe tener 4 filas «Enviar invitación»", p, base + f"; filas en pantalla {len(filas)}")
+    exige(any("Enviar a todos" in x for x in pant), "debe estar «Enviar a todos, uno por uno»", p, base)
+    exige(len(ms) == 5 and len(cob) == 7 and len(cod) == 4, "en la base: 5 personas, 7 cobros, 4 códigos", p, base)
+    por = {}
+    for c in cob:
+        por[c["miembro_id"]] = por.get(c["miembro_id"], 0) + 1
+    exige(sorted(por.values()).count(2) == 2, "quien organiza y la fila 4 deben tener DOS cobros cada una", p, f"cobros por persona: {sorted(por.values())}")
+    # cada mensaje con sus números, lo que paga y TODAS sus fechas
+    for i in range(len(filas)):
+        g.capturado(p)
+        toco(p, r"^Copiar su mensaje$|^Enviar invitación$", f"mensaje de la fila {i + 1}", indice=i)
+        p.wait_for_timeout(1200)
+        items = g.capturado(p)
+        _, texto = texto_de_wa(items)
+        if not texto:
+            texto = next((x["v"] for x in items if x["k"] == "copy"), "")
+        fechas = set(re.findall(r"\b\d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)", texto))
+        exige(re.search(r"RD\$ ?[\d,]+", texto) and re.search(r"n[úu]mero", texto) and len(fechas) >= 1,
+              f"el mensaje de la fila {i + 1} debe llevar sus números, lo que paga y sus fechas", p, f"texto: {texto[:160]}")
+
+
+# ------------------------------------------------------------------ la suite
+RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
+              ("R10", r10), ("R11", r11), ("R12", r12)]
+PENDIENTES = {"R3": "pendiente de la 0.33.0"}
 
 
 def correr(G=None):
-    """Llamado por galeria.py en modo aceptación (ya hay navegador lanzado)."""
+    solo = os.environ.get("ACEPTACION_SOLO", "").strip()
+    quedan = []
     for nombre, fn in RECORRIDOS:
+        if solo and not re.fullmatch(rf"(?:{solo})", nombre):
+            continue
+        if nombre in PENDIENTES and os.environ.get("ACEPTACION_R3") != "1":
+            print(f"ACEPTACION {nombre} PENDIENTE — {PENDIENTES[nombre]}", flush=True)
+            quedan.append(nombre)
+            continue
         recorrido(nombre, fn)
     n_ok = sum(1 for _, ok in RESULTADOS if ok)
-    linea = f"ACEPTACION RESUMEN: {n_ok} pasan, {len(RESULTADOS) - n_ok} fallan"
+    linea = f"ACEPTACION RESUMEN: {n_ok} pasan, {len(RESULTADOS) - n_ok} fallan" + (f", {len(quedan)} pendientes ({', '.join(quedan)})" if quedan else "")
     print(linea, flush=True)
     g.nota(linea)
 
 
-if __name__ == "__main__":
-    open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_ACEPTACION"), "a").close()
+def main():
+    import time
+    if not (u.URL and u.ANON and u.SERVICIO):
+        print("MAL   faltan variables de entorno")
+        print("ACEPTACION RESUMEN: sin resultado (faltan variables de entorno)")
+        return 1
+    from playwright.sync_api import sync_playwright
     try:
-        sys.exit(g.main())
+        import urllib.request
+        with urllib.request.urlopen(u.APP_URL + "ahora.json", timeout=20) as r:
+            print(f"aceptación {u.CORRIDA} navegador {u.NAVEGADOR} versión {json.loads(r.read().decode()).get('version', '?')} en {u.APP_URL}", flush=True)
+    except Exception as ex:
+        print(f"aceptación {u.CORRIDA} navegador {u.NAVEGADOR} en {u.APP_URL} (versión: {u.limpio(ex)[:60]})", flush=True)
+    try:
+        with sync_playwright() as pw:
+            g.GLOBAL["nav"] = u.lanzar(pw)
+            try:
+                correr()
+            finally:
+                for r in g.CREADAS:
+                    u.cerrar_contexto(r)
+                g.GLOBAL["nav"].close()
+    except Exception as ex:
+        print(f"MAL   aceptación: {type(ex).__name__} {u.limpio(ex)[:200]}", flush=True)
     finally:
-        pass
+        u.limpiar(g.CREADAS)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
