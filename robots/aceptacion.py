@@ -836,9 +836,9 @@ def r11():
 
 
 # ------------------------------------------------------------------ R3: Excel (pendiente de la 0.33.0)
-def r3():
+def flujo_excel(R):
+    """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
-    R = g.cuenta("r3", "Rosa", "Excel", creadas=g.CREADAS)
     p = g.abrir(R)
     toco(p, r"^Nuevo san$", "Nuevo san")
     toco(p, r"Crear un san", "Crear un san")
@@ -879,6 +879,12 @@ def r3():
             continue
         responder(p, t, "San R3", False)
         p.wait_for_timeout(1500)
+    return p
+
+
+def r3():
+    R = g.cuenta("r3", "Rosa", "Excel", creadas=g.CREADAS)
+    p = flujo_excel(R)
     p.wait_for_timeout(2500)
     pant = u.leidos(p)
     filas = [x for x in pant if re.search(r"^Enviar invitación", x)]
@@ -946,9 +952,165 @@ def r3():
     exige(len(medidas) == 7 and not malas, "el cuadre debe dar cero en las 7 fechas (paga = cobra)", p, base + f"; (fecha, paga, cobra): {medidas}")
 
 
+# ------------------------------------------------------------------ R13: persona con DOS turnos acepta y paga
+def fecha_en(texto, iso):
+    d, m = int(iso[8:10]), int(iso[5:7])
+    return re.search(rf"\b{d} de {MESES_LARGOS[m - 1]}\b|\b{d} {MESES[m - 1]}", texto, re.I) is not None
+
+
+def entrar_con_enlace(cuenta, cod, doble=False):
+    pi = g.contexto(cuenta)
+    cuenta.pagina = pi
+    u.abrir_app(cuenta, "#/u/" + cod)
+    veo(pi, r"te invitó|te invita a su san|[Ii]nvitación", "la invitada debe ver la tarjeta del san", espera=20)
+    pi.wait_for_timeout(2500)
+    return pi
+
+
+def r13():
+    R = g.cuenta("r13", "Rosa", "Trece", creadas=g.CREADAS)
+    Pe = g.cuenta("r13p", "Pedro", "Rosario", creadas=g.CREADAS)
+    Lu = g.cuenta("r13l", "Luis", "Gomez", creadas=g.CREADAS)
+    g.cuenta_de_cobro(R, "Banco Popular", "7801234500")
+    p = flujo_excel(R)
+    p.wait_for_timeout(2500)
+    sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
+    exige(len(sanes) == 1, "preparación: debe haber UN san creado desde el Excel", p, f"{len(sanes)} sanes")
+    sid, san = sanes[0]["id"], sanes[0]
+    cuota = int(san["cuota"])
+    ms = miembros_de(sid)
+    cods = codigos_de(sid)
+    cob = g.sdb(f"cobros?select=miembro_id,numeros,fecha_id,fechas!inner(fecha,n,san_id)&fechas.san_id=eq.{sid}") or []
+    por = {}
+    for c in cob:
+        por.setdefault(c["miembro_id"], []).append(str(c["fechas"]["fecha"])[:10])
+    pedro = next((m for m in ms if m["nombre"].startswith("Pedro")), None)
+    luis = next((m for m in ms if m["nombre"].startswith("Luis")), None)
+    exige(pedro and luis and pedro["id"] in cods and luis["id"] in cods, "preparación: Pedro (fila 4) y Luis deben tener enlace personal", p, f"{len(ms)} personas, {len(cods)} códigos")
+    fechas_pedro = sorted(por.get(pedro["id"], []))
+    exige(len(fechas_pedro) == 2 and float(pedro["numeros"]) == 2, "preparación: Pedro lleva 2 números y 2 cobros", p, f"números {pedro['numeros']}, fechas {fechas_pedro}")
+    # 1) la persona de 2 turnos abre su enlace
+    pi = entrar_con_enlace(Pe, cods[pedro["id"]])
+    tarjeta = armar_textos(pi)
+    print("DIAG R13 tarjeta de Pedro: " + tarjeta[:700].replace("\n", " · "), flush=True)
+    faltan = [f for f in fechas_pedro if not fecha_en(tarjeta, f)]
+    exige(not faltan, "la invitación debe mostrar SUS DOS fechas de cobro", pi, f"fechas en la base {fechas_pedro}; no se leen: {faltan}")
+    exige(re.search(r"\b2 números", tarjeta) is not None, "la invitación debe mostrar sus 2 números", pi, f"números en la base: {pedro['numeros']}")
+    exige(f"RD${2 * cuota:,}" in tarjeta, f"la invitación debe mostrar lo que paga por fecha (2 × cuota = RD${2 * cuota:,})", pi, f"cuota {cuota}")
+    g.foto(pi, "r13-tarjeta-pedro", "R13: invitación de la persona con DOS turnos", "enlace personal", abajo=True)
+    toco(pi, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar»")
+    pi.wait_for_timeout(1500)
+    g.opt(pi, r"^Sí, entrar$", 3)
+    pi.wait_for_timeout(4000)
+    mp = next((m for m in miembros_de(sid) if m["id"] == pedro["id"]), {})
+    exige(mp.get("estado") == "activo" and mp.get("persona_id") == Pe.id, "al aceptar, Pedro queda activo y ligado a su cuenta", pi, f"estado {mp.get('estado')}")
+    # 3) una persona de 1 número también acepta
+    pl = entrar_con_enlace(Lu, cods[luis["id"]])
+    toco(pl, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar» (1 número)")
+    pl.wait_for_timeout(1500)
+    g.opt(pl, r"^Sí, entrar$", 3)
+    pl.wait_for_timeout(4000)
+    ml = next((m for m in miembros_de(sid) if m["id"] == luis["id"]), {})
+    exige(ml.get("estado") == "activo" and ml.get("persona_id") == Lu.id, "al aceptar, Luis queda activo y ligado a su cuenta", pl, f"estado {ml.get('estado')}")
+    # 2) quien organiza los ve como «Aceptó»
+    q = ir_a_armar(R, san["nombre"])
+    textos = armar_textos(q)
+    ya = []
+
+    def paso2():
+        exige(textos.count("Aceptó") >= 2 and "Pedro" in textos and "Luis" in textos, "quien organiza debe ver «Aceptó» con Pedro y con Luis", q, f"«Aceptó» sale {textos.count('Aceptó')} veces")
+
+    fechas = sorted(g.sdb(f"fechas?san_id=eq.{sid}&select=id,n,fecha&order=n") or [], key=lambda f: f["n"])
+    f1 = fechas[0]
+
+    def paso4():
+        ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&fecha_id=eq.{f1['id']}&select=nombre,debe,bruto,cuota_propia,ganancia,neto") or []
+        resumen = "; ".join(f"{e['nombre'].split()[0]}: debe {e['debe']}, bruto {e['bruto']}, cuota propia {e['cuota_propia']}, neto {e['neto']}" for e in ec)
+        print("DIAG R13 estado_cuotas fecha 1: " + resumen, flush=True)
+        g.nota("ACEPTACION R13 estado_cuotas fecha 1: " + resumen)
+        por_nombre = {e["nombre"].split()[0]: e for e in ec}
+        exige({"Pedro", "Luis"} <= set(por_nombre), "estado_cuotas debe traer a Pedro y a Luis (ya aceptaron)", None, resumen)
+        cobra = [e for e in ec if int(e["bruto"] or 0) > 0]
+        malos = []
+        for nom, e in por_nombre.items():
+            if int(e["bruto"] or 0) > 0:
+                if int(e["debe"]) != max(int(e["cuota_propia"]) - int(e["bruto"]), 0) or int(e["neto"]) != max(int(e["bruto"]) - int(e["cuota_propia"]), 0) - int(e["ganancia"] or 0):
+                    malos.append(f"{nom} (cobra) debe {e['debe']} neto {e['neto']}")
+            else:
+                n_ = float(next(m for m in ms if m["nombre"].startswith(nom))["numeros"])
+                if int(e["debe"]) != int(cuota * n_):
+                    malos.append(f"{nom} debe {e['debe']} y le tocaba {int(cuota * n_)}")
+        exige(not malos and cobra, "en la primera fecha cada quien debe cuota × sus números y quien cobra no se paga de más", None, "; ".join(malos) or resumen)
+
+    def paso5():
+        d1 = date.fromisoformat(str(f1["fecha"])[:10])
+        R.rpc("elegir_forma_de_cobro", p_san=sid, p_forma="transferencia")
+        comp = comprobante(R)
+        pp = g.abrir(Pe)
+        toco(pp, r"^Pagos$", "pestaña Pagos")
+        pp.wait_for_timeout(2500)
+        toco(pp, re.escape(san["nombre"]) + rf".*Cuota del \S+ {d1.day} {MESES[d1.month - 1]}", "la cuota de la primera fecha debe salir en Pagos de Pedro", espera=12)
+        veo(pp, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
+        pp.wait_for_timeout(1500)
+        with pp.expect_file_chooser(timeout=15000) as fc:
+            toco(pp, r"Adjuntar comprobante", "debe haber «Adjuntar comprobante»")
+        fc.value.set_files(comp)
+        pp.wait_for_timeout(2500)
+        toco(pp, r"^Ya pagué$", "debe poder tocarse «Ya pagué»")
+        pp.wait_for_timeout(4500)
+        filas = g.sdb(f"pagos?fecha_id=eq.{f1['id']}&de_miembro_id=eq.{pedro['id']}&select=id,estado,monto") or []
+        exige(len(filas) == 1 and filas[0]["estado"] == "enviado" and filas[0]["monto"] == 2 * cuota, f"«Ya pagué» deja UN pago enviado por RD${2 * cuota:,}", pp,
+              f"{len(filas)} pagos: {[(x['estado'], x['monto']) for x in filas]}")
+        pd = g.abrir(R)
+        toco(pd, r"^Avisos", "campana «Avisos»", espera=10)
+        pd.wait_for_timeout(3000)
+        av = [a for a in mis_avisos(R) if a.get("tipo") == "pago_enviado" and a.get("pendiente")]
+        exige(len(av) == 1, "quien organiza debe tener UN aviso de pago pendiente", pd, f"{len(av)} avisos de pago pendientes")
+        clave = re.escape(av[0]["texto"][:22])
+        toco(pd, clave, "el aviso pendiente debe poder tocarse")
+        veo(pd, r"Me llegó", "el aviso debe abrir el pago con «Me llegó»")
+        pd.wait_for_timeout(1500)
+        toco(pd, r"^Me llegó", "debe poder tocarse «Me llegó»")
+        pd.wait_for_timeout(3500)
+        est = [(x["estado"], x["monto"]) for x in g.sdb(f"pagos?fecha_id=eq.{f1['id']}&de_miembro_id=eq.{pedro['id']}&select=estado,monto") or []]
+        exige(est == [("confirmado", 2 * cuota)], f"el pago queda confirmado por el monto completo (RD${2 * cuota:,})", pd, f"pagos: {est}")
+        g.opt(pd, r"^Volver$", 6)
+        pd.wait_for_timeout(3000)
+        exige(not any(a["id"] == av[0]["id"] for a in mis_avisos(R)) and not hay(pd, clave), "al confirmar, el aviso desaparece", pd, "")
+
+    def paso6():
+        ps = g.a_san(Pe, san["nombre"])
+        todo = armar_textos(ps)
+        toco(ps, r"^Cobros$", "pestaña Cobros")
+        ps.wait_for_timeout(2000)
+        todo += " | " + armar_textos(ps)
+        faltan = [f for f in fechas_pedro if not fecha_en(todo, f)]
+        exige(not faltan, "la persona de 2 turnos debe leer sus dos fechas de cobro en su san", ps, f"fechas {fechas_pedro}; no se leen {faltan}")
+        exige("Dividir" not in todo, "NO debe ver «Dividir» con 2 turnos", ps, "")
+        toco(ps, r"^Más opciones$", "«Más opciones»")
+        ps.wait_for_timeout(1500)
+        menu = " | ".join(u.leidos(ps))
+        print("DIAG R13 menú del san de Pedro: " + menu[:500].replace("\n", " · "), flush=True)
+        exige("Dividir" not in menu, "el menú no debe ofrecer «Dividir» con 2 turnos", ps, menu[:200])
+        for etiqueta in (r"^Salir del san", r"^Cambiar (tu|mi) turno"):
+            if g.opt(ps, etiqueta, 4):
+                ps.wait_for_timeout(2000)
+                print(f"DIAG R13 «{etiqueta}» →  " + " | ".join(u.leidos(ps))[:500].replace("\n", " · "), flush=True)
+                g.nota(f"ACEPTACION R13 «{etiqueta}» (2 turnos) muestra: " + u.volcado(ps, 300))
+                g.opt(ps, r"^Cancelar$|^Cerrar$|^No$|^Volver$", 3)
+                ps.wait_for_timeout(1000)
+                if not hay(ps, r"Cuadre del san|Mi cuadre|Salir del san"):
+                    g.opt(ps, r"^Más opciones$", 3)
+                    ps.wait_for_timeout(1000)
+            else:
+                print(f"DIAG R13 «{etiqueta}» no está en el menú", flush=True)
+
+    varios([("2", paso2), ("4", paso4), ("5", paso5), ("6", paso6)])
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13)]
 PENDIENTES = {}
 
 
