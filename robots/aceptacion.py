@@ -1332,7 +1332,8 @@ def r13():
 
 # ------------------------------------------------------------------ R16: un invitado no acepta o dice que no (descubrimiento)
 def pant(p, n=700):
-    return re.sub(r"\s+", " ", " | ".join(u.leidos(p)))[:n]
+    t = re.sub(r"\s+", " ", " | ".join(u.leidos(p)))
+    return re.sub(r"\+?1?[ -]?\(?\d{3}\)?[ -]?\d{3}[ -]?\d{4}", "[celular]", t)[:n]
 
 
 def estado_miembros(sid):
@@ -1767,14 +1768,26 @@ def r15():
 
 # ------------------------------------------------------------------ R17: Excel «San Abril» (descubrimiento)
 def r17():
-    R = g.cuenta("r17", "Rosa", "Diecisiete", creadas=g.CREADAS)
-    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_abril_estructura.xlsx")
+    _r17x("lista_abril_estructura.xlsx", "r17", "r17")
+
+
+def r17b():
+    _r17x("lista_abril_con_numero.xlsx", "r17b", "r17b")
+
+
+def _r17x(archivo, etq, letra):
+    import builtins
+
+    def print(*a, **k):   # ningún celular llega al registro (ni inventado)
+        builtins.print(*[re.sub(r"\+?1?[ -]?\(?\d{3}\)?[ -]?\d{3}[ -]?\d{4}", "[celular]", str(x)) for x in a], **k)
+    R = g.cuenta(letra, "Rosa", "Diecisiete", creadas=g.CREADAS)
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), archivo)
     n_foto = [0]
     faltas = []
 
     def foto17(p, slug):
         n_foto[0] += 1
-        nombre = f"r17-{n_foto[0]:02d}-{slug}"
+        nombre = f"{etq}-{n_foto[0]:02d}-{slug}"
         try:
             volcar_png(nombre, p)
             print(f"DIAG R17 captura {nombre}", flush=True)
@@ -1822,6 +1835,8 @@ def r17():
     txt = todo_el_texto(p)
     print("DIAG R17 1 «Revisa lo que leímos» (todo lo que se lee, sin repetir): " + re.sub(r"\s+", " ", " | ".join(txt))[:3500], flush=True)
     junto = " | ".join(txt)
+    filas_leidas = [re.sub(r"\s+", " ", x) for x in txt if re.search(r"números? · paga|número · paga", x)]
+    print(f"DIAG R17 1 filas leídas ({len(filas_leidas)}): " + " ## ".join(x.replace(" · paga ", "/").replace(" cada fecha", "") for x in filas_leidas)[:4500], flush=True)
     for rot, rx in (("personas", r"\b2[67] personas"), ("números", r"\b100 números"), ("fechas", r"\b10 fechas"), ("Totales", r"Totales"),
                     ("Participantes", r"Participantes"), ("Fechas de entrega", r"Fechas de entrega"), ("Montos", r"Montos"),
                     ("fecha corregida", r"corregid|al revés|invertid|cambiamos|ajustamos")):
@@ -1895,6 +1910,17 @@ def r17():
         print(f"DIAG R17 pregunta «{t}» — se lee: " + pant(p, 700) + " || botones: " + u.botones(p)[:300], flush=True)
         foto17(p, "pregunta-" + re.sub(r"[^a-z]+", "-", t.lower())[:30].strip("-"))
         if t.startswith("Así queda"):
+            intentos_crear = locals().get("intentos_crear", 0) + 1
+            if intentos_crear > 2:
+                print("DIAG R17 3 «Crear san» tocado 2 veces: la pantalla no avanza ni dice nada nuevo; se deja de insistir", flush=True)
+                for linea in (r"^Se paga", r"^Fechas", r"^Primer pago"):
+                    if g.opt(p, linea, 3):
+                        p.wait_for_timeout(1500)
+                        print(f"DIAG R17 3 al tocar la línea «{linea[1:]}»: " + pant(p, 700) + " || " + u.botones(p)[:200], flush=True)
+                        foto17(p, "linea-" + linea[1:].lower().replace(" ", "-"))
+                        g.opt(p, r"^Cerrar$|^Cancelar$|^Volver$", 2)
+                        p.wait_for_timeout(800)
+                break
             resumen = re.sub(r"\s+", " ", " | ".join(todo_el_texto(p, 8)))
             print("DIAG R17 3 «Así queda tu san»: " + resumen[:1800], flush=True)
             try:
@@ -1967,7 +1993,7 @@ def r17():
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b)]
 PENDIENTES = {}
 
 
