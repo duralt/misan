@@ -4,6 +4,7 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/invitacion_real.dart' show nombresCoinciden;
 import 'package:misan/real/persona_real.dart';
 import 'package:misan/real/sanes_reales.dart';
+import 'package:misan/servidor/servidor.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -43,7 +44,7 @@ void main() {
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
 
   Future<ServidorFalso> abrir(WidgetTester tester,
-      {required String? para, String cuenta = 'Carla Mena', bool conCelular = true}) async {
+      {required String? para, String cuenta = 'Carla Mena', bool conCelular = true, bool precargada = true}) async {
     telefonoReal(tester);
     final ServidorFalso f = servidorConSesion(nombre: cuenta.split(' ').first, apellido: cuenta.split(' ').skip(1).join(' '));
     f.respuestasRpc['mi_celular'] = conCelular
@@ -53,7 +54,7 @@ void main() {
         : <Object?>[];
     f.respuestasRpc['ver_invitacion'] = <Object?>[fila(para)];
     prepararReal(f);
-    if (cuenta.isNotEmpty) {
+    if (cuenta.isNotEmpty && precargada) {
       sanesReales.persona = PersonaReal(
           id: 'p-1',
           nombre: cuenta.split(' ').first,
@@ -199,6 +200,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('¿Eres'), findsNothing);
     expect(find.text('Sí, entrar'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  // ---------- 0.33.4: el enlace abierto en frío (la persona de la cuenta todavía no está cargada) ----------
+
+  testWidgets('en frío, nombres distintos: «Aceptar» espera la carga y sale «¿Eres Pedro Rosario?»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = await abrir(tester, para: 'Pedro Rosario', precargada: false);
+    expect(sanesReales.persona, isNull);
+    f.demora = const Duration(milliseconds: 30);
+    await tester.tap(find.text('Aceptar'));
+    await tester.tap(find.text('Aceptar'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('¿Eres Pedro Rosario?'), findsOneWidget);
+    expect(find.textContaining('tú entraste como Carla Mena'), findsOneWidget);
+    expect(veces(f, 'aceptar_invitacion'), 0);
+    expect(f.llamadas.where((String l) => l == 'leer:personas').length, 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('en frío, primer nombre igual: no pregunta y acepta una sola vez', (WidgetTester tester) async {
+    final ServidorFalso f = await abrir(tester, para: 'Carla M.', precargada: false);
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('¿Eres'), findsNothing);
+    expect(veces(f, 'aceptar_invitacion'), 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('en frío, la hoja del celular lleva el nombre recién cargado', (WidgetTester tester) async {
+    await abrir(tester, para: 'Carla M.', precargada: false, conCelular: false);
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antes de seguir, tu celular'), findsOneWidget);
+    expect(find.textContaining('el celular de tu cuenta (Carla Mena). No pongas'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('en frío, si la carga falla: se sigue sin preguntar y «Aceptar» no se bloquea',
+      (WidgetTester tester) async {
+    final ServidorFalso f = await abrir(tester, para: 'Pedro Rosario', precargada: false);
+    f.fallarCon(ErrorDeServidor('No se pudo leer.'));
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('¿Eres'), findsNothing);
+    expect(veces(f, 'aceptar_invitacion'), 1);
     await cerrar(tester);
   });
 }
