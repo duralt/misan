@@ -3044,9 +3044,26 @@ class ResultadoAcomodo {
 /// Lo que dice el aviso cuando la misma persona sale en dos filas de la lista (0.33.0).
 const String textoUnaFila = 'Pon una sola fila con todos sus números.';
 
-/// Lo que se dice antes de crear un san desde Excel donde alguien lleva más números de los que cobra una fecha.
-const String textoExcelVarios =
-    'Hay personas con más de un turno: las fechas las pones tú (las del Excel se respetan y la app coloca las demás).';
+/// Lo que se dice antes de crear un san desde Excel donde alguien lleva más números de los que cobra una fecha:
+/// «Ana Pérez y Pedro Rosario llevan 2 números: cada uno cobra en 2 fechas. Respetamos la fecha del Excel y MiSan
+/// pone la otra; puedes moverla en Armar.» [numeros] y [turnos] son los de cada persona nombrada en [nombres].
+String textoExcelVarios(List<String> nombres, List<int> numeros, List<int> turnos) {
+  if (nombres.isEmpty) return '';
+  final String quienes = nombres.length == 1
+      ? nombres.first
+      : nombres.length == 2
+          ? '${nombres[0]} y ${nombres[1]}'
+          : nombres.length == 3
+              ? '${nombres[0]}, ${nombres[1]} y ${nombres[2]}'
+              : '${nombres[0]}, ${nombres[1]} y ${nombres.length - 2} más';
+  final bool iguales = numeros.every((int n) => n == numeros.first) && turnos.every((int t) => t == turnos.first);
+  final String cuerpo = nombres.length == 1
+      ? 'lleva ${numeros.first} números: cobra en ${turnos.first} fechas.'
+      : iguales
+          ? 'llevan ${numeros.first} números: cada uno cobra en ${turnos.first} fechas.'
+          : 'llevan varios números: cada uno cobra en varias fechas.';
+  return '$quienes $cuerpo Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.';
+}
 
 /// «el 17 dic», «el 17 dic y el 17 mar», «el 17 dic, el 17 ene y el 17 mar».
 String frasePuestos(List<DateTime> fechas) {

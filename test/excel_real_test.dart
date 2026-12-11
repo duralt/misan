@@ -159,7 +159,7 @@ void main() {
       filas: <FilaImportada>[for (final FilaImportada x in leer()) x.copiar(fechaTexto: '')],
       valor: 1000, conEnlace: true, yoFila: 0));
     expect(find.textContaining('Fila 1 · Ana Perez Rosario: lleva 2 números'), findsNothing);
-    expect(find.text(textoExcelVarios), findsOneWidget);
+    expect(find.textContaining('Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.'), findsOneWidget);
     expect(f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == 'crear_san'), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
@@ -213,5 +213,15 @@ void main() {
     expect(find.textContaining('No entendimos la fecha'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
+  });
+
+  test('H7: el aviso de Excel nombra a quienes llevan varios números', () {
+    const String cola = 'Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.';
+    expect(textoExcelVarios(<String>['Ana Pérez', 'Pedro Rosario'], <int>[2, 2], <int>[2, 2]),
+        'Ana Pérez y Pedro Rosario llevan 2 números: cada uno cobra en 2 fechas. $cola');
+    expect(textoExcelVarios(<String>['Ana Pérez'], <int>[2], <int>[2]),
+        'Ana Pérez lleva 2 números: cobra en 2 fechas. $cola');
+    expect(textoExcelVarios(<String>['A A', 'B B', 'C C', 'D D'], <int>[2, 2, 2, 2], <int>[2, 2, 2, 2]),
+        'A A, B B y 2 más llevan 2 números: cada uno cobra en 2 fechas. $cola');
   });
 }

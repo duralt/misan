@@ -726,12 +726,24 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null && !_listaPerdida;
 
   /// La lista de Excel trae a alguien con más números de los que cobra una fecha (0.33.0): el san va con fechas a mano.
-  bool get _excelVarios {
+  bool get _excelVarios => _filasConVarios.isNotEmpty;
+
+  /// Las filas de Excel de quien lleva más números de los que cobra una fecha.
+  List<FilaImportada> get _filasConVarios {
     final DatosExcel? ex = _excel;
-    if (ex == null || !modoReal || !_porNumeros) return false;
+    if (ex == null || !modoReal || !_porNumeros) return const <FilaImportada>[];
     final int caben = _porFecha;
-    if (caben < 1) return false;
-    return ex.filas.any((FilaImportada f) => ((f.unidades ?? 0) + 1) ~/ 2 > caben);
+    if (caben < 1) return const <FilaImportada>[];
+    return <FilaImportada>[for (final FilaImportada f in ex.filas) if (((f.unidades ?? 0) + 1) ~/ 2 > caben) f];
+  }
+
+  /// El aviso del resumen, con los nombres de quienes cobran en varias fechas.
+  String get _avisoExcelVarios {
+    final int caben = _porFecha < 1 ? 1 : _porFecha;
+    final List<FilaImportada> v = _filasConVarios;
+    final List<int> n = <int>[for (final FilaImportada f in v) ((f.unidades ?? 0) + 1) ~/ 2];
+    return textoExcelVarios(<String>[for (final FilaImportada f in v) f.nombre.trim()], n,
+        <int>[for (final int x in n) (x + caben - 1) ~/ caben]);
   }
 
   /// «Sin tope» de números por persona: con fechas a mano, salvo que quien organiza ponga un máximo.
@@ -2102,7 +2114,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (_excelVarios)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(textoExcelVarios, style: t.textTheme.bodyLarge),
+          child: Text(_avisoExcelVarios, style: t.textTheme.bodyLarge),
         ),
       Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Toca una línea para cambiarla.', style: suave)),
       Grupo(

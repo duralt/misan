@@ -343,7 +343,7 @@ void main() {
     await tocarTexto(tester, 'Directo a quien cobra');
     await tocarTexto(tester, 'No');
     expect(find.text('Así queda tu san'), findsOneWidget);
-    expect(find.text(textoExcelVarios), findsOneWidget);
+    expect(find.textContaining('Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.'), findsOneWidget);
     expect(find.text('Sin tope'), findsOneWidget);
     expect(find.textContaining('lleva 2 números y en cada fecha'), findsNothing);
     await tocarTexto(tester, 'Crear san');
