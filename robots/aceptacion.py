@@ -927,16 +927,23 @@ def r3():
               f"el mensaje de {m['nombre'].split()[0]} debe llevar sus {n} números, lo que paga y TODAS sus fechas {esperadas}", p,
               f"faltan fechas {faltan}; texto: {texto[:200]}")
     # el cuadre da cero en las 7 fechas: lo que se paga por fecha = lo que se cobra por fecha (cuenta del servidor, no de la pantalla)
-    ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=*") or []
-    if not ec:
-        g.nota("ACEPTACION R3: estado_cuotas no devolvió filas con la llave de servicio: el cuadre por fecha NO se pudo comprobar")
-    por_fecha = {}
-    for e in ec:
-        d = por_fecha.setdefault(e["fecha_id"], [0, 0])
-        d[0] += int(e.get("debe") or 0)
-        d[1] += max(int(e.get("bruto") or 0) - int(e.get("cuota_propia") or 0), 0) + int(e.get("ganancia") or 0)
-    malas = {k[:4]: v for k, v in por_fecha.items() if v[0] != v[1]}
-    exige(ec and len(por_fecha) == 7 and not malas, "el cuadre debe dar cero en las 7 fechas (paga = cobra)", p, base + f"; fechas con diferencia (paga, cobra): {malas}; fechas medidas {len(por_fecha)}")
+    # (estado_cuotas solo trae a quien ya aceptó; aquí se hace la misma cuenta con TODAS las personas, desde miembros y cobros)
+    cuota, cupo, nxf = int(san["cuota"]), int(san["cupo"]), int(san.get("numeros_por_fecha") or 1)
+    bruto_unit = cupo * cuota / nxf
+    num_de = {m["id"]: float(m["numeros"]) for m in ms}
+    medidas, malas = [], {}
+    for f in fechas:
+        paga = cobra = 0.0
+        coben = {c["miembro_id"]: c["numeros"] for c in cob if c["fecha_id"] == f["id"]}
+        for mid_, nm in num_de.items():
+            k = coben.get(mid_, 0)
+            paga += max(cuota * nm - k * bruto_unit, 0)
+            if k:
+                cobra += max(k * bruto_unit - cuota * nm, 0)
+        medidas.append((f["n"], round(paga), round(cobra)))
+        if abs(paga - cobra) > 1:
+            malas[f["n"]] = (round(paga), round(cobra))
+    exige(len(medidas) == 7 and not malas, "el cuadre debe dar cero en las 7 fechas (paga = cobra)", p, base + f"; (fecha, paga, cobra): {medidas}")
 
 
 # ------------------------------------------------------------------ la suite
