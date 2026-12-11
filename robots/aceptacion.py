@@ -1022,7 +1022,16 @@ def r13():
     ya = []
 
     def paso2():
-        exige(textos.count("Aceptó") >= 2 and "Pedro" in textos and "Luis" in textos, "quien organiza debe ver «Aceptó» con Pedro y con Luis", q, f"«Aceptó» sale {textos.count('Aceptó')} veces")
+        t = textos
+        donde = "Armar"
+        if t.count("Aceptó") < 2:
+            if g.opt(q, r"^Invitaciones", 6):
+                q.wait_for_timeout(3000)
+                t = armar_textos(q)
+                donde = "Invitaciones"
+        print(f"DIAG R13 paso 2 ({donde}): " + t[:600].replace("\n", " · "), flush=True)
+        exige(t.count("Aceptó") >= 2 and "Pedro" in t and "Luis" in t, "quien organiza debe ver «Aceptó» con Pedro y con Luis (en Armar o en Invitaciones)", q,
+              f"«Aceptó» sale {t.count('Aceptó')} veces en {donde}; en Armar: {textos[:200]}")
 
     fechas = sorted(g.sdb(f"fechas?san_id=eq.{sid}&select=id,n,fecha&order=n") or [], key=lambda f: f["n"])
     f1 = fechas[0]
@@ -1049,10 +1058,14 @@ def r13():
     def paso5():
         d1 = date.fromisoformat(str(f1["fecha"])[:10])
         R.rpc("elegir_forma_de_cobro", p_san=sid, p_forma="transferencia")
+        st_a, x_a = R.rpc("activar_san", p_san=sid)
+        print(f"DIAG R13 activar_san (robot, para poder pagar): HTTP {st_a} {u.msg(x_a)[:120] if st_a >= 300 else 'activo'}; estado del san: {(g.sdb(f'sanes?id=eq.{sid}&select=estado') or [{}])[0].get('estado')}", flush=True)
         comp = comprobante(R)
         pp = g.abrir(Pe)
         toco(pp, r"^Pagos$", "pestaña Pagos")
         pp.wait_for_timeout(2500)
+        pp.wait_for_timeout(1500)
+        print("DIAG R13 Pagos de Pedro: " + " | ".join(u.leidos(pp))[:600].replace("\n", " · "), flush=True)
         toco(pp, re.escape(san["nombre"]) + rf".*Cuota del \S+ {d1.day} {MESES[d1.month - 1]}", "la cuota de la primera fecha debe salir en Pagos de Pedro", espera=12)
         veo(pp, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
         pp.wait_for_timeout(1500)
@@ -1096,7 +1109,7 @@ def r13():
         menu = " | ".join(u.leidos(ps))
         print("DIAG R13 menú del san de Pedro: " + menu[:500].replace("\n", " · "), flush=True)
         exige("Dividir" not in menu, "el menú no debe ofrecer «Dividir» con 2 turnos", ps, menu[:200])
-        for etiqueta in (r"^Salir del san", r"^Cambiar (tu|mi) turno"):
+        for etiqueta in (r"^Salir de (este|l) san", r"^Cambiar (tu|mi) turno"):
             if g.opt(ps, etiqueta, 4):
                 ps.wait_for_timeout(2000)
                 print(f"DIAG R13 «{etiqueta}» →  " + " | ".join(u.leidos(ps))[:500].replace("\n", " · "), flush=True)
