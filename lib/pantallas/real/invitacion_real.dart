@@ -275,6 +275,26 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return 'Cobras ${rd(total)} en total, en $turnos turnos';
   }
 
+  /// «dom 17 ene 2027 y mié 17 mar 2027».
+  String _juntarFechas(List<String> f) =>
+      f.length <= 1 ? (f.isEmpty ? '' : f.first) : '${f.sublist(0, f.length - 1).join(', ')} y ${f.last}';
+
+  /// «Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000). Primera cuota: jue 17 dic 2026.»; nulo si no
+  /// se sabe el calendario.
+  String? _lineaPago(InvitacionReal inv, int paga) {
+    final DateTime? d = inv.primeraFecha;
+    if (inv.dias.isEmpty || d == null) return null;
+    final (String cuando, DateTime primera) p =
+        partesPagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
+    final String numeros = inv.numeros == null
+        ? ''
+        : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
+    return 'Pagas ${rd(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2).toLowerCase()} ${p.$2.year}.';
+  }
+
+  /// Lo que le llega en un turno de [bruto]: menos su cuota [paga] y la comisión (la misma cuenta del san).
+  int _netoDeTurno(InvitacionReal inv, int bruto, int paga) => bruto - paga - bruto * inv.gananciaPct ~/ 100;
+
   /// G6: la tarjeta de quien recibe una invitación personal, en este orden: lo que paga, lo que cobra,
   /// su fecha, cuántas personas son y quién organiza.
   Widget _grupoPersonal(InvitacionReal inv) {
@@ -290,29 +310,47 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final String quien = inv.organiza.isEmpty ? 'quien organiza' : inv.organiza;
     final int turnos = _turnos(inv);
     final List<DateTime> suyas = _misFechas(inv);
-    final String fecha = suyas.length > 1
-        ? 'Cobras ${frasePuestos(suyas)}'
-        : inv.miFecha != null
-        ? 'Tu fecha de cobro: ${fechaCorta(inv.miFecha!).toLowerCase()} ${inv.miFecha!.year}'
+    final bool conFechas = suyas.isNotEmpty;
+    final String? sinFecha = conFechas
+        ? null
         : inv.orden == OrdenSan.sorteo
             ? 'Tu fecha sale por sorteo cuando todos acepten'
             : 'Tu fecha la pone $quien cuando termine de armar el san';
+    final String? lineaPago = _lineaPago(inv, paga);
+    final int total = paga * veces;
+    final bool iguales = turnos > 0 && total % turnos == 0 && (inv.numeros == null || inv.numeros! % turnos == 0);
+    final int porTurno = iguales ? total ~/ turnos : total;
+    final int? neto = iguales ? _netoDeTurno(inv, porTurno, paga) : null;
+    final List<String> fechasTexto = <String>[for (final DateTime d in suyas) '${fechaCorta(d).toLowerCase()} ${d.year}'];
+    final String frases = _juntarFechas(fechasTexto);
+    final String cuandoNoMandas = turnos > 1 ? 'En esas $turnos fechas no mandas tu cuota' : 'Ese día no mandas tu cuota';
+    final String? lineaNeto = !conFechas
+        ? 'El día que cobras no mandas tu cuota: se descuenta.'
+        : neto == null
+            ? '$cuandoNoMandas: se descuenta.'
+            : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.';
+    final String cobraTitulo = !conFechas
+        ? (turnos > 1
+            ? _cobrasEnTurnos(total, turnos, inv)
+            : 'Cobras ${rd(total)} una vez ($veces × ${rd(paga)})')
+        : turnos > 1
+            ? (iguales
+                ? 'Cobras $turnos veces, ${rd(porTurno)} cada vez: $frases.'
+                : 'Cobras ${rd(total)} en total, en $turnos turnos: $frases.')
+            : 'Cobras ${rd(total)} el $frases.';
     return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: turnos > 1 && inv.numeros != null
-            ? 'Pagas ${rd(paga)} en cada fecha (${cantidadTexto(inv.numeros!, inv.escala)})'
-            : 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
-        subtitulo: _cuando(inv),
+        titulo: lineaPago ?? 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
+        subtitulo: lineaPago == null ? _cuando(inv) : null,
       ),
       if (veces > 0)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-          titulo: turnos > 1
-              ? _cobrasEnTurnos(paga * veces, turnos, inv)
-              : 'Cobras ${rd(paga * veces)} una vez ($veces × ${rd(paga)})',
+          titulo: cobraTitulo,
+          subtitulo: lineaNeto,
         ),
-      Fila(inicio: const CuadritoIcono(IconoMiSan.ronda), titulo: fecha),
+      if (sinFecha != null) Fila(inicio: const CuadritoIcono(IconoMiSan.ronda), titulo: sinFecha),
       if (personas != null)
         Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
       if (inv.organiza.isNotEmpty)

@@ -137,6 +137,23 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('H1: en mi cobro la tarjeta dice lo que cobro, lo que me llega y que mi cuota se descuenta',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      cuota('2030-01-15', 'f-1', 1, 'm-1', 'Berta Luna', 0, bruto: 2000, propia: 2000),
+      cuota('2030-02-15', 'f-2', 2, 'm-2', 'Ana Pérez', 0, bruto: 7000, propia: 2000, neto: 5000),
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/san/s-1');
+    expect(find.text('Cobras RD\$7,000 · te llegan RD\$5,000'), findsOneWidget);
+    expect(find.text('Tu cuota de RD\$2,000 de ese día se descuenta: no la mandas.'), findsOneWidget);
+    expect(find.textContaining('− tu cuota'), findsNothing);
+    await cerrar(tester);
+  });
+
   testWidgets('con el pago enviado no se ofrece «Enviar otra vez»; con «no llegó», sí', (WidgetTester tester) async {
     final ServidorFalso f = conCuota(estadoDelPago: 'enviado');
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[

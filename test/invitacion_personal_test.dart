@@ -69,6 +69,37 @@ void main() {
     expect(find.textContaining('Invitación 3'), findsNothing);
     expect(find.text('Berta L. te invita a su san'), findsOneWidget);
     expect(find.text('Tu fecha sale por sorteo cuando todos acepten'), findsOneWidget);
+    expect(find.text('El día que cobras no mandas tu cuota: se descuenta.'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('H1: quien lleva 2 números ve que cobra 2 veces, cuánto, y que ese día no manda su cuota',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[
+      <String, Object?>{
+        ...fila(),
+        'frecuencia': 'mensual',
+        'dias': <int>[17],
+        'primera_fecha': '2026-12-17',
+        'cuota': 1000,
+        'cupo': 7,
+        'numeros_por_fecha': 1,
+        'tope_por_persona': null,
+        'numeros': 2,
+        'mi_fecha': '2027-01-17',
+        'mis_fechas': <String>['2027-01-17', '2027-03-17'],
+      },
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/$codigo');
+    expect(find.text('Pagas RD\$2,000 cada mes, el día 17 (2 números × RD\$1,000). Primera cuota: jue 17 dic 2026.'),
+        findsOneWidget);
+    expect(find.text('Cobras 2 veces, RD\$7,000 cada vez: dom 17 ene 2027 y mié 17 mar 2027.'), findsOneWidget);
+    expect(find.text('En esas 2 fechas no mandas tu cuota: se descuenta y te llegan RD\$5,000 cada vez.'),
+        findsOneWidget);
+    expect(find.textContaining('en cada turno'), findsNothing);
     await cerrar(tester);
   });
 
@@ -80,7 +111,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/$codigo');
-    expect(find.text('Tu fecha de cobro: mar 15 ene 2030'), findsOneWidget);
+    expect(find.text('Cobras RD\$6,000 el mar 15 ene 2030.'), findsOneWidget);
+    expect(find.text('Ese día no mandas tu cuota: se descuenta y te llegan RD\$4,000.'), findsOneWidget);
     expect(find.textContaining('Tu fecha la pone'), findsNothing);
     await cerrar(tester);
   });
@@ -99,7 +131,7 @@ void main() {
     expect(find.text('Organiza Berta L.'), findsOneWidget);
     expect(find.textContaining('Ya no quedan lugares'), findsNothing);
     expect(find.textContaining('Van '), findsNothing);
-    expect(find.textContaining('Se paga cada quincena, el 15 y el 30'), findsOneWidget);
+    expect(find.text('Pagas RD\$2,000 cada quincena, el 15 y el 30 (2 números × RD\$1,000). Primera cuota: mar 15 ene 2030.'), findsOneWidget);
     expect(find.text('Unirme'), findsNothing);
     f.demora = const Duration(milliseconds: 30);
     await tester.tap(find.text('Aceptar'));

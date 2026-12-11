@@ -184,6 +184,12 @@ DateTime primeraFechaDelCalendario(Calendario c, DateTime desde) => fechasDePago
 
 /// «Se paga cada lunes · la primera cuota es el lun 4 ene 2027» (y su forma quincenal y mensual).
 String frasePagoDelCalendario(Calendario c, DateTime desde) {
+  final (String cuando, DateTime primera) p = partesPagoDelCalendario(c, desde);
+  return 'Se paga ${p.$1} · la primera cuota es el ${fechaCorta(p.$2)} ${p.$2.year}';
+}
+
+/// Las dos partes de [frasePagoDelCalendario]: «cada mes, el día 17» y la primera fecha de pago.
+(String, DateTime) partesPagoDelCalendario(Calendario c, DateTime desde) {
   final DateTime primera = primeraFechaDelCalendario(c, desde);
   final String cuando;
   switch (c.frecuencia) {
@@ -194,7 +200,7 @@ String frasePagoDelCalendario(Calendario c, DateTime desde) {
     case Frecuencia.mensual:
       cuando = 'cada mes, el día ${c.dias.first}';
   }
-  return 'Se paga $cuando · la primera cuota es el ${fechaCorta(primera)} ${primera.year}';
+  return (cuando, primera);
 }
 
 /// La frase de frecuencia con el día sacado de las FECHAS reales del san (no de los días guardados): «semanal (los

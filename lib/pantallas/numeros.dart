@@ -463,7 +463,7 @@ class _FilaFecha extends StatelessWidget {
     // F42: en mi renglón la cifra dice «Te llegan» y debajo, en tinta suave, de dónde sale (solo si las cuentas cuadran).
     final String? cuentaMia = esYo && modoReal && real != null && real.bruto > 0 && real.cuotaPropia > 0 &&
             real.bruto - real.cuotaPropia - real.ganancia == real.neto
-        ? 'Turno ${rd(real.bruto)} − tu cuota ${rd(real.cuotaPropia)}${real.ganancia > 0 ? ' − comisión ${rd(real.ganancia)}' : ''}'
+        ? 'Tu cuota de ${rd(real.cuotaPropia)} de ese día se descuenta${real.ganancia > 0 ? ' (y la comisión de ${rd(real.ganancia)})' : ''}: no la mandas.'
         : null;
     final Widget filaVisible = Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -497,7 +497,9 @@ class _FilaFecha extends StatelessWidget {
                 // Mi cifra va bajo el nombre (no le quita ancho): «Te llegan RD$X» y debajo de dónde sale.
                 if (esYo && modoReal)
                   Text(
-                    miNeto == null ? '—' : 'Te llegan ${rd(miNeto)}',
+                    miNeto == null
+                        ? '—'
+                        : (cuentaMia != null ? 'Cobras ${rd(real!.bruto)} · te llegan ${rd(miNeto)}' : 'Te llegan ${rd(miNeto)}'),
                     style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
                   ),
                 if (cuentaMia != null)
