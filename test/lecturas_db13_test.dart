@@ -244,7 +244,7 @@ void main() {
 
 
   testWidgets('invitación por_salida: «Aceptar» llama aceptar_invitacion con el código', (WidgetTester tester) async {
-    final ServidorFalso f = servidorConSesion();
+    final ServidorFalso f = servidorConSesion(nombre: 'Elsa', apellido: 'Mora');
     f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionPorSalida()];
     prepararReal(f);
     await abrir(tester, '/u/$codigo');

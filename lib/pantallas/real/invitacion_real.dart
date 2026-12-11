@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/personas_san.dart' show textoVanEnInvitacion;
-import '../../real/sanes_reales.dart' show frecuenciaDe, sanesReales;
+import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -171,6 +171,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (_pidiendoCelular) return false;
     _pidiendoCelular = true;
     try {
+      // La hoja lleva el nombre de la cuenta: si aún no está cargada (enlace abierto en frío), se lee primero.
+      await personaCargada();
+      if (!mounted) return false;
       return await asegurarCelularReal(context);
     } finally {
       _pidiendoCelular = false;
@@ -184,10 +187,18 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (_pidiendoCelular) return false;
     final String crudo = (inv.paraNombre ?? '').trim();
     final String invitado = RegExp(r'^Invitación \d+$').hasMatch(crudo) ? '' : crudo;
-    final String cuenta = (sanesReales.persona?.nombreCompleto ?? '').trim();
-    if (!inv.personal || nombresCoinciden(invitado, cuenta)) return true;
+    if (!inv.personal) return true;
     _pidiendoCelular = true;
     try {
+      // Con el enlace abierto en frío la persona de la cuenta aún no está cargada: se espera (con el botón apagado).
+      if (sanesReales.persona == null) {
+        setState(() => _uniendo = true);
+        await personaCargada();
+        if (!mounted) return false;
+        setState(() => _uniendo = false);
+      }
+      final String cuenta = (sanesReales.persona?.nombreCompleto ?? '').trim();
+      if (nombresCoinciden(invitado, cuenta)) return true;
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(

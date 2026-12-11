@@ -515,6 +515,21 @@ Armado conPedidosDelServidor(Armado a, Set<String> pedidos) => Armado(
 
 final SanesReales sanesReales = SanesReales();
 
+/// La persona de la cuenta, ya cargada. Si la app arrancó directo en una pantalla (p. ej. el enlace de una invitación)
+/// y todavía no se leyó, se lee ahora (una sola lectura de `personas`, la misma de siempre) y se guarda en
+/// [SanesReales.persona]. Si falla o tarda más de [espera], devuelve nulo: quien llama sigue sin ella.
+Future<PersonaReal?> personaCargada({Duration espera = const Duration(seconds: 8)}) async {
+  final PersonaReal? ya = sanesReales.persona;
+  if (ya != null) return ya;
+  try {
+    final PersonaReal p = await miPersona().timeout(espera);
+    sanesReales.persona ??= p;
+    return sanesReales.persona;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Vuelve a leer los sanes después de guardar algo. Si lo guardado salió bien pero la lectura falla,
 /// lo dice («Se guardó, pero no pudimos actualizar la pantalla.») con «Reintentar»: nunca queda la
 /// pantalla vieja sin avisar.
