@@ -22,7 +22,9 @@ String estadoDeInvitacion(String estado, {required bool enviada}) {
     case 'rechazo':
       return 'No aceptó';
     default:
-      return enviada ? 'Enviada · falta que acepte' : 'Sin enviar';
+      // H10: el servidor no guarda quién recibió el enlace (solo se sabe en este dispositivo): no se afirma «sin
+      // enviar» ni «enviada»; para quien organiza, falta que acepte.
+      return 'Sin aceptar';
   }
 }
 
@@ -263,10 +265,16 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
           if (san != null && _porFila != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-              child: FilledButton(
-                onPressed: () => volver(context, '/san/${widget.sanId}'),
-                child: const Text('Ir al san'),
-              ),
+              // H11: con «Enviar a todos» a la vista, ese es el único botón lleno; «Ir al san» va con borde.
+              child: (_porFila != null && pendientes.length >= 2)
+                  ? OutlinedButton(
+                      onPressed: () => volver(context, '/san/${widget.sanId}'),
+                      child: const Text('Ir al san'),
+                    )
+                  : FilledButton(
+                      onPressed: () => volver(context, '/san/${widget.sanId}'),
+                      child: const Text('Ir al san'),
+                    ),
             ),
           if (san != null && _porFila != null && gente.isEmpty)
             Padding(

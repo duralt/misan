@@ -150,11 +150,11 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
     return l.isEmpty ? -1 : l.last;
   }
 
-  Widget _etiqueta(double x, String texto, Color color) {
+  Widget _etiqueta(double x, String texto, Color color, {double ancho = 80}) {
     return Positioned(
-      left: x + _lado / 2 - 40,
+      left: x + _lado / 2 - ancho / 2,
       top: _lado + 6,
-      width: 80,
+      width: ancho,
       child: Text(
         texto,
         textAlign: TextAlign.center,
@@ -183,7 +183,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
             'próximo turno ${d.proximo} el $fechaProximo, '
             'tu turno es el ${mios.isEmpty ? '' : mios.first}';
 
-    return Semantics(
+    final Widget ronda = Semantics(
       label: descripcion,
       child: ExcludeSemantics(
         child: LayoutBuilder(
@@ -228,8 +228,9 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
                         soyYo ? 'Tú · $fechaProximo' : fechaProximo,
                         context.col.primario,
                       ));
-                    } else if (d.mios.contains(numero) && (!widget.porFechas || numero == _primeroMio(d.mios, d.proximo))) {
-                      hijos.add(_etiqueta(x, 'Tú', context.col.sobreSecundarioClaro));
+                    } else if (d.mios.contains(numero)) {
+                      // H4: «Tú» debajo de CADA puesto propio (angosto, para que dos seguidos no se pisen).
+                      hijos.add(_etiqueta(x, 'Tú', context.col.sobreSecundarioClaro, ancho: _lado));
                     }
                   }
                   return Stack(clipBehavior: Clip.none, children: hijos);
@@ -248,5 +249,27 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
         ),
       ),
     );
+    if (!widget.porFechas || mios.length < 2) return ronda;
+    final List<DateTime> fechas = widget.san.fechasCobro;
+    final String? tus = textoTusTurnos(mios, fechas);
+    if (tus == null) return ronda;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ronda,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(tus, style: TextStyle(fontFamily: familiaLetra, fontSize: 13, color: context.col.tintaSuave)),
+        ),
+      ],
+    );
   }
+}
+
+/// H4: «Tus turnos: 2 y 4 (17 ene y 17 mar).» ([posiciones] desde 1); nulo si una fecha no se conoce.
+String? textoTusTurnos(List<int> posiciones, List<DateTime> fechas) {
+  if (posiciones.length < 2 || posiciones.any((int p) => p < 1 || p > fechas.length)) return null;
+  String unir(List<String> l) => '${l.sublist(0, l.length - 1).join(', ')} y ${l.last}';
+  return 'Tus turnos: ${unir(<String>[for (final int p in posiciones) '$p'])} '
+      '(${unir(<String>[for (final int p in posiciones) diaMes(fechas[p - 1])])}).';
 }

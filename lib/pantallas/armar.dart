@@ -1280,7 +1280,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     return m == null ? null : 'Sin nombre (enlace ${m.group(1)})';
   }
 
-  /// G19: «Invitaciones · 2 sin enviar ›»: sale siempre que haya alguien con enlace.
+  /// G19: «Invitaciones · 2 sin aceptar ›»: sale siempre que haya alguien con enlace.
   /// Hay personas «con su enlace» o de una lista (sin marca de «la llevo yo»): «Listo» es el paso de enviar las invitaciones.
   bool get _hayParaInvitar =>
       modoReal && _a.personas.any((PersonaArmada p) => p.id != _a.organizaId && !p.sinApp);
@@ -1304,10 +1304,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       for (final MapEntry<String, String> e in _estadoGente.entries)
         if (e.value == 'invitado' && ids.contains(e.key)) e.key,
     ];
-    final int sinEnviar = conEnlace.where((String id) => !invitacionesEnviadas.contains(_a.persona(id).filaId)).length;
-    final String cuenta = sinEnviar > 0
-        ? '$sinEnviar sin enviar'
-        : (conEnlace.length == 1 ? '1 sin aceptar' : 'todas enviadas · ${conEnlace.length} sin aceptar');
+    // H10: un solo nombre para lo mismo, el mismo de la pestaña Cobros del san: «sin aceptar» (que se haya mandado o
+    // no solo se sabe en este dispositivo).
+    final String cuenta = '${conEnlace.length} sin aceptar';
     return Grupo(
       margen: const EdgeInsets.only(top: 12),
       hijos: <Widget>[
@@ -1591,6 +1590,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     );
   }
 
+  /// H5: «1 número», o «1 de sus 2 números» si la persona cobra el resto en otras fechas.
+  String _numerosDePuesto(Armado a, Puesto p) => textoNumerosDePuesto(p.numeros, a.numerosDe(p.personaId), a.escala);
+
   Widget _bloqueFecha(ThemeData t, int i) {
     final Armado a = _a;
     final List<Puesto> gente = a.puestosEn(i);
@@ -1610,7 +1612,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     Widget fila(Puesto p) => _filaPuesto(
           t,
           p,
-          subtitulo: _numerosTexto(p.numeros, a.escala),
+          subtitulo: _numerosDePuesto(a, p),
           fin: Text(
             rd(a.montoDe(p.numeros)),
             style: t.textTheme.bodyMedium!.copyWith(
@@ -1622,7 +1624,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final List<Widget> hijos = <Widget>[_cabeza(t, i, editar: !plegada), if (!plegada) _tira(i)];
     if (completa) {
       final String linea = gente
-          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} · ${_numerosTexto(p.numeros, a.escala)}')
+          .map((Puesto p) => '${a.persona(p.personaId).miembro.corto} · ${_numerosDePuesto(a, p)}')
           .join(', ');
       hijos.add(SeparadorGrupo(
         child: Semantics(
@@ -2812,9 +2814,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             if (widget.seSortea && total >= a.porFecha)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                    'Con sorteo, cada persona lleva hasta ${cantidadTexto(a.porFecha, a.escala)}. '
-                    'Para que lleve más, el san tiene que ser con fechas a mano.',
+                child: Text(textoTopeConSorteo(a.porFecha, a.escala),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               )
             else if (!puedeVarios && total >= a.porFecha)
@@ -2878,6 +2878,8 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                   }
                 },
               ),
+            // H13: con sorteo nadie puede llevar más de lo que cobra una fecha: el interruptor no se ofrece.
+            if (!widget.seSortea)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Dejar que lleve más del máximo'),
@@ -3326,3 +3328,12 @@ class EleccionSinApp extends StatelessWidget {
 String textoNoPidieronTurno({required bool sorteoEnLaApp}) => sorteoEnLaApp
     ? 'No pidieron turno. Sus fechas salen en el sorteo, cuando todos acepten.'
     : 'No pidieron turno. Toca «Acomodar» y MiSan los reparte.';
+
+/// H13: el aviso de la hoja de una persona en un san con sorteo cuando llega al tope.
+String textoTopeConSorteo(int porFecha, int escala) =>
+    'Con sorteo, nadie puede llevar más de ${cantidadTexto(porFecha, escala)}, porque los cobraría el mismo día.';
+
+/// H5: lo que lleva una persona en una fecha: «1 número» o «1 de sus 2 números».
+String textoNumerosDePuesto(int enEstaFecha, int total, int escala) => total > enEstaFecha
+    ? '${cantidadSola(enEstaFecha, escala)} de sus ${cantidadTexto(total, escala)}'
+    : cantidadTexto(enEstaFecha, escala);

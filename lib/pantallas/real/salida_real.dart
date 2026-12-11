@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../datos.dart';
+import '../../real/mensajes.dart' show fechasDeCobroDe;
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
@@ -31,13 +32,26 @@ Future<bool> _probar(BuildContext context, Future<void> Function() accion, {Stri
 
 bool _ocupadoPedir = false;
 
+/// H14: lo que se dice a quien tiene más de un turno antes de pedir salir.
+String textoPedirSalirVarios(
+        {required String san, required String numeros, required String fechas, required String organiza}) =>
+    'Dejarías tus $numeros (cobras $fechas). $organiza decide y te dice si te toca devolver o recibir dinero.';
+
 /// «Pedir salir del san» (quien participa, desde el menú del san): `pedir_salida`.
 Future<void> pedirSalirReal(BuildContext context, San san) async {
+  final List<DateTime> suyas = fechasDeCobroDe(san, yo);
+  final bool varios = suyas.length > 1;
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext d) => AlertDialog(
-      title: const Text('Pedir salir del san'),
-      content: const Text('Quien organiza decide. Te decimos cómo quedan las cuentas.'),
+      title: Text(varios ? '¿Pedir salir de ${san.nombre}?' : 'Pedir salir del san'),
+      content: Text(varios
+          ? textoPedirSalirVarios(
+              san: san.nombre,
+              numeros: cantidadTexto(san.numerosDe(yo), san.escala),
+              fechas: frasePuestos(suyas),
+              organiza: san.organizadora.corto)
+          : 'Quien organiza decide. Te decimos cómo quedan las cuentas.'),
       actions: <Widget>[
         TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
         FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Pedir salir')),

@@ -364,8 +364,9 @@ void main() {
       expect(enlacesAbiertos.length, 1);
       await tester.tap(find.text('Ver la lista'));
       await tester.pumpAndSettle();
-      expect(find.text('Enviada · falta que acepte'), findsOneWidget);
-      expect(find.text('Sin enviar'), findsOneWidget);
+      // H10: no se afirma «enviada» ni «sin enviar» (el servidor no lo sabe): las dos faltan por aceptar.
+      expect(find.text('Sin aceptar'), findsNWidgets(2));
+      expect(find.text('Enviada · falta que acepte'), findsNothing);
       await cerrar(tester);
     });
 
@@ -377,7 +378,8 @@ void main() {
       expect(find.text('Hugo Paz'), findsOneWidget);
       expect(find.text('Gil Soto'), findsNothing);
       expect(find.text('Enviar invitación'), findsNWidgets(2));
-      expect(find.text('Sin enviar'), findsNWidgets(2));
+      expect(find.text('Sin aceptar'), findsNWidgets(2));
+      expect(find.text('Sin enviar'), findsNothing);
       await tester.tap(find.text('Enviar invitación').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
@@ -386,7 +388,7 @@ void main() {
       expect(textoElsa, startsWith('Hola Elsa Mora, '));
       expect(textoElsa, contains('te invita a su san “San de prueba” en MiSan'));
       expect(textoElsa, endsWith('Entra aquí para ver los detalles y aceptar o no: $enlaceElsa'));
-      expect(find.text('Enviada · falta que acepte'), findsOneWidget);
+      expect(find.text('Sin aceptar'), findsNWidgets(2));
       await tester.tap(find.text('Copiar su mensaje').first);
       await tester.pumpAndSettle();
       expect(enlacesAbiertos.length, 1);
