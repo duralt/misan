@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// El título de la barra con «Se guarda solo» debajo, en pequeño.
+/// El título de la barra con «Se guarda solo» debajo, en pequeño. Con [pendiente] (hay cambios que el servidor
+/// todavía no tiene en el san de verdad) dice lo que falta en vez de decir que se guarda solo.
 class TituloSeGuarda extends StatelessWidget {
-  const TituloSeGuarda(this.titulo);
+  const TituloSeGuarda(this.titulo, {this.pendiente = false});
 
   final String titulo;
+  final bool pendiente;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +17,7 @@ class TituloSeGuarda extends StatelessWidget {
       children: <Widget>[
         Text(titulo),
         Text(
-          'Se guarda solo',
+          pendiente ? 'Falta tocar «Listo» para guardar' : 'Se guarda solo',
           style: t.textTheme.labelSmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ],

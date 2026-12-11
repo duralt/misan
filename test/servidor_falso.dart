@@ -82,6 +82,26 @@ class ServidorFalso implements Servidor {
     }
   }
 
+  /// 0.33.3: `activar_san` con [estricto] pide lo mismo que el servidor real: en cada fecha del san, lo que suman los
+  /// cobros guardados en [tablas] tiene que ser `numeros_por_fecha` («La fecha 3 suma 0 números y tiene que sumar 1»).
+  /// Antes el servidor de mentira aceptaba activar un san sin cobros guardados.
+  void _validarActivar(Map<String, Object?> d) {
+    final String sanId = '${d['p_san']}';
+    final Map<String, Object?> san = tablas['sanes']!.firstWhere((Map<String, Object?> x) => '${x['id']}' == sanId);
+    final num porFecha = san['numeros_por_fecha']! as num;
+    final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
+      for (final Map<String, Object?> f in tablas['fechas'] ?? <Map<String, Object?>>[])
+        if ('${f['san_id']}' == sanId) f,
+    ]..sort((Map<String, Object?> a, Map<String, Object?> b) => (a['n']! as num).compareTo(b['n']! as num));
+    for (final Map<String, Object?> f in fechas) {
+      num suma = 0;
+      for (final Map<String, Object?> c in tablas['cobros'] ?? <Map<String, Object?>>[]) {
+        if ('${c['fecha_id']}' == '${f['id']}') suma += c['numeros']! as num;
+      }
+      if (suma != porFecha) throw ErrorDeServidor('La fecha ${f['n']} suma $suma números y tiene que sumar $porFecha');
+    }
+  }
+
   /// Si no es null, se corre al llamar una función (para que el servidor falso cambie sus tablas).
   void Function(String funcion, Map<String, Object?> datos)? alLlamar;
 
@@ -155,6 +175,7 @@ class ServidorFalso implements Servidor {
     await _esperar();
     _revisar();
     if (estricto && funcion == 'armar_san') _validarArmar(datos);
+    if (estricto && funcion == 'activar_san') _validarActivar(datos);
     alLlamar?.call(funcion, datos);
     return respuestasRpc[funcion];
   }

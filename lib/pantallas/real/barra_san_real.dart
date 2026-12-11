@@ -49,14 +49,21 @@ class _BarraSanReal extends StatefulWidget {
 class _EstadoBarraSanReal extends State<_BarraSanReal> {
   bool _ocupado = false;
 
+  /// Lo que dijo el servidor al negarse (por ejemplo al empezar): queda a la vista, no solo en un aviso que se va.
+  String? _error;
+
   Future<void> _hacer(Future<String?> Function() accion) async {
     if (_ocupado) return;
-    setState(() => _ocupado = true);
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
     try {
       final String? aviso = await accion();
       if (mounted && aviso != null) avisar(context, aviso);
     } on ErrorDeServidor catch (e) {
-      if (mounted) avisar(context, e.mensaje);
+      // Queda escrito bajo los botones (con su texto); no hace falta además el aviso que se va.
+      if (mounted) setState(() => _error = e.mensaje);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -148,7 +155,13 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
         ocupados % san.escala == 0 &&
         san.numerosPorFecha > 0 &&
         ocupados % san.numerosPorFecha == 0;
-    final String? noEmpezar = noSortear ?? (faltanFechas ? 'Falta poner quién cobra en cada fecha.' : null);
+    // Con cambios de «Personas y fechas» que solo están en el borrador, los cobros de aquí no los tienen.
+    final String? noEmpezar = noSortear ??
+        (faltanFechas
+            ? (sanesReales.borradorDeSan[san.id] != null
+                ? 'Hay cambios sin guardar en «Personas y fechas»: ábrelo y toca «Listo».'
+                : 'Falta poner quién cobra en cada fecha.')
+            : null);
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
@@ -205,6 +218,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                   ),
                 ],
               ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: ErrorConIcono(_error!),
+                ),
               if (noEmpezar != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
