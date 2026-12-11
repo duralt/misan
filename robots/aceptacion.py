@@ -1629,6 +1629,7 @@ def r14():
             fr = (p.evaluate("() => (document.getElementById('frase') || {}).textContent || ''") or "").strip()
             if fr and fr not in frases:
                 frases.append(fr)
+        print("DIAG R14 reduce-motion: " + str(p.evaluate("() => window.matchMedia('(prefers-reduced-motion: reduce)').matches")) + "; frase: " + str(p.evaluate("() => { const f = document.getElementById('frase'); return f ? f.className + '|' + f.textContent + '|' + getComputedStyle(f).display : 'sin #frase'; }")), flush=True)
         print(f"DIAG R14 centro del logo {med['centro']:.0f}px de {med['alto']}px = {pct:.1f} %; logo {med['ancho']:.0f}px; frases vistas: {frases}", flush=True)
         try:
             volcar_png("r14_cargador", p)
@@ -1700,9 +1701,8 @@ def r15():
     base_org = f"{len(miembros_de(s))} miembros"
 
     def paso1a4():
-        pi = g.contexto(Ot)
-        Ot.pagina = pi
-        u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
+        pi = g.abrir(Ot)   # primero el inicio (la app ya conoce el nombre de la cuenta), luego el enlace
+        pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m1["id"]])
         esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
         pi.wait_for_timeout(2500)
         t1 = pant(pi, 400)
@@ -1722,7 +1722,7 @@ def r15():
         exige(mm.get("estado") == "invitado" and not mm.get("persona_id"), "«No es mía» no debe aceptar: el miembro sigue «invitado» sin persona", pi, f"estado {mm.get('estado')}, persona {mm.get('persona_id')}")
         exige(not tel, "la cuenta debe seguir sin celular", pi, f"campos con valor: {tel}")
         if not hay(pi, r"^Aceptar$|^Aceptar invitación$"):
-            u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
+            pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m1["id"]])
             esperar(pi, r"te invitaron a|[Ii]nvitación", espera=20)
             pi.wait_for_timeout(2000)
         toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» otra vez")
@@ -1735,9 +1735,8 @@ def r15():
               "la hoja del celular debe decir «Queda guardado como el celular de tu cuenta (Carla Mena). No pongas el de otra persona.»", pi, t4)
 
     def paso5():
-        pi = g.contexto(Pe)
-        Pe.pagina = pi
-        u.abrir_app(Pe, "#/u/" + cods[m2["id"]])
+        pi = g.abrir(Pe)
+        pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m2["id"]])
         esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
         pi.wait_for_timeout(2500)
         toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» (primer nombre igual)")
