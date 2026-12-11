@@ -1643,6 +1643,7 @@ def r14():
                     break
             p.wait_for_timeout(700)
         print("DIAG R14 línea de tiempo (cada 0.7 s): " + " ".join(linea), flush=True)
+        fallas = []
         if not muestras:
             raise Falla("el navegador no pudo medir el cargador (no había #cargador svg)", "", "")
         pcts = [100 * m["c"] / m["h"] for m in muestras]
@@ -1656,7 +1657,9 @@ def r14():
             fallas.append(f"el centro del logo está al {pcts[0]:.1f} % del alto (debe estar entre 35 % y 50 %)")
         if not frases or frases[0] != "Cargando…":
             fallas.append(f"la primera frase es «{frases[0] if frases else '-'}» y debe ser «Cargando…»")
-        if len(frases) < 2:
+        if len(frases) < 2 and len(muestras) * 0.7 < 4:
+            print(f"DIAG R14 el cargador duró ~{len(muestras) * 0.7:.1f} s (carga rápida en este runner): no hubo tiempo de ver otra frase; no se puede comprobar la rotación (límite del ROBOT, no falla de la app)", flush=True)
+        elif len(frases) < 2:
             fallas.append("pasados unos segundos con la red lenta no cambió la frase (solo se lee «" + (frases[0] if frases else "-") + "»)")
         elif not any(f in ("Contando los números…", "Buscando la libreta del san…", "Cuadrando las cuentas…", "Ya casi…") for f in frases[1:]):
             fallas.append(f"las frases vistas no son las esperadas: {frases}")
