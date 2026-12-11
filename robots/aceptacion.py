@@ -1506,65 +1506,63 @@ def r16():
     def parteC():
         q = ir_a_armar(R, san)
         est, t = cuadra(q)
-        print("DIAG R16 C estado de partida: " + est + " || " + estado_miembros(sid)[2], flush=True)
-        # C0: la fecha 6 de Luis (rechazó): ¿se ve y se puede soltar?
-        abrio = tarjeta_en_armar(q, r"may 2027|17 may", r"^Luis")
-        print("DIAG R16 C0 fecha 6 de Luis (abrió su tarjeta=%s): %s" % (abrio, pant(q, 600)), flush=True)
-        if abrio and hay(q, r"^Quitar del san$"):
-            tocar(q, r"^Quitar del san$", espera=6)
-            q.wait_for_timeout(1500)
-            print("DIAG R16 C0 confirmación al quitar a Luis: " + pant(q, 300), flush=True)
-            g.opt(q, r"^Quitar$", 3)
-            q.wait_for_timeout(3000)
-            print("DIAG R16 C0 base tras quitar a Luis: " + estado_miembros(sid)[2], flush=True)
-        else:
-            print("DIAG R16 C0 no hay forma de quitar a Luis desde Armar", flush=True)
-        q = ir_a_armar(R, san)
-        est, t = cuadra(q)
-        print("DIAG R16 C0 Armar: " + est, flush=True)
-        for k, nombre in enumerate(("Nuevo Uno", "Nueva Dos")):
-            if est.startswith("Cuadra: 7 de 7"):
+        ms, por, b = estado_miembros(sid)
+        print("DIAG R16 C estado de partida: " + est + " || " + b, flush=True)
+        exige(not por.get(luis["id"]), "DB45: quien dijo «No voy» pierde sus cobros (su fecha queda libre)", q, b)
+        # forma 1: «Agregar aquí» en la fecha vacía
+        for _ in range(8):
+            if hay(q, r"^Agregar aquí$"):
                 break
-            hoja_agregar(q)
-            if k == 0:
-                if g.opt(q, r"^Otro$", 3):
-                    q.wait_for_timeout(1500)
-                    print("DIAG R16 C hoja tras «Otro»: " + pant(q, 700), flush=True)
-                    g.opt(q, r"Fecha 3|17 feb", 3)
-                    q.wait_for_timeout(1000)
-                    print("DIAG R16 C hoja tras elegir la fecha 3: " + pant(q, 500), flush=True)
-            print(f"DIAG R16 C hoja «Agregar persona» ({nombre}): " + pant(q, 500) + " || " + u.botones(q)[:260], flush=True)
-            g.escribir_libre(q, r"Para quién es|A quién se lo mandas", nombre)
-            g.capturado(q)
+            g.rodar(q, 450)
+            q.wait_for_timeout(500)
+        if g.opt(q, r"^Agregar aquí$", 3):
+            q.wait_for_timeout(1500)
+            print("DIAG R16 C «Agregar aquí»: " + pant(q, 500), flush=True)
+            g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Nuevo Uno")
             tocar(q, r"^Agregar$", espera=8)
             try:
-                esperar(q, r"Listo: agregamos a|no se puede|No se puede|tope|Tope", espera=15)
+                esperar(q, r"Listo: agregamos a", espera=15)
             except Exception:
                 pass
             q.wait_for_timeout(1500)
-            print(f"DIAG R16 C tras agregar a {nombre}: " + pant(q, 500), flush=True)
-            ms, por, b = estado_miembros(sid)
-            print("DIAG R16 C base: " + b, flush=True)
-            if g.opt(q, r"^Listo$|^Cerrar$|^Agregar otra persona$", 3):
-                q.wait_for_timeout(1500)
-            q = ir_a_armar(R, san)
-            est, t = cuadra(q)
-            print("DIAG R16 C Armar: " + est + " || líneas con «libre|vacía|sin dueño|falta»: " + " ; ".join(x for x in re.split(r" \| ", t) if re.search(r"libre|vac[ií]a|sin due|falta|Falta", x))[:300], flush=True)
-        ms, por, b = estado_miembros(sid)
+            print("DIAG R16 C tras agregar a Nuevo Uno en la fecha: " + pant(q, 300) + " || " + estado_miembros(sid)[2], flush=True)
+            g.opt(q, r"^Cerrar$", 3)
+            q.wait_for_timeout(1500)
+        else:
+            print("DIAG R16 C no hay «Agregar aquí» a la vista", flush=True)
+        # forma 2: agregar sin fecha + «Acomodar a los que faltan»
+        q = q if hay(q, r"Armar el san") else ir_a_armar(R, san)
+        hoja_agregar(q)
+        g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Nueva Dos")
+        tocar(q, r"^Agregar$", espera=8)
+        try:
+            esperar(q, r"Listo: agregamos a", espera=15)
+        except Exception:
+            pass
+        g.opt(q, r"^Cerrar$", 3)
+        q.wait_for_timeout(1500)
         est, t = cuadra(q)
+        print("DIAG R16 C tras agregar a Nueva Dos (sin fecha): " + est + " || " + " ; ".join(x for x in re.split(r" \| ", t) if re.search(r"Cuadrar|guarda|Listo|sin fecha", x))[:300], flush=True)
         if g.opt(q, r"^Acomodar a los que faltan", 3):
             q.wait_for_timeout(3000)
-            print("DIAG R16 C tras «Acomodar a los que faltan»: " + pant(q, 500) + " || " + estado_miembros(sid)[2], flush=True)
-            q = ir_a_armar(R, san)
-            est, t = cuadra(q)
-        # si todavía no cuadra: ¿se le puede subir un número a alguien que ya está? (la propia organizadora)
-        if not est.startswith("Cuadra: 7 de 7"):
-            ok = tarjeta_en_armar(q, r"Rosa|Tú|Yo", r"^(Rosa|Tú|Yo)")
-            print("DIAG R16 C subir un número a quien ya está (abrió=%s): %s" % (ok, pant(q, 500)), flush=True)
-        ms, por, b = estado_miembros(sid)
         est, t = cuadra(q)
-        print("DIAG R16 C final: " + est + " || " + b, flush=True)
-        exige(est.startswith("Cuadra: 7 de 7"), "debe volver a «Cuadra: 7 de 7»", q, est + " || " + b)
+        sin_guardar = re.search(r"Falta tocar «Listo» para guardar", t) is not None
+        print(f"DIAG R16 C tras «Acomodar»: {est}; ¿«Falta tocar Listo»? {sin_guardar}; ¿«Cuadraría»? {'Cuadraría' in t}", flush=True)
+        ms, por, b = estado_miembros(sid)
+        print("DIAG R16 C base ANTES de «Listo»: " + b, flush=True)
+        st0, x0 = R.rpc("activar_san", p_san=sid)
+        print(f"DIAG R16 C activar_san ANTES de «Listo»: HTTP {st0} {u.msg(x0)[:200]}", flush=True)
+        # «Listo» guarda
+        g.capturado(q)
+        listo = g.opt(q, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 5)
+        q.wait_for_timeout(5000)
+        print(f"DIAG R16 C «Listo» tocado={listo}: " + pant(q, 300), flush=True)
+        ms, por, b = estado_miembros(sid)
+        print("DIAG R16 C base TRAS «Listo»: " + b, flush=True)
+        nuevos_ = [m for m in ms if m["nombre"].split()[0] in ("Nuevo", "Nueva")]
+        exige(len(nuevos_) == 2 and all(por.get(m["id"]) for m in nuevos_), "tras «Listo» los cobros nuevos deben existir en la base (cada persona nueva con su fecha)", q, b)
+        activos_ = [m for m in ms if m["estado"] != "rechazo"]
+        exige(sum(len(v) for v in por.values()) == 7 and sum(float(m["numeros"]) for m in activos_) == 7, "7 cobros en 7 fechas y 7 números", q, b)
 
     def parteD():
         ms, por, b = estado_miembros(sid)
@@ -1575,30 +1573,21 @@ def r16():
                 if cuenta:
                     st, x = cuenta.rpc("aceptar_invitacion", p_codigo=cods2[m["id"]])
                     print(f"DIAG R16 D {m['nombre'].split()[0]} acepta (por RPC): HTTP {st} {u.msg(x)[:100] if st >= 300 else 'ok'}", flush=True)
-        st, x = R.rpc("activar_san", p_san=sid)
-        print(f"DIAG R16 D activar_san: HTTP {st} {u.msg(x)[:160] if st >= 300 else 'activo'}", flush=True)
-        if st >= 300:
-            q = g.a_san(R, san)
-            if g.opt(q, r"^Empezar el san", 5):
-                q.wait_for_timeout(2500)
-                print("DIAG R16 D «Empezar el san» (pantalla): " + pant(q, 500), flush=True)
-                g.opt(q, r"^(Sí, empezar|Empezar|Empezar el san|Sí)$", 3)
-                q.wait_for_timeout(5000)
-                print("DIAG R16 D tras empezar por la pantalla: " + pant(q, 400) + " || " + estado_miembros(sid)[2], flush=True)
-            else:
-                print("DIAG R16 D no hay «Empezar el san» en la pantalla del san: " + pant(q, 300), flush=True)
-            if (g.sdb(f"sanes?id=eq.{sid}&select=estado") or [{}])[0].get("estado") != "activo":
-                st1, x1 = R.rpc("sortear_reparto", p_san=sid)
-                st, x = R.rpc("activar_san", p_san=sid)
-                print(f"DIAG R16 D por RPC sortear_reparto: HTTP {st1} {u.msg(x1)[:100] if st1 >= 300 else 'ok'}; activar_san: HTTP {st} {u.msg(x)[:120] if st >= 300 else 'activo'}", flush=True)
-            else:
-                st = 0
+        q = g.a_san(R, san)
+        print("DIAG R16 D pantalla del san antes de empezar: " + pant(q, 500), flush=True)
+        if g.opt(q, r"^Empezar el san", 5):
+            q.wait_for_timeout(2500)
+            print("DIAG R16 D tras «Empezar el san»: " + pant(q, 500), flush=True)
+            g.opt(q, r"^(Sí, empezar|Empezar|Empezar el san|Sí)$", 3)
+            q.wait_for_timeout(5000)
+            print("DIAG R16 D tras confirmar: " + pant(q, 500), flush=True)
+        else:
+            print("DIAG R16 D no hay «Empezar el san»", flush=True)
         ms, por, b = estado_miembros(sid)
         print("DIAG R16 D estado final: " + b, flush=True)
-        exige(st < 300, "el san debe poder iniciarse", None, u.msg(x)[:140] + " || " + b)
-        raros = [m for m in ms if m["estado"] in ("invitado", "rechazo")]
-        total = sum(float(m["numeros"] or 0) for m in ms if m["estado"] == "activo")
-        exige(not raros and total == 7 and sum(len(v) for v in por.values()) == 7, "final: 7 números repartidos, 7 cobros, nadie «invitado»/«rechazo»", None, b)
+        exige(b.startswith("san activo"), "«Empezar el san» desde la pantalla debe dejar el san activo", q, b)
+        raros = [m for m in ms if m["estado"] == "invitado" or (m["estado"] == "activo" and not por.get(m["id"]))]
+        exige(not raros and sum(len(v) for v in por.values()) == 7, "final: 7 cobros en 7 fechas, nadie activo sin fecha", q, b)
 
     varios([("A", parteA), ("B", parteB), ("C", parteC), ("D", parteD)])
 
@@ -1615,27 +1604,37 @@ def r14():
     p.on("pageerror", lambda e: errores.append("pageerror " + u.limpio(e)[:160]))
     p.on("console", lambda m: errores.append("console " + u.limpio(m.text)[:160]) if m.type == "error" else None)
     # el navegador mide solo (en su propio reloj) mientras main.dart.js se retiene 10 s
-    ctx.add_init_script("""window.__r14 = [];
-      (function () { function m() { var s = document.querySelector('#cargador svg'), f = document.getElementById('frase');
-        if (s) { var r = s.getBoundingClientRect(); window.__r14.push({c: r.top + r.height / 2, h: window.innerHeight, w: r.width,
-          f: f ? f.textContent : null, d: f ? getComputedStyle(f).display : null, rm: window.matchMedia('(prefers-reduced-motion: reduce)').matches}); } }
-        [1500, 3500, 5500, 7500, 9500].forEach(function (t) { setTimeout(m, t); }); })();""")
-    import time as _t
-    ctx.route(re.compile(r"main\.dart\.js"), lambda route: (_t.sleep(10.5), route.continue_()))
+    # main.dart.js se pide 10 s tarde (lo hace el propio navegador, así la página sigue viva y se puede medir)
+    ctx.add_init_script("""(function () {
+      var d = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src'), rx = /main\\.dart\\.js/;
+      Object.defineProperty(HTMLScriptElement.prototype, 'src', {configurable: true, get: d.get,
+        set: function (v) { var s = this; if (rx.test(String(v))) setTimeout(function () { d.set.call(s, v); }, 10000); else d.set.call(this, v); }});
+      var sa = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (k, v) { var t = this;
+        if (t instanceof HTMLScriptElement && k === 'src' && rx.test(String(v))) { setTimeout(function () { sa.call(t, k, v); }, 10000); return; }
+        return sa.call(this, k, v); };
+    })();""")
     try:
         p.goto(u.APP_URL, wait_until="commit", timeout=60000)
         shot = False
-        for _ in range(20):
+        muestras = []
+        for _ in range(24):
             try:
-                if p.evaluate("() => !!document.querySelector('#cargador svg')") and not shot:
+                m = p.evaluate("""() => { const s = document.querySelector('#cargador svg'), f = document.getElementById('frase');
+                    if (!s) return null; const r = s.getBoundingClientRect();
+                    return {c: r.top + r.height / 2, h: window.innerHeight, w: r.width, f: f ? f.textContent : null, d: f ? getComputedStyle(f).display : null,
+                            rm: window.matchMedia('(prefers-reduced-motion: reduce)').matches}; }""")
+            except Exception:
+                m = None
+            if m:
+                muestras.append(m)
+                if not shot:
+                    p.wait_for_timeout(600)
                     volcar_png("r14_cargador", p)
                     shot = True
-            except Exception:
-                pass
-            if p.evaluate("() => (window.__r14 || []).length") >= 5:
+            elif muestras:
                 break
-            p.wait_for_timeout(500)
-        muestras = p.evaluate("() => window.__r14 || []")
+            p.wait_for_timeout(700)
         fallas = []
         if not muestras:
             raise Falla("el navegador no pudo medir el cargador (no había #cargador svg)", "", "")
@@ -1756,7 +1755,7 @@ def r15():
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
               ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16)]
-PENDIENTES = {"R16": "la app aún no deja iniciar un san tras un «No voy» y una baja (activar_san: «La fecha 3 suma 0 números y tiene que sumar 1»)"}
+PENDIENTES = {}
 
 
 def correr(G=None):
