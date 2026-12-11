@@ -1842,20 +1842,24 @@ def r17():
     seccion = pant(p, 900)
     print("DIAG R17 4 «¿Tú estás en la lista?»: " + seccion, flush=True)
     foto17(p, "tu-estas-en-la-lista")
-    elegido = False
+    elegido = g.opt(p, r"^Sí, soy esta fila", 6)
+    p.wait_for_timeout(1500)
+    print(f"DIAG R17 4 tras «Sí, soy esta fila» (tocado={elegido}): " + pant(p, 900) + " || " + u.botones(p)[:300], flush=True)
+    foto17(p, "tras-si-soy-esta-fila")
+    fila_ok = False
     for _ in range(20):
-        nodos = u.leidos(p)
-        ie = next((i for i, x in enumerate(nodos) if "Elena Marin" in x), None)
-        if ie is not None:
-            k = sum(1 for x in nodos[:ie] if re.search(r"^Sí, soy esta fila", x))
-            print(f"DIAG R17 4 «Elena Marin» a la vista; botones «Sí, soy esta fila» antes de ella: {k}; nodo: {nodos[ie][:120]}", flush=True)
-            elegido = g.opt(p, r"^Sí, soy esta fila", 4, indice=k)
+        if hay(p, r"Elena Marin"):
             break
         g.rodar(p, 350)
         p.wait_for_timeout(400)
-    print(f"DIAG R17 4 ¿se pudo elegir la fila de Elena? {elegido}", flush=True)
-    if not elegido:
-        faltas.append("no se encontró/eligió la fila «Elena Marin» en «¿Tú estás en la lista?»")
+    if g.opt(p, r"^Elena Marin", 4):
+        fila_ok = True
+        p.wait_for_timeout(1500)
+        print("DIAG R17 4 tras tocar la fila de Elena: " + pant(p, 900), flush=True)
+    else:
+        print("DIAG R17 4 no se pudo tocar la fila de Elena (no es un botón)", flush=True)
+    if not (elegido and fila_ok):
+        faltas.append("no se pudo elegir la fila «Elena Marin» (hay un solo «Sí, soy esta fila» y la fila no se toca)")
     p.wait_for_timeout(1200)
     foto17(p, "fila-elegida")
     toco(p, r"^Seguir$", "Seguir tras la revisión")
@@ -1871,12 +1875,12 @@ def r17():
                 continue
             msg = pant(p, 500)
             print("DIAG R17 pantalla sin pregunta reconocida: " + msg, flush=True)
-            if vuelta > 3 and not hay(p, r"Creando"):
+            if vuelta == 4:
                 foto17(p, "pantalla-sin-pregunta")
             p.wait_for_timeout(1500)
             if g.opt(p, r"^Acomodar a (los que faltan|quien falta)", 2):
                 p.wait_for_timeout(2500)
-            if vuelta > 30:
+            if vuelta > 8:
                 break
             continue
         print(f"DIAG R17 pregunta «{t}» — se lee: " + pant(p, 700) + " || botones: " + u.botones(p)[:300], flush=True)
