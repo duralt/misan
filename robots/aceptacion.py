@@ -103,7 +103,7 @@ def posicion(t):
     return next((i for i, x in enumerate(ORDEN) if t and t.startswith(x)), -1)
 
 
-def responder(p, m, nombre, por_numeros, comision_calculadora=False):
+def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=False):
     """Contesta UNA pregunta del paso a paso."""
     if m.startswith("¿Cómo se llama"):
         g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
@@ -124,12 +124,15 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False):
         else:
             tocar(p, r"^Uno solo", espera=8)
     elif m.startswith("¿Cuántos números puede"):
-        tocar(p, r"^Pongo otro máximo", espera=8); p.wait_for_timeout(800)
-        tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
+        if a_mano and hay(p, r"^Sin tope"):
+            tocar(p, r"^Sin tope", espera=8)
+        else:
+            tocar(p, r"^Pongo otro máximo", espera=8); p.wait_for_timeout(800)
+            tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
     elif m.startswith("¿Quién reparte"):
         tocar(p, r"^Yo los asigno", espera=8)
     elif m.startswith("¿Cómo se decide"):
-        tocar(p, r"^Que lo sortee la app", espera=8)
+        tocar(p, r"^Yo pongo las fechas" if a_mano else r"^Que lo sortee la app", espera=8)
     elif m.startswith("¿A quién se le paga"):
         tocar(p, r"^A mí, y yo entrego", espera=8)
     elif m.startswith("¿Cobras comisión"):
@@ -836,7 +839,7 @@ def r11():
 
 
 # ------------------------------------------------------------------ R3: Excel (pendiente de la 0.33.0)
-def flujo_excel(R):
+def flujo_excel(R, ganchos=None):
     """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
     p = g.abrir(R)
@@ -852,6 +855,8 @@ def flujo_excel(R):
     fc.value.set_files(ruta)
     p.wait_for_timeout(3500)
     veo(p, r"Revisa lo que leímos", "tras subir debe salir «Revisa lo que leímos»", espera=15)
+    if ganchos and ganchos.get("revision"):
+        ganchos["revision"](p)
     for _ in range(6):
         if hay(p, r"¿Tú estás en la lista\?"):
             break
@@ -874,6 +879,9 @@ def flujo_excel(R):
                 p.wait_for_timeout(2500)
             continue
         if t.startswith("Así queda"):
+            if ganchos and ganchos.get("resumen"):
+                ganchos["resumen"](p)
+                ganchos["resumen"] = None
             try:
                 tocar(p, r"^Crear san$", espera=8)
             except AssertionError:
@@ -881,6 +889,8 @@ def flujo_excel(R):
                     raise
             p.wait_for_timeout(5000)
             continue
+        if ganchos and ganchos.get("pregunta"):
+            ganchos["pregunta"](p, t)
         responder(p, t, "San R3", False)
         p.wait_for_timeout(1500)
     return p

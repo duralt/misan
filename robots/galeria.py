@@ -2290,9 +2290,14 @@ def main():
         with sync_playwright() as pw:
             GLOBAL["nav"] = u.lanzar(pw)
             try:
-                G = sembrar(creadas, GLOBAL["nav"])
-                print(f"siembra lista en {int(time.time() - t0)} s", flush=True)
-                pasos(G)
+                if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "MODO_CAPTURAS7")):
+                    sys.modules.setdefault("galeria", sys.modules[__name__])
+                    import capturas7   # capturas de lo nuevo de la 0.33.0 (sin la siembra grande)
+                    capturas7.correr()
+                else:
+                    G = sembrar(creadas, GLOBAL["nav"])
+                    print(f"siembra lista en {int(time.time() - t0)} s", flush=True)
+                    pasos(G)
             finally:
                 for r in creadas:
                     u.cerrar_contexto(r)
