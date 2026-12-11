@@ -10,7 +10,10 @@ class PantallaBienvenida extends StatelessWidget {
   /// la marca quede en el mismo lugar y el fundido solo haga aparecer los botones.
   static const double altoAbajo = 204;
 
-  const PantallaBienvenida({super.key});
+  const PantallaBienvenida({super.key, this.claveMarca});
+
+  /// Para que el splash mida dónde cae la marca aquí (la copia que dibuja fuera de pantalla).
+  final Key? claveMarca;
 
   static const SystemUiOverlayStyle _iconosClaros = SystemUiOverlayStyle(
     statusBarColor: Color(0x00000000),
@@ -51,7 +54,7 @@ class PantallaBienvenida extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                const Expanded(child: Center(child: BloqueMarca(tam: 120))),
+                Expanded(child: Center(child: BloqueMarca(key: claveMarca, tam: 120))),
                 const SizedBox(height: 16),
                 FilledButton(
                   style: principal,

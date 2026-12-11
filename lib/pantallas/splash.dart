@@ -23,6 +23,13 @@ class _EstadoSplash extends State<PantallaSplash> with TickerProviderStateMixin 
   late final AnimationController _sube;
   Timer? _espera;
   bool _iniciado = false;
+
+  /// Las dos marcas que se miden: la del splash y la de una copia de la bienvenida dibujada fuera de pantalla.
+  final GlobalKey _claveMarca = GlobalKey();
+  final GlobalKey _claveMarcaBienvenida = GlobalKey();
+
+  /// Cuánto sube la marca (negativo) para quedar donde la pone la bienvenida.
+  double _subeDy = -(PantallaBienvenida.altoAbajo - 16) / 2;
   bool _quieta = false;
 
   static const SystemUiOverlayStyle _iconosClaros = SystemUiOverlayStyle(
@@ -64,7 +71,18 @@ class _EstadoSplash extends State<PantallaSplash> with TickerProviderStateMixin 
       _pasar();
       return;
     }
+    _medir();
     _sube.forward().whenComplete(_pasar);
+  }
+
+  /// La distancia exacta entre la marca de aquí y la de la bienvenida (que cambia si su nota baja a dos líneas).
+  void _medir() {
+    final RenderObject? aqui = _claveMarca.currentContext?.findRenderObject();
+    final RenderObject? alla = _claveMarcaBienvenida.currentContext?.findRenderObject();
+    if (aqui is! RenderBox || alla is! RenderBox || !aqui.hasSize || !alla.hasSize) return;
+    final double ya = aqui.localToGlobal(aqui.size.center(Offset.zero)).dy;
+    final double destino = alla.localToGlobal(alla.size.center(Offset.zero)).dy;
+    _subeDy = destino - ya;
   }
 
   void _pasar() {
@@ -103,24 +121,41 @@ class _EstadoSplash extends State<PantallaSplash> with TickerProviderStateMixin 
               colors: <Color>[k.bandaDe, k.bandaA],
             ),
           ),
-          child: SizedBox.expand(
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              // La bienvenida, fuera de pantalla: solo para medir dónde pone la marca.
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: ExcludeFocus(
+                    child: Offstage(
+                      child: TickerMode(
+                        enabled: false,
+                        child: PantallaBienvenida(claveMarca: _claveMarcaBienvenida),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox.expand(
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                 child: Center(
                   child: AnimatedBuilder(
                     animation: _sube,
-                    child: BloqueMarca(tam: 120, giro: _quieta ? null : _ctl),
+                    child: BloqueMarca(key: _claveMarca, tam: 120, giro: _quieta ? null : _ctl),
                     builder: (BuildContext c, Widget? marca) => Transform.translate(
-                      // Sube la mitad de lo que la bienvenida reserva abajo para sus botones.
-                      offset: Offset(
-                          0, -(PantallaBienvenida.altoAbajo - 16) / 2 * Curves.easeOutCubic.transform(_sube.value)),
+                      // Sube hasta donde la bienvenida pone la marca (arriba de sus botones).
+                      offset: Offset(0, _subeDy * Curves.easeOutCubic.transform(_sube.value)),
                       child: marca,
                     ),
                   ),
                 ),
               ),
             ),
+              ),
+            ],
           ),
         ),
       ),
