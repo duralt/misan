@@ -1912,9 +1912,12 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         print(f"DIAG {etq} pregunta «{t}» — se lee: " + pant(p, 600), flush=True)
         if t.startswith("Así queda"):
             intentos_crear += 1
-            if intentos_crear > 2:
-                print(f"DIAG {etq} 3 «Crear san» tocado 2 veces y no avanza: " + pant(p, 600), flush=True)
-                break
+            if intentos_crear > 1:   # la lectura sigue vieja mientras se crea: solo se espera
+                if intentos_crear > 12:
+                    print(f"DIAG {etq} 3 «Crear san» tocado y no avanza: " + pant(p, 600), flush=True)
+                    break
+                p.wait_for_timeout(2500)
+                continue
             foto17(p, "asi-queda-tu-san")
             resumen = norm(" | ".join(todo_el_texto(p, 8)))
             print(f"DIAG {etq} 3 «Así queda tu san»: " + resumen[:1500], flush=True)
@@ -2180,6 +2183,8 @@ def r18():
     pg[0] = q
     medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"Cómo cobras en este san|participantes")
     hasta_la_ultima("Miembros", r"Irene Quiroga")
+    q = g.abrir(R)
+    pg[0] = q
     medir("Pagos", lambda: g.opt(q, r"^Pagos$", 4), r"Tus cuotas y lo que falta confirmar")
     # --- 3) fecha 1
     cob_f1 = {por_nombre[n]["id"]: n for n in cobrantes}
