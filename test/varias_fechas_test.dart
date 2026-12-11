@@ -8,6 +8,7 @@ import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/mensajes.dart';
+import 'package:misan/servidor/servidor.dart' show ErrorDeServidor;
 import 'package:misan/sin_terminar.dart' show armadoAJson, armadoDeJson;
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 import 'package:misan/xlsx/leer_xlsx.dart';

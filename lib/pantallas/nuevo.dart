@@ -715,7 +715,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (!_porNumeros) return _orden;
     if (!modoReal) return OrdenSan.sorteo;
     if (_excelVarios) return OrdenSan.acuerdo;
-    if (_excel != null) return OrdenSan.sorteo;
+    if (_excel != null || _listaPerdida) return OrdenSan.sorteo;
     return _orden == OrdenSan.acuerdo || _orden == OrdenSan.papelitos ? OrdenSan.acuerdo : OrdenSan.sorteo;
   }
 
@@ -723,7 +723,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool get _aMano => _porNumeros && _ordenUsado == OrdenSan.acuerdo;
 
   /// Conectado y por números: se pregunta «¿Cómo se decide quién cobra primero?» (desde Excel no: lo decide la lista).
-  bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null;
+  bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null && !_listaPerdida;
 
   /// La lista de Excel trae a alguien con más números de los que cobra una fecha (0.33.0): el san va con fechas a mano.
   bool get _excelVarios {

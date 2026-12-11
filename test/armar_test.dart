@@ -368,11 +368,13 @@ void main() {
     });
 
     test('una fecha pasada de números: faltanEn da 0, nadie se coloca ahí y la razón lo dice primero', () {
+      // 0.33.0: el máximo por persona del san ya cuenta en Armar (antes solo contaba lo que cobra una fecha);
+      // aquí el máximo va en 10 para que la prueba siga midiendo solo la fecha pasada.
       final Armado a = montar(3, 10, <(String, int, int?)>[
         ('Uno', 6, 2),
         ('Dos', 5, 2),
         ('Tres', 4, null),
-      ]);
+      ], tope: 10);
       expect(a.faltanEn(2), 0);
       expect(a.faltanEn(2) >= 0, isTrue);
       expect(a.razonPendiente, 'La fecha 3 tiene 11 de 10: quítale 1.');
