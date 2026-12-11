@@ -73,7 +73,14 @@
     #cargador .f { fill: #fff; fill-opacity: 0; animation: giro 1s infinite step-end; }
     #cargador .c { animation-name: giro; }
     /* Espacio del wordmark y el lema, para que la marca quede donde está en el splash. */
-    #cargador .hueco { height: 112px; }
+    #cargador .hueco { height: 112px; width: 100%; display: flex; align-items: center; justify-content: center; }
+    /* La frase de carga va centrada dentro del hueco (no abajo, como los avisos). */
+    #cargador #frase {
+      position: static; margin: 0; left: auto; right: auto; bottom: auto; min-height: 0;
+      text-align: center; color: #FBE3D6; font: 16px/1.35 system-ui, sans-serif;
+      transition: opacity .15s ease;
+    }
+    #cargador #frase.cambia { opacity: 0; }
     #cargador p {
       margin: 0; position: absolute; left: 24px; right: 24px;
       bottom: calc(24px + env(safe-area-inset-bottom));
@@ -107,6 +114,7 @@
       #cargador .w { fill-opacity: 1; }
       #cargador .c { fill: #F2B33D; fill-opacity: 1; }
       #cargador { transition: none; }
+      #cargador #frase { transition: none; }
     }
   </style>
 </head>
@@ -143,7 +151,7 @@
         </g>
       </g>
     </svg>
-    <div class="hueco"></div>
+    <div class="hueco"><p id="frase" aria-live="polite">Cargando…</p></div>
     <pre id="diag"></pre>
     <a id="detalles" role="button" tabindex="0">Ver detalles</a>
     <p id="aviso"></p>
@@ -154,13 +162,43 @@
       // Temporada: del 1 de diciembre al 6 de enero.
       if (m === 11 || (m === 0 && d <= 6)) document.getElementById('gorro').style.display = 'inline';
       var c = document.getElementById('cargador');
+      // Frases de carga: siempre empieza en «Cargando…» y rota cada 2.2 s. Todo en try/catch: un error
+      // aquí nunca debe impedir que la app cargue.
+      var rotor = null;
+      var ocultarFrase = function () {
+        try {
+          if (rotor) { clearInterval(rotor); rotor = null; }
+          var p = document.getElementById('frase');
+          if (p) p.style.display = 'none';
+        } catch (e) {}
+      };
+      try {
+        var frases = ['Cargando…', 'Contando los números…', 'Buscando la libreta del san…',
+          'Cuadrando las cuentas…', 'Ya casi…'];
+        var quieto = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        var frase = document.getElementById('frase');
+        if (frase && !quieto) {
+          var n = 0;
+          rotor = setInterval(function () {
+            try {
+              n = (n + 1) % frases.length;
+              frase.className = 'cambia';
+              setTimeout(function () {
+                try { frase.textContent = frases[n]; frase.className = ''; } catch (e) {}
+              }, 150);
+            } catch (e) {}
+          }, 2200);
+        }
+      } catch (e) {}
       window.addEventListener('flutter-first-frame', function () {
         window.__misanListo = true;
+        if (rotor) { clearInterval(rotor); rotor = null; }
         c.className = 'sale';
         setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 200);
       });
       var intento = function () {
         if (window.__misanListo) return;
+        ocultarFrase();
         c.style.cursor = 'pointer';
         c.onclick = function () {
           // Recarga saltándose la caché con un parámetro nuevo.
