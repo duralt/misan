@@ -1606,7 +1606,7 @@ def pasos(G):
             esperar(pi, r"te invitó|te invita a su san|Aceptar invitación|[Ii]nvitación", espera=15)
             vista = u.volcado(pi, 700)
             tarjeta = " | ".join(u.leidos(pi))
-            g6 = {"Pagas RD$…": r"Pagas RD\$[\d,]+ cada", "Cobras RD$… una vez": r"Cobras RD\$[\d,]+ una vez", "su fecha o su frase": r"Tu fecha de cobro:|Tu fecha sale por sorteo|Tu fecha la pone", "personas, contándote a ti": r"personas, contándote a ti"}
+            g6 = {"Pagas RD$…": r"Pagas RD\$[\d,]+ cada", "Cobras RD$…": r"Cobras RD\$[\d,]+( una vez| el |,? cada vez)|Cobras \d+ veces", "su fecha o su frase": r"Tu fecha de cobro:|Tu fecha sale|Tu fecha la pone|Primera cuota:|[Ss]orteo|Cobras RD\$[\d,]+ el ", "personas, contándote a ti": r"personas, contándote a ti"}
             nota(f"[{orden}] G6 tarjeta de invitación personal: " + "; ".join(f"{k_}: {'sí' if re.search(v_, tarjeta) else 'NO'}" for k_, v_ in g6.items()) + f"; «Ya no quedan lugares»: {'SÍ → MAL' if re.search('Ya no quedan lugares', tarjeta) else 'no → BIEN'}; se lee: " + tarjeta[:520])
             fecha_visible = bool(re.search(r"Cobras el|Cobra el|Tu fecha de cobro", vista))
             nota(f"[{orden}] Lo que ve la invitada al abrir SU enlace antes de «Listo»: {vista} → " + ("muestra su fecha de cobro" if fecha_visible else ("dice «Tu fecha de cobro se confirma cuando…» (sin fecha)" if "se confirma" in vista else "sin fecha de cobro")))

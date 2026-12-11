@@ -333,7 +333,7 @@ def r4(doble=False, sfx="", recargar=False):
     esperar(pi, r"te invitó|te invita a su san|[Ii]nvitación", espera=20)
     pi.wait_for_timeout(2500)
     tarjeta = " | ".join(u.leidos(pi))
-    for rotulo, rx in (("lo que paga", r"Pagas RD\$[\d,]+"), ("lo que cobra", r"Cobras RD\$[\d,]+ una vez"), ("su fecha o su frase", r"Tu fecha de cobro:|Tu fecha sale por sorteo|Tu fecha la pone")):
+    for rotulo, rx in (("lo que paga", r"Pagas RD\$[\d,]+"), ("lo que cobra", r"Cobras RD\$[\d,]+( una vez| el |,? cada vez)|Cobras \d+ veces"), ("su fecha o su frase", r"Tu fecha de cobro:|Tu fecha sale|Tu fecha la pone|Primera cuota:|[Ss]orteo|Cobras RD\$[\d,]+ el ")):
         exige(re.search(rx, tarjeta) is not None, f"la tarjeta de la invitada debe mostrar {rotulo}", pi, "")
     exige("Ya no quedan lugares" not in tarjeta, "la tarjeta no debe decir «Ya no quedan lugares»", pi, "")
     g.foto(pi, "r4-tarjeta-invitada", "R4: lo que ve la invitada en su enlace personal", "enlace personal", abajo=True)
@@ -938,6 +938,7 @@ def r3():
         url, texto = texto_de_wa(items)
         if not texto:
             texto = next((x["v"] for x in items if x["k"] == "copy"), "")
+        print(f"DIAG R3 WhatsApp fila {i + 1}: " + texto.replace("\n", " ⏎ "), flush=True)
         m = next((m for m in ms if m["nombre"].split()[0] in texto and m.get("rol") != "organizadora"), None)
         exige(m is not None, f"el mensaje de la fila {i + 1} debe llevar el nombre de la persona", p, f"texto: {texto[:140]}")
         esperadas = sorted(por.get(m["id"], []))
@@ -991,6 +992,22 @@ def r13():
     sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
     exige(len(sanes) == 1, "preparación: debe haber UN san creado desde el Excel", p, f"{len(sanes)} sanes")
     sid, san = sanes[0]["id"], sanes[0]
+    E = {}   # lo que se lee, para citarlo en el informe
+    msgs = {}
+    for i_ in range(4):
+        g.capturado(p)
+        try:
+            tocar(p, r"^Enviar invitación", espera=6, indice=i_)
+        except AssertionError:
+            break
+        p.wait_for_timeout(1500)
+        its = g.capturado(p)
+        _, t_ = texto_de_wa(its)
+        t_ = t_ or next((x["v"] for x in its if x["k"] == "copy"), "")
+        msgs[t_.split(",")[0].replace("Hola ", "")] = t_
+    for nom_, t_ in msgs.items():
+        print(f"DIAG R13 WhatsApp a {nom_}: " + t_.replace("\n", " ⏎ "), flush=True)
+    E["msgs"] = msgs
     cuota = int(san["cuota"])
     ms = miembros_de(sid)
     cods = codigos_de(sid)
@@ -1006,6 +1023,7 @@ def r13():
     # 1) la persona de 2 turnos abre su enlace
     pi = entrar_con_enlace(Pe, cods[pedro["id"]])
     tarjeta = armar_textos(pi)
+    E["tarjeta_pedro"] = re.sub(r"\s+", " ", tarjeta)
     print("DIAG R13 tarjeta de Pedro: " + tarjeta[:700].replace("\n", " · "), flush=True)
     faltan = [f for f in fechas_pedro if not fecha_en(tarjeta, f)]
     exige(not faltan, "la invitación debe mostrar SUS DOS fechas de cobro", pi, f"fechas en la base {fechas_pedro}; no se leen: {faltan}")
@@ -1020,6 +1038,8 @@ def r13():
     exige(mp.get("estado") == "activo" and mp.get("persona_id") == Pe.id, "al aceptar, Pedro queda activo y ligado a su cuenta", pi, f"estado {mp.get('estado')}")
     # 3) una persona de 1 número también acepta
     pl = entrar_con_enlace(Lu, cods[luis["id"]])
+    E["tarjeta_luis"] = re.sub(r"\s+", " ", armar_textos(pl))
+    print("DIAG R13 tarjeta de Luis: " + E["tarjeta_luis"][:500], flush=True)
     toco(pl, r"^Aceptar$|^Aceptar invitación$", "debe poder tocarse «Aceptar» (1 número)")
     pl.wait_for_timeout(1500)
     g.opt(pl, r"^Sí, entrar$", 3)
@@ -1030,6 +1050,95 @@ def r13():
     q = ir_a_armar(R, san["nombre"])
     textos = armar_textos(q)
     ya = []
+
+
+    def norm(t):
+        return re.sub(r"\s+", " ", t)
+
+    def paso_h5():
+        q5 = ir_a_armar(R, san["nombre"])
+        q5.wait_for_timeout(500)
+        hallada = False
+        for _k in range(10):
+            if g.opt(q5, r"Pedro R\.", 2):
+                hallada = True
+                break
+            g.rodar(q5, 450)
+            q5.wait_for_timeout(500)
+        exige(hallada, "H5: en Armar debe haber la fecha de Pedro", q5, "")
+        q5.wait_for_timeout(1500)
+        print("DIAG R13 H5 Armar con la fecha de Pedro abierta: " + " | ".join(u.leidos(q5))[:700].replace("\n", " · "), flush=True)
+        cand = q5.get_by_text(re.compile(r"Pedro Rosario"))
+        n_ = cand.count()
+        exige(n_ > 0, "H5: dentro de la fecha debe salir la tarjeta «Pedro Rosario»", q5, "")
+        caja = cand.first.bounding_box()
+        desc = f"texto «{(cand.first.inner_text() or '')[:60]}», caja x={int(caja['x'])} y={int(caja['y'])} ancho={int(caja['width'])} alto={int(caja['height'])}" if caja else "sin caja"
+        print(f"DIAG R13 H5 elemento tocado: {desc}; coincidencias {n_}", flush=True)
+        q5.mouse.click(caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2)
+        q5.wait_for_timeout(2000)
+        abre = hay(q5, r"^Guardar$|Quitar del san|Turnos de|Sus turnos|Tus turnos")
+        print("DIAG R13 H5 tras tocar la tarjeta: " + " | ".join(u.leidos(q5))[:500].replace("\n", " · "), flush=True)
+        exige(abre, "H5: tocar la tarjeta de la persona dentro de su fecha debe abrir su hoja con la lista de turnos", q5, f"se tocó: {desc}")
+        g.foto(q5, "r13-hoja-pedro", "R13: hoja de la persona con 2 turnos", "Armar → fecha → tarjeta", abajo=False)
+
+    def paso_h12():
+        malos = []
+        pm = next((t for n, t in E["msgs"].items() if n.startswith("Pedro")), "")
+        lm = next((t for n, t in E["msgs"].items() if n.startswith("Luis")), "")
+        for frase in ("llevas 2 números y pagas RD$2,000 cada mes (el día 17). Cobras 2 veces, RD$7,000 cada vez: el domingo 17 de enero y el miércoles 17 de marzo. Entra aquí",):
+            if frase not in norm(pm):
+                malos.append(f"mensaje de Pedro sin «{frase}»")
+        for frase in ("llevas 1 número y pagas RD$1,000 cada mes (el día 17)", "Cobras RD$7,000 el"):
+            if frase not in norm(lm):
+                malos.append(f"mensaje de Luis sin «{frase}»")
+        exige(not malos and pm and lm, "H12: el WhatsApp de invitación debe decir lo que cobra", None, "; ".join(malos)[:300] + f"; Pedro: {norm(pm)[:260]}; Luis: {norm(lm)[:260]}")
+
+    def paso_h1():
+        malos = []
+        tp, tl = E["tarjeta_pedro"], E["tarjeta_luis"]
+        for rot, frase in (("Pagas", "Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000)"), ("Primera cuota", "Primera cuota:"),
+                           ("Cobras 2 veces", "Cobras 2 veces, RD$7,000 cada vez:"), ("te llegan", "En esas 2 fechas no mandas tu cuota: se descuenta y te llegan RD$5,000 cada vez.")):
+            if frase not in tp:
+                malos.append(f"invitación 2 turnos sin «{frase}»")
+        for frase in ("Cobras RD$7,000 el", "Ese día no mandas tu cuota: se descuenta y te llegan RD$6,000."):
+            if frase not in tl:
+                malos.append(f"invitación 1 turno sin «{frase}»")
+        ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=nombre,fecha,bruto,neto,cuota_propia") or []
+        pe = sorted((str(e["fecha"])[:10], e["bruto"], e["neto"]) for e in ec if e["nombre"].startswith("Pedro") and int(e["bruto"] or 0) > 0)
+        lu = [(str(e["fecha"])[:10], e["bruto"], e["neto"]) for e in ec if e["nombre"].startswith("Luis") and int(e["bruto"] or 0) > 0]
+        print(f"DIAG R13 H1 estado_cuotas Pedro (fecha, bruto, neto): {pe}; Luis: {lu}", flush=True)
+        if not (len(pe) == 2 and all(b_ == 7000 and n_ == 5000 for _, b_, n_ in pe) and len(lu) == 1 and lu[0][1] == 7000 and lu[0][2] == 6000):
+            malos.append(f"los montos de la base no son los de la invitación: Pedro {pe}, Luis {lu}")
+        print("DIAG R13 H1 invitación 2 turnos: " + tp[:600], flush=True)
+        print("DIAG R13 H1 invitación 1 turno: " + tl[:600], flush=True)
+        exige(not malos, "H1: la invitación debe decir pagas / cobras / te llegan y cuadrar con estado_cuotas", None, "; ".join(malos)[:400])
+
+    def paso_h3():
+        ps3 = g.a_san(Pe, san["nombre"])
+        toco(ps3, r"^Cobros$", "pestaña Cobros")
+        ps3.wait_for_timeout(2000)
+        txt = norm(armar_textos(ps3))
+        print("DIAG R13 H3 Cobros de Pedro (san formando): " + txt[:900], flush=True)
+        malos = []
+        for frase in ("Cobras RD$7,000 · te llegan RD$5,000", "Tu cuota de RD$2,000 de ese día se descuenta: no la mandas."):
+            if frase not in txt:
+                malos.append(f"tarjeta sin «{frase}»")
+        if re.search(r"Turno RD\$7,000 . tu cuota", txt):
+            malos.append("sigue la línea vieja «Turno RD$7,000 − tu cuota RD$2,000»")
+        if not g.opt(ps3, r"Marta D\.", 6):
+            malos.append("no se pudo tocar la fila de Marta para abrir la hoja de su cobro")
+        else:
+            ps3.wait_for_timeout(2500)
+            hoja = norm(" | ".join(u.leidos(ps3)))
+            print("DIAG R13 H3 hoja del cobro de Marta (san formando): " + hoja[:700], flush=True)
+            if "RD$0" in hoja:
+                malos.append("la hoja muestra «RD$0»")
+            if not re.search(r"cobra RD\$7,000 el", hoja):
+                malos.append("la hoja no dice «… cobra RD$7,000 el …»")
+            if "Quién le paga y cuánto sale cuando empiece el san." not in hoja:
+                malos.append("la hoja no dice «Quién le paga y cuánto sale cuando empiece el san.»")
+            g.foto(ps3, "r13-hoja-cobro-formando", "R13: hoja del cobro de otra persona con el san formándose", "Cobros → fila de Marta", abajo=False)
+        exige(not malos, "H1/H3: tarjeta del san y hoja del cobro con el san formándose", ps3, "; ".join(malos)[:400])
 
     def paso2():
         t = textos
@@ -1079,7 +1188,20 @@ def r13():
         toco(pp, r"^Pagos$", "pestaña Pagos")
         pp.wait_for_timeout(2500)
         pp.wait_for_timeout(1500)
-        print("DIAG R13 Pagos de Pedro: " + " | ".join(u.leidos(pp))[:600].replace("\n", " · "), flush=True)
+        pagos_txt = norm(" | ".join(u.leidos(pp)))
+        print("DIAG R13 H2 Pagos de Pedro: " + pagos_txt[:1400], flush=True)
+        malos2 = []
+        if "5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas." not in pagos_txt:
+            malos2.append("falta la línea «5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas.»")
+        filas_f = re.findall(rf"{re.escape(san['nombre'])} · \w{{3}} (\d{{1,2}}) (\w{{3}}) (\d{{4}})", pagos_txt)
+        orden_f = [(int(y), MESES.index(m.lower()) + 1 if m.lower() in MESES else 0, int(d)) for d, m, y in filas_f]
+        if len(set(orden_f)) != 7 or orden_f != sorted(orden_f):
+            malos2.append(f"las fechas no salen las 7 y en orden: {filas_f}")
+        if pagos_txt.count("no pagas, cobras. Te llegan RD$5,000.") < 2:
+            malos2.append("no salen las 2 filas «no pagas, cobras. Te llegan RD$5,000.»")
+        if malos2:
+            print("DIAG R13 H2 FALLA: " + "; ".join(malos2), flush=True)
+            E["h2"] = "; ".join(malos2)
         toco(pp, re.escape(san["nombre"]) + rf".*Cuota del \S+ {d1.day} {MESES[d1.month - 1]}", "la cuota de la primera fecha debe salir en Pagos de Pedro", espera=12)
         veo(pp, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
         pp.wait_for_timeout(1500)
@@ -1113,6 +1235,7 @@ def r13():
         g.opt(pd, r"^Volver$", 6)
         pd.wait_for_timeout(3000)
         exige(not any(a["id"] == av[0]["id"] for a in mis_avisos(R)) and not hay(pd, clave), "al confirmar, el aviso desaparece", pd, "")
+        exige("h2" not in E, "H2: Pagos de la persona de 2 turnos", None, E.get("h2", ""))
 
     def paso6():
         ps = g.a_san(Pe, san["nombre"])
@@ -1141,7 +1264,7 @@ def r13():
             else:
                 print(f"DIAG R13 «{etiqueta}» no está en el menú", flush=True)
 
-    varios([("2", paso2), ("4", paso4), ("5", paso5), ("6", paso6)])
+    varios([("H5", paso_h5), ("H12", paso_h12), ("2", paso2), ("H1", paso_h1), ("H3", paso_h3), ("4", paso4), ("5", paso5), ("6", paso6)])
 
 
 # ------------------------------------------------------------------ la suite
