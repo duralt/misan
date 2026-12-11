@@ -1425,6 +1425,23 @@ def bloque_ab(A, B, C, E):
     chk("AB. y C queda al día en la fecha 1", st == 200 and lista(r) and lista(r)[0].get("estado") == "confirmado", f"{st} {msg(r)}")
 
 
+def bloque_ac(A, B, E):
+    """Cambiar el orden mientras se forma el san (DB44): se salta mientras no esté en la base de producción."""
+    st, r = E.rpc("cambiar_orden", p_san=CERO, p_orden="a_mano")
+    if st == 404:
+        salto("AC. cambiar_orden", "cambiar_orden todavía no está en la base de producción")
+        return
+    san = nuevo_san(A, "Orden", cupo=3, orden="a_mano", entran_solos=True)
+    llamar("AC. de fechas a mano a sorteo", A, "cambiar_orden", p_san=san, p_orden="sorteo_app")
+    st, r = A.get(f"sanes?id=eq.{san}&select=orden")
+    chk("AC. el san quedó por sorteo", st < 300 and lista(r) and lista(r)[0]["orden"] == "sorteo_app", f"{st}")
+    llamar("AC. y de vuelta a mano", A, "cambiar_orden", p_san=san, p_orden="a_mano")
+    st, r = A.rpc("cambiar_orden", p_san=san, p_orden="rifa_cada_entrega")
+    chk("AC. otro orden no se puede elegir", 400 <= st < 500 and "no se puede elegir" in msg(r), f"{st} {msg(r)}")
+    st, r = B.rpc("cambiar_orden", p_san=san, p_orden="sorteo_app")
+    chk("AC. quien no organiza no lo cambia", 400 <= st < 500, f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1511,7 +1528,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E))):
             try:
                 f()
             except Corte:
