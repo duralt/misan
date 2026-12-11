@@ -1847,19 +1847,28 @@ def r17():
     print(f"DIAG R17 4 tras «Sí, soy esta fila» (tocado={elegido}): " + pant(p, 900) + " || " + u.botones(p)[:300], flush=True)
     foto17(p, "tras-si-soy-esta-fila")
     fila_ok = False
-    for _ in range(20):
-        if hay(p, r"Elena Marin"):
+    for _ in range(12):
+        if hay(p, r"^Tu fila"):
             break
-        g.rodar(p, 350)
-        p.wait_for_timeout(400)
-    if g.opt(p, r"^Elena Marin", 4):
-        fila_ok = True
+        g.rodar(p, -350)
+        p.wait_for_timeout(300)
+    if g.opt(p, r"^Tu fila", 4):
         p.wait_for_timeout(1500)
-        print("DIAG R17 4 tras tocar la fila de Elena: " + pant(p, 900), flush=True)
+        print("DIAG R17 4 tras tocar «Tu fila Marta Luna Vidal»: " + pant(p, 900) + " || " + u.botones(p)[:300], flush=True)
+        foto17(p, "tu-fila-elegir")
+        if g.opt(p, r"Elena Marin", 4):
+            fila_ok = True
+            p.wait_for_timeout(1500)
+            if hay(p, r"^Elegir|^Listo|^Guardar|^Aceptar"):
+                g.opt(p, r"^Elegir|^Listo|^Guardar|^Aceptar", 3)
+                p.wait_for_timeout(1000)
+            print("DIAG R17 4 tras elegir a Elena: " + pant(p, 500), flush=True)
     else:
-        print("DIAG R17 4 no se pudo tocar la fila de Elena (no es un botón)", flush=True)
+        print("DIAG R17 4 «Tu fila …» no es tocable", flush=True)
+    if hay(p, r"^Cerrar$") and hay(p, r"Corregir esta fila"):
+        g.opt(p, r"^Cerrar$", 3)
     if not (elegido and fila_ok):
-        faltas.append("no se pudo elegir la fila «Elena Marin» (hay un solo «Sí, soy esta fila» y la fila no se toca)")
+        faltas.append("no se pudo elegir la fila «Elena Marin» desde «Tu fila»")
     p.wait_for_timeout(1200)
     foto17(p, "fila-elegida")
     toco(p, r"^Seguir$", "Seguir tras la revisión")
