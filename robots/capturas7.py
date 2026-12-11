@@ -126,19 +126,28 @@ def excel(G):
         q = A.ir_a_armar(R, san["nombre"])
         tramos(q, "armar-lista", "Armar del san de Excel: la lista completa", "san → Personas y fechas")
         for nom, ini, etq in (("Pedro", r"Pedro R\.", "2 turnos"), ("Luis", r"Luis G\.", "1 turno")):
-            if not g.opt(q, ini, 6):
+            hallada = False
+            for _k in range(10):
+                if g.opt(q, ini, 2):
+                    hallada = True
+                    break
+                g.rodar(q, 450)
+                q.wait_for_timeout(500)
+            if not hallada:
                 g.falta(f"hoja de {nom}", "no se encontró su fila en Armar")
                 continue
             q.wait_for_timeout(1500)
             g.foto(q, f"armar-fecha-{nom.lower()}", f"Armar: la fecha de {nom} abierta, con su tarjeta", f"Armar → tocar la fecha de {nom}", abajo=False)
-            g.opt(q, rf"^{nom} ", 6)
+            g.opt(q, rf"^{nom} [A-Z][a-z]+$", 6)
             q.wait_for_timeout(2000)
             if hay(q, r"^Guardar$|Quitar del san"):
                 tramos(q, f"armar-hoja-{nom.lower()}", f"Armar: hoja de {nom} ({etq})", f"Armar → fecha de {nom} → su tarjeta")
             else:
                 g.foto(q, f"armar-toque-{nom.lower()}", f"Armar tras tocar la tarjeta de {nom}: no salió la hoja", f"Armar → fecha de {nom} → su tarjeta", abajo=False)
+            g.opt(q, r"^Entendido$", 2)
             g.opt(q, r"^Volver$", 4)
             q.wait_for_timeout(1500)
+            g.rodar(q, -6000)
     g.T("5 Armar del san de Excel", armar_san)
     # 8: la invitación de Pedro y la tarjeta de su san
     def invitacion():
