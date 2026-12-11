@@ -252,7 +252,9 @@ void main() {
       expect(quienNoCabe(gente: gente, fechas: 2, porFecha: 4, clave: 'AAAA-1111').length, 1);
     });
 
-    test('SanNuevo no admite un tope mayor que los números de una fecha', () {
+    // 0.33.0: cambia la regla: con fechas a mano quien lleva más números de los que cobra una fecha cobra en
+    // varias fechas, así que SanNuevo ya no lo prohíbe (el máximo del sorteo lo pone el paso a paso).
+    test('SanNuevo admite un tope mayor que los números de una fecha (0.33.0)', () {
       expect(
         () => SanNuevo(
           nombre: 'San de prueba',
@@ -265,8 +267,7 @@ void main() {
           topeNumeros: 11,
           numerosPorFecha: 10,
         ),
-        throwsA(isA<ArgumentError>().having((ArgumentError e) => e.message, 'mensaje',
-            'Una persona no puede llevar más números de los que se cobran en una fecha (10).')),
+        returnsNormally,
       );
     });
   });

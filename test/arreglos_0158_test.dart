@@ -121,7 +121,6 @@ void main() {
       for (final PersonaArmada p in r.armado.personas) {
         expect(r.armado.puestos.where((Puesto x) => x.personaId == p.id).length, 1, reason: p.nombre);
       }
-      expect(r.armado.personasPartidas, isEmpty);
       for (int i = 0; i < 2; i++) {
         expect(r.armado.ocupadosEn(i), lessThanOrEqualTo(10));
       }
@@ -223,7 +222,9 @@ void main() {
       expect(filas.length, 5);
     });
 
-    test('un san guardado con alguien en dos fechas abre con esa persona en «Sin turno todavía»', () {
+    // 0.33.0: cambia la regla (decisión de Alexis, 10 dic): quien lleva varios números cobra en varias fechas.
+    // Antes estas pruebas pedían juntar a esa persona en un solo puesto sin fecha; ahora se abre tal cual.
+    test('un san guardado con alguien en dos fechas abre con sus dos fechas (0.33.0)', () {
       final Armado cortado = Armado(
         fechas: <DateTime>[for (int i = 0; i < 10; i++) DateTime(2027, 1 + i, 12)],
         personas: <PersonaArmada>[
@@ -236,19 +237,15 @@ void main() {
         tope: 100,
         cuota: 1000,
       );
-      expect(cortado.personasPartidas.single.id, 'p1');
-      expect(cortado.cuadra, isFalse);
       final San guardado = sanArmado(contabilidad, cortado);
       expect(guardado.personasEnDosFechas.single.nombre, 'Ana Prueba');
       final Armado abierto = armadoInicial(guardado);
-      expect(abierto.personasPartidas, isEmpty);
-      expect(abierto.fechaDe('p1'), isNull);
+      expect(abierto.fechasDe('p1'), <int>[0, 1]);
       expect(abierto.numerosDe('p1'), 10);
-      expect(abierto.notaSinFecha('p1'), textoUnaFecha);
-      expect(textoUnaFecha, 'Cada persona cobra en una sola fecha.');
+      expect(abierto.notaSinFecha('p1'), isNull);
     });
 
-    test('un san sin terminar viejo con alguien en dos fechas se abre sin romperse', () {
+    test('un san sin terminar viejo con alguien en dos fechas se abre sin romperse y sin juntarla (0.33.0)', () {
       final Armado cortado = Armado(
         fechas: tres,
         personas: <PersonaArmada>[
@@ -264,17 +261,15 @@ void main() {
       final Map<String, Object?> guardado =
           jsonDecode(jsonEncode(armadoAJson(cortado))) as Map<String, Object?>;
       final Armado abierto = armadoDeJson(guardado);
-      expect(abierto.personasPartidas, isEmpty);
-      expect(abierto.fechaDe('p1'), isNull);
+      expect(abierto.fechasDe('p1'), <int>[0, 1]);
       expect(abierto.numerosDe('p1'), 5);
       expect(abierto.fechaDe('p2'), 2);
-      expect(abierto.notaSinFecha('p1'), 'Cada persona cobra en una sola fecha.');
-      // Y la marca sobrevive a guardar y abrir otra vez.
+      expect(abierto.notaSinFecha('p1'), isNull);
       final Armado otra = armadoDeJson(jsonDecode(jsonEncode(armadoAJson(abierto))) as Map<String, Object?>);
-      expect(otra.notaSinFecha('p1'), 'Cada persona cobra en una sola fecha.');
+      expect(otra.fechasDe('p1'), <int>[0, 1]);
     });
 
-    testWidgets('abrir ese san en /armar muestra la nota en la fila de esa persona',
+    testWidgets('abrir ese san en /armar ya no muestra la nota vieja (0.33.0)',
         (WidgetTester tester) async {
       final Armado cortado = Armado(
         fechas: <DateTime>[for (int i = 0; i < 10; i++) DateTime(2027, 1 + i, 12)],
@@ -293,7 +288,7 @@ void main() {
           .pushNamed('/armar', arguments: sanArmado(contabilidad, cortado));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Cada persona cobra en una sola fecha.'), findsOneWidget);
+      expect(find.text('Cada persona cobra en una sola fecha.'), findsNothing);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

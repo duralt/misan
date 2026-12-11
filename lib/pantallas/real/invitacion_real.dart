@@ -253,6 +253,28 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return frasePagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
   }
 
+  /// Las fechas en que cobra quien recibe la invitación (0.33.0: `mis_fechas`; si no viene, `mi_fecha`).
+  List<DateTime> _misFechas(InvitacionReal inv) =>
+      inv.misFechas.isNotEmpty ? inv.misFechas : <DateTime>[if (inv.miFecha != null) inv.miFecha!];
+
+  /// Cuántos turnos tiene: sus fechas, o (sin fechas todavía) sus números de lo que cobra una fecha en adelante.
+  int _turnos(InvitacionReal inv) {
+    if (inv.misFechas.length > 1) return inv.misFechas.length;
+    final int? n = inv.numeros;
+    final int? pf = inv.numerosPorFecha;
+    if (n != null && pf != null && pf > 0 && n > pf) return (n + pf - 1) ~/ pf;
+    return 1;
+  }
+
+  /// «Cobras RD$7,000 en cada turno (RD$14,000 en total)»; si los turnos no son iguales, el total y cuántos.
+  String _cobrasEnTurnos(int total, int turnos, InvitacionReal inv) {
+    final int? n = inv.numeros;
+    if (n != null && n % turnos == 0 && total % turnos == 0) {
+      return 'Cobras ${rd(total ~/ turnos)} en cada turno (${rd(total)} en total)';
+    }
+    return 'Cobras ${rd(total)} en total, en $turnos turnos';
+  }
+
   /// G6: la tarjeta de quien recibe una invitación personal, en este orden: lo que paga, lo que cobra,
   /// su fecha, cuántas personas son y quién organiza.
   Widget _grupoPersonal(InvitacionReal inv) {
@@ -266,7 +288,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
     final int? personas = inv.topePersonas ?? (inv.porNumeros ? null : inv.cupo);
     final String quien = inv.organiza.isEmpty ? 'quien organiza' : inv.organiza;
-    final String fecha = inv.miFecha != null
+    final int turnos = _turnos(inv);
+    final List<DateTime> suyas = _misFechas(inv);
+    final String fecha = suyas.length > 1
+        ? 'Cobras ${frasePuestos(suyas)}'
+        : inv.miFecha != null
         ? 'Tu fecha de cobro: ${fechaCorta(inv.miFecha!).toLowerCase()} ${inv.miFecha!.year}'
         : inv.orden == OrdenSan.sorteo
             ? 'Tu fecha sale por sorteo cuando todos acepten'
@@ -274,13 +300,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
+        titulo: turnos > 1 && inv.numeros != null
+            ? 'Pagas ${rd(paga)} en cada fecha (${cantidadTexto(inv.numeros!, inv.escala)})'
+            : 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
         subtitulo: _cuando(inv),
       ),
       if (veces > 0)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-          titulo: 'Cobras ${rd(paga * veces)} una vez ($veces × ${rd(paga)})',
+          titulo: turnos > 1
+              ? _cobrasEnTurnos(paga * veces, turnos, inv)
+              : 'Cobras ${rd(paga * veces)} una vez ($veces × ${rd(paga)})',
         ),
       Fila(inicio: const CuadritoIcono(IconoMiSan.ronda), titulo: fecha),
       if (personas != null)
@@ -349,12 +379,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
             titulo: 'Pagas ${rd(_pagaPorFecha(inv)!)} por fecha',
-            subtitulo: _recibeTotal(inv) == null ? null : 'Al cobrar recibes ${rd(_recibeTotal(inv)!)}',
+            subtitulo: _recibeTotal(inv) == null
+                ? null
+                : (_turnos(inv) > 1 ? _cobrasEnTurnos(_recibeTotal(inv)!, _turnos(inv), inv) : 'Al cobrar recibes ${rd(_recibeTotal(inv)!)}'),
           ),
         if (inv.personal && inv.miFecha != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Cobras el ${fechaLarga(inv.miFecha!).toLowerCase()}',
+            titulo: _misFechas(inv).length > 1
+                ? 'Cobras ${frasePuestos(_misFechas(inv))}'
+                : 'Cobras el ${fechaLarga(inv.miFecha!).toLowerCase()}',
           ),
         if (inv.personal && inv.miFecha == null && !inv.yaEmpezo)
           Fila(

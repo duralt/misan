@@ -108,6 +108,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool _kVarios = false;
   bool _maxPongo = false;
 
+  /// Por números con fechas a mano (0.33.0): «Pongo un máximo» (si no, «Sin tope») y ese máximo.
+  bool _topeAMano = false;
+  int _topeMano = 2;
+
   /// «Por números»: cuántos números tiene el san y cuántos cobran en cada fecha. De aquí salen
   /// `_reparte` (lo que se reparte en cada fecha) y `_nFechas`, lo que usa todo lo demás.
   int _numeros = 100;
@@ -298,7 +302,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final List<String> avisos = <String>[];
       Armado? a;
       try {
-        a = armadoDeExcel(id, ex, avisos);
+        a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo);
       } catch (_) {
         a = null;
       }
@@ -308,7 +312,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           await recargarTrasGuardar().timeout(const Duration(seconds: 10));
         } catch (_) {}
         try {
-          a = armadoDeExcel(id, ex, avisos);
+          a = armadoDeExcel(id, ex, avisos, aMano: san.orden != OrdenSan.sorteo);
         } catch (_) {
           a = null;
         }
@@ -372,6 +376,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'vistas': _vistas.toList(),
         'frecTocada': _frecTocada,
         'maxPongo': _maxPongo,
+        'topeAMano': _topeAMano,
+        'topeMano': _topeMano,
         'kVarios': _kVarios,
         'codigo': _codigo,
         'nombre': _nombre.text,
@@ -445,6 +451,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ]);
     _frecTocada = (c['frecTocada'] as bool?) ?? (c.containsKey('paso'));
     _maxPongo = (c['maxPongo'] as bool?) ?? false;
+    _topeAMano = (c['topeAMano'] as bool?) ?? false;
+    _topeMano = (c['topeMano'] as int?) ?? _topeMano;
     _kVarios = (c['kVarios'] as bool?) ?? false;
     _nombre.text = (c['nombre'] as String?) ?? '';
     _cuota.text = (c['cuota'] as String?) ?? '';
@@ -700,8 +708,34 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   bool get _porNumeros => _modalidad == ModalidadSan.porNumeros;
 
-  /// En un san por números el orden se arma después: por dentro es siempre el sorteo.
-  OrdenSan get _ordenUsado => _porNumeros ? OrdenSan.sorteo : _orden;
+  /// En un san por números: el sorteo de la app, o (0.33.0, conectado) fechas a mano si quien organiza lo
+  /// eligió o si la lista de Excel trae a alguien con más números de los que cobra una fecha. Sin conexión
+  /// (maqueta) sigue siendo siempre el sorteo.
+  OrdenSan get _ordenUsado {
+    if (!_porNumeros) return _orden;
+    if (!modoReal) return OrdenSan.sorteo;
+    if (_excelVarios) return OrdenSan.acuerdo;
+    if (_excel != null || _listaPerdida) return OrdenSan.sorteo;
+    return _orden == OrdenSan.acuerdo || _orden == OrdenSan.papelitos ? OrdenSan.acuerdo : OrdenSan.sorteo;
+  }
+
+  /// Por números con fechas a mano (conectado): quien lleva varios números cobra en varias fechas.
+  bool get _aMano => _porNumeros && _ordenUsado == OrdenSan.acuerdo;
+
+  /// Conectado y por números: se pregunta «¿Cómo se decide quién cobra primero?» (desde Excel no: lo decide la lista).
+  bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null && !_listaPerdida;
+
+  /// La lista de Excel trae a alguien con más números de los que cobra una fecha (0.33.0): el san va con fechas a mano.
+  bool get _excelVarios {
+    final DatosExcel? ex = _excel;
+    if (ex == null || !modoReal || !_porNumeros) return false;
+    final int caben = _porFecha;
+    if (caben < 1) return false;
+    return ex.filas.any((FilaImportada f) => ((f.unidades ?? 0) + 1) ~/ 2 > caben);
+  }
+
+  /// «Sin tope» de números por persona: con fechas a mano, salvo que quien organiza ponga un máximo.
+  bool get _sinTope => _aMano && (_excelVarios || !_topeAMano);
 
   bool get _seRifa => _ordenUsado == OrdenSan.rifaCadaEntrega;
 
@@ -734,8 +768,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
   int get _porFecha => _cuentas.porFecha;
 
-  /// El tope que se usa: el que eligió la persona, o lo que cobra una fecha (con máximo 10).
+  /// El tope que se usa: el que eligió la persona, o lo que cobra una fecha (con máximo 10). Con fechas a
+  /// mano (0.33.0) no se ata a lo que cobra una fecha: sin tope son todos los números del san.
   int get _topeUsado {
+    if (_aMano) {
+      final int todos = _numeros < 1 ? 1 : _numeros;
+      if (_sinTope) return todos;
+      return _topeMano < 1 ? 1 : (_topeMano > todos ? todos : _topeMano);
+    }
     final int f = _porFecha;
     // Nadie lleva más números de los que se cobran en una fecha.
     if (_topeTocado) return f >= 1 && _tope > f ? f : _tope;
@@ -878,6 +918,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       gananciaPct: _gananciaOn ? _gananciaPct : 0,
       dentro: widget.dentro,
       topeNumeros: _porNumeros ? _topeUsado * (_medios ? 2 : 1) : 1,
+      sinTope: _porNumeros && _sinTope,
       numerosPorFecha: _porNumeros ? _porFecha * (_medios ? 2 : 1) : 1,
       asignaNumeros: _asigna,
       medios: _porNumeros && _medios,
@@ -1036,7 +1077,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _Q.frecuencia,
         _Q.primero,
         _Q.cuantas,
-        if (_porNumeros) ...<_Q>[_Q.porFecha, _Q.maximo, _Q.reparte] else _Q.orden,
+        if (_porNumeros) ...<_Q>[_Q.porFecha, if (_preguntaOrdenNumeros) _Q.orden, _Q.maximo, _Q.reparte] else _Q.orden,
         // En modo real (o sin «unos días antes») solo hay una opción: no se pregunta; va en el resumen.
         if (_seRifa && _rifaTieneOpciones) _Q.cuandoRifa,
         if (!(_seRifa && _cuando == CuandoRifa.alReunir)) _Q.aQuien,
@@ -1236,22 +1277,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? get _filaSinLugar {
     final DatosExcel? ex = _excel;
     if (ex == null || !_diasOk) return null;
-    // Nadie lleva más números de los que se cobran en una fecha: el servidor lo rechaza al armar.
-    final int caben = _porFecha;
-    if (caben >= 1) {
-      for (int i = 0; i < ex.filas.length; i++) {
-        final FilaImportada f = ex.filas[i];
-        final int lleva = ((f.unidades ?? 0) + 1) ~/ 2;
-        if (lleva > caben) {
-          final int cupo = _cuentas.numeros;
-          // Subir los que cobran por fecha solo sirve si hay un número por fecha que reparta el cupo en 2 fechas o más.
-          final bool hayOpcion = <int>[for (int d = lleva; d <= cupo ~/ 2; d++) if (cupo % d == 0) d].isNotEmpty;
-          return 'Fila ${i + 1} · ${f.nombre}: lleva ${contar(lleva, 'número', 'números')} y en cada fecha '
-              '${caben == 1 ? 'se cobra 1' : 'se cobran $caben'}. '
-              '${hayOpcion ? 'Sube cuántos cobran por fecha o baja sus números.' : 'Baja sus números en «Traer desde Excel».'}';
-        }
-      }
-    }
+    // 0.33.0: quien lleva más números de los que se cobran en una fecha ya no bloquea: el san va con fechas
+    // a mano y esa persona cobra en varias fechas ([_excelVarios]).
     final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _cantidad);
     if (fechas.isEmpty) return null;
     for (int i = 0; i < ex.filas.length; i++) {
@@ -1370,6 +1397,75 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   // ---------- Cada pregunta ----------
+
+  /// «¿Cómo se decide quién cobra primero?» en un san por números (conectado, 0.33.0).
+  ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaOrdenPorNumeros() => (
+        titulo: '¿Cómo se decide quién cobra primero?',
+        ayuda: null,
+        seguir: _marca(_Q.orden),
+        cuerpo: <Widget>[
+          _grupoOpciones(<Widget>[
+            _opcion('Que lo sortee la app', 'Cada persona lleva hasta lo que cobra una fecha',
+                !_aMano && _marca(_Q.orden), () {
+              _orden = OrdenSan.sorteo;
+              _avanzar();
+            }),
+            _opcion('Yo pongo las fechas', 'Quien lleva 2 números cobra en 2 fechas', _aMano && _marca(_Q.orden), () {
+              _orden = OrdenSan.acuerdo;
+              _avanzar();
+            }),
+          ]),
+        ],
+      );
+
+  /// «¿Cuántos números puede llevar una persona?» con fechas a mano (0.33.0): sin tope por defecto.
+  ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaMaximoAMano(ThemeData t, ColorScheme c) {
+    final int todos = _numeros < 1 ? 1 : _numeros;
+    return (
+      titulo: '¿Cuántos números puede llevar una persona?',
+      ayuda: null,
+      seguir: _topeAMano || _marca(_Q.maximo),
+      cuerpo: <Widget>[
+        _grupoOpciones(<Widget>[
+          _opcion('Sin tope', 'Quien lleva 2 números cobra en 2 fechas', !_topeAMano && _marca(_Q.maximo), () {
+            _topeAMano = false;
+            _avanzar();
+          }),
+          _opcion('Pongo un máximo', 'Tú decides hasta cuántos', _topeAMano, () {
+            setState(() {
+              _topeAMano = true;
+              if (_topeMano > todos) _topeMano = todos;
+            });
+          }),
+        ]),
+        if (_topeAMano) ...<Widget>[
+          const SizedBox(height: 16),
+          Grupo(
+            margen: EdgeInsets.zero,
+            hijos: <Widget>[
+              Fila(
+                titulo: 'Tope de números por persona',
+                fin: PasoContador(
+                  valor: _topeUsado,
+                  minimo: 1,
+                  maximo: todos,
+                  alCambiar: (int v) => setState(() => _topeMano = v),
+                ),
+              ),
+            ],
+          ),
+          if (_porFecha >= 1 && _topeUsado > _porFecha)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Quien lleve más de ${contar(_porFecha, 'número', 'números')} cobra en varias fechas.',
+                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
 
   /// Lo que lleva cada pregunta: título, ayuda, el cuerpo y si lleva «Seguir».
   ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _contenido(ThemeData t) {
@@ -1627,6 +1723,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         );
       case _Q.maximo:
+        if (_aMano) return _preguntaMaximoAMano(t, c);
         final int tope = _porFecha >= 1 && _porFecha < 10 ? _porFecha : 10;
         return (
           titulo: '¿Cuántos números puede llevar una persona?',
@@ -1634,7 +1731,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           seguir: _maxPongo || _marca(_Q.maximo),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Hasta ${contar(_topeUsado, 'número', 'números')}', _porFecha > 10 ? 'El máximo que se permite' : 'Lo que cobra una fecha', !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
+              _opcion('Hasta ${contar(_topeUsado, 'número', 'números')}', _porFecha > 10 ? 'El máximo que se permite' : (modoReal ? 'Con sorteo, cada persona lleva hasta ${contar(_topeUsado, 'número', 'números')}.' : 'Lo que cobra una fecha'), !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
                 _maxPongo = false;
                 _topeTocado = false;
                 _avanzar();
@@ -1670,7 +1767,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
+                    modoReal
+                        ? 'Con sorteo, cada persona lleva hasta ${contar(_porFecha, 'número', 'números')}. Para que alguien lleve más, el san tiene que ser con fechas a mano.'
+                        : 'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
@@ -1696,6 +1795,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         );
       case _Q.orden:
+        if (_porNumeros) return _preguntaOrdenPorNumeros();
         return (
           titulo: '¿Cómo se decide quién cobra primero?',
           ayuda: null,
@@ -1999,6 +2099,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final DateTime? pp = _diasOk ? _primerPago : null;
     return <Widget>[
       ..._cifraDelResumen(t),
+      if (_excelVarios)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(textoExcelVarios, style: t.textTheme.bodyLarge),
+        ),
       Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Toca una línea para cambiarla.', style: suave)),
       Grupo(
         margen: EdgeInsets.zero,
@@ -2012,7 +2117,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           if (_porNumeros) ...<Widget>[
             _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),
             _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
-            _filaResumen('Máximo por persona', contar(_topeUsado, 'número', 'números'), _Q.maximo),
+            if (_preguntaOrdenNumeros)
+              _filaResumen('Quién cobra primero', _aMano ? 'Tú pones las fechas' : 'Lo sortea la app', _Q.orden),
+            _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
             _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),

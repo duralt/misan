@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart' show textoExcelVarios;
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
@@ -148,7 +149,8 @@ void main() {
     expect(find.text('Así queda tu san'), findsOneWidget);
   }
 
-  testWidgets('quien organiza está en la lista y lleva más números de los que caben por fecha: se dice ANTES de crear',
+  // 0.33.0: cambia la regla (decisión de Alexis): ya no se bloquea; el san va con fechas a mano y se dice antes de crear.
+  testWidgets('quien organiza está en la lista y lleva más números de los que caben por fecha: se dice ANTES de crear que va a mano',
       (WidgetTester tester) async {
     final ServidorFalso f = servidorEstricto();
     prepararReal(f);
@@ -156,7 +158,8 @@ void main() {
     await alResumen(tester, DatosExcel(
       filas: <FilaImportada>[for (final FilaImportada x in leer()) x.copiar(fechaTexto: '')],
       valor: 1000, conEnlace: true, yoFila: 0));
-    expect(find.textContaining('Fila 1 · Ana Perez Rosario: lleva 2 números'), findsOneWidget);
+    expect(find.textContaining('Fila 1 · Ana Perez Rosario: lleva 2 números'), findsNothing);
+    expect(find.text(textoExcelVarios), findsOneWidget);
     expect(f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == 'crear_san'), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));

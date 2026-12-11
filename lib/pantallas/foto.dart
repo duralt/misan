@@ -87,7 +87,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
 
   /// Lo que hay que corregir en un renglón: el teléfono, o una cantidad que no es de medio ni entera.
   String? _marca(FilaImportada f, [bool enDosFechas = false]) {
-    if (enDosFechas) return textoUnaFecha;
+    if (enDosFechas) return textoUnaFila;
     final String? celularMalo = problemaDeCelular(f.telefono);
     if (celularMalo != null) return celularMalo;
     final int? n = f.unidades;

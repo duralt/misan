@@ -41,7 +41,8 @@ Future<void> llegarAlResumen(
   /// Por números: null = «Los que quiera».
   bool cadaQuienElige = false,
 
-  /// Para «igual»: «Que lo sortee la app», «Yo pongo las fechas» o «Se rifa en cada entrega».
+  /// Para «igual»: «Que lo sortee la app», «Yo pongo las fechas» o «Se rifa en cada entrega». Por números
+  /// (conectado, 0.33.0) también se pregunta: «Que lo sortee la app» o «Yo pongo las fechas».
   String orden = 'Que lo sortee la app',
   bool pagaAMi = false,
 
@@ -77,7 +78,10 @@ Future<void> llegarAlResumen(
       final int n = int.parse(numeros ?? '100');
       await tocarTexto(tester, '$porFecha por fecha · ${n ~/ int.parse(porFecha)} fechas');
     }
-    if (maximoMenos == null) {
+    if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) await tocarTexto(tester, orden);
+    if (find.text('Sin tope').evaluate().isNotEmpty && maximoMenos == null) {
+      await tocarTexto(tester, 'Sin tope');
+    } else if (maximoMenos == null) {
       await tester.tap(find.textContaining('Hasta ').first);
       await tester.pumpAndSettle();
     } else {

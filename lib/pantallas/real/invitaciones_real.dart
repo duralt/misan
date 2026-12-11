@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../../datos.dart';
 import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
-import '../../real/mensajes.dart' show fechaDeCobroDe;
+import '../../real/mensajes.dart' show fechaDeCobroDe, fechasDeCobroDe;
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -97,6 +97,17 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
     return null;
   }
 
+  /// «cobra el jueves 17 de diciembre de 2026» o, si cobra en varias fechas (0.33.0), «cobra el 17 dic y el 17 mar».
+  String? _cobra(San san, String fila) {
+    for (final Participacion pa in san.participaciones) {
+      if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
+      final List<DateTime> todas = fechasDeCobroDe(san, pa.miembro);
+      if (todas.isEmpty) return null;
+      return todas.length == 1 ? 'cobra el ${fechaLarga(todas.first).toLowerCase()}' : 'cobra ${frasePuestos(todas)}';
+    }
+    return null;
+  }
+
   /// Quienes siguen sin enviar y no han aceptado ni rechazado, en el orden de la lista.
   List<String> _sinEnviar(List<({String fila, String nombre, String estado})> gente) => <String>[
         for (final ({String fila, String nombre, String estado}) g in gente)
@@ -162,7 +173,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
         Semantics(header: true, child: Text(g.nombre, style: t.textTheme.headlineSmall)),
         const SizedBox(height: 4),
         Text(
-          <String>[if (det != null) det, if (f != null) 'cobra el ${fechaLarga(f).toLowerCase()}'].join(' · '),
+          <String>[if (det != null) det, if (f != null) _cobra(san, fila) ?? ''].join(' · '),
           style: t.textTheme.bodyLarge,
         ),
         const SizedBox(height: 24),
@@ -228,7 +239,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                       titulo: g.nombre,
                       subtitulo: <String>[
                         if (_detalle(san, g.fila) != null) _detalle(san, g.fila)!,
-                        if (f != null) 'Cobra el ${fechaLarga(f).toLowerCase()}',
+                        if (f != null) 'C${(_cobra(san, g.fila) ?? '').substring(1)}',
                       ].join('\n'),
                       pie: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
