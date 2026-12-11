@@ -27,7 +27,8 @@ void main() {
   int veces(ServidorFalso f, String funcion) =>
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
 
-  Map<String, Object?> cuota(String fecha, String fechaId, int n, String miembro, String nombre, int debe) =>
+  Map<String, Object?> cuota(String fecha, String fechaId, int n, String miembro, String nombre, int debe,
+          {int bruto = 0, int propia = 0, int neto = 0}) =>
       <String, Object?>{
         'san_id': 's-1',
         'fecha_id': fechaId,
@@ -39,10 +40,10 @@ void main() {
         'enviado': 0,
         'confirmado': 0,
         'al_dia': false,
-        'bruto': 0,
-        'cuota_propia': 0,
+        'bruto': bruto,
+        'cuota_propia': propia,
         'ganancia': 0,
-        'neto': 0,
+        'neto': neto,
         'cubierto': 0,
         'debe_a_quien_cubrio': 0,
       };
@@ -388,6 +389,26 @@ void main() {
     expect(find.text('Para ahora'), findsOneWidget);
     expect(find.text('Más adelante'), findsOneWidget);
     expect(find.textContaining('Cuota del'), findsNWidgets(3));
+    await cerrar(tester);
+  });
+
+  testWidgets('H2: Pagos dice cuántas cuotas faltan y enseña las fechas en que cobro, sin botón de pagar',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      cuota('2030-01-15', 'f-1', 1, 'm-2', 'Ana Pérez', 2000),
+      cuota('2030-02-15', 'f-2', 2, 'm-2', 'Ana Pérez', 0, bruto: 7000, propia: 2000, neto: 5000),
+      cuota('2030-03-15', 'f-3', 3, 'm-2', 'Ana Pérez', 2000),
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 cuotas de RD\$2,000 · en tu fecha de cobro no pagas.'), findsOneWidget);
+    expect(find.textContaining('no pagas, cobras. Te llegan RD\$5,000.'), findsOneWidget);
+    expect(find.textContaining('Cuota del'), findsNWidgets(2));
     await cerrar(tester);
   });
 }

@@ -31,7 +31,7 @@ import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal;
+import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
@@ -584,7 +584,18 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 if (filasMasAdelanteReal(context).isNotEmpty)
                   Opacity(
                     opacity: 0.75,
-                    child: Grupo(titulo: 'Más adelante', sangria: 72, hijos: filasMasAdelanteReal(context)),
+                    child: Grupo(
+                      titulo: 'Más adelante',
+                      sangria: 72,
+                      hijos: <Widget>[
+                        if (lineaMasAdelanteReal() != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Text(lineaMasAdelanteReal()!, style: Theme.of(context).textTheme.bodyMedium),
+                          ),
+                        ...filasMasAdelanteReal(context),
+                      ],
+                    ),
                   ),
                 const SeccionYaPagados(),
               ]),

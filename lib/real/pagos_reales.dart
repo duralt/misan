@@ -453,6 +453,17 @@ class LibroReal {
           bool Function(String sanId) anda, DateTime hoy) =>
       separarParaAhora(misPorPagar(anda), hoy);
 
+  /// Las fechas futuras en que cobro (en sanes que andan): ahí no pago, la cuota ya viene descontada.
+  /// Salen de las mismas filas de cuotas del servidor (la fila de quien cobra tiene `bruto` y no debe nada).
+  List<CuotaReal> misCobrosPorVenir(bool Function(String sanId) anda, DateTime hoy) {
+    final Set<String> mias = misFilas;
+    final DateTime dia = DateTime(hoy.year, hoy.month, hoy.day);
+    return <CuotaReal>[
+      for (final CuotaReal c in cuotas)
+        if (mias.contains(c.miembroId) && anda(c.sanId) && c.debe == 0 && c.bruto > 0 && c.fecha.isAfter(dia)) c,
+    ]..sort((CuotaReal a, CuotaReal b) => a.fecha.compareTo(b.fecha));
+  }
+
   /// Los pagos que me mandaron y esperan que los confirme.
   List<PagoReal> porConfirmar() {
     final Set<String> mias = misFilas;

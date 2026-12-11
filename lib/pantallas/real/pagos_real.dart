@@ -215,12 +215,50 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   );
 }
 
-/// Las cuotas de «Más adelante» (Pagos): las que todavía no toca pagar.
+/// Las cuotas de «Más adelante» (Pagos): las que todavía no toca pagar, y entre ellas, en su orden, las fechas
+/// en que cobro (sin botón de pagar: ahí no pago).
 List<Widget> filasMasAdelanteReal(BuildContext context) {
   final DateTime h = hoy;
-  return <Widget>[
-    for (final CuotaReal c in sanesReales.libro.misCuotasParaAhora(_anda, h).masAdelante) _filaCuota(context, c, h),
-  ];
+  final LibroReal l = sanesReales.libro;
+  final List<CuotaReal> cuotas = l.misCuotasParaAhora(_anda, h).masAdelante;
+  final List<CuotaReal> cobros = l.misCobrosPorVenir(_anda, h);
+  final List<({DateTime fecha, Widget fila})> todas = <({DateTime fecha, Widget fila})>[
+    for (final CuotaReal c in cuotas) (fecha: c.fecha, fila: _filaCuota(context, c, h)),
+    for (final CuotaReal c in cobros) (fecha: c.fecha, fila: _filaCobro(c)),
+  ]..sort((({DateTime fecha, Widget fila}) a, ({DateTime fecha, Widget fila}) b) => a.fecha.compareTo(b.fecha));
+  return <Widget>[for (final ({DateTime fecha, Widget fila}) x in todas) x.fila];
+}
+
+/// «San R3 · dom 17 ene 2027: no pagas, cobras. Te llegan RD$5,000.»
+Widget _filaCobro(CuotaReal c) => Fila(
+      inicio: const CuadritoIcono(IconoMiSan.cuenta),
+      titulo: textoFilaCobro(sanPorId(c.sanId)?.nombre ?? '', c.fecha, c.neto),
+    );
+
+String textoFilaCobro(String san, DateTime fecha, int neto) =>
+    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${neto > 0 ? ' Te llegan ${rd(neto)}.' : ''}';
+
+/// Encima de «Más adelante»: «5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas.» (una por san donde cobro).
+/// Nulo si no cobro en ninguna fecha futura.
+String? lineaMasAdelanteReal() {
+  final DateTime h = hoy;
+  final LibroReal l = sanesReales.libro;
+  final List<CuotaReal> cuotas = l.misCuotasParaAhora(_anda, h).masAdelante;
+  final List<CuotaReal> cobros = l.misCobrosPorVenir(_anda, h);
+  if (cobros.isEmpty) return null;
+  final List<String> sanes = <String>{for (final CuotaReal c in cobros) c.sanId}.toList();
+  final List<String> lineas = <String>[];
+  for (final String id in sanes) {
+    final List<CuotaReal> deSan = <CuotaReal>[for (final CuotaReal c in cuotas) if (c.sanId == id) c];
+    final int veces = cobros.where((CuotaReal c) => c.sanId == id).length;
+    final bool igual = deSan.isNotEmpty && deSan.every((CuotaReal c) => c.debe == deSan.first.debe);
+    final String n = deSan.length == 1 ? '1 cuota' : '${deSan.length} cuotas';
+    final String cuanto = igual ? ' de ${rd(deSan.first.debe)}' : '';
+    final String fechas = veces == 1 ? 'en tu fecha de cobro no pagas' : 'en tus $veces fechas de cobro no pagas';
+    final String nombre = sanes.length > 1 ? '${sanPorId(id)?.nombre ?? ''}: ' : '';
+    lineas.add(deSan.isEmpty ? '$nombre$fechas.' : '$nombre$n$cuanto · $fechas.');
+  }
+  return lineas.join(' ');
 }
 
 /// «Ya se la envié»: le avisa a quien organiza que ya se le pasó la comisión (`enviar_ganancia`). Lo usan
