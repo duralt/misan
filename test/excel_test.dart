@@ -179,7 +179,8 @@ void main() {
         FilaImportada(nombre: 'D', numeros: 5, fechaTexto: '27/02/2027'),
         FilaImportada(nombre: 'E', numeros: 10, fechaTexto: '27/03/2027'),
       ];
-      expect(problemasDeFechas(f), <String>['27 feb 2027 suma 9 números; las demás 10']);
+      // 0.34.0: el aviso nuevo pone ejemplos con lo que suma cada fecha (pedido del plan «San Abril»).
+      expect(problemasDeFechas(f), <String>['Cada fecha tiene que sumar los mismos números: el 27 ene 2027 suma 10 y el 27 feb 2027 suma 9.']);
     });
 
     test('problemas de fecha, de cantidad y sin fechas (sin fecha entra y queda «Sin fecha»)', () {

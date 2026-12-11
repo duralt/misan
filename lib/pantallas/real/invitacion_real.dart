@@ -15,9 +15,11 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import 'celular_obligatorio.dart';
+import '../importar.dart' show verFechasAMedida;
 
 /// «semana», «quincena» o «mes».
-String _cada(String f) => f == 'semanal' ? 'semana' : (f == 'quincenal' ? 'quincena' : 'mes');
+String _cada(String f) =>
+    f == 'semanal' ? 'semana' : (f == 'quincenal' ? 'quincena' : (f == frecuenciaAMedida ? 'fecha' : 'mes'));
 
 String _frecuenciaTexto(String f) {
   switch (f) {
@@ -25,6 +27,8 @@ String _frecuenciaTexto(String f) {
       return 'semanal';
     case 'quincenal':
       return 'quincenal';
+    case frecuenciaAMedida:
+      return 'en fechas a la medida';
     default:
       return 'mensual';
   }
@@ -316,7 +320,18 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  /// 0.34.0: «Son 10 fechas; la primera, jue 17 dic 2026.»
+  String? _sonFechas(InvitacionReal inv) {
+    if (!inv.aMedida) return null;
+    final List<DateTime> f = inv.fechas;
+    final DateTime? p = f.isNotEmpty ? f.first : inv.primeraFecha;
+    if (p == null) return null;
+    final int n = f.isNotEmpty ? f.length : inv.cupo * inv.escala ~/ ((inv.numerosPorFecha ?? 0) <= 0 ? 1 : inv.numerosPorFecha!);
+    return 'Son $n fechas; la primera, ${fechaCorta(p).toLowerCase()} ${p.year}.';
+  }
+
   String _cuando(InvitacionReal inv) {
+    if (_sonFechas(inv) != null) return _sonFechas(inv)!;
     final DateTime? d = inv.primeraFecha;
     if (inv.dias.isEmpty || d == null) return 'Se paga ${_frecuenciaTexto(inv.frecuencia)}';
     return frasePagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
@@ -351,6 +366,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   /// «Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000). Primera cuota: jue 17 dic 2026.»; nulo si no
   /// se sabe el calendario.
   String? _lineaPago(InvitacionReal inv, int paga) {
+    if (inv.aMedida) {
+      final String numeros = inv.numeros == null
+          ? ''
+          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
+      final String? son = _sonFechas(inv);
+      return 'Pagas ${rd(paga)} en cada fecha$numeros.${son == null ? '' : ' $son'}';
+    }
     final DateTime? d = inv.primeraFecha;
     if (inv.dias.isEmpty || d == null) return null;
     final (String cuando, DateTime primera) p =
@@ -420,6 +442,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           subtitulo: lineaNeto,
         ),
       if (sinFecha != null) Fila(inicio: const CuadritoIcono(IconoMiSan.ronda), titulo: sinFecha),
+      if (inv.aMedida && inv.fechas.isNotEmpty)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.ronda),
+          titulo: 'Ver las ${inv.fechas.length} fechas',
+          alTocar: () => verFechasAMedida(context, inv.fechas),
+        ),
       if (personas != null)
         Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
       if (inv.organiza.isNotEmpty)

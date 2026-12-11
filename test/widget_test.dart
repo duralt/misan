@@ -2485,7 +2485,8 @@ void main() {
         'Dani\t809-555-0144\t5\t27/02/2027\n'
         'Elsa\t829-555-0145\t10\t27/03/2027');
     await tester.pumpAndSettle();
-    expect(find.text('27 feb 2027 suma 9 números; las demás 10'), findsOneWidget);
+    // 0.34.0: el aviso nuevo pone ejemplos con lo que suma cada fecha.
+    expect(find.text('Cada fecha tiene que sumar los mismos números: el 27 ene 2027 suma 10 y el 27 feb 2027 suma 9.'), findsOneWidget);
     expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir'))

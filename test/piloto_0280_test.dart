@@ -28,7 +28,7 @@ void main() {
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).length;
 
   testWidgets('la versión es la 0.28.1', (tester) async {
-    expect(versionCompilada, '0.33.4+124');
+    expect(versionCompilada, '0.34.0+125');
   });
 
   // ---------- F41: el día de la frase sale de las fechas reales ----------

@@ -189,7 +189,7 @@ List<San> armarSanes({
       nombre: '${s['nombre'] ?? ''}',
       rol: administro ? Rol.administras : Rol.participas,
       cuota: cuota,
-      frecuencia: frecuencia.name,
+      frecuencia: s['frecuencia'] == frecuenciaAMedida ? frecuenciaAMedida : frecuencia.name,
       numeros: cupo * escala,
       ganancia: 0,
       gananciaPct: _entero(s['ganancia_pct']),
