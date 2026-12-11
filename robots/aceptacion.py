@@ -489,7 +489,7 @@ def comprobante(r):
     import recorrido as RC
     pg = g.contexto(r)
     pg.goto(u.APP_URL, wait_until="load", timeout=60000)
-    ruta, _ = RC.imagen(pg, "jpg", 600, 800, False)
+    ruta, _ = RC.imagen(pg, "jpg", 600, 800, True)   # con ruido: cada comprobante es distinto (la app avisa si uno ya se usó)
     return ruta
 
 
@@ -1093,6 +1093,11 @@ def r13():
         pd.wait_for_timeout(1500)
         toco(pd, r"^Me llegó", "debe poder tocarse «Me llegó»")
         pd.wait_for_timeout(3500)
+        for _ in range(3):
+            if hay(pd, r"^Sí, me llegó$"):
+                print("DIAG R13 aviso al confirmar: " + " | ".join(u.leidos(pd))[:300].replace("\n", " · "), flush=True)
+                tocar(pd, r"^Sí, me llegó$", espera=4)
+                pd.wait_for_timeout(3000)
         est = [(x["estado"], x["monto"]) for x in g.sdb(f"pagos?fecha_id=eq.{f1['id']}&de_miembro_id=eq.{pedro['id']}&select=estado,monto") or []]
         exige(est == [("confirmado", 2 * cuota)], f"el pago queda confirmado por el monto completo (RD${2 * cuota:,})", pd, f"pagos: {est}")
         g.opt(pd, r"^Volver$", 6)
@@ -1113,7 +1118,7 @@ def r13():
         menu = " | ".join(u.leidos(ps))
         print("DIAG R13 menú del san de Pedro: " + menu[:500].replace("\n", " · "), flush=True)
         exige("Dividir" not in menu, "el menú no debe ofrecer «Dividir» con 2 turnos", ps, menu[:200])
-        for etiqueta in (r"^Salir de (este|l) san", r"^Cambiar (tu|mi) turno"):
+        for etiqueta in (r"^Pedir salir del san", r"^Cambiar de turno"):
             if g.opt(ps, etiqueta, 4):
                 ps.wait_for_timeout(2000)
                 print(f"DIAG R13 «{etiqueta}» →  " + " | ".join(u.leidos(ps))[:500].replace("\n", " · "), flush=True)
