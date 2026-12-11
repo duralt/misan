@@ -213,7 +213,7 @@ def comprobar_san(R, nombre, esperado, p, visto, rama):
 def r1(doble=False, sfx="", recargar_en=()):
     R = g.cuenta("r1" + sfx, "Rosa", "Uno", creadas=g.CREADAS)
     p, visto, pend, _ = crear_por_pasos(R, "igual", "San R1", "r1" + sfx, recargar_en, doble)
-    comprobar_san(R, "San R1", {"nombre": "San R1", "modalidad": "igual", "frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia": 0}, p, visto, "R1" + sfx)
+    comprobar_san(R, "San R1", {"nombre": "San R1", "modalidad": "igual", "frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia_pct": 0}, p, visto, "R1" + sfx)
     if pend:
         raise pend[0]
 
@@ -831,7 +831,7 @@ def r11():
     print("DIAG R11 resumen: " + resumen[:900].replace("\n", " · "), flush=True)
     exige("1,500" in resumen or "1500" in resumen, "el resumen debe llevar la cuota de la calculadora (RD$1,500)", p, f"resumen: {resumen[:200]}")
     exige(re.search(r"\b8\b", resumen) is not None, "el resumen debe llevar los 8 números de la calculadora", p, f"resumen: {resumen[:200]}")
-    comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia": 2}, p, visto, "R11")
+    comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia_pct": 2}, p, visto, "R11")
 
 
 # ------------------------------------------------------------------ R3: Excel (pendiente de la 0.33.0)
@@ -899,9 +899,9 @@ def r3():
     for c in cob:
         por.setdefault(c["miembro_id"], []).append(str(c["fechas"]["fecha"])[:10])
     mid_de = {m["nombre"]: m["id"] for m in ms}
-    ana = next((m for m in ms if m["nombre"].startswith("Ana")), None)
+    ana = next((m for m in ms if m.get("rol") == "organizadora"), None)   # la fila 1 («Sí, soy esta fila») es quien organiza
     pedro = next((m for m in ms if m["nombre"].startswith("Pedro")), None)
-    exige(ana and pedro, "en la base deben estar Ana y Pedro", p, base)
+    exige(ana and pedro, "en la base deben estar quien organiza y Pedro", p, base + "; nombres: " + ", ".join(m["nombre"] + "/" + str(m.get("rol")) for m in ms))
     fa, fp = sorted(por.get(ana["id"], [])), sorted(por.get(pedro["id"], []))
     exige(len(fa) == 2 and len(set(fa)) == 2 and len(fp) == 2 and len(set(fp)) == 2, "quien organiza y la fila 4 deben tener DOS cobros cada una, en fechas distintas", p,
           base + f"; fechas de la fila 1: {fa}; de la fila 4: {fp}")
@@ -917,7 +917,7 @@ def r3():
         url, texto = texto_de_wa(items)
         if not texto:
             texto = next((x["v"] for x in items if x["k"] == "copy"), "")
-        m = next((m for m in ms if m["nombre"].split()[0] in texto and not m["nombre"].startswith("Ana")), None)
+        m = next((m for m in ms if m["nombre"].split()[0] in texto and m.get("rol") != "organizadora"), None)
         exige(m is not None, f"el mensaje de la fila {i + 1} debe llevar el nombre de la persona", p, f"texto: {texto[:140]}")
         esperadas = sorted(por.get(m["id"], []))
         faltan = [f for f in esperadas if f"{int(f[8:10])} {MESES[int(f[5:7]) - 1]}" not in texto]
