@@ -169,6 +169,11 @@ def abrir(r, ruta="", oscuro=False, esperar_hola=True):
     p = contexto(r, oscuro)
     u.abrir_app(r, ruta)
     if esperar_hola and not ruta:
+        for _ in range(3):   # la primera vez puede salir «Términos de uso» con «Acepto y sigo»
+            if opt(p, r"^Acepto y sigo$", 3):
+                p.wait_for_timeout(1500)
+            if hay(p, r"Hola, "):
+                break
         esperar(p, r"Hola, ", espera=25)
         p.wait_for_timeout(1200)
     return p

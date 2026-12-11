@@ -722,7 +722,7 @@ def r8():
     pend0 = [a for a in lista if a.get("pendiente")]
     info0 = [a for a in lista if not a.get("pendiente")]
     exige(len(pend0) >= 2 and len(info0) >= 3, "preparación del robot: debe haber avisos pendientes e informativos", pd, f"{len(pend0)} pendientes y {len(info0)} informativos en la base")
-    g.nota("ACEPTACION R8 pantalla de Avisos: " + u.volcado(pd, 700))
+    print("DIAG R8 pantalla de Avisos: " + " || ".join(x.replace("\n", " · ")[:90] for x in u.leidos(pd)), flush=True)
     exige(hay(pd, rf"Pendiente \({len(pend0)}\)"), f"Avisos debe mostrar «Pendiente ({len(pend0)})»", pd, f"{len(pend0)} pendientes en la base")
     g.foto(pd, "r8-avisos", "R8: Avisos con pendientes e informativos", "Inicio → Avisos", abajo=True)
     # (a) un pendiente se abre y SIGUE
