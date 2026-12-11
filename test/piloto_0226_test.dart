@@ -159,4 +159,25 @@ void main() {
     expect(find.text('Ver comprobante'), findsOneWidget);
     await cerrar(tester);
   });
+
+  testWidgets('H3: con el san formándose la hoja del cobro no enseña RD\$0 ni «La cuenta»', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['sanes']!.first['estado'] = 'formando';
+    f.respuestasRpc['lo_que_te_llega'] = <Object?>[];
+    f.respuestasRpc['detalle_de_cobro'] = <Object?>[];
+    prepararReal(f);
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el detalle ›').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Cobras RD\$'), findsWidgets);
+    expect(find.text('Quién te paga y cuánto sale cuando empiece el san.'), findsOneWidget);
+    expect(find.text('La cuenta'), findsNothing);
+    expect(find.textContaining('RD\$0'), findsNothing);
+    await cerrar(tester);
+  });
 }

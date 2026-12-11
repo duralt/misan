@@ -20,6 +20,10 @@ import 'real/comprobante_real.dart' show verComprobanteReal;
 import 'real/recibo_real.dart' show BotonVerRecibo;
 import '../widgets/cerrar_hoja.dart';
 
+/// «Luis G. cobra RD$7,000 el lun 17 may 2027.» (con el san formándose); en primera persona, «Cobras …».
+String textoCobroFormando(String nombre, bool mio, int bruto, DateTime fecha) =>
+    '${mio ? 'Cobras' : '$nombre cobra'} ${rd(bruto)} el ${fechaCorta(fecha).toLowerCase()} ${fecha.year}.';
+
 /// Lo que necesita la hoja «Detalle de tu cobro».
 class ArgsDetalleCobro {
   const ArgsDetalleCobro({
@@ -571,6 +575,14 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             ),
           ),
         );
+    // Con el san todavía formándose no hay cuotas: nada de cuentas ni de RD$0, solo lo que cobra y cuándo.
+    final bool formando = modoReal && sanesReales.estadoDe[_a.san.id] == 'formando';
+    int brutoDeFecha = 0;
+    if (_a.indice >= 0 && _a.indice < _a.san.cobros.length) {
+      for (final Cobro c in _a.san.cobros[_a.indice]) {
+        if (c.miembro == _a.cobrador) brutoDeFecha += _a.san.cobroDeUnidades(c.numeros);
+      }
+    }
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -598,7 +610,15 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              children: <Widget>[
+              children: formando
+                  ? <Widget>[
+                      Text(textoCobroFormando(_esMio ? 'Tú' : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha),
+                          style: t.textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Text('Quién ${_esMio ? 'te' : 'le'} paga y cuánto sale cuando empiece el san.',
+                          style: t.textTheme.bodyLarge),
+                    ]
+                  : <Widget>[
                 if (_cargando) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
                 if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_error!, style: t.textTheme.bodyLarge)),
                 if (cuenta != null && cuenta.todoLlego)
