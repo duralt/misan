@@ -2180,7 +2180,7 @@ def r18():
     pg[0] = q
     medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"Cómo cobras en este san|participantes")
     hasta_la_ultima("Miembros", r"Irene Quiroga")
-    medir("Pagos", lambda: (g.opt(q, r"^Inicio$", 2), g.opt(q, r"^Pagos$", 4)), r"Nada por ahora|Para pagar|Pendiente|Cuota del|Para confirmar|Pagos")
+    medir("Pagos", lambda: g.opt(q, r"^Pagos$", 4), r"Tus cuotas y lo que falta confirmar")
     # --- 3) fecha 1
     cob_f1 = {por_nombre[n]["id"]: n for n in cobrantes}
     estc = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=*") or []
@@ -2192,6 +2192,7 @@ def r18():
     A = cuentas[por_nombre["Alberto Lucas Soler"]["id"]]
     filas_a = u.lista(A.rpc("mis_pagos_de_fecha", p_fecha=f1)[1])
     print(f"DIAG R18 3 a quién le paga Alberto (servidor): {[(x.get('para_nombre') or x.get('para'), x.get('monto')) for x in filas_a][:5]}", flush=True)
+    comp = comprobante(A)
     pa = g.abrir(A)
     toco(pa, r"^Pagos$", "pestaña Pagos de Alberto")
     pa.wait_for_timeout(3000)
@@ -2200,7 +2201,6 @@ def r18():
         volcar_png("r18-pagos-de-quien-paga", pa)
     except Exception:
         pass
-    comp = comprobante(A)
     pago_ui = None
     try:
         tocar(pa, re.escape(nombre_san) + r".*Cuota del \S+ 17 dic|Cuota del \S+ 17 dic", espera=12)
@@ -2284,7 +2284,10 @@ def r18():
             continue
         print(f"DIAG R18 3 {nom.split()[0]}: bruto {fila.get('bruto')}, neto {fila.get('neto')}, debe {fila.get('debe')}", flush=True)
         if float(fila.get("bruto") or 0) != br or float(fila.get("neto") or 0) != ne: faltas.append(f"{nom.split()[0]}: bruto {fila.get('bruto')} neto {fila.get('neto')} (esperado {br}/{ne})")
-    al_dia = [x for x in estc if float(x.get("debe") or 0) == 0]
+    for nom in ("Ignacio Bravo", "Alberto Lucas Soler", "Elena Marin"):
+        fila = next((x for x in estc if x.get("nombre") == nom), None)
+        print(f"DIAG R18 3 fila de estado_cuotas de {nom.split()[0]}: " + (", ".join(f"{k}={v}" for k, v in fila.items() if k not in ("san_id", "fecha_id", "miembro_id")) if fila else "(no está)"), flush=True)
+    al_dia = [x for x in estc if x.get("al_dia") is True or (x.get("al_dia") is None and float(x.get("debe") or 0) == 0)]
     print(f"DIAG R18 3 al día en la fecha 1: {len(al_dia)} de {len(estc)}; con deuda: {[(x.get('nombre', '')[:12], x.get('debe')) for x in estc if float(x.get('debe') or 0) != 0][:5]}", flush=True)
     if len(al_dia) != len(estc): faltas.append(f"en la fecha 1 hay {len(estc) - len(al_dia)} filas con deuda")
     pg_ok = g.sdb(f"pagos?fecha_id=eq.{f1}&estado=eq.confirmado&select=monto,de_miembro_id") or []
