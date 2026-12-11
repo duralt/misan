@@ -103,7 +103,7 @@ def posicion(t):
     return next((i for i, x in enumerate(ORDEN) if t and t.startswith(x)), -1)
 
 
-def responder(p, m, nombre, por_numeros):
+def responder(p, m, nombre, por_numeros, comision_calculadora=False):
     """Contesta UNA pregunta del paso a paso."""
     if m.startswith("¿Cómo se llama"):
         g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
@@ -130,13 +130,16 @@ def responder(p, m, nombre, por_numeros):
     elif m.startswith("¿A quién se le paga"):
         tocar(p, r"^A mí, y yo entrego", espera=8)
     elif m.startswith("¿Cobras comisión"):
-        tocar(p, r"^No\b", espera=8)
+        if comision_calculadora:   # la calculadora ya trae su comisión: se deja y se sigue
+            tocar(p, r"^Seguir$", espera=8)
+        else:
+            tocar(p, r"^No\b", espera=8)
     elif m.startswith("¿Cuándo se rifa"):
         raise Falla("se preguntó «¿Cuándo se rifa?» (ya no debe)", leido(p))
 
 
 
-def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False):
+def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False, comision_calculadora=False):
     """Responde las preguntas que salgan hasta «Así queda tu san» y toca «Crear san».
     Devuelve (página, vio_creando, pendientes, texto del resumen). `recargar_en`: recarga la página UNA vez al llegar a cada pregunta."""
     por_numeros = rama == "numeros"
@@ -166,7 +169,7 @@ def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False):
         if m.startswith("Así queda"):
             resumen = " | ".join(u.leidos(p))
             break
-        responder(p, m, nombre, por_numeros)
+        responder(p, m, nombre, por_numeros, comision_calculadora)
         p.wait_for_timeout(1500)
     exige(ultima.startswith("Así queda"), f"{rama}: no se llegó a «Así queda tu san»", p)
     g.foto(p, f"{nombre_foto}-resumen", f"{rama}: «Así queda tu san»", "paso a paso", abajo=False)
@@ -719,6 +722,7 @@ def r8():
     pend0 = [a for a in lista if a.get("pendiente")]
     info0 = [a for a in lista if not a.get("pendiente")]
     exige(len(pend0) >= 2 and len(info0) >= 3, "preparación del robot: debe haber avisos pendientes e informativos", pd, f"{len(pend0)} pendientes y {len(info0)} informativos en la base")
+    g.nota("ACEPTACION R8 pantalla de Avisos: " + u.volcado(pd, 700))
     exige(hay(pd, rf"Pendiente \({len(pend0)}\)"), f"Avisos debe mostrar «Pendiente ({len(pend0)})»", pd, f"{len(pend0)} pendientes en la base")
     g.foto(pd, "r8-avisos", "R8: Avisos con pendientes e informativos", "Inicio → Avisos", abajo=True)
     # (a) un pendiente se abre y SIGUE
@@ -820,7 +824,7 @@ def r11():
     g.foto(p, "r11-calculadora", "R11: calculadora con 8 números × RD$1,500 semanal, comisión 2 %", "Inicio → Calculadora", abajo=False)
     toco(p, r"^Crear un san con estos datos$", "«Crear un san con estos datos»")
     p.wait_for_timeout(2500)
-    p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11")
+    p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11", comision_calculadora=True)
     exige("1,500" in resumen or "1500" in resumen, "el resumen debe llevar la cuota de la calculadora (RD$1,500)", p, f"resumen: {resumen[:200]}")
     exige(re.search(r"\b8\b", resumen) is not None, "el resumen debe llevar los 8 números de la calculadora", p, f"resumen: {resumen[:200]}")
     comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia": 2}, p, visto, "R11")
