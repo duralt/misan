@@ -1234,7 +1234,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(
-                'No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.',
+                textoNoPidieronTurno(sorteoEnLaApp: modoReal && _seSortea),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -3321,3 +3321,8 @@ class EleccionSinApp extends StatelessWidget {
         ],
       );
 }
+
+/// H15: lo que dice «Sin turno todavía»; con sorteo en la app no hay botón «Acomodar», así que no se menciona.
+String textoNoPidieronTurno({required bool sorteoEnLaApp}) => sorteoEnLaApp
+    ? 'No pidieron turno. Sus fechas salen en el sorteo, cuando todos acepten.'
+    : 'No pidieron turno. Toca «Acomodar» y MiSan los reparte.';

@@ -1364,7 +1364,7 @@ void main() {
     expect(find.text('2 números · cobra RD\$20,000'), findsOneWidget);
     expect(find.text('3 números · cobra RD\$30,000'), findsOneWidget);
     expect(find.text('5 números · cobra RD\$50,000'), findsOneWidget);
-    expect(find.text('No pidieron turno. Toca “Acomodar” y MiSan los reparte por sorteo.'),
+    expect(find.text('No pidieron turno. Toca «Acomodar» y MiSan los reparte.'),
         findsOneWidget);
     expect(find.text('Turno pedido'), findsNWidgets(3));
     // Fechas
