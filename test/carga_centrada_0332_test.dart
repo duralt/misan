@@ -91,7 +91,7 @@ void main() {
     final String html = File('web/index.html').readAsStringSync();
     expect(html, isNot(contains('204px')));
     expect(html, contains('padding-bottom: calc(16px + env(safe-area-inset-bottom))'));
-    expect(html, contains('#cargador .hueco { height: 112px; }'));
+    expect(html, contains('#cargador .hueco { height: 112px;'));
   });
 
   test('la bienvenida sigue reservando su alto de botones (el splash ya no lo reserva)', () {

@@ -14,7 +14,7 @@ class PantallaSplash extends StatefulWidget {
   State<PantallaSplash> createState() => _EstadoSplash();
 }
 
-class _EstadoSplash extends State<PantallaSplash> with SingleTickerProviderStateMixin {
+class _EstadoSplash extends State<PantallaSplash> with TickerProviderStateMixin {
   static const Duration _llenado = Duration(milliseconds: 1000);
   static const Duration _fundido = Duration(milliseconds: 250);
   static const Duration _subida = Duration(milliseconds: 300);
