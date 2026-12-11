@@ -985,10 +985,20 @@ def entrar_con_enlace(cuenta, cod, doble=False):
 def volcar_png(nombre, pagina):
     """Imprime la captura (390×844, sin escala) en base64 en el registro, en trozos, para reconstruirla fuera."""
     import base64
+    import time as _t
     b = base64.b64encode(pagina.screenshot(scale="css")).decode()
-    for k in range(0, len(b), 6000):
-        print(f"IMG|{nombre}|{k // 6000}|{b[k:k + 6000]}", flush=True)
-    print(f"IMG|{nombre}|FIN|{len(b)}", flush=True)
+
+    def emitir(linea):
+        for _ in range(200):
+            try:
+                print(linea, flush=True)
+                return
+            except BlockingIOError:
+                _t.sleep(0.2)
+    for k in range(0, len(b), 3000):
+        emitir(f"IMG|{nombre}|{k // 3000}|{b[k:k + 3000]}")
+        _t.sleep(0.03)
+    emitir(f"IMG|{nombre}|FIN|{len(b)}")
 
 
 def r13():
