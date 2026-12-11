@@ -10,6 +10,7 @@ import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
+import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
@@ -27,6 +28,33 @@ String _frecuenciaTexto(String f) {
     default:
       return 'mensual';
   }
+}
+
+/// Primera palabra del nombre, en minúsculas, sin tildes ni signos («Pedro R.» → «pedro»). Vacía si no hay.
+String _primerNombre(String? texto) {
+  const String con = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+  const String sin = 'aaaaaeeeeiiiiooooouuuunc';
+  final StringBuffer b = StringBuffer();
+  for (final int r in (texto ?? '').toLowerCase().runes) {
+    final String c = String.fromCharCode(r);
+    final int i = con.indexOf(c);
+    b.write(i >= 0 ? sin[i] : c);
+  }
+  final List<String> palabras = b
+      .toString()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .split(' ')
+      .where((String w) => w.isNotEmpty)
+      .toList();
+  return palabras.isEmpty ? '' : palabras.first;
+}
+
+/// Verdadero si la invitación y la cuenta son de la misma persona: la primera palabra de los dos nombres es
+/// igual (sin mayúsculas, tildes ni signos). Si falta uno de los nombres, también: no se pregunta nada.
+bool nombresCoinciden(String? invitado, String? cuenta) {
+  final String a = _primerNombre(invitado);
+  final String b = _primerNombre(cuenta);
+  return a.isEmpty || b.isEmpty || a == b;
 }
 
 /// La página del enlace de invitación (/u/<clave>) en el modo real. Se ve sin sesión (con
@@ -149,6 +177,35 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     }
   }
 
+  /// Invitación personal a nombre de otra persona: «¿Eres …?» antes de pedir el celular y de aceptar. Verdadero si
+  /// puede seguir (los nombres coinciden, falta alguno, o dijo «Sí, soy yo»). Mismo candado que el celular:
+  /// un segundo toque en «Aceptar» no abre otro diálogo.
+  Future<bool> _esTuya(InvitacionReal inv) async {
+    if (_pidiendoCelular) return false;
+    final String crudo = (inv.paraNombre ?? '').trim();
+    final String invitado = RegExp(r'^Invitación \d+$').hasMatch(crudo) ? '' : crudo;
+    final String cuenta = (sanesReales.persona?.nombreCompleto ?? '').trim();
+    if (!inv.personal || nombresCoinciden(invitado, cuenta)) return true;
+    _pidiendoCelular = true;
+    try {
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: Text('¿Eres $invitado?'),
+          content: Text('Esta invitación es para $invitado y tú entraste como $cuenta. '
+              'Si no es tuya, no la aceptes: mándale el enlace a esa persona.'),
+          actions: <Widget>[
+            OutlinedButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('No es mía')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, soy yo')),
+          ],
+        ),
+      );
+      return si == true;
+    } finally {
+      _pidiendoCelular = false;
+    }
+  }
+
   /// Invitación personal: «Aceptar» (`aceptar_invitacion`) o «No voy» (`rechazar_invitacion`).
   Future<void> _responder(bool acepta) async {
     final InvitacionReal? inv = _inv;
@@ -159,6 +216,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       nav.pushNamed('/entrar');
       return;
     }
+    if (acepta && (!await _esTuya(inv) || !mounted)) return;
     if (acepta && (!await _conCelular() || !mounted)) return;
     setState(() {
       _uniendo = true;
