@@ -1058,6 +1058,10 @@ def r13():
     def paso5():
         d1 = date.fromisoformat(str(f1["fecha"])[:10])
         R.rpc("elegir_forma_de_cobro", p_san=sid, p_forma="transferencia")
+        for k_, m_ in enumerate(x for x in ms if x["id"] in cods and x["id"] not in (pedro["id"], luis["id"])):   # las otras dos aceptan por RPC (preparación del robot)
+            cx = g.cuenta(f"r13x{k_}", m_["nombre"].split()[0], "Extra", creadas=g.CREADAS)
+            st_c, x_c = cx.rpc("aceptar_invitacion", p_codigo=cods[m_["id"]])
+            print(f"DIAG R13 {m_['nombre'].split()[0]} acepta por RPC: HTTP {st_c}", flush=True)
         st_a, x_a = R.rpc("activar_san", p_san=sid)
         print(f"DIAG R13 activar_san (robot, para poder pagar): HTTP {st_a} {u.msg(x_a)[:120] if st_a >= 300 else 'activo'}; estado del san: {(g.sdb(f'sanes?id=eq.{sid}&select=estado') or [{}])[0].get('estado')}", flush=True)
         comp = comprobante(R)
