@@ -119,7 +119,7 @@ void main() {
 
   testWidgets('invitación personal: se ve completa y «Aceptar» llama una vez a aceptar_invitacion con el código',
       (WidgetTester tester) async {
-    final ServidorFalso f = servidorConSesion();
+    final ServidorFalso f = servidorConSesion(nombre: 'Elsa', apellido: 'Mora');
     f.respuestasRpc['ver_invitacion'] = <Object?>[fila()];
     prepararReal(f);
     telefonoReal(tester);

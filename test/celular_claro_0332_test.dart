@@ -29,7 +29,7 @@ void main() {
 
   Future<void> abrirHoja(WidgetTester tester, {required String? nombre}) async {
     telefonoReal(tester);
-    final ServidorFalso f = servidorConSesion();
+    final ServidorFalso f = nombre == null ? servidorConSesion(nombre: '', apellido: '') : servidorConSesion();
     f.respuestasRpc['mi_celular'] = <Object?>[];
     f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionGeneral()];
     prepararReal(f);
