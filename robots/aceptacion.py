@@ -459,6 +459,7 @@ def r9():
 
 
 # ------------------------------------------------------------------ ayudas para R5 a R8
+MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -920,7 +921,7 @@ def r3():
         m = next((m for m in ms if m["nombre"].split()[0] in texto and m.get("rol") != "organizadora"), None)
         exige(m is not None, f"el mensaje de la fila {i + 1} debe llevar el nombre de la persona", p, f"texto: {texto[:140]}")
         esperadas = sorted(por.get(m["id"], []))
-        faltan = [f for f in esperadas if f"{int(f[8:10])} {MESES[int(f[5:7]) - 1]}" not in texto]
+        faltan = [f for f in esperadas if f"{int(f[8:10])} de {MESES_LARGOS[int(f[5:7]) - 1]}" not in texto and f"{int(f[8:10])} {MESES[int(f[5:7]) - 1]}" not in texto]
         n = int(float(m["numeros"]))
         exige(not faltan and re.search(rf"\b{n}\b", texto) and re.search(r"RD\$ ?[\d,]+", texto),
               f"el mensaje de {m['nombre'].split()[0]} debe llevar sus {n} números, lo que paga y TODAS sus fechas {esperadas}", p,
