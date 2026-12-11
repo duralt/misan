@@ -1068,7 +1068,7 @@ def r13():
         exige(hallada, "H5: en Armar debe haber la fecha de Pedro", q5, "")
         q5.wait_for_timeout(1500)
         print("DIAG R13 H5 Armar con la fecha de Pedro abierta: " + " | ".join(u.leidos(q5))[:700].replace("\n", " · "), flush=True)
-        rx5 = re.compile(r"^Pedro Rosario · 1 de sus 2 números")
+        rx5 = re.compile(r"^Pedro Rosario\s+1 de sus 2 números")
         cand = None
         for loc in u._candidatos(q5, rx5) + [q5.get_by_label(rx5)]:
             try:
@@ -1135,14 +1135,14 @@ def r13():
             malos.append("sigue la línea vieja «Turno RD$7,000 − tu cuota RD$2,000»")
         base_t = set(u.leidos(ps3))
         abierta = False
-        for etiqueta in (r"^Marta D\. · 1 número", r"^Rosa T\. · 1 número", r"mié 17 feb 2027", r"jue 17 dic 2026", r"^Ver el detalle"):
+        for etiqueta in (r"^mié 17 feb 2027", r"^jue 17 dic 2026", r"^Ver el detalle"):
             if not g.opt(ps3, etiqueta, 3):
                 continue
             ps3.wait_for_timeout(2200)
             nuevo_t = [x for x in u.leidos(ps3) if x not in base_t]
             hoja = norm(" | ".join(nuevo_t))
             print(f"DIAG R13 H3 tocar «{etiqueta}» (san formando) deja nuevo en pantalla: " + (hoja[:600] or "(nada nuevo)"), flush=True)
-            if nuevo_t and re.search(r"Cuadro de diálogo|Cerrar|Volver|cobra|Cobra", hoja):
+            if nuevo_t and re.search(r"Cuadro de diálogo|Alerta|Cerrar|cobra RD|Cobra RD", hoja):
                 abierta = True
                 if "RD$0" in hoja:
                     malos.append(f"la hoja abierta con «{etiqueta}» muestra «RD$0»")
@@ -1152,7 +1152,7 @@ def r13():
                     if "Quién le paga y cuánto sale cuando empiece el san." not in hoja:
                         malos.append(f"la hoja de «{etiqueta}» no dice «Quién le paga y cuánto sale cuando empiece el san.»")
                 g.foto(ps3, "r13-hoja-cobro-formando", "R13: hoja de un cobro con el san formándose", f"Cobros → {etiqueta}", abajo=False)
-                if not g.opt(ps3, r"^Cerrar$|^Volver$", 3):
+                if not g.opt(ps3, r"^Cerrar$", 3):
                     ps3.keyboard.press("Escape")
                 ps3.wait_for_timeout(1200)
         if not abierta:
