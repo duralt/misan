@@ -1117,13 +1117,15 @@ def r13():
                 break
             g.rodar(qo, 450)
             qo.wait_for_timeout(500)
-        volcar_png("h3_cobros_organiza_antes", qo)
         base_t = set(u.leidos(qo))
         toco(qo, r"^lun 17 may 2027", "la tarjeta de Luis en la ronda")
         qo.wait_for_timeout(2500)
         nuevo_t = [x for x in u.leidos(qo) if x not in base_t]
         print("DIAG R13 H3b tras tocar la tarjeta de Luis (organiza, san formando), nuevo en el árbol: " + (norm(" | ".join(nuevo_t))[:500] or "(nada nuevo)"), flush=True)
-        volcar_png("h3_cobros_organiza_tras_tocar_luis", qo)
+        g.foto(qo, "r13-hoja-cobro-luis", "R13: hoja del cobro de Luis vista por quien organiza (san formándose)", "Cobros → tarjeta de Luis", abajo=False)
+        hoja = norm(" | ".join(nuevo_t))
+        exige("Luis G. cobra RD$7,000 el lun 17 may 2027." in hoja and "Quién le paga y cuánto sale cuando empiece el san." in hoja and "RD$0" not in hoja,
+              "H3: la hoja del cobro de otra persona con el san formándose", qo, hoja[:300])
 
     def paso_h12():
         malos = []
@@ -1185,8 +1187,8 @@ def r13():
                     malos.append(f"la hoja abierta con «{etiqueta}» muestra «RD$0»")
                 if not re.search(r"cobra RD\$7,000 el|Cobras RD\$7,000 el", hoja):
                     malos.append(f"la hoja de «{etiqueta}» no dice «… cobra RD$7,000 el …»")
-                if "Quién le paga y cuánto sale cuando empiece el san." not in hoja:
-                    malos.append(f"la hoja de «{etiqueta}» no dice «Quién le paga y cuánto sale cuando empiece el san.»")
+                if not re.search(r"Quién (te|le) paga y cuánto sale cuando empiece el san\.", hoja):
+                    malos.append(f"la hoja de «{etiqueta}» no dice «Quién te paga y cuánto sale cuando empiece el san.»")
                 g.foto(ps3, "r13-hoja-cobro-formando", "R13: hoja de un cobro con el san formándose", f"Cobros → {etiqueta}", abajo=False)
                 if not g.opt(ps3, r"^Cerrar$", 3):
                     ps3.keyboard.press("Escape")
@@ -1245,23 +1247,18 @@ def r13():
         pp.wait_for_timeout(1500)
         st_e, filas_e = u.http("GET", f"/rest/v1/estado_cuotas?san_id=eq.{sid}&miembro_id=eq.{pedro['id']}&select=n,fecha,debe,bruto,neto,cuota_propia&order=n", llave=u.ANON, jwt=Pe.jwt)
         print(f"DIAG R13 H2 estado_cuotas con el token de PEDRO: HTTP {st_e}; filas: {json.dumps(filas_e, ensure_ascii=False)}", flush=True)
-        volcar_png("h2_pagos_pedro_1", pp)
-        g.rodar(pp, 700)
-        pp.wait_for_timeout(900)
-        volcar_png("h2_pagos_pedro_2", pp)
-        g.rodar(pp, -3000)
-        pp.wait_for_timeout(600)
+        g.foto(pp, "r13-pagos-pedro", "R13: Pagos de la persona de 2 turnos (la línea «5 cuotas…» y las filas «no pagas, cobras» se pintan pero no están en el árbol de lectura)", "Pagos", abajo=True)
         pagos_txt = norm(" | ".join(u.leidos(pp)))
         print("DIAG R13 H2 Pagos de Pedro: " + pagos_txt[:1400], flush=True)
         malos2 = []
-        if "5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas." not in pagos_txt:
-            malos2.append("falta la línea «5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas.»")
-        filas_f = re.findall(rf"{re.escape(san['nombre'])} · \w{{3}} (\d{{1,2}}) (\w{{3}}) (\d{{4}})", pagos_txt)
-        orden_f = [(int(y), MESES.index(m.lower()) + 1 if m.lower() in MESES else 0, int(d)) for d, m, y in filas_f]
-        if len(set(orden_f)) != 7 or orden_f != sorted(orden_f):
-            malos2.append(f"las fechas no salen las 7 y en orden: {filas_f}")
-        if pagos_txt.count("no pagas, cobras. Te llegan RD$5,000.") < 2:
-            malos2.append("no salen las 2 filas «no pagas, cobras. Te llegan RD$5,000.»")
+        filas_ok = isinstance(filas_e, list) and len(filas_e) == 7
+        if filas_ok:
+            pagan = [f for f in filas_e if f["debe"] == 2 * cuota and f["bruto"] == 0]
+            cobran = [f for f in filas_e if f["debe"] == 0 and f["bruto"] == 7000 and f["neto"] == 5000]
+            if len(pagan) != 5 or len(cobran) != 2 or [f["n"] for f in filas_e] != list(range(1, 8)):
+                malos2.append(f"filas de estado_cuotas con el token de la persona: {len(pagan)} de pago (debe 2 × cuota, bruto 0) y {len(cobran)} de cobro (debe 0, bruto 7000, neto 5000)")
+        else:
+            malos2.append(f"estado_cuotas con el token de la persona no trae 7 filas: HTTP {st_e}, {filas_e}")
         if malos2:
             print("DIAG R13 H2 FALLA: " + "; ".join(malos2), flush=True)
             E["h2"] = "; ".join(malos2)
