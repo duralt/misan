@@ -41,11 +41,11 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   if (porNumeros && (porFecha % escala != 0 || cupo % escala != 0)) {
     throw ErrorDeServidor('Los números por fecha y el cupo van en números enteros.');
   }
-  if (porNumeros && !cantidadValida(n.topeNumeros, escala)) {
+  if (porNumeros && !n.sinTope && !cantidadValida(n.topeNumeros, escala)) {
     throw ErrorDeServidor(textoMediosOEnteros);
   }
   // Mis números al crear: uno (o ½ si el tope es de medio); en /armar se ponen los de verdad.
-  final int misUnidades = porNumeros && n.topeNumeros < escala ? n.topeNumeros : escala;
+  final int misUnidades = porNumeros && !n.sinTope && n.topeNumeros < escala ? n.topeNumeros : escala;
   return <String, Object?>{
     'nombre': n.nombre.trim(),
     'modalidad': porNumeros ? 'por_numeros' : 'igual',
@@ -54,7 +54,8 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'cuota': n.cuota,
     'cupo': porNumeros ? numerosDelServidor(cupo, escala) : n.participantes,
     'numeros_por_fecha': porNumeros ? numerosDelServidor(porFecha, escala) : 1,
-    if (porNumeros) 'tope_por_persona': numerosDelServidor(n.topeNumeros, escala),
+    // «Sin tope» (fechas a mano, 0.33.0): nulo. Quien lleva más de lo que cobra una fecha cobra en varias.
+    if (porNumeros) 'tope_por_persona': n.sinTope ? null : numerosDelServidor(n.topeNumeros, escala),
     if (porNumeros && n.topePersonas != null) 'tope_personas': n.topePersonas,
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
@@ -692,7 +693,11 @@ String enlaceDelSan(String sanId) => enlaceDeInvitacion(claveNormal(sanesReales.
 /// es del san y todavía tiene lugar; si no, la persona queda sin turno y se dice por qué en [avisos]. Sin
 /// fecha, la persona queda sin turno (se reparte como siempre). Quien organiza, si va en la lista, lleva los
 /// números de su fila. Nulo si el san todavía no está leído.
-Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
+///
+/// 0.33.0: quien lleva más números de los que cobra una fecha cobra en varias fechas: la fecha de su fila es
+/// la de UNO de sus turnos (pedido, de hasta lo que cobra una fecha) y el resto queda sin fecha. Con [aMano]
+/// (san con fechas a mano) la app coloca después a todos los que quedaron sin fecha ([Armado.acomodar]).
+Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMano = false}) {
   final San? san = sanesReales.sanParaArmar(sanId);
   if (san == null) return null;
   Armado a = armadoInicial(san);
@@ -707,46 +712,52 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos) {
       }
       u ~/= 2;
     }
+    // Lo que va en la fecha pedida: un turno, de hasta lo que cobra una fecha.
+    final int turno = u > a.porFecha ? a.porFecha : u;
     int? fecha;
     final DateTime? df = f.fecha;
     if (df != null) {
       final int i = a.fechas.indexWhere((DateTime x) => x.year == df.year && x.month == df.month && x.day == df.day);
       if (i < 0) {
         avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: no es una fecha de este san.');
-      } else if (a.faltanEn(i) < u) {
+      } else if (a.faltanEn(i) < turno) {
         avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: esa fecha ya está llena.');
       } else {
         fecha = i;
       }
     } else if (f.pedido != null && a.fechas.isNotEmpty) {
       final int i = f.pedido == 0 ? 0 : a.fechas.length - 1;
-      if (a.faltanEn(i) >= u) fecha = i;
+      if (a.faltanEn(i) >= turno) fecha = i;
     }
+    String? id;
     if (fi == d.yoFila && a.organizaId != null) {
-      final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
-      if (i >= 0) {
-        try {
-          a = a.cambiarPuesto(i, numeros: u, fecha: fecha);
-        } catch (_) {
-          avisos.add('${f.nombre}: ${textoTopePorFecha(a.porFecha, a.escala)}');
-        }
+      id = a.organizaId;
+      // Sus números (todos sin fecha) y, si pidió fecha, uno de sus turnos ahí.
+      a = a.quitarPuestos(id!).cambiarTotal(id, u);
+    } else {
+      try {
+        final (Armado b, String nuevo) = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, sinApp: !d.conEnlace);
+        a = b;
+        id = nuevo;
+      } catch (_) {
+        avisos.add('No pudimos poner a ${f.nombre}: agrégala desde aquí.');
         continue;
       }
     }
-    try {
-      a = a.agregar(miembroImportado(f.nombre, f.telefonoOk), u, fecha: fecha, sinApp: !d.conEnlace).$1;
-    } catch (_) {
-      avisos.add('No pudimos poner a ${f.nombre}: agrégala desde aquí.');
-    }
+    if (fecha != null) a = a.colocar(id, fecha, numeros: turno, pedido: true);
   }
   // Quien organiza no está en la lista: lleva sus números aparte (el cupo ya los cuenta).
   final int? mis = d.misUnidades;
   if (d.yoFila == null && mis != null && a.organizaId != null) {
-    final int i = a.puestos.indexWhere((Puesto p) => p.personaId == a.organizaId);
-    if (i >= 0 && a.puestos[i].numeros != mis && mis <= a.porFecha) {
-      a = a.cambiarPuesto(i, numeros: mis, fecha: a.puestos[i].fecha);
+    final String yoId = a.organizaId!;
+    if (a.numerosDe(yoId) != mis && (aMano || mis <= a.porFecha)) {
+      final int? suFecha = a.fechaDe(yoId);
+      a = a.quitarPuestos(yoId).cambiarTotal(yoId, mis);
+      if (suFecha != null && mis <= a.porFecha) a = a.colocar(yoId, suFecha, pedido: true);
     }
   }
+  // Con fechas a mano, la app pone a los demás en las fechas libres (las del Excel se respetan).
+  if (aMano && a.sinFecha.isNotEmpty) a = a.acomodar(semilla: san.clave ?? 'AAAA-AAAA').armado;
   return a;
 }
 

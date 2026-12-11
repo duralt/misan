@@ -90,9 +90,17 @@ Map<String, Object?> armadoAJson(Armado a) => <String, Object?>{
       if (a.organizaId != null) 'organizaId': a.organizaId,
     };
 
-/// Un san sin terminar viejo puede traer a alguien partido en dos fechas: se abre sin romperse y
-/// esa persona pasa a «Sin turno todavía» con la nota «Cada persona cobra en una sola fecha.».
-Armado armadoDeJson(Map<String, Object?> j) => _armadoCrudo(j).sinPartidos();
+/// 0.33.0: quien cobra en varias fechas se abre tal cual (ya no se junta en un solo puesto sin fecha).
+/// La marca «partida» que dejaba la 0.32 se quita al abrir: ya no dice nada.
+Armado armadoDeJson(Map<String, Object?> j) {
+  final Armado a = _armadoCrudo(j);
+  if (!a.marcas.containsValue(Armado.marcaPartida)) return a;
+  Armado r = a;
+  for (final MapEntry<String, String> e in a.marcas.entries) {
+    if (e.value == Armado.marcaPartida) r = r.sinMarca(e.key);
+  }
+  return r;
+}
 
 Armado _armadoCrudo(Map<String, Object?> j) => Armado(
       fechas: <DateTime>[for (final Object? f in j['fechas']! as List<Object?>) _leerDia(f! as String)],

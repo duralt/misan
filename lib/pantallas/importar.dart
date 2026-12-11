@@ -232,7 +232,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     return <String?>[
       for (int i = 0; i < _filas.length; i++)
         problemaDeFila(_filas[i], _valor, hayFechas: _hayFechas, multiploTotal: _multiploTotal) ??
-            (dos.contains(i) ? textoUnaFecha : null),
+            (dos.contains(i) ? textoUnaFila : null),
     ];
   }
 
