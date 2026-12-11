@@ -1666,7 +1666,7 @@ def r14():
         # la app debe abrir normal y el cargador irse
         hecho = False
         for _ in range(40):
-            if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear|Inicio|Continuar|Seguir"):
+            if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear|Inicio|Continuar|Seguir|Tu correo|Enviarme el código"):
                 hecho = True
                 break
             p.wait_for_timeout(1000)
