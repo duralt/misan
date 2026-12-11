@@ -1489,7 +1489,7 @@ def pasos(G):
                 tocar(q, r"^Agregar persona$", espera=10)
                 try:
                     esperar(q, r"Con su enlace", espera=8)
-                    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                    q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=6000)
                     break
                 except Exception:
                     q.wait_for_timeout(1500)
@@ -1502,17 +1502,17 @@ def pasos(G):
                 pasos_hechos.append(f"G5 ciclo {k}: agregar")
                 if k > 1:
                     for _j in range(3):
-                        if q.get_by_role("textbox", name=re.compile(r"Para quién es")).count() > 0:
+                        if q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).count() > 0:
                             break   # 0.32.5: tras enviar, la hoja ya vuelve sola al formulario vacío
                         tocar(q, r"^Agregar otra persona$", espera=8)
                         q.wait_for_timeout(1500)
                         try:
-                            q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+                            q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=6000)
                             break
                         except Exception:
                             continue
                 if para:
-                    escribir_libre(q, r"Para quién es", para)
+                    escribir_libre(q, r"Para quién es|A quién se lo mandas", para)
                 if con_turnos:
                     tocar(q, rf"^{turno}$", espera=6)
                     q.wait_for_timeout(800)

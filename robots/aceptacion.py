@@ -181,7 +181,7 @@ def hoja_agregar(q):
         tocar(q, r"^Agregar persona$", espera=10)
         try:
             esperar(q, r"Con su enlace", espera=8)
-            q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=6000)
+            q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=6000)
             return
         except Exception:
             q.wait_for_timeout(1500)
@@ -200,7 +200,7 @@ def r4():
     q.wait_for_timeout(1500)
     # persona 1 (la que va a aceptar): «Agregar» y «Enviarle la invitación por WhatsApp» en ESE toque
     hoja_agregar(q)
-    g.escribir_libre(q, r"Para quién es", "Yaritza")
+    g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Yaritza")
     g.capturado(q)
     tocar(q, r"^Agregar$", espera=8)
     esperar(q, r"Listo: agregamos a", espera=15)
@@ -219,9 +219,9 @@ def r4():
     exige(cod1 in texto and "Yaritza" in texto, "el mensaje debe llevar el código y el nombre de ESA persona", q, f"texto: {texto[:120]}")
     g.foto(q, "r4-hoja-agregada", "R4: «Listo: agregamos a Yaritza.» con los botones de enviar y copiar", "Armar → Agregar persona → Agregar", abajo=False)
     # persona 2: queda sin aceptar
-    tocar(q, r"^Agregar otra persona$", espera=8) if q.get_by_role("textbox", name=re.compile(r"Para quién es")).count() == 0 else None
-    q.get_by_role("textbox", name=re.compile(r"Para quién es")).first.wait_for(timeout=8000)
-    g.escribir_libre(q, r"Para quién es", "Nicolás Segundo")
+    tocar(q, r"^Agregar otra persona$", espera=8) if q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).count() == 0 else None
+    q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=8000)
+    g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Nicolás Segundo")
     tocar(q, r"^Agregar$", espera=8)
     esperar(q, r"Listo: agregamos a", espera=15)
     q.wait_for_timeout(800)
@@ -304,7 +304,17 @@ def bajar(p, nombre, accion, paso):
 
 def r9():
     R = g.cuenta("r9", "Rosa", "Nueve", creadas=g.CREADAS)
-    g.crear_san(R, "San R9", cuota=1000, cupo=4, primer_pago=(g.hoy() - timedelta(days=7)).isoformat())
+    M = g.cuenta("r9m", "Josué", "Nueve", creadas=g.CREADAS)
+    f0 = g.hoy() - timedelta(days=7)
+    sid = g.crear_san(R, "San R9", cuota=1000, cupo=2, primer_pago=f0.isoformat())
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]},
+             {"nombre": f"{M.nombre} {M.apellido}", "telefono": M.telefono, "numeros": 1, "cobros": [{"n": 2, "numeros": 1, "pedido": True}]}]
+    g.armar(R, sid, g.fechas_semanales(f0, 2), gente)
+    g.aceptar(sid, M)
+    st, x = R.rpc("activar_san", p_san=sid)
+    if st >= 300:
+        R.rpc("sortear_reparto", p_san=sid)
+        R.rpc("activar_san", p_san=sid)
     p = g.contexto(R, gancho=False)
     R.pagina = p
     u.abrir_app(R)
@@ -345,6 +355,7 @@ def r9():
     bajar(q, "excel-san", lambda: tocar(q, r"Descargar Excel (completo )?del san|Descargar Excel completo", espera=8), "«Descargar Excel completo del san»")
     tocar(q, r"^Más opciones$", espera=8)
     q.wait_for_timeout(1000)
+    exige(hay(q, r"Cuadre del san|Mi cuadre"), "el menú del san debe tener «Cuadre del san»", q, "")
     tocar(q, r"^Cuadre del san$|^Mi cuadre$", espera=8)
     esperar(q, r"Descargar (el|este) cuadre", espera=15)
     bajar(q, "cuadre", lambda: tocar(q, r"^Descargar (el|este) cuadre", espera=8), "Cuadre → «Descargar este cuadre»")
