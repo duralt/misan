@@ -3723,6 +3723,25 @@ class Armado {
         ],
       );
 
+  /// Cambia de fecha el turno [i] de una persona que lleva varios (0.33.0): a otra fecha (si ya cobraba
+  /// ahí, se juntan) o, con [fecha] nula, de vuelta a sus números sin fecha.
+  Armado moverTurno(int i, int? fecha) {
+    final Puesto p = puestos[i];
+    if (fecha != null) return cambiarPuesto(i, numeros: p.numeros, fecha: fecha);
+    if (p.fecha == null) return this;
+    final List<Puesto> otros = <Puesto>[
+      for (int k = 0; k < puestos.length; k++)
+        if (k != i) puestos[k],
+    ];
+    final int pend = otros.indexWhere((Puesto q) => q.personaId == p.personaId && q.fecha == null);
+    if (pend >= 0) {
+      otros[pend] = Puesto(p.personaId, otros[pend].numeros + p.numeros);
+    } else {
+      otros.insert(i, Puesto(p.personaId, p.numeros));
+    }
+    return _con(puestos: otros);
+  }
+
   /// Deja a la persona [id] sin números (sigue en la lista): para ponerle otros con [cambiarTotal].
   Armado quitarPuestos(String id) => _con(puestos: <Puesto>[
         for (final Puesto p in puestos)

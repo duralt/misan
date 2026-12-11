@@ -838,7 +838,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     int maximo = persona.excepcion ? a.cupo : a.tope - otros;
     if (p.numeros + a.sinDueno < maximo) maximo = p.numeros + a.sinDueno;
     if (p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) maximo = p.numeros + a.faltanEn(p.fecha!);
-    if (maximo > a.porFecha) maximo = a.porFecha;
+    // Un turno con fecha lleva hasta lo que cobra una fecha; los números sin fecha de quien lleva varios
+    // turnos (fechas a mano, 0.33.0) pueden ser más. Con sorteo, nadie pasa de lo que cobra una fecha.
+    if ((p.fecha != null || (modoReal && _seSortea)) && maximo > a.porFecha) maximo = a.porFecha;
     return maximo < p.numeros ? p.numeros : maximo;
   }
 
@@ -924,6 +926,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         armado: () => _a,
         personaId: puesto.personaId,
         fecha: puesto.fecha,
+        seSortea: modoReal && _seSortea,
         alCambiar: _poner,
         alQuitar: (Armado antes, String nombre) async {
           if (!cerrarUnaVez(hoja)) return;
@@ -1224,7 +1227,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     return KeyedSubtree(
       key: _claveSin,
       child: Grupo(
-        titulo: 'Sin turno todavía (${sin.length})',
+        titulo: 'Sin turno todavía (${_a.personasSinFecha})',
         sangria: 60,
         hijos: <Widget>[
           SeparadorGrupo(
@@ -1236,11 +1239,17 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               ),
             ),
           ),
-          for (final Puesto p in sin)
+          // Cada persona una sola vez (0.33.0: «Rafael · 1 sin fecha» si ya tiene otros turnos).
+          for (final Puesto p in <Puesto>[
+            for (int k = 0; k < sin.length; k++)
+              if (sin.indexWhere((Puesto q) => q.personaId == sin[k].personaId) == k) sin[k],
+          ])
             _filaPuesto(
               t,
               p,
-              subtitulo: '${_numerosTexto(p.numeros, _a.escala)} · cobra ${rd(_a.montoDe(p.numeros))}',
+              subtitulo: _a.fechasDe(p.personaId).isEmpty && _a.pendientesDe(p.personaId) <= _a.porFecha
+                  ? '${_numerosTexto(p.numeros, _a.escala)} · cobra ${rd(_a.montoDe(p.numeros))}'
+                  : '${cantidadCorta(_a.pendientesDe(p.personaId), _a.escala)} sin fecha',
             ),
         ],
       ),
@@ -2182,7 +2191,8 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
   int get _maximo {
     int m = _a.sinDueno < _a.tope ? _a.sinDueno : _a.tope;
-    if (m > _a.porFecha) m = _a.porFecha;
+    // 0.33.0: sin fecha y con un máximo mayor que lo que cobra una fecha, puede llevar más (cobra en varias).
+    if (m > _a.porFecha && (_fecha != null || _a.tope <= _a.porFecha)) m = _a.porFecha;
     if (_fecha == null) return m;
     final int f = _a.faltanEn(_fecha!);
     return f < m ? f : m;
@@ -2522,7 +2532,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 child: Text(_errorMedias!,
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
               ),
-            if (_numeros >= _a.porFecha && (maximo > 1 || _a.escala == 2 || _medias))
+            if (_numeros >= _a.porFecha && _a.tope <= _a.porFecha && (maximo > 1 || _a.escala == 2 || _medias))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(textoTopePorFecha(_a.porFecha, _a.escala),
@@ -2577,10 +2587,14 @@ class _HojaPersona extends StatefulWidget {
     required this.fecha,
     required this.alCambiar,
     required this.alQuitar,
+    this.seSortea = false,
   });
 
   final ValueGetter<Armado> armado;
   final String personaId;
+
+  /// El san se sortea en la app: nadie lleva más de lo que cobra una fecha (0.33.0, PASO 1).
+  final bool seSortea;
 
   /// La fecha del puesto que se tocó (nula: sin fecha).
   final int? fecha;
@@ -2610,8 +2624,73 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     super.dispose();
   }
 
-  int get _indice => _a.puestos
-      .indexWhere((Puesto p) => p.personaId == widget.personaId && p.fecha == _fecha);
+  int get _indice {
+    final int i = _a.puestos.indexWhere((Puesto p) => p.personaId == widget.personaId && p.fecha == _fecha);
+    return i >= 0 ? i : _a.puestos.indexWhere((Puesto p) => p.personaId == widget.personaId);
+  }
+
+  /// Sus turnos, de la fecha más cercana a la más lejana, y al final lo que no tiene fecha.
+  List<int> _suyos(Armado a) => <int>[
+        for (int k = 0; k < a.puestos.length; k++)
+          if (a.puestos[k].personaId == widget.personaId) k,
+      ]..sort((int x, int y) => (a.puestos[x].fecha ?? 1 << 20).compareTo(a.puestos[y].fecha ?? 1 << 20));
+
+  /// Lleva más de un turno (o más números de los que cobra una fecha): se ve la lista de sus turnos.
+  bool _varios(Armado a) => _suyos(a).length > 1 || a.numerosDe(widget.personaId) > a.porFecha;
+
+  /// La lista «Cobra el 17 dic · 1 número» / «1 sin fecha», cada turno con su fecha para cambiar.
+  List<Widget> _turnos(ThemeData t, Armado a) {
+    final List<Widget> filas = <Widget>[];
+    final Set<int> propias = a.fechasDe(widget.personaId).toSet();
+    for (final int k in _suyos(a)) {
+      final Puesto p = a.puestos[k];
+      final int? f = p.fecha;
+      final List<int> destinos = <int>[
+        for (int x = 0; x < a.fechas.length; x++)
+          if (x == f || (!propias.contains(x) && a.faltanEn(x) >= (f == null ? 1 : p.numeros))) x,
+      ];
+      filas.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                f == null
+                    ? '${cantidadCorta(p.numeros, a.escala)} sin fecha'
+                    : 'Cobra el ${diaMes(a.fechas[f])} · ${_numerosTexto(p.numeros, a.escala)}',
+                style: t.textTheme.bodyLarge,
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 150,
+              child: DropdownButtonFormField<int>(
+                key: ValueKey<String>('turno-$k-$f-${p.numeros}'),
+                initialValue: f ?? -1,
+                isExpanded: true,
+                decoration: campo(f == null ? 'Elegir fecha' : 'Fecha'),
+                items: <DropdownMenuItem<int>>[
+                  DropdownMenuItem<int>(value: -1, child: Text(f == null ? 'Sin fecha' : 'Quitarle la fecha')),
+                  for (final int x in destinos)
+                    DropdownMenuItem<int>(value: x, child: Text(fechaCorta(a.fechas[x]), overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (int? v) {
+                  if (v == null || v == (f ?? -1)) return;
+                  if (f == null) {
+                    final int cabe = a.faltanEn(v) < a.porFecha ? a.faltanEn(v) : a.porFecha;
+                    _cambiar(a.colocar(widget.personaId, v, numeros: cabe, pedido: true));
+                  } else {
+                    _cambiar(a.moverTurno(k, v < 0 ? null : v));
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+    return filas;
+  }
 
   void _cambiar(Armado nuevo) {
     widget.alCambiar(nuevo);
@@ -2663,14 +2742,21 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     if (i < 0) return const SizedBox.shrink();
     final Puesto p = a.puestos[i];
     final PersonaArmada persona = a.persona(widget.personaId);
-    final int otros = a.numerosDe(widget.personaId) - p.numeros;
-    int maximo = persona.excepcion ? a.cupo : a.tope - otros;
-    if (p.numeros + a.sinDueno < maximo) maximo = p.numeros + a.sinDueno;
-    if (p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) {
-      maximo = p.numeros + a.faltanEn(p.fecha!);
+    final bool varios = _varios(a);
+    final int total = a.numerosDe(widget.personaId);
+    // «Números» es el TOTAL de la persona (0.33.0). Hasta lo que cobra una fecha, como siempre (un solo turno,
+    // con el sitio de su fecha); con fechas a mano y un máximo mayor, lo de más queda sin fecha y cobra en varias.
+    final int techo = persona.excepcion ? a.cupo : a.tope;
+    final bool puedeVarios = techo > a.porFecha && !widget.seSortea;
+    int maximo = techo;
+    if (total + a.sinDueno < maximo) maximo = total + a.sinDueno;
+    if (!puedeVarios) {
+      if (!varios && p.fecha != null && p.numeros + a.faltanEn(p.fecha!) < maximo) {
+        maximo = p.numeros + a.faltanEn(p.fecha!);
+      }
+      if (maximo > a.porFecha) maximo = a.porFecha;
     }
-    if (maximo > a.porFecha) maximo = a.porFecha;
-    if (maximo < p.numeros) maximo = p.numeros;
+    if (maximo < total) maximo = total;
     final bool telMal = _telefono.malo;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
@@ -2706,25 +2792,46 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               children: <Widget>[
                 Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
                 _Pasos(
-                  valor: p.numeros,
+                  valor: total,
                   minimo: 1,
                   maximo: maximo,
                   escala: a.escala,
                   quitar: a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
                   agregar: a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
                   alCambiar: (int v) {
-                    _cambiar(a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
+                    final bool cabeAhi = p.fecha == null || v - p.numeros <= a.faltanEn(p.fecha!);
+                    if (!varios && v <= a.porFecha && cabeAhi) {
+                      _cambiar(a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
+                    } else {
+                      _cambiar(a.cambiarTotal(widget.personaId, v));
+                    }
                   },
                 ),
               ],
             ),
-            if (p.numeros >= a.porFecha)
+            if (widget.seSortea && total >= a.porFecha)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                    'Con sorteo, cada persona lleva hasta ${cantidadTexto(a.porFecha, a.escala)}. '
+                    'Para que lleve más, el san tiene que ser con fechas a mano.',
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              )
+            else if (!puedeVarios && total >= a.porFecha)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(textoTopePorFecha(a.porFecha, a.escala),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              )
+            else if (varios)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Cobra en varias fechas: hasta ${cantidadTexto(a.porFecha, a.escala)} en cada una.',
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
+            if (varios) ..._turnos(t, a),
             const SizedBox(height: 12),
+            if (!varios)
             _PreguntaTurno(
               armado: a,
               fecha: p.fecha,

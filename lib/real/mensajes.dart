@@ -36,10 +36,15 @@ String mensajeInvitacionPersonal({
   DateTime? fechaCobro,
   bool porSorteo = false,
   required String enlace,
+
+  /// 0.33.0: todas sus fechas, si cobra en más de una («Cobras el 17 dic y el 17 mar.»).
+  List<DateTime> fechasCobro = const <DateTime>[],
 }) {
-  final String turno = fechaCobro != null
-      ? 'Cobras el ${fechaLarga(fechaCobro).toLowerCase()}. '
-      : (porSorteo ? 'El turno sale por sorteo. ' : '');
+  final String turno = fechasCobro.length > 1
+      ? 'Cobras ${frasePuestos(fechasCobro)}. '
+      : fechaCobro != null
+          ? 'Cobras el ${fechaLarga(fechaCobro).toLowerCase()}. '
+          : (porSorteo ? 'El turno sale por sorteo. ' : '');
   final int total = (cuota * unidades / escala).round();
   // Sin nombre, o con «Invitación 2» (lo que pone el servidor), no se saluda por nombre.
   final bool sinNombre = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
@@ -128,6 +133,16 @@ DateTime? fechaDeCobroDe(San san, Miembro m) {
   return null;
 }
 
+/// Todas las fechas en que cobra [m] en [san], en orden (0.33.0: quien lleva varios turnos cobra en varias).
+List<DateTime> fechasDeCobroDe(San san, Miembro m) {
+  final List<List<Cobro>> cobros = san.cobros;
+  final List<DateTime> fechas = san.fechasCobro;
+  return <DateTime>[
+    for (int i = 0; i < cobros.length && i < fechas.length; i++)
+      if (cobros[i].any((Cobro c) => c.miembro == m)) fechas[i],
+  ];
+}
+
 /// A2 con los datos de [san] y de [m] (sus números y su fecha tal como quedaron guardados). Sin [m]
 /// (no se encontró), habla de un número.
 String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre, required String enlace}) =>
@@ -140,6 +155,7 @@ String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre
       cuota: san.valorNumero,
       frecuencia: _frecuenciaDe(san),
       fechaCobro: m == null ? null : fechaDeCobroDe(san, m),
+      fechasCobro: m == null ? const <DateTime>[] : fechasDeCobroDe(san, m),
       porSorteo: san.orden == OrdenSan.sorteo,
       enlace: enlace,
     );
@@ -165,6 +181,10 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
   for (final Puesto x in a.puestos) {
     if (x.personaId == p.id && x.fecha != null) fecha = x.fecha;
   }
+  final List<DateTime> todas = <DateTime>[
+    for (final int f in a.fechasDe(p.id))
+      if (f < a.fechas.length) a.fechas[f],
+  ];
   final int unidades = a.numerosDe(p.id);
   return mensajeInvitacionPersonal(
     nombre: p.nombre,
@@ -175,6 +195,7 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
     cuota: san.valorNumero,
     frecuencia: _frecuenciaDe(san),
     fechaCobro: fecha == null || fecha >= a.fechas.length ? null : a.fechas[fecha],
+    fechasCobro: todas,
     porSorteo: san.orden == OrdenSan.sorteo,
     enlace: enlace,
   );

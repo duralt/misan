@@ -298,9 +298,13 @@ class InvitacionReal {
     this.personas,
     this.topePersonas,
     this.miFecha,
+    this.misFechas = const <DateTime>[],
   });
 
   final String clave;
+
+  /// 0.33.0: todas las fechas en que cobra (`mis_fechas`, en orden); vacía si el servidor no la manda.
+  final List<DateTime> misFechas;
 
   /// En la invitación personal: la fecha en que cobra (`mi_fecha`), nula si todavía no tiene turno.
   final DateTime? miFecha;
@@ -381,6 +385,11 @@ class InvitacionReal {
       personas: f['personas'] == null ? null : entero(f['personas']),
       topePersonas: f['tope_personas'] == null ? null : entero(f['tope_personas']),
       miFecha: f['mi_fecha'] == null ? null : DateTime.tryParse('${f['mi_fecha']}'),
+      misFechas: <DateTime>[
+        if (f['mis_fechas'] is List)
+          for (final Object? d in f['mis_fechas']! as List)
+            if (DateTime.tryParse('$d') != null) DateTime.tryParse('$d')!,
+      ]..sort(),
     );
   }
 }

@@ -29,7 +29,9 @@ class ServidorFalso implements Servidor {
   /// Si es verdadero, `armar_san` rechaza lo mismo que el servidor real (tope por persona, cupo, fechas, cobros).
   bool estricto = false;
 
-  /// Las reglas de `armar_san` (supabase/migrations/20261210150000_agregar_enlace.sql) sobre la fila del san en [tablas].
+  /// Las reglas de `armar_san` con DB43 (0.33.0: varios cobros por persona en fechas distintas; cada cobro de 1 a
+  /// `numeros_por_fecha`; la suma de sus cobros = sus números; el tope por persona solo si el san lo tiene) sobre
+  /// la fila del san en [tablas].
   void _validarArmar(Map<String, Object?> d) {
     final Map<String, Object?> san = tablas['sanes']!.firstWhere((Map<String, Object?> x) => '${x['id']}' == '${d['p_san']}');
     final num cupo = san['cupo']! as num;
@@ -52,10 +54,14 @@ class ServidorFalso implements Servidor {
       if (numeros <= 0) throw ErrorDeServidor('$nombre tiene que llevar más de cero números');
       if (tope != null && numeros > tope) throw ErrorDeServidor('$nombre pasa el tope de $tope por persona');
       final List<Object?> cobros = (g['cobros'] as List<Object?>?) ?? const <Object?>[];
-      if (cobros.length > 1) throw ErrorDeServidor('Cada persona cobra en una sola fecha.');
       num suma = 0;
+      final Set<int> suyas = <int>{};
       for (final Object? c in cobros) {
         final Map<Object?, Object?> k = c! as Map<Object?, Object?>;
+        if ((k['numeros']! as num) > porFecha) {
+          throw ErrorDeServidor('Una persona no puede llevar más números de los que se cobran en una fecha.');
+        }
+        if (!suyas.add(k['n']! as int)) throw ErrorDeServidor('$nombre aparece dos veces en la misma fecha');
         if (sorteo && k['pedido'] != true) {
           throw ErrorDeServidor('En un san que se sortea en la app solo se colocan a mano los turnos pedidos');
         }
