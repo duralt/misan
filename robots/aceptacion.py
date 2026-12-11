@@ -1714,8 +1714,9 @@ def r15():
     base_org = f"{len(miembros_de(s))} miembros"
 
     def paso1a4():
-        pi = g.abrir(Ot)   # primero el inicio (la app ya conoce el nombre de la cuenta), luego el enlace
-        pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m1["id"]])
+        pi = g.contexto(Ot)   # EN FRÍO: pestaña nueva con la sesión guardada, directo al enlace, sin pasar por Inicio
+        Ot.pagina = pi
+        u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
         esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
         pi.wait_for_timeout(2500)
         t1 = pant(pi, 400)
@@ -1735,7 +1736,7 @@ def r15():
         exige(mm.get("estado") == "invitado" and not mm.get("persona_id"), "«No es mía» no debe aceptar: el miembro sigue «invitado» sin persona", pi, f"estado {mm.get('estado')}, persona {mm.get('persona_id')}")
         exige(not tel, "la cuenta debe seguir sin celular", pi, f"campos con valor: {tel}")
         if not hay(pi, r"^Aceptar$|^Aceptar invitación$"):
-            pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m1["id"]])
+            u.abrir_app(Ot, "#/u/" + cods[m1["id"]])
             esperar(pi, r"te invitaron a|[Ii]nvitación", espera=20)
             pi.wait_for_timeout(2000)
         toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» otra vez")
@@ -1748,8 +1749,9 @@ def r15():
               "la hoja del celular debe decir «Queda guardado como el celular de tu cuenta (Carla Mena). No pongas el de otra persona.»", pi, t4)
 
     def paso5():
-        pi = g.abrir(Pe)
-        pi.evaluate("c => { location.hash = '#/u/' + c; }", cods[m2["id"]])
+        pi = g.contexto(Pe)
+        Pe.pagina = pi
+        u.abrir_app(Pe, "#/u/" + cods[m2["id"]])
         esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
         pi.wait_for_timeout(2500)
         toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar» (primer nombre igual)")
