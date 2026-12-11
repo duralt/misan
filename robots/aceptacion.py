@@ -8,7 +8,7 @@ y al final `ACEPTACION RESUMEN: n pasan, m fallan`.
 
 Se ejecuta con su flujo (.github/workflows/aceptacion.yml) o en local:
     APP_URL=https://…/ NAVEGADOR=webkit ACEPTACION_SOLO='R4|R9' python3 robots/aceptacion.py
-ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos). R3 queda «pendiente de la 0.33.0» salvo ACEPTACION_R3=1.
+ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos). 
 La dirección base sale de la variable de entorno APP_URL (por defecto la beta). Cada recorrido usa sus propias cuentas robot
 (hay tope de 10 sanes nuevos al día por cuenta). Reutiliza las funciones de galeria.py.
 """
@@ -722,8 +722,9 @@ def r8():
     pend0 = [a for a in lista if a.get("pendiente")]
     info0 = [a for a in lista if not a.get("pendiente")]
     exige(len(pend0) >= 2 and len(info0) >= 3, "preparación del robot: debe haber avisos pendientes e informativos", pd, f"{len(pend0)} pendientes y {len(info0)} informativos en la base")
-    print("DIAG R8 pantalla de Avisos: " + " || ".join(x.replace("\n", " · ")[:90] for x in u.leidos(pd)), flush=True)
-    exige(hay(pd, rf"Pendiente \({len(pend0)}\)"), f"Avisos debe mostrar «Pendiente ({len(pend0)})»", pd, f"{len(pend0)} pendientes en la base")
+    filas_pend = [x for x in u.leidos(pd) if re.search(r"· Pendiente$", x) and x.count("· Pendiente") == 1 and len(x) < 160]
+    exige(len(filas_pend) == len(pend0), f"Avisos debe marcar «Pendiente» en las {len(pend0)} filas pendientes (el título «Pendiente ({len(pend0)})» no sale en el árbol de lectura)",
+          pd, f"{len(pend0)} pendientes en la base; filas leídas con «· Pendiente»: {len(filas_pend)}")
     g.foto(pd, "r8-avisos", "R8: Avisos con pendientes e informativos", "Inicio → Avisos", abajo=True)
     # (a) un pendiente se abre y SIGUE
     pa = pend0[0]
@@ -796,13 +797,11 @@ def varios(partes):
 
 
 def r10():
-    g.nota("ACEPTACION R10: la parte de R3 (Excel) queda pendiente de la 0.33.0")
-    varios([("R1", lambda: r1(sfx="rl", recargar_en=("¿De cuánto es", "Así queda"))),
+        varios([("R1", lambda: r1(sfx="rl", recargar_en=("¿De cuánto es", "Así queda"))),
             ("R4", lambda: r4(sfx="rl", recargar=True))])
 
 
 def r12():
-    g.nota("ACEPTACION R12: la parte de R3 (Excel) queda pendiente de la 0.33.0")
     varios([("R1", lambda: r1(True, "dt")), ("R2", lambda: r2(True, "dt")), ("R4", lambda: r4(True, "dt")),
             ("R5", lambda: r5(True, "dt")), ("R6", lambda: r6(True, "dt")), ("R7", lambda: r7(True, "dt"))])
 
@@ -825,6 +824,8 @@ def r11():
     toco(p, r"^Crear un san con estos datos$", "«Crear un san con estos datos»")
     p.wait_for_timeout(2500)
     p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11", comision_calculadora=True)
+    print("DIAG R11 calculadora: " + calc[:600], flush=True)
+    print("DIAG R11 resumen: " + resumen[:700], flush=True)
     exige("1,500" in resumen or "1500" in resumen, "el resumen debe llevar la cuota de la calculadora (RD$1,500)", p, f"resumen: {resumen[:200]}")
     exige(re.search(r"\b8\b", resumen) is not None, "el resumen debe llevar los 8 números de la calculadora", p, f"resumen: {resumen[:200]}")
     comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia": 2}, p, visto, "R11")
@@ -877,39 +878,67 @@ def r3():
     p.wait_for_timeout(2500)
     pant = u.leidos(p)
     filas = [x for x in pant if re.search(r"^Enviar invitación", x)]
-    s = (g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=id,nombre&order=creado.desc") or [{}])
-    exige(len(s) == 1 and s[0].get("id"), "debe haber UN san en la base", p, f"{len(s)} sanes")
-    sid = s[0]["id"]
+    sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
+    exige(len(sanes) == 1, "debe haber UN san en la base", p, f"{len(sanes)} sanes")
+    sid, san = sanes[0]["id"], sanes[0]
     ms = miembros_de(sid)
     cod = codigos_de(sid)
-    cob = g.sdb(f"cobros?san_id=eq.{sid}&select=miembro_id,fecha_id") or []
-    base = f"{len(ms)} personas, {len(cob)} cobros, {len(cod)} códigos"
+    cob = g.sdb(f"cobros?select=id,miembro_id,numeros,fecha_id,fechas!inner(fecha,san_id)&fechas.san_id=eq.{sid}") or []
+    fechas = g.sdb(f"fechas?san_id=eq.{sid}&select=id,n,fecha&order=n") or []
+    base = (f"orden {san.get('orden')}; {len(ms)} personas, {sum(float(m.get('numeros') or 0) for m in ms):g} números, {len(cob)} cobros en "
+            f"{len({c['fecha_id'] for c in cob})} fechas, {len(cod)} códigos")
+    g.foto(p, "r3-final", "R3: pantalla tras «Crear san»", "Excel → … → Crear san", abajo=False)
     exige("Manda a cada persona su enlace" in " | ".join(pant), "el final debe ser «Invitaciones», no «Invita con el enlace»", p, base)
-    exige(len(filas) == 4, "«Invitaciones» debe tener 4 filas «Enviar invitación»", p, base + f"; filas en pantalla {len(filas)}")
-    exige(any("Enviar a todos" in x for x in pant), "debe estar «Enviar a todos, uno por uno»", p, base)
-    exige(len(ms) == 5 and len(cob) == 7 and len(cod) == 4, "en la base: 5 personas, 7 cobros, 4 códigos", p, base)
+    exige(san.get("orden") == "a_mano", "el san debe quedar «a mano»", p, base)
+    exige(len(ms) == 5 and sum(float(m.get("numeros") or 0) for m in ms) == 7, "en la base: 5 personas y 7 números", p, base)
+    exige(len(cob) == 7 and len({c["fecha_id"] for c in cob}) == 7, "en la base: 7 cobros en 7 fechas distintas", p, base)
     por = {}
     for c in cob:
-        por[c["miembro_id"]] = por.get(c["miembro_id"], 0) + 1
-    exige(sorted(por.values()).count(2) == 2, "quien organiza y la fila 4 deben tener DOS cobros cada una", p, f"cobros por persona: {sorted(por.values())}")
+        por.setdefault(c["miembro_id"], []).append(str(c["fechas"]["fecha"])[:10])
+    mid_de = {m["nombre"]: m["id"] for m in ms}
+    ana = next((m for m in ms if m["nombre"].startswith("Ana")), None)
+    pedro = next((m for m in ms if m["nombre"].startswith("Pedro")), None)
+    exige(ana and pedro, "en la base deben estar Ana y Pedro", p, base)
+    fa, fp = sorted(por.get(ana["id"], [])), sorted(por.get(pedro["id"], []))
+    exige(len(fa) == 2 and len(set(fa)) == 2 and len(fp) == 2 and len(set(fp)) == 2, "quien organiza y la fila 4 deben tener DOS cobros cada una, en fechas distintas", p,
+          base + f"; fechas de la fila 1: {fa}; de la fila 4: {fp}")
+    exige("2026-12-17" in fa and "2027-01-17" in fp, "la fecha escrita en su fila del Excel debe ser una de sus dos", p, base + f"; fila 1 {fa}; fila 4 {fp}")
+    exige(len(filas) == 4 and len(cod) == 4, "«Invitaciones» debe tener 4 filas «Enviar invitación» (todas menos quien organiza)", p, base + f"; filas en pantalla {len(filas)}")
+    exige(any("Enviar a todos" in x for x in pant), "debe estar «Enviar a todos, uno por uno»", p, base)
     # cada mensaje con sus números, lo que paga y TODAS sus fechas
     for i in range(len(filas)):
         g.capturado(p)
-        toco(p, r"^Copiar su mensaje$|^Enviar invitación$", f"mensaje de la fila {i + 1}", indice=i)
-        p.wait_for_timeout(1200)
+        toco(p, r"^Enviar invitación", f"botón de enviar de la fila {i + 1}", indice=i)
+        p.wait_for_timeout(1500)
         items = g.capturado(p)
-        _, texto = texto_de_wa(items)
+        url, texto = texto_de_wa(items)
         if not texto:
             texto = next((x["v"] for x in items if x["k"] == "copy"), "")
-        fechas = set(re.findall(r"\b\d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)", texto))
-        exige(re.search(r"RD\$ ?[\d,]+", texto) and re.search(r"n[úu]mero", texto) and len(fechas) >= 1,
-              f"el mensaje de la fila {i + 1} debe llevar sus números, lo que paga y sus fechas", p, f"texto: {texto[:160]}")
+        m = next((m for m in ms if m["nombre"].split()[0] in texto and not m["nombre"].startswith("Ana")), None)
+        exige(m is not None, f"el mensaje de la fila {i + 1} debe llevar el nombre de la persona", p, f"texto: {texto[:140]}")
+        esperadas = sorted(por.get(m["id"], []))
+        faltan = [f for f in esperadas if f"{int(f[8:10])} {MESES[int(f[5:7]) - 1]}" not in texto]
+        n = int(float(m["numeros"]))
+        exige(not faltan and re.search(rf"\b{n}\b", texto) and re.search(r"RD\$ ?[\d,]+", texto),
+              f"el mensaje de {m['nombre'].split()[0]} debe llevar sus {n} números, lo que paga y TODAS sus fechas {esperadas}", p,
+              f"faltan fechas {faltan}; texto: {texto[:200]}")
+    # el cuadre da cero en las 7 fechas: lo que se paga por fecha = lo que se cobra por fecha (cuenta del servidor, no de la pantalla)
+    ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=*") or []
+    if not ec:
+        g.nota("ACEPTACION R3: estado_cuotas no devolvió filas con la llave de servicio: el cuadre por fecha NO se pudo comprobar")
+    por_fecha = {}
+    for e in ec:
+        d = por_fecha.setdefault(e["fecha_id"], [0, 0])
+        d[0] += int(e.get("debe") or 0)
+        d[1] += max(int(e.get("bruto") or 0) - int(e.get("cuota_propia") or 0), 0) + int(e.get("ganancia") or 0)
+    malas = {k[:4]: v for k, v in por_fecha.items() if v[0] != v[1]}
+    exige(ec and len(por_fecha) == 7 and not malas, "el cuadre debe dar cero en las 7 fechas (paga = cobra)", p, base + f"; fechas con diferencia (paga, cobra): {malas}; fechas medidas {len(por_fecha)}")
 
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
               ("R10", r10), ("R11", r11), ("R12", r12)]
-PENDIENTES = {"R3": "pendiente de la 0.33.0"}
+PENDIENTES = {}
 
 
 def correr(G=None):
