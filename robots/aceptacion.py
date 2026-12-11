@@ -485,11 +485,11 @@ def texto_de_wa(items, k="open"):
     return url, texto
 
 
-def comprobante(r):
+def comprobante(r, ruido=True):
     import recorrido as RC
     pg = g.contexto(r)
     pg.goto(u.APP_URL, wait_until="load", timeout=60000)
-    ruta, _ = RC.imagen(pg, "jpg", 600, 800, True)   # con ruido: cada comprobante es distinto (la app avisa si uno ya se usó)
+    ruta, _ = RC.imagen(pg, "jpg", 600, 800, ruido)   # con ruido: cada comprobante es distinto (la app avisa si uno ya se usó)
     return ruta
 
 
@@ -716,7 +716,7 @@ def r7(doble=False, sfx=""):
 def r8():
     S = san_de_pagos("r8", "San R8", extra=1)
     D, P, Q, s, fch, mid = S["D"], S["P"], S["Q"], S["s"], S["fch"], S["mid"]
-    comp = comprobante(D)
+    comp = comprobante(D, False)   # sin ruido: se sube por RPC y no se confirma
     for r in (P, Q):
         g.pagar(r, fch[0]["id"], mid[D.letra], comp)
     pd = g.abrir(D)
