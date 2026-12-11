@@ -118,8 +118,11 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False):
     elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
         g.escribir_libre(p, r"^Personas|^Números", "8" if por_numeros else "6"); tocar(p, r"^Seguir$", espera=8)
     elif m.startswith("En cada fecha"):
-        tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
-        tocar(p, r"^4 por fecha", espera=8)
+        if por_numeros:
+            tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
+            tocar(p, r"^4 por fecha", espera=8)
+        else:
+            tocar(p, r"^Uno solo", espera=8)
     elif m.startswith("¿Cuántos números puede"):
         tocar(p, r"^Pongo otro máximo", espera=8); p.wait_for_timeout(800)
         tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
@@ -722,7 +725,7 @@ def r8():
     pend0 = [a for a in lista if a.get("pendiente")]
     info0 = [a for a in lista if not a.get("pendiente")]
     exige(len(pend0) >= 2 and len(info0) >= 3, "preparación del robot: debe haber avisos pendientes e informativos", pd, f"{len(pend0)} pendientes y {len(info0)} informativos en la base")
-    filas_pend = [x for x in u.leidos(pd) if re.search(r"· Pendiente$", x) and x.count("· Pendiente") == 1 and len(x) < 160]
+    filas_pend = [x for x in u.leidos(pd) if re.search(r"[·\n]\s*Pendiente\s*$", x) and x.count("Pendiente") == 1 and len(x) < 160]
     exige(len(filas_pend) == len(pend0), f"Avisos debe marcar «Pendiente» en las {len(pend0)} filas pendientes (el título «Pendiente ({len(pend0)})» no sale en el árbol de lectura)",
           pd, f"{len(pend0)} pendientes en la base; filas leídas con «· Pendiente»: {len(filas_pend)}")
     g.foto(pd, "r8-avisos", "R8: Avisos con pendientes e informativos", "Inicio → Avisos", abajo=True)
@@ -824,8 +827,8 @@ def r11():
     toco(p, r"^Crear un san con estos datos$", "«Crear un san con estos datos»")
     p.wait_for_timeout(2500)
     p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11", comision_calculadora=True)
-    print("DIAG R11 calculadora: " + calc[:600], flush=True)
-    print("DIAG R11 resumen: " + resumen[:700], flush=True)
+    print("DIAG R11 calculadora: " + calc[:600].replace("\n", " · "), flush=True)
+    print("DIAG R11 resumen: " + resumen[:900].replace("\n", " · "), flush=True)
     exige("1,500" in resumen or "1500" in resumen, "el resumen debe llevar la cuota de la calculadora (RD$1,500)", p, f"resumen: {resumen[:200]}")
     exige(re.search(r"\b8\b", resumen) is not None, "el resumen debe llevar los 8 números de la calculadora", p, f"resumen: {resumen[:200]}")
     comprobar_san(R, "San R11", {"nombre": "San R11", "modalidad": "igual", "frecuencia": "semanal", "cuota": 1500, "cupo": 8, "ganancia": 2}, p, visto, "R11")
