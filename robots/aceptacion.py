@@ -1135,8 +1135,9 @@ def r13():
             malos.append("sigue la línea vieja «Turno RD$7,000 − tu cuota RD$2,000»")
         base_t = set(u.leidos(ps3))
         abierta = False
-        for etiqueta in (r"^mié 17 feb 2027", r"^jue 17 dic 2026", r"^Ver el detalle"):
+        for etiqueta in (r"^Ver el detalle", r"^lun 17 may 2027", r"^sáb 17 abr 2027", r"^jue 17 jun 2027", r"^mié 17 feb 2027"):
             if not g.opt(ps3, etiqueta, 3):
+                print(f"DIAG R13 H3 «{etiqueta}» no se encontró para tocar", flush=True)
                 continue
             ps3.wait_for_timeout(2200)
             nuevo_t = [x for x in u.leidos(ps3) if x not in base_t]
