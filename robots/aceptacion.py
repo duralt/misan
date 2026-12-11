@@ -1615,7 +1615,19 @@ def r14():
     p.on("pageerror", lambda e: errores.append("pageerror " + u.limpio(e)[:160]))
     p.on("console", lambda m: errores.append("console " + u.limpio(m.text)[:160]) if m.type == "error" else None)
     # main.dart.js se retiene (sin contestar) para poder medir el cargador con calma
-    ctx.route(re.compile(r"main\.dart\.js"), lambda route: retenidas.append(route))
+    suelta = {"v": False}
+
+    def retener(route):
+        retenidas.append(1)
+        for _ in range(150):
+            if suelta["v"]:
+                break
+            p.wait_for_timeout(200)
+        try:
+            route.continue_()
+        except Exception:
+            pass
+    ctx.route(re.compile(r"main\.dart\.js"), retener)
     try:
         p.goto(u.APP_URL, wait_until="commit", timeout=60000)
         p.wait_for_selector("#cargador svg", timeout=20000)
@@ -1645,13 +1657,8 @@ def r14():
         elif not any(f in ("Contando los números…", "Buscando la libreta del san…", "Cuadrando las cuentas…", "Ya casi…") for f in frases[1:]):
             fallas.append(f"las frases vistas no son las esperadas: {frases}")
         # se libera la red: la app debe abrir normal y el cargador irse
-        for rt in retenidas:
-            try:
-                rt.continue_()
-            except Exception:
-                pass
-        ctx.unroute(re.compile(r"main\.dart\.js"))
-        p.wait_for_timeout(1000)
+        suelta["v"] = True
+        p.wait_for_timeout(1500)
         hecho = False
         for _ in range(30):
             if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear mi cuenta|Inicio"):
