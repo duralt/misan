@@ -1526,7 +1526,7 @@ def bloque_ae(A, B, C):
     chk("AE. cuadre en cero", st == 200 and all(x.get("saldo") == 0 for x in lista(r)), f"{st} {msg(r)}")
 
 
-def bloque_af(A, B, C, D, E, creadas):
+def bloque_af(A, B, C, D, creadas):
     """Tiempos del caso «Abril» completo (27 personas inventadas, 100 números, 10 fechas): solo imprime, sin datos de personas."""
     st, r = A.rpc("crear_san", p={"nombre": f"Prueba {CORRIDA}"[:60], "modalidad": "por_numeros", "frecuencia": "a_medida", "cuota": 1000, "cupo": 2,
                                   "numeros_por_fecha": 1, "mis_numeros": 1, "fechas": [fecha_en(5), fecha_en(9)]})
@@ -1534,13 +1534,14 @@ def bloque_af(A, B, C, D, E, creadas):
         salto("AF. tiempos de Abril", "la base de producción todavía no conoce a_medida")
         return
     extras = []
-    for i in range(22):
+    for i in range(23):
         p = Persona(f"x{i + 1}", f"Extra{i + 1}")
         crear_persona(p)
         creadas.append(p)
         extras.append(p)
         http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
-    gente = [A, B, C, D, E] + extras
+    # E no entra: las pruebas de abuso la usan como persona de afuera (sin ningún san)
+    gente = [A, B, C, D] + extras
     g = [[1, 4, 3, 2], [4, 4, 2], [5, 5], [4, 1, 1, 4], [5, 5], [5, 5], [3, 4, 3], [5, 5], [4, 5, 1], [5, 5]]
     saltos_d = [3, 10, 14, 30, 45, 59, 73, 90, 104, 118]
     fechas = [fecha_en(d) for d in saltos_d]
@@ -1685,7 +1686,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AF", lambda: bloque_af(A, B, C, D, E, creadas))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AF", lambda: bloque_af(A, B, C, D, creadas))):
             try:
                 f()
             except Corte:
