@@ -1327,9 +1327,235 @@ def r13():
     varios([("2", paso2), ("H5", paso_h5), ("H3b", paso_h3b), ("H12", paso_h12), ("H1", paso_h1), ("H3", paso_h3), ("4", paso4), ("5", paso5), ("6", paso6)])
 
 
+# ------------------------------------------------------------------ R16: un invitado no acepta o dice que no (descubrimiento)
+def pant(p, n=700):
+    return re.sub(r"\s+", " ", " | ".join(u.leidos(p)))[:n]
+
+
+def estado_miembros(sid):
+    ms = miembros_de(sid)
+    cob = g.sdb(f"cobros?select=miembro_id,numeros,fechas!inner(fecha,n,san_id)&fechas.san_id=eq.{sid}") or []
+    por = {}
+    for c in cob:
+        por.setdefault(c["miembro_id"], []).append(c["fechas"]["n"])
+    san = (g.sdb(f"sanes?id=eq.{sid}&select=estado") or [{}])[0].get("estado")
+    txt = "; ".join(f"{m['nombre'].split()[0]}:{m['estado']}/{m['numeros']}n/fechas {sorted(por.get(m['id'], []))}" for m in ms)
+    return ms, por, f"san {san}; {txt}"
+
+
+def tarjeta_en_armar(q, hdr_rx, card_rx):
+    """Despliega la fecha cuyo encabezado casa con hdr_rx y toca la tarjeta que casa con card_rx. True si tocó algo."""
+    for _ in range(10):
+        if g.opt(q, hdr_rx, 2):
+            break
+        g.rodar(q, 450)
+        q.wait_for_timeout(500)
+    else:
+        return False
+    q.wait_for_timeout(1500)
+    rx = re.compile(card_rx)
+    for loc in u._candidatos(q, rx) + [q.get_by_label(rx)]:
+        try:
+            if loc.count() > 0:
+                caja = loc.first.bounding_box()
+                if caja:
+                    q.mouse.click(caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2)
+                    q.wait_for_timeout(2000)
+                    return True
+        except Exception:
+            pass
+    return False
+
+
+def r16():
+    R = g.cuenta("r16", "Rosa", "Dieciseis", creadas=g.CREADAS)
+    Lu = g.cuenta("r16l", "Luis", "Gomez", creadas=g.CREADAS)
+    Pe = g.cuenta("r16p", "Pedro", "Rosario", creadas=g.CREADAS)
+    Ca = g.cuenta("r16c", "Carla", "Nunez", creadas=g.CREADAS)
+    Ma = g.cuenta("r16m", "Marta", "Diaz", creadas=g.CREADAS)
+    Nu = g.cuenta("r16n", "Nuevo", "Uno", creadas=g.CREADAS)
+    Nv = g.cuenta("r16o", "Nueva", "Dos", creadas=g.CREADAS)
+    g.cuenta_de_cobro(R, "Banco Popular", "7801234500")
+    p = flujo_excel(R)
+    p.wait_for_timeout(2500)
+    sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
+    exige(len(sanes) == 1, "preparación: debe haber UN san creado desde el Excel", p, f"{len(sanes)} sanes")
+    sid, san = sanes[0]["id"], sanes[0]["nombre"]
+    ms0, por0, base0 = estado_miembros(sid)
+    cods = codigos_de(sid)
+    luis = next((m for m in ms0 if m["nombre"].startswith("Luis")), None)
+    marta = next((m for m in ms0 if m["nombre"].startswith("Marta")), None)
+    pedro = next((m for m in ms0 if m["nombre"].startswith("Pedro")), None)
+    carla = next((m for m in ms0 if m["nombre"].startswith("Carla")), None)
+    exige(all([luis, marta, pedro, carla]) and all(m["id"] in cods for m in (luis, marta, pedro, carla)), "preparación: Luis, Marta, Pedro y Carla con enlace", p, base0)
+    print("DIAG R16 inicio: " + base0, flush=True)
+
+    def cuadra(q):
+        t = armar_textos(q)
+        m = re.search(r"Cuadra: \d+ de \d+|Quedan \d+ de \d+[^|]{0,40}", t)
+        return (m.group(0) if m else "(no se lee «Cuadra»/«Quedan»)"), t
+
+    def parteA():
+        pl = entrar_con_enlace(Lu, cods[luis["id"]])
+        print("DIAG R16 A botones de la invitación de Luis: " + u.botones(pl)[:300], flush=True)
+        toco(pl, r"^No voy$", "«No voy»")
+        pl.wait_for_timeout(2000)
+        print("DIAG R16 A tras tocar «No voy»: " + pant(pl) + " || botones: " + u.botones(pl)[:200], flush=True)
+        if g.opt(pl, r"^(Sí, no voy|Sí, rechazar|Sí|Confirmar|Rechazar|No voy)$", 3):
+            pl.wait_for_timeout(2500)
+            print("DIAG R16 A tras confirmar: " + pant(pl), flush=True)
+        pl.wait_for_timeout(2500)
+        _, por, b = estado_miembros(sid)
+        print("DIAG R16 A base tras «No voy»: " + b, flush=True)
+        av = [a for a in mis_avisos(R) if "rechaz" in str(a).lower()]
+        print("DIAG R16 A aviso (servidor): " + (str(av[0])[:240] if av else "(ninguno)"), flush=True)
+        ph = g.abrir(R)
+        ph.wait_for_timeout(2500)
+        print("DIAG R16 A inicio de quien organiza: " + pant(ph, 500), flush=True)
+        vio_inicio = hay(ph, r"rechaz|No va|dijo que no")
+        if g.opt(ph, r"^Avisos", 3):
+            ph.wait_for_timeout(2500)
+            print("DIAG R16 A Avisos: " + pant(ph, 600), flush=True)
+            vio_inicio = vio_inicio or hay(ph, r"rechaz|No va|dijo que no")
+        q = g.a_san(R, san)
+        print("DIAG R16 A pantalla del san: " + pant(q, 700), flush=True)
+        vio_san = hay(q, r"rechaz|No va|dijo que no")
+        q = ir_a_armar(R, san)
+        est, t = cuadra(q)
+        print(f"DIAG R16 A Armar: {est} || Luis en Armar: " + " ; ".join(x for x in re.split(r" \| ", t) if "Luis" in x)[:300], flush=True)
+        vio_armar = re.search(r"rechaz|No va|dijo que no|No aceptó", t) is not None
+        if g.opt(q, r"^Invitaciones", 6):
+            q.wait_for_timeout(3000)
+            ti = armar_textos(q)
+            print("DIAG R16 A «Invitaciones»: " + re.sub(r"\s+", " ", ti)[:700], flush=True)
+            vio_inv = re.search(r"rechaz|No va|dijo que no|No aceptó", ti) is not None
+        else:
+            vio_inv = False
+            print("DIAG R16 A no hay botón «Invitaciones» en Armar", flush=True)
+        st, x = R.rpc("activar_san", p_san=sid)
+        print(f"DIAG R16 A activar_san con «No voy» pendiente: HTTP {st} {u.msg(x)[:140]}", flush=True)
+        exige(st >= 300, "con alguien que dijo «No voy» el san no debe poder iniciarse", q, b)
+        exige(vio_inicio, "quien organiza debe ver el aviso «… rechazó la invitación a …» (inicio o Avisos)", ph, f"aviso en el servidor: {len(av)}")
+        exige(vio_armar or vio_inv, "Armar o «Invitaciones» deben mostrar que Luis dijo que no", q, b)
+        print(f"DIAG R16 A resumen: aviso_en_pantalla={vio_inicio} san={vio_san} armar={vio_armar} invitaciones={vio_inv}", flush=True)
+
+    def parteB():
+        # 1) ¿hay otra forma de quitarla fuera de la tarjeta de Armar? Invitaciones y Miembros
+        q = g.a_san(R, san)
+        if g.opt(q, r"^Miembros$", 4):
+            q.wait_for_timeout(2500)
+            print("DIAG R16 B pestaña Miembros: " + pant(q, 600) + " || botones: " + u.botones(q)[:200], flush=True)
+            quitar_miembros = hay(q, r"Quitar")
+            if g.opt(q, r"Marta", 3):
+                q.wait_for_timeout(2000)
+                print("DIAG R16 B Miembros → tocar a Marta: " + pant(q, 500), flush=True)
+                quitar_miembros = quitar_miembros or hay(q, r"Quitar del san|Quitar")
+        else:
+            quitar_miembros = False
+            print("DIAG R16 B no hay pestaña «Miembros» en la pantalla del san: " + pant(q, 300), flush=True)
+        q = ir_a_armar(R, san)
+        quitar_inv = False
+        if g.opt(q, r"^Invitaciones", 6):
+            q.wait_for_timeout(3000)
+            if g.opt(q, r"^Marta", 3):
+                q.wait_for_timeout(2000)
+                print("DIAG R16 B Invitaciones → tocar la fila de Marta: " + pant(q, 500), flush=True)
+                quitar_inv = hay(q, r"Quitar")
+            else:
+                print("DIAG R16 B en «Invitaciones» no se pudo tocar la fila de Marta (solo botones de enviar)", flush=True)
+        print(f"DIAG R16 B ¿otra forma de quitar? Miembros={quitar_miembros} Invitaciones={quitar_inv}", flush=True)
+        # 2) la forma esperada: Armar → fecha de Marta → tarjeta → «Quitar del san»
+        q = ir_a_armar(R, san)
+        abrio = tarjeta_en_armar(q, r"Marta", r"^Marta D")
+        print("DIAG R16 B hoja de Marta desde Armar (abrió=%s): %s" % (abrio, pant(q, 600)), flush=True)
+        hay_quitar = hay(q, r"^Quitar del san$")
+        exige(hay_quitar, "tocar la tarjeta de quien no ha aceptado debe ofrecer «Quitar del san»", q, f"abrió={abrio}; " + pant(q, 200))
+        tocar(q, r"^Quitar del san$", espera=6)
+        q.wait_for_timeout(1500)
+        print("DIAG R16 B confirmación: " + pant(q, 500) + " || botones: " + u.botones(q)[:200], flush=True)
+        if g.opt(q, r"^(Sí, quitar|Quitar|Sí|Confirmar|Quitar del san)$", 3):
+            q.wait_for_timeout(3000)
+        ms, por, b = estado_miembros(sid)
+        print("DIAG R16 B base tras quitar: " + b, flush=True)
+        est, t = cuadra(q)
+        print("DIAG R16 B Armar tras quitar: " + est, flush=True)
+        exige(not any(m["nombre"].startswith("Marta") for m in ms), "Marta debe desaparecer del san", q, b)
+        # 3) su enlace ya no sirve
+        pm = entrar_con_enlace_muerto(Ma, cods[marta["id"]])
+        print("DIAG R16 B enlace de Marta tras quitarla: " + pant(pm, 400), flush=True)
+        exige(hay(pm, r"no existe o ya se usó"), "el enlace de Marta debe decir «Esa invitación no existe o ya se usó.»", pm, f"ver_invitacion: {len(ver_inv(cods[marta['id']]))} filas")
+
+    def entrar_con_enlace_muerto(cuenta, cod):
+        pi = g.contexto(cuenta)
+        cuenta.pagina = pi
+        u.abrir_app(cuenta, "#/u/" + cod)
+        pi.wait_for_timeout(6000)
+        g.opt(pi, r"^Acepto y sigo$", 3)
+        pi.wait_for_timeout(2500)
+        return pi
+
+    nuevos = []
+
+    def parteC():
+        q = ir_a_armar(R, san)
+        est, t = cuadra(q)
+        print("DIAG R16 C estado de partida: " + est + " || " + estado_miembros(sid)[2], flush=True)
+        for k, nombre in enumerate(("Nuevo Uno", "Nueva Dos")):
+            if est.startswith("Cuadra: 7 de 7"):
+                break
+            hoja_agregar(q)
+            print(f"DIAG R16 C hoja «Agregar persona» ({nombre}): " + pant(q, 500) + " || " + u.botones(q)[:260], flush=True)
+            g.escribir_libre(q, r"Para quién es|A quién se lo mandas", nombre)
+            g.capturado(q)
+            tocar(q, r"^Agregar$", espera=8)
+            try:
+                esperar(q, r"Listo: agregamos a|no se puede|No se puede|tope|Tope", espera=15)
+            except Exception:
+                pass
+            q.wait_for_timeout(1500)
+            print(f"DIAG R16 C tras agregar a {nombre}: " + pant(q, 500), flush=True)
+            ms, por, b = estado_miembros(sid)
+            print("DIAG R16 C base: " + b, flush=True)
+            if g.opt(q, r"^Listo$|^Cerrar$|^Agregar otra persona$", 3):
+                q.wait_for_timeout(1500)
+            q = ir_a_armar(R, san)
+            est, t = cuadra(q)
+            print("DIAG R16 C Armar: " + est + " || líneas con «libre|vacía|sin dueño|falta»: " + " ; ".join(x for x in re.split(r" \| ", t) if re.search(r"libre|vac[ií]a|sin due|falta|Falta", x))[:300], flush=True)
+        ms, por, b = estado_miembros(sid)
+        est, t = cuadra(q)
+        # si todavía no cuadra: ¿se le puede subir un número a alguien que ya está? (la propia organizadora)
+        if not est.startswith("Cuadra: 7 de 7"):
+            ok = tarjeta_en_armar(q, r"Rosa|Tú|Yo", r"^(Rosa|Tú|Yo)")
+            print("DIAG R16 C subir un número a quien ya está (abrió=%s): %s" % (ok, pant(q, 500)), flush=True)
+        ms, por, b = estado_miembros(sid)
+        est, t = cuadra(q)
+        print("DIAG R16 C final: " + est + " || " + b, flush=True)
+        exige(est.startswith("Cuadra: 7 de 7"), "debe volver a «Cuadra: 7 de 7»", q, est + " || " + b)
+
+    def parteD():
+        ms, por, b = estado_miembros(sid)
+        cods2 = codigos_de(sid)
+        for m in ms:
+            if m["estado"] == "invitado" and m["id"] in cods2:
+                cuenta = {"Pedro": Pe, "Carla": Ca, "Nuevo": Nu, "Nueva": Nv}.get(m["nombre"].split()[0])
+                if cuenta:
+                    st, x = cuenta.rpc("aceptar_invitacion", p_codigo=cods2[m["id"]])
+                    print(f"DIAG R16 D {m['nombre'].split()[0]} acepta (por RPC): HTTP {st} {u.msg(x)[:100] if st >= 300 else 'ok'}", flush=True)
+        st, x = R.rpc("activar_san", p_san=sid)
+        print(f"DIAG R16 D activar_san: HTTP {st} {u.msg(x)[:160] if st >= 300 else 'activo'}", flush=True)
+        ms, por, b = estado_miembros(sid)
+        print("DIAG R16 D estado final: " + b, flush=True)
+        exige(st < 300, "el san debe poder iniciarse", None, u.msg(x)[:140] + " || " + b)
+        raros = [m for m in ms if m["estado"] in ("invitado", "rechazo")]
+        total = sum(float(m["numeros"] or 0) for m in ms if m["estado"] == "activo")
+        exige(not raros and total == 7 and sum(len(v) for v in por.values()) == 7, "final: 7 números repartidos, 7 cobros, nadie «invitado»/«rechazo»", None, b)
+
+    varios([("A", parteA), ("B", parteB), ("C", parteC), ("D", parteD)])
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R16", r16)]
 PENDIENTES = {}
 
 
