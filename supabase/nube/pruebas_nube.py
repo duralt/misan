@@ -1442,6 +1442,36 @@ def bloque_ac(A, B, E):
     chk("AC. quien no organiza no lo cambia", 400 <= st < 500, f"{st} {msg(r)}")
 
 
+def bloque_ad(A, B, C):
+    """«No voy» libera los cobros (DB45): se salta mientras la base de producción conserve el cobro de quien rechazó."""
+    ini = date.today() + timedelta(days=30)
+    fechas = [{"n": i + 1, "fecha": (ini + timedelta(days=7 * i)).isoformat()} for i in range(3)]
+    san = llamar("AD. crear_san", A, "crear_san", p={
+        "nombre": f"Rechazo {CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [ini.isoweekday()], "cuota": 1000, "cupo": 3,
+        "numeros_por_fecha": 1, "orden": "a_mano", "primer_pago": ini.isoformat(), "mis_numeros": 1, "entran_solos": True})
+    clave = clave_del(A, san)
+    llamar("AD. B entra", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    mB = mi_miembro(B, san)
+    fc = lista(llamar("AD. enlace para C", A, "agregar_enlace", p_san=san, p_numeros=1))
+    if len(fc) != 1:
+        raise Corte("sin enlace")
+    llamar("AD. armar con C en la fecha 3", A, "armar_san", p_san=san, p_fechas=fechas, p_gente=[
+        {"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]},
+        {"miembro_id": mB["id"], "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]},
+        {"miembro_id": fc[0]["miembro_id"], "numeros": 1, "cobros": [{"n": 3, "numeros": 1}]}])
+    llamar("AD. C toca «No voy»", C, "rechazar_invitacion", p_codigo=fc[0]["codigo"])
+    st, r = A.get(f"cobros?miembro_id=eq.{fc[0]['miembro_id']}&select=id")
+    if st < 300 and lista(r):
+        salto("AD. «No voy» libera el cobro", "la base de producción todavía deja el cobro de quien rechazó")
+        return
+    chk("AD. el cobro de quien dijo «No voy» desaparece", st < 300 and not lista(r), f"{st}")
+    st, r = A.get(f"miembros?id=eq.{fc[0]['miembro_id']}&select=estado")
+    chk("AD. y queda el rastro: estado rechazo", st < 300 and lista(r) and lista(r)[0]["estado"] == "rechazo", f"{st}")
+    llamar("AD. C vuelve a entrar con la clave y toma el lugar", C, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    st, r = A.rpc("activar_san", p_san=san)
+    chk("AD. activar sin fecha para C dice quién falta", 400 <= st < 500 and "no tiene fecha de cobro" in msg(r), f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1528,7 +1558,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C))):
             try:
                 f()
             except Corte:
