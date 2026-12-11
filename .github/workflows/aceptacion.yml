@@ -1,0 +1,65 @@
+# Recorridos de aceptación: un robot hace, en el motor del iPhone, los caminos completos que usa el dueño
+# (crear un san, Excel, invitar, pagar…) contra la versión publicada, y comprueba el estado final en pantalla
+# y en la base. Ninguna versión se da por lista si aquí falla un recorrido. Solo cuentas INVENTADAS.
+# El resultado se lee en las anotaciones «ACEPTACION …». El flujo termina en verde aunque falle un recorrido
+# (para no mandar correos de «falló»): lo que cuenta es el resumen.
+name: Aceptación
+
+on:
+  workflow_dispatch:
+    inputs:
+      navegador:
+        description: 'Navegador (webkit = motor del iPhone)'
+        default: 'webkit'
+      base:
+        description: 'Dirección de la app que se prueba'
+        default: 'https://duralt.github.io/misan/beta/'
+      solo:
+        description: 'Solo estos recorridos (expresión, p. ej. R3|R4). Vacío = todos'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-nube
+  cancel-in-progress: false
+
+jobs:
+  aceptacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+    steps:
+      - uses: actions/checkout@v7
+      - name: Leer las llaves
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      - name: Instalar el navegador
+        run: |
+          python3 -m pip install --quiet --user playwright
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Correr los recorridos
+        env:
+          SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
+          APP_URL: ${{ inputs.base }}
+          NAVEGADOR: ${{ inputs.navegador }}
+          ACEPTACION_SOLO: ${{ inputs.solo }}
+        run: |
+          set -o pipefail
+          case "$NAVEGADOR" in chromium|webkit) ;; *) echo "::error::Navegador no válido"; exit 1;; esac
+          # Solo se prueba la app de este sitio: nunca otra dirección.
+          case "$APP_URL" in https://duralt.github.io/misan/*) ;; *) echo "::error::Dirección no permitida"; exit 1;; esac
+          if [ ! -f robots/aceptacion.py ]; then echo "::error::falta robots/aceptacion.py"; exit 1; fi
+          if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then echo "::error::ACEPTACIÓN: falta la llave de servicio."; exit 1; fi
+          export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
+          export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          python3 robots/aceptacion.py 2>&1 | tee aceptacion.log || true
+          # Una anotación por recorrido (GitHub deja 10 por paso: las que fallan primero) y el resumen.
+          { grep -E '^ACEPTACION R[0-9]+ FALLA' aceptacion.log || true; } | head -8 | cut -c1-900 | while IFS= read -r l; do echo "::warning::$l"; done
+          echo "::notice::ACEPTACION PASAN: $({ grep -oE '^ACEPTACION R[0-9]+ PASA' aceptacion.log || true; } | sed 's/ACEPTACION //;s/ PASA//' | tr '\n' ' ')"
+          echo "::notice::$({ grep -E '^ACEPTACION RESUMEN' aceptacion.log || echo 'ACEPTACION RESUMEN: sin resultado'; } | tail -n 1)"
+          exit 0
