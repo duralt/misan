@@ -229,6 +229,13 @@ def r4():
     m2 = next((m for m in miembros_de(s) if m["nombre"] == "Nicolás Segundo"), None)
     exige(m2 is not None and m2["id"] in cods, "la segunda persona debe quedar invitada con código", q, f"{len(cods)} códigos")
     cod2 = cods[m2["id"]]
+    # persona 3: para completar el cupo (sin cupo lleno «Listo» no se puede tocar)
+    tocar(q, r"^Agregar otra persona$", espera=8)
+    q.get_by_role("textbox", name=re.compile(r"Para quién es|A quién se lo mandas")).first.wait_for(timeout=8000)
+    g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Tercera Persona")
+    tocar(q, r"^Agregar$", espera=8)
+    esperar(q, r"Listo: agregamos a", espera=15)
+    q.wait_for_timeout(800)
     tocar(q, r"^Cerrar$", espera=8)
     q.wait_for_timeout(1200)
     # la invitada abre el enlace y ve lo suyo
