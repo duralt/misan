@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(170);
+select plan(169);
 insert into public.topes_personas (persona_id, tipo, limite) values ('a0000000-0000-4000-8000-000000000006', 'sanes', 100000), ('a0000000-0000-4000-8000-000000000006', 'personas', 100000);
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -156,9 +156,7 @@ select is((select numeros from public.miembros where id = current_setting('t.org
 select results_eq($$ select e.debe from public.estado_cuotas e join public.fechas f on f.id = e.fecha_id
                       where f.san_id = current_setting('t.s2')::uuid and f.n = 4 and e.miembro_id = current_setting('t.org2')::uuid $$,
   $$ values (4000) $$, 'Debe 2 cuotas (RD$4,000) en cada fecha');
-select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) select id, miembro_id, 1, 'directo' from (
-    select f.id, pg_temp.mm(current_setting('t.s2')::uuid, 'Junior') as miembro_id from public.fechas f where f.san_id = current_setting('t.s2')::uuid and f.n = 6) q $$,
-  '23505', null, 'Nadie más puede cobrar en una segunda fecha');
+-- (DB43: ya no hay «un solo cobro por persona»; se quitó la prueba de la segunda fecha)
 select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via, tomado_de) select f.id, pg_temp.mm(current_setting('t.s2')::uuid, 'Junior'), 1, 'directo', current_setting('t.dar2')::uuid
     from public.fechas f where f.san_id = current_setting('t.s2')::uuid and f.n = 6 $$,
   'P0001', 'Un cobro tomado solo puede ser de quien organiza el san', 'Un cobro «tomado» solo puede ser de quien organiza');

@@ -1384,6 +1384,47 @@ def bloque_aa(A, B, C, E):
         all(nombres.get(P.id, {}).get("estado") == "activo" and nombres[P.id]["nombre"] not in ("Prima", "Invitación 1") for P in (B, C)), str(len(nombres)))
 
 
+def bloque_ab(A, B, C, E):
+    """Una persona con varios números cobra en varias fechas (DB43): se salta mientras la base de producción no lo permita."""
+    ini = date.today() + timedelta(days=30)
+    fechas = [{"n": i + 1, "fecha": (ini + timedelta(days=7 * i)).isoformat()} for i in range(5)]
+    st, san = A.rpc("crear_san", p={
+        "nombre": f"Varias {CORRIDA}", "modalidad": "por_numeros", "frecuencia": "semanal", "dias": [ini.isoweekday()], "cuota": 1000, "cupo": 5,
+        "numeros_por_fecha": 1, "orden": "a_mano", "primer_pago": ini.isoformat(), "mis_numeros": 2, "entran_solos": True})
+    if st >= 400 and "se cobran en una fecha" in msg(san):
+        salto("AB. varias fechas por persona", "la base de producción todavía limita los números de una persona a los de una fecha")
+        return
+    chk("AB. crear_san por números, cupo 5, a mano, quien organiza lleva 2", st < 300, f"{st} {msg(san)}")
+    if st >= 300:
+        raise Corte("sin san")
+    clave = clave_del(A, san)
+    llamar("AB. B entra con 1 número", B, "unirse_con_clave", p_clave=clave, p_numeros=1)
+    llamar("AB. C entra con 2 números", C, "unirse_con_clave", p_clave=clave, p_numeros=2)
+    mB, mC = mi_miembro(B, san), mi_miembro(C, san)
+    st, r = A.rpc("armar_san", p_san=san, p_fechas=fechas, p_gente=[
+        {"nombre": "Yo", "numeros": 2, "yo": True, "cobros": [{"n": 1, "numeros": 1}, {"n": 4, "numeros": 1}]},
+        {"miembro_id": mB["id"], "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]},
+        {"miembro_id": mC["id"], "numeros": 2, "cobros": [{"n": 3, "numeros": 1}, {"n": 5, "numeros": 1}]}])
+    if st >= 400 and "una sola fecha" in msg(r):
+        salto("AB. varias fechas por persona", "la base de producción todavía exige una sola fecha por persona")
+        return
+    chk("AB. armar_san con 5 cobros (dos personas cobran en dos fechas)", st < 300, f"{st} {msg(r)}")
+    if st >= 300:
+        raise Corte("sin armado")
+    st, r = A.get(f"cobros?miembro_id=eq.{mC['id']}&select=fecha_id")
+    chk("AB. C tiene dos cobros", st < 300 and len(lista(r)) == 2, f"{st} {len(lista(r))}")
+    llamar("AB. activar", A, "activar_san", p_san=san)
+    st, f = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    f1 = lista(f)[0]["id"]
+    st, r = C.rpc("mis_pagos_de_fecha", p_fecha=f1)
+    fila = lista(r)[0] if lista(r) else {}
+    chk("AB. en la fecha 1, C debe RD$2,000 (sus dos números)", st == 200 and fila.get("monto") == 2000, f"{st} {msg(r)}")
+    pago = llamar("AB. C paga a quien cobra la fecha 1", C, "enviar_pago", p_fecha=f1, p_para_miembro=fila["para_miembro_id"], p_monto=fila["monto"])
+    llamar("AB. quien cobra lo confirma", A, "revisar_pago", p_pago=pago, p_estado="confirmado")
+    st, r = C.rpc("mis_pagos_de_fecha", p_fecha=f1)
+    chk("AB. y C queda al día en la fecha 1", st == 200 and lista(r) and lista(r)[0].get("estado") == "confirmado", f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1470,7 +1511,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E))):
             try:
                 f()
             except Corte:

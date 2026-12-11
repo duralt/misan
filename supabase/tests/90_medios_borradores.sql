@@ -46,7 +46,7 @@ select lives_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Dos Pr
 select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Muchos Prueba', '809-555-0309', 2) $$,
   'P0001', 'Solo quedan 1.5 números', 'Los números que quedan salen sin ceros de más');
 select throws_ok($$ select public.invitar(current_setting('t.med')::uuid, 'Tres Prueba', '809-555-0310', 3) $$,
-  'P0001', 'Una persona no puede llevar más números de los que se cobran en una fecha.', 'Nadie lleva más de lo que se cobra en una fecha');
+  'P0001', 'Solo quedan 1.5 números', 'Nadie lleva más de lo que queda (el tope de una fecha ya no cuenta por persona, DB43)');
 select throws_ok($$ select public.invitar(current_setting('t.nomed')::uuid, 'Medio Prueba', '809-555-0305', 0.5) $$,
   'P0001', 'Este san no admite medio número', 'Un san sin medios rechaza 0.5');
 select is((select sum(numeros) from public.miembros where san_id = current_setting('t.med')::uuid), 4.5,

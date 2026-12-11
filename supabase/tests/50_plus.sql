@@ -57,7 +57,7 @@ select throws_ok($$ select public.preparar_renovacion('b0000000-0000-4000-8000-0
 select throws_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si_otra') $$,
   'P0001', 'Di cuántos números quieres', 'Quien quiere otra vez dice cuántos números');
 select throws_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si_otra', 2) $$,
-  'P0001', 'Una persona no puede llevar más números de los que se cobran en una fecha.', 'La renovación no pasa lo que se cobra en una fecha');
+  'P0001', 'Pasa el tope de 1 por persona', 'La renovación respeta el tope por persona (ya no el de una fecha, DB43)');
 select lives_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si') $$, 'Darío responde que sí');
 select is((select count(*)::int from public.respuestas_renovacion), 1, 'Darío ve su respuesta');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');

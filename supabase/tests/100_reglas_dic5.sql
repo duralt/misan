@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(120);
+select plan(121);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -24,8 +24,10 @@ select throws_ok($$ insert into public.miembros (san_id, nombre, numeros) values
 select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000001', (select id from public.miembros where nombre = 'Tabla uno'), 1.5, 'directo') $$, '23514', null, 'cobros rechaza 1.5');
 select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000001', (select id from public.miembros where nombre = 'Tabla uno'), 0.25, 'directo') $$, '23514', null, 'cobros rechaza 0.25');
 select lives_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000001', (select id from public.miembros where nombre = 'Tabla uno'), 0.5, 'directo') $$, 'cobros acepta ½');
--- D2 en la tabla: un solo cobro por miembro
-select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000002', (select id from public.miembros where nombre = 'Tabla uno'), 0.5, 'directo') $$, '23505', null, 'Una persona no tiene dos cobros');
+-- DB43: una persona puede tener cobros en fechas distintas; en la misma fecha no
+select lives_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000002', (select id from public.miembros where nombre = 'Tabla uno'), 0.5, 'directo') $$, 'Una persona puede tener cobros en fechas distintas');
+select throws_ok($$ insert into public.cobros (fecha_id, miembro_id, numeros, via) values ('d1000000-0000-4000-8000-000000000002', (select id from public.miembros where nombre = 'Tabla uno'), 0.5, 'directo') $$, '23505', null, 'pero no dos veces en la misma fecha');
+delete from public.cobros where fecha_id = 'd1000000-0000-4000-8000-000000000002' and miembro_id = (select id from public.miembros where nombre = 'Tabla uno');
 select throws_ok($$ insert into public.plantilla_miembros (plantilla_id, nombre, numeros) values (gen_random_uuid(), 'X', 1.5) $$, '23514', null, 'plantilla_miembros rechaza 1.5');
 
 -- =====================================================================
@@ -59,7 +61,7 @@ select throws_ok($$ select public.guardar_reparto('b0000000-0000-4000-8000-00000
     {"n":2,"fecha":"2027-01-30","cobros":[{"miembro":"c2000000-0000-4000-8000-000000000002","numeros":3,"via":"directo"},{"miembro":"c2000000-0000-4000-8000-000000000003","numeros":2,"via":"directo"}]},
     {"n":3,"fecha":"2027-02-15","cobros":[{"miembro":"c2000000-0000-4000-8000-000000000004","numeros":5,"via":"directo"}]},
     {"n":4,"fecha":"2027-02-28","cobros":[{"miembro":"c2000000-0000-4000-8000-000000000005","numeros":3,"via":"directo"},{"miembro":"c2000000-0000-4000-8000-000000000001","numeros":2,"via":"directo"}]}]'::jsonb) $$,
-  'P0001', 'Cada persona cobra en una sola fecha.', 'guardar_reparto rechaza a una persona en dos fechas');
+  'P0001', 'Yokasta Pérez lleva 7 números en el reparto y tiene 5', 'guardar_reparto: lo que cobra en total tiene que ser lo que lleva (ya no «una sola fecha»)');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.responder_renovacion('b0000000-0000-4000-8000-000000000001', 'si_otra', 1.5) $$,
   'P0001', null, 'responder_renovacion no acepta 1.5 (ni lo que no se puede)');
@@ -70,10 +72,10 @@ select set_config('t.d2', public.crear_san('{"nombre":"D2","modalidad":"por_nume
 select throws_ok($$ select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
     '[{"nombre":"A Prueba","telefono":"809-555-0402","numeros":4,"cobros":[{"n":1,"numeros":4}]}]'::jsonb) $$,
   'P0001', 'Una persona no puede llevar más números de los que se cobran en una fecha.', 'armar_san: nadie lleva más de lo que se cobra en una fecha');
-select throws_ok($$ select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
+select lives_ok($$ select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
     '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":1},{"n":2,"numeros":1}]},
       {"nombre":"B Prueba","telefono":"809-555-0403","numeros":2,"cobros":[{"n":1,"numeros":1},{"n":2,"numeros":1}]}]'::jsonb) $$,
-  'P0001', 'Cada persona cobra en una sola fecha.', 'armar_san rechaza a una persona en dos fechas');
+  'armar_san acepta a una persona con dos cobros en dos fechas (DB43)');
 select lives_ok($$ select public.armar_san(current_setting('t.d2')::uuid, '[{"n":1,"fecha":"2027-02-01"},{"n":2,"fecha":"2027-02-08"}]'::jsonb,
     '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":1,"numeros":2}]},
       {"nombre":"B Prueba","telefono":"809-555-0403","numeros":2,"cobros":[{"n":2,"numeros":2}]}]'::jsonb) $$,
