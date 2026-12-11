@@ -1135,7 +1135,7 @@ def r13():
             malos.append("sigue la línea vieja «Turno RD$7,000 − tu cuota RD$2,000»")
         base_t = set(u.leidos(ps3))
         abierta = False
-        for etiqueta in (r"^Ver el detalle", r"^lun 17 may 2027", r"^sáb 17 abr 2027", r"^jue 17 jun 2027", r"^mié 17 feb 2027"):
+        for etiqueta in (r"Tu cobro",):
             if not g.opt(ps3, etiqueta, 3):
                 print(f"DIAG R13 H3 «{etiqueta}» no se encontró para tocar", flush=True)
                 continue
@@ -1147,11 +1147,10 @@ def r13():
                 abierta = True
                 if "RD$0" in hoja:
                     malos.append(f"la hoja abierta con «{etiqueta}» muestra «RD$0»")
-                if "Ver el detalle" not in etiqueta:
-                    if not re.search(r"cobra RD\$7,000 el", hoja):
-                        malos.append(f"la hoja de «{etiqueta}» no dice «… cobra RD$7,000 el …»")
-                    if "Quién le paga y cuánto sale cuando empiece el san." not in hoja:
-                        malos.append(f"la hoja de «{etiqueta}» no dice «Quién le paga y cuánto sale cuando empiece el san.»")
+                if not re.search(r"cobra RD\$7,000 el|Cobras RD\$7,000 el", hoja):
+                    malos.append(f"la hoja de «{etiqueta}» no dice «… cobra RD$7,000 el …»")
+                if "Quién le paga y cuánto sale cuando empiece el san." not in hoja:
+                    malos.append(f"la hoja de «{etiqueta}» no dice «Quién le paga y cuánto sale cuando empiece el san.»")
                 g.foto(ps3, "r13-hoja-cobro-formando", "R13: hoja de un cobro con el san formándose", f"Cobros → {etiqueta}", abajo=False)
                 if not g.opt(ps3, r"^Cerrar$", 3):
                     ps3.keyboard.press("Escape")
