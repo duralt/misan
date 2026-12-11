@@ -272,7 +272,7 @@ def r4():
     g.foto(q, "r4-armar-acepto", "R4: Armar con «Aceptó»", "Armar al volver", abajo=False)
     g.rodar(q, -5000)
     # «Listo» guarda → «Invitaciones» con los que faltan
-    exige(g.opt(q, r"^Listo$", 10), "debe poder tocarse «Listo»", q, "")
+    exige(g.opt(q, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 10), "debe poder tocarse «Listo»", q, "")
     q.wait_for_timeout(5000)
     pant = u.leidos(q)
     texto_p = " | ".join(pant)

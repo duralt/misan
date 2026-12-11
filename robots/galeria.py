@@ -1644,7 +1644,7 @@ def pasos(G):
             if con_turnos and opt(q, r"^Acomodar a los que faltan", 6):
                 q.wait_for_timeout(3000)
                 nota(f"[{orden}] «Acomodar a los que faltan»: se lee: " + " | ".join(x[:50] for x in u.leidos(q))[:260])
-            if not opt(q, r"^Listo$|^Guardar y seguir después", 10):
+            if not opt(q, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 10):
                 raise RuntimeError("no se encontró «Listo»")
             q.wait_for_timeout(4500)
             donde = " | ".join(x[:60] for x in u.leidos(q))[:300]
@@ -1827,7 +1827,7 @@ def pasos(G):
             foto(p, f"excel-armar-{camino}", "Armar con la gente traída de Excel", "Desde Excel → Seguir → Armar")
             if camino == "si":
                 pasos_hechos.append("«Listo» → Invitaciones")
-                if not opt(p, r"^Listo$|^Guardar y seguir después", 10):
+                if not opt(p, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 10):
                     raise RuntimeError("no se encontró «Listo»")
                 p.wait_for_timeout(4500)
                 esperar(p, r"Manda a cada persona su enlace", espera=15)
@@ -2018,7 +2018,7 @@ def pasos(G):
             if hay(p, r"Armar el san"):
                 if opt(p, r"^Acomodar a los que faltan", 4):
                     p.wait_for_timeout(2500)
-                if opt(p, r"^Listo$", 8):
+                if opt(p, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 8):
                     p.wait_for_timeout(5000)
                     pant2 = u.leidos(p)
                     filas_env = sum(1 for x in pant2 if re.search(r"^Enviar invitación", x))
@@ -2103,7 +2103,7 @@ def pasos(G):
             if opt(p, r"^Acomodar a los que faltan", 4):
                 p.wait_for_timeout(2500)
             nota("[R3 Alexis] antes de «Listo»: " + " | ".join(x[:50] for x in u.leidos(p))[:300])
-            if opt(p, r"^Listo$", 8):
+            if opt(p, r"^Listo(: enviar las invitaciones)?$|^Guardar y seguir después", 8):
                 p.wait_for_timeout(5000)
                 pant2 = u.leidos(p)
                 nota("[R3 Alexis] tras «Listo»: " + " | ".join(x[:60] for x in pant2)[:700])
