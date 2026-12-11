@@ -1611,56 +1611,52 @@ def r14():
     ctx = g.GLOBAL["nav"].new_context(**d, locale="es-DO")
     ctx.set_default_timeout(15000)
     p = ctx.new_page()
-    errores, retenidas = [], []
+    errores = []
     p.on("pageerror", lambda e: errores.append("pageerror " + u.limpio(e)[:160]))
     p.on("console", lambda m: errores.append("console " + u.limpio(m.text)[:160]) if m.type == "error" else None)
-    # main.dart.js se retiene (sin contestar) para poder medir el cargador con calma
-    suelta = {"v": False}
-
-    def retener(route):
-        retenidas.append(1)
-        for _ in range(150):
-            if suelta["v"]:
-                break
-            p.wait_for_timeout(200)
-        try:
-            route.continue_()
-        except Exception:
-            pass
-    ctx.route(re.compile(r"main\.dart\.js"), retener)
+    # el navegador mide solo (en su propio reloj) mientras main.dart.js se retiene 10 s
+    ctx.add_init_script("""window.__r14 = [];
+      (function () { function m() { var s = document.querySelector('#cargador svg'), f = document.getElementById('frase');
+        if (s) { var r = s.getBoundingClientRect(); window.__r14.push({c: r.top + r.height / 2, h: window.innerHeight, w: r.width,
+          f: f ? f.textContent : null, d: f ? getComputedStyle(f).display : null, rm: window.matchMedia('(prefers-reduced-motion: reduce)').matches}); } }
+        [1500, 3500, 5500, 7500, 9500].forEach(function (t) { setTimeout(m, t); }); })();""")
+    import time as _t
+    ctx.route(re.compile(r"main\.dart\.js"), lambda route: (_t.sleep(10.5), route.continue_()))
     try:
         p.goto(u.APP_URL, wait_until="commit", timeout=60000)
-        p.wait_for_selector("#cargador svg", timeout=20000)
-        p.wait_for_timeout(1500)
-        med = p.evaluate("""() => { const r = document.querySelector('#cargador svg').getBoundingClientRect();
-            return {centro: r.top + r.height / 2, alto: window.innerHeight, ancho: r.width, frase: (document.getElementById('frase') || {}).textContent || ''}; }""")
-        pct = 100 * med["centro"] / med["alto"]
-        frases = [med["frase"].strip()]
-        for _ in range(14):
-            p.wait_for_timeout(1000)
-            fr = (p.evaluate("() => (document.getElementById('frase') || {}).textContent || ''") or "").strip()
-            if fr and fr not in frases:
-                frases.append(fr)
-        print("DIAG R14 reduce-motion: " + str(p.evaluate("() => window.matchMedia('(prefers-reduced-motion: reduce)').matches")) + "; frase: " + str(p.evaluate("() => { const f = document.getElementById('frase'); return f ? f.className + '|' + f.textContent + '|' + getComputedStyle(f).display : 'sin #frase'; }")), flush=True)
-        print(f"DIAG R14 centro del logo {med['centro']:.0f}px de {med['alto']}px = {pct:.1f} %; logo {med['ancho']:.0f}px; frases vistas: {frases}", flush=True)
-        try:
-            volcar_png("r14_cargador", p)
-        except Exception as ex:
-            print(f"DIAG R14 no se pudo volcar la captura: {u.limpio(ex)[:80]}", flush=True)
+        shot = False
+        for _ in range(20):
+            try:
+                if p.evaluate("() => !!document.querySelector('#cargador svg')") and not shot:
+                    volcar_png("r14_cargador", p)
+                    shot = True
+            except Exception:
+                pass
+            if p.evaluate("() => (window.__r14 || []).length") >= 5:
+                break
+            p.wait_for_timeout(500)
+        muestras = p.evaluate("() => window.__r14 || []")
         fallas = []
-        if not 35 <= pct <= 50:
-            fallas.append(f"el centro del logo está al {pct:.1f} % del alto (debe estar entre 35 % y 50 %)")
-        if frases[0] != "Cargando…":
-            fallas.append(f"la primera frase es «{frases[0]}» y debe ser «Cargando…»")
+        if not muestras:
+            raise Falla("el navegador no pudo medir el cargador (no había #cargador svg)", "", "")
+        pcts = [100 * m["c"] / m["h"] for m in muestras]
+        frases = []
+        for m in muestras:
+            if m["f"] and m["f"].strip() not in frases:
+                frases.append(m["f"].strip())
+        print(f"DIAG R14 centro del logo {pcts[0]:.1f} % del alto (muestras {[round(x, 1) for x in pcts]}); logo {muestras[0]['w']:.0f}px; frases vistas: {frases}; "
+              f"display de la frase {[m['d'] for m in muestras]}; reduce-motion {muestras[0]['rm']}; captura sacada: {shot}", flush=True)
+        if not all(35 <= x <= 50 for x in pcts):
+            fallas.append(f"el centro del logo está al {pcts[0]:.1f} % del alto (debe estar entre 35 % y 50 %)")
+        if not frases or frases[0] != "Cargando…":
+            fallas.append(f"la primera frase es «{frases[0] if frases else '-'}» y debe ser «Cargando…»")
         if len(frases) < 2:
-            fallas.append("pasados 14 s con la red lenta no cambió la frase (solo se lee «" + frases[0] + "»)")
+            fallas.append("pasados unos segundos con la red lenta no cambió la frase (solo se lee «" + (frases[0] if frases else "-") + "»)")
         elif not any(f in ("Contando los números…", "Buscando la libreta del san…", "Cuadrando las cuentas…", "Ya casi…") for f in frases[1:]):
             fallas.append(f"las frases vistas no son las esperadas: {frases}")
-        # se libera la red: la app debe abrir normal y el cargador irse
-        suelta["v"] = True
-        p.wait_for_timeout(1500)
+        # la app debe abrir normal y el cargador irse
         hecho = False
-        for _ in range(30):
+        for _ in range(40):
             if hay(p, r"Bienvenid|Hola, |Acepto y sigo|Entrar|Crear mi cuenta|Inicio"):
                 hecho = True
                 break
@@ -1676,7 +1672,7 @@ def r14():
         if errs:
             fallas.append("errores en consola: " + " ; ".join(errs[:3]))
         if fallas:
-            raise Falla("; ".join(fallas), f"centro {pct:.1f} %; frases {frases}", "")
+            raise Falla("; ".join(fallas), f"centro {pcts[0]:.1f} %; frases {frases}", "")
     finally:
         try:
             ctx.close()
