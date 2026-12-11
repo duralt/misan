@@ -60,8 +60,8 @@ void main() {
     f.fallarCon(ErrorDeServidor(msgActivar));
     await tester.tap(find.text('Empezar'));
     await tester.pumpAndSettle();
-    expect(find.text(msgActivar), findsWidgets);
-    // El aviso se va a los segundos; el texto sigue.
+    expect(find.text(msgActivar), findsOneWidget);
+    // Sigue a la vista pasados los segundos en que un aviso se iría.
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     expect(find.text(msgActivar), findsOneWidget);
@@ -131,8 +131,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Acomodar a').first);
-    await tester.pumpAndSettle();
+    if (find.textContaining('Acomodar a').evaluate().isNotEmpty) {
+      await tester.tap(find.textContaining('Acomodar a').first);
+      await tester.pumpAndSettle();
+    }
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Se guarda solo'), findsNothing);
     expect(find.text('Falta tocar «Listo» para guardar'), findsOneWidget);

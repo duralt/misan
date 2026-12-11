@@ -62,10 +62,8 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
       final String? aviso = await accion();
       if (mounted && aviso != null) avisar(context, aviso);
     } on ErrorDeServidor catch (e) {
-      if (mounted) {
-        setState(() => _error = e.mensaje);
-        avisar(context, e.mensaje);
-      }
+      // Queda escrito bajo los botones (con su texto); no hace falta además el aviso que se va.
+      if (mounted) setState(() => _error = e.mensaje);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
