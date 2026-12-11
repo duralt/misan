@@ -2157,13 +2157,19 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               titulo: 'Se paga',
               alTocar: () => verFechasAMedida(context, _medida!),
               flecha: true,
-              fin: Text(textoEnFechasAMedida(_medida!.length),
-                  textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+              fin: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+                child: Text(textoEnFechasAMedida(_medida!.length),
+                    textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+              ),
             ),
             Fila(
               titulo: 'Primer pago',
-              fin: Text('${fechaCorta(_medida!.first)} ${_medida!.first.year}',
-                  textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+              fin: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+                child: Text('${fechaCorta(_medida!.first)} ${_medida!.first.year}',
+                    textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+              ),
             ),
             const Fila(titulo: 'Quién cobra primero', subtitulo: 'Las fechas las trae tu lista.'),
           ] else ...<Widget>[
