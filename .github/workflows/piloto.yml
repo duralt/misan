@@ -17,6 +17,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
+          # El código del proyecto no es secreto (va en la dirección pública de su API).
+          PILOTO_REF: fwtwbsutzcjkkrgritoo
         run: |
           set -o pipefail
           python3 .github/scripts/piloto_ver.py 2>&1 | tee piloto.log

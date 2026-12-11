@@ -41,3 +41,24 @@ if org:
     print(f"PILOTO: leer organización = {st}; plan = {(o or {}).get('plan', '?')}")
 st, _ = pedir(f"/v1/projects/{REF}/config/auth")
 print(f"PILOTO: leer configuración de acceso = {st}")
+
+# ¿Alcanza el mismo token al proyecto del piloto? (solo lectura; «select 1» no toca datos)
+PILOTO = os.environ.get("PILOTO_REF", "")
+if PILOTO:
+    st, p = pedir(f"/v1/projects/{PILOTO}")
+    print(f"PILOTO: leer el proyecto del piloto = {st}; estado = {(p or {}).get('status', '?')}; región = {(p or {}).get('region', '?')}")
+    st, k = pedir(f"/v1/projects/{PILOTO}/api-keys")
+    print(f"PILOTO: leer sus claves públicas = {st}" + (f" ({len(k)})" if isinstance(k, list) else ""))
+    st, _ = pedir(f"/v1/projects/{PILOTO}/config/database/pooler")
+    print(f"PILOTO: leer su pooler = {st}")
+    r = urllib.request.Request(
+        f"https://api.supabase.com/v1/projects/{PILOTO}/database/query",
+        data=json.dumps({"query": "select 1 as uno"}).encode(),
+        headers={"Authorization": f"Bearer {TOKEN}", "User-Agent": "misan-ci", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            print(f"PILOTO: ejecutar «select 1» por la API = {resp.status}")
+    except urllib.error.HTTPError as e:
+        print(f"PILOTO: ejecutar «select 1» por la API = {e.code}")
