@@ -982,6 +982,15 @@ def entrar_con_enlace(cuenta, cod, doble=False):
     return pi
 
 
+def volcar_png(nombre, pagina):
+    """Imprime la captura (390×844, sin escala) en base64 en el registro, en trozos, para reconstruirla fuera."""
+    import base64
+    b = base64.b64encode(pagina.screenshot(scale="css")).decode()
+    for k in range(0, len(b), 6000):
+        print(f"IMG|{nombre}|{k // 6000}|{b[k:k + 6000]}", flush=True)
+    print(f"IMG|{nombre}|FIN|{len(b)}", flush=True)
+
+
 def r13():
     R = g.cuenta("r13", "Rosa", "Trece", creadas=g.CREADAS)
     Pe = g.cuenta("r13p", "Pedro", "Rosario", creadas=g.CREADAS)
@@ -1088,6 +1097,23 @@ def r13():
         print("DIAG R13 H5 tras tocar la tarjeta: " + " | ".join(u.leidos(q5))[:500].replace("\n", " · "), flush=True)
         exige(abre, "H5: tocar la tarjeta de la persona dentro de su fecha debe abrir su hoja con la lista de turnos", q5, f"se tocó: {desc}")
         g.foto(q5, "r13-hoja-pedro", "R13: hoja de la persona con 2 turnos", "Armar → fecha → tarjeta", abajo=False)
+
+    def paso_h3b():
+        qo = g.a_san(R, san["nombre"])
+        toco(qo, r"^Cobros$", "pestaña Cobros")
+        qo.wait_for_timeout(2000)
+        for _k in range(8):
+            if hay(qo, r"^lun 17 may 2027"):
+                break
+            g.rodar(qo, 450)
+            qo.wait_for_timeout(500)
+        volcar_png("h3_cobros_organiza_antes", qo)
+        base_t = set(u.leidos(qo))
+        toco(qo, r"^lun 17 may 2027", "la tarjeta de Luis en la ronda")
+        qo.wait_for_timeout(2500)
+        nuevo_t = [x for x in u.leidos(qo) if x not in base_t]
+        print("DIAG R13 H3b tras tocar la tarjeta de Luis (organiza, san formando), nuevo en el árbol: " + (norm(" | ".join(nuevo_t))[:500] or "(nada nuevo)"), flush=True)
+        volcar_png("h3_cobros_organiza_tras_tocar_luis", qo)
 
     def paso_h12():
         malos = []
@@ -1207,6 +1233,14 @@ def r13():
         toco(pp, r"^Pagos$", "pestaña Pagos")
         pp.wait_for_timeout(2500)
         pp.wait_for_timeout(1500)
+        st_e, filas_e = u.http("GET", f"/rest/v1/estado_cuotas?san_id=eq.{sid}&miembro_id=eq.{pedro['id']}&select=n,fecha,debe,bruto,neto,cuota_propia&order=n", llave=u.ANON, jwt=Pe.jwt)
+        print(f"DIAG R13 H2 estado_cuotas con el token de PEDRO: HTTP {st_e}; filas: {json.dumps(filas_e, ensure_ascii=False)}", flush=True)
+        volcar_png("h2_pagos_pedro_1", pp)
+        g.rodar(pp, 700)
+        pp.wait_for_timeout(900)
+        volcar_png("h2_pagos_pedro_2", pp)
+        g.rodar(pp, -3000)
+        pp.wait_for_timeout(600)
         pagos_txt = norm(" | ".join(u.leidos(pp)))
         print("DIAG R13 H2 Pagos de Pedro: " + pagos_txt[:1400], flush=True)
         malos2 = []
@@ -1283,7 +1317,7 @@ def r13():
             else:
                 print(f"DIAG R13 «{etiqueta}» no está en el menú", flush=True)
 
-    varios([("2", paso2), ("H5", paso_h5), ("H12", paso_h12), ("H1", paso_h1), ("H3", paso_h3), ("4", paso4), ("5", paso5), ("6", paso6)])
+    varios([("2", paso2), ("H5", paso_h5), ("H3b", paso_h3b), ("H12", paso_h12), ("H1", paso_h1), ("H3", paso_h3), ("4", paso4), ("5", paso5), ("6", paso6)])
 
 
 # ------------------------------------------------------------------ la suite
