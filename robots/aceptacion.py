@@ -2408,9 +2408,17 @@ def r18():
         qd = g.a_san(cuentas[DG], nombre_san)
         qd.wait_for_timeout(1500)
         tx = ""
+        foto_ok = False
         for pas in range(2):
             for _ in range(6):
-                tx += " | " + " | ".join(u.leidos(qd))
+                lec = " | ".join(u.leidos(qd))
+                tx += " | " + lec
+                if not foto_ok and re.search(r"Te han pagado \d+ de|Ya te pagaron las", lec):
+                    foto_ok = True
+                    try:
+                        volcar_png("r18-diego-te-han-pagado-" + momento, qd)
+                    except Exception:
+                        pass
                 g.rodar(qd, 400)
                 qd.wait_for_timeout(250)
             if pas == 0:
@@ -2421,10 +2429,6 @@ def r18():
         m1 = re.search(r"Te han pagado (\d+) de (\d+) personas · RD\$([\d,]+) de RD\$([\d,]+)", tx)
         m2 = re.search(r"Ya te pagaron las (\d+) personas: RD\$([\d,]+)", tx)
         print(f"DIAG R18 8 Diego, {momento}: base {n_db} confirmados, RD${s_db:,.0f}; pantalla: " + (m1 or m2 or re.search(r"[^|]{0,30}(?:pagado|pagaron)[^|]{0,60}", tx) or type('x', (), {'group': lambda self, i=0: '(no se lee «Te han pagado…»)'})()).group(0), flush=True)
-        try:
-            volcar_png("r18-diego-te-han-pagado-" + momento, qd)
-        except Exception:
-            pass
         if momento == "parcial":
             if not m1: faltas.append(f"Diego (parcial, {n_db} pagos confirmados): debe decir «Te han pagado n de N personas · RD$X de RD$Y»"); return
             if int(m1.group(1)) != n_db or int(m1.group(3).replace(",", "")) != int(s_db): faltas.append(f"Diego (parcial): la pantalla dice {m1.group(1)} personas y RD${m1.group(3)}, la base {n_db} y RD${s_db:,.0f}")
