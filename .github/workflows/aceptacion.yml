@@ -17,6 +17,11 @@ on:
       solo:
         description: 'Solo estos recorridos (expresión, p. ej. R3|R4). Vacío = todos'
         default: ''
+      destino:
+        description: 'nube = proyecto de pruebas de Supabase · servidor = entorno de PRUEBAS del servidor propio (app en /misan/vps/)'
+        type: choice
+        options: [nube, servidor]
+        default: nube
 
 permissions:
   contents: read
@@ -34,10 +39,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Leer las llaves
+        if: ${{ inputs.destino != 'servidor' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      # Servidor propio: solo el entorno «pruebas». El servidor se niega a dar la llave de servicio de un entorno real.
+      - name: Conectar con el servidor propio
+        if: ${{ inputs.destino == 'servidor' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: |
+          bash .github/scripts/servidor_conectar.sh
+          bash .github/scripts/servidor_llaves.sh pruebas pruebas "$RUNNER_TEMP/llaves"
       - name: Instalar el navegador
         run: |
           python3 -m pip install --quiet --user playwright
@@ -48,11 +64,20 @@ jobs:
           APP_URL: ${{ inputs.base }}
           NAVEGADOR: ${{ inputs.navegador }}
           ACEPTACION_SOLO: ${{ inputs.solo }}
+          DESTINO: ${{ inputs.destino }}
         run: |
           set -o pipefail
           case "$NAVEGADOR" in chromium|webkit) ;; *) echo "::error::Navegador no válido"; exit 1;; esac
           # Solo se prueba la app de este sitio: nunca otra dirección.
           case "$APP_URL" in https://duralt.github.io/misan/*) ;; *) echo "::error::Dirección no permitida"; exit 1;; esac
+          # La app del piloto (gente real) no se prueba nunca con robots. Y la app tiene que ir con su base.
+          case "$APP_URL" in https://duralt.github.io/misan/piloto/*) echo "::error::La app del piloto no se prueba con robots"; exit 1;; esac
+          if [ "$DESTINO" = "servidor" ]; then
+            case "$APP_URL" in https://duralt.github.io/misan/vps/*) ;; *) echo "::error::Con destino servidor la app es /misan/vps/"; exit 1;; esac
+            export SUPABASE_URL="$(cat "$RUNNER_TEMP/llaves/url")"
+          else
+            case "$APP_URL" in https://duralt.github.io/misan/vps/*) echo "::error::/misan/vps/ va con destino servidor"; exit 1;; esac
+          fi
           if [ ! -f robots/aceptacion.py ]; then echo "::error::falta robots/aceptacion.py"; exit 1; fi
           if [ ! -f "$RUNNER_TEMP/llaves/servicio" ]; then echo "::error::ACEPTACIÓN: falta la llave de servicio."; exit 1; fi
           export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"

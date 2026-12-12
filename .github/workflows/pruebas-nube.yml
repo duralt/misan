@@ -5,6 +5,12 @@ name: Pruebas en la nube
 
 on:
   workflow_dispatch:
+    inputs:
+      destino:
+        description: 'nube = proyecto de pruebas de Supabase · servidor = entorno de PRUEBAS del servidor propio'
+        type: choice
+        options: [nube, servidor]
+        default: nube
   push:
     branches: [main]
     paths:
@@ -21,16 +27,27 @@ concurrency:
 jobs:
   nube:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
     steps:
       - uses: actions/checkout@v7
       - name: Leer las llaves
+        if: ${{ inputs.destino != 'servidor' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 .github/scripts/llaves_nube.py "$RUNNER_TEMP/llaves"
+      # Servidor propio: solo el entorno «pruebas». El servidor se niega a dar la llave de servicio de un entorno real.
+      - name: Conectar con el servidor propio
+        if: ${{ inputs.destino == 'servidor' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: |
+          bash .github/scripts/servidor_conectar.sh
+          bash .github/scripts/servidor_llaves.sh pruebas pruebas "$RUNNER_TEMP/llaves"
       - name: Correr las pruebas
         env:
           SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
@@ -45,9 +62,11 @@ jobs:
           fi
           export SUPABASE_ANON_KEY="$(cat "$RUNNER_TEMP/llaves/anon")"
           export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
+          DONDE=NUBE
+          if [ -s "$RUNNER_TEMP/llaves/url" ]; then export SUPABASE_URL="$(cat "$RUNNER_TEMP/llaves/url")"; DONDE=SERVIDOR; fi
           set -o pipefail
           python3 supabase/nube/pruebas_nube.py 2>&1 | tee nube.log
-          echo "::notice::RESULTADO NUBE: $(grep -E '^RESULTADO' nube.log | tail -n 1)"
+          echo "::notice::RESULTADO $DONDE: $(grep -E '^RESULTADO' nube.log | tail -n 1)"
       - name: Borrar las llaves
         if: always()
         run: rm -rf "$RUNNER_TEMP/llaves"

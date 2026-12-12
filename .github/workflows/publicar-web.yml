@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     # Un cambio solo de la base no vuelve a publicar la app (y no cancela una publicación en curso).
-    paths-ignore: ['supabase/**', 'robots/**', '.github/workflows/robots-app.yml', '.github/workflows/mundo-prueba.yml', '.github/workflows/limpieza.yml', '.github/workflows/admin.yml', '.github/workflows/subir-base.yml', '.github/workflows/piloto.yml', '.github/workflows/enjambre.yml', '.github/workflows/capturas.yml', '.github/workflows/probar-rama.yml', '.github/workflows/aceptacion.yml', '.github/scripts/piloto_*.py']
+    paths-ignore: ['supabase/**', 'robots/**', '.github/workflows/robots-app.yml', '.github/workflows/mundo-prueba.yml', '.github/workflows/limpieza.yml', '.github/workflows/admin.yml', '.github/workflows/subir-base.yml', '.github/workflows/piloto.yml', '.github/workflows/enjambre.yml', '.github/workflows/capturas.yml', '.github/workflows/probar-rama.yml', '.github/workflows/aceptacion.yml', '.github/scripts/piloto_*.py', '.github/workflows/servidor-*.yml', '.github/scripts/servidor_instalar.sh', '.github/scripts/servidor_subir_base.sh', '.github/workflows/pruebas-nube.yml', '.github/workflows/subir-base-piloto.yml', 'infra/**']
   workflow_dispatch:
 
 permissions:
@@ -118,6 +118,41 @@ jobs:
       - name: Avisar si no hubo beta
         if: steps.llave.outcome != 'success'
         run: echo "::warning::No se pudo leer la clave pública; se publica solo la maqueta."
+      # Versiones conectadas al servidor propio: /misan/vps/ (entorno de pruebas) y /misan/piloto/ (gente real).
+      # Solo si existe el secreto VPS_HOST. Si el servidor no responde o una compilación falla, el flujo se detiene
+      # y NO se publica nada: se queda la versión anterior (así la app del piloto no desaparece por un fallo pasajero).
+      - name: Conectar con el servidor propio
+        id: servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ]; then echo "Sin servidor propio todavía."; echo "hay=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          bash .github/scripts/servidor_conectar.sh
+          echo "hay=1" >> "$GITHUB_OUTPUT"
+      - name: Compilar las versiones del servidor propio
+        if: steps.servidor.outputs.hay == '1'
+        run: |
+          set -eo pipefail
+          # Si esta lista no se puede leer, el flujo se detiene aquí (no se publica sin la app del piloto).
+          entornos="$(ssh servidor 'ls -1 /opt/misan')"
+          for par in pruebas:vps piloto:piloto; do
+            entorno="${par%%:*}"; carpeta="${par##*:}"
+            if ! printf '%s\n' "$entornos" | grep -qx "$entorno"; then echo "Sin entorno «$entorno»."; continue; fi
+            bash .github/scripts/servidor_llaves.sh "$entorno" app "$RUNNER_TEMP/ll_$entorno"
+            url="$(cat "$RUNNER_TEMP/ll_$entorno/url")"
+            flutter build web --release --base-href "/misan/$carpeta/" --no-web-resources-cdn --output "$PWD/build/$carpeta" \
+              --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll_$entorno/anon")" 2>&1 | tee "build_$carpeta.log"
+            test -f "build/$carpeta/canvaskit/canvaskit.wasm"
+            bash .github/scripts/fijar_cache.sh "build/$carpeta"
+            js="$(ls "build/$carpeta"/main.*.dart.js | head -1)"
+            grep -q "${url#https://}" "$js" || { echo "::error::/misan/$carpeta/: no lleva la dirección del servidor"; exit 1; }
+            if grep -q "zvmtwchkghmzlstgussj" "$js"; then echo "::error::/misan/$carpeta/: lleva la dirección de la nube"; exit 1; fi
+            rm -rf "build/web/$carpeta" && mv "build/$carpeta" "build/web/$carpeta"
+            rm -rf "$RUNNER_TEMP/ll_$entorno"
+            echo "::notice::SERVIDOR app de «$entorno» compilada en /misan/$carpeta/"
+          done
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
