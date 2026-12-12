@@ -64,7 +64,7 @@ jobs:
         if: ${{ inputs.pruebas }}
         run: |
           set -o pipefail
-          PUERTO="$(grep -E '^PUERTO_KONG=' "$MISAN_RAIZ/ensayo/.env" | cut -d= -f2- || true)"
+          PUERTO="$(grep -E '^PUERTO_KONG=' "$MISAN_RAIZ/ensayo/.env" | cut -d= -f2- | tr -cd '0-9' || true)"
           export SUPABASE_URL="http://127.0.0.1:${PUERTO:-8000}"
           export SUPABASE_ANON_KEY="$(grep '^SUPABASE_ANON_KEY=' "$RUNNER_TEMP/llaves.env" | cut -d= -f2-)"
           export SUPABASE_SERVICE_KEY="$(grep '^SUPABASE_SERVICE_KEY=' "$RUNNER_TEMP/llaves.env" | cut -d= -f2-)"
