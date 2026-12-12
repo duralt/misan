@@ -589,7 +589,7 @@ void main() {
     await abrir(tester, '/pagos');
     for (final PagoDeYokasta p in porPagar) {
       final String cuando =
-          p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
+          p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaSinDia(p.fecha);
       expect(find.text('Cuota del $cuando · a ${p.para}'), findsOneWidget);
       expect(monto(p.monto), findsWidgets);
     }
@@ -2679,7 +2679,7 @@ void main() {
     await abrir(tester, '/recordatorios/contabilidad');
     expect(
         find.text(
-            'Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad (RD\$4,000) vencen el domingo 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan'),
+            'Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad (RD\$4,000) vencen el dom 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan'),
         findsOneWidget);
     expect(find.text('Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.'),
         findsNothing);

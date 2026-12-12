@@ -5,6 +5,7 @@ import 'package:misan/main.dart';
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/servidor/modo.dart';
+import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -88,7 +89,9 @@ void main() {
   }
 
   Future<void> abrirInvitaciones(WidgetTester tester) async {
-    await tester.pumpWidget(const MisanApp(rutaInicial: '/invitaciones/s-1'));
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+    await tester.pumpAndSettle();
+    claveNavegador.currentState!.pushNamed('/invitaciones/s-1');
     await tester.pumpAndSettle();
   }
 

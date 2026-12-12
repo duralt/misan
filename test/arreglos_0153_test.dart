@@ -145,7 +145,7 @@ void main() {
       expect(ok.estado, EstadoCuota.confirmado);
       expect(ok.deRevision, isTrue);
       expect(ok.confirmo, 'tú');
-      expect(ok.confirmadoEn, fechaCorta(sinTerminar.hoy).substring(4));
+      expect(ok.confirmadoEn, fechaSinDia(sinTerminar.hoy));
     });
 
     test('cada persona recibe su aviso en Avisos, con su monto', () {
