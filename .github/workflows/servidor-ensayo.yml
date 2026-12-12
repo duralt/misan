@@ -1,0 +1,83 @@
+# Ensayo del Supabase autoalojado (carpeta infra/) dentro de un runner de GitHub.
+# Levanta el mismo stack que irá al servidor, le aplica las migraciones, corre las pruebas
+# de la nube contra él y prueba la copia y la restauración. No toca ningún servidor ni
+# proyecto real: los secretos se generan en el runner y desaparecen con él.
+name: Servidor · ensayo
+
+on:
+  workflow_dispatch:
+    inputs:
+      rama:
+        description: 'Rama que trae infra/ (mientras no esté en main)'
+        type: string
+        default: 'infra/ovh'
+      pruebas:
+        description: 'Correr también las pruebas de la nube contra el ensayo'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-ensayo
+  cancel-in-progress: true
+
+jobs:
+  ensayo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.rama }}
+          path: _infra
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Preparar
+        run: |
+          echo "MISAN_RAIZ=$RUNNER_TEMP/misan" >> "$GITHUB_ENV"
+          echo "::notice::ENSAYO usa infra de $(git -C _infra rev-parse HEAD) y migraciones de $(git rev-parse HEAD)"
+      - name: Levantar el stack
+        run: bash _infra/infra/ensayo.sh levantar
+      - name: Leer las llaves del ensayo (tapadas en el registro)
+        run: |
+          umask 077
+          bash _infra/infra/llaves_para_ci.sh ensayo > "$RUNNER_TEMP/llaves.env"
+          while IFS='=' read -r clave valor; do
+            [ -n "$valor" ] || continue
+            echo "::add-mask::$valor"
+            if [ "$clave" = "SUPABASE_DB_URL" ]; then
+              pase="${valor#postgresql://postgres:}"; pase="${pase%%@*}"
+              [ -n "$pase" ] && echo "::add-mask::$pase"
+            fi
+          done < "$RUNNER_TEMP/llaves.env"
+          echo "::notice::ENSAYO llaves leídas: $(cut -d= -f1 "$RUNNER_TEMP/llaves.env" | tr '\n' ' ')"
+      - name: Aplicar las migraciones
+        run: |
+          DB_URL="$(grep '^SUPABASE_DB_URL=' "$RUNNER_TEMP/llaves.env" | cut -d= -f2-)"
+          supabase db push --db-url "${DB_URL}?sslmode=disable" --yes
+          echo "::notice::ENSAYO migraciones aplicadas: $(ls supabase/migrations/*.sql | wc -l)"
+      - name: Pruebas de la nube contra el ensayo
+        if: ${{ inputs.pruebas }}
+        run: |
+          set -o pipefail
+          PUERTO="$(grep -E '^PUERTO_KONG=' "$MISAN_RAIZ/ensayo/.env" | cut -d= -f2- || true)"
+          export SUPABASE_URL="http://127.0.0.1:${PUERTO:-8000}"
+          export SUPABASE_ANON_KEY="$(grep '^SUPABASE_ANON_KEY=' "$RUNNER_TEMP/llaves.env" | cut -d= -f2-)"
+          export SUPABASE_SERVICE_KEY="$(grep '^SUPABASE_SERVICE_KEY=' "$RUNNER_TEMP/llaves.env" | cut -d= -f2-)"
+          python3 supabase/nube/pruebas_nube.py 2>&1 | tee nube.log
+          echo "::notice::ENSAYO NUBE: $(grep -E '^RESULTADO' nube.log | tail -n 1)"
+      - name: Comprobar Caddy, correo con código, almacén y tareas
+        if: ${{ !cancelled() }}
+        run: bash _infra/infra/ensayo.sh comprobar
+      - name: Copia y restauración
+        if: ${{ !cancelled() }}
+        run: bash _infra/infra/ensayo.sh copia
+      - name: Apagar y borrar
+        if: always()
+        run: |
+          bash _infra/infra/ensayo.sh apagar || true
+          rm -f "$RUNNER_TEMP/llaves.env"
