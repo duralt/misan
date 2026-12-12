@@ -1,0 +1,80 @@
+# Sube las migraciones de supabase/ al proyecto del PILOTO (MiSan Piloto), aparte del de pruebas.
+# Se corre a mano y con el mismo candado: para subir de verdad hay que dar el commit que se revisó.
+# No sube el seed. Los robots y las pruebas de nube NUNCA apuntan a este proyecto.
+name: Subir base · piloto
+
+on:
+  workflow_dispatch:
+    inputs:
+      solo_ver:
+        description: 'Solo mostrar lo que se aplicaría, sin cambiar nada'
+        type: boolean
+        default: true
+      commit:
+        description: 'Commit exacto que se revisó (obligatorio para subir de verdad)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subir-base-piloto
+
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PILOTO_DB_PASSWORD: ${{ secrets.PILOTO_DB_PASSWORD }}
+      # El código del proyecto sale en la dirección pública de la API: no es secreto.
+      PILOTO_REF: fwtwbsutzcjkkrgritoo
+    steps:
+      - name: Exigir el commit revisado
+        if: ${{ !inputs.solo_ver }}
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Para subir de verdad hay que pasar el commit revisado (40 letras)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+      - name: Decir qué commit se usa
+        run: echo "::notice::SUBIR BASE PILOTO usa el commit $(git rev-parse HEAD) con $(ls supabase/migrations/*.sql | wc -l) migraciones"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Revisar que esté el secreto
+        run: |
+          if [ -z "$PILOTO_DB_PASSWORD" ]; then echo "::error::Falta el secreto PILOTO_DB_PASSWORD"; exit 1; fi
+      - name: Conectar por el pooler (IPv4) y ver lo pendiente
+        run: |
+          ENC=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PILOTO_DB_PASSWORD"],safe=""))')
+          echo "::add-mask::$ENC"
+          for h in aws-2-us-east-1 aws-0-us-east-1 aws-1-us-east-1 aws-3-us-east-1; do
+            URL="postgresql://postgres.${PILOTO_REF}:${ENC}@${h}.pooler.supabase.com:5432/postgres"
+            echo "::add-mask::$URL"
+            echo "Probando $h…"
+            if supabase db push --db-url "$URL" --dry-run; then
+              echo "DB_URL=$URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::error::No se pudo conectar a la base del piloto por el pooler"
+          exit 1
+      - name: Aplicar migraciones
+        if: ${{ !inputs.solo_ver }}
+        run: supabase db push --db-url "$DB_URL" --yes
+      - name: Resumen (sin datos de personas)
+        if: ${{ always() && env.DB_URL != '' }}
+        continue-on-error: true
+        run: |
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: migraciones aplicadas = ' || count(*) || ' · última = ' || coalesce(max(version), '-') from supabase_migrations.schema_migrations" 2>/dev/null | while read -r l; do echo "::notice::$l"; done || echo "::notice::PILOTO BASE: todavía sin migraciones"
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: tablas en public = ' || count(*) from information_schema.tables where table_schema='public'" | while read -r l; do echo "::notice::$l"; done
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: tablas de public SIN seguridad por filas = ' || count(*) from pg_tables where schemaname='public' and not rowsecurity" | while read -r l; do echo "::notice::$l"; done
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: pg_cron = ' || exists(select 1 from pg_extension where extname='pg_cron')" | while read -r l; do echo "::notice::$l"; done
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: tarea ' || jobname || ' · ' || schedule || ' · activa=' || active from cron.job" 2>/dev/null | while read -r l; do echo "::notice::$l"; done || true
+          psql "$DB_URL" -At -c "select 'PILOTO BASE: buckets = ' || coalesce(string_agg(id || (case when public then ' (PÚBLICO)' else ' (privado)' end), ', '), 'ninguno') from storage.buckets" | while read -r l; do echo "::notice::$l"; done
