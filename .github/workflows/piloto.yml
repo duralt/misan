@@ -23,3 +23,21 @@ jobs:
           set -o pipefail
           python3 .github/scripts/piloto_ver.py 2>&1 | tee piloto.log
           grep -E '^PILOTO' piloto.log | while read -r l; do echo "::notice::$l"; done
+      # Solo lectura: dice si el secreto del piloto existe y si con él se entra a la base del piloto («select 1»).
+      - name: Secreto y conexión del piloto
+        env:
+          PILOTO_DB_PASSWORD: ${{ secrets.PILOTO_DB_PASSWORD }}
+          PILOTO_REF: fwtwbsutzcjkkrgritoo
+        run: |
+          if [ -z "$PILOTO_DB_PASSWORD" ]; then echo "::notice::PILOTO SECRETO: no está puesto"; exit 0; fi
+          echo "::notice::PILOTO SECRETO: está puesto"
+          ENC=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PILOTO_DB_PASSWORD"],safe=""))')
+          for h in aws-0-us-east-1 aws-1-us-east-1 aws-2-us-east-1 aws-3-us-east-1; do
+            if psql "postgresql://postgres.${PILOTO_REF}:${ENC}@${h}.pooler.supabase.com:5432/postgres" -At -c "select 1" >/dev/null 2>err.txt; then
+              echo "::notice::PILOTO CONEXION: entra por ${h}"
+              psql "postgresql://postgres.${PILOTO_REF}:${ENC}@${h}.pooler.supabase.com:5432/postgres" -At -c "select 'PILOTO TABLAS en public: ' || count(*) from information_schema.tables where table_schema='public'" | while read -r l; do echo "::notice::$l"; done
+              exit 0
+            fi
+            echo "no por ${h}: $(head -c 160 err.txt | tr '\n' ' ')"
+          done
+          echo "::warning::PILOTO CONEXION: no se pudo entrar con ese secreto"
