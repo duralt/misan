@@ -220,12 +220,39 @@ fase_comprobar() {
     if [[ "$c" == "401" ]]; then bien "Caddy: GET /rest/v1/ sin apikey llega a Kong (401)"
     else mal "Caddy: GET /rest/v1/ sin apikey dio $c (se esperaba 401 de Kong; 404 sería que Caddy no lo reenvía)"; fi
 
-    cab_llave "$ANON" | "${caddy_curl[@]}" --config - \
-      -o /dev/null -D "$TMP/real.txt" -H "Origin: $ORIGEN_BUENO" "$u/auth/v1/health" 2>/dev/null
-    local n
-    n=$(tr -d '\r' < "$TMP/real.txt" | grep -ci '^access-control-allow-origin:' || true)
-    if [[ "$n" == "1" ]]; then bien "Caddy: una respuesta real de auth lleva UNA sola cabecera Access-Control-Allow-Origin"
-    else mal "Caddy: la respuesta de /auth/v1/health trae $n cabeceras Access-Control-Allow-Origin (se esperaba 1; ¿CORS duplicado con GoTrue?)"; fi
+    # CORS en respuestas REALES (incluidos errores): exactamente una Allow-Origin igual al origen
+    # y Expose-Headers presente; con un origen ajeno, ninguna.
+    local ruta_cors
+    for ruta_cors in \
+      "auth|/auth/v1/health|si" \
+      "rest (datos)|/rest/v1/personas?select=id&limit=1|si" \
+      "storage|/storage/v1/status|no" \
+      "rest sin apikey (401)|/rest/v1/personas|no" \
+      "rest tabla inexistente (404)|/rest/v1/tabla_que_no_existe_ensayo|si"; do
+      local et="${ruta_cors%%|*}" resto="${ruta_cors#*|}"
+      local pa="${resto%%|*}" con="${resto##*|}" origen cod nao nae vao
+      for origen in "$ORIGEN_BUENO" "$ORIGEN_MALO"; do
+        if [[ "$con" == "si" ]]; then
+          cab_llave "$ANON" | "${caddy_curl[@]}" --config - -o /dev/null -D "$TMP/cors.txt" -H "Origin: $origen" "$u$pa" 2>/dev/null
+        else
+          "${caddy_curl[@]}" -o /dev/null -D "$TMP/cors.txt" -H "Origin: $origen" "$u$pa" 2>/dev/null
+        fi
+        cod=$(head -n1 "$TMP/cors.txt" | tr -d '\r' | awk '{print $2}')
+        nao=$(tr -d '\r' < "$TMP/cors.txt" | grep -ci '^access-control-allow-origin:' || true)
+        nae=$(tr -d '\r' < "$TMP/cors.txt" | grep -ci '^access-control-expose-headers:' || true)
+        vao=$(cabecera_de Access-Control-Allow-Origin "$TMP/cors.txt")
+        if [[ "$origen" == "$ORIGEN_BUENO" ]]; then
+          if [[ "$nao" == "1" && "$vao" == "$ORIGEN_BUENO" && "$nae" -ge 1 ]]; then
+            bien "CORS $et (HTTP ${cod:-?}): una Allow-Origin igual al origen y Expose-Headers presente"
+          else
+            mal "CORS $et (HTTP ${cod:-?}) desde $ORIGEN_BUENO: $nao cabecera(s) Allow-Origin (valor «${vao:-ninguno}»), $nae Expose-Headers (se esperaba 1 igual al origen y al menos 1)"
+          fi
+        else
+          if [[ "$nao" == "0" ]]; then bien "CORS $et (HTTP ${cod:-?}): origen ajeno sin Allow-Origin"
+          else mal "CORS $et (HTTP ${cod:-?}) desde $ORIGEN_MALO: trae $nao Allow-Origin («${vao:-}»); debería traer ninguna"; fi
+        fi
+      done
+    done
   fi
 
   # ---- b) Correo con código ----

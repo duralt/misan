@@ -34,7 +34,16 @@
 			respond 204
 		}
 
-		reverse_proxy kong:8000
+		# GoTrue y PostgREST ponen sus propias cabeceras CORS (PostgREST, «*» por defecto):
+		# se quitan aquí para que la única que salga sea la de Caddy (dos iguales rompen el navegador).
+		reverse_proxy kong:8000 {
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Max-Age
+		}
 	}
 
 	handle {
