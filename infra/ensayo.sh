@@ -132,8 +132,8 @@ fase_levantar() {
   docker rm -f "$MAILPIT_NOMBRE" >/dev/null 2>&1
   if docker run -d --name "$MAILPIT_NOMBRE" --network "$red" --network-alias mailpit \
        -p 127.0.0.1:8025:8025 "$MAILPIT_IMAGEN" >/dev/null 2>&1; then
-    local i ok=0
-    for i in $(seq 1 30); do
+    local ok=0
+    for _ in $(seq 1 30); do
       if curl -sf "$MAILPIT_API/api/v1/info" >/dev/null 2>&1; then ok=1; break; fi
       sleep 1
     done
@@ -181,11 +181,11 @@ fase_comprobar() {
   trap 'rm -rf "$TMP"' RETURN
   local caddy_curl=(curl -ksS --max-time 15 --resolve "${API_HOST_ENSAYO}:443:127.0.0.1")
   local u="https://${API_HOST_ENSAYO}"
-  local c i
+  local c
 
   # ---- a) Caddy: certificado interno, CORS y rutas ----
   c=000
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     c=$("${caddy_curl[@]}" -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null || true)
     [[ "$c" != "000" && -n "$c" ]] && break
     sleep 1
@@ -244,7 +244,7 @@ fase_comprobar() {
       volcar_logs auth
     else
       local id="" asunto texto html codigo6=""
-      for i in $(seq 1 30); do
+      for _ in $(seq 1 30); do
         id=$(curl -sf "$MAILPIT_API/api/v1/messages?limit=50" 2>/dev/null \
           | jq -r --arg e "$correo" '[.messages[]? | select(any(.To[]?; .Address == $e))][0].ID // empty' 2>/dev/null || true)
         [[ -n "$id" ]] && break
