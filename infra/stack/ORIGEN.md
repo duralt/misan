@@ -14,7 +14,7 @@ Commit leído: `6cf74b7e208c3682e80d6fc0046357675a48177d` (11 dic 2026)
 | meta | `supabase/postgres-meta:v0.100.1` |
 | studio | `supabase/studio:2026.11.30-sha-2135b29` |
 | kong | `kong/kong:3.9.5` (del override `docker-compose.kong.yml`) |
-| caddy | `caddy:2` (del override `docker-compose.caddy.yml`; **etiqueta flotante en el oficial**, ver LEEME) |
+| caddy | `caddy:2.11.9` (el oficial trae `caddy:2` flotante; aquí fijado a la última 2.x.y publicada según GitHub, 5 nov 2026; la etiqueta de Docker Hub no se pudo verificar aquí) |
 
 ## Archivos copiados TAL CUAL (suma sha256 del original en ese commit)
 

@@ -17,6 +17,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno>` | Imprime `URL`, llave anon, llave service y URL de Postgres (`CLAVE=valor`). Único script que imprime secretos. |
+| `ensayo.sh <fase>` | Ensayo completo en un runner con Docker (sin dominio ni VPS): `levantar`, `comprobar`, `copia`, `apagar`. No llama a `instalar.sh`. |
 | `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
 | `stack/caddy/Caddyfile` | HTTPS automático, CORS y plantillas de correo internas. |
@@ -80,6 +81,8 @@ servidor, los scripts no la imprimen). Postgres, igual, por túnel: `ssh -L 5432
 
 ## Qué servicios se quedan y cuáles se quitan (evidencia en `lib/`)
 
+Envoy es el gateway por defecto del oficial; plan B si Kong da problemas.
+
 **Se quedan:** `db`, `auth`, `rest`, `storage`, `kong`, `meta` + `studio`, y `caddy` (HTTPS).
 
 | Servicio | Decisión | Evidencia |
@@ -129,7 +132,7 @@ por `crear_entorno.sh` (modo en seco), verificación de las firmas y caducidad d
 (cifrado con `age` real, sumas, rotación de 7, llave equivocada, datos de menos). Queda por comprobar:
 
 1. **Arranque real**: que todas las imágenes bajan y quedan `healthy` (`salud.sh`). Las etiquetas son las del oficial en ese commit, pero no se descargaron aquí.
-2. **Caddy**: la sintaxis del `Caddyfile` (matcher `header_regexp`, `handle` anidados, sitio `http://:8081`, `header +Vary`) no se validó con `caddy validate`. Probar con `docker run --rm -v …/Caddyfile:/etc/caddy/Caddyfile caddy:2 caddy validate --config /etc/caddy/Caddyfile` (necesita las variables `API_HOST` y `CORS_ORIGINS_RE`). También: que el certificado se emite para `*.sslip.io` y que un preflight desde `https://duralt.github.io` devuelve `Access-Control-Allow-Origin`. El oficial usa `caddy:2` (flotante): `crear_entorno.sh` deja los identificadores exactos en `imagenes.txt`; conviene fijar a una `2.x.y` tras la primera corrida.
+2. **Caddy**: la sintaxis del `Caddyfile` (matcher `header_regexp`, `handle` anidados, sitio `http://:8081`, `header +Vary`) no se validó con `caddy validate`. Probar con `docker run --rm -v …/Caddyfile:/etc/caddy/Caddyfile caddy:2 caddy validate --config /etc/caddy/Caddyfile` (necesita las variables `API_HOST` y `CORS_ORIGINS_RE`). También: que el certificado se emite para `*.sslip.io` y que un preflight desde `https://duralt.github.io` devuelve `Access-Control-Allow-Origin`. Caddy está fijado a `caddy:2.11.9` (el oficial trae `caddy:2` flotante); la etiqueta salió de la lista de versiones de GitHub y no se verificó en Docker Hub. `crear_entorno.sh` deja los identificadores exactos en `imagenes.txt`.
 3. **Correos con código**: que GoTrue lea las plantillas por `http://caddy:8081/*.html` y que `{{ .Token }}` y el asunto con `{{ .Token }}` se rendericen (los nombres `GOTRUE_MAILER_TEMPLATES_MAGIC_LINK`/`_CONFIRMATION` y `GOTRUE_MAILER_SUBJECTS_*` están en el README de GoTrue; **los asuntos con `.Token` y el uso de `.Token` en las plantillas no están documentados ahí**). Si la plantilla no se puede leer, GoTrue usa la suya (sin código) **sin avisar**: probar un envío real.
 4. **SMTP vacío**: qué hace GoTrue con `SMTP_HOST` vacío (se espera error al pedir código). Hay que dar el SMTP real antes de la prueba de aceptación.
 5. **`GOTRUE_SMTP_MAX_FREQUENCY=30s` y `GOTRUE_RATE_LIMIT_EMAIL_SENT`**: nombres tomados del README de GoTrue (donde aparecen como `SMTP_MAX_FREQUENCY` y `RATE_LIMIT_EMAIL_SENT`); confirmar que la versión v2.199.0 los acepta (los registros de `auth` avisan si no).

@@ -311,7 +311,7 @@ services:
 
   # --- HTTPS automático delante de Kong; además sirve las plantillas de correo por la red interna ---
   caddy:
-    image: caddy:2
+    image: caddy:2.11.9
     restart: unless-stopped
     mem_limit: 128m
     depends_on:

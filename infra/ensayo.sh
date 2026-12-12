@@ -1,0 +1,465 @@
+#!/usr/bin/env bash
+# Ensayo completo del stack de MiSan en una máquina con Docker (por ejemplo un runner de
+# GitHub Actions ubuntu-24.04), SIN dominio público y SIN llamar a instalar.sh.
+#
+#   ensayo.sh levantar     arranca el stack («ensayo»), un atrapacorreos y corre salud.sh
+#   ensayo.sh comprobar    (después de aplicar las migraciones) Caddy/CORS, correo con código,
+#                          frecuencia de correos, almacén, Postgres/pg_cron, panel
+#   ensayo.sh copia        copia cifrada real + restauración real, y compara tablas y filas
+#   ensayo.sh apagar       baja todo y borra volúmenes y carpetas
+#
+# Cada comprobación imprime «ENSAYO bien: …» o «ENSAYO MAL: …» (y ::notice:: / ::error::
+# si GITHUB_ACTIONS=true). Cada fase sigue hasta el final y sale con 1 si algo falló.
+# Nunca imprime secretos: las llaves viajan a curl por la entrada estándar y todo registro
+# de contenedor pasa por un filtro que tapa los valores secretos del .env. No usa «set -x».
+#
+# Variables (todas opcionales):
+#   MISAN_RAIZ          por defecto ${RUNNER_TEMP:-/tmp}/misan
+#   MISAN_COPIAS        por defecto ${RUNNER_TEMP:-/tmp}/misan-copias
+#   MAILPIT_IMAGEN      por defecto axllent/mailpit:v1.34.1
+
+set +x
+set -uo pipefail   # sin -e a propósito: cada fase llega hasta el final y lista todo lo que falla
+
+AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+export MISAN_RAIZ="${MISAN_RAIZ:-${RUNNER_TEMP:-/tmp}/misan}"
+export MISAN_COPIAS="${MISAN_COPIAS:-${RUNNER_TEMP:-/tmp}/misan-copias}"
+# shellcheck source=lib/comun.sh
+source "$AQUI/lib/comun.sh"
+
+ENTORNO=ensayo
+API_HOST_ENSAYO=ensayo.localhost
+MAILPIT_IMAGEN="${MAILPIT_IMAGEN:-axllent/mailpit:v1.34.1}"
+MAILPIT_NOMBRE=misan-ensayo-mailpit
+MAILPIT_API="http://127.0.0.1:8025"
+ORIGEN_BUENO="https://duralt.github.io"
+ORIGEN_MALO="https://otro.example"
+
+MALOS=0
+bien() {
+  echo "ENSAYO bien: $*"
+  if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then echo "::notice::ENSAYO bien: $*"; fi
+}
+mal() {
+  MALOS=$((MALOS + 1))
+  local m="$*"
+  if [[ -n "${ENVF:-}" && -f "${ENVF:-}" ]]; then m=$(printf '%s' "$m" | tapar); fi
+  echo "ENSAYO MAL: $m"
+  if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then echo "::error::ENSAYO MAL: $m"; fi
+}
+
+# --- Filtro: tapa con *** los valores secretos del .env (por clave) en lo que pase por la entrada ---
+tapar() {
+  [[ -f "${ENVF:-}" ]] || { cat; return; }
+  python3 -I -c '
+import re, sys
+vals = []
+for l in open(sys.argv[1]):
+    m = re.match(r"([A-Z0-9_]+)=\x27(.*)\x27$", l.rstrip("\n"))
+    if m and re.search(r"(PASSWORD|PASS|SECRET|KEY|JWT|TOKEN)", m.group(1)) and len(m.group(2)) >= 6:
+        vals.append(m.group(2))
+vals.sort(key=len, reverse=True)
+for l in sys.stdin:
+    for v in vals:
+        l = l.replace(v, "***")
+    sys.stdout.write(l)
+' "$ENVF"
+}
+
+volcar_logs() { # servicio... -> últimas 40 líneas, filtradas
+  local s
+  for s in "$@"; do
+    echo "  --- últimas 40 líneas de registro: $s ---"
+    compose logs --no-color --tail 40 "$s" 2>&1 | tapar | sed 's/^/  | /'
+  done
+}
+
+# Cabeceras con la llave por la entrada estándar de curl (no quedan en la lista de procesos)
+cab_llave() { printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$1" "$1"; }
+
+cargar_entorno() {
+  carpeta_entorno "$ENTORNO"
+  ENVF="$DIR/.env"
+  ANON=$(leer_env "$ENVF" ANON_KEY)
+  SERVICIO=$(leer_env "$ENVF" SERVICE_ROLE_KEY)
+  PUERTO=$(leer_env "$ENVF" PUERTO_KONG)
+  BASE="http://127.0.0.1:${PUERTO}"
+}
+
+requiere() { # comando...
+  local c
+  for c in "$@"; do
+    command -v "$c" >/dev/null 2>&1 || { mal "falta el comando «$c» en esta máquina"; return 1; }
+  done
+}
+
+psql_ensayo() { compose exec -T db psql -U supabase_admin -h localhost -d postgres -At "$@" 2>&1; }
+
+# =====================================================================
+fase_levantar() {
+  requiere docker curl jq python3 || return
+  docker info >/dev/null 2>&1 || { mal "no hay daemon de Docker disponible"; return; }
+
+  export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
+  # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales
+  if ! MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1; then
+    mal "crear_entorno.sh (preparación en seco) falló"; return
+  fi
+  cargar_entorno
+
+  # 2) caddy validate con API_HOST y CORS_ORIGINS_RE reales
+  local imagen salida
+  imagen=$(awk '$1 == "image:" && $2 ~ /^caddy:/ {print $2; exit}' "$DIR/compose.yml")
+  if salida=$(docker run --rm -e "API_HOST=$(leer_env "$ENVF" API_HOST)" -e "CORS_ORIGINS_RE=$(leer_env "$ENVF" CORS_ORIGINS_RE)" \
+        -v "$DIR/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$imagen" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
+    bien "Caddyfile válido con $imagen (caddy validate)"
+  else
+    mal "caddy validate rechazó el Caddyfile: $(printf '%s' "$salida" | tail -n 8 | tr '\n' ' ')"
+  fi
+
+  # 3) Levantar de verdad
+  if bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO"; then
+    bien "crear_entorno.sh levantó el stack (todos los servicios sanos según Docker)"
+  else
+    mal "crear_entorno.sh falló al levantar el stack"
+    volcar_logs db auth rest storage kong meta studio caddy
+    return
+  fi
+
+  # 4) Atrapacorreos en la red del stack
+  local red
+  red="$(leer_env "$ENVF" COMPOSE_PROJECT_NAME)_default"
+  docker rm -f "$MAILPIT_NOMBRE" >/dev/null 2>&1
+  if docker run -d --name "$MAILPIT_NOMBRE" --network "$red" --network-alias mailpit \
+       -p 127.0.0.1:8025:8025 "$MAILPIT_IMAGEN" >/dev/null 2>&1; then
+    local i ok=0
+    for i in $(seq 1 30); do
+      if curl -sf "$MAILPIT_API/api/v1/info" >/dev/null 2>&1; then ok=1; break; fi
+      sleep 1
+    done
+    if (( ok == 1 )); then bien "atrapacorreos $MAILPIT_IMAGEN en marcha (red $red, alias mailpit)"
+    else mal "mailpit no respondió en 30 s"; docker logs --tail 40 "$MAILPIT_NOMBRE" 2>&1 | sed 's/^/  | /'; fi
+  else
+    mal "no se pudo arrancar $MAILPIT_IMAGEN en la red $red"
+  fi
+
+  # 5) salud.sh
+  local sal rc
+  sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1); rc=$?
+  printf '%s\n' "$sal" | sed 's/^/  salud: /'
+  if (( rc == 0 )); then
+    bien "salud.sh ensayo en verde"
+  else
+    mal "salud.sh ensayo salió con $rc"
+    local servicios
+    servicios=$(printf '%s\n' "$sal" | awk '/^FALLA  contenedor/ {print $3}' | sort -u | tr '\n' ' ')
+    # shellcheck disable=SC2086
+    volcar_logs ${servicios:-kong auth rest storage}
+  fi
+}
+
+# =====================================================================
+# Sirve para pedir un código: devuelve 0 si GoTrue contestó 200. Deja el cuerpo en $CUERPO_OTP.
+pedir_otp() { # correo
+  local codigo
+  printf '{"email":"%s","create_user":true}' "$1" > "$TMP/otp.json"
+  codigo=$(cab_llave "$ANON" | curl --config - -sS -o "$TMP/otp.out" -w '%{http_code}' --max-time 20 \
+    -H 'Content-Type: application/json' --data-binary @"$TMP/otp.json" "$BASE/auth/v1/otp" 2>/dev/null || true)
+  CUERPO_OTP=$(head -c 300 "$TMP/otp.out" 2>/dev/null || true)
+  CODIGO_OTP="${codigo:-000}"
+  [[ "$CODIGO_OTP" == "200" ]]
+}
+
+cabecera_de() { # NOMBRE archivo-de-cabeceras -> valor (sin CR)
+  tr -d '\r' < "$2" | awk -F': ' -v n="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" 'tolower($1) == n {print substr($0, length($1) + 3); exit}'
+}
+
+fase_comprobar() {
+  requiere docker curl jq python3 || return
+  cargar_entorno
+  TMP=$(mktemp -d); chmod 700 "$TMP"
+  trap 'rm -rf "$TMP"' RETURN
+  local caddy_curl=(curl -ksS --max-time 15 --resolve "${API_HOST_ENSAYO}:443:127.0.0.1")
+  local u="https://${API_HOST_ENSAYO}"
+  local c i
+
+  # ---- a) Caddy: certificado interno, CORS y rutas ----
+  c=000
+  for i in $(seq 1 30); do
+    c=$("${caddy_curl[@]}" -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null || true)
+    [[ "$c" != "000" && -n "$c" ]] && break
+    sleep 1
+  done
+  if [[ "$c" == "000" || -z "$c" ]]; then
+    mal "Caddy no contesta por HTTPS en ${API_HOST_ENSAYO} (¿no se emitió el certificado interno?)"
+    volcar_logs caddy
+  else
+    "${caddy_curl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre_bueno.txt" -H "Origin: $ORIGEN_BUENO" \
+      -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: apikey,authorization' "$u/rest/v1/" 2>/dev/null
+    local estado acao
+    estado=$(head -n1 "$TMP/pre_bueno.txt" | tr -d '\r' | awk '{print $2}')
+    acao=$(cabecera_de Access-Control-Allow-Origin "$TMP/pre_bueno.txt")
+    if [[ "$estado" == "204" && "$acao" == "$ORIGEN_BUENO" ]]; then
+      bien "Caddy: preflight desde $ORIGEN_BUENO -> 204 con Access-Control-Allow-Origin igual al origen"
+    else
+      mal "Caddy: preflight desde $ORIGEN_BUENO dio estado «${estado:-?}» y Allow-Origin «${acao:-ninguno}» (se esperaba 204 y el mismo origen)"
+      volcar_logs caddy
+    fi
+
+    "${caddy_curl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre_malo.txt" -H "Origin: $ORIGEN_MALO" \
+      -H 'Access-Control-Request-Method: GET' "$u/rest/v1/" 2>/dev/null
+    acao=$(cabecera_de Access-Control-Allow-Origin "$TMP/pre_malo.txt")
+    if [[ -z "$acao" ]]; then bien "Caddy: un origen ajeno ($ORIGEN_MALO) NO recibe Access-Control-Allow-Origin"
+    else mal "Caddy: el origen ajeno $ORIGEN_MALO recibió Access-Control-Allow-Origin: $acao"; fi
+
+    c=$("${caddy_curl[@]}" -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null || true)
+    if [[ "$c" == "404" ]]; then bien "Caddy: GET / -> 404 (el panel no sale por internet)"
+    else mal "Caddy: GET / dio $c (se esperaba 404)"; fi
+
+    c=$("${caddy_curl[@]}" -o /dev/null -w '%{http_code}' "$u/rest/v1/" 2>/dev/null || true)
+    if [[ "$c" == "401" ]]; then bien "Caddy: GET /rest/v1/ sin apikey llega a Kong (401)"
+    else mal "Caddy: GET /rest/v1/ sin apikey dio $c (se esperaba 401 de Kong; 404 sería que Caddy no lo reenvía)"; fi
+
+    cab_llave "$ANON" | "${caddy_curl[@]}" --config - \
+      -o /dev/null -D "$TMP/real.txt" -H "Origin: $ORIGEN_BUENO" "$u/auth/v1/health" 2>/dev/null
+    local n
+    n=$(tr -d '\r' < "$TMP/real.txt" | grep -ci '^access-control-allow-origin:' || true)
+    if [[ "$n" == "1" ]]; then bien "Caddy: una respuesta real de auth lleva UNA sola cabecera Access-Control-Allow-Origin"
+    else mal "Caddy: la respuesta de /auth/v1/health trae $n cabeceras Access-Control-Allow-Origin (se esperaba 1; ¿CORS duplicado con GoTrue?)"; fi
+  fi
+
+  # ---- b) Correo con código ----
+  local correo="" email_ok=0
+  if ! curl -sf "$MAILPIT_API/api/v1/info" >/dev/null 2>&1; then
+    mal "mailpit no está disponible en $MAILPIT_API (¿corriste «levantar»?)"
+  else
+    local dominio
+    for dominio in ensayo.invalid example.com; do
+      correo="ensayo-${RANDOM}@${dominio}"
+      if pedir_otp "$correo"; then email_ok=1; break; fi
+      echo "  (GoTrue contestó $CODIGO_OTP a $dominio: $CUERPO_OTP)"
+    done
+    if (( email_ok == 0 )); then
+      mal "POST /auth/v1/otp falló con .invalid y con example.com (último código $CODIGO_OTP: $CUERPO_OTP)"
+      volcar_logs auth
+    else
+      local id="" asunto texto html codigo6=""
+      for i in $(seq 1 30); do
+        id=$(curl -sf "$MAILPIT_API/api/v1/messages?limit=50" 2>/dev/null \
+          | jq -r --arg e "$correo" '[.messages[]? | select(any(.To[]?; .Address == $e))][0].ID // empty' 2>/dev/null || true)
+        [[ -n "$id" ]] && break
+        sleep 1
+      done
+      if [[ -z "$id" ]]; then
+        mal "no llegó ningún correo para $correo a mailpit en 30 s (GoTrue contestó 200)"
+        volcar_logs auth
+      else
+        curl -sf "$MAILPIT_API/api/v1/message/$id" > "$TMP/msg.json" 2>/dev/null
+        asunto=$(jq -r '.Subject // ""' "$TMP/msg.json")
+        texto=$(jq -r '.Text // ""' "$TMP/msg.json")
+        html=$(jq -r '.HTML // ""' "$TMP/msg.json")
+        if [[ "$asunto" =~ ^Tu\ código\ de\ MiSan:\ ([0-9]{6})$ ]]; then
+          codigo6="${BASH_REMATCH[1]}"
+          bien "correo: asunto de NUESTRA plantilla con código de 6 dígitos"
+        else
+          mal "correo: el asunto no es el nuestro («$asunto»); GoTrue usó su asunto propio (¿GOTRUE_MAILER_SUBJECTS_* no aplicado o sin .Token?)"
+        fi
+        if [[ "$texto$html" == *"Tu código para entrar a MiSan"* ]]; then
+          bien "correo: el cuerpo es de NUESTRA plantilla (la leyó de http://caddy:8081)"
+          if [[ -z "$codigo6" ]]; then codigo6=$(printf '%s' "$texto" | grep -oE '[0-9]{6}' | head -n1 || true); fi
+        else
+          mal "correo: el cuerpo NO es de nuestra plantilla; GoTrue usó la suya (no pudo leer http://caddy:8081/*.html o no usó la plantilla)"
+          volcar_logs auth caddy
+        fi
+        if [[ -n "$codigo6" && "$texto$html$asunto" == *"$codigo6"* ]]; then
+          printf '{"type":"email","email":"%s","token":"%s"}' "$correo" "$codigo6" > "$TMP/verify.json"
+          c=$(cab_llave "$ANON" | curl --config - -sS -o "$TMP/verify.out" -w '%{http_code}' --max-time 20 \
+            -H 'Content-Type: application/json' --data-binary @"$TMP/verify.json" "$BASE/auth/v1/verify" 2>/dev/null || true)
+          if [[ "$c" == "200" ]] && jq -e '.access_token | length > 20' "$TMP/verify.out" >/dev/null 2>&1; then
+            bien "verify: el código del correo devuelve una sesión (access_token presente)"
+          else
+            mal "verify: POST /auth/v1/verify (type email) dio $c y no devolvió access_token: $(head -c 200 "$TMP/verify.out" | jq -r '.msg // .error_description // .message // "sin mensaje"' 2>/dev/null)"
+            volcar_logs auth
+          fi
+        else
+          mal "no se pudo sacar un código de 6 dígitos del correo; no se prueba verify"
+        fi
+      fi
+    fi
+  fi
+
+  # ---- c) Variables de frecuencia / límite de correos de GoTrue ----
+  local avisos
+  avisos=$(compose logs --no-color auth 2>&1 | tapar | grep -iE 'SMTP_MAX_FREQUENCY|RATE_LIMIT_EMAIL_SENT' | grep -iE 'unknown|unrecogni|ignor|not set|invalid|deprecat|unused|unsupported' || true)
+  if [[ -n "$avisos" ]]; then
+    mal "registros de auth: avisos sobre SMTP_MAX_FREQUENCY/RATE_LIMIT_EMAIL_SENT: $(printf '%s' "$avisos" | head -n 3 | cut -c1-240 | tr '\n' ' ')"
+  else
+    bien "registros de auth: sin avisos de variable desconocida para SMTP_MAX_FREQUENCY ni RATE_LIMIT_EMAIL_SENT (el límite por hora no se prueba en el ensayo, solo que no haya avisos)"
+  fi
+  # Prueba de comportamiento de los 30 s (con 60 s, el valor por defecto de GoTrue, la tercera petición daría 429)
+  local dom="example.com" b1 b2 b3
+  [[ -n "$correo" && "$correo" == *@ensayo.invalid ]] && dom="ensayo.invalid"
+  local correo_b="ensayo-b-${RANDOM}@${dom}"
+  pedir_otp "$correo_b"; b1=$CODIGO_OTP
+  pedir_otp "$correo_b"; b2=$CODIGO_OTP
+  if [[ "$b1" != "200" ]]; then
+    mal "frecuencia: la primera petición de código dio $b1 (se esperaba 200)"
+  elif [[ "$b2" != "429" ]]; then
+    mal "frecuencia: la segunda petición inmediata dio $b2 (se esperaba 429: no hay límite de frecuencia)"
+  else
+    sleep 33
+    pedir_otp "$correo_b"; b3=$CODIGO_OTP
+    if [[ "$b3" == "200" ]]; then
+      bien "frecuencia: 429 a los 0 s y 200 a los 33 s (SMTP_MAX_FREQUENCY=30s se respeta)"
+    else
+      mal "frecuencia: a los 33 s la petición dio $b3 (se esperaba 200; ¿SMTP_MAX_FREQUENCY de 30 s ignorada y rige el valor por defecto?)"
+    fi
+  fi
+
+  # ---- d) Almacén: subir, firmar, bajar, comparar, borrar ----
+  local ruta="ensayo/prueba-${RANDOM}.jpg" firmada
+  head -c 1024 /dev/urandom > "$TMP/sube.bin"
+  c=$(cab_llave "$SERVICIO" | curl --config - -sS -o "$TMP/sube.out" -w '%{http_code}' --max-time 30 -X POST \
+    -H 'Content-Type: image/jpeg' --data-binary @"$TMP/sube.bin" "$BASE/storage/v1/object/fotos/$ruta" 2>/dev/null || true)
+  if [[ "$c" != "200" ]]; then
+    mal "almacén: subir 1 KB a fotos/ dio $c: $(head -c 250 "$TMP/sube.out" | tapar) (si es de permisos, mira el volumen storage-data)"
+    volcar_logs storage
+  else
+    c=$(cab_llave "$SERVICIO" | curl --config - -sS -o "$TMP/firma.out" -w '%{http_code}' --max-time 20 -X POST \
+      -H 'Content-Type: application/json' -d '{"expiresIn":60}' "$BASE/storage/v1/object/sign/fotos/$ruta" 2>/dev/null || true)
+    firmada=$(jq -r '.signedURL // empty' "$TMP/firma.out" 2>/dev/null || true)
+    if [[ "$c" != "200" || -z "$firmada" ]]; then
+      mal "almacén: pedir la URL firmada dio $c y no trajo signedURL"
+      volcar_logs storage
+    else
+      c=$(curl -sS -o "$TMP/baja.bin" -w '%{http_code}' --max-time 30 "$BASE/storage/v1${firmada}" 2>/dev/null || true)
+      if [[ "$c" == "200" ]] && cmp -s "$TMP/sube.bin" "$TMP/baja.bin"; then
+        bien "almacén: subir, URL firmada, bajar y comparar 1 KB en el bucket fotos"
+      else
+        mal "almacén: la descarga por URL firmada dio $c o el contenido no coincide"
+        volcar_logs storage
+      fi
+    fi
+    c=$(cab_llave "$SERVICIO" | curl --config - -sS -o /dev/null -w '%{http_code}' --max-time 20 -X DELETE "$BASE/storage/v1/object/fotos/$ruta" 2>/dev/null || true)
+    if [[ "$c" == "200" ]]; then bien "almacén: el archivo de prueba se borró"
+    else mal "almacén: borrar el archivo de prueba dio $c"; fi
+  fi
+
+  # ---- e) Postgres: usuario, ajustes, pg_cron ----
+  local r
+  r=$(psql_ensayo -c "select 1")
+  if [[ "$r" == "1" ]]; then bien "Postgres: supabase_admin entra con la contraseña del contenedor (lo que usan copia.sh y restaurar.sh)"
+  else mal "Postgres: supabase_admin no entra: $(printf '%s' "$r" | head -n 2 | cut -c1-200)"; fi
+  r=$(psql_ensayo -c "show shared_buffers")
+  if [[ "$r" == "512MB" ]]; then bien "Postgres: shared_buffers=512MB (el -c de la línea de comandos se aplicó)"
+  else mal "Postgres: shared_buffers es «$r», no 512MB (¿se ignoraron los -c del compose?)"; fi
+  r=$(psql_ensayo -c "show shared_preload_libraries")
+  if [[ "$r" == *pg_cron* ]]; then bien "Postgres: pg_cron está en shared_preload_libraries"
+  else mal "Postgres: pg_cron NO está precargado (shared_preload_libraries=«$(printf '%s' "$r" | cut -c1-200)»)"; fi
+  r=$(psql_ensayo -c "select count(*) from cron.job where jobname = 'limpiar-borradores'")
+  if [[ "$r" == "1" ]]; then bien "pg_cron: cron.job tiene limpiar-borradores"
+  else mal "pg_cron: cron.job no tiene limpiar-borradores (resultado «$(printf '%s' "$r" | head -n 1 | cut -c1-200)»; ¿se aplicaron las migraciones?)"; fi
+
+  # ---- f) Panel (Studio) detrás de Kong, solo con usuario y contraseña ----
+  local usuario clave
+  usuario=$(leer_env "$ENVF" DASHBOARD_USERNAME)
+  clave=$(leer_env "$ENVF" DASHBOARD_PASSWORD)
+  c=401
+  for _ in $(seq 1 20); do
+    c=$(printf 'user = "%s:%s"\n' "$usuario" "$clave" | curl --config - -sS -L -o /dev/null -w '%{http_code}' --max-time 15 "$BASE/" 2>/dev/null || true)
+    [[ "$c" == "200" ]] && break
+    sleep 2
+  done
+  if [[ "$c" == "200" ]]; then bien "panel: Studio responde 200 por Kong con usuario y contraseña"
+  else mal "panel: Studio dio $c con usuario y contraseña"; volcar_logs studio kong; fi
+  c=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$BASE/" 2>/dev/null || true)
+  if [[ "$c" == "401" ]]; then bien "panel: sin contraseña da 401"
+  else mal "panel: sin contraseña dio $c (se esperaba 401)"; fi
+}
+
+# =====================================================================
+fase_copia() {
+  requiere docker python3 || return
+  cargar_entorno
+  local pkg
+  for pkg in age zstd; do
+    if ! command -v "$pkg" >/dev/null 2>&1; then
+      sudo apt-get install -y -q "$pkg" >/dev/null 2>&1 || { mal "no se pudo instalar $pkg con apt"; return; }
+    fi
+  done
+  command -v age-keygen >/dev/null 2>&1 || { mal "falta age-keygen"; return; }
+
+  local tmp pub sal rc dir
+  tmp=$(mktemp -d); chmod 700 "$tmp"
+  trap 'rm -rf "$tmp"' RETURN
+  age-keygen -o "$tmp/llave.txt" >/dev/null 2>&1
+  pub=$(age-keygen -y "$tmp/llave.txt")
+
+  sal=$(bash "$AQUI/copia.sh" "$ENTORNO" --para "$pub" 2>&1); rc=$?
+  printf '%s\n' "$sal" | tapar | sed 's/^/  copia: /'
+  if (( rc == 0 )); then
+    bien "copia.sh hizo una copia cifrada"
+  else
+    mal "copia.sh salió con $rc"
+    volcar_logs db storage
+    return
+  fi
+  dir=$(find "$MISAN_COPIAS/$ENTORNO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
+  if [[ -z "$dir" ]]; then mal "no apareció la carpeta de la copia en $MISAN_COPIAS/$ENTORNO"; return; fi
+  if grep -q PGDMP "$dir/base.dump.age" 2>/dev/null; then
+    mal "la copia contiene un volcado SIN cifrar"
+  else
+    bien "la copia no contiene el volcado en claro"
+  fi
+
+  sal=$(bash "$AQUI/restaurar.sh" "$ENTORNO" "$dir" --llave "$tmp/llave.txt" 2>&1); rc=$?
+  printf '%s\n' "$sal" | tapar | sed 's/^/  restaurar: /'
+  local lin_t
+  lin_t=$(printf '%s\n' "$sal" | grep -E 'tablas: [0-9]+ restauradas' | head -n 1)
+  if (( rc == 0 )) && printf '%s' "$sal" | grep -q 'restauración verificada'; then
+    bien "restaurar.sh verificó la restauración (tablas y filas coinciden con el manifiesto)"
+  else
+    mal "restaurar.sh no verificó la restauración (salida $rc)"
+    volcar_logs db
+  fi
+  if [[ "$lin_t" =~ tablas:\ ([0-9]+)\ restauradas,\ ([0-9]+)\ en\ el\ manifiesto ]]; then
+    if [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" && "${BASH_REMATCH[1]}" -gt 0 ]]; then
+      bien "tablas restauradas = tablas del manifiesto (${BASH_REMATCH[1]})"
+    else
+      mal "tablas restauradas ${BASH_REMATCH[1]} y manifiesto ${BASH_REMATCH[2]}"
+    fi
+  else
+    mal "no se encontró la línea de tablas en la salida de restaurar.sh"
+  fi
+}
+
+# =====================================================================
+fase_apagar() {
+  local dir="$RAIZ_MISAN/$ENTORNO"
+  docker rm -f "$MAILPIT_NOMBRE" >/dev/null 2>&1
+  if [[ -f "$dir/compose.yml" && -f "$dir/.env" ]]; then
+    if docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml" down -v --remove-orphans >/dev/null 2>&1; then
+      bien "stack bajado y volúmenes borrados"
+    else
+      mal "docker compose down falló"
+    fi
+  else
+    bien "no había stack que bajar en $dir"
+  fi
+  # Solo se borran las carpetas del ensayo, y solo si la ruta termina como se espera
+  [[ "$dir" == */misan/$ENTORNO ]] && rm -rf -- "$dir"
+  [[ "$MISAN_COPIAS/$ENTORNO" == */misan-copias/$ENTORNO ]] && rm -rf -- "${MISAN_COPIAS:?}/$ENTORNO"
+  rmdir "$RAIZ_MISAN" "$MISAN_COPIAS" 2>/dev/null
+  bien "carpetas del ensayo borradas"
+}
+
+case "${1:-}" in
+  levantar)  fase_levantar ;;
+  comprobar) fase_comprobar ;;
+  copia)     fase_copia ;;
+  apagar)    fase_apagar ;;
+  *) echo "uso: ensayo.sh levantar | comprobar | copia | apagar" >&2; exit 2 ;;
+esac
+
+echo "ENSAYO resumen (${1}): ${MALOS} falla(s)"
+(( MALOS == 0 ))
