@@ -183,7 +183,7 @@ void main() {
     expect(find.text('Aceptó'), findsNothing);
     await seguir(tester, 'Copiar su código', paso: 'código de Elsa');
     // Mientras Elsa no acepte no se sortea, y se dice por qué.
-    expect(find.text('Falta que acepten: Elsa Mora.'), findsOneWidget);
+    expect(find.text('Falta que acepten 1 de 3. Ver quiénes ›'), findsOneWidget);
     // Elsa acepta (en el servidor) y la app vuelve a leer.
     f.tablas['miembros'] = <Map<String, Object?>>[
       for (final Map<String, Object?> m in f.tablas['miembros']!)

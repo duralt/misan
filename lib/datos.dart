@@ -785,6 +785,12 @@ String nombreCortoDe(String nombre) {
     if (p.length == 2) return '${p[0]} ${p[1]}';
     return '${p[0]} ${p[1]} ${p[2].substring(0, 1).toUpperCase()}.';
   }
+  // 0.34.1: «Luis R. Montero» y «Luis R. Calderon» no pueden quedar los dos como «Luis R.»: con una inicial de
+  // segunda palabra, se añade la inicial de la tercera («Luis R. M.», «Luis R. C.»).
+  final String segunda = p[1].replaceAll('.', '');
+  if (segunda.length == 1 && p.length > 2) {
+    return '${p[0]} ${segunda.toUpperCase()}. ${p[2].substring(0, 1).toUpperCase()}.';
+  }
   return '${p[0]} ${p[1].substring(0, 1).toUpperCase()}.';
 }
 

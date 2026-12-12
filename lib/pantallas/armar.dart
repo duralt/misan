@@ -1438,7 +1438,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String fila = persona.filaId!;
     unaVez('invitacion-$fila', () async {
       final String mensaje = _mensajeDe(persona, codigo);
-      invitacionesEnviadas.add(fila);
+      marcarEnviada(fila);
       abrirEnlaceUnaVez(urlWhatsApp(sanesReales.telefonoDeFila(fila), texto: mensaje));
     });
   }
@@ -2282,7 +2282,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   void _enviarAhora() {
     final ({String mensaje, String fila, String nombre})? h = _hecho;
     if (h == null) return;
-    invitacionesEnviadas.add(h.fila);
+    marcarEnviada(h.fila);
     abrirEnlaceUnaVez(urlWhatsApp('', texto: h.mensaje));
   }
 

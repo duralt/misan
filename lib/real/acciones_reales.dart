@@ -662,8 +662,29 @@ class PorInvitar {
   final String telefono;
 }
 
-/// Las filas a las que ya se les tocó «Invitar por WhatsApp» en esta sesión.
+/// Las filas a las que ya se les mandó su invitación: las que el servidor dice (`enviada_en`, DB47) más las que se
+/// tocaron en esta sesión.
 final Set<String> invitacionesEnviadas = <String>{};
+
+/// Verdadero cuando `invitaciones_del_san` ya trae `enviada_en` (el servidor guarda quién recibió su enlace). Si no,
+/// «Invitaciones» queda como antes («Sin aceptar»).
+bool invitacionesConEnviada = false;
+
+bool _marcarEnviadaNoExiste = false;
+
+/// Anota que a [fila] se le mandó su invitación: la marca al momento y se lo dice al servidor SIN esperarlo (en Safari,
+/// abrir WhatsApp no puede ir después de un `await`). Si el servidor aún no tiene la función, no pasa nada.
+void marcarEnviada(String fila) {
+  invitacionesEnviadas.add(fila);
+  if (_marcarEnviadaNoExiste) return;
+  () async {
+    try {
+      await servidor.rpc('marcar_invitacion_enviada', <String, Object?>{'p_miembro': fila});
+    } on ErrorDeServidor catch (e) {
+      if (e.funcionNoExiste) _marcarEnviadaNoExiste = true;
+    } catch (_) {}
+  }();
+}
 
 /// La invitación de la persona de la fila [fila] del san [sanId], con su mensaje (`mensajes.dart`).
 PorInvitar porInvitarDeFila(String sanId, String fila, String nombre, String codigo) {
@@ -699,6 +720,10 @@ Future<List<PorInvitar>> porInvitarDelSan(String sanId) async {
       final String fila = '${x['miembro_id']}';
       if (sanesReales.libro.esSinAppFila(fila)) continue;
       codigos['${x['nombre'] ?? ''}'.trim()] = '${x['codigo']}';
+      if (x.containsKey('enviada_en')) {
+        invitacionesConEnviada = true;
+        if (x['enviada_en'] != null) invitacionesEnviadas.add(fila);
+      }
       gente.add(porInvitarDeFila(sanId, fila, '${x['nombre'] ?? ''}', '${x['codigo']}'));
     }
   }

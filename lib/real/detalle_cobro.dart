@@ -203,10 +203,13 @@ String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy,
   final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
   if (d.isAfter(h) && ok == 0 && por == 0) return null;
+  // 0.34.1 (J9): con las cifras de los pagos CONFIRMADOS de esa fecha: lo que ya llegó y el total.
+  final int montoOk = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
+  final int montoTotal = filas.fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
   final String base = ok == n
-      ? (n == 1 ? 'Ya te pagó 1 persona' : 'Ya te pagaron las $n personas')
+      ? (n == 1 ? 'Ya te pagó 1 persona: ${rd(montoTotal)}' : 'Ya te pagaron las $n personas: ${rd(montoTotal)}')
       : (ok > 0
-          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'}'
+          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'} · ${rd(montoOk)} de ${rd(montoTotal)}'
           : '0 de $n ${n == 1 ? 'confirmado' : 'confirmados'}');
   if (por == 0) return base;
   return ok == 0 ? '$base · $por por confirmar' : '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';

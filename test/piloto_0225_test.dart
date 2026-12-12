@@ -113,15 +113,24 @@ void main() {
     final DateTime futura = DateTime(2030, 2, 20);
     String? t(DateTime fe, List<FilaDetalleCobro> l) => textoPersonasQuePagaron(fecha: fe, hoy: hoy, filas: l);
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]),
-        'Te han pagado 1 de 3 personas');
+        'Te han pagado 1 de 3 personas · RD\$1,000 de RD\$3,000');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado)]),
-        'Ya te pagaron las 3 personas');
+        'Ya te pagaron las 3 personas: RD\$3,000');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), '0 de 2 confirmados');
     expect(t(futura, <FilaDetalleCobro>[f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]), isNull);
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.falta)]),
-        'Te han pagado 1 de 3 personas · 1 espera que lo confirmes');
+        'Te han pagado 1 de 3 personas · RD\$1,000 de RD\$3,000 · 1 espera que lo confirmes');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.porConfirmar), f(EstadoDeAporte.porConfirmar)]),
         '0 de 2 confirmados · 2 por confirmar');
+    // 0.34.1 (J9): con las cifras de los pagos confirmados de esa fecha.
+    FilaDetalleCobro g(EstadoDeAporte e) => FilaDetalleCobro(nombre: 'X', monto: 5000, estado: e);
+    expect(
+        t(pasada, <FilaDetalleCobro>[
+          for (int i = 0; i < 9; i++) g(i < 3 ? EstadoDeAporte.confirmado : EstadoDeAporte.falta),
+        ]),
+        'Te han pagado 3 de 9 personas · RD\$15,000 de RD\$45,000');
+    expect(t(pasada, <FilaDetalleCobro>[for (int i = 0; i < 9; i++) g(EstadoDeAporte.confirmado)]),
+        'Ya te pagaron las 9 personas: RD\$45,000');
   });
 
   testWidgets('hoja con ganancia: «Lo que te queda» y la cuenta cierra en el mismo número', (tester) async {

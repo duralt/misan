@@ -11,7 +11,7 @@ import '../../widgets/cerrar_hoja.dart';
 /// Abre WhatsApp con el número de la persona y su invitación (el motivo y su enlace personal); sin
 /// número, copia ese mismo mensaje. Anota que ya se le mandó.
 void invitarPorWhatsApp(BuildContext context, PorInvitar p, String san) {
-  invitacionesEnviadas.add(p.fila);
+  marcarEnviada(p.fila);
   if (p.telefono.trim().isEmpty) {
     // Sin celular no hay a quién abrirle WhatsApp: se copia el mismo mensaje, con su motivo.
     Clipboard.setData(ClipboardData(text: p.mensaje));

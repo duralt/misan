@@ -26,9 +26,9 @@ const String columnasSorteos = 'san_id,fecha_id,semilla,hecho';
 String cortoDe(String nombre) => nombreCortoDe(nombre);
 
 /// Una persona del modelo con el nombre que trae el servidor.
-Miembro miembroReal({required String id, required String nombre, String telefono = ''}) => Miembro(
+Miembro miembroReal({required String id, required String nombre, String telefono = '', String? corto}) => Miembro(
       nombre.trim(),
-      cortoDe(nombre),
+      corto ?? cortoDe(nombre),
       inicialesDe(nombre.trim().isEmpty ? '?' : nombre.trim()),
       id: id,
       telefono: telefono,
@@ -112,6 +112,26 @@ List<San> armarSanes({
               id: persona ?? 'miembro:${m['id']}',
               nombre: '${m['nombre'] ?? ''}',
               telefono: telefonos['${m['id']}'] ?? '');
+    }
+
+    // 0.34.1: dentro de un san, dos personas con el mismo nombre corto se muestran con el nombre completo.
+    final Map<String, List<Map<String, Object?>>> porCorto = <String, List<Map<String, Object?>>>{};
+    for (final Map<String, Object?> m in filas) {
+      final Miembro x = porId['${m['id']}']!;
+      if (identical(x, yoMismo)) continue;
+      porCorto.putIfAbsent(x.corto, () => <Map<String, Object?>>[]).add(m);
+    }
+    for (final List<Map<String, Object?>> grupo in porCorto.values) {
+      if (grupo.length < 2) continue;
+      for (final Map<String, Object?> m in grupo) {
+        final String nombre = '${m['nombre'] ?? ''}'.trim();
+        final String? persona = m['persona_id'] as String?;
+        porId['${m['id']}'] = miembroReal(
+            id: persona ?? 'miembro:${m['id']}',
+            nombre: nombre,
+            telefono: telefonos['${m['id']}'] ?? '',
+            corto: nombre);
+      }
     }
 
     // Las fechas, en su orden, y quién cobra en cada una.
