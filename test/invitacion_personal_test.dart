@@ -94,11 +94,12 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/u/$codigo');
-    expect(find.text('Pagas RD\$2,000 cada mes, el día 17 (2 números × RD\$1,000). Primera cuota: jueves 17 dic 2026.'),
+    // 0.34.1 (J2): 7 fechas, cobra en 2: paga en 5 (RD$10,000) y su primera cuota es la primera donde sí paga.
+    expect(find.text('Pagas RD\$2,000 cada mes, el día 17 (2 números × RD\$1,000), en 5 de las 7 fechas: RD\$10,000 en total.'),
         findsOneWidget);
+    expect(find.text('Tu primera cuota: jueves 17 dic 2026.'), findsOneWidget);
     expect(find.text('Cobras 2 veces, RD\$7,000 cada vez: domingo 17 ene 2027 y miércoles 17 mar 2027.'), findsOneWidget);
-    expect(find.text('En esas 2 fechas no mandas tu cuota: se descuenta y te llegan RD\$5,000 cada vez.'),
-        findsOneWidget);
+    expect(find.text('Esos días no pagas: te llegan RD\$5,000 cada vez.'), findsOneWidget);
     expect(find.textContaining('en cada turno'), findsNothing);
     await cerrar(tester);
   });
@@ -112,7 +113,11 @@ void main() {
     telefonoReal(tester);
     await abrir(tester, '/u/$codigo');
     expect(find.text('Cobras RD\$6,000 el martes 15 ene 2030.'), findsOneWidget);
-    expect(find.text('Ese día no mandas tu cuota: se descuenta y te llegan RD\$4,000.'), findsOneWidget);
+    // 0.34.1 (J2): 3 fechas, cobra en 1: paga en 2.
+    expect(find.text('Pagas RD\$2,000 cada quincena, el 15 y el 30 (2 números × RD\$1,000), en 2 de las 3 fechas: RD\$4,000 en total.'),
+        findsOneWidget);
+    expect(find.text('Ese día no pagas: te llegan RD\$4,000.'), findsOneWidget);
+    expect(find.text('Tu primera cuota: miércoles 30 ene 2030.'), findsOneWidget);
     expect(find.textContaining('Tu fecha la pone'), findsNothing);
     await cerrar(tester);
   });
