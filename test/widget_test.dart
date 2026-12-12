@@ -1368,8 +1368,8 @@ void main() {
         findsOneWidget);
     expect(find.text('Turno pedido'), findsNWidgets(3));
     // Fechas
-    expect(find.text('jueves 17 dic 2026'), findsOneWidget);
-    expect(find.text('miércoles 28 abr 2027'), findsOneWidget);
+    expect(find.text('Jueves 17 dic 2026'), findsOneWidget);
+    expect(find.text('Miércoles 28 abr 2027'), findsOneWidget);
     expect(find.text('Completa'), findsNWidgets(7));
     expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 3'), findsOneWidget);
