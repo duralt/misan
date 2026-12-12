@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(28);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -49,8 +49,8 @@ select pg_temp.salto('t.a', -5);
 select pg_temp.como(pg_temp.p(2));
 select lives_ok($$ select public.aceptar_invitacion(current_setting('t.aca')) $$, '2. la primera persona acepta después de la fecha 1');
 select pg_temp.como(pg_temp.p(6));
-select throws_ok($$ select public.armar_san(current_setting('t.a')::uuid, pg_temp.fj('t.a'), pg_temp.gj('t.a', 't.aa', 't.ab')) $$,
-  'P0001', 'La primera fecha ya pasó.', '2. «Listo» otra vez con la fecha 1 ya pasada: hoy se niega (BLOQUEA)');
+select lives_ok($$ select public.armar_san(current_setting('t.a')::uuid, pg_temp.fj('t.a'), pg_temp.gj('t.a', 't.aa', 't.ab')) $$,
+  '2. «Listo» otra vez con la fecha 1 ya pasada, si se mantiene: funciona (DB48)');
 select pg_temp.como(pg_temp.p(3));
 select lives_ok($$ select public.aceptar_invitacion(current_setting('t.acb')) $$, '2. la segunda persona acepta');
 select pg_temp.como(pg_temp.p(6));
@@ -87,6 +87,46 @@ select pg_temp.como(pg_temp.p(6));
 select is(pg_temp.al_dia('t.b', 1, 4), false, '4. la fecha 1 sin pagar sigue figurando sin pagar');
 select is(pg_temp.al_dia('t.b', 3, 4), false, '4. la fecha 3 (futura) también figura sin pagar: al_dia no distingue atraso');
 select is((select count(*)::int from public.fechas where san_id = current_setting('t.b')::uuid and fecha < public.hoy_rd()), 2, '4. dos fechas quedaron atrás');
+
+-- 5) DB48: con la fecha 1 pasada, todo lo que hace quien organiza mientras se forma
+select pg_temp.nuevo('t.c', 0, 7, 14);
+select public.armar_san(current_setting('t.c')::uuid, pg_temp.fj('t.c'), pg_temp.gj('t.c', 't.ca', 't.cb'));
+select pg_temp.salto('t.c', -5);
+select pg_temp.como(pg_temp.p(6));
+select throws_ok($$ select public.armar_san(current_setting('t.c')::uuid,
+  jsonb_build_array(jsonb_build_object('n',1,'fecha',pg_temp.d(-3)), jsonb_build_object('n',2,'fecha',pg_temp.d(2)), jsonb_build_object('n',3,'fecha',pg_temp.d(9))),
+  pg_temp.gj('t.c', 't.ca', 't.cb')) $$, 'P0001', 'La primera fecha ya pasó.', '5. mover la fecha 1 a OTRA fecha pasada sigue rechazado');
+select lives_ok($$ select public.armar_san(current_setting('t.c')::uuid,
+  jsonb_build_array(jsonb_build_object('n',1,'fecha',pg_temp.d(-5)), jsonb_build_object('n',2,'fecha',pg_temp.d(3)), jsonb_build_object('n',3,'fecha',pg_temp.d(10))),
+  pg_temp.gj('t.c', 't.ca', 't.cb')) $$, '5. mantener la fecha 1 pasada y mover las otras vale');
+-- cubrir un «No voy»: una persona rechaza, se agrega otro enlace y «Listo»
+select pg_temp.como(pg_temp.p(2));
+select public.rechazar_invitacion(current_setting('t.cca'));
+select pg_temp.como(pg_temp.p(6));
+select set_config('t.cn', (select miembro_id::text from public.agregar_enlace(current_setting('t.c')::uuid, 1, 'Persona N')), true);
+select is((select count(*)::int from public.fechas where san_id = current_setting('t.c')::uuid), 3, '5. agregar enlace con la fecha 1 pasada vale');
+select lives_ok($$ select public.armar_san(current_setting('t.c')::uuid, pg_temp.fj('t.c'), pg_temp.gj('t.c', 't.cn', 't.cb')) $$, '5. «Listo» cubriendo un «No voy» con la fecha 1 pasada');
+-- quitar a alguien
+select lives_ok($$ select public.retirar_invitacion(current_setting('t.c')::uuid, current_setting('t.cb')::uuid) $$, '5. quitar a alguien con la fecha 1 pasada');
+select lives_ok($$ select public.agregar_enlace(current_setting('t.c')::uuid, 1, 'Persona M') $$, '5. y agregar a otra');
+-- activar y pagar la fecha 1
+select pg_temp.como(pg_temp.p(6));
+select set_config('t.cm', (select m.id::text from public.miembros m where m.san_id = current_setting('t.c')::uuid and m.nombre = 'Persona M'), true);
+select lives_ok($$ select public.armar_san(current_setting('t.c')::uuid, pg_temp.fj('t.c'), pg_temp.gj('t.c', 't.cn', 't.cm')) $$, '5. «Listo» con las dos personas nuevas');
+select pg_temp.como(pg_temp.p(3));
+select public.aceptar_invitacion(pg_temp.codigo('t.cn'));
+select pg_temp.como(pg_temp.p(4));
+select public.aceptar_invitacion(pg_temp.codigo('t.cm'));
+select pg_temp.como(pg_temp.p(6));
+select lives_ok($$ select public.activar_san(current_setting('t.c')::uuid) $$, '5. activar con la fecha 1 pasada');
+select pg_temp.como(pg_temp.p(3));
+select lives_ok($$ select public.enviar_pago((select id from public.fechas where san_id = current_setting('t.c')::uuid and n = 1),
+  (select para_miembro_id from public.mis_pagos_de_fecha((select id from public.fechas where san_id = current_setting('t.c')::uuid and n = 1))), 1000) $$, '5. y se paga la fecha 1');
+
+-- sanes de siempre: las fechas pasadas no entran en un san semanal
+select pg_temp.como(pg_temp.p(6));
+select throws_ok($$ select public.crear_san(jsonb_build_object('nombre','Pasado','modalidad','por_numeros','frecuencia','a_medida','cuota',1000,'cupo',3,'numeros_por_fecha',1,
+  'mis_numeros',1,'fechas',jsonb_build_array(pg_temp.d(-1), pg_temp.d(7), pg_temp.d(14)))) $$, 'P0001', 'La primera fecha ya pasó.', 'crear_san sigue sin aceptar una primera fecha pasada');
 
 select * from finish();
 rollback;

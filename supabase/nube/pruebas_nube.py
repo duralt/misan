@@ -1646,6 +1646,40 @@ def bloque_ag(A, B):
         chk("AG. nombre_corto distingue a los dos Luis R.", r3 == "Luis R. M." and r4 == "Luis R. C.", f"{r3} {r4}")
 
 
+def bloque_ah(A, B):
+    """Primera fecha ya pasada con el san formándose (DB48): se salta mientras producción siga exigiendo una primera fecha futura."""
+    f = [fecha_en(5), fecha_en(12), fecha_en(19)]
+    st, san = A.rpc("crear_san", p={"nombre": f"Tarde {CORRIDA}"[:60], "modalidad": "por_numeros", "frecuencia": "a_medida", "cuota": 1000, "cupo": 3,
+                                    "numeros_por_fecha": 1, "mis_numeros": 1, "entran_solos": True, "fechas": f})
+    if _a_medida_no_existe(st, san):
+        salto("AH. primera fecha pasada", "la base de producción todavía no conoce a_medida")
+        return
+    chk("AH. crear a la medida", st < 300, f"{st} {msg(san)}")
+    if st >= 300:
+        raise Corte("sin san")
+    llamar("AH. B entra", B, "unirse_con_clave", p_clave=clave_del(A, san), p_numeros=1)
+    mB = mi_miembro(B, san)
+    st, fs = A.get(f"fechas?san_id=eq.{san}&select=id,n&order=n")
+    f1 = lista(fs)[0]["id"]
+    ayer = fecha_en(-1)
+    llamar("AH. el lápiz pone la fecha 1 en una fecha ya pasada", A, "cambiar_fecha", p_fecha=f1, p_nueva=ayer)
+    fj = [{"n": 1, "fecha": ayer}, {"n": 2, "fecha": f[1]}, {"n": 3, "fecha": f[2]}]
+    ef = lista(A.rpc("agregar_enlace", p_san=san, p_numeros=1)[1])
+    gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1}]},
+             {"miembro_id": mB["id"], "numeros": 1, "cobros": [{"n": 2, "numeros": 1}]},
+             {"miembro_id": ef[0]["miembro_id"], "numeros": 1, "cobros": [{"n": 3, "numeros": 1}]}] if ef else None
+    if gente is None:
+        raise Corte("sin enlace")
+    st, r = A.rpc("armar_san", p_san=san, p_fechas=fj, p_gente=gente)
+    if 400 <= st < 500 and "primera fecha ya pasó" in msg(r):
+        salto("AH. «Listo» con la fecha 1 pasada", "la base de producción todavía exige una primera fecha futura")
+        return
+    chk("AH. «Listo» con la fecha 1 ya pasada vale si se mantiene", st < 300, f"{st} {msg(r)}")
+    fj2 = [{"n": 1, "fecha": fecha_en(-2)}, {"n": 2, "fecha": f[1]}, {"n": 3, "fecha": f[2]}]
+    st, r = A.rpc("armar_san", p_san=san, p_fechas=fj2, p_gente=gente)
+    chk("AH. moverla a otra fecha pasada se rechaza", 400 <= st < 500 and "primera fecha ya pasó" in msg(r), f"{st} {msg(r)}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1732,7 +1766,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AG", lambda: bloque_ag(A, B)), ("AF", lambda: bloque_af(A, B, C, D, creadas))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AG", lambda: bloque_ag(A, B)), ("AH", lambda: bloque_ah(A, B)), ("AF", lambda: bloque_af(A, B, C, D, creadas))):
             try:
                 f()
             except Corte:
