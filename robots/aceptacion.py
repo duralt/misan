@@ -2070,11 +2070,11 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     textos_todos.append(cab)
     if "RD$1,000 el número · 10 fechas a la medida" not in cab: faltas.append("la cabecera del san debe decir «RD$1,000 el número · 10 fechas a la medida»")
     if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab): faltas.append("la pantalla del san debe decir «Falta que acepten n de 27. Ver quiénes ›» (dice: " + (re.search(r"(Falta que acept[^|]{0,60}|Invitaciones ·[^|]{0,40})", cab).group(0) if re.search(r"Falta que acept|Invitaciones ·", cab) else "nada") + ")")
-    for _ in range(3):
-        g.rodar(q, 500)
+    for _ in range(14):
+        g.rodar(q, 450)
         q.wait_for_timeout(300)
         textos_todos.append(norm(" | ".join(u.leidos(q))))
-    g.rodar(q, -5000)
+    g.rodar(q, -9000)
     if not (re.search(r"Luis R\. M\.", " | ".join(textos_todos)) and re.search(r"Luis R\. C\.", " | ".join(textos_todos))): faltas.append("en el san, los dos «Luis R.» deben verse como «Luis R. M.» y «Luis R. C.»")
     # Cobros: cabeceras de fecha (capturas)
     if g.opt(q, r"^Cobros$", 3):
