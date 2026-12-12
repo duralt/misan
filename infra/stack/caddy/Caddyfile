@@ -1,0 +1,50 @@
+# HTTPS automático (Let's Encrypt) para ${API_HOST}, delante de Kong.
+# Solo se reenvían las rutas de la API que la app usa; el panel NO sale por aquí
+# (se entra por túnel SSH a 127.0.0.1). Lo demás responde 404.
+#
+# CORS: lo pone Caddy, no Kong (kong.yml no lleva el complemento `cors`).
+# CORS_ORIGINS_RE lo arma crear_entorno.sh a partir de CORS_ORIGINS
+# (por defecto solo https://duralt.github.io).
+
+{$API_HOST} {
+	encode zstd gzip
+	header -Server
+
+	@api path /auth/v1/* /rest/v1/* /storage/v1/*
+	@origen_ok header_regexp Origin `^({$CORS_ORIGINS_RE})$`
+	@preflight {
+		method OPTIONS
+		header_regexp Origin `^({$CORS_ORIGINS_RE})$`
+	}
+
+	handle @api {
+		header +Vary Origin
+		header @origen_ok {
+			Access-Control-Allow-Origin "{http.request.header.Origin}"
+			Access-Control-Expose-Headers "Content-Range, Content-Location, Content-Encoding, Preference-Applied, X-Total-Count"
+		}
+
+		# Las peticiones de comprobación previa (preflight) las contesta Caddy.
+		handle @preflight {
+			header {
+				Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
+				Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+				Access-Control-Max-Age "86400"
+			}
+			respond 204
+		}
+
+		reverse_proxy kong:8000
+	}
+
+	handle {
+		respond "No encontrado" 404
+	}
+}
+
+# Plantillas de los correos de código: solo dentro de la red de Docker
+# (el puerto 8081 no se publica). Las lee GoTrue.
+http://:8081 {
+	root * /plantillas
+	file_server
+}
