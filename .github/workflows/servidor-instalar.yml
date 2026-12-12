@@ -1,0 +1,66 @@
+# Instala o pone al día el servidor propio de MiSan (VPS) y un entorno de Supabase en él.
+# Se puede repetir sin dañar nada: la segunda vez solo aplica los ajustes que cambien
+# (por ejemplo el correo, cuando lleguen los secretos SMTP_*, o un dominio nuevo).
+# Los secretos del entorno se generan EN el servidor y no salen de él.
+name: Servidor · instalar o poner al día
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'pruebas = para probar (se puede borrar) · piloto = con gente real'
+        type: choice
+        options: [pruebas, piloto]
+        default: pruebas
+      usuario_inicial:
+        description: 'Solo la PRIMERA vez: usuario con el que entra la llave (en OVH es ubuntu). Vacío = misan'
+        type: string
+        default: ''
+      api_host:
+        description: 'Nombre de la API. Vacío = el que ya tiene, o <ip>.sslip.io la primera vez'
+        type: string
+        default: ''
+      rama:
+        description: 'Rama que trae infra/'
+        type: string
+        default: 'infra/ovh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  instalar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.rama }}
+          path: _infra
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: ${{ inputs.usuario_inicial || 'misan' }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Instalar y levantar el entorno
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          API_HOST: ${{ inputs.api_host }}
+          INFRA_DIR: _infra/infra
+          DE_PRUEBA: ${{ inputs.entorno == 'pruebas' && '1' || '0' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_SENDER: ${{ secrets.SMTP_SENDER }}
+          AGE_PUBLICA: ${{ vars.AGE_PUBLICA }}
+        run: |
+          echo "::notice::SERVIDOR usa infra de $(git -C _infra rev-parse HEAD)"
+          bash .github/scripts/servidor_instalar.sh "$ENTORNO" "$API_HOST"

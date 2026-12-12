@@ -1,0 +1,97 @@
+# Ensayo de los flujos del servidor contra un «servidor» de mentira: el propio runner (Ubuntu 24.04),
+# al que se entra por SSH con una llave creada aquí mismo. Prueba instalar.sh de verdad, el túnel de
+# migraciones, las llaves por modo, la restauración, el borrado y, sobre todo, que un entorno real
+# NO entrega la llave de servicio ni se deja borrar. No toca ningún servidor ni proyecto real.
+name: Servidor · ensayo por SSH
+
+on:
+  workflow_dispatch:
+    inputs:
+      rama:
+        description: 'Rama que trae infra/'
+        type: string
+        default: 'infra/ovh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-ensayo-ssh
+  cancel-in-progress: true
+
+jobs:
+  ensayo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      INFRA_DIR: _infra/infra
+      SALUD_SIN_PUBLICO: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.rama }}
+          path: _infra
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Hacer de esta máquina un servidor de ensayo
+        run: |
+          command -v sshd >/dev/null || sudo apt-get install -y -q openssh-server >/dev/null
+          sudo systemctl start ssh 2>/dev/null || sudo service ssh start
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/llave"
+          install -d -m 700 ~/.ssh
+          cat "$RUNNER_TEMP/llave.pub" >> ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys
+          chmod go-w ~
+          echo "::notice::ENSAYO SSH usa infra de $(git -C _infra rev-parse HEAD)"
+      - name: Conectar como el usuario inicial
+        run: |
+          VPS_HOST=127.0.0.1 VPS_USER="$(id -un)" VPS_SSH_KEY="$(cat "$RUNNER_TEMP/llave")" \
+            bash .github/scripts/servidor_conectar.sh
+      - name: Instalar la máquina y levantar «pruebas»
+        env:
+          DE_PRUEBA: '1'
+        run: bash .github/scripts/servidor_instalar.sh pruebas ensayo.localhost
+      - name: Migraciones por el túnel
+        run: bash .github/scripts/servidor_subir_base.sh pruebas false .
+      - name: Llaves de pruebas y una petición de humo
+        run: |
+          bash .github/scripts/servidor_llaves.sh pruebas pruebas "$RUNNER_TEMP/llaves"
+          for f in url anon servicio base; do test -s "$RUNNER_TEMP/llaves/$f" || { echo "::error::ENSAYO SSH: falta la llave $f"; exit 1; }; done
+          cod=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $(cat "$RUNNER_TEMP/llaves/anon")" http://127.0.0.1:8000/auth/v1/health)
+          [ "$cod" = 200 ] || { echo "::error::ENSAYO SSH: auth respondió $cod"; exit 1; }
+          cod=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $(cat "$RUNNER_TEMP/llaves/servicio")" -H "Authorization: Bearer $(cat "$RUNNER_TEMP/llaves/servicio")" "http://127.0.0.1:8000/rest/v1/sanes?select=id&limit=1")
+          [ "$cod" = 200 ] || { echo "::error::ENSAYO SSH: rest con la llave de servicio respondió $cod"; exit 1; }
+          rm -rf "$RUNNER_TEMP/llaves"
+          echo "::notice::ENSAYO SSH bien: llaves de pruebas, auth 200 y rest 200"
+      - name: Repetir la instalación (no debe cambiar nada)
+        env:
+          DE_PRUEBA: '1'
+        run: bash .github/scripts/servidor_instalar.sh pruebas
+      - name: Restauración de prueba
+        run: |
+          ssh servidor 'bash ~/infra/probar_restauracion.sh pruebas'
+          echo "::notice::ENSAYO SSH bien: restauración de prueba verificada"
+      - name: Borrar «pruebas»
+        run: |
+          ssh servidor 'bash ~/infra/borrar_entorno.sh pruebas --si-borra-todo'
+          echo "::notice::ENSAYO SSH bien: entorno de pruebas borrado"
+      - name: Un entorno real no entrega la llave de servicio ni se deja borrar
+        env:
+          DE_PRUEBA: '0'
+          SOLO_ENTORNO: '1'
+        run: |
+          bash .github/scripts/servidor_instalar.sh piloto ensayo.localhost
+          bash .github/scripts/servidor_llaves.sh piloto app "$RUNNER_TEMP/ll_app"
+          test -s "$RUNNER_TEMP/ll_app/anon" && test ! -e "$RUNNER_TEMP/ll_app/servicio"
+          if bash .github/scripts/servidor_llaves.sh piloto pruebas "$RUNNER_TEMP/ll_mal" 2>&1 | sed 's/^::error::/(esperado) /'; then
+            if [ -e "$RUNNER_TEMP/ll_mal/servicio" ]; then echo "::error::ENSAYO SSH MAL: un entorno real entregó la llave de servicio"; exit 1; fi
+          fi
+          test ! -e "$RUNNER_TEMP/ll_mal/servicio"
+          if ssh servidor 'bash ~/infra/borrar_entorno.sh piloto --si-borra-todo'; then
+            echo "::error::ENSAYO SSH MAL: un entorno real se dejó borrar"; exit 1
+          fi
+          ssh servidor 'test -f /opt/misan/piloto/.env'
+          bash .github/scripts/servidor_subir_base.sh piloto true .
+          echo "::notice::ENSAYO SSH bien: el entorno real no entrega la llave de servicio ni se deja borrar, y sí acepta migraciones"

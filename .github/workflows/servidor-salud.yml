@@ -1,0 +1,57 @@
+# Comprueba cada media hora que el servidor propio está sano (contenedores, API, HTTPS, disco, memoria, copias).
+# Mientras no exista el secreto VPS_HOST no hace nada. A mano también puede probar la restauración de una copia.
+name: Servidor · salud
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      probar_restauracion:
+        description: 'Además, hacer una copia de prueba y restaurarla (no toca los datos)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-salud
+  cancel-in-progress: false
+
+jobs:
+  salud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - name: ¿Hay servidor?
+        id: hay
+        run: |
+          if [ -z "$VPS_HOST" ]; then echo "Todavía no hay servidor configurado."; echo "si=0" >> "$GITHUB_OUTPUT"; else echo "si=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v7
+        if: steps.hay.outputs.si == '1'
+      - name: Conectar con el servidor
+        if: steps.hay.outputs.si == '1'
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Salud de cada entorno
+        if: steps.hay.outputs.si == '1'
+        run: |
+          entornos="$(ssh servidor 'ls -1 /opt/misan 2>/dev/null | grep -E "^(pruebas|piloto)$" || true')"
+          if [ -z "$entornos" ]; then echo "::notice::SERVIDOR: todavía sin entornos"; exit 0; fi
+          mal=0
+          for e in $entornos; do
+            if ssh servidor "bash ~/infra/salud.sh $e"; then echo "::notice::SERVIDOR salud «$e»: bien"; else echo "::error::SERVIDOR salud «$e»: FALLA"; mal=1; fi
+          done
+          exit "$mal"
+      - name: Probar la restauración de una copia
+        if: ${{ steps.hay.outputs.si == '1' && inputs.probar_restauracion }}
+        run: |
+          for e in $(ssh servidor 'ls -1 /opt/misan 2>/dev/null | grep -E "^(pruebas|piloto)$" || true'); do
+            ssh servidor "bash ~/infra/probar_restauracion.sh $e"
+            echo "::notice::SERVIDOR restauración de prueba «$e»: verificada"
+          done

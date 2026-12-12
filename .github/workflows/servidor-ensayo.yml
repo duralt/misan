@@ -45,7 +45,7 @@ jobs:
       - name: Leer las llaves del ensayo (tapadas en el registro)
         run: |
           umask 077
-          bash _infra/infra/llaves_para_ci.sh ensayo > "$RUNNER_TEMP/llaves.env"
+          bash _infra/infra/llaves_para_ci.sh ensayo --pruebas > "$RUNNER_TEMP/llaves.env"
           while IFS='=' read -r clave valor; do
             [ -n "$valor" ] || continue
             echo "::add-mask::$valor"

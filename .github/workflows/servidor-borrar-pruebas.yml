@@ -1,0 +1,40 @@
+# Borra por completo el entorno de PRUEBAS del servidor (base, archivos y copias locales).
+# El servidor se niega si el entorno no está marcado como de pruebas: el del piloto no se puede borrar por aquí.
+name: Servidor · borrar el entorno de pruebas
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe BORRAR PRUEBAS para confirmar'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  borrar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Exigir la confirmación
+        env:
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          if [ "$CONFIRMAR" != "BORRAR PRUEBAS" ]; then echo "::error::Falta la confirmación exacta."; exit 1; fi
+      - uses: actions/checkout@v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Borrar
+        run: |
+          ssh servidor 'bash ~/infra/borrar_entorno.sh pruebas --si-borra-todo'
+          echo "::notice::SERVIDOR entorno de pruebas borrado"

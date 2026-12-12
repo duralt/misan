@@ -1,0 +1,62 @@
+# Aplica las migraciones a un entorno del servidor propio, por túnel SSH y con el mismo
+# candado que la nube: para subir de verdad hay que pasar el commit exacto que se revisó.
+name: Servidor · subir base
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        type: choice
+        options: [pruebas, piloto]
+        default: pruebas
+      solo_ver:
+        description: 'Solo mostrar lo que se aplicaría, sin cambiar nada'
+        type: boolean
+        default: true
+      commit:
+        description: 'Commit exacto que se revisó (obligatorio para subir de verdad)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  subir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Exigir el commit revisado
+        if: ${{ !inputs.solo_ver }}
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Para subir de verdad hay que pasar el commit revisado (40 letras)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          path: _base
+      - name: Decir qué commit se usa
+        run: echo "::notice::SERVIDOR SUBIR BASE usa el commit $(git -C _base rev-parse HEAD) con $(ls _base/supabase/migrations/*.sql | wc -l) migraciones"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Migraciones
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          SOLO_VER: ${{ inputs.solo_ver }}
+        run: bash .github/scripts/servidor_subir_base.sh "$ENTORNO" "$SOLO_VER" _base

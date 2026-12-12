@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Instala (o pone al día) el servidor y un entorno de MiSan. Se puede repetir sin dañar nada.
+#   servidor_instalar.sh <entorno> [<api_host>]
+# Antes hay que correr servidor_conectar.sh (con el usuario inicial la primera vez).
+# Variables:
+#   INFRA_DIR     carpeta infra/ que se sube (por defecto ./infra)
+#   DE_PRUEBA=1   marca el entorno como de pruebas (solo cuenta al crearlo)
+#   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER   correo de los códigos (opcionales)
+#   AGE_PUBLICA   llave PÚBLICA de las copias (opcional)
+#   SOLO_ENTORNO=1  salta instalar.sh (para poner al día solo los ajustes del entorno)
+set -euo pipefail
+ENTORNO="${1:?entorno}"; API_HOST="${2:-}"
+INFRA_DIR="${INFRA_DIR:-infra}"
+USUARIO_DESPLIEGUE=misan
+[[ "$ENTORNO" =~ ^[a-z0-9-]+$ ]] || { echo "::error::Entorno no válido"; exit 1; }
+[ -f "$INFRA_DIR/instalar.sh" ] || { echo "::error::No encuentro $INFRA_DIR/instalar.sh"; exit 1; }
+if [ -n "$API_HOST" ] && ! [[ "$API_HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then echo "::error::api_host no válido"; exit 1; fi
+if [ -n "${AGE_PUBLICA:-}" ] && ! [[ "$AGE_PUBLICA" =~ ^age1[a-z0-9]+$ ]]; then echo "::error::AGE_PUBLICA no parece una llave pública de age"; exit 1; fi
+
+subir_infra() {
+  tar -C "$(dirname "$INFRA_DIR")" -czf - "$(basename "$INFRA_DIR")" | ssh servidor \
+    'set -e; rm -rf ~/infra.nuevo; mkdir ~/infra.nuevo; tar -xzf - -C ~/infra.nuevo; rm -rf ~/infra; mv ~/infra.nuevo/* ~/infra; rmdir ~/infra.nuevo'
+}
+
+if [ "${SOLO_ENTORNO:-0}" != 1 ]; then
+  echo "::group::Preparar la máquina (instalar.sh)"
+  subir_infra
+  set +e
+  ssh servidor 'sudo -n env DEBIAN_FRONTEND=noninteractive bash ~/infra/instalar.sh'
+  cod=$?
+  set -e
+  echo "::endgroup::"
+  if [ "$cod" = 3 ]; then echo "::error::SERVIDOR: la máquina quedó preparada pero SSH sigue aceptando contraseña (no había llave autorizada)"; exit 1; fi
+  if [ "$cod" != 0 ]; then echo "::error::SERVIDOR: instalar.sh falló (código $cod)"; exit 1; fi
+  echo "::notice::SERVIDOR máquina preparada (cortafuegos, fail2ban, Docker, SSH solo con llave)"
+fi
+
+# De aquí en adelante se trabaja como el usuario de despliegue.
+sed -i "s/^  User .*/  User $USUARIO_DESPLIEGUE/" ~/.ssh/config
+if ! ssh servidor true 2>/dev/null; then echo "::error::SERVIDOR: no se pudo entrar como $USUARIO_DESPLIEGUE después de instalar"; exit 1; fi
+subir_infra
+
+if [ -z "$API_HOST" ]; then
+  API_HOST="$(ssh servidor "grep -m1 '^API_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+fi
+if [ -z "$API_HOST" ]; then
+  maquina="$(awk '$1 == "HostName" {print $2; exit}' ~/.ssh/config)"
+  if [[ "$maquina" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then API_HOST="${maquina//./-}.sslip.io"; else API_HOST="$maquina"; fi
+fi
+[[ "$API_HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "::error::No pude deducir el nombre de la API"; exit 1; }
+
+BANDERAS=""
+[ "${DE_PRUEBA:-0}" = 1 ] && BANDERAS="--de-prueba"
+REMOTO="AGE_PUBLICA='${AGE_PUBLICA:-}' bash ~/infra/crear_entorno.sh $ENTORNO $API_HOST $BANDERAS"
+echo "::group::Crear o poner al día el entorno «$ENTORNO»"
+if [ -n "${SMTP_HOST:-}" ]; then
+  printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nSMTP_SENDER=%s\n' \
+    "$SMTP_HOST" "${SMTP_PORT:-587}" "${SMTP_USER:-}" "${SMTP_PASS:-}" "${SMTP_SENDER:-}" \
+    | ssh servidor "$REMOTO --smtp-stdin"
+  correo="con correo real"
+else
+  ssh servidor "$REMOTO" < /dev/null
+  correo="SIN correo todavía (faltan los secretos SMTP_*)"
+fi
+echo "::endgroup::"
+
+ok=0
+for intento in 1 2 3 4; do
+  if ssh servidor "SALUD_SIN_PUBLICO=${SALUD_SIN_PUBLICO:-0} bash ~/infra/salud.sh $ENTORNO"; then ok=1; break; fi
+  echo "salud: intento $intento sin pasar; espero 30 s (el certificado puede tardar)"
+  sleep 30
+done
+if [ "$ok" = 1 ]; then
+  echo "::notice::SERVIDOR entorno «$ENTORNO» sano en https://$API_HOST · $correo"
+else
+  echo "::error::SERVIDOR: el entorno «$ENTORNO» no pasó la comprobación de salud"
+  exit 1
+fi
