@@ -143,12 +143,15 @@ jobs:
             bash .github/scripts/servidor_llaves.sh "$entorno" app "$RUNNER_TEMP/ll_$entorno"
             url="$(cat "$RUNNER_TEMP/ll_$entorno/url")"
             flutter build web --release --base-href "/misan/$carpeta/" --no-web-resources-cdn --output "$PWD/build/$carpeta" \
-              --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll_$entorno/anon")" 2>&1 | tee "build_$carpeta.log"
+              --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll_$entorno/anon")" \
+              --dart-define=MISAN_APP="https://duralt.github.io/misan/$carpeta" 2>&1 | tee "build_$carpeta.log"
             test -f "build/$carpeta/canvaskit/canvaskit.wasm"
             bash .github/scripts/fijar_cache.sh "build/$carpeta"
             js="$(ls "build/$carpeta"/main.*.dart.js | head -1)"
             grep -q "${url#https://}" "$js" || { echo "::error::/misan/$carpeta/: no lleva la dirección del servidor"; exit 1; }
             if grep -q "zvmtwchkghmzlstgussj" "$js"; then echo "::error::/misan/$carpeta/: lleva la dirección de la nube"; exit 1; fi
+            # Los enlaces que arma esta versión tienen que apuntar a ella misma, no a la beta (recorrido R19).
+            grep -q "duralt.github.io/misan/$carpeta" "$js" || { echo "::error::/misan/$carpeta/: sus enlaces no apuntan a esta versión (falta MISAN_APP en la app)"; exit 1; }
             rm -rf "build/web/$carpeta" && mv "build/$carpeta" "build/web/$carpeta"
             rm -rf "$RUNNER_TEMP/ll_$entorno"
             echo "::notice::SERVIDOR app de «$entorno» compilada en /misan/$carpeta/"
