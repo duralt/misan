@@ -953,6 +953,24 @@ def r3():
         exige(not faltan and re.search(rf"\b{n}\b", texto) and re.search(r"RD\$ ?[\d,]+", texto),
               f"el mensaje de {m['nombre'].split()[0]} debe llevar sus {n} números, lo que paga y TODAS sus fechas {esperadas}", p,
               f"faltan fechas {faltan}; texto: {texto[:200]}")
+    # capturas 0.34.1 de un san mensual normal (fechas con el día completo)
+    try:
+        volcar_png("r3-invitaciones", p)
+        q3 = g.a_san(R, san["nombre"])
+        volcar_png("r3-san", q3)
+        g.opt(q3, r"^Cobros$", 3)
+        q3.wait_for_timeout(1800)
+        volcar_png("r3-cobros-1", q3)
+        g.rodar(q3, 600)
+        q3.wait_for_timeout(500)
+        volcar_png("r3-cobros-2", q3)
+        q3a = ir_a_armar(R, san["nombre"])
+        volcar_png("r3-armar-1", q3a)
+        g.rodar(q3a, 600)
+        q3a.wait_for_timeout(500)
+        volcar_png("r3-armar-2", q3a)
+    except Exception as ex:
+        print(f"DIAG R3 capturas 0.34.1 no salieron: {u.limpio(ex)[:100]}", flush=True)
     # el cuadre da cero en las 7 fechas: lo que se paga por fecha = lo que se cobra por fecha (cuenta del servidor, no de la pantalla)
     # (estado_cuotas solo trae a quien ya aceptó; aquí se hace la misma cuenta con TODAS las personas, desde miembros y cobros)
     cuota, cupo, nxf = int(san["cuota"]), int(san["cupo"]), int(san.get("numeros_por_fecha") or 1)
@@ -2223,8 +2241,9 @@ def r18():
         t = norm_t = re.sub(r"\s+", " ", armar_textos(pi))
         n = int(float(m["numeros"]))
         print(f"DIAG R18 1 invitación de {nom.split()[0]} ({n} números): " + t[:600], flush=True)
-        if not re.search(rf"Pagas RD\${n * 1000:,} en cada fecha \({n} números? × RD\$1,000\)", t): faltas.append(f"invitación de {nom.split()[0]}: debe decir «Pagas RD${n * 1000:,} en cada fecha ({n} números × RD$1,000)»")
-        if "Son 10 fechas" not in t: faltas.append(f"invitación de {nom.split()[0]}: debe decir «Son 10 fechas»")
+        if not re.search(rf"Pagas RD\${n * 1000:,} en \d+ de las 10 fechas \({n} números? × RD\$1,000\): RD\$[\d,]+ en total\.", t): faltas.append(f"invitación de {nom.split()[0]}: debe decir «Pagas RD${n * 1000:,} en N de las 10 fechas ({n} números × RD$1,000): RD$X en total.» (dice: {t[:260]})")
+        if "Ver las 10 fechas" not in t: faltas.append(f"invitación de {nom.split()[0]}: debe tener «Ver las 10 fechas»")
+        if re.search(r"\b(?:lun|mar|mié|jue|vie|sáb|dom)\.? \d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b", t, re.I): faltas.append(f"invitación de {nom.split()[0]}: fecha con el día abreviado")
         if not re.search(r"Cobras RD\$[\d,]+", t): faltas.append(f"invitación de {nom.split()[0]}: no dice lo que cobra")
         if nom in ("Diego Ferrer", "Ignacio Bravo"):
             try:
@@ -2236,6 +2255,29 @@ def r18():
         g.opt(pi, r"^Sí, soy yo$", 2)
         g.opt(pi, r"^Sí, entrar$", 3)
         pi.wait_for_timeout(3500)
+    try:
+        qi = g.a_san(R, nombre_san)
+        pg[0] = qi
+        cab_i = pant(qi, 600)
+        print("DIAG R18 6 san con 4 aceptadas: " + cab_i, flush=True)
+        if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab_i): faltas.append("el san con 4 aceptadas debe decir «Falta que acepten 22 de 27. Ver quiénes ›» (se lee: " + cab_i[:200] + ")")
+        volcar_png("r18-san-falta-que-acepten", qi)
+        g.opt(qi, r"^Invitaciones|Ver quiénes", 5)
+        qi.wait_for_timeout(2500)
+        tocar(qi, r"^Copiar su mensaje", espera=6, indice=0)
+        qi.wait_for_timeout(1500)
+        vi = pant(qi, 900)
+        print("DIAG R18 6 Invitaciones (una enviada, cuatro aceptaron): " + vi, flush=True)
+        if not re.search(r"Enviadas 1 de 26 · aceptaron 4", vi): faltas.append("«Invitaciones» debe decir «Enviadas 1 de 26 · aceptaron 4» (se lee: " + vi[:200] + ")")
+        volcar_png("r18-invitaciones-estados-arriba", qi)
+        g.escribir_libre(qi, r"Buscar por nombre", "diego")
+        qi.wait_for_timeout(1500)
+        vd = pant(qi, 500)
+        print("DIAG R18 6 buscador «diego»: " + vd, flush=True)
+        if not re.search(r"Aceptó", vd): faltas.append("la fila de Diego debe decir «Aceptó» (se lee: " + vd[:200] + ")")
+        volcar_png("r18-invitaciones-acepto", qi)
+    except Exception as ex:
+        faltas.append(f"Invitaciones con estados: {u.limpio(ex)[:140]}")
     for m in inv:
         if m["nombre"] in por_pantalla:
             continue
@@ -2246,6 +2288,26 @@ def r18():
     no_activos = [m["nombre"].split()[0] for m in ms2 if m["estado"] != "activo"]
     print(f"DIAG R18 1 miembros activos: {sum(1 for m in ms2 if m['estado'] == 'activo')} de {len(ms2)}; no activos: {no_activos}", flush=True)
     if no_activos: faltas.append(f"no aceptaron: {no_activos}")
+    # Luis R. M. / Luis R. C.: distintos en un aviso de quien organiza
+    try:
+        pv = g.abrir(R)
+        toco(pv, r"^Avisos", "Avisos de Elena", espera=10)
+        pv.wait_for_timeout(3000)
+        tv = ""
+        for _ in range(12):
+            tv += " | " + " | ".join(u.leidos(pv))
+            g.rodar(pv, 500)
+            pv.wait_for_timeout(300)
+        tv = re.sub(r"\s+", " ", tv)
+        luis = sorted(set(re.findall(r"Luis R\.(?: [MC]\.)?", tv)))
+        print(f"DIAG R18 7 Luis en los avisos de Elena: {luis}; trozo: " + " ## ".join(re.findall(r"[^|]{0,40}Luis R\.[^|]{0,60}", tv))[:400], flush=True)
+        if "Luis R. M." in tv or "Luis R. C." in tv:
+            if not ("Luis R. M." in tv and "Luis R. C." in tv): faltas.append(f"en los avisos solo sale uno de los dos Luis: {luis}")
+        else:
+            faltas.append(f"en los avisos no se distinguen los dos Luis R. (se leen: {luis})")
+        volcar_png("r18-avisos-luis", pv)
+    except Exception as ex:
+        faltas.append(f"avisos de Elena: {u.limpio(ex)[:140]}")
     # --- 2) Empezar el san
     q = g.a_san(R, nombre_san)
     pg[0] = q
@@ -2289,7 +2351,7 @@ def r18():
         pass
     pago_ui = None
     try:
-        tocar(pa, re.escape(nombre_san) + r".*Cuota del \S+ 17 dic|Cuota del \S+ 17 dic", espera=12)
+        tocar(pa, re.escape(nombre_san) + r".*Cuota del \S+ 17 dic", espera=12)
         veo(pa, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
         pa.wait_for_timeout(1500)
         print("DIAG R18 3 «Pagar mi cuota» de Alberto: " + pant(pa, 700), flush=True)
@@ -2332,6 +2394,41 @@ def r18():
                 g.confirmar(rec, pagos_a[0]["id"])
             if any(a["id"] == avs[0]["id"] for a in mis_avisos(rec)) if avs else False:
                 faltas.append("el aviso pendiente no desaparece al confirmar")
+    DG = por_nombre["Diego Ferrer"]["id"]
+    snap = {"parcial": False}
+
+    def db_diego():
+        pgs = g.sdb(f"pagos?fecha_id=eq.{f1}&para_miembro_id=eq.{DG}&estado=eq.confirmado&select=monto") or []
+        return len(pgs), sum(float(x["monto"]) for x in pgs)
+
+    def leer_te_han_pagado(momento):
+        n_db, s_db = db_diego()
+        qd = g.a_san(cuentas[DG], nombre_san)
+        qd.wait_for_timeout(1500)
+        tx = ""
+        for pas in range(2):
+            for _ in range(6):
+                tx += " | " + " | ".join(u.leidos(qd))
+                g.rodar(qd, 400)
+                qd.wait_for_timeout(250)
+            if pas == 0:
+                g.rodar(qd, -5000)
+                toco(qd, r"^Cobros$", "pestaña Cobros")
+                qd.wait_for_timeout(1800)
+        tx = re.sub(r"\s+", " ", tx)
+        m1 = re.search(r"Te han pagado (\d+) de (\d+) personas · RD\$([\d,]+) de RD\$([\d,]+)", tx)
+        m2 = re.search(r"Ya te pagaron las (\d+) personas: RD\$([\d,]+)", tx)
+        print(f"DIAG R18 8 Diego, {momento}: base {n_db} confirmados, RD${s_db:,.0f}; pantalla: " + (m1 or m2 or re.search(r"[^|]{0,30}(?:pagado|pagaron)[^|]{0,60}", tx) or type('x', (), {'group': lambda self, i=0: '(no se lee «Te han pagado…»)'})()).group(0), flush=True)
+        try:
+            volcar_png("r18-diego-te-han-pagado-" + momento, qd)
+        except Exception:
+            pass
+        if momento == "parcial":
+            if not m1: faltas.append(f"Diego (parcial, {n_db} pagos confirmados): debe decir «Te han pagado n de N personas · RD$X de RD$Y»"); return
+            if int(m1.group(1)) != n_db or int(m1.group(3).replace(",", "")) != int(s_db): faltas.append(f"Diego (parcial): la pantalla dice {m1.group(1)} personas y RD${m1.group(3)}, la base {n_db} y RD${s_db:,.0f}")
+        else:
+            if not m2: faltas.append(f"Diego (completo, {n_db} confirmados): debe decir «Ya te pagaron las N personas: RD$X» (se lee: " + (m1.group(0) if m1 else "nada") + ")"); return
+            if int(m2.group(1)) != n_db or int(m2.group(2).replace(",", "")) != int(s_db): faltas.append(f"Diego (completo): la pantalla dice {m2.group(1)} personas y RD${m2.group(2)}, la base {n_db} y RD${s_db:,.0f}")
     # las demás, por RPC
     n_filas, a_cuantos = {}, {}
     for m in pagadores:
@@ -2347,6 +2444,12 @@ def r18():
             if rec is not None:
                 g.confirmar(rec, r)
             a_cuantos[m["id"]] = a_cuantos.get(m["id"], 0) + 1
+            if not snap["parcial"] and fila["para_miembro_id"] == DG and db_diego()[0] >= 3:
+                snap["parcial"] = True
+                try:
+                    leer_te_han_pagado("parcial")
+                except Exception as ex:
+                    faltas.append(f"Diego parcial: {u.limpio(ex)[:140]}")
     dist = sorted(set(a_cuantos.values()))
     print(f"DIAG R18 3 a cuántas personas le paga cada pagador (por RPC): {dist}; pagadores sin filas: {[k for k, v in n_filas.items() if v == 0][:5]}", flush=True)
     # si la forma es «por quien organiza», Elena paga a los 3 que cobran
@@ -2358,6 +2461,10 @@ def r18():
         rec = por_miembro.get(fila["para_miembro_id"])
         if rec is not None:
             g.confirmar(rec, r)
+    try:
+        leer_te_han_pagado("completo")
+    except Exception as ex:
+        faltas.append(f"Diego completo: {u.limpio(ex)[:140]}")
     # --- 3) base
     estc = g.sdb(f"estado_cuotas?san_id=eq.{sid}&n=eq.1&select=*") or []
     print(f"DIAG R18 3 estado_cuotas de la fecha 1: {len(estc)} filas", flush=True)
