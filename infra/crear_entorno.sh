@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
 # Crea (o actualiza) un entorno de MiSan en /opt/misan/<entorno>/ y lo levanta.
 #
-#   crear_entorno.sh <entorno> <API_HOST> [--smtp-stdin]
+#   crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]
 #
 # - Genera los secretos AQUÍ, en el servidor, solo si faltan. Si el .env ya existe
 #   no regenera ninguno (ni JWT, ni llaves, ni contraseñas).
 # - NUNCA imprime un secreto.
 # - Se puede correr dos veces: la segunda solo aplica los cambios de ajustes.
+# - --de-prueba: SOLO al crear el entorno por primera vez (si el .env no existía) escribe la
+#   marca <entorno>/ES_DE_PRUEBA. Sin la bandera no hay marca (entorno real). Un entorno real
+#   nunca se vuelve de prueba corriendo esto otra vez con la bandera.
+# - AGE_PUBLICA=age1… (varias separadas por espacios): se valida y se guarda en age_publica.txt.
+# - Deja instalada (sin root) la copia diaria 07:30 UTC en el crontab del usuario que lo corre.
 #
 # Ajustes opcionales (variables de entorno; si no vienen se usan los valores por defecto
 # la primera vez y, en corridas siguientes, solo se cambian los que vengan puestos):
-#   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME
+#   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME  AGE_PUBLICA
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
 #
 # Ganchos para pruebas en seco (no para producción):
-#   MISAN_RAIZ=/ruta   cambia /opt/misan      MISAN_SIN_DOCKER=1   no toca Docker
+#   MISAN_RAIZ=/ruta   cambia /opt/misan      MISAN_SIN_DOCKER=1   no toca Docker ni el crontab
 
 set -euo pipefail
 
@@ -28,8 +33,17 @@ source "$AQUI/lib/comun.sh"
 ENTORNO="${1:-}"
 API_HOST_ARG="${2:-}"
 SMTP_STDIN=0
-[[ "${3:-}" == "--smtp-stdin" ]] && SMTP_STDIN=1
-[[ -n "$ENTORNO" && -n "$API_HOST_ARG" ]] || fallar "uso: crear_entorno.sh <entorno> <API_HOST> [--smtp-stdin]"
+DE_PRUEBA=0
+[[ -n "$ENTORNO" && -n "$API_HOST_ARG" ]] || fallar "uso: crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]"
+shift 2
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --smtp-stdin) SMTP_STDIN=1 ;;
+    --de-prueba) DE_PRUEBA=1 ;;
+    *) fallar "opción desconocida: $1" ;;
+  esac
+  shift
+done
 validar_entorno "$ENTORNO"
 [[ "$API_HOST_ARG" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ && "$API_HOST_ARG" == *.* ]] \
   || fallar "API_HOST no es un nombre de dominio válido (minúsculas): «$API_HOST_ARG»"
@@ -60,7 +74,9 @@ cp -a "$AQUI/stack/." "$DIR/"
 chmod 755 "$DIR/kong/kong-entrypoint.sh"
 
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
+ENV_ERA_NUEVO=0
 if [[ ! -f "$ENVF" ]]; then
+  ENV_ERA_NUEVO=1
   (umask 077; : > "$ENVF")
 else
   chmod 600 "$ENVF"
@@ -165,6 +181,51 @@ done
 cambio CORS_ORIGINS_RE "$re"
 
 [[ "$(leer_env "$ENVF" DISABLE_SIGNUP)" =~ ^(true|false)$ ]] || fallar "DISABLE_SIGNUP debe ser true o false"
+
+# Marca de entorno de prueba: solo al crear; un entorno que ya existía no cambia de naturaleza
+if [[ "$DE_PRUEBA" == "1" ]]; then
+  if [[ "$ENV_ERA_NUEVO" == "1" ]]; then
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$DIR/ES_DE_PRUEBA"
+    dec "  marca ES_DE_PRUEBA creada (entorno de prueba)"
+  else
+    dec "  aviso: el entorno ya existía; --de-prueba no cambia su naturaleza (marca: $([[ -f "$DIR/ES_DE_PRUEBA" ]] && echo sí || echo no))"
+  fi
+fi
+
+# Llaves públicas de age para las copias (son públicas; pueden vivir en el servidor)
+if [[ -n "${AGE_PUBLICA:-}" ]]; then
+  read -r -a _llaves_age <<< "$AGE_PUBLICA"
+  for _l in "${_llaves_age[@]}"; do
+    [[ "$_l" =~ ^age1[a-z0-9]{50,}$ ]] || fallar "AGE_PUBLICA tiene un valor que no es una llave pública de age (debe empezar por age1)"
+  done
+  printf '%s\n' "${_llaves_age[@]}" > "$DIR/age_publica.txt"
+  chmod 644 "$DIR/age_publica.txt"
+  dec "  llave(s) pública(s) de age guardada(s) en age_publica.txt"
+fi
+
+# Scripts en un sitio fijo para la tarea diaria (así no depende de dónde se descargó el repo)
+SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
+if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
+  install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
+  cp -a "$AQUI"/*.sh "$SCRIPTS_FIJOS/"
+  cp -a "$AQUI/lib/comun.sh" "$SCRIPTS_FIJOS/lib/"
+fi
+
+# Copia diaria 07:30 UTC en el crontab del usuario que corre esto (sin root, idempotente)
+if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
+  if command -v crontab >/dev/null 2>&1; then
+    marca_cron="# misan-copia:${ENTORNO}"
+    extra_env=""
+    [[ -n "${MISAN_RAIZ:-}" ]] && extra_env+="MISAN_RAIZ=${MISAN_RAIZ} "
+    [[ -n "${MISAN_COPIAS:-}" ]] && extra_env+="MISAN_COPIAS=${MISAN_COPIAS} "
+    linea_cron="30 7 * * * ${extra_env}/bin/bash ${SCRIPTS_FIJOS}/copia_nocturna.sh ${ENTORNO} ${marca_cron}"
+    otras=$(crontab -l 2>/dev/null | grep -vF "$marca_cron" || true)
+    { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_cron"; } | crontab -
+    dec "  copia diaria instalada en el crontab de $(id -un): 07:30 UTC, registro en $DIR/copia.log"
+  else
+    dec "  AVISO: no hay «crontab» (paquete cron): la copia diaria NO quedó instalada (instalar.sh lo instala)"
+  fi
+fi
 
 # Dueño de los archivos: la persona de despliegue (si esto corre como root)
 if [[ "$(id -u)" == "0" && "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then

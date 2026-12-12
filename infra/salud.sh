@@ -4,7 +4,8 @@
 #   salud.sh <entorno>
 #
 # Revisa: contenedores arriba y sanos, auth (/auth/v1/health), rest (/rest/v1/),
-# storage (/storage/v1/status), HTTPS público, disco y memoria.
+# storage (/storage/v1/status), HTTPS público, disco, memoria y copias (AVISO si no hay llave
+# pública de age; FALLA si hay llave de más de 26 h y la copia más nueva tiene más de 26 h).
 # No imprime secretos: las llaves se leen del .env y viajan a curl por la entrada estándar.
 # SALUD_SIN_PUBLICO=1 salta la prueba por HTTPS público (por ejemplo, antes de tener el certificado).
 
@@ -14,7 +15,8 @@ AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
 
-carpeta_entorno "${1:-}"
+ENTORNO="${1:-}"
+carpeta_entorno "$ENTORNO"
 ENVF="$DIR/.env"
 
 FALLAS=0
@@ -111,6 +113,34 @@ case "${cron_n//[[:space:]]/}" in
   0) aviso "pg_cron: limpiar-borradores NO está programado (¿ya se subieron las migraciones?)" ;;
   *) aviso "pg_cron: no se pudo consultar (¿extensión no disponible?)" ;;
 esac
+
+# 7) Copias nocturnas
+LLAVES_AGE="$DIR/age_publica.txt"
+if [[ ! -s "$LLAVES_AGE" ]]; then
+  aviso "copias sin configurar (no hay llave pública de age en $LLAVES_AGE)"
+else
+  ahora=$(date +%s)
+  limite=$((26 * 3600))
+  edad_llave=$((ahora - $(stat -c %Y "$LLAVES_AGE")))
+  ultima=$(find "${RAIZ_COPIAS}/${ENTORNO}" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' 2>/dev/null | sort | tail -n 1 || true)
+  edad_copia=-1
+  if [[ -n "$ultima" ]]; then
+    n=$(basename "$ultima")
+    ep=$(date -u -d "${n:0:4}-${n:4:2}-${n:6:2} ${n:9:2}:${n:11:2}:${n:13:2}" +%s 2>/dev/null || echo 0)
+    edad_copia=$((ahora - ep))
+  fi
+  if (( edad_llave > limite )) && { (( edad_copia < 0 )) || (( edad_copia > limite )); }; then
+    if (( edad_copia < 0 )); then falla "copias: hay llave desde hace más de 26 h y no existe ninguna copia local"
+    else falla "copias: la copia más nueva tiene $((edad_copia / 3600)) h (más de 26 h)"; fi
+  elif (( edad_copia < 0 )); then
+    aviso "copias: todavía no hay ninguna copia (la llave es reciente)"
+  else
+    ok "copias: la más nueva tiene $((edad_copia / 3600)) h"
+  fi
+  if command -v crontab >/dev/null 2>&1 && ! crontab -l 2>/dev/null | grep -qF "# misan-copia:${ENTORNO}"; then
+    aviso "copias: no hay tarea diaria en el crontab de $(id -un) (corre crear_entorno.sh)"
+  fi
+fi
 
 echo
 if (( FALLAS > 0 )); then

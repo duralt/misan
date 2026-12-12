@@ -12,11 +12,14 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | Archivo | Para qué |
 |---|---|
 | `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
-| `crear_entorno.sh <entorno> <API_HOST>` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. |
-| `salud.sh <entorno>` | Comprueba contenedores, auth, rest, storage, HTTPS público, disco y memoria. Sale con 1 si algo falla. |
+| `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
+| `salud.sh <entorno>` | Comprueba contenedores, auth, rest, storage, HTTPS público, disco, memoria y copias. Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
-| `llaves_para_ci.sh <entorno>` | Imprime `URL`, llave anon, llave service y URL de Postgres (`CLAVE=valor`). Único script que imprime secretos. |
+| `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
+| `borrar_entorno.sh <entorno> --si-borra-todo` | Borra un entorno **de prueba** (stack, volúmenes, carpeta, copias locales y tarea diaria). Se niega sin la marca. |
+| `probar_restauracion.sh <entorno>` | Prueba no destructiva (vale en el real): copia temporal cifrada + restauración en base aparte + comparación de tablas y filas. |
+| `copia_nocturna.sh <entorno>` | Lo que corre el crontab: `copia.sh` con `copia.log` acotado (rota a `copia.log.1` al pasar 1 MB). |
 | `ensayo.sh <fase>` | Ensayo completo en un runner con Docker (sin dominio ni VPS): `levantar`, `comprobar`, `copia`, `apagar`. No llama a `instalar.sh`. |
 | `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
@@ -39,9 +42,8 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
    La primera vez descarga las imágenes (varios minutos) y espera a que todo quede sano.
 4. **Comprobar**: `bash infra/salud.sh piloto`
 5. **Migraciones** (desde un flujo, por túnel SSH): `supabase db push --db-url "$SUPABASE_DB_URL"`
-   con la URL que da `llaves_para_ci.sh`.
-6. **Copias**: `bash infra/copia.sh piloto --para age1…` cada noche (o guardar la llave pública en
-   `/opt/misan/piloto/age_publica.txt`). **Probar la restauración** con `restaurar.sh` antes de dar el piloto por bueno.
+   con la URL que da `llaves_para_ci.sh <entorno> --base`.
+6. **Copias**: pasar `AGE_PUBLICA` a `crear_entorno.sh` (la tarea diaria ya queda puesta) o correr `bash infra/copia.sh piloto --para age1…` a mano. **Probar la restauración** con `restaurar.sh` antes de dar el piloto por bueno.
 
 ### Variables que espera `crear_entorno.sh`
 
@@ -64,8 +66,15 @@ puestas (por ejemplo SMTP cuando llegue, o un `API_HOST` nuevo cuando se compre 
 nombre las sesiones abiertas dejan de valer porque cambia el emisor del token).
 
 Otras variables de los scripts: `USUARIO_DESPLIEGUE`, `LLAVE_SSH_PUBLICA`, `SWAP_GB`, `FORZAR` (`instalar.sh`);
-`AGE_PUBLICA`, `COPIA_RCLONE_DESTINO`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
-`MISAN_RAIZ`, `MISAN_COPIAS` y `MISAN_SIN_DOCKER=1` son ganchos para pruebas en seco.
+`AGE_PUBLICA` (`crear_entorno.sh` y `copia.sh`), `COPIA_RCLONE_DESTINO`, `COPIA_SIN_RCLONE`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
+`MISAN_RAIZ`, `MISAN_COPIAS` y `MISAN_SIN_DOCKER=1` (tampoco toca el crontab) son ganchos para pruebas en seco.
+
+## Marca de entorno de prueba y copias en el propio servidor
+
+- **`ES_DE_PRUEBA`**: archivo en `/opt/misan/<entorno>/` (con la fecha). Solo lo crea `crear_entorno.sh ... --de-prueba` **al crear** el entorno; en corridas siguientes la bandera no la crea (un entorno real nunca se vuelve de prueba). Sin la marca: `llaves_para_ci.sh --pruebas` y `borrar_entorno.sh` se niegan, así que la llave service y el borrado no alcanzan a un entorno con gente real.
+- **Copia diaria 07:30 UTC**: `crear_entorno.sh` deja en el crontab del usuario que lo corre una línea marcada `# misan-copia:<entorno>` (idempotente, sin root) que ejecuta `copia_nocturna.sh`. Los scripts se copian a `/opt/misan/infra/` para que la tarea no dependa de dónde se descargó el repo. Registro en `/opt/misan/<entorno>/copia.log` (máx. ≈ 2 MB). `instalar.sh` instala y activa `cron`.
+- **Llave de las copias**: `AGE_PUBLICA=age1… bash infra/crear_entorno.sh <entorno> <API_HOST>` la valida y la guarda en `age_publica.txt` (es pública). `salud.sh`: AVISO «copias sin configurar» si falta; FALLA si hay llave de más de 26 h y la copia local más nueva tiene más de 26 h (o no hay ninguna).
+- **Ensayo de restauración en el servidor real**: `bash infra/probar_restauracion.sh piloto` (no toca las copias reales ni sube nada).
 
 ## Cómo se entra al panel (Studio)
 

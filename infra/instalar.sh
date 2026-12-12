@@ -50,8 +50,9 @@ paso "Paquetes base"
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
   ca-certificates curl gnupg ufw fail2ban unattended-upgrades \
-  age zstd rclone jq python3 openssl sudo util-linux iproute2 openssh-server
-dec "listo"
+  age zstd rclone jq python3 openssl sudo util-linux iproute2 openssh-server cron
+systemctl enable --now cron >/dev/null 2>&1
+dec "listo (incluye cron, que corre la copia diaria)"
 
 # --- 2. Docker Engine + compose (repositorio oficial de Docker) ---
 paso "Docker Engine y plugin compose"

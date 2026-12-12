@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# Imprime SOLO lo que un flujo necesita para probar contra un entorno, como CLAVE=valor
-# por la salida estándar. Pensado para leerse por SSH desde un flujo que enmascara cada valor:
+# Imprime SOLO lo que un flujo necesita, como CLAVE=valor por la salida estándar.
+# Pensado para leerse por SSH desde un flujo que enmascara cada valor:
 #
-#   ssh <usuario>@<servidor> 'bash infra/llaves_para_ci.sh piloto'
+#   ssh <usuario>@<servidor> 'bash infra/llaves_para_ci.sh piloto --app'
 #
-#   SUPABASE_URL              https://<API_HOST>
-#   SUPABASE_ANON_KEY         llave anon (la que lleva la app)
-#   SUPABASE_SERVICE_KEY      llave service_role (SOLO para pruebas y robots; nunca en la app)
-#   SUPABASE_DB_URL           postgresql://postgres:...@127.0.0.1:<puerto>/postgres (solo se alcanza por túnel SSH)
+#   llaves_para_ci.sh <entorno> [--app | --base | --pruebas] [--en-terminal]
+#
+#   --app      (por defecto) SUPABASE_URL y SUPABASE_ANON_KEY: lo que lleva la app.
+#   --base     solo SUPABASE_DB_URL (postgresql://postgres:…@127.0.0.1:<puerto>/postgres,
+#              se alcanza por túnel SSH): para migraciones; vale en un entorno real.
+#   --pruebas  las cuatro: URL, llave anon, llave service y URL de Postgres.
+#              SE NIEGA si el entorno no tiene la marca ES_DE_PRUEBA: la llave service
+#              no sale NUNCA de un entorno real.
 #
 # Este es el ÚNICO script que imprime secretos. Se niega a hacerlo si la salida es una
-# terminal (para que nadie los deje en pantalla por descuido); --en-terminal lo fuerza.
+# terminal; --en-terminal lo fuerza bajo tu responsabilidad.
+# Salida: 0 bien · 1 negado o error.
 
 set -euo pipefail
 
@@ -19,16 +24,38 @@ AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$AQUI/lib/comun.sh"
 
 ENTORNO="${1:-}"
-FORZAR="${2:-}"
+shift || true
+MODO="--app"
+FORZAR=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --app|--base|--pruebas) MODO="$1" ;;
+    --en-terminal) FORZAR=1 ;;
+    *) fallar "opción desconocida: $1 (usa --app, --base o --pruebas)" ;;
+  esac
+  shift
+done
 carpeta_entorno "$ENTORNO"
 ENVF="$DIR/.env"
 
-if [[ -t 1 && "$FORZAR" != "--en-terminal" ]]; then
+if [[ "$MODO" == "--pruebas" && ! -f "$DIR/ES_DE_PRUEBA" ]]; then
+  fallar "«$ENTORNO» NO es un entorno de prueba (no existe la marca ES_DE_PRUEBA): la llave service no sale de un entorno real. Para migraciones usa --base; para la app, --app."
+fi
+
+if [[ -t 1 && "$FORZAR" != "1" ]]; then
   fallar "la salida es una terminal y este script imprime secretos; léelo desde un flujo (sin terminal) o usa --en-terminal bajo tu responsabilidad"
 fi
 
-printf 'SUPABASE_URL=%s\n' "$(leer_env "$ENVF" SUPABASE_PUBLIC_URL)"
-printf 'SUPABASE_ANON_KEY=%s\n' "$(leer_env "$ENVF" ANON_KEY)"
-printf 'SUPABASE_SERVICE_KEY=%s\n' "$(leer_env "$ENVF" SERVICE_ROLE_KEY)"
-printf 'SUPABASE_DB_URL=postgresql://postgres:%s@127.0.0.1:%s/postgres\n' \
-  "$(leer_env "$ENVF" POSTGRES_PASSWORD)" "$(leer_env "$ENVF" PUERTO_PG)"
+imprimir_url() { printf 'SUPABASE_URL=%s\n' "$(leer_env "$ENVF" SUPABASE_PUBLIC_URL)"; }
+imprimir_anon() { printf 'SUPABASE_ANON_KEY=%s\n' "$(leer_env "$ENVF" ANON_KEY)"; }
+imprimir_service() { printf 'SUPABASE_SERVICE_KEY=%s\n' "$(leer_env "$ENVF" SERVICE_ROLE_KEY)"; }
+imprimir_db() {
+  printf 'SUPABASE_DB_URL=postgresql://postgres:%s@127.0.0.1:%s/postgres\n' \
+    "$(leer_env "$ENVF" POSTGRES_PASSWORD)" "$(leer_env "$ENVF" PUERTO_PG)"
+}
+
+case "$MODO" in
+  --app) imprimir_url; imprimir_anon ;;
+  --base) imprimir_db ;;
+  --pruebas) imprimir_url; imprimir_anon; imprimir_service; imprimir_db ;;
+esac

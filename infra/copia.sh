@@ -21,6 +21,8 @@
 # (una línea, por ejemplo «mi-remoto:copias»). La configuración de rclone (sus llaves)
 # vive en ~/.config/rclone/rclone.conf de quien corre este script, nunca en el repo.
 #
+# COPIA_SIN_RCLONE=1 desactiva la subida (lo usa probar_restauracion.sh).
+#
 # Salida: 0 todo bien · 1 falló la copia local · 2 la local quedó bien pero falló la subida.
 
 set -euo pipefail
@@ -128,6 +130,10 @@ done
 
 # 6) Copia fuera del servidor (opcional)
 RCLONE_DEST="${COPIA_RCLONE_DESTINO:-}"
+if [[ "${COPIA_SIN_RCLONE:-0}" == "1" ]]; then
+  echo "AVISO: COPIA_SIN_RCLONE=1; no se sube nada fuera del servidor."
+  exit 0
+fi
 if [[ -z "$RCLONE_DEST" && -f "$DIR/rclone_destino.txt" ]]; then
   RCLONE_DEST=$(head -n1 "$DIR/rclone_destino.txt" | tr -d '[:space:]')
 fi

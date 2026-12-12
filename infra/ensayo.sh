@@ -4,8 +4,9 @@
 #
 #   ensayo.sh levantar     arranca el stack («ensayo»), un atrapacorreos y corre salud.sh
 #   ensayo.sh comprobar    (después de aplicar las migraciones) Caddy/CORS, correo con código,
-#                          frecuencia de correos, almacén, Postgres/pg_cron, panel
-#   ensayo.sh copia        copia cifrada real + restauración real, y compara tablas y filas
+#                          frecuencia de correos, almacén, Postgres/pg_cron, panel, marca de prueba, llaves por modo,
+#                          borrar_entorno y tarea nocturna
+#   ensayo.sh copia        probar_restauracion.sh: copia cifrada real + restauración real
 #   ensayo.sh apagar       baja todo y borra volúmenes y carpetas
 #
 # Cada comprobación imprime «ENSAYO bien: …» o «ENSAYO MAL: …» (y ::notice:: / ::error::
@@ -102,7 +103,7 @@ fase_levantar() {
 
   export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
   # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales
-  if ! MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1; then
+  if ! MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" --de-prueba >/dev/null 2>&1; then
     mal "crear_entorno.sh (preparación en seco) falló"; return
   fi
   cargar_entorno
@@ -118,7 +119,10 @@ fase_levantar() {
   fi
 
   # 3) Levantar de verdad
-  if bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO"; then
+  if ! command -v crontab >/dev/null 2>&1; then
+    sudo apt-get install -y -q cron >/dev/null 2>&1 || mal "no hay crontab y no se pudo instalar cron"
+  fi
+  if bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" --de-prueba; then
     bien "crear_entorno.sh levantó el stack (todos los servicios sanos según Docker)"
   else
     mal "crear_entorno.sh falló al levantar el stack"
@@ -402,6 +406,59 @@ fase_comprobar() {
   c=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$BASE/" 2>/dev/null || true)
   if [[ "$c" == "401" ]]; then bien "panel: sin contraseña da 401"
   else mal "panel: sin contraseña dio $c (se esperaba 401)"; fi
+
+  # ---- g) Marca de prueba, llaves por modo, borrado y tarea nocturna ----
+  local sal rc
+  if [[ -f "$DIR/ES_DE_PRUEBA" ]]; then bien "marca ES_DE_PRUEBA presente en «$ENTORNO»"; else mal "falta la marca ES_DE_PRUEBA en «$ENTORNO» (levantar debía crearla)"; fi
+  sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --pruebas 2>&1); rc=$?
+  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_KEY SUPABASE_DB_URL " ]]; then
+    bien "llaves_para_ci --pruebas da las 4 claves en un entorno de prueba"
+  else
+    mal "llaves_para_ci --pruebas en un entorno de prueba: salida $rc y claves «$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')»"
+  fi
+  sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --app 2>&1); rc=$?
+  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY " ]]; then
+    bien "llaves_para_ci --app (por defecto) da solo URL y llave anon"
+  else
+    mal "llaves_para_ci --app dio claves «$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')»"
+  fi
+  sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --base 2>&1); rc=$?
+  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_DB_URL " ]]; then
+    bien "llaves_para_ci --base da solo la URL de Postgres"
+  else
+    mal "llaves_para_ci --base dio claves «$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')»"
+  fi
+
+  # Un entorno SIN marca (en seco, sin Docker): --pruebas y borrar_entorno deben negarse
+  local real="ensayo-real"
+  if MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$real" real.ensayo.localhost >/dev/null 2>&1 \
+     && MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$real" real.ensayo.localhost --de-prueba >/dev/null 2>&1; then
+    if [[ ! -f "$RAIZ_MISAN/$real/ES_DE_PRUEBA" ]]; then bien "un entorno real no se vuelve de prueba al repetir crear_entorno con --de-prueba"
+    else mal "crear_entorno --de-prueba puso la marca en un entorno que ya existía"; fi
+    sal=$(bash "$AQUI/llaves_para_ci.sh" "$real" --pruebas 2>&1); rc=$?
+    if (( rc != 0 )) && ! printf '%s' "$sal" | grep -q 'SUPABASE_SERVICE_KEY'; then
+      bien "llaves_para_ci --pruebas se niega en un entorno sin marca (y no imprime la llave service)"
+    else
+      mal "llaves_para_ci --pruebas NO se negó en un entorno sin marca (salida $rc)"
+    fi
+    sal=$(bash "$AQUI/llaves_para_ci.sh" "$real" --base 2>&1); rc=$?
+    if (( rc == 0 )) && [[ "$sal" == SUPABASE_DB_URL=* ]]; then bien "llaves_para_ci --base sí vale en un entorno sin marca"
+    else mal "llaves_para_ci --base falló en un entorno sin marca (salida $rc)"; fi
+    sal=$(MISAN_SIN_DOCKER=1 bash "$AQUI/borrar_entorno.sh" "$real" --si-borra-todo 2>&1); rc=$?
+    if (( rc != 0 )) && [[ -d "$RAIZ_MISAN/$real" ]]; then bien "borrar_entorno.sh se niega en un entorno sin marca y no borra nada"
+    else mal "borrar_entorno.sh NO se negó en un entorno sin marca (salida $rc)"; fi
+    [[ "$RAIZ_MISAN/$real" == */misan/ensayo-real ]] && rm -rf -- "${RAIZ_MISAN:?}/$real"
+  else
+    mal "no se pudo crear el entorno sin marca en seco"
+  fi
+
+  if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF "# misan-copia:${ENTORNO}"; then
+    bien "tarea nocturna de copia instalada en el crontab (07:30 UTC)"
+  else
+    mal "la tarea nocturna de copia NO quedó en el crontab"
+  fi
+  if [[ -x "$RAIZ_MISAN/infra/copia_nocturna.sh" ]]; then bien "scripts fijos para la tarea nocturna en $RAIZ_MISAN/infra"
+  else mal "no están los scripts fijos en $RAIZ_MISAN/infra"; fi
 }
 
 # =====================================================================
@@ -414,70 +471,29 @@ fase_copia() {
       sudo apt-get install -y -q "$pkg" >/dev/null 2>&1 || { mal "no se pudo instalar $pkg con apt"; return; }
     fi
   done
-  command -v age-keygen >/dev/null 2>&1 || { mal "falta age-keygen"; return; }
-
-  local tmp pub sal rc dir
-  tmp=$(mktemp -d); chmod 700 "$tmp"
-  trap 'rm -rf "$tmp"' RETURN
-  age-keygen -o "$tmp/llave.txt" >/dev/null 2>&1
-  pub=$(age-keygen -y "$tmp/llave.txt")
-
-  sal=$(bash "$AQUI/copia.sh" "$ENTORNO" --para "$pub" 2>&1); rc=$?
-  printf '%s\n' "$sal" | tapar | sed 's/^/  copia: /'
+  local sal rc
+  sal=$(bash "$AQUI/probar_restauracion.sh" "$ENTORNO" 2>&1); rc=$?
+  printf '%s\n' "$sal" | tapar | sed 's/^/  prueba: /'
   if (( rc == 0 )); then
-    bien "copia.sh hizo una copia cifrada"
+    bien "probar_restauracion.sh: copia cifrada y restauración verificadas (tablas y filas coinciden)"
   else
-    mal "copia.sh salió con $rc"
+    mal "probar_restauracion.sh no pasó (salida $rc)"
     volcar_logs db storage
-    return
-  fi
-  dir=$(find "$MISAN_COPIAS/$ENTORNO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
-  if [[ -z "$dir" ]]; then mal "no apareció la carpeta de la copia en $MISAN_COPIAS/$ENTORNO"; return; fi
-  if grep -q PGDMP "$dir/base.dump.age" 2>/dev/null; then
-    mal "la copia contiene un volcado SIN cifrar"
-  else
-    bien "la copia no contiene el volcado en claro"
-  fi
-
-  sal=$(bash "$AQUI/restaurar.sh" "$ENTORNO" "$dir" --llave "$tmp/llave.txt" 2>&1); rc=$?
-  printf '%s\n' "$sal" | tapar | sed 's/^/  restaurar: /'
-  local lin_t
-  lin_t=$(printf '%s\n' "$sal" | grep -E 'tablas: [0-9]+ restauradas' | head -n 1)
-  if (( rc == 0 )) && printf '%s' "$sal" | grep -q 'restauración verificada'; then
-    bien "restaurar.sh verificó la restauración (tablas y filas coinciden con el manifiesto)"
-  else
-    mal "restaurar.sh no verificó la restauración (salida $rc)"
-    volcar_logs db
-  fi
-  if [[ "$lin_t" =~ tablas:\ ([0-9]+)\ restauradas,\ ([0-9]+)\ en\ el\ manifiesto ]]; then
-    if [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" && "${BASH_REMATCH[1]}" -gt 0 ]]; then
-      bien "tablas restauradas = tablas del manifiesto (${BASH_REMATCH[1]})"
-    else
-      mal "tablas restauradas ${BASH_REMATCH[1]} y manifiesto ${BASH_REMATCH[2]}"
-    fi
-  else
-    mal "no se encontró la línea de tablas en la salida de restaurar.sh"
   fi
 }
 
 # =====================================================================
 fase_apagar() {
-  local dir="$RAIZ_MISAN/$ENTORNO"
   docker rm -f "$MAILPIT_NOMBRE" >/dev/null 2>&1
-  if [[ -f "$dir/compose.yml" && -f "$dir/.env" ]]; then
-    if docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml" down -v --remove-orphans >/dev/null 2>&1; then
-      bien "stack bajado y volúmenes borrados"
-    else
-      mal "docker compose down falló"
-    fi
-  else
-    bien "no había stack que bajar en $dir"
-  fi
-  # Solo se borran las carpetas del ensayo, y solo si la ruta termina como se espera
-  [[ "$dir" == */misan/$ENTORNO ]] && rm -rf -- "$dir"
-  [[ "$MISAN_COPIAS/$ENTORNO" == */misan-copias/$ENTORNO ]] && rm -rf -- "${MISAN_COPIAS:?}/$ENTORNO"
+  local sal rc
+  sal=$(bash "$AQUI/borrar_entorno.sh" "$ENTORNO" --si-borra-todo 2>&1); rc=$?
+  printf '%s\n' "$sal" | sed 's/^/  borrar: /'
+  if (( rc == 0 )); then bien "borrar_entorno.sh borró el entorno de ensayo"
+  else mal "borrar_entorno.sh salió con $rc"; fi
+  [[ "$RAIZ_MISAN/ensayo-real" == */misan/ensayo-real ]] && rm -rf -- "${RAIZ_MISAN:?}/ensayo-real"
+  rmdir "$RAIZ_MISAN/infra/lib" "$RAIZ_MISAN/infra" 2>/dev/null
+  [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/infra"
   rmdir "$RAIZ_MISAN" "$MISAN_COPIAS" 2>/dev/null
-  bien "carpetas del ensayo borradas"
 }
 
 case "${1:-}" in
