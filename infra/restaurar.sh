@@ -54,6 +54,7 @@ else
 fi
 
 # 1b) La llave privada abre la copia (un volcado -Fc empieza por «PGDMP»)
+# (el «| head -c 5» corta a propósito la lectura; el SIGPIPE de age se ignora con «|| true» y solo se mira el texto)
 cabecera=$(age -d -i "$LLAVE" "$COPIA/base.dump.age" 2>/dev/null | head -c 5 || true)
 if [[ "$cabecera" == "PGDMP" ]]; then
   ok "la llave privada abre la copia"
@@ -75,6 +76,7 @@ if age -d -i "$LLAVE" "$COPIA/base.dump.age" \
 else
   n=$(grep -c '^pg_restore: error' "$TMP/restore.err" || true)
   aviso "pg_restore terminó con $n error(es); suele ser normal con extensiones propias de Supabase (por ejemplo pg_cron); se revisa con los conteos"
+  # (solo informativo; un SIGPIPE por el «head» no cambia ninguna decisión: va con «|| true»)
   grep '^pg_restore: error' "$TMP/restore.err" | cut -c1-200 | sort | uniq -c | sort -rn | head -n 8 || true
 fi
 

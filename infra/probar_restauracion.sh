@@ -53,7 +53,7 @@ if (( rc == 0 )) && grep -q 'restauración verificada' <<< "$sal"; then
 else
   falla "restaurar.sh no verificó la restauración (salida $rc)"
 fi
-lin=$(grep -E 'tablas: [0-9]+ restauradas' <<< "$sal" | head -n 1)
+lin=$(grep -E -m1 'tablas: [0-9]+ restauradas' <<< "$sal" || true)
 if [[ "$lin" =~ tablas:\ ([0-9]+)\ restauradas,\ ([0-9]+)\ en\ el\ manifiesto ]] \
    && [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" && "${BASH_REMATCH[1]}" -gt 0 ]]; then
   ok "tablas restauradas = tablas del manifiesto (${BASH_REMATCH[1]})"

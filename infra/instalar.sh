@@ -62,7 +62,7 @@ else
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc.tmp
   # La llave de Docker debe tener esta huella (la publica Docker en su documentación)
-  huella=$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc.tmp | awk -F: '$1 == "fpr" {print $10; exit}')
+  huella=$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc.tmp | awk -F: '$1 == "fpr" && !ya {print $10; ya = 1}')
   if [[ "$huella" != "9DC858229FC7DD38854AE2D88D81803C0EBFCD88" ]]; then
     rm -f /etc/apt/keyrings/docker.asc.tmp
     fallar "la llave de Docker descargada tiene otra huella; no se instala"
@@ -157,7 +157,7 @@ dec "/opt/misan y /var/copias/misan listas"
 
 # --- 6. Cortafuegos (ufw): 22, 80, 443 ---
 paso "Cortafuegos (ufw)"
-PUERTO_SSH=$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}')
+PUERTO_SSH=$(sshd -T 2>/dev/null | awk '$1 == "port" && !ya {print $2; ya = 1}')
 PUERTO_SSH="${PUERTO_SSH:-22}"
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null

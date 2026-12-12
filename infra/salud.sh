@@ -137,7 +137,8 @@ else
   else
     ok "copias: la más nueva tiene $((edad_copia / 3600)) h"
   fi
-  if command -v crontab >/dev/null 2>&1 && ! crontab -l 2>/dev/null | grep -qF "# misan-copia:${ENTORNO}"; then
+  cron_actual=$(crontab -l 2>/dev/null || true)   # a una variable: «| grep -q» daría SIGPIPE bajo pipefail
+  if command -v crontab >/dev/null 2>&1 && ! grep -qF "# misan-copia:${ENTORNO}" <<< "$cron_actual"; then
     aviso "copias: no hay tarea diaria en el crontab de $(id -un) (corre crear_entorno.sh)"
   fi
 fi

@@ -175,7 +175,7 @@ pedir_otp() { # correo
 }
 
 cabecera_de() { # NOMBRE archivo-de-cabeceras -> valor (sin CR)
-  tr -d '\r' < "$2" | awk -F': ' -v n="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" 'tolower($1) == n {print substr($0, length($1) + 3); exit}'
+  tr -d '\r' < "$2" | awk -F': ' -v n="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" 'tolower($1) == n && !ya {print substr($0, length($1) + 3); ya = 1}'
 }
 
 fase_comprobar() {
@@ -297,7 +297,7 @@ fase_comprobar() {
         fi
         if [[ "$texto$html" == *"Tu código para entrar a MiSan"* ]]; then
           bien "correo: el cuerpo es de NUESTRA plantilla (la leyó de http://caddy:8081)"
-          if [[ -z "$codigo6" ]]; then codigo6=$(printf '%s' "$texto" | grep -oE '[0-9]{6}' | head -n1 || true); fi
+          if [[ -z "$codigo6" ]]; then codigo6=$(grep -oE -m1 '[0-9]{6}' <<< "$texto" || true); fi
         else
           mal "correo: el cuerpo NO es de nuestra plantilla; GoTrue usó la suya (no pudo leer http://caddy:8081/*.html o no usó la plantilla)"
           volcar_logs auth caddy
@@ -323,7 +323,7 @@ fase_comprobar() {
   local avisos
   avisos=$(compose logs --no-color auth 2>&1 | tapar | grep -iE 'SMTP_MAX_FREQUENCY|RATE_LIMIT_EMAIL_SENT' | grep -iE 'unknown|unrecogni|ignor|not set|invalid|deprecat|unused|unsupported' || true)
   if [[ -n "$avisos" ]]; then
-    mal "registros de auth: avisos sobre SMTP_MAX_FREQUENCY/RATE_LIMIT_EMAIL_SENT: $(printf '%s' "$avisos" | head -n 3 | cut -c1-240 | tr '\n' ' ')"
+    mal "registros de auth: avisos sobre SMTP_MAX_FREQUENCY/RATE_LIMIT_EMAIL_SENT: $(awk 'NR <= 3 {print substr($0, 1, 240)}' <<< "$avisos" | tr '\n' ' ')"
   else
     bien "registros de auth: sin avisos de variable desconocida para SMTP_MAX_FREQUENCY ni RATE_LIMIT_EMAIL_SENT (el límite por hora no se prueba en el ensayo, solo que no haya avisos)"
   fi
@@ -380,7 +380,7 @@ fase_comprobar() {
   local r
   r=$(psql_ensayo -c "select 1")
   if [[ "$r" == "1" ]]; then bien "Postgres: supabase_admin entra con la contraseña del contenedor (lo que usan copia.sh y restaurar.sh)"
-  else mal "Postgres: supabase_admin no entra: $(printf '%s' "$r" | head -n 2 | cut -c1-200)"; fi
+  else mal "Postgres: supabase_admin no entra: $(awk 'NR <= 2 {print substr($0, 1, 200)}' <<< "$r")"; fi
   r=$(psql_ensayo -c "show shared_buffers")
   if [[ "$r" == "512MB" ]]; then bien "Postgres: shared_buffers=512MB (el -c de la línea de comandos se aplicó)"
   else mal "Postgres: shared_buffers es «$r», no 512MB (¿se ignoraron los -c del compose?)"; fi
@@ -389,7 +389,7 @@ fase_comprobar() {
   else mal "Postgres: pg_cron NO está precargado (shared_preload_libraries=«$(printf '%s' "$r" | cut -c1-200)»)"; fi
   r=$(psql_ensayo -c "select count(*) from cron.job where jobname = 'limpiar-borradores'")
   if [[ "$r" == "1" ]]; then bien "pg_cron: cron.job tiene limpiar-borradores"
-  else mal "pg_cron: cron.job no tiene limpiar-borradores (resultado «$(printf '%s' "$r" | head -n 1 | cut -c1-200)»; ¿se aplicaron las migraciones?)"; fi
+  else mal "pg_cron: cron.job no tiene limpiar-borradores (resultado «$(awk 'NR <= 1 {print substr($0, 1, 200)}' <<< "$r")»; ¿se aplicaron las migraciones?)"; fi
 
   # ---- f) Panel (Studio) detrás de Kong, solo con usuario y contraseña ----
   local usuario clave
@@ -436,7 +436,7 @@ fase_comprobar() {
     if [[ ! -f "$RAIZ_MISAN/$real/ES_DE_PRUEBA" ]]; then bien "un entorno real no se vuelve de prueba al repetir crear_entorno con --de-prueba"
     else mal "crear_entorno --de-prueba puso la marca en un entorno que ya existía"; fi
     sal=$(bash "$AQUI/llaves_para_ci.sh" "$real" --pruebas 2>&1); rc=$?
-    if (( rc != 0 )) && ! printf '%s' "$sal" | grep -q 'SUPABASE_SERVICE_KEY'; then
+    if (( rc != 0 )) && [[ "$sal" != *SUPABASE_SERVICE_KEY* ]]; then
       bien "llaves_para_ci --pruebas se niega en un entorno sin marca (y no imprime la llave service)"
     else
       mal "llaves_para_ci --pruebas NO se negó en un entorno sin marca (salida $rc)"
@@ -452,7 +452,9 @@ fase_comprobar() {
     mal "no se pudo crear el entorno sin marca en seco"
   fi
 
-  if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF "# misan-copia:${ENTORNO}"; then
+  local cron_actual
+  cron_actual=$(crontab -l 2>/dev/null || true)
+  if command -v crontab >/dev/null 2>&1 && grep -qF "# misan-copia:${ENTORNO}" <<< "$cron_actual"; then
     bien "tarea nocturna de copia instalada en el crontab (07:30 UTC)"
   else
     mal "la tarea nocturna de copia NO quedó en el crontab"

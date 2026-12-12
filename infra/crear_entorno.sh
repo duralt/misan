@@ -244,7 +244,8 @@ compose config -q || fallar "el compose no pasa la validación (revisa $ENVF sin
 
 # Los puertos 80 y 443 son del primer entorno que los toma (un solo Caddy por servidor).
 if [[ -z "$(compose ps -q caddy 2>/dev/null || true)" ]]; then
-  if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq '(^|:)(80|443)$'; then
+  escuchando=$(ss -ltnH 2>/dev/null | awk '{print $4}' || true)   # a una variable: «| grep -q» daría SIGPIPE
+  if grep -Eq '(^|:)(80|443)$' <<< "$escuchando"; then
     fallar "los puertos 80 o 443 ya los usa otra cosa (¿otro entorno?). Un servidor con dos entornos necesita un Caddy compartido (ver LEEME.md)."
   fi
 fi

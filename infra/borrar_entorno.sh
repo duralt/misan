@@ -36,8 +36,10 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
       || fallar "docker compose down falló; no se borró la carpeta"
     echo "Borrado: contenedores, red y volúmenes de Docker de «$ENTORNO»"
   fi
-  if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF "# misan-copia:${ENTORNO}"; then
-    { crontab -l 2>/dev/null | grep -vF "# misan-copia:${ENTORNO}" || true; } | crontab -
+  # crontab -l a una variable: nada de «| grep -q» (grep -q corta la lectura y daría SIGPIPE)
+  cron_actual=$(crontab -l 2>/dev/null || true)
+  if command -v crontab >/dev/null 2>&1 && grep -qF "# misan-copia:${ENTORNO}" <<< "$cron_actual"; then
+    { grep -vF "# misan-copia:${ENTORNO}" <<< "$cron_actual" || true; } | crontab -
     echo "Borrado: tarea diaria de copia de «$ENTORNO» (crontab)"
   fi
 fi
