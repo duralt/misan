@@ -208,6 +208,11 @@ def comprobar_san(R, nombre, esperado, p, visto, rama):
     if mal:
         raise Falla(f"{rama}: la base no coincide con lo respondido", final, "; ".join(mal))
     g.foto(p, f"{rama}-final", f"{rama}: pantalla tras «Crear san»", "paso a paso → Crear san", abajo=False)
+    for _ in range(10):   # la pantalla puede tardar un poco en cambiar tras «Creando tu san…»
+        if re.search(r"¿Cómo vas a llenar tu san\?|Agregar personas|Invitar|Armar el san", final):
+            break
+        p.wait_for_timeout(1500)
+        final = leido(p, 300)
     exige(re.search(r"¿Cómo vas a llenar tu san\?|Agregar personas|Invitar|Armar el san", final) is not None,
           f"{rama}: la pantalla final debe permitir llenar el san", p, base)
     exige(visto, f"{rama}: durante la creación se debe ver «Creando tu san…»", p, base)
