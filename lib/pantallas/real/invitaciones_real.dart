@@ -15,16 +15,17 @@ import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 
 /// El estado de una invitación, como se le dice a quien organiza.
-String estadoDeInvitacion(String estado, {required bool enviada}) {
+String estadoDeInvitacion(String estado, {required bool enviada, bool conMarca = false}) {
   switch (estado) {
     case 'activo':
       return 'Aceptó';
     case 'rechazo':
       return 'No aceptó';
     default:
-      // H10: el servidor no guarda quién recibió el enlace (solo se sabe en este dispositivo): no se afirma «sin
-      // enviar» ni «enviada»; para quien organiza, falta que acepte.
-      return 'Sin aceptar';
+      // H10: mientras el servidor no guarde quién recibió el enlace, no se afirma «sin enviar» ni «enviada».
+      // 0.34.1: con `enviada_en` del servidor (conMarca) son tres estados.
+      if (!conMarca) return 'Sin aceptar';
+      return enviada ? 'Enviada · falta que acepte' : 'Por enviar';
   }
 }
 
@@ -51,6 +52,21 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
   int _enviadasAhora = 0;
   bool _terminoGuiado = false;
 
+  /// «Buscar por nombre»: filtra mientras se escribe, sin tildes ni mayúsculas.
+  String _buscar = '';
+
+  static String _sinTildes(String t) {
+    const String con = 'áàäâéèëêíìïîóòöôúùüûñ';
+    const String sin = 'aaaaeeeeiiiioooouuuun';
+    final StringBuffer b = StringBuffer();
+    for (final int r in t.toLowerCase().runes) {
+      final String c = String.fromCharCode(r);
+      final int i = con.indexOf(c);
+      b.write(i >= 0 ? sin[i] : c);
+    }
+    return b.toString();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -68,7 +84,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
   }
 
   void _enviar(PorInvitar p) => unaVez('invitacion-${p.fila}', () async {
-        invitacionesEnviadas.add(p.fila);
+        marcarEnviada(p.fila);
         // Con celular va directo a su chat; sin él, WhatsApp deja elegir el contacto.
         abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
         if (mounted) setState(() {});
@@ -76,7 +92,8 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
 
   void _copiar(PorInvitar p) {
     Clipboard.setData(ClipboardData(text: p.mensaje));
-    setState(() => invitacionesEnviadas.add(p.fila));
+    marcarEnviada(p.fila);
+    setState(() {});
     avisar(context, 'Copiamos el mensaje con el enlace.');
   }
 
@@ -132,7 +149,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
 
   /// El toque de «Enviar a X por WhatsApp»: abre en ESE toque (Safari lo exige) y pasa a la siguiente.
   void _enviarGuiado(PorInvitar p) {
-    invitacionesEnviadas.add(p.fila);
+    marcarEnviada(p.fila);
     abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
     setState(() {
       _enviadasAhora++;
@@ -210,6 +227,22 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
       );
     }
     final List<String> pendientes = _sinEnviar(gente);
+    final bool conMarca = invitacionesConEnviada;
+    final List<({String fila, String nombre, String estado})> invitados = <({String fila, String nombre, String estado})>[
+      for (final ({String fila, String nombre, String estado}) g in gente)
+        if (g.estado == 'activo' || g.estado == 'invitado') g,
+    ];
+    final int aceptaron = invitados.where((({String fila, String nombre, String estado}) g) => g.estado == 'activo').length;
+    final int enviadas = invitados
+        .where((({String fila, String nombre, String estado}) g) => g.estado == 'activo' || invitacionesEnviadas.contains(g.fila))
+        .length;
+    final String q = _sinTildes(_buscar.trim());
+    final List<({String fila, String nombre, String estado})> vistas = q.isEmpty
+        ? gente
+        : <({String fila, String nombre, String estado})>[
+            for (final ({String fila, String nombre, String estado}) g in gente)
+              if (_sinTildes(g.nombre).contains(q)) g,
+          ];
     return Scaffold(
       appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
       body: ListView(
@@ -223,12 +256,31 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
             ),
           ),
           if (_error != null) ErrorConIcono(_error!),
+          if (_porFila != null && gente.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                decoration: campo('Buscar por nombre'),
+                textInputAction: TextInputAction.search,
+                onChanged: (String v) => setState(() => _buscar = v),
+              ),
+            ),
+          if (_porFila != null && conMarca && invitados.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Semantics(
+                liveRegion: true,
+                child: Text('Enviadas $enviadas de ${invitados.length} · aceptaron $aceptaron', style: t.textTheme.titleMedium),
+              ),
+            ),
           if (_porFila != null && pendientes.length >= 2)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: FilledButton(
                 onPressed: () => _empezarGuiado(pendientes),
-                child: Text('Enviar a todos, uno por uno (${pendientes.length})'),
+                child: Text(conMarca
+                    ? 'Enviar a los ${pendientes.length} que faltan, uno por uno'
+                    : 'Enviar a todos, uno por uno (${pendientes.length})'),
               ),
             ),
           if (_porFila == null && _error == null)
@@ -237,11 +289,12 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
             Grupo(
               margen: const EdgeInsets.only(top: 16),
               hijos: <Widget>[
-                for (final ({String fila, String nombre, String estado}) g in gente)
+                for (final ({String fila, String nombre, String estado}) g in vistas)
                   Builder(builder: (BuildContext context) {
                     final PorInvitar? p = _porFila![g.fila];
                     final DateTime? f = _fecha(san, g.fila);
-                    final String estado = estadoDeInvitacion(g.estado, enviada: invitacionesEnviadas.contains(g.fila));
+                    final String estado = estadoDeInvitacion(g.estado,
+                        enviada: invitacionesEnviadas.contains(g.fila), conMarca: conMarca);
                     return Fila(
                       titulo: g.nombre,
                       subtitulo: <String>[

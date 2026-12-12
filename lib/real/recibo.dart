@@ -1,4 +1,4 @@
-import '../datos.dart' show fechaCorta, fechaLarga, rd, sanPorId;
+import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, rd, sanPorId;
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
@@ -43,7 +43,7 @@ class Recibo {
   final bool cobraQuienLoAbre;
 
   /// «3 dic 2026».
-  static String dia(DateTime d) => '${fechaCorta(d).substring(4)} ${d.year}';
+  static String dia(DateTime d) => '${fechaSinDia(d)} ${d.year}';
 
   /// «3:05 p. m.».
   static String hora(DateTime d) {

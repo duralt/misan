@@ -139,7 +139,7 @@ void main() {
     final List<Rifa> hechas = e.rifasDe(barrio);
     expect(hechas.length, 3);
     expect(hechas.map((Rifa r) => fechaCorta(r.fecha)).toList(),
-        <String>['sáb 14 nov', 'sáb 21 nov', 'sáb 28 nov']);
+        <String>['sábado 14 nov', 'sábado 21 nov', 'sábado 28 nov']);
     expect(hechas[0].clave, 'BARRIO-2026-11-14-8-H4TZ');
     expect(hechas[1].conPapelito, isTrue);
     expect(hechas[1].clave, '');
@@ -148,7 +148,7 @@ void main() {
     expect(hechas[2].clave, 'BARRIO-2026-11-28-6-R7WE');
     expect(hechas.where((Rifa r) => r.conPapelito).length, 1);
     expect(e.bolsaDe(barrio).length, 5);
-    expect(fechaCorta(e.proximaEntrega(barrio)!), 'sáb 5 dic');
+    expect(fechaCorta(e.proximaEntrega(barrio)!), 'sábado 5 dic');
     expect(e.faltanPorPagar(barrio), 0);
     expect(e.listoParaRifar(barrio), isTrue);
 
@@ -158,7 +158,7 @@ void main() {
     expect(r.salieron.single.miembro, Gente.ramon);
     expect(e.rifasDe(barrio).length, 4);
     expect(e.bolsaDe(barrio).length, 4);
-    expect(fechaCorta(e.proximaEntrega(barrio)!), 'sáb 12 dic');
+    expect(fechaCorta(e.proximaEntrega(barrio)!), 'sábado 12 dic');
     // Los pagos de la próxima llegan por confirmar: no se puede rifar ni anotar hasta confirmarlos.
     // Solo cuenta ya la propia cuota de quien organiza.
     expect(e.pagaronDe(barrio), <Miembro>{barrio.organizadora});
@@ -166,7 +166,7 @@ void main() {
     expect(e.rifarAhora(barrio), isNull);
     expect(e.anotarPapelito(barrio, <Boleto>[e.bolsaDe(barrio).first]), isNull);
     expect(e.rifasDe(barrio).length, 4);
-    expect(e.bandeja.any((Aviso a) => a.texto == 'Salió Ramón P. en la rifa del sáb 5 dic'), isTrue);
+    expect(e.bandeja.any((Aviso a) => a.texto == 'Salió Ramón P. en la rifa del sábado 5 dic'), isTrue);
   });
 
   test('con 7 de 8 confirmados la rifa no se activa; con 8 sí', () {

@@ -834,7 +834,12 @@ String textoAvisoAMedida(List<DateTime> fechas) {
 }
 
 /// La hoja con la lista numerada de las fechas a la medida (solo lectura).
-Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas) => showModalBottomSheet<void>(
+/// La lista de las fechas a la medida. 0.34.1 (quien recibe una invitación): con [suyas] la fila de la fecha en que
+/// cobra va en negrita y con el color de «Tu cobro» («2. jueves 24 dic 2026 · tú cobras RD$50,000», con [monto]);
+/// con [puso] (nombre corto de quien organiza) en vez de «usa el lápiz en Armar» dice «Las fechas las puso …».
+Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas,
+        {List<DateTime> suyas = const <DateTime>[], String? monto, String? puso}) =>
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -852,12 +857,21 @@ Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas) => sh
               ),
               const SizedBox(height: 8),
               for (int i = 0; i < fechas.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text('${i + 1}. ${fechaCorta(fechas[i])} ${fechas[i].year}', style: t.textTheme.bodyLarge),
-                ),
+                Builder(builder: (BuildContext _) {
+                  final bool mia = suyas.any((DateTime x) => x.year == fechas[i].year && x.month == fechas[i].month && x.day == fechas[i].day);
+                  final String base = '${i + 1}. ${fechaCorta(fechas[i])} ${fechas[i].year}';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      mia ? '$base · tú cobras${monto == null ? '' : ' $monto'}' : base,
+                      style: mia
+                          ? t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700, color: hoja.col.secundario)
+                          : t.textTheme.bodyLarge,
+                    ),
+                  );
+                }),
               const SizedBox(height: 8),
-              Text('Para mover una fecha, usa el lápiz en Armar.',
+              Text(puso == null ? 'Para mover una fecha, usa el lápiz en Armar.' : 'Las fechas las puso $puso.',
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ],
           ),

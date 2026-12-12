@@ -1438,7 +1438,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String fila = persona.filaId!;
     unaVez('invitacion-$fila', () async {
       final String mensaje = _mensajeDe(persona, codigo);
-      invitacionesEnviadas.add(fila);
+      marcarEnviada(fila);
       abrirEnlaceUnaVez(urlWhatsApp(sanesReales.telefonoDeFila(fila), texto: mensaje));
     });
   }
@@ -1541,7 +1541,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
+                  Text('${fechaCortaInicial(_a.fechas[i])} ${_a.fechas[i].year}', style: t.textTheme.bodyLarge),
                   if (_a.eleccionAbierta && _a.abiertas.contains(i) && _a.faltanEn(i) > 0)
                     Text(
                       'Se puede elegir',
@@ -2282,7 +2282,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   void _enviarAhora() {
     final ({String mensaje, String fila, String nombre})? h = _hecho;
     if (h == null) return;
-    invitacionesEnviadas.add(h.fila);
+    marcarEnviada(h.fila);
     abrirEnlaceUnaVez(urlWhatsApp('', texto: h.mensaje));
   }
 

@@ -145,7 +145,7 @@ void main() {
       expect(ok.estado, EstadoCuota.confirmado);
       expect(ok.deRevision, isTrue);
       expect(ok.confirmo, 'tú');
-      expect(ok.confirmadoEn, fechaCorta(sinTerminar.hoy).substring(4));
+      expect(ok.confirmadoEn, fechaSinDia(sinTerminar.hoy));
     });
 
     test('cada persona recibe su aviso en Avisos, con su monto', () {
@@ -330,7 +330,7 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('San de Contabilidad · dom 27 dic'), findsOneWidget);
+      expect(find.textContaining('San de Contabilidad · domingo 27 dic'), findsOneWidget);
       expect(find.textContaining(avance), findsNothing);
       await cerrar(tester);
 

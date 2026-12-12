@@ -288,10 +288,10 @@ void main() {
         (WidgetTester tester) async {
       pantalla(tester, tam);
       await abrir(tester, '/san/barrio');
-      expect(find.text('Próxima entrega · sáb 5 dic'), findsOneWidget);
+      expect(find.text('Próxima entrega · sábado 5 dic'), findsOneWidget);
       expect(find.text('8 de 8 confirmados'), findsOneWidget);
       expect(find.text('Lista para rifar'), findsOneWidget);
-      expect(find.text('Rifar la entrega del sáb 5 dic'), findsOneWidget);
+      expect(find.text('Rifar la entrega del sábado 5 dic'), findsOneWidget);
       expect(find.text('La rifamos con papelito'), findsOneWidget);
       expect(find.text('Faltan por cobrar (5)'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -589,7 +589,7 @@ void main() {
     await abrir(tester, '/pagos');
     for (final PagoDeYokasta p in porPagar) {
       final String cuando =
-          p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
+          p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaSinDia(p.fecha);
       expect(find.text('Cuota del $cuando · a ${p.para}'), findsOneWidget);
       expect(monto(p.monto), findsWidgets);
     }
@@ -607,9 +607,9 @@ void main() {
     expect(monto(4000), findsWidgets);
     expect(find.text('San del barrio'), findsWidgets);
     expect(find.text('Tu propia cuota · la recoges tú'), findsOneWidget);
-    expect(find.text('Entrega del sáb 5 dic'), findsOneWidget);
+    expect(find.text('Entrega del sábado 5 dic'), findsOneWidget);
     expect(find.textContaining('San del barrio · RD\$'), findsOneWidget);
-    expect(find.text('Cobro del dom 27 dic'), findsOneWidget);
+    expect(find.text('Cobro del domingo 27 dic'), findsOneWidget);
     expect(find.textContaining('San de Contabilidad · RD\$'), findsWidgets);
     expect(find.textContaining('Cuota del 30 nov · pagaste el'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1174,7 +1174,7 @@ void main() {
     telefono(tester);
     estado.generadorDeSufijo = () => 'Q7KM';
     await abrir(tester, '/san/barrio');
-    await tester.tap(find.text('Rifar la entrega del sáb 5 dic'));
+    await tester.tap(find.text('Rifar la entrega del sábado 5 dic'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Rifando entre los que faltan por cobrar…'), findsOneWidget);
@@ -1213,7 +1213,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('8 de 8 confirmados'), findsOneWidget);
     expect(find.text('Lista para rifar'), findsOneWidget);
-    expect(find.text('Rifar la entrega del sáb 12 dic'), findsOneWidget);
+    expect(find.text('Rifar la entrega del sábado 12 dic'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 4));
     await cerrar(tester);
@@ -1223,7 +1223,7 @@ void main() {
     pantalla(tester, const Size(320, 640));
     estado.generadorDeSufijo = () => 'Q7KM';
     await abrir(tester, '/san/barrio');
-    await tester.tap(find.text('Rifar la entrega del sáb 12 dic'));
+    await tester.tap(find.text('Rifar la entrega del sábado 12 dic'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
     expect(tester.takeException(), isNull);
@@ -1368,8 +1368,8 @@ void main() {
         findsOneWidget);
     expect(find.text('Turno pedido'), findsNWidgets(3));
     // Fechas
-    expect(find.text('jue 17 dic 2026'), findsOneWidget);
-    expect(find.text('mié 28 abr 2027'), findsOneWidget);
+    expect(find.text('Jueves 17 dic 2026'), findsOneWidget);
+    expect(find.text('Miércoles 28 abr 2027'), findsOneWidget);
     expect(find.text('Completa'), findsNWidgets(7));
     expect(find.text('Faltan 2'), findsOneWidget);
     expect(find.text('Faltan 3'), findsOneWidget);
@@ -1547,7 +1547,7 @@ void main() {
     expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'El último')).onSelected, isNotNull);
     await tester.tap(find.widgetWithText(FilterChip, 'El último'));
     await tester.pump();
-    expect(find.text('Cobra el mié 28 abr 2027 · caben 10'), findsOneWidget);
+    expect(find.text('Cobra el miércoles 28 abr 2027 · caben 10'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilterChip, 'Otro'));
     await tester.pump();
     expect(find.text('Fecha'), findsWidgets);
@@ -1571,7 +1571,7 @@ void main() {
     await tester.tap(find.text('Agregar aquí').at(1));
     await tester.pumpAndSettle();
     expect(find.text('¿Qué turno pidió?'), findsOneWidget);
-    expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
+    expect(find.text('9 · lunes 12 abr · caben 3'), findsOneWidget);
     await tocarPaso(tester, 'Agregar medio número', 10);
     expect(paso(tester, 'Agregar medio número').onPressed, isNull);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('3')), findsOneWidget);
@@ -1811,7 +1811,7 @@ void main() {
         findsOneWidget);
     expect(find.text('Fechas que se pueden elegir'), findsOneWidget);
     expect(find.text('Las que no abras se reparten por sorteo.'), findsOneWidget);
-    expect(find.text('9 · lun 12 abr · caben 3'), findsOneWidget);
+    expect(find.text('9 · lunes 12 abr · caben 3'), findsOneWidget);
     expect(
         tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((CheckboxListTile c) => c.value == true),
         isEmpty);
@@ -1831,7 +1831,7 @@ void main() {
     expect(find.text('misan.do/u/COOP2026'), findsOneWidget);
     expect(
         find.text(
-            'Entra a San de la cooperativa en MiSan y pide tus números: misan.do/u/COOP2026. Se puede hasta el jue 10 dic.'),
+            'Entra a San de la cooperativa en MiSan y pide tus números: misan.do/u/COOP2026. Se puede hasta el jueves 10 dic.'),
         findsOneWidget);
     expect(find.text('Compartir por WhatsApp'), findsOneWidget);
     expect(find.text('Copiar enlace'), findsOneWidget);
@@ -1839,7 +1839,7 @@ void main() {
     await tester.tapAt(const Offset(195, 10));
     await tester.pumpAndSettle();
     expect(find.text('Elección abierta'), findsOneWidget);
-    expect(find.text('La gente puede elegir hasta el jue 10 dic.'), findsOneWidget);
+    expect(find.text('La gente puede elegir hasta el jueves 10 dic.'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -1850,12 +1850,12 @@ void main() {
     await tester.tap(find.text('Que la gente elija'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Tiene que ser antes del primer pago'), findsNothing);
-    await tester.tap(find.text('jue 10 dic 2026'));
+    await tester.tap(find.text('jueves 10 dic 2026'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('20'));
     await tester.tap(find.text('ACEPTAR'));
     await tester.pumpAndSettle();
-    expect(find.text('Tiene que ser antes del primer pago (jue 17 dic).'), findsOneWidget);
+    expect(find.text('Tiene que ser antes del primer pago (jueves 17 dic).'), findsOneWidget);
     expect(
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Abrir y compartir')).onPressed, isNull);
     await cerrar(tester);
@@ -1867,7 +1867,7 @@ void main() {
     await abrir(tester, '/armar');
     await tester.tap(find.text('Que la gente elija'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('jue 10 dic 2026'));
+    await tester.tap(find.text('jueves 10 dic 2026'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.text('1')));
     await tester.tap(find.text('ACEPTAR'));
@@ -2944,9 +2944,9 @@ void main() {
       (WidgetTester tester) async {
     pantalla(tester, const Size(390, 4200));
     await abrir(tester, '/proximo');
-    expect(find.text('San de Contabilidad · termina el vie 27 ago 2027'), findsOneWidget);
-    expect(find.text('MiSan lo manda solo 15 días antes · jue 12 ago 2027'), findsOneWidget);
-    expect(find.text('MiSan lo manda solo un mes antes · mar 27 jul 2027'), findsOneWidget);
+    expect(find.text('San de Contabilidad · termina el viernes 27 ago 2027'), findsOneWidget);
+    expect(find.text('MiSan lo manda solo 15 días antes · jueves 12 ago 2027'), findsOneWidget);
+    expect(find.text('MiSan lo manda solo un mes antes · martes 27 jul 2027'), findsOneWidget);
     expect(find.textContaining('termina el 27 ago 2027.'), findsOneWidget);
     await tester.tap(find.text('Enviar por WhatsApp'));
     await tester.pumpAndSettle();

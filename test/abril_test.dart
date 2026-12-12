@@ -325,13 +325,22 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/u/aB3dE5gH7jKmN0pQ'));
     await tester.pumpAndSettle();
-    expect(find.text('Pagas RD\$5,000 en cada fecha (5 números × RD\$1,000). Son 10 fechas; la primera, jue 17 dic 2026.'),
-        findsOneWidget);
+    // 0.34.1 (J2): cuántas veces paga, el total, su cobro y su primera cuota REAL (cobra el 24, paga desde el 17).
+    expect(find.text('Pagas RD\$5,000 en 9 de las 10 fechas (5 números × RD\$1,000): RD\$45,000 en total.'), findsOneWidget);
+    expect(find.text('Cobras RD\$50,000 el jueves 24 dic 2026.'), findsOneWidget);
+    expect(find.text('Ese día no pagas: te llegan RD\$45,000.'), findsOneWidget);
+    expect(find.text('Tu primera cuota: jueves 17 dic 2026.'), findsOneWidget);
     expect(find.text('Ver las 10 fechas'), findsOneWidget);
     expect(find.textContaining('ensual'), findsNothing);
     await tester.tap(find.text('Ver las 10 fechas'));
     await tester.pumpAndSettle();
-    expect(find.text('10. mié 28 abr 2027'), findsOneWidget);
+    expect(find.text('10. miércoles 28 abr 2027'), findsOneWidget);
+    // J3: su fecha de cobro va marcada; J4: quien recibe la invitación no ve el lápiz de Armar.
+    expect(find.text('2. jueves 24 dic 2026 · tú cobras RD\$50,000'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('2. jueves 24 dic 2026 · tú cobras RD\$50,000')).style!.fontWeight, FontWeight.w700);
+    expect(find.text('1. jueves 17 dic 2026'), findsOneWidget);
+    expect(find.text('Las fechas las puso Elena Marin.'), findsOneWidget);
+    expect(find.text('Para mover una fecha, usa el lápiz en Armar.'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });

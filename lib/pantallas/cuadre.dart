@@ -55,7 +55,7 @@ class PantallaCuadre extends StatelessWidget {
                                   estado.cubrirCuota(c.san, d.entrega, f.miembro);
                                   Navigator.of(hoja).pop();
                                   avisar(context,
-                                      'Cubriste la cuota de ${f.miembro.corto} del ${fechaCorta(d.fecha).substring(4)}.');
+                                      'Cubriste la cuota de ${f.miembro.corto} del ${fechaSinDia(d.fecha)}.');
                                 },
                                 child: const Text('La cubro yo'),
                               )

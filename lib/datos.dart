@@ -47,7 +47,8 @@ enum PagoVia { directo, organizadora }
 
 enum EstadoCambio { pendiente, aprobado, rechazado }
 
-const List<String> _diasSemana = <String>['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+/// 0.34.1: el día de la semana va COMPLETO («mar» se leía «marzo»). Índice: `weekday % 7` (0 = domingo).
+const List<String> _diasSemana = <String>['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const List<String> _mesesCortos = <String>[
   'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
 ];
@@ -92,9 +93,18 @@ const CuentaCobro cuentaVacia = CuentaCobro(banco: '', tipo: '', numero: '', tit
 /// La persona de la sesión: Yokasta en la maqueta; en el modo real, mi persona.
 Miembro get yo => modoReal ? (yoDelServidor ?? _nadie) : Gente.yokasta;
 
-/// DateTime(2026, 12, 5) -> «sáb 5 dic».
+/// DateTime(2026, 12, 5) -> «sábado 5 dic» (el día completo, en minúsculas; el mes sigue abreviado).
 String fechaCorta(DateTime d) =>
     '${_diasSemana[d.weekday % 7]} ${d.day} ${_mesesCortos[d.month - 1]}';
+
+/// Lo mismo con la inicial en mayúscula, para el principio de una línea o de un título: «Sábado 5 dic».
+String fechaCortaInicial(DateTime d) {
+  final String t = fechaCorta(d);
+  return '${t[0].toUpperCase()}${t.substring(1)}';
+}
+
+/// DateTime(2026, 12, 5) -> «5 dic» (sin el día de la semana).
+String fechaSinDia(DateTime d) => '${d.day} ${_mesesCortos[d.month - 1]}';
 
 /// «5 dic» -> DateTime. De julio a diciembre es 2026; de enero a junio, 2027.
 DateTime fechaDe(String corta) {
@@ -104,7 +114,7 @@ DateTime fechaDe(String corta) {
   return DateTime(mes >= 7 ? 2026 : 2027, mes, dia);
 }
 
-/// «5 dic» -> «sáb 5 dic».
+/// «5 dic» -> «sábado 5 dic».
 String fechaConDia(String corta) => fechaCorta(fechaDe(corta));
 
 enum Frecuencia { quincenal, semanal, mensual }
@@ -606,7 +616,7 @@ class SanNuevo {
   }
 
   /// «5 dic» de la primera fecha y «27 feb» de la última.
-  String _sinDia(DateTime d) => fechaCorta(d).substring(4);
+  String _sinDia(DateTime d) => fechaSinDia(d);
 
   /// «Al entrar te comprometes a pagar RD$1,500 cada 12 y 27 durante 4 meses.»
   /// Con pagos extra cuenta todas las cuotas: «... 8 cuotas de RD$1,500 entre el 5 dic y el 27 feb.»
@@ -775,6 +785,12 @@ String nombreCortoDe(String nombre) {
     if (p.length == 2) return '${p[0]} ${p[1]}';
     return '${p[0]} ${p[1]} ${p[2].substring(0, 1).toUpperCase()}.';
   }
+  // 0.34.1: «Luis R. Montero» y «Luis R. Calderon» no pueden quedar los dos como «Luis R.»: con una inicial de
+  // segunda palabra, se añade la inicial de la tercera («Luis R. M.», «Luis R. C.»).
+  final String segunda = p[1].replaceAll('.', '');
+  if (segunda.length == 1 && p.length > 2) {
+    return '${p[0]} ${segunda.toUpperCase()}. ${p[2].substring(0, 1).toUpperCase()}.';
+  }
   return '${p[0]} ${p[1].substring(0, 1).toUpperCase()}.';
 }
 
@@ -788,7 +804,7 @@ String textoMiTurno({required DateTime fecha, required DateTime hoy, String part
   final DateTime d = DateTime(fecha.year, fecha.month, fecha.day);
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
   final String p = parte.isEmpty ? '' : ' $parte';
-  final String dia = fechaCorta(d).substring(4);
+  final String dia = fechaSinDia(d);
   if (d.isAfter(h)) return 'Te toca cobrar el $dia$p';
   if (d == h) return 'Hoy cobras$p';
   return 'Te tocaba cobrar el $dia$p';
@@ -1800,7 +1816,7 @@ class CuotaAtrasadaYo {
   final bool enviada;
 
   /// «Cuota del 15 nov · atrasada».
-  String get titulo => 'Cuota del ${fechaCorta(fecha).substring(4)} · atrasada';
+  String get titulo => 'Cuota del ${fechaSinDia(fecha)} · atrasada';
 }
 
 /// Un pago de Yokasta en un san: cuándo, cuánto, a quién y cómo va.
@@ -3133,7 +3149,7 @@ class _Pasos {
 DateTime _soloDia(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// «24 dic» de una fecha.
-String diaMes(DateTime d) => fechaCorta(d).substring(4);
+String diaMes(DateTime d) => fechaSinDia(d);
 
 /// El san «por números» que la organizadora arma a mano. Inmutable: cada cambio es un [Armado] nuevo,
 /// así «Deshacer» es volver al anterior.
@@ -4544,7 +4560,7 @@ San sanEnFormacion(SanNuevo n) => San(
       ganancia: 0,
       gananciaPct: n.gananciaPct,
       entrega: n.cuota * n.participantes * n.numerosPorFecha,
-      fechaCuota: fechaCorta(n.primerPago).substring(4),
+      fechaCuota: fechaSinDia(n.primerPago),
       proximo: 0,
       tuNumero: 0,
       administradora: n.organiza.corto,
@@ -5866,7 +5882,7 @@ class EstadoApp extends ChangeNotifier {
   /// el de hoy si no se sabe.
   String _diaConfirmado(San san, Miembro m) {
     final RegistroPago? p = _pagoEnCurso(san, m);
-    return fechaCorta(p == null || p.semilla ? sinTerminar.hoy : p.cuando).substring(4);
+    return fechaSinDia(p == null || p.semilla ? sinTerminar.hoy : p.cuando);
   }
 
   final Set<String> _leidos = <String>{'turno-15dic', 'rafael-recibio'};
@@ -6173,7 +6189,7 @@ class EstadoApp extends ChangeNotifier {
           return CuotaMiembro(
             m,
             EstadoCuota.porConfirmar,
-            p.nota.isNotEmpty ? p.nota : 'Envió el ${fechaCorta(p.cuando).substring(4)}',
+            p.nota.isNotEmpty ? p.nota : 'Envió el ${fechaSinDia(p.cuando)}',
             capturaRepetida: p.repetido,
           );
         case EstadoMovimiento.noLlego:
@@ -6186,14 +6202,14 @@ class EstadoApp extends ChangeNotifier {
     if (p != null && p.cubierta && p.devuelta && deudas.isEmpty) {
       return CuotaMiembro(m, EstadoCuota.confirmado, 'Le pagó a quien cubrió su cuota');
     }
-    final String esta = 'la del ${fechaCorta(e.fecha).substring(4)}';
-    if (deudas.isEmpty) return CuotaMiembro(m, EstadoCuota.pendiente, 'Vence el ${fechaCorta(e.fecha).substring(4)}');
+    final String esta = 'la del ${fechaSinDia(e.fecha)}';
+    if (deudas.isEmpty) return CuotaMiembro(m, EstadoCuota.pendiente, 'Vence el ${fechaSinDia(e.fecha)}');
     final List<String> partes = <String>[
       for (final DeudaDeCuota d in deudas)
         if (d.cubiertaPor == null)
-          'la del ${fechaCorta(d.fecha).substring(4)}'
+          'la del ${fechaSinDia(d.fecha)}'
         else
-          'la del ${fechaCorta(d.fecha).substring(4)} (la cubrió ${d.cubiertaPor!.corto})',
+          'la del ${fechaSinDia(d.fecha)} (la cubrió ${d.cubiertaPor!.corto})',
       if (!deudas.any((DeudaDeCuota d) => d.entrega == k)) esta,
     ];
     final String lista = partes.length == 1
@@ -6375,7 +6391,7 @@ class EstadoApp extends ChangeNotifier {
           referencia: x.referencia,
           pidioOtro: x.pidioOtro,
           entrega: e.indice,
-          etiqueta: 'Cuota del ${fechaCorta(e.fecha).substring(4)} · atrasada',
+          etiqueta: 'Cuota del ${fechaSinDia(e.fecha)} · atrasada',
         ));
       }
     }
@@ -7713,7 +7729,7 @@ class EstadoApp extends ChangeNotifier {
       numeros: p.cupo,
       ganancia: 0,
       entrega: p.valor * p.cupo ~/ p.escala,
-      fechaCuota: fechaCorta(primera).substring(4),
+      fechaCuota: fechaSinDia(primera),
       proximo: 0,
       tuNumero: 0,
       administradora: yo.corto,
@@ -8354,7 +8370,7 @@ class EstadoApp extends ChangeNotifier {
         estado: EstadoCuota.confirmado,
         conAtraso: tarde.contains(i),
         confirmo: quien,
-        confirmadoEn: '${fechaCorta(dia).substring(4)} ${_horas[(i + m.nombre.length) % _horas.length]}',
+        confirmadoEn: '${fechaSinDia(dia)} ${_horas[(i + m.nombre.length) % _horas.length]}',
         conCaptura: true,
       ));
     }
@@ -8374,7 +8390,7 @@ class EstadoApp extends ChangeNotifier {
       fecha: fecha,
       estado: EstadoCuota.confirmado,
       confirmo: recibe == yo ? 'tú' : recibe.corto,
-      confirmadoEn: '${fechaCorta(dia).substring(4)} 10:05 a. m.',
+      confirmadoEn: '${fechaSinDia(dia)} 10:05 a. m.',
       conCaptura: true,
     );
   }
@@ -8389,7 +8405,7 @@ class EstadoApp extends ChangeNotifier {
     final Miembro recibe = san.organizadora;
     final List<CuotaHistorial> filas = <CuotaHistorial>[];
     for (int i = 0; i <= actual; i++) {
-      final String fecha = fechaCorta(fechas[i]).substring(4);
+      final String fecha = fechaSinDia(fechas[i]);
       if (i < hechas.length) {
         if (hechas[i].salieron.any((Boleto b) => b.miembro == m)) {
           filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.propia));
@@ -8416,7 +8432,7 @@ class EstadoApp extends ChangeNotifier {
     final DateTime hoyApp = sinTerminar.hoy;
     // Hasta la próxima fecha, y las que el reloj de la app ya pasó.
     for (int i = 0; i < fechas.length && (i <= prox || !fechas[i].isAfter(hoyApp)); i++) {
-      final String fecha = fechaCorta(fechas[i]).substring(4);
+      final String fecha = fechaSinDia(fechas[i]);
       if (cobros[i].any((Cobro c) => c.miembro == m)) {
         filas.add(CuotaHistorial(fecha: fecha, estado: EstadoCuota.propia));
         continue;
@@ -8447,7 +8463,7 @@ class EstadoApp extends ChangeNotifier {
       final bool porTi = m != yo;
       final String cuando = deMuestra
           ? '${d.substring(14)} ${_horas[(m.nombre.length + 3) % _horas.length]}'
-          : '${fechaCorta(hoy).substring(4)} ${porTi ? '10:05 a. m.' : '10:20 a. m.'}';
+          : '${fechaSinDia(hoy)} ${porTi ? '10:05 a. m.' : '10:20 a. m.'}';
       return CuotaHistorial(
         fecha: t.fecha,
         estado: EstadoCuota.confirmado,

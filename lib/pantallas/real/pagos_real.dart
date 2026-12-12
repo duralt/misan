@@ -36,7 +36,7 @@ class ArgumentosPagarReal {
 
 /// «Confirmado por Ana R. · 6 dic» (sin fecha si la lectura no la trae).
 String textoConfirmadoPor(String nombre, DateTime? cuando) =>
-    'Confirmado por $nombre${cuando == null ? '' : ' · ${fechaCorta(cuando).substring(4)}'}';
+    'Confirmado por $nombre${cuando == null ? '' : ' · ${fechaSinDia(cuando)}'}';
 
 /// «Ana R. dice que no le llegó: revisa y vuelve a enviarlo».
 String textoNoLlego(String nombre) => '$nombre dice que no le llegó: revisa y vuelve a enviarlo';
@@ -64,7 +64,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     final DateTime? dia = l.diaDeFecha(u.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuota),
-      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaCorta(dia).substring(4)}. ${conPunto('Págale a $quien')}',
+      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaSinDia(dia)}. ${conPunto('Págale a $quien')}',
       subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${rd(u.monto)}' : textoEstadoPago(ya.estado),
       pie: resumen || (ya != null && ya.estado == 'enviado') ? null : _BotonDevolver(cubierta: u),
       flecha: resumen,
@@ -1371,7 +1371,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
     setState(() {});
     try {
       await cubrirCuotaReal(c.fechaId, c.miembroId);
-      if (mounted) avisar(context, 'Cubriste la cuota de ${c.nombre} del ${fechaCorta(c.fecha).substring(4)}.');
+      if (mounted) avisar(context, 'Cubriste la cuota de ${c.nombre} del ${fechaSinDia(c.fecha)}.');
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -1528,7 +1528,7 @@ String? lineaTuComisionReal(San san) {
     entregado: entregado,
     vencido: llegadas,
     porCobro: montosPorCobro.length == 1 ? montosPorCobro.first : null,
-    fechasVencidas: <String>[for (final DateTime d in fechasOrden) fechaCorta(d).substring(4)],
+    fechasVencidas: <String>[for (final DateTime d in fechasOrden) fechaSinDia(d)],
   );
 }
 

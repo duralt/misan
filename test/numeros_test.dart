@@ -94,7 +94,7 @@ void main() {
     final int paga = s.participaciones.fold(0, (int a, Participacion p) => a + s.cuotaDe(p.miembro));
     expect(paga, 100000);
     expect(s.cobros.length, s.fechasCobro.length);
-    expect(fechaCorta(s.fechasCobro[1]), 'dom 27 dic');
+    expect(fechaCorta(s.fechasCobro[1]), 'domingo 27 dic');
     expect(s.proximaFecha, 1);
   });
 

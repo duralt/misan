@@ -112,7 +112,7 @@ class SalidaDeSan {
   /// La nota que queda en el cuadre de quien salió: «Salió el 12 dic · su número lo tomó Nena R.».
   String get notaDeSalida {
     final DateTime d = cuandoSalio ?? DateTime(2026, 12, 3);
-    return 'Salió el ${fechaCorta(d).substring(4)} · su número lo tomó ${tomador!.corto}';
+    return 'Salió el ${fechaSinDia(d)} · su número lo tomó ${tomador!.corto}';
   }
 }
 
@@ -269,7 +269,7 @@ class DeudaDeCuota {
 
   /// «Debe RD$2,000 a Junior M. · 30 dic» o «Debe RD$2,000 a Yokasta R., que cubrió su cuota del 30 dic».
   String get texto {
-    final String dia = fechaCorta(fecha).substring(4);
+    final String dia = fechaSinDia(fecha);
     return cubiertaPor == null
         ? 'Debe ${rd(monto)} a ${para.corto} · $dia'
         : 'Debe ${rd(monto)} a ${para.corto}, que cubrió su cuota del $dia';
@@ -422,7 +422,7 @@ String invitacionDeSalida(San san, SalidaDeSan s, String enlace) {
     for (final (Miembro, int) c in e.cobran) {
       if (c.$1 != s.quien && c.$1 != s.tomador) continue;
       final int neto = c.$2 - cuota - (c.$1 == san.organizadora ? 0 : san.gananciaDe(c.$2));
-      cobro = 'cobras ${rd(neto)} el ${fechaCorta(e.fecha).substring(4)}';
+      cobro = 'cobras ${rd(neto)} el ${fechaSinDia(e.fecha)}';
     }
     if (cobro.startsWith('cobras')) break;
   }
@@ -473,7 +473,7 @@ String? avisoDeDosFechas(San san, Miembro tomador, Miembro quien) {
   final DateTime? propia = primera(tomador);
   final DateTime? deQuien = primera(quien);
   if (propia == null || deQuien == null || propia == deQuien) return null;
-  String f(DateTime d) => fechaCorta(d).substring(4);
+  String f(DateTime d) => fechaSinDia(d);
   return 'Vas a cobrar en dos fechas: la tuya (${f(propia)}) y la de ${quien.corto} (${f(deQuien)}). '
       'También te toca pagar las dos cuotas en cada fecha.';
 }

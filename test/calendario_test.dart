@@ -48,8 +48,8 @@ void main() {
     expect(f, <DateTime>[DateTime(2026, 12, 5), DateTime(2026, 12, 12), DateTime(2026, 12, 19)]);
   });
 
-  test('San de las primas: el número 4 recibe el sáb 27 feb 2027', () {
-    expect(fechaCorta(sanPrimas.fechas[3]), 'sáb 27 feb');
+  test('San de las primas: el número 4 recibe el sábado 27 feb 2027', () {
+    expect(fechaCorta(sanPrimas.fechas[3]), 'sábado 27 feb');
     expect(sanPrimas.entrega, 12000);
   });
 
@@ -60,9 +60,9 @@ void main() {
   });
 
   test('fechaCorta pone el día de la semana', () {
-    expect(fechaCorta(DateTime(2026, 12, 3)), 'jue 3 dic');
-    expect(fechaCorta(DateTime(2026, 12, 5)), 'sáb 5 dic');
-    expect(fechaCorta(DateTime(2026, 12, 15)), 'mar 15 dic');
+    expect(fechaCorta(DateTime(2026, 12, 3)), 'jueves 3 dic');
+    expect(fechaCorta(DateTime(2026, 12, 5)), 'sábado 5 dic');
+    expect(fechaCorta(DateTime(2026, 12, 15)), 'martes 15 dic');
   });
 
   const Calendario conExtras = Calendario(

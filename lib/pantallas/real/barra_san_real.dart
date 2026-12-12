@@ -146,7 +146,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
         ? 'Agrega al menos otra persona.'
         : (faltaGente
             ? textoFaltaGente(san)
-            : (faltanAceptar.isNotEmpty ? 'Falta que acepten: ${faltanAceptar.join(', ')}.' : null));
+            : (faltanAceptar.isNotEmpty
+                ? 'Falta que acepten ${faltanAceptar.length} de ${gente.length + 1}. Ver quiénes ›'
+                : null));
+    // El párrafo con todos los nombres ya no sale: «Ver quiénes ›» abre «Invitaciones».
+    final bool verQuienes = !solo && !faltaGente && faltanAceptar.isNotEmpty;
     // «Dejarlo en N»: el san se queda con la gente que ya tiene (mínimo 2, y que salga en fechas exactas).
     final int ocupados = san.totalNumeros;
     final bool sePuedeDejar = faltaGente &&
@@ -226,10 +230,21 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
               if (noEmpezar != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    noEmpezar,
-                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
+                  child: verQuienes && noEmpezar == noSortear
+                      ? InkWell(
+                          onTap: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              noEmpezar,
+                              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.primary),
+                            ),
+                          ),
+                        )
+                      : Text(
+                          noEmpezar,
+                          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                        ),
                 ),
               if (sePuedeDejar)
                 TextButton(
@@ -649,7 +664,7 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
             Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
               for (int i = 0; i < fechas.length && i < cobros.length; i++)
                 Fila(
-                  titulo: '${fechaCorta(fechas[i])} ${fechas[i].year}',
+                  titulo: '${fechaCortaInicial(fechas[i])} ${fechas[i].year}',
                   subtitulo: cobros[i].isEmpty
                       ? 'Sin turno todavía'
                       : cobros[i].map((Cobro c) => c.miembro.corto).join(' y '),

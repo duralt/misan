@@ -26,7 +26,7 @@ Miembro _quienRecibe(San san, String fecha) {
   }
   final List<DateTime> fechas = san.fechasCobro;
   for (int i = 0; i < fechas.length && i < san.cobros.length; i++) {
-    if (fechaCorta(fechas[i]).substring(4) == fecha) return san.cobros[i].first.miembro;
+    if (fechaSinDia(fechas[i]) == fecha) return san.cobros[i].first.miembro;
   }
   return san.organizadora;
 }

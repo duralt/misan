@@ -103,7 +103,7 @@ void main() {
         mitades: mitades,
         cuotaNumero: cuota,
         cobroNumero: cuota * 10,
-        fecha: 'dom 27 dic 2026',
+        fecha: 'domingo 27 dic 2026',
         empezo: empezo,
         organiza: Gente.yokasta,
         enlace: 'misan.do/u/CONTA2026',
@@ -493,7 +493,7 @@ void main() {
           findsOneWidget);
       expect(find.text('Pagas RD\$1,000 por fecha'), findsOneWidget);
       expect(find.text('Te llegan RD\$9,000'), findsOneWidget);
-      expect(find.text('Cobras el dom 27 dic 2026'), findsOneWidget);
+      expect(find.text('Cobras el domingo 27 dic 2026'), findsOneWidget);
       await tester.tap(find.text('Aceptar'));
       await tester.pump();
       expect(estado.divisionPorId(d.id)!.fase, EstadoDivision.aceptoOtra);

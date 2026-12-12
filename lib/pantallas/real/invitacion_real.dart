@@ -327,7 +327,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final DateTime? p = f.isNotEmpty ? f.first : inv.primeraFecha;
     if (p == null) return null;
     final int n = f.isNotEmpty ? f.length : inv.cupo * inv.escala ~/ ((inv.numerosPorFecha ?? 0) <= 0 ? 1 : inv.numerosPorFecha!);
-    return 'Son $n fechas; la primera, ${fechaCorta(p).toLowerCase()} ${p.year}.';
+    return 'Son $n fechas; la primera, ${fechaCorta(p)} ${p.year}.';
   }
 
   String _cuando(InvitacionReal inv) {
@@ -363,9 +363,33 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String _juntarFechas(List<String> f) =>
       f.length <= 1 ? (f.isEmpty ? '' : f.first) : '${f.sublist(0, f.length - 1).join(', ')} y ${f.last}';
 
-  /// «Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000). Primera cuota: jue 17 dic 2026.»; nulo si no
-  /// se sabe el calendario.
-  String? _lineaPago(InvitacionReal inv, int paga) {
+  /// 0.34.1: todas las fechas del san: las que manda el servidor (a la medida) o las del calendario. Vacía si no se sabe.
+  List<DateTime> _fechasDelSan(InvitacionReal inv, int veces) {
+    if (inv.fechas.isNotEmpty) return inv.fechas;
+    final DateTime? d = inv.primeraFecha;
+    if (inv.aMedida || inv.dias.isEmpty || d == null || veces <= 0) return const <DateTime>[];
+    return fechasDePago(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d, veces);
+  }
+
+  bool _mismoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// «Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000). Primera cuota: jueves 17 dic 2026.»; nulo si no
+  /// se sabe el calendario. Con [cuotas] (0.34.1: en cuántas de las [fechasSan] fechas paga) dice cuántas veces
+  /// paga y el total, y la primera cuota va aparte (ver [_grupoPersonal]).
+  String? _lineaPago(InvitacionReal inv, int paga, {int? cuotas, int fechasSan = 0}) {
+    if (cuotas != null && fechasSan > 0) {
+      final String numeros = inv.numeros == null
+          ? ''
+          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
+      final String total = '${rd(paga * cuotas)} en total';
+      if (inv.aMedida) return 'Pagas ${rd(paga)} en $cuotas de las $fechasSan fechas$numeros: $total.';
+      final DateTime? d = inv.primeraFecha;
+      if (!inv.dias.isEmpty && d != null) {
+        final (String cuando, DateTime primera) p =
+            partesPagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
+        return 'Pagas ${rd(paga)} ${p.$1}$numeros, en $cuotas de las $fechasSan fechas: $total.';
+      }
+    }
     if (inv.aMedida) {
       final String numeros = inv.numeros == null
           ? ''
@@ -380,7 +404,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final String numeros = inv.numeros == null
         ? ''
         : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
-    return 'Pagas ${rd(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2).toLowerCase()} ${p.$2.year}.';
+    return 'Pagas ${rd(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2)} ${p.$2.year}.';
   }
 
   /// Lo que le llega en un turno de [bruto]: menos su cuota [paga] y la comisión (la misma cuenta del san).
@@ -407,19 +431,32 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         : inv.orden == OrdenSan.sorteo
             ? 'Tu fecha sale por sorteo cuando todos acepten'
             : 'Tu fecha la pone $quien cuando termine de armar el san';
-    final String? lineaPago = _lineaPago(inv, paga);
+    final List<DateTime> fechasSan = conFechas ? _fechasDelSan(inv, veces) : const <DateTime>[];
+    final int? cuotas = fechasSan.isEmpty
+        ? null
+        : fechasSan.where((DateTime f) => !suyas.any((DateTime x) => _mismoDia(x, f))).length;
+    final DateTime? primeraCuota = fechasSan.isEmpty
+        ? null
+        : fechasSan.cast<DateTime?>().firstWhere((DateTime? f) => !suyas.any((DateTime x) => _mismoDia(x, f!)), orElse: () => null);
+    final String? lineaPago = _lineaPago(inv, paga, cuotas: cuotas != null && cuotas >= 0 ? cuotas : null, fechasSan: fechasSan.length);
+    final bool conCuotas = cuotas != null && cuotas >= 0 && lineaPago != null && fechasSan.isNotEmpty;
     final int total = paga * veces;
     final bool iguales = turnos > 0 && total % turnos == 0 && (inv.numeros == null || inv.numeros! % turnos == 0);
     final int porTurno = iguales ? total ~/ turnos : total;
     final int? neto = iguales ? _netoDeTurno(inv, porTurno, paga) : null;
-    final List<String> fechasTexto = <String>[for (final DateTime d in suyas) '${fechaCorta(d).toLowerCase()} ${d.year}'];
+    final List<String> fechasTexto = <String>[for (final DateTime d in suyas) '${fechaCorta(d)} ${d.year}'];
     final String frases = _juntarFechas(fechasTexto);
     final String cuandoNoMandas = turnos > 1 ? 'En esas $turnos fechas no mandas tu cuota' : 'Ese día no mandas tu cuota';
+    final String cuandoNoPagas = turnos > 1 ? 'Esos días no pagas' : 'Ese día no pagas';
     final String? lineaNeto = !conFechas
         ? 'El día que cobras no mandas tu cuota: se descuenta.'
-        : neto == null
-            ? '$cuandoNoMandas: se descuenta.'
-            : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.';
+        : conCuotas
+            ? (neto == null
+                ? '$cuandoNoPagas: se descuenta tu cuota.'
+                : '$cuandoNoPagas: ${inv.gananciaPct > 0 ? 'se descuenta también la comisión y ' : ''}te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.')
+            : neto == null
+                ? '$cuandoNoMandas: se descuenta.'
+                : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.';
     final String cobraTitulo = !conFechas
         ? (turnos > 1
             ? _cobrasEnTurnos(total, turnos, inv)
@@ -433,7 +470,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
         titulo: lineaPago ?? 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
-        subtitulo: lineaPago == null ? _cuando(inv) : null,
+        subtitulo: lineaPago == null
+            ? _cuando(inv)
+            : (conCuotas && primeraCuota != null ? 'Tu primera cuota: ${fechaCorta(primeraCuota)} ${primeraCuota.year}.' : null),
       ),
       if (veces > 0)
         Fila(
@@ -446,7 +485,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.ronda),
           titulo: 'Ver las ${inv.fechas.length} fechas',
-          alTocar: () => verFechasAMedida(context, inv.fechas),
+          alTocar: () => verFechasAMedida(context, inv.fechas,
+              suyas: suyas,
+              monto: iguales ? rd(porTurno) : null,
+              puso: inv.organiza.isEmpty ? 'quien organiza' : inv.organiza),
         ),
       if (personas != null)
         Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),

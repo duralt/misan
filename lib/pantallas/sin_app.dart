@@ -45,7 +45,7 @@ int? _cuotaDe(San san, Miembro m) => modoReal ? cuotaPorFechaReal(san, m) : san.
 String textoAvisale(San san, Miembro m) {
   final DateTime? f = _fechaDeCobro(san, m);
   final int? cuota = _cuotaDe(san, m);
-  final String cobro = f == null ? 'te toca cobrar cuando salga tu fecha' : 'te toca cobrar el ${fechaCorta(f).substring(4)}';
+  final String cobro = f == null ? 'te toca cobrar cuando salga tu fecha' : 'te toca cobrar el ${fechaSinDia(f)}';
   return '${m.corto}, te anoté en ${san.nombre}: $cobro. '
       'Tu cuota es ${cuota == null ? '—' : rd(cuota)} cada ${_cada(san)}.';
 }
