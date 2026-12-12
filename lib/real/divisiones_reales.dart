@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../servidor/servidor.dart';
+import '../servidor/modo.dart' show misanApp;
 import 'pagos_reales.dart' show subirComprobante;
 import 'sanes_reales.dart';
 import 'sesion_real.dart';
@@ -179,7 +180,7 @@ final DivisionesReales divisionesReales = DivisionesReales();
 
 /// El enlace que le toca abrir a quien recibe la división.
 String enlaceDeDivision(String clave) =>
-    'https://duralt.github.io/misan/beta/#/d/${clave.replaceAll('-', '').toUpperCase()}';
+    '$misanApp/#/d/${clave.replaceAll('-', '').toUpperCase()}';
 
 /// Una clave de división en el enlace (con o sin guiones, mayúsculas o minúsculas) y sin sesión: se recuerda para
 /// abrirla al entrar.

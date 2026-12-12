@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'datos.dart';
+import 'servidor/modo.dart' show misanApp;
 import 'tema.dart';
 
 /// «Ya pagué»: abre la pantalla para pagar la cuota del san familiar.
@@ -22,6 +23,6 @@ void pedirCambioDeTurno(BuildContext context) {
 
 /// Copia la invitación a MiSan para pasársela a quien no tiene WhatsApp activo.
 void invitar(BuildContext context, Miembro m) {
-  Clipboard.setData(const ClipboardData(text: 'Únete a mi san en MiSan: https://duralt.github.io/misan/'));
+  Clipboard.setData(ClipboardData(text: 'Únete a mi san en MiSan: $misanApp/'));
   avisar(context, 'Invitación copiada. Pégala en un chat con ${conPunto(m.corto)}');
 }
