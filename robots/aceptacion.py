@@ -2021,7 +2021,6 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     if not re.search(r"Ignacio Bravo 5 números · RD\$5,000 por fecha \(10 fechas\)", invn): faltas.append("la fila de Ignacio Bravo debe decir «5 números · RD$5,000 por fecha (10 fechas)»")
     # 0.34.1: buscador, cuenta y estados de «Invitaciones»
     top = norm(" | ".join(u.leidos(p)))
-    if not hay(p, r"Buscar por nombre"): faltas.append("«Invitaciones» debe tener el campo «Buscar por nombre»")
     if not re.search(r"Enviadas 0 de 26 · aceptaron 0", invn): faltas.append("«Invitaciones» debe decir «Enviadas 0 de 26 · aceptaron 0»")
     if len(re.findall(r"Por enviar", invn)) < 26: faltas.append(f"«Invitaciones»: 26 filas deben decir «Por enviar» (salen {len(re.findall('Por enviar', invn))})")
     if not re.search(r"Enviar a los 26 que faltan, uno por uno", invn): faltas.append("el botón de arriba debe decir «Enviar a los 26 que faltan, uno por uno»")
@@ -2032,7 +2031,10 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     g.capturado(p)
     boton = r"^Enviar invitación" if con_telefono else r"^Copiar su mensaje"
     try:
-        tocar(p, boton, espera=6, indice=5)
+        g.escribir_libre(p, r"Buscar por nombre", "ignacio")
+        p.wait_for_timeout(1500)
+        print(f"DIAG {etq} 5 buscador «ignacio»: " + norm(" | ".join(u.leidos(p)))[:300], flush=True)
+        tocar(p, boton, espera=6, indice=0)
         p.wait_for_timeout(1500)
         its = g.capturado(p)
         _, texto = texto_de_wa(its)
@@ -2147,7 +2149,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         if m:
             faltas.append(f"se lee «{m.group(0)}» en pantalla: …{junto[max(0, m.start() - 50):m.end() + 40]}…")
     if faltas:
-        raise Falla("; ".join(faltas)[:420], fin[:200], "")
+        raise Falla("; ".join(faltas)[:1100], fin[:200], "")
     return R, p, sid, faltas, san
 
 
@@ -2258,9 +2260,9 @@ def r18():
     try:
         qi = g.a_san(R, nombre_san)
         pg[0] = qi
-        cab_i = pant(qi, 600)
+        cab_i = re.sub(r"\s+", " ", " | ".join(u.leidos(qi)))
         print("DIAG R18 6 san con 4 aceptadas: " + cab_i, flush=True)
-        if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab_i): faltas.append("el san con 4 aceptadas debe decir «Falta que acepten 22 de 27. Ver quiénes ›» (se lee: " + cab_i[:200] + ")")
+        if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab_i): faltas.append("el san con 4 aceptadas debe decir «Falta que acepten 22 de 27. Ver quiénes ›» (se lee: " + cab_i[-300:] + ")")
         volcar_png("r18-san-falta-que-acepten", qi)
         g.opt(qi, r"^Invitaciones|Ver quiénes", 5)
         qi.wait_for_timeout(2500)
@@ -2268,7 +2270,7 @@ def r18():
         qi.wait_for_timeout(1500)
         vi = pant(qi, 900)
         print("DIAG R18 6 Invitaciones (una enviada, cuatro aceptaron): " + vi, flush=True)
-        if not re.search(r"Enviadas 1 de 26 · aceptaron 4", vi): faltas.append("«Invitaciones» debe decir «Enviadas 1 de 26 · aceptaron 4» (se lee: " + vi[:200] + ")")
+        if not re.search(r"Enviadas 5 de 26 · aceptaron 4", vi): faltas.append("«Invitaciones» debe decir «Enviadas 5 de 26 · aceptaron 4» (4 aceptadas + 1 copiada) (se lee: " + vi[:200] + ")")
         volcar_png("r18-invitaciones-estados-arriba", qi)
         g.escribir_libre(qi, r"Buscar por nombre", "diego")
         qi.wait_for_timeout(1500)
@@ -2320,7 +2322,7 @@ def r18():
     print("DIAG R18 3 cobro del san ya activo: " + ", ".join(f"{k}={v}" for k, v in san1.items() if re.search(r"cobro|directo|recibe|entrega", k)), flush=True)
     if san1.get("estado") != "activo":
         faltas.append(f"«Empezar el san» no dejó el san activo (estado {san1.get('estado')}; se lee: {pant(q, 200)})")
-        raise Falla("; ".join(faltas)[:420], pant(q, 200), "")
+        raise Falla("; ".join(faltas)[:1100], pant(q, 200), "")
     # --- 5) Miembros y Pagos con el san activo
     q = g.a_san(R, nombre_san)
     pg[0] = q
@@ -2502,7 +2504,7 @@ def r18():
         if "Diego" in etiqueta and not re.search(r"Cobras RD\$50,000 · te llegan RD\$45,000", tx): faltas.append("el san de Diego no dice «Cobras RD$50,000 · te llegan RD$45,000»")
         if "Elena" in etiqueta and not re.search(r"Marta|Pablo|Diego", tx): faltas.append("el san de quien organiza no muestra quién cobra en la fecha 1")
     if faltas:
-        raise Falla("; ".join(faltas)[:420], "", "")
+        raise Falla("; ".join(faltas)[:1100], "", "")
 
 
 # ------------------------------------------------------------------ la suite
