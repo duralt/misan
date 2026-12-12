@@ -2511,9 +2511,70 @@ def r18():
         raise Falla("; ".join(faltas)[:1100], "", "")
 
 
+def r19():
+    """Cada versión publicada manda a la gente a SU misma app: el enlace personal del mensaje empieza por APP_URL."""
+    D = g.cuenta("r19d", "Dina", "Diecinueve", creadas=g.CREADAS)
+    Ot = g.cuenta("r19c", "Carla", "Mena", celular=False, creadas=g.CREADAS)
+    s = g.crear_san(D, "San R19", cuota=1500, cupo=4, orden="sorteo_app", entran_solos=False, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
+    q = ir_a_armar(D, "San R19")
+    hoja_agregar(q)
+    g.escribir_libre(q, r"Para quién es|A quién se lo mandas", "Lucia Quince")
+    tocar(q, r"^Agregar$", espera=8)
+    esperar(q, r"Listo: agregamos a", espera=15)
+    q.wait_for_timeout(800)
+    ms = [m for m in miembros_de(s) if m["rol"] != "organizadora"]
+    cods = codigos_de(s)
+    exige(len(ms) == 1 and ms[0]["id"] in cods, "preparación: una invitada con enlace personal", q, f"{len(ms)} filas, {len(cods)} códigos")
+    cod = cods[ms[0]["id"]]
+    pn = g.a_san(D, "San R19")
+    toco(pn, r"^Invitaciones|Ver quiénes", "Invitaciones", espera=8)
+    pn.wait_for_timeout(2500)
+    g.capturado(pn)
+    try:
+        tocar(pn, r"^Enviar invitación", espera=6, indice=0)
+    except AssertionError:
+        tocar(pn, r"^Copiar su mensaje", espera=6, indice=0)
+    pn.wait_for_timeout(1500)
+    its = g.capturado(pn)
+    _, texto = texto_de_wa(its)
+    texto = texto or next((x["v"] for x in its if x["k"] == "copy"), "")
+    esperado = u.APP_URL.rstrip("/") + "/#/u/" + cod
+    enl = re.search(r"https?://\S+#/u/\S+", texto)
+    enl = enl.group(0).rstrip(".,)") if enl else ""
+    print(f"DIAG R19 1 mensaje (enlace enmascarado): {len(texto)} caracteres; empieza por APP_URL: {enl.startswith(u.APP_URL.rstrip('/') + '/#/u/')}; enlace == APP_URL + código: {enl == esperado}", flush=True)
+    try:
+        volcar_png("r19-invitaciones", pn)
+    except Exception:
+        pass
+    exige(esperado in texto, "el mensaje de la invitación debe llevar el enlace APP_URL sin barra final + «/#/u/» + código", pn,
+          f"enlace en el mensaje: {enl[:90]}; esperado: {esperado[:90]}")
+    exige(enl == esperado, "el enlace del mensaje debe ser exactamente APP_URL + «/#/u/» + código", pn, f"enlace: {enl[:90]}")
+    # ese enlace, tal cual, en frío, con otra cuenta
+    pi = g.contexto(Ot)
+    Ot.pagina = pi
+    pi.goto(enl, wait_until="load", timeout=60000)
+    u.listo(pi)
+    pi.wait_for_timeout(1500)
+    g.opt(pi, r"^Acepto y sigo$", 4)
+    esperar(pi, r"te invitaron a|te invitó|[Ii]nvitación", espera=20)
+    pi.wait_for_timeout(2000)
+    exige(pi.url.startswith(u.APP_URL), "el enlace debe abrir la misma versión (APP_URL)", pi, pi.url.split("#")[0])
+    toco(pi, r"^Aceptar$|^Aceptar invitación$", "«Aceptar»")
+    pi.wait_for_timeout(2000)
+    t2 = pant(pi, 300)
+    print("DIAG R19 2 tras «Aceptar»: " + t2, flush=True)
+    try:
+        volcar_png("r19-eres", pi)
+    except Exception:
+        pass
+    exige(hay(pi, r"¿Eres Lucia Quince\?"), "al abrir el enlace del mensaje y aceptar debe salir «¿Eres Lucia Quince?»", pi, t2)
+    mi = (g.sdb(f"miembros_invitacion?miembro_id=eq.{ms[0]['id']}&select=codigo") or [{}])[0].get("codigo")
+    exige(mi == cod, "en la base el código debe ser el de esa invitación", pi, "el código de la base no coincide con el del enlace")
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19)]
 PENDIENTES = {}
 
 
