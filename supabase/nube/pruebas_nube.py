@@ -1600,6 +1600,33 @@ def bloque_af(A, B, C, D, creadas):
     print("      tiempos de Abril en la base (ms, con la red): " + "; ".join(f"{k} {v:.0f}" for k, v in t.items()) + f"; pagos de la fecha 1: {npagos}", flush=True)
 
 
+def bloque_ag(A, B):
+    """Invitación enviada y nombre corto (DB47): se salta mientras la base de producción no tenga marcar_invitacion_enviada."""
+    st, r = A.rpc("marcar_invitacion_enviada", p_miembro=CERO)
+    if st == 404:
+        salto("AG. invitación enviada", "marcar_invitacion_enviada todavía no está en la base de producción")
+        return
+    san = nuevo_san(A, "Enviadas", cupo=3, modalidad="por_numeros", numeros_por_fecha=1, orden="a_mano")
+    f1 = lista(llamar("AG. enlace 1", A, "agregar_enlace", p_san=san, p_numeros=1, p_para="Luis R. Montero"))
+    f2 = lista(llamar("AG. enlace 2", A, "agregar_enlace", p_san=san, p_numeros=1, p_para="Luis R. Calderon"))
+    if len(f1) != 1 or len(f2) != 1:
+        raise Corte("sin enlaces")
+    def enviada(mid):
+        st2, r2 = A.rpc("invitaciones_del_san", p_san=san)
+        fila = [x for x in lista(r2) if x.get("miembro_id") == mid]
+        return (st2, fila[0].get("enviada_en") if fila else "sin fila")
+    chk("AG. empieza sin marca de enviada", enviada(f1[0]["miembro_id"]) == (200, None), str(enviada(f1[0]["miembro_id"])))
+    llamar("AG. marcar enviada", A, "marcar_invitacion_enviada", p_miembro=f1[0]["miembro_id"])
+    st2, v = enviada(f1[0]["miembro_id"])
+    chk("AG. queda con la hora y la otra sin marca", st2 == 200 and v and enviada(f2[0]["miembro_id"]) == (200, None), f"{st2}")
+    st2, r2 = B.rpc("marcar_invitacion_enviada", p_miembro=f1[0]["miembro_id"])
+    chk("AG. quien no organiza no marca", 400 <= st2 < 500, f"{st2} {msg(r2)}")
+    st3, r3 = http("POST", "/rest/v1/rpc/nombre_corto", {"p_nombre": "Luis R. Montero"}, llave=ANON)
+    st4, r4 = http("POST", "/rest/v1/rpc/nombre_corto", {"p_nombre": "Luis R. Calderon"}, llave=ANON)
+    if st3 < 300 and st4 < 300:
+        chk("AG. nombre_corto distingue a los dos Luis R.", r3 == "Luis R. M." and r4 == "Luis R. C.", f"{r3} {r4}")
+
+
 # ---------------------------------------------------------------- principal
 def main():
     global limpieza_sucia
@@ -1686,7 +1713,7 @@ def main():
             print("      (se corta el bloque L)", flush=True)
         except Exception as e:
             fallo("bloque L", f"{type(e).__name__} {e}")
-        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AF", lambda: bloque_af(A, B, C, D, creadas))):
+        for nombre, f in (("M", lambda: bloque_m(A, B, E)), ("N", lambda: bloque_n(A)), ("O", lambda: bloque_o(A, B, C)), ("P", lambda: bloque_p(A, E)), ("Q", lambda: bloque_q(A, E)), ("R", lambda: bloque_r(A, B, E)), ("S", lambda: bloque_s(A, B, C, E)), ("T", lambda: bloque_t(A, B, C, E)), ("U", lambda: bloque_u(A, B, C, E)), ("V", lambda: bloque_v(A, B, C, E)), ("W", lambda: bloque_w(A, B, C, E)), ("X", lambda: bloque_x(A, B, E)), ("Y", lambda: bloque_y(A, B, E)), ("Z", lambda: bloque_z(A, B, C, E)), ("AA", lambda: bloque_aa(A, B, C, E)), ("AB", lambda: bloque_ab(A, B, C, E)), ("AC", lambda: bloque_ac(A, B, E)), ("AD", lambda: bloque_ad(A, B, C)), ("AE", lambda: bloque_ae(A, B, C)), ("AG", lambda: bloque_ag(A, B)), ("AF", lambda: bloque_af(A, B, C, D, creadas))):
             try:
                 f()
             except Corte:
