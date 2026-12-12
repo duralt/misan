@@ -197,7 +197,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
     if (propia != null && deQuien != null && propia != deQuien) {
       String f(String id) {
         final DateTime? d = l.diaDeFecha(id);
-        return d == null ? '' : fechaCorta(d).substring(4);
+        return d == null ? '' : fechaSinDia(d);
       }
 
       final bool? si = await showDialog<bool>(

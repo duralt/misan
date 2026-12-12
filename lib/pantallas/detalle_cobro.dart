@@ -158,7 +158,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// Primer renglón del título; el nombre del san va debajo, más pequeño.
   String get _titulo {
     final String dia = fechaCorta(_a.fecha);
-    return _esMio ? 'Tu cobro del $dia' : 'Cobro de ${_a.cobrador.corto} del ${dia.substring(4)}';
+    return _esMio ? 'Tu cobro del $dia' : 'Cobro de ${_a.cobrador.corto} del ${fechaSinDia(_a.fecha)}';
   }
 
   String get _fechaId => fechaIdReal(_a.san.id, _a.indice) ?? '';
@@ -188,7 +188,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// El recordatorio por WhatsApp a quien tiene la app (`mensajes.dart`): con su cuota de este cobro o,
   /// si debe varias de este san, con todas juntas. Va al celular si se tiene; si no, WhatsApp deja elegir.
   void _recordarPorWhatsApp(FilaDetalleCobro f) {
-    final String dia = fechaCorta(_a.fecha).substring(4);
+    final String dia = fechaSinDia(_a.fecha);
     int cuotas = 0;
     int total = 0;
     if (modoReal && f.miembroId != null) {
@@ -216,7 +216,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// «Recordarle»: siempre a la vista; abre una ventana que explica y, si se puede, pide confirmar.
   Future<void> _tocarRecordarle(FilaDetalleCobro f) async {
     final String id = f.miembroId ?? f.nombre;
-    final String dia = fechaCorta(_a.fecha).substring(4);
+    final String dia = fechaSinDia(_a.fecha);
     final bool sinApp = f.sinApp || _sinApp.contains(id);
     final bool yaRecordado = _recordados.contains(id);
     if ((!f.puedeRecordar && !_sinApp.contains(id)) || f.miembroId == null || yaRecordado) {
@@ -377,7 +377,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
         (!modoReal || f.puedeRecordar);
     final bool puedeWhatsApp = faltaOno && _esMio && sinApp && f.telefono != null;
     final bool puedeAnotar = faltaOno && sinApp && yoOrganizo && modoReal && f.miembroId != null;
-    final String dia = fechaCorta(_a.fecha).substring(4);
+    final String dia = fechaSinDia(_a.fecha);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -732,7 +732,7 @@ class _EstadoListaDeCobro extends State<ListaDeCobro> {
 String textoComprobacionComision(int neto, int comision) =>
     montoPegado('${rd(neto)} + ${rd(comision)} de comisión = ${rd(neto + comision)}');
 
-String _d(DateTime d) => fechaCorta(d).substring(4);
+String _d(DateTime d) => fechaSinDia(d);
 
 /// Las líneas del bloque «La comisión»: los textos según en qué va (y el botón solo en «pendiente» y «no llegó»).
 /// Sale solo si hay comisión y quien cobra la paga directo (o si quien mira es quien organiza).

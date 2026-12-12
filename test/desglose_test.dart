@@ -273,7 +273,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Te llegan RD\$18,000'), findsOneWidget);
-    expect(find.textContaining('San de la oficina · mar 15 dic'), findsOneWidget);
+    expect(find.textContaining('San de la oficina · martes 15 dic'), findsOneWidget);
     expect(find.textContaining('menos tu cuota'), findsNothing);
     expect(find.textContaining('Recibes RD\$20,000'), findsNothing);
     await cerrar(tester);

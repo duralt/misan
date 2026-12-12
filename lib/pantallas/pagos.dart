@@ -43,7 +43,7 @@ Widget filaPago({
 List<Widget> filasCuotasFamiliar({required bool conSan}) {
   final String pre = conSan ? 'San familiar · ' : '';
   String cuota(DateTime f) {
-    final String c = 'cuota del ${fechaCorta(f).substring(4)}';
+    final String c = 'cuota del ${fechaSinDia(f)}';
     return conSan ? c : '${c[0].toUpperCase()}${c.substring(1)}';
   }
 
@@ -166,7 +166,7 @@ class PantallaPagos extends StatelessWidget {
             ));
     }
     for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
-      final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaCorta(p.fecha).substring(4);
+      final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaSinDia(p.fecha);
       final String cuota = 'Cuota del $cuando';
       switch (p.san.id) {
         case 'familiar':
@@ -223,8 +223,8 @@ class PantallaPagos extends StatelessWidget {
           titulo: p.san.nombre,
           monto: p.monto,
           subtitulo: p.san.id == 'contabilidad'
-              ? 'Cuota del ${fechaCorta(p.fecha).substring(4)} · a ${p.para} · pagaste el ${p.pagoEl}'
-              : 'Cuota del ${fechaCorta(p.fecha).substring(4)} · pagaste el ${p.pagoEl}',
+              ? 'Cuota del ${fechaSinDia(p.fecha)} · a ${p.para} · pagaste el ${p.pagoEl}'
+              : 'Cuota del ${fechaSinDia(p.fecha)} · pagaste el ${p.pagoEl}',
         ),
     ];
   }

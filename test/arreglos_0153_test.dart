@@ -330,7 +330,7 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('San de Contabilidad · dom 27 dic'), findsOneWidget);
+      expect(find.textContaining('San de Contabilidad · domingo 27 dic'), findsOneWidget);
       expect(find.textContaining(avance), findsNothing);
       await cerrar(tester);
 

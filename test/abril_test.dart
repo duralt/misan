@@ -325,13 +325,13 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/u/aB3dE5gH7jKmN0pQ'));
     await tester.pumpAndSettle();
-    expect(find.text('Pagas RD\$5,000 en cada fecha (5 números × RD\$1,000). Son 10 fechas; la primera, jue 17 dic 2026.'),
+    expect(find.text('Pagas RD\$5,000 en cada fecha (5 números × RD\$1,000). Son 10 fechas; la primera, jueves 17 dic 2026.'),
         findsOneWidget);
     expect(find.text('Ver las 10 fechas'), findsOneWidget);
     expect(find.textContaining('ensual'), findsNothing);
     await tester.tap(find.text('Ver las 10 fechas'));
     await tester.pumpAndSettle();
-    expect(find.text('10. mié 28 abr 2027'), findsOneWidget);
+    expect(find.text('10. miércoles 28 abr 2027'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });

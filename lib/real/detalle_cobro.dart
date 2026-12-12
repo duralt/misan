@@ -57,7 +57,7 @@ class FilaDetalleCobro {
     String dia() {
       if (cuando == null) return '';
       final DateTime d = cuando!.toLocal();
-      final String dia = ' el ${fechaCorta(d).substring(4)}';
+      final String dia = ' el ${fechaSinDia(d)}';
       if (d.hour == 0 && d.minute == 0) return dia;
       final int h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
       return '$dia, $h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';

@@ -200,11 +200,11 @@ void main() {
       }
       for (final (String, String) f in <(String, String)>[
         ('Terminar de armar', 'San de la cooperativa · faltan 5 números'),
-        ('Pagar RD\$500', 'San familiar · a Carolina M. · vence sáb 5 dic'),
-        ('Te llegan RD\$18,000', 'San de la oficina · mar 15 dic · 2 por confirmar'),
-        ('Pagar RD\$4,000', 'San de Contabilidad · a Ana Lucía F. · vence dom 27 dic'),
-        ('Te llegan RD\$54,000', 'San de Contabilidad · dom 27 dic'),
-        ('Rifar la entrega', 'San del barrio · sáb 5 dic · 8 de 8 confirmados'),
+        ('Pagar RD\$500', 'San familiar · a Carolina M. · vence sábado 5 dic'),
+        ('Te llegan RD\$18,000', 'San de la oficina · martes 15 dic · 2 por confirmar'),
+        ('Pagar RD\$4,000', 'San de Contabilidad · a Ana Lucía F. · vence domingo 27 dic'),
+        ('Te llegan RD\$54,000', 'San de Contabilidad · domingo 27 dic'),
+        ('Rifar la entrega', 'San del barrio · sábado 5 dic · 8 de 8 confirmados'),
         ('Cobrar 3 cuotas', 'San de la oficina · 15 dic · Darío S. está atrasado'),
         ('Aprobar un cambio de turno', 'San de la oficina · Franklin T. y Yudelka B.'),
       ]) {
@@ -217,9 +217,9 @@ void main() {
     testWidgets('Pagos: «Te van a pagar» con una línea corta por fila', (WidgetTester tester) async {
       await abrir(tester, '/pagos');
       for (final (String, String) f in <(String, String)>[
-        ('Entrega del sáb 5 dic', 'San del barrio · RD\$8,000 de 8 · falta rifarla'),
+        ('Entrega del sábado 5 dic', 'San del barrio · RD\$8,000 de 8 · falta rifarla'),
         ('Cuota del 15 dic', 'San de la oficina · RD\$8,000 de RD\$18,000 · 2 por confirmar'),
-        ('Cobro del dom 27 dic', 'San de Contabilidad · RD\$54,000 de 11 personas'),
+        ('Cobro del domingo 27 dic', 'San de Contabilidad · RD\$54,000 de 11 personas'),
       ]) {
         expect(find.text(f.$1), findsOneWidget, reason: f.$1);
         expect(find.text(f.$2), findsOneWidget, reason: f.$2);
