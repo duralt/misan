@@ -1,4 +1,5 @@
 import '../datos.dart';
+import '../servidor/modo.dart' show misanApp;
 import 'divisiones_reales.dart' show DivisionReal;
 
 // Todo lo que sale de la app hacia WhatsApp o el portapapeles con un enlace de MiSan se escribe aquí.
@@ -6,7 +7,7 @@ import 'divisiones_reales.dart' show DivisionReal;
 // Son funciones puras, cada una con su prueba; las pantallas no arman estos textos por su cuenta
 // (lo vigila una prueba).
 
-const String _baseDeLaApp = 'https://duralt.github.io/misan/beta/#';
+const String _baseDeLaApp = '$misanApp/#';
 
 /// Un enlace a una pantalla de la app, por ejemplo `enlaceDeLaApp('pagos')`.
 String enlaceDeLaApp(String ruta) => '$_baseDeLaApp/${ruta.replaceFirst(RegExp(r'^/'), '')}';

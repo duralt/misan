@@ -871,7 +871,7 @@ Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas,
                   );
                 }),
               const SizedBox(height: 8),
-              Text(puso == null ? 'Para mover una fecha, usa el lápiz en Armar.' : 'Las fechas las puso $puso.',
+              Text(puso == null ? 'Para mover una fecha, usa el lápiz en Armar.' : 'Las fechas las puso ${conPunto(puso)}',
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ],
           ),

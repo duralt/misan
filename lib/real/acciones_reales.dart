@@ -2,6 +2,7 @@ import '../datos.dart';
 import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado;
 import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
+import '../servidor/modo.dart' show misanApp;
 import 'mensajes.dart';
 import 'sanes_reales.dart';
 import 'opiniones.dart';
@@ -261,13 +262,13 @@ String? codigoDeTexto(String texto) {
 
 /// El enlace de invitación de la versión conectada.
 String enlaceDeInvitacion(String clave) =>
-    'https://duralt.github.io/misan/beta/#/u/${claveNormal(clave).replaceAll('-', '')}';
+    '$misanApp/#/u/${claveNormal(clave).replaceAll('-', '')}';
 
 /// Un código personal de invitación: 16 caracteres que distinguen mayúsculas (no es la clave).
 bool esCodigoPersonal(String texto) => texto.trim().length == 16;
 
 /// El enlace personal de una invitación (el código va tal cual).
-String enlacePersonal(String codigo) => 'https://duralt.github.io/misan/beta/#/u/${codigo.trim()}';
+String enlacePersonal(String codigo) => '$misanApp/#/u/${codigo.trim()}';
 
 /// Lo que se manda al servidor por lo que viene en el enlace: el código tal cual o la clave.
 String claveOCodigo(String texto) => esCodigoPersonal(texto) ? texto.trim() : claveNormal(texto);
