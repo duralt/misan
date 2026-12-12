@@ -62,9 +62,7 @@ chmod 755 "$DIR/kong/kong-entrypoint.sh"
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
 if [[ ! -f "$ENVF" ]]; then
   (umask 077; : > "$ENVF")
-  ENV_NUEVO=1
 else
-  ENV_NUEVO=0
   chmod 600 "$ENVF"
 fi
 
@@ -140,10 +138,8 @@ cambio() { # CLAVE valor-nuevo
   if [[ "$actual" != "$2" ]]; then
     poner_env "$ENVF" "$1" "$2"
     dec "  ajuste cambiado: $1"
-    HUBO_CAMBIOS=1
   fi
 }
-HUBO_CAMBIOS=0
 [[ "$(leer_env "$ENVF" API_HOST)" == "$API_HOST_ARG" ]] || {
   cambio API_HOST "$API_HOST_ARG"
   cambio SUPABASE_PUBLIC_URL "https://${API_HOST_ARG}"

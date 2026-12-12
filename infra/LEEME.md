@@ -1,0 +1,149 @@
+# infra/ · Supabase autoalojado de MiSan (VPS de OVHcloud)
+
+Todo lo necesario para levantar el mismo Supabase de MiSan en un VPS Ubuntu 24.04 LTS
+(4 vCores, 8 GB, 75 GB NVMe). No hay secretos, IP reales ni correos en esta carpeta:
+los secretos se generan **en el servidor** y viven solo en `/opt/misan/<entorno>/.env`.
+
+Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con-guiones>.sslip.io`),
+`<usuario>` (el usuario de despliegue, por defecto `misan`).
+
+## Qué es cada archivo
+
+| Archivo | Para qué |
+|---|---|
+| `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
+| `crear_entorno.sh <entorno> <API_HOST>` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. |
+| `salud.sh <entorno>` | Comprueba contenedores, auth, rest, storage, HTTPS público, disco y memoria. Sale con 1 si algo falla. |
+| `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
+| `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
+| `llaves_para_ci.sh <entorno>` | Imprime `URL`, llave anon, llave service y URL de Postgres (`CLAVE=valor`). Único script que imprime secretos. |
+| `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
+| `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
+| `stack/caddy/Caddyfile` | HTTPS automático, CORS y plantillas de correo internas. |
+| `stack/kong/kong.yml`, `kong-entrypoint.sh` | Puerta de la API (recorte del oficial). |
+| `stack/db/*.sql` | Arranque de Postgres (copias literales del oficial). |
+| `stack/plantillas/*.html` | Correos del código de acceso (llevan `{{ .Token }}`). |
+| `stack/ORIGEN.md` | Commit del Supabase oficial leído, imágenes fijadas y sumas de comprobación. |
+
+## Orden de uso
+
+1. **Llevar `infra/` al servidor** (por ejemplo `git clone` de la rama `infra/ovh`, o `scp -r infra`).
+2. **Instalar** (una vez, como root o con sudo):
+   `sudo LLAVE_SSH_PUBLICA='ssh-ed25519 AAAA… comentario' bash infra/instalar.sh`
+   Si no se pasa `LLAVE_SSH_PUBLICA`, copia las llaves autorizadas de quien lo corre. Sin ninguna llave,
+   **no cierra la contraseña de SSH** y sale con código 3. Después de correrlo, **abrir otra sesión SSH
+   con la llave antes de cerrar la actual**.
+3. **Crear el entorno** (como el usuario de despliegue):
+   `bash infra/crear_entorno.sh piloto <IP-con-guiones>.sslip.io`
+   La primera vez descarga las imágenes (varios minutos) y espera a que todo quede sano.
+4. **Comprobar**: `bash infra/salud.sh piloto`
+5. **Migraciones** (desde un flujo, por túnel SSH): `supabase db push --db-url "$SUPABASE_DB_URL"`
+   con la URL que da `llaves_para_ci.sh`.
+6. **Copias**: `bash infra/copia.sh piloto --para age1…` cada noche (o guardar la llave pública en
+   `/opt/misan/piloto/age_publica.txt`). **Probar la restauración** con `restaurar.sh` antes de dar el piloto por bueno.
+
+### Variables que espera `crear_entorno.sh`
+
+Argumentos: `<entorno>` (minúsculas, números, guiones) y `<API_HOST>` (nombre de dominio; no acepta IP).
+Opcionales (variables de entorno; si no vienen se usan los valores por defecto):
+
+| Variable | Por defecto | Notas |
+|---|---|---|
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | vacías (puerto 587) | Pueden venir vacías al principio. Con `--smtp-stdin` se leen de la entrada estándar como `CLAVE=valor` (no quedan en la lista de procesos). |
+| `SMTP_SENDER` | vacía | Dirección «De:» (va a `GOTRUE_SMTP_ADMIN_EMAIL`). |
+| `SMTP_SENDER_NAME` | `MiSan` | Nombre que ve quien recibe el código. |
+| `SITE_URL` | `https://duralt.github.io/misan/` | Equivale a `site_url` de `config.toml`. |
+| `ADDITIONAL_REDIRECT_URLS` | `https://duralt.github.io/misan/**` | Lista de redirecciones permitidas. |
+| `CORS_ORIGINS` | `https://duralt.github.io` | Orígenes permitidos por Caddy, separados por comas, sin barra final. |
+| `DISABLE_SIGNUP` | `false` | `config.toml` tiene `enable_signup = true`. |
+| `PUERTO_PG`, `PUERTO_KONG` | `5432`, `8000` | Puertos locales (127.0.0.1). |
+
+Segunda corrida con el `.env` ya hecho: **no cambia ningún secreto**; solo aplica las variables que vengan
+puestas (por ejemplo SMTP cuando llegue, o un `API_HOST` nuevo cuando se compre el dominio; al cambiar de
+nombre las sesiones abiertas dejan de valer porque cambia el emisor del token).
+
+Otras variables de los scripts: `USUARIO_DESPLIEGUE`, `LLAVE_SSH_PUBLICA`, `SWAP_GB`, `FORZAR` (`instalar.sh`);
+`AGE_PUBLICA`, `COPIA_RCLONE_DESTINO`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
+`MISAN_RAIZ`, `MISAN_COPIAS` y `MISAN_SIN_DOCKER=1` son ganchos para pruebas en seco.
+
+## Cómo se entra al panel (Studio)
+
+El panel **no sale a internet** (Caddy solo reenvía `/auth/v1`, `/rest/v1` y `/storage/v1`; todo lo demás da 404).
+Se entra por túnel SSH a Kong, que lo protege con usuario y contraseña:
+
+```
+ssh -L 8000:127.0.0.1:8000 <usuario>@<IP>        # y luego abrir http://localhost:8000
+```
+
+Usuario `admin`; la contraseña está en `/opt/misan/<entorno>/.env` (clave `DASHBOARD_PASSWORD`; léela en el
+servidor, los scripts no la imprimen). Postgres, igual, por túnel: `ssh -L 5432:127.0.0.1:5432 <usuario>@<IP>`.
+
+## Qué servicios se quedan y cuáles se quitan (evidencia en `lib/`)
+
+**Se quedan:** `db`, `auth`, `rest`, `storage`, `kong`, `meta` + `studio`, y `caddy` (HTTPS).
+
+| Servicio | Decisión | Evidencia |
+|---|---|---|
+| auth (GoTrue) | Se queda | `lib/servidor/servidor_supabase.dart:46` (`signInWithOtp`) y `:51` (`verifyOTP`, `OtpType.email`); código de 6 dígitos en `lib/pantallas/registro.dart:405`, vigencia 10 min `:233`, reenvío a los 45 s `:231`. |
+| rest (PostgREST) | Se queda | Todo va por `rpc` y `from(...)`: `servidor_supabase.dart:66` (rpc), `:76`, `:95`, `:107` (from). |
+| storage | Se queda, **sin imgproxy** | Solo `uploadBinary` (`servidor_supabase.dart:120`) y `createSignedUrl` (`:130`) sobre el bucket de comprobantes; buckets en `supabase/migrations/20261204120300_almacen.sql:4`. Ninguna transformación de imágenes ni `getPublicUrl` en `lib/`. |
+| pg_cron | Viene en la imagen de Postgres | `supabase/migrations/20261205150000_medios_borradores.sql:978-979` (guardado con `exception when others`: si falla, la migración sigue). |
+| **realtime** | Fuera | 0 coincidencias de `realtime`, `.channel(`, `.stream(` en `lib/`. El único archivo que importa `supabase_flutter` es `servidor_supabase.dart:6`. Se deja el `99-realtime.sql` oficial por si se activa después. |
+| **functions** (edge) | Fuera | 0 coincidencias de `functions.invoke` ni `.functions` en `lib/`. |
+| **imgproxy** | Fuera | Sin transformaciones (ver storage). En storage: `ENABLE_IMAGE_TRANSFORMATION=false`. |
+| **analytics / vector** | Fuera | Studio con `ENABLED_FEATURES_LOGS_ALL=false`; no se usan los SQL `_supabase.sql` ni `logs.sql`. |
+| **supavisor** | Fuera | La app no abre conexiones directas; las migraciones y los flujos van directo a Postgres por túnel. |
+| graphql | Ruta fuera de Kong | `lib/` no lo usa. Se deja `graphql_public` en `PGRST_DB_SCHEMAS` porque `supabase/config.toml:7` lo tiene. |
+
+## Memoria estimada (8 GB)
+
+Límites de contenedor: db 2 GB, studio 1 GB, kong 512 MB, storage 512 MB, auth 256 MB, rest 256 MB, meta 256 MB,
+caddy 128 MB = **≈ 4.9 GB de tope**. Uso esperado en reposo: **≈ 1.5 a 2.5 GB** (estimación, sin medir).
+Queda margen para el sistema, la caché de disco y las copias, más 2 GB de swap con `vm.swappiness=10`.
+
+## Equivalencias con `supabase/config.toml`
+
+| `config.toml` | Servidor |
+|---|---|
+| `[api] schemas` (línea 7) | `PGRST_DB_SCHEMAS=public,graphql_public` |
+| `[api] extra_search_path` (8) | `PGRST_DB_EXTRA_SEARCH_PATH=public,extensions` |
+| `[api] max_rows` (9) | `PGRST_DB_MAX_ROWS=1000` |
+| `[storage] file_size_limit` (22) | `FILE_SIZE_LIMIT=52428800` (50 MiB; los buckets limitan a 300 KB) |
+| `[auth] site_url` (26) | `SITE_URL=https://duralt.github.io/misan/` (el del toml es solo local) |
+| `[auth] jwt_expiry` (27) | `JWT_EXPIRY=3600` |
+| `[auth] enable_signup` (28) | `DISABLE_SIGNUP=false` |
+| (no está en el toml; valores por defecto del CLI) | código de 6 dígitos (por defecto de GoTrue), `MAILER_OTP_EXP=3600`, SMS apagado, anónimos apagados |
+
+Dos decisiones que **no** copian el valor local, para revisar:
+- `ENABLE_EMAIL_AUTOCONFIRM=false`: con `true`, cualquiera podría crear una cuenta confirmada con el correo de otra
+  persona (registro con contraseña) y quedarse con esa identidad. Con `false`, solo entra quien demuestra su correo con el código.
+- `RATE_LIMIT_EMAIL_SENT=120` por hora y `SMTP_MAX_FREQUENCY=30s`: el valor por defecto de GoTrue podría frenar a 26
+  invitados entrando a la vez, y la app permite reenviar a los 45 s.
+
+## Lo que NO se pudo comprobar en seco (por comprobar en el servidor)
+
+En esta máquina **no hay daemon de Docker** (solo el cliente), no hay Caddy ni se puede conectar a ningún servidor.
+Sí se hizo: `bash -n` y `shellcheck` limpios en todos los scripts, `docker compose config` con un `.env` real generado
+por `crear_entorno.sh` (modo en seco), verificación de las firmas y caducidad de las llaves, repetición de
+`crear_entorno.sh` (el `.env` queda idéntico), y `copia.sh`/`restaurar.sh`/`salud.sh` contra un Docker simulado
+(cifrado con `age` real, sumas, rotación de 7, llave equivocada, datos de menos). Queda por comprobar:
+
+1. **Arranque real**: que todas las imágenes bajan y quedan `healthy` (`salud.sh`). Las etiquetas son las del oficial en ese commit, pero no se descargaron aquí.
+2. **Caddy**: la sintaxis del `Caddyfile` (matcher `header_regexp`, `handle` anidados, sitio `http://:8081`, `header +Vary`) no se validó con `caddy validate`. Probar con `docker run --rm -v …/Caddyfile:/etc/caddy/Caddyfile caddy:2 caddy validate --config /etc/caddy/Caddyfile` (necesita las variables `API_HOST` y `CORS_ORIGINS_RE`). También: que el certificado se emite para `*.sslip.io` y que un preflight desde `https://duralt.github.io` devuelve `Access-Control-Allow-Origin`. El oficial usa `caddy:2` (flotante): `crear_entorno.sh` deja los identificadores exactos en `imagenes.txt`; conviene fijar a una `2.x.y` tras la primera corrida.
+3. **Correos con código**: que GoTrue lea las plantillas por `http://caddy:8081/*.html` y que `{{ .Token }}` y el asunto con `{{ .Token }}` se rendericen (los nombres `GOTRUE_MAILER_TEMPLATES_MAGIC_LINK`/`_CONFIRMATION` y `GOTRUE_MAILER_SUBJECTS_*` están en el README de GoTrue; **los asuntos con `.Token` y el uso de `.Token` en las plantillas no están documentados ahí**). Si la plantilla no se puede leer, GoTrue usa la suya (sin código) **sin avisar**: probar un envío real.
+4. **SMTP vacío**: qué hace GoTrue con `SMTP_HOST` vacío (se espera error al pedir código). Hay que dar el SMTP real antes de la prueba de aceptación.
+5. **`GOTRUE_SMTP_MAX_FREQUENCY=30s` y `GOTRUE_RATE_LIMIT_EMAIL_SENT`**: nombres tomados del README de GoTrue (donde aparecen como `SMTP_MAX_FREQUENCY` y `RATE_LIMIT_EMAIL_SENT`); confirmar que la versión v2.199.0 los acepta (los registros de `auth` avisan si no).
+6. **Permisos del volumen `storage-data`** (`/var/lib/storage`): el oficial usa una carpeta del host; aquí es un volumen con nombre. Si las subidas dan error de permisos: `docker compose -p misan-<entorno> exec -u root storage chown -R <uid>: /var/lib/storage`.
+7. **Postgres**: `shared_buffers=512MB` y `effective_cache_size=3GB` se pasan por `-c` (nombres estándar de Postgres; no están en el oficial). Que `pg_cron` quede precargado y `cron.job` tenga `limpiar-borradores` tras las migraciones (`salud.sh` lo avisa). Que `supabase_admin` entre con `PGPASSWORD` del contenedor (lo usan `copia.sh` y `restaurar.sh`; se puede cambiar con `PG_USUARIO_COPIA`).
+8. **Studio detrás de Kong en `http://localhost:8000`** (túnel): el oficial lo sirve desde `SUPABASE_PUBLIC_URL`; algunas pantallas pueden mostrar la URL pública en vez de la local.
+9. **Copias**: que el contenedor `storage` trae `tar` y `find` (imagen basada en Alpine), que `zstd`/`age` se instalan con `apt` en Ubuntu 24.04 (aquí `zstd` se simuló) y la restauración real de un volcado de Supabase (se esperan algunos errores de extensiones; el script los cuenta y compara tablas y filas).
+10. **`instalar.sh`**: no se ejecutó (necesita Ubuntu 24.04 con root). Revisar con atención en la primera corrida: la huella de la llave de Docker, `ufw`, el archivo `sshd_config.d/00-misan.conf` y que `ssh` recargue sin cortar la sesión. En Ubuntu 24.04 `ssh` puede arrancar por socket (`ssh.socket`); se usa `systemctl reload ssh`.
+11. **Docker y `ufw`**: Docker publica puertos saltándose `ufw`. Aquí solo Caddy publica hacia fuera (80/443); Postgres y Kong van a `127.0.0.1`.
+12. **Un segundo entorno en el mismo servidor** (`pruebas`): `crear_entorno.sh` se niega si 80/443 ya están ocupados. Haría falta un Caddy compartido; no está hecho.
+
+## Cosas que conviene saber
+
+- **Copia y llave privada**: la privada de `age` no se guarda en el servidor. Si se pierde, las copias no se abren. Guardarla en dos sitios.
+- **Disco**: Docker rota los registros (10 MB x 3). `salud.sh` avisa al 80 % y falla al 90 %.
+- **Reinicios**: todos los servicios tienen `restart: unless-stopped`. Las actualizaciones automáticas no reinician solas; si `/var/run/reboot-required` existe, reiniciar en un momento tranquilo.
+- **Subir versiones del Supabase oficial**: cambiar las etiquetas de `stack/compose.yml` y `stack/ORIGEN.md` a mano mirando el `docker/versions.md` del oficial; no hay actualización automática.

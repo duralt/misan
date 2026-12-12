@@ -4,6 +4,7 @@
 
 # Dónde viven los entornos y las copias (se pueden mover para pruebas en seco).
 RAIZ_MISAN="${MISAN_RAIZ:-/opt/misan}"
+# shellcheck disable=SC2034  # la usan copia.sh y restaurar.sh
 RAIZ_COPIAS="${MISAN_COPIAS:-/var/copias/misan}"
 
 dec() { printf '%s\n' "$*" >&2; }                 # mensaje normal (a la salida de errores)
