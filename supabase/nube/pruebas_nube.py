@@ -103,12 +103,23 @@ def msg(cuerpo):
 
 
 class Persona:
+    _telefonos = set()
+
+    @staticmethod
+    def telefono_nuevo():
+        """Teléfono de prueba que no repite ninguno de esta corrida (con 28 cuentas en 10 000 números, el azar solo chocaba ~4 % de las veces)."""
+        while True:
+            t = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+            if t not in Persona._telefonos:
+                Persona._telefonos.add(t)
+                return t
+
     def __init__(self, letra, nombre):
         self.letra = letra
         self.nombre = nombre
         self.correo = f"prueba-{CORRIDA}-{letra}{DOMINIO}"
         self.clave = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
-        self.telefono = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+        self.telefono = Persona.telefono_nuevo()
         self.id = None
         self.jwt = None
 
@@ -138,11 +149,16 @@ def seguro_borrar(correo, codigo):
 
 
 def crear_persona(p):
-    st, r = http("POST", "/auth/v1/admin/users", {
-        "email": p.correo, "password": p.clave, "email_confirm": True,
-        "phone": p.telefono.lstrip("+"), "phone_confirm": True,
-        "user_metadata": {"nombre": p.nombre, "apellido": "Prueba"},
-    }, llave=SERVICIO)
+    for _intento in range(8):
+        st, r = http("POST", "/auth/v1/admin/users", {
+            "email": p.correo, "password": p.clave, "email_confirm": True,
+            "phone": p.telefono.lstrip("+"), "phone_confirm": True,
+            "user_metadata": {"nombre": p.nombre, "apellido": "Prueba"},
+        }, llave=SERVICIO)
+        if st == 422 and "hone" in msg(r):  # el teléfono ya lo tiene otra cuenta (otra corrida a la vez): se prueba con otro
+            p.telefono = Persona.telefono_nuevo()
+            continue
+        break
     if st >= 300 or not isinstance(r, dict) or "id" not in r:
         raise RuntimeError(f"no se pudo crear la cuenta {p.letra}: {st} {msg(r)}")
     p.id = r["id"]
@@ -1536,8 +1552,11 @@ def bloque_af(A, B, C, D, creadas):
     extras = []
     for i in range(23):
         p = Persona(f"x{i + 1}", f"Extra{i + 1}")
-        crear_persona(p)
-        creadas.append(p)
+        try:
+            crear_persona(p)
+        finally:
+            if p.id:  # aunque falle el inicio de sesión, la cuenta ya existe y se limpia al final
+                creadas.append(p)
         extras.append(p)
         http("POST", "/rest/v1/rpc/validar_telefono", {"p_persona": p.id, "p_telefono": p.telefono}, llave=SERVICIO)
     # E no entra: las pruebas de abuso la usan como persona de afuera (sin ningún san)
