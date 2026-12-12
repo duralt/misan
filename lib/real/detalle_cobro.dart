@@ -1,4 +1,4 @@
-import '../datos.dart' show montoPegado, rd, fechaCorta;
+import '../datos.dart' show montoPegado, rd, fechaCorta, fechaSinDia;
 import '../servidor/servidor.dart';
 import 'sesion_real.dart';
 

@@ -1,4 +1,4 @@
-import '../datos.dart' show fechaCorta, fechaLarga, rd, sanPorId;
+import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, rd, sanPorId;
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
