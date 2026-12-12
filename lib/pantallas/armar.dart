@@ -1541,7 +1541,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(_fechaLarga(_a.fechas[i]), style: t.textTheme.bodyLarge),
+                  Text('${fechaCortaInicial(_a.fechas[i])} ${_a.fechas[i].year}', style: t.textTheme.bodyLarge),
                   if (_a.eleccionAbierta && _a.abiertas.contains(i) && _a.faltanEn(i) > 0)
                     Text(
                       'Se puede elegir',

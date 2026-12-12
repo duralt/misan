@@ -293,7 +293,7 @@ class _FilaFecha extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      '${fechaCorta(fecha)} ${fecha.year}',
+                      '${fechaCortaInicial(fecha)} ${fecha.year}',
                       style: _cifras(t.textTheme.titleMedium!),
                     ),
                   ),

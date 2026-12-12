@@ -664,7 +664,7 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
             Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
               for (int i = 0; i < fechas.length && i < cobros.length; i++)
                 Fila(
-                  titulo: '${fechaCorta(fechas[i])} ${fechas[i].year}',
+                  titulo: '${fechaCortaInicial(fechas[i])} ${fechas[i].year}',
                   subtitulo: cobros[i].isEmpty
                       ? 'Sin turno todavía'
                       : cobros[i].map((Cobro c) => c.miembro.corto).join(' y '),
