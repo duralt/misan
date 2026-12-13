@@ -39,7 +39,11 @@ jobs:
         run: |
           command -v sshd >/dev/null || sudo apt-get install -y -q openssh-server >/dev/null
           sudo systemctl start ssh 2>/dev/null || sudo service ssh start
-          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/llave"
+          # La llave se hace con el mismo código de la página que usa Alexis en el teléfono, y se
+          # comprueba con el ssh-keygen de verdad antes de usarla para todo el ensayo.
+          node .github/scripts/llave_de_pagina.js "$RUNNER_TEMP/llave"
+          test "$(ssh-keygen -y -f "$RUNNER_TEMP/llave" | cut -d' ' -f1-2)" = "$(cut -d' ' -f1-2 "$RUNNER_TEMP/llave.pub")"
+          echo "::notice::ENSAYO SSH bien: la llave hecha con el código de la página es válida para OpenSSH"
           install -d -m 700 ~/.ssh
           cat "$RUNNER_TEMP/llave.pub" >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
