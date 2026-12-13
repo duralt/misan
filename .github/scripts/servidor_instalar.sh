@@ -79,6 +79,16 @@ if [ -n "$APP_ALIAS_PEDIDO" ]; then
   for a in ${APP_ALIAS_PEDIDO//,/ }; do nombre_ok "$a" || { echo "::error::app_alias no válido"; exit 1; }; done
   APP_PREFIJO="${APP_PREFIJO}APP_ALIAS='$APP_ALIAS_PEDIDO' "
 fi
+# La portada (misan.do): mientras no se publique una, el servidor manda a la app.
+PORTADA_HOST_PEDIDO="${PORTADA_HOST_PEDIDO:-}"; PORTADA_ALIAS_PEDIDO="${PORTADA_ALIAS_PEDIDO:-}"
+if [ -n "$PORTADA_HOST_PEDIDO" ]; then
+  nombre_ok "$PORTADA_HOST_PEDIDO" || { echo "::error::portada_host no válido"; exit 1; }
+  APP_PREFIJO="${APP_PREFIJO}PORTADA_HOST='$PORTADA_HOST_PEDIDO' "
+fi
+if [ -n "$PORTADA_ALIAS_PEDIDO" ]; then
+  for a in ${PORTADA_ALIAS_PEDIDO//,/ }; do nombre_ok "$a" || { echo "::error::portada_alias no válido"; exit 1; }; done
+  APP_PREFIJO="${APP_PREFIJO}PORTADA_ALIAS='$PORTADA_ALIAS_PEDIDO' "
+fi
 if [ -n "$CORS_EXTRA" ]; then
   [[ "$CORS_EXTRA" =~ ^https://[a-z0-9.-]+(,https://[a-z0-9.-]+)*$ ]] || { echo "::error::cors_extra no válido (https://nombre[,https://nombre])"; exit 1; }
   APP_PREFIJO="${APP_PREFIJO}CORS_ORIGINS='$CORS_EXTRA' "

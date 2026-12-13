@@ -28,6 +28,14 @@ on:
         description: 'Nombres que redirigen a la app (www.misan.do), separados por coma. Vacío = como esté'
         type: string
         default: ''
+      portada_host:
+        description: 'Nombre de la portada (misan.do). Mientras no haya portada publicada, manda a la app. Vacío = como esté'
+        type: string
+        default: ''
+      portada_alias:
+        description: 'Nombres que redirigen a la portada (www.misan.do), separados por coma. Vacío = como esté'
+        type: string
+        default: ''
       cors_extra:
         description: 'Otros orígenes que pueden usar la API además de la app (https://…). Vacío = ninguno más'
         type: string
@@ -67,6 +75,8 @@ jobs:
           API_HOST: ${{ inputs.api_host }}
           APP_HOST_PEDIDO: ${{ inputs.app_host }}
           APP_ALIAS_PEDIDO: ${{ inputs.app_alias }}
+          PORTADA_HOST_PEDIDO: ${{ inputs.portada_host }}
+          PORTADA_ALIAS_PEDIDO: ${{ inputs.portada_alias }}
           CORS_EXTRA: ${{ inputs.cors_extra }}
           INFRA_DIR: _infra/infra
           DE_PRUEBA: ${{ inputs.entorno == 'pruebas' && '1' || '0' }}
