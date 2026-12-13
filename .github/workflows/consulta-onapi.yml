@@ -27,6 +27,6 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Consultar
         env:
-          MODO: explorar
+          MODO: buscar
           TEXTOS: 'MI SAN|MISAN'
         run: python3 .github/scripts/consulta_onapi.py

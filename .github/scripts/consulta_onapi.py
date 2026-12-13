@@ -3,14 +3,19 @@
 
 MODO=explorar  Imprime solo la forma técnica de la página: archivos, pedidos de red,
                nombres de campos y errores. Nunca valores de los resultados.
+MODO=buscar    Busca cada texto y muestra solo los signos cuyo nombre es «MI SAN» / «MISAN»
+               o empieza así: nombre, tipo, clases, actividad, números, fechas y estado.
+               De los demás resultados solo dice cuántos son.
 El registro donde esto corre es público: aquí no se imprime ningún titular ni dato de persona.
 """
 import json
 import os
 import re
+import unicodedata
 
 from playwright.sync_api import sync_playwright
 
+MODO = os.environ.get("MODO", "explorar")
 TEXTOS = [t.strip() for t in os.environ.get("TEXTOS", "MI SAN").split("|") if t.strip()]
 ENTRADAS = [
     "https://www.onapi.gob.do/busquedas2021/signos/buscar",
@@ -48,6 +53,54 @@ def forma(v, prof=0):
     if isinstance(v, list):
         return [f"lista de {len(v)}", forma(v[0], prof + 1)] if v else ["lista vacía"]
     return type(v).__name__
+
+
+def norm(s):
+    s = unicodedata.normalize("NFD", s or "")
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn").upper()
+    return re.sub(r"[^A-Z0-9]+", " ", s).strip()
+
+
+EXACTO = re.compile(r"(^| )(MI SAN|MISAN)( |$)")
+CERCA = re.compile(r"(^| )(MI SAN|MISAN)")
+# Lo único que sale al registro público. Nunca: titular, gestor, domicilio, imágenes.
+CAMPOS = ("texto", "tipo", "subTipo", "tipoSigno", "clases", "aplicadoAProteger", "certificado",
+          "expedicion", "vencimiento", "enTramite", "status")
+
+
+def buscar():
+    vistos = set()
+    with sync_playwright() as p:
+        nav = p.chromium.launch()
+        page = nav.new_context(locale="es-DO", viewport={"width": 1280, "height": 900}).new_page()
+        page.goto(ENTRADAS[0], wait_until="networkidle", timeout=60000)
+        campo = page.locator("input[name='texto']:visible")
+        campo.wait_for(timeout=30000)
+        for texto in TEXTOS:
+            campo.fill("")
+            campo.fill(texto)
+            try:
+                with page.expect_response(lambda r: "/bsapi26/signos?" in r.url, timeout=45000) as info:
+                    campo.press("Enter")
+                resp = info.value
+                datos = resp.json() if resp.status == 200 else []
+                print(f"\n== «{texto}» · respuesta {resp.status} · {len(datos)} resultados ==")
+            except Exception as e:  # noqa: BLE001
+                print(f"\n::warning::«{texto}»: sin respuesta ({type(e).__name__})")
+                continue
+            exactos = [d for d in datos if EXACTO.search(norm(d.get("texto")))]
+            cerca = [d for d in datos if d not in exactos and CERCA.search(norm(d.get("texto")))]
+            print(f"   nombre igual: {len(exactos)} · empieza igual: {len(cerca)} · otros que no se muestran: {len(datos) - len(exactos) - len(cerca)}")
+            for marca, grupo in (("IGUAL", exactos), ("PARECIDO", cerca)):
+                for d in grupo:
+                    if d.get("id") in vistos:
+                        continue
+                    vistos.add(d.get("id"))
+                    fila = {k: (str(d.get(k))[:170] if d.get(k) is not None else None) for k in CAMPOS}
+                    fila["expediente"] = f"{d.get('serieExpediente')}-{d.get('numeroExpediente')}"
+                    print(f"   [{marca}] " + json.dumps(fila, ensure_ascii=False))
+            page.wait_for_timeout(1500)
+        nav.close()
 
 
 def main():
@@ -152,4 +205,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    buscar() if MODO == "buscar" else main()
