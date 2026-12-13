@@ -2,9 +2,9 @@
 // Los `**…**` son negritas; las líneas que empiezan con «- » son viñetas; la primera línea con «# » es el título.
 
 /// La versión de los términos y del aviso de privacidad que se pide aceptar.
-const String versionDeTerminos = '2026-12-06';
+const String versionDeTerminos = '2026-12-13';
 
-const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del piloto, 6 de diciembre de 2026)
+const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del piloto, 13 de diciembre de 2026)
 
 **1. Qué es MiSan.** MiSan es una libreta para llevar un san entre personas que se conocen: quién participa, cuánto se paga, a quién le toca cobrar y qué pagos se han hecho.
 
@@ -25,7 +25,7 @@ const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del 
 **9. Cambios.** Si estos términos cambian, te lo avisamos dentro de la app y te pedimos aceptarlos otra vez.
 ''';
 
-const String textoAvisoDePrivacidad = r'''# Aviso de privacidad de MiSan (versión del piloto, 6 de diciembre de 2026)
+const String textoAvisoDePrivacidad = r'''# Aviso de privacidad de MiSan (versión del piloto, 13 de diciembre de 2026)
 
 **1. Qué datos guardamos.**
 - Tu nombre y tu correo.
@@ -45,9 +45,9 @@ const String textoAvisoDePrivacidad = r'''# Aviso de privacidad de MiSan (versi�
 - Tu correo no se le muestra a las demás personas.
 - Quien administra MiSan puede ver los datos para dar soporte y corregir errores.
 
-**4. Dónde se guardan.** En servidores de un proveedor de servicios en la nube contratado para MiSan. La conexión va cifrada.
+**4. Dónde se guardan.** En servidores de un proveedor de servicios en la nube contratado para MiSan. La conexión va cifrada. Cada día se hace una copia de seguridad para no perder los datos si algo falla.
 
-**5. Cuánto tiempo.** Mientras tengas tu cuenta. Si la borras: se borran tu nombre de la cuenta, tu correo, tu celular, tu cuenta de cobro, tus avisos y tus comprobantes (los archivos pueden tardar unos días en borrarse). En los sanes que ya terminaron queda tu nombre como aparecía en el san, sin tu cuenta, para no dañar el registro de las demás personas.
+**5. Cuánto tiempo.** Mientras tengas tu cuenta. Si la borras: se borran tu nombre de la cuenta, tu correo, tu celular, tu cuenta de cobro, tus avisos y tus comprobantes (los archivos pueden tardar unos días en borrarse). En los sanes que ya terminaron queda tu nombre como aparecía en el san, sin tu cuenta, para no dañar el registro de las demás personas. Las copias de seguridad se borran solas a los pocos días; hasta entonces, lo que borraste sigue en esas copias, que solo se usan para recuperar el servicio después de una falla.
 
 **6. Tus opciones.** Puedes cambiar tu nombre, tu celular y tu cuenta de cobro en Perfil, y puedes borrar tu cuenta. Para cualquier duda sobre tus datos, usa «Reportar un problema».
 ''';

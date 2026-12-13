@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/comprobante_real.dart' show enlaceDeComprobanteVer;
 import 'package:misan/real/avisos_reales.dart';
+import 'package:misan/real/textos_legales.dart' show versionDeTerminos, textoAvisoDePrivacidad;
 import 'package:misan/real/pagos_reales.dart';
 
 import 'real_ayuda.dart';
@@ -297,7 +298,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'aceptar_terminos'), 1);
     expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'aceptar_terminos').$2,
-        <String, Object?>{'p_version': '2026-12-06'});
+        <String, Object?>{'p_version': '2026-12-13'});
     await cerrar(tester);
   });
 
@@ -319,23 +320,39 @@ void main() {
 
   testWidgets('cuenta que ya aceptó esta versión: no sale la hoja', (tester) async {
     final ServidorFalso f = servidorConSesion();
-    f.tablas['personas']!.first['terminos_version'] = '2026-12-06';
-    f.tablas['personas']!.first['terminos_aceptados_en'] = '2026-12-06T10:00:00Z';
+    f.tablas['personas']!.first['terminos_version'] = '2026-12-13';
+    f.tablas['personas']!.first['terminos_aceptados_en'] = '2026-12-13T10:00:00Z';
     prepararReal(f);
     await abrir(tester, '/inicio');
     expect(find.text('Antes de seguir'), findsNothing);
     await cerrar(tester);
   });
 
+  testWidgets('cuenta que aceptó la versión anterior (2026-12-06): vuelve a salir la hoja', (tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.tablas['personas']!.first['terminos_version'] = '2026-12-06';
+    f.tablas['personas']!.first['terminos_aceptados_en'] = '2026-12-06T10:00:00Z';
+    prepararReal(f);
+    await abrir(tester, '/inicio');
+    expect(find.text('Antes de seguir'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  test('guardiana: el aviso habla de la copia de seguridad y la versión es 2026-12-13', () {
+    expect(versionDeTerminos, '2026-12-13');
+    expect(textoAvisoDePrivacidad, contains('copia de seguridad'));
+    expect(textoAvisoDePrivacidad, contains('Las copias de seguridad se borran solas'));
+  });
+
   testWidgets('/terminos y /privacidad se leen sin sesión', (tester) async {
     prepararReal(ServidorFalso());
     await abrir(tester, '/terminos');
-    expect(find.text('Términos de uso de MiSan (versión del piloto, 6 de diciembre de 2026)'), findsOneWidget);
+    expect(find.text('Términos de uso de MiSan (versión del piloto, 13 de diciembre de 2026)'), findsOneWidget);
     expect(find.textContaining('MiSan no guarda ni mueve dinero.', findRichText: true), findsOneWidget);
     await cerrar(tester);
     prepararReal(ServidorFalso());
     await abrir(tester, '/privacidad');
-    expect(find.text('Aviso de privacidad de MiSan (versión del piloto, 6 de diciembre de 2026)'), findsOneWidget);
+    expect(find.text('Aviso de privacidad de MiSan (versión del piloto, 13 de diciembre de 2026)'), findsOneWidget);
     await cerrar(tester);
   });
 }
