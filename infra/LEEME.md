@@ -21,9 +21,11 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `probar_restauracion.sh <entorno>` | Prueba no destructiva (vale en el real): copia temporal cifrada + restauración en base aparte + comparación de tablas y filas. |
 | `copia_nocturna.sh <entorno>` | Lo que corre el crontab: `copia.sh` con `copia.log` acotado (rota a `copia.log.1` al pasar 1 MB). |
 | `ensayo.sh <fase>` | Ensayo completo en un runner con Docker (sin dominio ni VPS): `levantar`, `comprobar`, `copia`, `apagar`. No llama a `instalar.sh`. |
+| `desplegar_app.sh <entorno> <archivo.tar.gz>` | Publica una versión de la app web (`--volver` regresa a la anterior, `--estado` dice cuál está en línea). |
 | `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
-| `stack/caddy/Caddyfile` | HTTPS automático, CORS y plantillas de correo internas. |
+| `stack/caddy/Caddyfile` | HTTPS automático, CORS y plantillas de correo internas. Al final importa `sitios/*.caddy`. |
+| `stack/caddy/app.caddy.plantilla`, `sitios/app.caddy` | Sitio de la app web; `crear_entorno.sh` lo escribe en `sitios/app.caddy` solo si hay `APP_HOST`. |
 | `stack/kong/kong.yml`, `kong-entrypoint.sh` | Puerta de la API (recorte del oficial). |
 | `stack/db/*.sql` | Arranque de Postgres (copias literales del oficial). |
 | `stack/plantillas/*.html` | Correos del código de acceso (llevan `{{ .Token }}`). |
@@ -66,8 +68,20 @@ puestas (por ejemplo SMTP cuando llegue, o un `API_HOST` nuevo cuando se compre 
 nombre las sesiones abiertas dejan de valer porque cambia el emisor del token).
 
 Otras variables de los scripts: `USUARIO_DESPLIEGUE`, `LLAVE_SSH_PUBLICA`, `SWAP_GB`, `FORZAR` (`instalar.sh`);
-`AGE_PUBLICA`, `RATE_LIMIT_VERIFY`, `RATE_LIMIT_OTP`, `RATE_LIMIT_TOKEN_REFRESH` (`crear_entorno.sh`), `AGE_PUBLICA` (`copia.sh`), `COPIA_RCLONE_DESTINO`, `COPIA_SIN_RCLONE`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
+`APP_HOST`, `APP_ALIAS`, `AGE_PUBLICA`, `RATE_LIMIT_VERIFY`, `RATE_LIMIT_OTP`, `RATE_LIMIT_TOKEN_REFRESH` (`crear_entorno.sh`), `AGE_PUBLICA` (`copia.sh`), `COPIA_RCLONE_DESTINO`, `COPIA_SIN_RCLONE`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
 `MISAN_RAIZ`, `MISAN_COPIAS` y `MISAN_SIN_DOCKER=1` (tampoco toca el crontab) son ganchos para pruebas en seco.
+
+## La app y el dominio
+
+La app web se sirve desde el mismo servidor con Caddy, en un nombre propio (p. ej. `misan.do`); la API queda en `api.misan.do`. GitHub Pages queda solo para maqueta/beta.
+
+1. **DNS** (en el panel donde se compró el dominio): tres registros **A**, los tres a la IP del servidor: `misan.do`, `www.misan.do` y `api.misan.do`. **Nunca registros AAAA** (el servidor no está preparado para IPv6). Esperar a que resuelvan antes del paso 2 (Caddy pide el certificado al primer acceso y falla si el nombre aún no apunta al servidor).
+2. **Instalar** con los dos nombres: `APP_HOST=misan.do APP_ALIAS=www.misan.do bash crear_entorno.sh <entorno> api.misan.do`. Esto también deja `SITE_URL=https://misan.do/`, `ADDITIONAL_REDIRECT_URLS=https://misan.do/**` y `CORS_ORIGINS=https://misan.do` (la API deja de aceptar el origen de la maqueta; para sumar orígenes, `CORS_ORIGINS=…` explícito se SUMA al de la app). Se puede repetir después para añadir o cambiar los nombres. En pruebas: `app.<ip-con-guiones>.sslip.io`.
+3. **Publicar la app**: `bash desplegar_app.sh <entorno> build-web.tar.gz` (el contenido de `build/web` comprimido; trae `index.html`, `flutter_bootstrap.js` y `ahora.json` en la raíz). Valida el paquete (sin rutas absolutas, `..` ni enlaces; con tope de peso), lo deja en `app/versiones/<sha>-<fecha>/`, cambia el enlace `app/actual` de golpe y guarda las últimas 5. No reinicia nada. `--volver` regresa a la anterior (repetido, vuelve a la nueva). Hasta que haya una versión, `https://misan.do` responde 503 «MiSan se está preparando».
+
+`www.misan.do` redirige con 308 a `misan.do` conservando la ruta. Caché: `no-cache` para `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `ahora.json`, `manifest.json` y `version*.json`; un año e `immutable` para `main.*.dart.js`; una hora para lo demás. Cabeceras: `nosniff`, `Referrer-Policy`, HSTS de un año y `frame-ancestors 'none'` (sin una política de contenido más estricta: rompería CanvasKit de Flutter). `llaves_para_ci.sh --app` añade `MISAN_APP_URL`; `salud.sh` revisa `https://<APP_HOST>/ahora.json`.
+
+Por comprobar (lo valida el ensayo): el `import sitios/*.caddy` y el fragmento `(servir_app)` definido en un archivo importado con `caddy validate`.
 
 ## Marca de entorno de prueba y copias en el propio servidor
 

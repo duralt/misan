@@ -87,6 +87,24 @@ else
   esperar 404 "$c" "el panel no sale por internet (https://${HOST}/)"
 fi
 
+# 4b) La app web (solo si el entorno la sirve: APP_HOST)
+APP_HOST_S=$(leer_env "$DIR/.env" APP_HOST || true)
+if [[ -n "$APP_HOST_S" ]]; then
+  if [[ ! -f "$DIR/app/actual/index.html" ]]; then
+    aviso "app web: todavía no hay ninguna versión publicada (desplegar_app.sh); https://${APP_HOST_S} responde 503 «se está preparando»"
+  elif [[ "${SALUD_SIN_PUBLICO:-0}" == "1" ]]; then
+    aviso "app web: prueba pública saltada (SALUD_SIN_PUBLICO=1)"
+  else
+    cuerpo_app=$(curl -sS --max-time 10 -w '\n%{http_code}' "https://${APP_HOST_S}/ahora.json" 2>/dev/null || true)
+    c="${cuerpo_app##*$'\n'}"
+    if [[ "$c" == "200" && "$cuerpo_app" == *'"version"'* ]]; then
+      ok "app web https://${APP_HOST_S}/ahora.json -> 200 con versión"
+    else
+      falla "app web https://${APP_HOST_S}/ahora.json -> ${c:-000} (se esperaba 200 con «version»)"
+    fi
+  fi
+fi
+
 # 5) Disco (la carpeta del entorno y la de Docker) y memoria
 uso_disco() { df --output=pcent "$1" 2>/dev/null | tail -1 | tr -dc '0-9'; }
 for ruta in "$DIR" /var/lib/docker; do

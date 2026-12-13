@@ -336,7 +336,8 @@ services:
       API_HOST: ${API_HOST}
       CORS_ORIGINS_RE: ${CORS_ORIGINS_RE}
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy:ro
+      - ./app:/srv/app:ro
       - ./plantillas:/plantillas:ro
       - caddy-data:/data
       - caddy-config:/config

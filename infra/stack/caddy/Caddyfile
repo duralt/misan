@@ -60,3 +60,6 @@ http://:8081 {
 	root * /plantillas
 	file_server
 }
+
+# Sitio de la app web (solo existe si el entorno tiene APP_HOST; ver app.caddy.plantilla).
+import sitios/*.caddy

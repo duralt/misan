@@ -5,7 +5,7 @@
 #   ensayo.sh levantar     arranca el stack («ensayo»), un atrapacorreos y corre salud.sh
 #   ensayo.sh comprobar    (después de aplicar las migraciones) Caddy/CORS, correo con código,
 #                          frecuencia de correos, almacén, Postgres/pg_cron, panel, marca de prueba, llaves por modo,
-#                          borrar_entorno y tarea nocturna
+#                          borrar_entorno, tarea nocturna y la app web (Caddy, caché, cabeceras, alias, desplegar_app.sh)
 #   ensayo.sh copia        probar_restauracion.sh: copia cifrada real + restauración real
 #   ensayo.sh apagar       baja todo y borra volúmenes y carpetas
 #
@@ -33,7 +33,11 @@ API_HOST_ENSAYO=ensayo.localhost
 MAILPIT_IMAGEN="${MAILPIT_IMAGEN:-axllent/mailpit:v1.34.1}"
 MAILPIT_NOMBRE=misan-ensayo-mailpit
 MAILPIT_API="http://127.0.0.1:8025"
-ORIGEN_BUENO="https://duralt.github.io"
+# La app se sirve desde el propio servidor: su origen es el único que la API acepta (CORS).
+APP_HOST_ENSAYO=app.ensayo.localhost
+APP_ALIAS_ENSAYO=www.ensayo.localhost
+ORIGEN_BUENO="https://${APP_HOST_ENSAYO}"
+ORIGEN_ANTIGUO="https://duralt.github.io"   # el de la maqueta: en este entorno debe quedar RECHAZADO
 ORIGEN_MALO="https://otro.example"
 
 MALOS=0
@@ -107,6 +111,8 @@ fase_levantar() {
   export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
   # Límites bajos SOLO para el ensayo (los de verdad son 150/150/1500 por IP cada 5 min)
   export RATE_LIMIT_VERIFY=5 RATE_LIMIT_OTP=5
+  # La app web servida por Caddy en su propio nombre (*.localhost: la prueba apunta con --resolve)
+  export APP_HOST="$APP_HOST_ENSAYO" APP_ALIAS="$APP_ALIAS_ENSAYO"
   # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales
   if ! MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" --de-prueba >/dev/null 2>&1; then
     mal "crear_entorno.sh (preparación en seco) falló"; return
@@ -117,7 +123,7 @@ fase_levantar() {
   local imagen salida
   imagen=$(awk '$1 == "image:" && $2 ~ /^caddy:/ {print $2; exit}' "$DIR/compose.yml")
   if salida=$(docker run --rm -e "API_HOST=$(leer_env "$ENVF" API_HOST)" -e "CORS_ORIGINS_RE=$(leer_env "$ENVF" CORS_ORIGINS_RE)" \
-        -v "$DIR/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$imagen" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
+        -v "$DIR/caddy:/etc/caddy:ro" "$imagen" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
     bien "Caddyfile válido con $imagen (caddy validate)"
   else
     mal "caddy validate rechazó el Caddyfile: $(printf '%s' "$salida" | tail -n 8 | tr '\n' ' ')"
@@ -263,6 +269,132 @@ fase_comprobar() {
       done
     done
   fi
+
+  # ---- a2) La app web (APP_HOST) servida por Caddy ----
+  local app_curl=(curl -ksS --max-time 15 --resolve "${APP_HOST_ENSAYO}:443:127.0.0.1" --resolve "${APP_ALIAS_ENSAYO}:443:127.0.0.1")
+  local ua="https://${APP_HOST_ENSAYO}" cuerpo cc
+  # El .env del entorno quedó apuntando a la app
+  if [[ "$(leer_env "$ENVF" SITE_URL)" == "${ua}/" && "$(leer_env "$ENVF" ADDITIONAL_REDIRECT_URLS)" == "${ua}/**" && "$(leer_env "$ENVF" CORS_ORIGINS)" == "$ua" ]]; then
+    bien "app: SITE_URL, redirecciones de GoTrue y CORS apuntan solo a $ua"
+  else
+    mal "app: SITE_URL / ADDITIONAL_REDIRECT_URLS / CORS_ORIGINS no quedaron en $ua"
+  fi
+  # La API acepta el origen de la app y RECHAZA el de la maqueta en este entorno
+  "${caddy_curl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre_ant.txt" -H "Origin: $ORIGEN_ANTIGUO" \
+    -H 'Access-Control-Request-Method: GET' "$u/rest/v1/" 2>/dev/null
+  acao=$(cabecera_de Access-Control-Allow-Origin "$TMP/pre_ant.txt")
+  if [[ -z "$acao" ]]; then bien "app: la API rechaza el origen de la maqueta ($ORIGEN_ANTIGUO) en este entorno"
+  else mal "app: la API aceptó $ORIGEN_ANTIGUO (Allow-Origin: $acao); en este entorno solo debe aceptar $ua"; fi
+
+  # Sin versión publicada: 503 «se está preparando», sin caché
+  cuerpo=$("${app_curl[@]}" -D "$TMP/app0.txt" "$ua/" 2>/dev/null || true)
+  cc=$(head -n1 "$TMP/app0.txt" | tr -d '\r' | awk '{print $2}')
+  if [[ "$cc" == "503" && "$cuerpo" == *"se está preparando"* && "$(cabecera_de Cache-Control "$TMP/app0.txt")" == "no-store" ]]; then
+    bien "app: sin versión publicada responde 503 «MiSan se está preparando» (no-store)"
+  else
+    mal "app: sin versión publicada se esperaba 503 con «se está preparando» y no-store (estado «${cc:-?}»)"
+  fi
+
+  # Paquete de ejemplo (una app mínima con la forma de la de verdad)
+  local pk="$TMP/paq"
+  armar_app() { # sha marca archivo.tgz
+    rm -rf "$pk"; mkdir -p "$pk/assets"
+    # relleno: Caddy no comprime respuestas de menos de 512 bytes
+    printf '<html>%s %s</html>\n' "$2" "$(head -c 1500 /dev/zero | tr '\0' 'a')" > "$pk/index.html"
+    echo 'bootstrap' > "$pk/flutter_bootstrap.js"
+    echo 'sw' > "$pk/flutter_service_worker.js"
+    echo '{}' > "$pk/manifest.json"
+    echo '{}' > "$pk/version.$1.json"
+    echo 'dart' > "$pk/main.$1.dart.js"
+    echo 'texto' > "$pk/assets/x.txt"
+    printf '{"version":"1.0.0+1","sha":"%s"}\n' "$1" > "$pk/ahora.json"
+    tar -czf "$3" -C "$pk" .
+  }
+  armar_app abc1234 MARCA-UNO "$TMP/uno.tgz"
+  armar_app def5678 MARCA-DOS "$TMP/dos.tgz"
+  if sal=$(bash "$AQUI/desplegar_app.sh" "$ENTORNO" "$TMP/uno.tgz" 2>&1); then
+    bien "app: desplegar_app.sh publicó la versión 1"
+  else
+    mal "app: desplegar_app.sh falló con un paquete bueno: $(printf '%s' "$sal" | tail -n 3 | tr '\n' ' ')"
+  fi
+  cuerpo=$("${app_curl[@]}" -D "$TMP/app1.txt" "$ua/" 2>/dev/null || true)
+  cc=$(head -n1 "$TMP/app1.txt" | tr -d '\r' | awk '{print $2}')
+  if [[ "$cc" == "200" && "$cuerpo" == *MARCA-UNO* ]]; then bien "app: https://$APP_HOST_ENSAYO/ sirve el index.html publicado"
+  else mal "app: GET / dio «${cc:-?}» o no trae el index publicado"; fi
+
+  # Cache-Control por clase de archivo
+  local par ruta_a esperado obtenido
+  for par in "/|no-cache" "/index.html|no-cache" "/flutter_bootstrap.js|no-cache" "/flutter_service_worker.js|no-cache" \
+             "/ahora.json|no-cache" "/manifest.json|no-cache" "/version.abc1234.json|no-cache" \
+             "/main.abc1234.dart.js|public, max-age=31536000, immutable" "/assets/x.txt|public, max-age=3600"; do
+    ruta_a="${par%%|*}"; esperado="${par#*|}"
+    "${app_curl[@]}" -o /dev/null -D "$TMP/app_c.txt" "$ua$ruta_a" 2>/dev/null
+    obtenido=$(cabecera_de Cache-Control "$TMP/app_c.txt")
+    if [[ "$obtenido" == "$esperado" ]]; then bien "app: Cache-Control de $ruta_a = $esperado"
+    else mal "app: Cache-Control de $ruta_a es «${obtenido:-ninguno}» (se esperaba «$esperado»)"; fi
+  done
+
+  # Cabeceras de seguridad
+  "${app_curl[@]}" -o /dev/null -D "$TMP/app_s.txt" "$ua/" 2>/dev/null
+  local fallos_s=""
+  [[ "$(cabecera_de X-Content-Type-Options "$TMP/app_s.txt")" == "nosniff" ]] || fallos_s+=" X-Content-Type-Options"
+  [[ "$(cabecera_de Referrer-Policy "$TMP/app_s.txt")" == "strict-origin-when-cross-origin" ]] || fallos_s+=" Referrer-Policy"
+  [[ "$(cabecera_de Strict-Transport-Security "$TMP/app_s.txt")" == "max-age=31536000" ]] || fallos_s+=" Strict-Transport-Security"
+  [[ "$(cabecera_de Content-Security-Policy "$TMP/app_s.txt")" == "frame-ancestors 'none'" ]] || fallos_s+=" Content-Security-Policy"
+  if [[ -z "$fallos_s" ]]; then bien "app: cabeceras de seguridad (nosniff, Referrer-Policy, HSTS, frame-ancestors) correctas"
+  else mal "app: cabeceras de seguridad que no coinciden:$fallos_s"; fi
+
+  # Compresión
+  "${app_curl[@]}" -o /dev/null -D "$TMP/app_z.txt" -H 'Accept-Encoding: gzip' "$ua/index.html" 2>/dev/null
+  obtenido=$(cabecera_de Content-Encoding "$TMP/app_z.txt")
+  if [[ "$obtenido" == "gzip" || "$obtenido" == "zstd" ]]; then bien "app: respuestas comprimidas ($obtenido)"
+  else mal "app: el index.html no salió comprimido (Content-Encoding «${obtenido:-ninguno}»)"; fi
+
+  # Alias: 308 al nombre principal conservando ruta y parámetros
+  "${app_curl[@]}" -o /dev/null -D "$TMP/app_a.txt" "https://${APP_ALIAS_ENSAYO}/u/abc?x=1" 2>/dev/null
+  cc=$(head -n1 "$TMP/app_a.txt" | tr -d '\r' | awk '{print $2}')
+  obtenido=$(cabecera_de Location "$TMP/app_a.txt")
+  if [[ "$cc" == "308" && "$obtenido" == "${ua}/u/abc?x=1" ]]; then bien "app: el alias redirige con 308 a $ua conservando ruta y parámetros"
+  else mal "app: el alias dio «${cc:-?}» con Location «${obtenido:-ninguna}» (se esperaba 308 a ${ua}/u/abc?x=1)"; fi
+
+  # Versión 2, volver, volver otra vez
+  version_en_linea() { "${app_curl[@]}" "$ua/ahora.json" 2>/dev/null | jq -r '.sha' 2>/dev/null || true; }
+  bash "$AQUI/desplegar_app.sh" "$ENTORNO" "$TMP/dos.tgz" >/dev/null 2>&1 || mal "app: no se pudo publicar la versión 2"
+  if [[ "$(version_en_linea)" == "def5678" ]]; then bien "app: la versión 2 quedó en línea (ahora.json trae def5678)"
+  else mal "app: tras publicar la versión 2, ahora.json no trae def5678"; fi
+  bash "$AQUI/desplegar_app.sh" "$ENTORNO" --volver >/dev/null 2>&1 || mal "app: --volver falló"
+  if [[ "$(version_en_linea)" == "abc1234" ]]; then bien "app: --volver regresó a la versión 1 (abc1234)"
+  else mal "app: tras --volver, ahora.json no trae abc1234"; fi
+
+  # Paquetes con rutas peligrosas: se rechazan y la versión en línea no cambia
+  python3 -I - "$TMP" <<'PY'
+import io, sys, tarfile
+d = sys.argv[1]
+def agregar(t, nombre, datos=b"x"):
+    i = tarfile.TarInfo(nombre); i.size = len(datos); t.addfile(i, io.BytesIO(datos))
+def base(t):
+    agregar(t, "index.html"); agregar(t, "flutter_bootstrap.js"); agregar(t, "ahora.json", b'{"version":"9","sha":"zzzz9999"}')
+for nombre, extra in (("malo_punto.tgz", "../fuera.txt"), ("malo_abs.tgz", "/tmp/fuera_abs.txt")):
+    with tarfile.open(d + "/" + nombre, "w:gz") as t:
+        base(t); agregar(t, extra)
+with tarfile.open(d + "/malo_enlace.tgz", "w:gz") as t:
+    base(t)
+    i = tarfile.TarInfo("enlace"); i.type = tarfile.SYMTYPE; i.linkname = "/etc/passwd"; t.addfile(i)
+PY
+  for par in malo_punto malo_abs malo_enlace; do
+    if bash "$AQUI/desplegar_app.sh" "$ENTORNO" "$TMP/$par.tgz" >/dev/null 2>&1; then
+      mal "app: desplegar_app.sh ACEPTÓ un paquete peligroso ($par)"
+    elif [[ "$(version_en_linea)" == "abc1234" ]]; then
+      bien "app: desplegar_app.sh rechazó el paquete peligroso $par y la versión en línea no cambió"
+    else
+      mal "app: tras rechazar $par la versión en línea cambió"
+    fi
+  done
+  [[ ! -e "$RAIZ_MISAN/$ENTORNO/fuera.txt" && ! -e /tmp/fuera_abs.txt ]] || mal "app: se escribió un archivo fuera de la carpeta de la app"
+
+  sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --app 2>&1)
+  if grep -qxF "MISAN_APP_URL=${ua}" <<< "$sal"; then bien "llaves_para_ci --app incluye MISAN_APP_URL=$ua"
+  else mal "llaves_para_ci --app no trae MISAN_APP_URL=$ua"; fi
 
   # ---- b) Correo con código ----
   local correo="" email_ok=0

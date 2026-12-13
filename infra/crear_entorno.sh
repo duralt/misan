@@ -20,6 +20,11 @@
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG
+#   APP_HOST  nombre donde se sirve la app web desde este servidor (p. ej. misan.do; en pruebas
+#             app.<ip-con-guiones>.sslip.io). Con él: HTTPS propio en Caddy, y SITE_URL, redirecciones
+#             de GoTrue y CORS quedan apuntando a https://APP_HOST. Sin él todo sigue como antes.
+#   APP_ALIAS nombres extra (coma) que redirigen con 308 a APP_HOST (p. ej. www.misan.do)
+#   (si APP_HOST/APP_ALIAS no vienen, una corrida posterior NO los quita; APP_ALIAS= vacío sí quita los alias)
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
 #
@@ -72,8 +77,12 @@ install -d -m 750 "$RAIZ_MISAN" "$DIR" 2>/dev/null || mkdir -p "$DIR"
 
 # --- Copia los archivos del stack (compose, Caddy, Kong, SQL de arranque, plantillas) ---
 # Se pisan en cada corrida: así un cambio del repo llega al servidor. El .env NO se toca aquí.
+APP_CADDY_ANTES=$(cat "$DIR/caddy/sitios/app.caddy" 2>/dev/null || true)
 cp -a "$AQUI/stack/." "$DIR/"
 chmod 755 "$DIR/kong/kong-entrypoint.sh"
+# La app web: «versiones/» guarda lo publicado y «actual» (enlace) apunta a la versión en uso.
+mkdir -p "$DIR/app/versiones"
+chmod 755 "$DIR/app" "$DIR/app/versiones"
 
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
 ENV_ERA_NUEVO=0
@@ -167,6 +176,57 @@ cambio() { # CLAVE valor-nuevo
   cambio API_EXTERNAL_URL "https://${API_HOST_ARG}/auth/v1"
   dec "  aviso: cambió el nombre del servidor; las sesiones abiertas dejan de valer (se vuelve a entrar con código)"
 }
+
+# --- App web servida desde este servidor (APP_HOST / APP_ALIAS) ---
+nombre_valido() { [[ "$1" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ && "$1" == *.* && ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+if [[ -n "${APP_HOST:-}" ]]; then
+  nombre_valido "$APP_HOST" || fallar "APP_HOST no es un nombre de dominio válido (minúsculas, no una IP): «$APP_HOST»"
+  [[ "$APP_HOST" != "$(leer_env "$ENVF" API_HOST)" ]] || fallar "APP_HOST no puede ser igual a API_HOST"
+  app_actual=$(leer_env "$ENVF" APP_HOST || true)
+  if [[ "$app_actual" != "$APP_HOST" ]]; then
+    cambio APP_HOST "$APP_HOST"
+    cambio SITE_URL "https://${APP_HOST}/"
+    cambio ADDITIONAL_REDIRECT_URLS "https://${APP_HOST}/**"
+    cambio CORS_ORIGINS "https://${APP_HOST}"
+    dec "  la app se servirá en https://${APP_HOST} (SITE_URL, redirecciones y CORS ajustados)"
+  fi
+fi
+if [[ -n "${APP_ALIAS+x}" ]]; then
+  alias_limpios=""
+  IFS=',' read -r -a _alias <<< "$APP_ALIAS"
+  for _a in "${_alias[@]}"; do
+    _a="${_a// /}"
+    [[ -z "$_a" ]] && continue
+    nombre_valido "$_a" || fallar "APP_ALIAS tiene un nombre no válido: «$_a»"
+    alias_limpios="${alias_limpios:+$alias_limpios,}$_a"
+  done
+  cambio APP_ALIAS "$alias_limpios"
+fi
+APP_HOST_FINAL=$(leer_env "$ENVF" APP_HOST || true)
+APP_ALIAS_FINAL=$(leer_env "$ENVF" APP_ALIAS || true)
+if [[ -n "$APP_ALIAS_FINAL" && -z "$APP_HOST_FINAL" ]]; then fallar "APP_ALIAS necesita APP_HOST"; fi
+# Orígenes extra pedidos de forma explícita: se SUMAN al de la app (no lo reemplazan).
+if [[ -n "$APP_HOST_FINAL" && -n "${CORS_ORIGINS:-}" ]]; then
+  extra="https://${APP_HOST_FINAL}"
+  IFS=',' read -r -a _otros <<< "$CORS_ORIGINS"
+  for _o in "${_otros[@]}"; do
+    _o="${_o// /}"
+    [[ -z "$_o" || ",$extra," == *",$_o,"* ]] || extra+=",$_o"
+  done
+  CORS_ORIGINS="$extra"
+fi
+
+# Sitio de Caddy de la app (se vuelve a escribir en cada corrida; sin APP_HOST queda el vacío del repo)
+if [[ -n "$APP_HOST_FINAL" ]]; then
+  {
+    sed "s|__APP_HOST__|${APP_HOST_FINAL}|g" "$AQUI/stack/caddy/app.caddy.plantilla"
+    if [[ -n "$APP_ALIAS_FINAL" ]]; then
+      printf '\n# Otros nombres: redirigen a la dirección principal conservando la ruta.\n'
+      printf '%s {\n\tredir https://%s{uri} 308\n}\n' "${APP_ALIAS_FINAL//,/, }" "$APP_HOST_FINAL"
+    fi
+  } > "$DIR/caddy/sitios/app.caddy"
+fi
+
 for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
@@ -273,6 +333,15 @@ fi
 dec "Levantando «$ENTORNO» (la primera vez descarga las imágenes; puede tardar varios minutos)..."
 compose up -d --wait --wait-timeout 600
 
+# Si cambió el sitio de la app, Caddy lo recarga sin cortar nada (la carpeta ./caddy está montada entera).
+if [[ "$(cat "$DIR/caddy/sitios/app.caddy" 2>/dev/null || true)" != "$APP_CADDY_ANTES" ]]; then
+  if compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+    dec "  Caddy recargó el sitio de la app"
+  else
+    dec "  AVISO: Caddy no pudo recargar el sitio de la app (mira: docker compose logs caddy); reinícialo con «compose restart caddy»"
+  fi
+fi
+
 # Registro de las imágenes que quedaron corriendo (identificadores, no secretos)
 {
   echo "# Imágenes en marcha de $ENTORNO ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
@@ -284,6 +353,9 @@ compose up -d --wait --wait-timeout 600
 dec ""
 dec "Entorno «$ENTORNO» listo."
 dec "  API:      https://$(leer_env "$ENVF" API_HOST)   (el certificado HTTPS se pide la primera vez que alguien entra; puede tardar un minuto)"
+if [[ -n "$APP_HOST_FINAL" ]]; then
+  dec "  App web:  https://${APP_HOST_FINAL}   (publica una versión con: bash $AQUI/desplegar_app.sh $ENTORNO <archivo.tar.gz>)"
+fi
 dec "  Panel:    por túnel SSH a 127.0.0.1:$(leer_env "$ENVF" PUERTO_KONG); usuario $(leer_env "$ENVF" DASHBOARD_USERNAME), contraseña en $ENVF (clave DASHBOARD_PASSWORD, no se imprime)"
 dec "  Postgres: 127.0.0.1:$(leer_env "$ENVF" PUERTO_PG) (solo por túnel SSH)"
 dec "  Siguiente: bash $AQUI/salud.sh $ENTORNO"

@@ -6,10 +6,11 @@
 #
 #   llaves_para_ci.sh <entorno> [--app | --base | --pruebas] [--en-terminal]
 #
-#   --app      (por defecto) SUPABASE_URL y SUPABASE_ANON_KEY: lo que lleva la app.
+#   --app      (por defecto) SUPABASE_URL y SUPABASE_ANON_KEY: lo que lleva la app; si el entorno
+#              sirve la app (APP_HOST), también MISAN_APP_URL=https://APP_HOST (no es secreto).
 #   --base     solo SUPABASE_DB_URL (postgresql://postgres:…@127.0.0.1:<puerto>/postgres,
 #              se alcanza por túnel SSH): para migraciones; vale en un entorno real.
-#   --pruebas  las cuatro: URL, llave anon, llave service y URL de Postgres.
+#   --pruebas  URL, llave anon, llave service y URL de Postgres (y MISAN_APP_URL si existe).
 #              SE NIEGA si el entorno no tiene la marca ES_DE_PRUEBA: la llave service
 #              no sale NUNCA de un entorno real.
 #
@@ -48,6 +49,12 @@ fi
 
 imprimir_url() { printf 'SUPABASE_URL=%s\n' "$(leer_env "$ENVF" SUPABASE_PUBLIC_URL)"; }
 imprimir_anon() { printf 'SUPABASE_ANON_KEY=%s\n' "$(leer_env "$ENVF" ANON_KEY)"; }
+imprimir_app_url() {
+  local host
+  host=$(leer_env "$ENVF" APP_HOST || true)
+  if [[ -n "$host" ]]; then printf 'MISAN_APP_URL=https://%s\n' "$host"; fi
+  return 0
+}
 imprimir_service() { printf 'SUPABASE_SERVICE_KEY=%s\n' "$(leer_env "$ENVF" SERVICE_ROLE_KEY)"; }
 imprimir_db() {
   printf 'SUPABASE_DB_URL=postgresql://postgres:%s@127.0.0.1:%s/postgres\n' \
@@ -55,7 +62,7 @@ imprimir_db() {
 }
 
 case "$MODO" in
-  --app) imprimir_url; imprimir_anon ;;
+  --app) imprimir_url; imprimir_anon; imprimir_app_url ;;
   --base) imprimir_db ;;
-  --pruebas) imprimir_url; imprimir_anon; imprimir_service; imprimir_db ;;
+  --pruebas) imprimir_url; imprimir_anon; imprimir_service; imprimir_db; imprimir_app_url ;;
 esac

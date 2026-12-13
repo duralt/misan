@@ -45,10 +45,12 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
 fi
 
 if [[ -d "$DIR" ]]; then
+  tenia_app=no
+  [[ -d "$DIR/app/versiones" && -n "$(ls -A "$DIR/app/versiones" 2>/dev/null || true)" ]] && tenia_app=sí
   tenia_llave=no
   [[ -f "$DIR/age_servidor.key" ]] && tenia_llave=sí
   rm -rf -- "${DIR:?}"
-  echo "Borrado: carpeta $DIR (llave age del servidor incluida: $tenia_llave)"
+  echo "Borrado: carpeta $DIR (llave age del servidor incluida: $tenia_llave; versiones de la app incluidas: $tenia_app)"
 fi
 if [[ -d "$COPIAS" ]]; then
   n=$(find "$COPIAS" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' | wc -l)

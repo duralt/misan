@@ -1,0 +1,54 @@
+# GENERADO por crear_entorno.sh a partir de app.caddy.plantilla (no editar a mano: se pisa).
+# La app web (archivos estáticos) se sirve desde /srv/app/actual, que es un enlace a la
+# versión publicada con desplegar_app.sh. Caddy pide el certificado HTTPS solo.
+
+(servir_app) {
+	root * /srv/app/actual
+	file_server
+}
+
+__APP_HOST__ {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		# Solo «frame-ancestors»: una política más estricta rompe CanvasKit de Flutter.
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	# ¿Hay una versión publicada? (si «actual» no existe o no tiene index.html, no coincide)
+	@hay file {
+		root /srv/app/actual
+		try_files /index.html
+	}
+
+	# Lo que debe revalidarse siempre: así una versión nueva llega al abrir la app.
+	@sin_cache path / /index.html /flutter_bootstrap.js /flutter_service_worker.js /ahora.json /manifest.json /version*.json
+	# main.<sha>.dart.js lleva el sha en el nombre: nunca cambia, se guarda un año.
+	@inmutable path /main.*.dart.js
+
+	handle @hay {
+		handle @sin_cache {
+			header Cache-Control "no-cache"
+			import servir_app
+		}
+		handle @inmutable {
+			header Cache-Control "public, max-age=31536000, immutable"
+			import servir_app
+		}
+		handle {
+			header Cache-Control "public, max-age=3600"
+			import servir_app
+		}
+	}
+
+	# Sin versión publicada: página mínima, sin datos ni enlaces.
+	handle {
+		header Cache-Control "no-store"
+		header Content-Type "text/html; charset=utf-8"
+		respond "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>MiSan</title><body style='font-family:sans-serif;text-align:center;padding:4rem 1rem'><h1>MiSan se está preparando</h1><p>Vuelve en unos minutos.</p></body></html>" 503
+	}
+}
