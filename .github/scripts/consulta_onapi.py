@@ -93,9 +93,10 @@ def buscar():
             print(f"   nombre igual: {len(exactos)} · empieza igual: {len(cerca)} · otros que no se muestran: {len(datos) - len(exactos) - len(cerca)}")
             for marca, grupo in (("IGUAL", exactos), ("PARECIDO", cerca)):
                 for d in grupo:
-                    if d.get("id") in vistos:
+                    llave = (d.get("serieExpediente"), d.get("numeroExpediente"), d.get("certificado"), d.get("texto"))
+                    if llave in vistos:
                         continue
-                    vistos.add(d.get("id"))
+                    vistos.add(llave)
                     fila = {k: (str(d.get(k))[:170] if d.get(k) is not None else None) for k in CAMPOS}
                     fila["expediente"] = f"{d.get('serieExpediente')}-{d.get('numeroExpediente')}"
                     print(f"   [{marca}] " + json.dumps(fila, ensure_ascii=False))
