@@ -45,8 +45,10 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
 fi
 
 if [[ -d "$DIR" ]]; then
+  tenia_llave=no
+  [[ -f "$DIR/age_servidor.key" ]] && tenia_llave=sí
   rm -rf -- "${DIR:?}"
-  echo "Borrado: carpeta $DIR"
+  echo "Borrado: carpeta $DIR (llave age del servidor incluida: $tenia_llave)"
 fi
 if [[ -d "$COPIAS" ]]; then
   n=$(find "$COPIAS" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' | wc -l)

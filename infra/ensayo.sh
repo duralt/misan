@@ -101,7 +101,12 @@ fase_levantar() {
   requiere docker curl jq python3 || return
   docker info >/dev/null 2>&1 || { mal "no hay daemon de Docker disponible"; return; }
 
+  if ! command -v age-keygen >/dev/null 2>&1; then
+    sudo apt-get install -y -q age >/dev/null 2>&1 || { mal "no se pudo instalar age (hace falta para la llave del servidor)"; return; }
+  fi
   export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
+  # Límites bajos SOLO para el ensayo (los de verdad son 150/150/1500 por IP cada 5 min)
+  export RATE_LIMIT_VERIFY=5 RATE_LIMIT_OTP=5
   # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales
   if ! MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" --de-prueba >/dev/null 2>&1; then
     mal "crear_entorno.sh (preparación en seco) falló"; return
@@ -410,6 +415,10 @@ fase_comprobar() {
   # ---- g) Marca de prueba, llaves por modo, borrado y tarea nocturna ----
   local sal rc
   if [[ -f "$DIR/ES_DE_PRUEBA" ]]; then bien "marca ES_DE_PRUEBA presente en «$ENTORNO»"; else mal "falta la marca ES_DE_PRUEBA en «$ENTORNO» (levantar debía crearla)"; fi
+  if [[ -f "$DIR/age_servidor.key" && "$(stat -c %a "$DIR/age_servidor.key")" == "600" ]]; then bien "llave age del servidor creada con permisos 600"
+  else mal "falta age_servidor.key o no tiene permisos 600"; fi
+  if [[ "$(grep -c . "$DIR/age_publica.txt" 2>/dev/null || true)" == "1" ]]; then bien "age_publica.txt tiene solo la llave del servidor (entorno sin AGE_PUBLICA)"
+  else mal "age_publica.txt debería tener 1 destinatario en un entorno sin AGE_PUBLICA"; fi
   sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --pruebas 2>&1); rc=$?
   if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_KEY SUPABASE_DB_URL " ]]; then
     bien "llaves_para_ci --pruebas da las 4 claves en un entorno de prueba"
@@ -452,6 +461,53 @@ fase_comprobar() {
     mal "no se pudo crear el entorno sin marca en seco"
   fi
 
+
+  # ---- h) Límites de GoTrue por persona (cabecera X-Misan-Ip) ----
+  local bad
+  avisos=$(compose logs --no-color auth 2>&1 | tapar | grep -iE 'RATE_LIMIT_(HEADER|VERIFY|OTP|TOKEN_REFRESH)' | grep -iE 'unknown|unrecogni|ignor|not set|invalid|deprecat|unused|unsupported' || true)
+  if [[ -n "$avisos" ]]; then
+    mal "registros de auth: avisos sobre variables RATE_LIMIT_*: $(awk 'NR <= 3 {print substr($0, 1, 240)}' <<< "$avisos" | tr '\n' ' ')"
+  else
+    bien "registros de auth: sin avisos de variable desconocida para GOTRUE_RATE_LIMIT_HEADER/VERIFY/OTP/TOKEN_REFRESH"
+  fi
+  if [[ "$(leer_env "$ENVF" RATE_LIMIT_TOKEN_REFRESH)" == "1500" ]]; then bien "RATE_LIMIT_TOKEN_REFRESH=1500 (por defecto)"
+  else mal "RATE_LIMIT_TOKEN_REFRESH no es 1500"; fi
+  printf '{"type":"email","email":"limite-%s@example.com","token":"000000"}' "$RANDOM" > "$TMP/lim.json"
+  limitar() { # prefijo-de-IP-falsa URL-base -> códigos de 9 peticiones seguidas, cada una con otra cabecera falsa
+    local ip="$1" base="$2" k out=""
+    for k in 1 2 3 4 5 6 7 8 9; do
+      out+="$(curl -ksS -o /dev/null -w '%{http_code}' --max-time 15 -H 'Content-Type: application/json' -H "X-Misan-Ip: ${ip}.${k}" --data-binary @"$TMP/lim.json" "${caddy_args[@]}" "$base/auth/v1/verify" 2>/dev/null || true) "
+    done
+    printf '%s' "$out"
+  }
+  # (a) por Caddy, una cabecera falsa distinta en cada petición NO da un cubo nuevo cada vez:
+  #     Caddy la reemplaza por la IP real, así que todas caen en el mismo cubo y llega el 429.
+  local caddy_args=(--resolve "${API_HOST_ENSAYO}:443:127.0.0.1")
+  bad=$(limitar "10.9.9" "$u")
+  if [[ "$bad" == *429* ]]; then
+    bien "Caddy reemplaza X-Misan-Ip: con cabeceras falsas distintas igual se llegó al límite (${bad})"
+  else
+    mal "Caddy NO reemplaza X-Misan-Ip: 9 peticiones con cabeceras falsas distintas no llegaron al 429 (${bad})"
+  fi
+  # (b) directo a Kong con dos valores distintos: agotar el cubo de uno no afecta al otro
+  caddy_args=()
+  local ra rb
+  limite_directo() { # valor-de-la-cabecera -> códigos de 9 peticiones
+    local v="$1" k out=""
+    for k in 1 2 3 4 5 6 7 8 9; do
+      out+="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H 'Content-Type: application/json' -H "X-Misan-Ip: ${v}" --data-binary @"$TMP/lim.json" "$BASE/auth/v1/verify" 2>/dev/null || true) "
+    done
+    printf '%s' "$out"
+  }
+  ra=$(limite_directo "198.51.100.7")
+  rb=$(limite_directo "198.51.100.8")
+  if [[ "$ra" == *429* && "$rb" != "429 429 429 429 429 429 429 429 429 " && "${rb%% *}" != "429" ]]; then
+    bien "límite por persona: la IP .7 llegó al 429 (${ra}) y la IP .8 empezó libre (${rb})"
+  else
+    mal "límite por persona: .7 dio «${ra}» y .8 dio «${rb}» (se esperaba 429 en .7 y que .8 no empezara en 429; ¿GOTRUE_RATE_LIMIT_HEADER no se aplicó?)"
+    volcar_logs auth
+  fi
+
   local cron_actual
   cron_actual=$(crontab -l 2>/dev/null || true)
   if command -v crontab >/dev/null 2>&1 && grep -qF "# misan-copia:${ENTORNO}" <<< "$cron_actual"; then
@@ -473,7 +529,36 @@ fase_copia() {
       sudo apt-get install -y -q "$pkg" >/dev/null 2>&1 || { mal "no se pudo instalar $pkg con apt"; return; }
     fi
   done
-  local sal rc
+  local sal rc dir
+  # 1) Entorno recién creado SIN AGE_PUBLICA: la copia nocturna y la restauración con la llave del servidor
+  bash "$AQUI/copia_nocturna.sh" "$ENTORNO"; rc=$?
+  if (( rc == 0 )); then bien "copia nocturna (copia_nocturna.sh) funciona sin AGE_PUBLICA, con la llave del servidor"
+  else mal "copia_nocturna.sh salió con $rc"; tail -n 15 "$DIR/copia.log" 2>/dev/null | tapar | sed 's/^/  | /'; return; fi
+  dir=$(find "$MISAN_COPIAS/$ENTORNO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
+  sal=$(bash "$AQUI/restaurar.sh" "$ENTORNO" "$dir" 2>&1); rc=$?
+  if (( rc == 0 )) && [[ "$sal" == *"restauración verificada"* ]]; then bien "restaurar.sh sin --llave usa la llave del servidor y verifica la copia"
+  else mal "restaurar.sh sin --llave no verificó (salida $rc)"; printf '%s\n' "$sal" | tapar | sed 's/^/  | /'; fi
+
+  # 2) Con AGE_PUBLICA añadida: la copia se abre con CUALQUIERA de las dos llaves
+  local tmpk pubk h1 h2 n
+  tmpk=$(mktemp -d); chmod 700 "$tmpk"
+  age-keygen -o "$tmpk/otra.txt" >/dev/null 2>&1
+  pubk=$(age-keygen -y "$tmpk/otra.txt")
+  AGE_PUBLICA="$pubk" MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1
+  AGE_PUBLICA="$pubk" MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1
+  n=$(grep -c . "$DIR/age_publica.txt" || true)
+  if [[ "$n" == "2" ]]; then bien "AGE_PUBLICA se añade sin duplicar (2 destinatarios tras añadirla dos veces)"
+  else mal "age_publica.txt tiene $n destinatario(s); se esperaban 2"; fi
+  sleep 1
+  bash "$AQUI/copia_nocturna.sh" "$ENTORNO" || mal "la copia nocturna con dos destinatarios falló"
+  dir=$(find "$MISAN_COPIAS/$ENTORNO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
+  h1=$(age -d -i "$DIR/age_servidor.key" "$dir/base.dump.age" 2>/dev/null | head -c 5 || true)
+  h2=$(age -d -i "$tmpk/otra.txt" "$dir/base.dump.age" 2>/dev/null | head -c 5 || true)
+  if [[ "$h1" == "PGDMP" && "$h2" == "PGDMP" ]]; then bien "la copia se descifra con la llave del servidor Y con la llave añadida por AGE_PUBLICA"
+  else mal "la copia no se abre con ambas llaves (servidor: «${h1:0:5}», añadida: «${h2:0:5}»)"; fi
+  rm -rf "$tmpk"
+
+  # 3) La prueba completa de restauración
   sal=$(bash "$AQUI/probar_restauracion.sh" "$ENTORNO" 2>&1); rc=$?
   printf '%s\n' "$sal" | tapar | sed 's/^/  prueba: /'
   if (( rc == 0 )); then

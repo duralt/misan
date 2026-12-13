@@ -37,6 +37,9 @@
 		# GoTrue y PostgREST ponen sus propias cabeceras CORS (PostgREST, «*» por defecto):
 		# se quitan aquí para que la única que salga sea la de Caddy (dos iguales rompen el navegador).
 		reverse_proxy kong:8000 {
+			# IP real del cliente para los límites por persona de GoTrue. «header_up» REEMPLAZA
+			# lo que mande el cliente, así que no se puede falsificar. Kong la deja pasar tal cual.
+			header_up X-Misan-Ip {remote_host}
 			header_down -Access-Control-Allow-Origin
 			header_down -Access-Control-Allow-Credentials
 			header_down -Access-Control-Allow-Methods

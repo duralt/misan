@@ -7,6 +7,8 @@
 # sin ella, las copias no se pueden abrir. Las llaves públicas se toman de, en orden:
 #   1) las opciones --para (se puede repetir),  2) la variable AGE_PUBLICA (separadas por espacios),
 #   3) el archivo <entorno>/age_publica.txt (una por línea; es público, puede vivir en el servidor).
+#      crear_entorno.sh lo llena con la llave DEL SERVIDOR (age_servidor.key) más las de AGE_PUBLICA,
+#      así que la copia nocturna (sin opciones) se cifra para todas a la vez.
 # Si no hay ninguna, NO se hace copia (nunca se guarda nada sin cifrar).
 #
 # Resultado: /var/copias/misan/<entorno>/AAAAMMDD-HHMMSSZ/

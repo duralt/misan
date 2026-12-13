@@ -3,10 +3,11 @@
 # (restauracion_prueba, dentro del mismo Postgres), cuenta tablas y filas y las compara
 # con el manifiesto. No toca la base real.
 #
-#   restaurar.sh <entorno> <carpeta-de-la-copia> --llave <archivo-de-llave-privada-age> [--conservar]
+#   restaurar.sh <entorno> <carpeta-de-la-copia> [--llave <archivo-de-llave-privada-age>] [--conservar]
 #
-# La llave PRIVADA no está en el servidor: hay que ponerla temporalmente en un archivo
-# (de preferencia en /dev/shm, permisos 600) y borrarla después. Este script no la imprime.
+# Sin --llave usa la llave del servidor (<entorno>/age_servidor.key). Para una llave de afuera
+# (la que NO vive en el servidor) hay que ponerla temporalmente en un archivo (de preferencia en
+# /dev/shm, permisos 600) y borrarla después. Este script no la imprime.
 # --conservar deja la base restauracion_prueba para revisarla; sin él se borra al final.
 #
 # Salida: 0 si todo coincide · 1 si algo falla o hay datos de menos.
@@ -31,7 +32,8 @@ while [[ $# -gt 0 ]]; do
 done
 carpeta_entorno "$ENTORNO"
 [[ -d "$COPIA" ]] || fallar "uso: restaurar.sh <entorno> <carpeta-de-la-copia> --llave <archivo>"
-[[ -f "$LLAVE" ]] || fallar "falta --llave con el archivo de la llave privada de age"
+[[ -n "$LLAVE" ]] || LLAVE="$DIR/age_servidor.key"
+[[ -f "$LLAVE" ]] || fallar "no hay llave privada de age: pasa --llave <archivo> (no existe $LLAVE)"
 for cmd in age zstd tar; do command -v "$cmd" >/dev/null || fallar "falta «$cmd» (corre instalar.sh)"; done
 
 PG_USUARIO="${PG_USUARIO_COPIA:-supabase_admin}"

@@ -43,7 +43,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 4. **Comprobar**: `bash infra/salud.sh piloto`
 5. **Migraciones** (desde un flujo, por túnel SSH): `supabase db push --db-url "$SUPABASE_DB_URL"`
    con la URL que da `llaves_para_ci.sh <entorno> --base`.
-6. **Copias**: pasar `AGE_PUBLICA` a `crear_entorno.sh` (la tarea diaria ya queda puesta) o correr `bash infra/copia.sh piloto --para age1…` a mano. **Probar la restauración** con `restaurar.sh` antes de dar el piloto por bueno.
+6. **Copias**: la tarea diaria y la llave del servidor ya quedan puestas por `crear_entorno.sh` (`AGE_PUBLICA` añade la llave de afuera) o correr `bash infra/copia.sh piloto --para age1…` a mano. **Probar la restauración** con `restaurar.sh` antes de dar el piloto por bueno.
 
 ### Variables que espera `crear_entorno.sh`
 
@@ -66,14 +66,21 @@ puestas (por ejemplo SMTP cuando llegue, o un `API_HOST` nuevo cuando se compre 
 nombre las sesiones abiertas dejan de valer porque cambia el emisor del token).
 
 Otras variables de los scripts: `USUARIO_DESPLIEGUE`, `LLAVE_SSH_PUBLICA`, `SWAP_GB`, `FORZAR` (`instalar.sh`);
-`AGE_PUBLICA` (`crear_entorno.sh` y `copia.sh`), `COPIA_RCLONE_DESTINO`, `COPIA_SIN_RCLONE`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
+`AGE_PUBLICA`, `RATE_LIMIT_VERIFY`, `RATE_LIMIT_OTP`, `RATE_LIMIT_TOKEN_REFRESH` (`crear_entorno.sh`), `AGE_PUBLICA` (`copia.sh`), `COPIA_RCLONE_DESTINO`, `COPIA_SIN_RCLONE`, `PG_USUARIO_COPIA` (`copia.sh`); `SALUD_SIN_PUBLICO=1` (`salud.sh`).
 `MISAN_RAIZ`, `MISAN_COPIAS` y `MISAN_SIN_DOCKER=1` (tampoco toca el crontab) son ganchos para pruebas en seco.
 
 ## Marca de entorno de prueba y copias en el propio servidor
 
 - **`ES_DE_PRUEBA`**: archivo en `/opt/misan/<entorno>/` (con la fecha). Solo lo crea `crear_entorno.sh ... --de-prueba` **al crear** el entorno; en corridas siguientes la bandera no la crea (un entorno real nunca se vuelve de prueba). Sin la marca: `llaves_para_ci.sh --pruebas` y `borrar_entorno.sh` se niegan, así que la llave service y el borrado no alcanzan a un entorno con gente real.
 - **Copia diaria 07:30 UTC**: `crear_entorno.sh` deja en el crontab del usuario que lo corre una línea marcada `# misan-copia:<entorno>` (idempotente, sin root) que ejecuta `copia_nocturna.sh`. Los scripts se copian a `/opt/misan/infra/` para que la tarea no dependa de dónde se descargó el repo. Registro en `/opt/misan/<entorno>/copia.log` (máx. ≈ 2 MB). `instalar.sh` instala y activa `cron`.
-- **Llave de las copias**: `AGE_PUBLICA=age1… bash infra/crear_entorno.sh <entorno> <API_HOST>` la valida y la guarda en `age_publica.txt` (es pública). `salud.sh`: AVISO «copias sin configurar» si falta; FALLA si hay llave de más de 26 h y la copia local más nueva tiene más de 26 h (o no hay ninguna).
+- **Llave de las copias (la del servidor)**: `crear_entorno.sh` crea `/opt/misan/<entorno>/age_servidor.key` (600, del usuario de despliegue) y mete su pública en `age_publica.txt` (una llave pública por línea; cada copia se cifra para todas). Así las copias locales funcionan sin depender de la llave de ninguna persona. `AGE_PUBLICA=age1… bash infra/crear_entorno.sh <entorno> <API_HOST>` **añade** otra pública (sin duplicar): es la llave de afuera, para cuando haya copia fuera del servidor. `restaurar.sh` y `probar_restauracion.sh` usan la llave del servidor si no se pasa `--llave`.
+  - **Por qué una llave en el propio servidor**: quien entra al servidor ya puede leer la base entera, así que cifrar las copias locales con una llave que está ahí no quita protección real; sirve para que la copia nocturna y su restauración funcionen siempre. La llave de afuera (la que NO vive en el servidor) es la que protege la copia que sale.
+  - **Límite**: la llave del servidor **no sirve si se pierde el servidor** (se pierde con él). La única copia que sobrevive es la de fuera, cifrada también para la llave de afuera; sin copia fuera del servidor, perder el VPS es perder los datos (queda la copia diaria de OVH).
+  - `salud.sh`: AVISO «copias sin configurar» solo en entornos viejos sin ninguna llave; FALLA si el archivo de llaves tiene más de 26 h y la copia local más nueva tiene más de 26 h (o no hay ninguna). `borrar_entorno.sh` borra también la llave del servidor.
+
+## Límites de GoTrue por persona
+
+Caddy pone `X-Misan-Ip: <IP real del cliente>` en cada petición a la API (`header_up` **reemplaza** lo que mande el cliente) y Kong la deja pasar; GoTrue cuenta por esa cabecera (`GOTRUE_RATE_LIMIT_HEADER`). Sin eso, todos llegan con la IP de Kong y comparten un solo cubo. Límites por IP cada 5 minutos, en el `.env` (nombres de la v2.199.0, comprobados en `internal/conf/configuration.go`): `RATE_LIMIT_VERIFY=150` (verificar código), `RATE_LIMIT_OTP=150` (pedir código), `RATE_LIMIT_TOKEN_REFRESH=1500` (refrescar sesión); `RATE_LIMIT_EMAIL_SENT=120` por hora sigue igual. Una oficina entera detrás de una IP cabe con holgura. Si una petición llega **sin** la cabecera (directo a Kong en 127.0.0.1) GoTrue no la limita; los flujos de prueba entran así. Por comprobar en el servidor: que los clientes **IPv6** lleguen con su IP real (Docker puede mostrar la IP de su puente al publicar puertos por IPv6, y entonces todos esos clientes compartirían un cubo).
 - **Ensayo de restauración en el servidor real**: `bash infra/probar_restauracion.sh piloto` (no toca las copias reales ni sube nada).
 
 ## Cómo se entra al panel (Studio)

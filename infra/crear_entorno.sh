@@ -10,13 +10,15 @@
 # - --de-prueba: SOLO al crear el entorno por primera vez (si el .env no existía) escribe la
 #   marca <entorno>/ES_DE_PRUEBA. Sin la bandera no hay marca (entorno real). Un entorno real
 #   nunca se vuelve de prueba corriendo esto otra vez con la bandera.
-# - AGE_PUBLICA=age1… (varias separadas por espacios): se valida y se guarda en age_publica.txt.
+# - Crea la llave age DEL SERVIDOR (age_servidor.key) y la mete como destinatario de las copias;
+#   AGE_PUBLICA=age1… (varias separadas por espacios) se valida y se AÑADE a age_publica.txt.
 # - Deja instalada (sin root) la copia diaria 07:30 UTC en el crontab del usuario que lo corre.
 #
 # Ajustes opcionales (variables de entorno; si no vienen se usan los valores por defecto
 # la primera vez y, en corridas siguientes, solo se cambian los que vengan puestos):
 #   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME  AGE_PUBLICA
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
+#   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
@@ -132,6 +134,9 @@ poner_env_si_falta "$ENVF" ENABLE_PHONE_SIGNUP "false"              # [auth.sms]
 poner_env_si_falta "$ENVF" ENABLE_PHONE_AUTOCONFIRM "false"
 poner_env_si_falta "$ENVF" MAILER_OTP_EXP "3600"                    # otp_expiry; la app deja de aceptar a los 10 min
 poner_env_si_falta "$ENVF" SMTP_MAX_FREQUENCY "30s"                 # la app deja reenviar a los 45 s
+poner_env_si_falta "$ENVF" RATE_LIMIT_VERIFY "150"                  # verificar código: cada 5 min por IP (una oficina entera detrás de una IP)
+poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "150"                     # pedir código: cada 5 min por IP
+poner_env_si_falta "$ENVF" RATE_LIMIT_TOKEN_REFRESH "1500"          # refrescar sesión: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "120"              # correos por hora (26 personas entrando juntas)
 poner_env_si_falta "$ENVF" ASUNTO_CODIGO "Tu código de MiSan: {{ .Token }}"
 poner_env_si_falta "$ENVF" PGRST_DB_SCHEMAS "public,graphql_public" # [api] schemas
@@ -162,7 +167,7 @@ cambio() { # CLAVE valor-nuevo
   cambio API_EXTERNAL_URL "https://${API_HOST_ARG}/auth/v1"
   dec "  aviso: cambió el nombre del servidor; las sesiones abiertas dejan de valer (se vuelve a entrar con código)"
 }
-for k in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG; do
+for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
 
@@ -192,16 +197,31 @@ if [[ "$DE_PRUEBA" == "1" ]]; then
   fi
 fi
 
-# Llaves públicas de age para las copias (son públicas; pueden vivir en el servidor)
+# Llaves de age para las copias.
+# - La llave DEL SERVIDOR (age_servidor.key, 600) se crea una vez y su pública entra como destinatario:
+#   así las copias locales se cifran sin depender de ninguna llave de una persona.
+# - AGE_PUBLICA (llaves públicas de afuera, separadas por espacios) se AÑADE sin duplicar.
+# - age_publica.txt lleva una llave pública por línea (todas son destinatarias de cada copia).
+command -v age-keygen >/dev/null || fallar "falta «age» (corre instalar.sh o apt install age)"
+if [[ ! -f "$DIR/age_servidor.key" ]]; then
+  (umask 077; age-keygen -o "$DIR/age_servidor.key" >/dev/null 2>&1) || fallar "no se pudo crear la llave age del servidor"
+  chmod 600 "$DIR/age_servidor.key"
+  dec "  llave age del servidor creada (age_servidor.key, permisos 600)"
+fi
+agregar_destinatario() { # llave pública; no duplica
+  touch "$DIR/age_publica.txt"
+  grep -qxF "$1" "$DIR/age_publica.txt" || printf '%s\n' "$1" >> "$DIR/age_publica.txt"
+}
+agregar_destinatario "$(age-keygen -y "$DIR/age_servidor.key")"
 if [[ -n "${AGE_PUBLICA:-}" ]]; then
   read -r -a _llaves_age <<< "$AGE_PUBLICA"
   for _l in "${_llaves_age[@]}"; do
     [[ "$_l" =~ ^age1[a-z0-9]{50,}$ ]] || fallar "AGE_PUBLICA tiene un valor que no es una llave pública de age (debe empezar por age1)"
   done
-  printf '%s\n' "${_llaves_age[@]}" > "$DIR/age_publica.txt"
-  chmod 644 "$DIR/age_publica.txt"
-  dec "  llave(s) pública(s) de age guardada(s) en age_publica.txt"
+  for _l in "${_llaves_age[@]}"; do agregar_destinatario "$_l"; done
 fi
+chmod 644 "$DIR/age_publica.txt"
+dec "  destinatarios de las copias: $(grep -c . "$DIR/age_publica.txt") (llave del servidor + las de AGE_PUBLICA)"
 
 # Scripts en un sitio fijo para la tarea diaria (así no depende de dónde se descargó el repo)
 SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
