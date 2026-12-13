@@ -170,18 +170,46 @@ def ampliar():
         for c in clases:
             page.locator(f"#mat-button-toggle-{c}-button").click()
 
-        for op in tipos_busq[1:]:
-            if not re.search(r"texto|fon|exact|comien|inici|contien|igual", op, re.I):
-                continue
-            page.locator("mat-select[name='selTipoBusq']").click()
+        def tipo(nombre):
+            page.locator("mat-select[name='selTipo']").click()
             page.wait_for_timeout(600)
-            page.locator("mat-option").filter(has_text=op).first.click()
+            page.get_by_role("option", name=nombre, exact=True).click()
             page.wait_for_timeout(800)
-            if not campo.count():
-                print(f"\n«{op}»: sin campo de texto, se salta")
-                continue
+
+        tipo("Marca")
+        for texto in TEXTOS:
+            consulta(texto, "solo marcas, todas las clases")
+        tipo("Nombre comercial")
+        consulta("MISAN", "solo nombres comerciales")
+        tipo("(todos)")
+
+        # ¿Hay tope de resultados? Una palabra muy común lo dice (solo se imprime la cantidad).
+        campo.fill("SAN")
+        with page.expect_response(lambda r: "/bsapi26/signos?" in r.url, timeout=60000) as info:
+            campo.press("Enter")
+        r = info.value
+        try:
+            print(f"\n== tope: «SAN» devuelve {len(r.json())} resultados ==")
+        except Exception:  # noqa: BLE001
+            print("\n== tope: no se pudo leer ==", r.status)
+        cab = {k: v for k, v in r.request.headers.items()
+               if not k.startswith((":", "sec-")) and k not in ("host", "cookie", "content-length", "accept-encoding", "user-agent", "referer", "connection")}
+        print("   cabeceras del pedido (solo nombres):", sorted(cab))
+
+        # Por subtipo, para que el tope no esconda un «MISAN» exacto.
+        pedir = "async ([u, h]) => { const r = await fetch(u, {headers: h}); return [r.status, await r.text()]; }"
+        for t, st in (("NO", "NO"), ("NO", "RO"), ("NO", "EM"), ("LE", ""), ("MA", "")):
             for texto in TEXTOS:
-                consulta(texto, f"tipo de búsqueda «{op}»")
+                u = f"https://www.onapi.gob.do/bsapi26/signos?tipo={t}&subtipo={st}&texto={texto.replace(' ', '%20')}&clases="
+                try:
+                    est, cuerpo = page.evaluate(pedir, [u, cab])
+                    datos = json.loads(cuerpo) if est == 200 else []
+                    print(f"\n== directo tipo={t} subtipo={st or '-'} «{texto}» · {est} · {len(datos)} resultados ==")
+                    if isinstance(datos, list):
+                        mostrar(datos, vistos)
+                except Exception as e:  # noqa: BLE001
+                    print(f"\n== directo tipo={t} subtipo={st or '-'} «{texto}»: falló ({type(e).__name__}) ==")
+                page.wait_for_timeout(700)
         nav.close()
 
 
