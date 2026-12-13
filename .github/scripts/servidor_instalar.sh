@@ -127,8 +127,17 @@ if [ -n "${SMTP_HOST:-}" ] && [ "${DE_PRUEBA:-0}" = 1 ] && [ -n "${SMTP_SENDER:-
   LLP="${RUNNER_TEMP:-/tmp}/llaves_correo"
   bash "$(dirname "$0")/servidor_llaves.sh" "$ENTORNO" app "$LLP" > /dev/null
   cuerpo="$(python3 -c 'import json,sys; print(json.dumps({"email": sys.argv[1], "create_user": True}))' "$SMTP_SENDER")"
-  cod="$(curl -s -o "$LLP/otp.json" -w '%{http_code}' --max-time 60 -X POST "$(cat "$LLP/url")/auth/v1/otp" \
-    -H "apikey: $(cat "$LLP/anon")" -H 'Content-Type: application/json' -d "$cuerpo" || echo 000)"
+  # Un nombre recién creado puede tardar en verse desde GitHub: si no hay conexión (000) se reintenta unos minutos.
+  cod=000; fallo_red=""
+  for intento in 1 2 3 4 5 6 7 8; do
+    cod="$(curl -sS -o "$LLP/otp.json" -w '%{http_code}' --max-time 60 -X POST "$(cat "$LLP/url")/auth/v1/otp" \
+      -H "apikey: $(cat "$LLP/anon")" -H 'Content-Type: application/json' -d "$cuerpo" 2> "$LLP/curl.err")" || true
+    [ -n "$cod" ] || cod=000
+    [ "$cod" != 000 ] && break
+    fallo_red="$(head -n 1 "$LLP/curl.err" | cut -c1-140)"
+    echo "correo: todavía no hay conexión desde aquí ($fallo_red); intento $intento, espero 30 s"
+    sleep 30
+  done
   if [ "$cod" = 200 ]; then
     echo "::notice::SERVIDOR correo real: el servidor de correo aceptó el envío de un código de prueba (al propio buzón de MiSan)"
   else
@@ -137,6 +146,7 @@ try:
     d=json.load(open(sys.argv[1])); print((d.get("error_code") or "")+" "+(d.get("msg") or d.get("message") or ""))
 except Exception: print("sin detalle")' "$LLP/otp.json" | cut -c1-160)"
     rm -rf "$LLP"
+    [ "$cod" != 000 ] || motivo="sin conexión desde GitHub: $fallo_red"
     echo "::error::SERVIDOR correo real: NO se pudo enviar el código de prueba (HTTP $cod · $motivo)"
     exit 1
   fi

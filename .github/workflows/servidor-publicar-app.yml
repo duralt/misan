@@ -167,7 +167,7 @@ jobs:
           esperado=""
           [ -d _app/.git ] && esperado="$(git -C _app rev-parse --short=8 HEAD)"
           ok=0
-          for intento in 1 2 3 4 5 6; do
+          for intento in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
             cuerpo="$(curl -fsS --max-time 15 "https://$APP_HOST/ahora.json?t=$RANDOM$intento" || true)"
             if [ -n "$cuerpo" ] && { [ -z "$esperado" ] || grep -q "\"sha\":\"$esperado\"" <<< "$cuerpo"; }; then ok=1; break; fi
             echo "intento $intento: todavía no (la primera vez el certificado tarda); espero 20 s"
