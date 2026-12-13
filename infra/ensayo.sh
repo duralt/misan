@@ -551,15 +551,18 @@ PY
   else mal "falta age_servidor.key o no tiene permisos 600"; fi
   if [[ "$(grep -c . "$DIR/age_publica.txt" 2>/dev/null || true)" == "1" ]]; then bien "age_publica.txt tiene solo la llave del servidor (entorno sin AGE_PUBLICA)"
   else mal "age_publica.txt debería tener 1 destinatario en un entorno sin AGE_PUBLICA"; fi
+  # Si el entorno sirve la app (APP_HOST), --app y --pruebas añaden al final MISAN_APP_URL, que es pública.
+  local con_app=""
+  if [[ -n "$(leer_env "$DIR/.env" APP_HOST || true)" ]]; then con_app="MISAN_APP_URL "; fi
   sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --pruebas 2>&1); rc=$?
-  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_KEY SUPABASE_DB_URL " ]]; then
-    bien "llaves_para_ci --pruebas da las 4 claves en un entorno de prueba"
+  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_KEY SUPABASE_DB_URL ${con_app}" ]]; then
+    bien "llaves_para_ci --pruebas da las 4 claves en un entorno de prueba${con_app:+ (y la dirección de la app)}"
   else
     mal "llaves_para_ci --pruebas en un entorno de prueba: salida $rc y claves «$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')»"
   fi
   sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --app 2>&1); rc=$?
-  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY " ]]; then
-    bien "llaves_para_ci --app (por defecto) da solo URL y llave anon"
+  if (( rc == 0 )) && [[ "$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')" == "SUPABASE_URL SUPABASE_ANON_KEY ${con_app}" ]]; then
+    bien "llaves_para_ci --app (por defecto) da solo URL y llave anon${con_app:+ (y la dirección de la app)}: ni llave service ni Postgres"
   else
     mal "llaves_para_ci --app dio claves «$(printf '%s\n' "$sal" | cut -d= -f1 | tr '\n' ' ')»"
   fi
