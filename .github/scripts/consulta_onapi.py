@@ -104,6 +104,87 @@ def buscar():
         nav.close()
 
 
+def mostrar(datos, vistos):
+    exactos = [d for d in datos if EXACTO.search(norm(d.get("texto")))]
+    cerca = [d for d in datos if d not in exactos and CERCA.search(norm(d.get("texto")))]
+    print(f"   nombre igual: {len(exactos)} · empieza igual: {len(cerca)} · otros que no se muestran: {len(datos) - len(exactos) - len(cerca)}")
+    for marca, grupo in (("IGUAL", exactos), ("PARECIDO", cerca)):
+        for d in grupo:
+            llave = (d.get("serieExpediente"), d.get("numeroExpediente"), d.get("certificado"), d.get("texto"))
+            if llave in vistos:
+                continue
+            vistos.add(llave)
+            fila = {k: (str(d.get(k))[:120] if d.get(k) is not None else None) for k in CAMPOS}
+            fila["expediente"] = f"{d.get('serieExpediente')}-{d.get('numeroExpediente')}"
+            print(f"   [{marca}] " + json.dumps(fila, ensure_ascii=False))
+
+
+def ampliar():
+    """Segunda pasada: tipos de búsqueda, tipos de signo y las clases de dinero y software."""
+    vistos = set()
+    with sync_playwright() as p:
+        nav = p.chromium.launch()
+        page = nav.new_context(locale="es-DO", viewport={"width": 1280, "height": 900}).new_page()
+        with page.expect_response(lambda r: r.url.endswith("/bsapi26/lookups"), timeout=60000) as lk:
+            page.goto(ENTRADAS[0], wait_until="networkidle", timeout=60000)
+        try:
+            print("== LOOKUPS ==\n", json.dumps(lk.value.json(), ensure_ascii=False)[:2500])
+        except Exception as e:  # noqa: BLE001
+            print("lookups: no se pudo leer", type(e).__name__)
+        campo = page.locator("input[name='texto']:visible")
+        campo.wait_for(timeout=30000)
+
+        def opciones(nombre):
+            page.locator(f"mat-select[name='{nombre}']").click()
+            page.wait_for_timeout(700)
+            ops = [o.strip() for o in page.locator("mat-option").all_inner_texts()]
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(400)
+            return ops
+
+        tipos_busq = opciones("selTipoBusq")
+        print("\n== TIPOS DE BÚSQUEDA ==", tipos_busq)
+        print("== TIPOS DE SIGNO ==", opciones("selTipo"))
+
+        def consulta(texto, nota):
+            campo.fill("")
+            campo.fill(texto)
+            try:
+                with page.expect_response(lambda r: "/bsapi26/signos" in r.url and "lookups" not in r.url, timeout=45000) as info:
+                    campo.press("Enter")
+                r = info.value
+                datos = r.json() if r.status == 200 else []
+                if not isinstance(datos, list):
+                    datos = []
+                print(f"\n== «{texto}» · {nota} · {r.status} · {len(datos)} resultados ==\n   {r.url}")
+                mostrar(datos, vistos)
+            except Exception as e:  # noqa: BLE001
+                print(f"\n::warning::«{texto}» · {nota}: sin respuesta ({type(e).__name__})")
+            page.wait_for_timeout(1200)
+
+        clases = (9, 35, 36, 42)
+        for c in clases:
+            page.locator(f"#mat-button-toggle-{c}-button").click()
+        for texto in TEXTOS:
+            consulta(texto, f"clases {clases}")
+        for c in clases:
+            page.locator(f"#mat-button-toggle-{c}-button").click()
+
+        for op in tipos_busq[1:]:
+            if not re.search(r"texto|fon|exact|comien|inici|contien|igual", op, re.I):
+                continue
+            page.locator("mat-select[name='selTipoBusq']").click()
+            page.wait_for_timeout(600)
+            page.locator("mat-option").filter(has_text=op).first.click()
+            page.wait_for_timeout(800)
+            if not campo.count():
+                print(f"\n«{op}»: sin campo de texto, se salta")
+                continue
+            for texto in TEXTOS:
+                consulta(texto, f"tipo de búsqueda «{op}»")
+        nav.close()
+
+
 def main():
     pedidos, respuestas, consola = [], [], []
     with sync_playwright() as p:
@@ -206,4 +287,4 @@ def main():
 
 
 if __name__ == "__main__":
-    buscar() if MODO == "buscar" else main()
+    {"buscar": buscar, "ampliar": ampliar}.get(MODO, main)()
