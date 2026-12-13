@@ -18,10 +18,14 @@ on:
         description: 'Solo estos recorridos (expresión, p. ej. R3|R4). Vacío = todos'
         default: ''
       destino:
-        description: 'nube = proyecto de pruebas de Supabase · servidor = entorno de PRUEBAS del servidor propio (app en /misan/vps/)'
+        description: 'nube = proyecto de pruebas de Supabase · servidor = entorno de PRUEBAS del servidor propio (con la app que él mismo sirve; si no sirve ninguna, /misan/vps/)'
         type: choice
         options: [nube, servidor]
         default: nube
+      grupos:
+        description: 'Correr TODOS los recorridos en 3 tandas seguidas, cada una en su máquina (ignora «solo»)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +38,12 @@ jobs:
   aceptacion:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Todos los recorridos en una sola máquina no caben (la corta a los ~20 min): con «grupos» van en 3 tandas, una tras otra.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        solo: ${{ fromJSON(inputs.grupos && '["^(R1|R2|R3|R4|R5|R6|R7|R8|R9|R10|R11)$","^(R12|R13|R14|R15|R16)$","^(R17|R17b|R18|R19)$"]' || format('[{0}]', toJSON(inputs.solo))) }}
     env:
       SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
     steps:
@@ -54,6 +64,9 @@ jobs:
         run: |
           bash .github/scripts/servidor_conectar.sh
           bash .github/scripts/servidor_llaves.sh pruebas pruebas "$RUNNER_TEMP/llaves"
+          # Si el entorno de pruebas sirve su propia app, esa es la que se prueba (la dirección la dice el servidor).
+          host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/pruebas/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+          if [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then printf 'https://%s/' "$host" > "$RUNNER_TEMP/llaves/app"; fi
       - name: Instalar el navegador
         run: |
           python3 -m pip install --quiet --user playwright
@@ -63,17 +76,26 @@ jobs:
           SUPABASE_URL: https://zvmtwchkghmzlstgussj.supabase.co
           APP_URL: ${{ inputs.base }}
           NAVEGADOR: ${{ inputs.navegador }}
-          ACEPTACION_SOLO: ${{ inputs.solo }}
+          ACEPTACION_SOLO: ${{ matrix.solo }}
           DESTINO: ${{ inputs.destino }}
         run: |
           set -o pipefail
           case "$NAVEGADOR" in chromium|webkit) ;; *) echo "::error::Navegador no válido"; exit 1;; esac
-          # Solo se prueba la app de este sitio: nunca otra dirección.
-          case "$APP_URL" in https://duralt.github.io/misan/*) ;; *) echo "::error::Dirección no permitida"; exit 1;; esac
+          # La app que sirve el propio entorno de PRUEBAS del servidor: su dirección viene del servidor, no de quien lanza.
+          # (El entorno del piloto nunca llega aquí: el servidor no entrega su llave de servicio.)
+          if [ "$DESTINO" = "servidor" ] && [ -f "$RUNNER_TEMP/llaves/app" ]; then
+            APP_URL="$(cat "$RUNNER_TEMP/llaves/app")"; export APP_URL
+            echo "::notice::ACEPTACION app servida por el servidor de pruebas: $APP_URL"
+          else
+            # Solo se prueba la app de este sitio: nunca otra dirección.
+            case "$APP_URL" in https://duralt.github.io/misan/*) ;; *) echo "::error::Dirección no permitida"; exit 1;; esac
+          fi
           # La app del piloto (gente real) no se prueba nunca con robots. Y la app tiene que ir con su base.
           case "$APP_URL" in https://duralt.github.io/misan/piloto/*) echo "::error::La app del piloto no se prueba con robots"; exit 1;; esac
           if [ "$DESTINO" = "servidor" ]; then
-            case "$APP_URL" in https://duralt.github.io/misan/vps/*) ;; *) echo "::error::Con destino servidor la app es /misan/vps/"; exit 1;; esac
+            if [ ! -f "$RUNNER_TEMP/llaves/app" ]; then
+              case "$APP_URL" in https://duralt.github.io/misan/vps/*) ;; *) echo "::error::Con destino servidor la app es /misan/vps/"; exit 1;; esac
+            fi
             export SUPABASE_URL="$(cat "$RUNNER_TEMP/llaves/url")"
           else
             case "$APP_URL" in https://duralt.github.io/misan/vps/*) echo "::error::/misan/vps/ va con destino servidor"; exit 1;; esac
@@ -84,7 +106,7 @@ jobs:
           export SUPABASE_SERVICE_KEY="$(cat "$RUNNER_TEMP/llaves/servicio")"
           python3 robots/aceptacion.py 2>&1 | tee aceptacion.log || true
           # Una anotación por recorrido (GitHub deja 10 por paso: las que fallan primero) y el resumen.
-          { grep -E '^ACEPTACION R[0-9]+ FALLA' aceptacion.log || true; } | head -8 | cut -c1-900 | while IFS= read -r l; do echo "::warning::$l"; done
-          echo "::notice::ACEPTACION PASAN: $({ grep -oE '^ACEPTACION R[0-9]+ PASA' aceptacion.log || true; } | sed 's/ACEPTACION //;s/ PASA//' | tr '\n' ' ')"
+          { grep -E '^ACEPTACION R[0-9]+b? FALLA' aceptacion.log || true; } | head -8 | cut -c1-900 | while IFS= read -r l; do echo "::warning::$l"; done
+          echo "::notice::ACEPTACION PASAN: $({ grep -oE '^ACEPTACION R[0-9]+b? PASA' aceptacion.log || true; } | sed 's/ACEPTACION //;s/ PASA//' | tr '\n' ' ')"
           echo "::notice::$({ grep -E '^ACEPTACION RESUMEN' aceptacion.log || echo 'ACEPTACION RESUMEN: sin resultado'; } | tail -n 1)"
           exit 0
