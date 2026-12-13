@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Consulta el buscador público de signos de ONAPI con un navegador real.
+
+MODO=explorar  Imprime solo la forma técnica de la página: archivos, pedidos de red,
+               nombres de campos y errores. Nunca valores de los resultados.
+El registro donde esto corre es público: aquí no se imprime ningún titular ni dato de persona.
+"""
+import json
+import os
+import re
+
+from playwright.sync_api import sync_playwright
+
+TEXTOS = [t.strip() for t in os.environ.get("TEXTOS", "MI SAN").split("|") if t.strip()]
+ENTRADAS = [
+    "https://www.onapi.gov.do/busquedas2021/signos/buscar",
+    "https://www.onapi.gov.do/busquedas2021/",
+]
+
+ESQUEMA = r"""() => {
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const t = (s, n) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n || 70);
+  const out = [];
+  const sel = 'input,select,textarea,button,mat-select,ng-select,a[routerlink],a[href],[role=tab],[role=button],[role=combobox]';
+  document.querySelectorAll(sel).forEach(e => {
+    out.push({
+      tag: e.tagName.toLowerCase(), type: e.getAttribute('type'), name: e.getAttribute('name'),
+      id: e.id || null, fc: e.getAttribute('formcontrolname'), ph: e.getAttribute('placeholder'),
+      aria: e.getAttribute('aria-label'), href: e.getAttribute('href') || e.getAttribute('routerlink'),
+      txt: t(e.innerText), vis: vis(e),
+      ops: e.tagName === 'SELECT' ? [...e.options].map(o => t(o.text) + '=' + o.value).slice(0, 60) : undefined,
+    });
+  });
+  return {
+    scripts: [...document.scripts].map(s => s.src).filter(Boolean),
+    elementos: out,
+    texto: t(document.body.innerText, 1500),
+  };
+}"""
+
+
+def forma(v, prof=0):
+    """La forma de un JSON (nombres de campos y tipos), sin ningún valor."""
+    if isinstance(v, dict):
+        if prof >= 4:
+            return "{…}"
+        return {k: forma(x, prof + 1) for k, x in list(v.items())[:60]}
+    if isinstance(v, list):
+        return [f"lista de {len(v)}", forma(v[0], prof + 1)] if v else ["lista vacía"]
+    return type(v).__name__
+
+
+def main():
+    pedidos, respuestas, consola = [], [], []
+    with sync_playwright() as p:
+        nav = p.chromium.launch()
+        ctx = nav.new_context(locale="es-DO", viewport={"width": 1280, "height": 900})
+        page = ctx.new_page()
+
+        def al_pedir(r):
+            if r.resource_type in ("xhr", "fetch"):
+                pedidos.append({"m": r.method, "u": r.url, "d": (r.post_data or "")[:600]})
+
+        def al_responder(r):
+            if r.request.resource_type not in ("xhr", "fetch"):
+                return
+            item = {"u": r.url, "s": r.status, "t": r.headers.get("content-type", "")}
+            try:
+                if "json" in item["t"]:
+                    item["forma"] = forma(r.json())
+            except Exception as e:  # noqa: BLE001
+                item["forma"] = f"(no se pudo leer: {type(e).__name__})"
+            respuestas.append(item)
+
+        page.on("request", al_pedir)
+        page.on("response", al_responder)
+        page.on("console", lambda m: consola.append(f"{m.type}: {m.text[:200]}") if m.type in ("error", "warning") else None)
+        page.on("pageerror", lambda e: consola.append(f"pageerror: {str(e)[:200]}"))
+
+        for url in ENTRADAS:
+            try:
+                page.goto(url, wait_until="networkidle", timeout=60000)
+            except Exception as e:  # noqa: BLE001
+                print(f"::warning::No cargó {url}: {type(e).__name__}: {str(e)[:160]}")
+                continue
+            page.wait_for_timeout(2500)
+            n = page.locator("input, select, mat-select, textarea").count()
+            print(f"Entrada {url} → {page.url} · título «{page.title()}» · campos: {n}")
+            if n:
+                break
+
+        esquema = page.evaluate(ESQUEMA)
+        print("\n== ARCHIVOS ==")
+        for s in esquema["scripts"]:
+            print(" ", s)
+        print("\n== TEXTO DE LA PÁGINA ANTES DE BUSCAR ==")
+        print(esquema["texto"])
+        print("\n== ELEMENTOS ==")
+        for e in esquema["elementos"]:
+            print(" ", json.dumps({k: v for k, v in e.items() if v not in (None, "", [])}, ensure_ascii=False))
+        print("\n== PEDIDOS AL CARGAR ==")
+        for q in pedidos:
+            print(" ", q["m"], q["u"], q["d"])
+
+        for texto in TEXTOS[:1]:
+            antes_p, antes_r = len(pedidos), len(respuestas)
+            campo = None
+            for sel in ("input[formcontrolname*='ext' i]", "input[placeholder*='exto' i]", "input[name*='ext' i]",
+                        "input[id*='ext' i]", "input[type='text']", "input[type='search']", "input:not([type])"):
+                loc = page.locator(f"{sel}:visible")
+                if loc.count():
+                    campo = loc.last
+                    print(f"\nCampo de texto: {sel} ({loc.count()} visibles)")
+                    break
+            if campo is None:
+                print("\n::warning::No encontré el campo de texto")
+                break
+            campo.fill(texto)
+            campo.press("Enter")
+            page.wait_for_timeout(2000)
+            if len(pedidos) == antes_p:
+                boton = page.locator("button:visible, input[type=submit]:visible").filter(has_text=re.compile("buscar", re.I))
+                print(f"Enter no pidió nada; botones «buscar»: {boton.count()}")
+                if boton.count():
+                    boton.first.click()
+            try:
+                page.wait_for_load_state("networkidle", timeout=30000)
+            except Exception:  # noqa: BLE001
+                pass
+            page.wait_for_timeout(4000)
+            print(f"\n== PEDIDOS AL BUSCAR «{texto}» ==")
+            for q in pedidos[antes_p:]:
+                print(" ", q["m"], q["u"], q["d"])
+            print("\n== RESPUESTAS (solo la forma, sin valores) ==")
+            for r in respuestas[antes_r:]:
+                print(" ", r["s"], r["t"], r["u"])
+                if "forma" in r:
+                    print("    ", json.dumps(r["forma"], ensure_ascii=False)[:1800])
+            print("\n== TABLA ==")
+            print("  encabezados:", [h.strip()[:40] for h in page.locator("th:visible").all_inner_texts()][:30])
+            print("  filas tbody tr:", page.locator("tbody tr").count(), "· mat-row:", page.locator("mat-row, .mat-row").count())
+            avisos = page.locator("[role=alert]:visible, .alert:visible, snack-bar-container:visible, .mat-snack-bar-container:visible").all_inner_texts()
+            print("  avisos:", [a.strip()[:150] for a in avisos][:5])
+
+        print("\n== RESPUESTAS AL CARGAR (forma) ==")
+        for r in respuestas[:12]:
+            print(" ", r["s"], r["t"], r["u"])
+        print("\n== ERRORES DE CONSOLA ==")
+        for c in consola[:25]:
+            print(" ", c)
+        nav.close()
+
+
+if __name__ == "__main__":
+    main()
