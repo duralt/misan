@@ -33,7 +33,7 @@ Para comprobarlo contra una copia del oficial en ese commit:
 
 - `kong/kong.yml`: recorte de `volumes/api/kong.yml` (sha256 del original `3f3b119d…7a52d1`). Se quitan realtime, functions, graphql, meta, OAuth/SSO/callbacks y analytics; se quita el complemento `cors` (lo pone Caddy). Los bloques que se quedan son los del oficial.
 - `compose.yml`: reescrito a partir de `docker-compose.yml` (sha256 del original `b788d1f6…e2e2`) con solo los servicios que usa MiSan, `kong` en lugar del `api-gw` de Envoy, volúmenes con nombre y límites de memoria.
-- `caddy/Caddyfile`: propio (el oficial, sha256 `191d9ee4…b79`, reenvía todo y protege el panel con contraseña; aquí solo sale la API y el CORS lo pone Caddy).
+- `frente/` (Caddy único de la máquina): propio (el oficial, sha256 `191d9ee4…b79`, reenvía todo y protege el panel con contraseña; aquí solo sale la API, el CORS lo pone Caddy y cada entorno aporta su sitio).
 
 ## Archivos del oficial que NO se usan
 

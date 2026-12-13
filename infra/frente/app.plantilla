@@ -1,11 +1,6 @@
-# GENERADO por crear_entorno.sh a partir de app.caddy.plantilla (no editar a mano: se pisa).
-# La app web (archivos estáticos) se sirve desde /srv/app/actual, que es un enlace a la
-# versión publicada con desplegar_app.sh. Caddy pide el certificado HTTPS solo.
-
-(servir_app) {
-	root * /srv/app/actual
-	file_server
-}
+# GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/app.plantilla. No editar a mano.
+# La app web (archivos estáticos) se sirve desde /srv/web/__ENTORNO__/app/actual, un enlace a la
+# versión publicada con desplegar_app.sh.
 
 __APP_HOST__ {
 	encode zstd gzip
@@ -21,7 +16,7 @@ __APP_HOST__ {
 
 	# ¿Hay una versión publicada? (si «actual» no existe o no tiene index.html, no coincide)
 	@hay file {
-		root /srv/app/actual
+		root /srv/web/__ENTORNO__/app/actual
 		try_files /index.html
 	}
 
@@ -33,15 +28,18 @@ __APP_HOST__ {
 	handle @hay {
 		handle @sin_cache {
 			header Cache-Control "no-cache"
-			import servir_app
+			root * /srv/web/__ENTORNO__/app/actual
+			file_server
 		}
 		handle @inmutable {
 			header Cache-Control "public, max-age=31536000, immutable"
-			import servir_app
+			root * /srv/web/__ENTORNO__/app/actual
+			file_server
 		}
 		handle {
 			header Cache-Control "public, max-age=3600"
-			import servir_app
+			root * /srv/web/__ENTORNO__/app/actual
+			file_server
 		}
 	}
 

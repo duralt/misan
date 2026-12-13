@@ -1,0 +1,48 @@
+# GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/portada.plantilla. No editar a mano.
+# La portada (sitio estático, sin API ni CORS) se sirve desde /srv/web/__ENTORNO__/portada/actual,
+# un enlace a la versión publicada con desplegar_portada.sh. Mientras no haya versión: 302 a la app.
+
+__PORTADA_HOST__ {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	@hay file {
+		root /srv/web/__ENTORNO__/portada/actual
+		try_files /index.html
+	}
+
+	# HTML y ahora.json: se revalidan siempre.
+	@html path_regexp html (^/$|\.html$|^/ahora\.json$)
+	# Nombres con huella (algo.3fa9c2b1.css, algo-3fa9c2b1.js): nunca cambian, un año.
+	@huella path_regexp huella [.-][0-9a-f]{8,}\.[a-z0-9]+$
+
+	handle @hay {
+		handle @html {
+			header Cache-Control "no-cache"
+			root * /srv/web/__ENTORNO__/portada/actual
+			file_server
+		}
+		handle @huella {
+			header Cache-Control "public, max-age=31536000, immutable"
+			root * /srv/web/__ENTORNO__/portada/actual
+			file_server
+		}
+		handle {
+			header Cache-Control "public, max-age=3600"
+			root * /srv/web/__ENTORNO__/portada/actual
+			file_server
+		}
+	}
+
+	# Sin portada publicada todavía
+	handle {
+__SIN_VERSION__
+	}
+}

@@ -2,7 +2,7 @@
 #
 # Basado en docker/docker-compose.yml de supabase/supabase (commit y etiquetas
 # fijados en ORIGEN.md). Servicios que se quedan: db, auth, rest, storage, kong,
-# meta, studio y caddy. Se quitan realtime, imgproxy, functions, analytics,
+# meta, studio y plantillas (un Caddy mínimo que sirve los correos). Se quitan realtime, imgproxy, functions, analytics,
 # vector y supavisor porque la app no los usa (ver LEEME.md).
 #
 # Lo arranca ../crear_entorno.sh; las variables vienen de .env (permisos 600).
@@ -59,7 +59,7 @@ services:
     volumes:
       - studio-snippets:/app/snippets
 
-  # --- Puerta de la API: solo en 127.0.0.1 (Caddy le habla por la red interna) ---
+  # --- Puerta de la API: solo en 127.0.0.1 (el Caddy del frente le habla por ese puerto) ---
   kong:
     image: kong/kong:3.9.5
     restart: unless-stopped
@@ -178,8 +178,8 @@ services:
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
 
       # Plantillas con el código ({{ .Token }}); las sirve Caddy por la red interna
-      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://caddy:8081/magic_link.html
-      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8081/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://plantillas:8081/magic_link.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://plantillas:8081/confirmation.html
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: ${ASUNTO_CODIGO}
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: ${ASUNTO_CODIGO}
 
@@ -320,32 +320,18 @@ services:
         "effective_cache_size=3GB"
       ]
 
-  # --- HTTPS automático delante de Kong; además sirve las plantillas de correo por la red interna ---
-  caddy:
+  # --- Plantillas de los correos de código: solo dentro de la red de este entorno (puerto sin publicar).
+  # El Caddy de cara a internet es UNO por servidor y vive fuera de los entornos (../frente). ---
+  plantillas:
     image: caddy:2.11.9
     restart: unless-stopped
-    mem_limit: 128m
-    depends_on:
-      kong:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      API_HOST: ${API_HOST}
-      CORS_ORIGINS_RE: ${CORS_ORIGINS_RE}
+    mem_limit: 48m
+    command: ["caddy", "file-server", "--listen", ":8081", "--root", "/plantillas"]
     volumes:
-      - ./caddy:/etc/caddy:ro
-      - ./app:/srv/app:ro
       - ./plantillas:/plantillas:ro
-      - caddy-data:/data
-      - caddy-config:/config
 
 volumes:
   db-data:
   db-config:
   storage-data:
   studio-snippets:
-  caddy-data:
-  caddy-config:

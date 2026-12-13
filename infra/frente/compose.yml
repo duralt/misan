@@ -1,0 +1,25 @@
+# El Caddy de cara a internet: UNO por servidor, fuera de los entornos.
+# Escucha en 80/443 (HTTPS automático) y reparte por nombre: cada entorno aporta sus sitios
+# en sitios/<entorno>.caddy (los escribe crear_entorno.sh). Crear, cambiar o borrar un entorno
+# solo recarga este Caddy («caddy reload»: sin corte); no toca a los demás.
+#
+# Red del servidor (network_mode: host): así Caddy habla con Kong de cada entorno en
+# 127.0.0.1:<PUERTO_KONG> y ve la IP REAL de quien llega (también IPv6) para los límites por persona.
+name: misan-frente
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 192m
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sitios:/etc/caddy/sitios:ro
+      - ../web:/srv/web:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Publica una versión de la app web (Flutter) en el servidor, sin tocar ningún contenedor.
+# (desplegar_portada.sh es lo mismo para la portada: DESPLEGAR_SITIO=portada; ahí solo hacen falta
+# index.html y ahora.json.)
 #
 #   desplegar_app.sh <entorno> <archivo.tar.gz>    valida, descomprime y deja esa versión en línea
 #   desplegar_app.sh <entorno> --volver            vuelve a la versión anterior (otra vez --volver, regresa)
 #   desplegar_app.sh <entorno> --estado            dice qué versión está en línea
 #
 # El archivo es el contenido de build/web comprimido (index.html, flutter_bootstrap.js, ahora.json
-# en la raíz). Cada versión queda en <entorno>/app/versiones/<sha>-<fecha>/ y «app/actual» es un
+# en la raíz). Cada versión queda en web/<entorno>/app/versiones/<sha>-<fecha>/ (junto a /opt/misan, fuera del
+# entorno: es lo único que ve el Caddy del frente) y «app/actual» es un
 # enlace relativo que se cambia de golpe (nunca se ve una versión a medias). Se guardan las últimas 5.
 #
 # Rechaza: rutas absolutas o con «..», enlaces simbólicos o duros, archivos especiales, demasiados
-# archivos o demasiado peso, y paquetes sin los tres archivos de la raíz o con un ahora.json sin
+# archivos o demasiado peso, y paquetes sin los archivos obligatorios de la raíz o con un ahora.json sin
 # «version» y «sha».
 #
 # Gancho para pruebas en seco: MISAN_RAIZ=/ruta cambia /opt/misan.
@@ -25,10 +28,16 @@ ENTORNO="${1:-}"
 ACCION="${2:-}"
 [[ -n "$ENTORNO" && -n "$ACCION" ]] || fallar "uso: desplegar_app.sh <entorno> <archivo.tar.gz> | --volver | --estado"
 carpeta_entorno "$ENTORNO"
-APP="$DIR/app"
+SITIO="${DESPLEGAR_SITIO:-app}"
+case "$SITIO" in
+  app) CLAVE_HOST=APP_HOST; OBLIGATORIOS="index.html,flutter_bootstrap.js,ahora.json" ;;
+  portada) CLAVE_HOST=PORTADA_HOST; OBLIGATORIOS="index.html,ahora.json" ;;
+  *) fallar "DESPLEGAR_SITIO debe ser app o portada" ;;
+esac
+APP="${RAIZ_MISAN}/web/${ENTORNO}/${SITIO}"
 VERS="$APP/versiones"
-[[ -n "$(leer_env "$DIR/.env" APP_HOST || true)" ]] \
-  || fallar "este entorno no tiene APP_HOST: corre crear_entorno.sh con APP_HOST=<nombre> primero"
+[[ -n "$(leer_env "$DIR/.env" "$CLAVE_HOST" || true)" ]] \
+  || fallar "este entorno no tiene $CLAVE_HOST: corre crear_entorno.sh con $CLAVE_HOST=<nombre> primero"
 mkdir -p "$VERS"
 
 MAX_COMPRIMIDO=$((200 * 1024 * 1024))
@@ -124,10 +133,11 @@ trap 'rm -rf "$TMP"' EXIT
 
 # Valida TODO el paquete antes de escribir nada y lo extrae a mano (sin confiar en permisos ni dueños del tar).
 # Imprime «sha» en la salida si todo está bien; si no, sale con error y un motivo.
-sha=$(python3 -I - "$PAQUETE" "$TMP" "$MAX_ARCHIVOS" "$MAX_DESCOMPRIMIDO" <<'PY'
+sha=$(python3 -I - "$PAQUETE" "$TMP" "$MAX_ARCHIVOS" "$MAX_DESCOMPRIMIDO" "$OBLIGATORIOS" <<'PY'
 import json, os, re, shutil, sys, tarfile
 
 paquete, destino, max_archivos, max_bytes = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+obligatorios = sys.argv[5].split(",")
 
 def no(motivo):
     sys.stderr.write("ERROR: " + motivo + "\n")
@@ -164,7 +174,7 @@ for m in tar:
         no("el paquete descomprimido pesa demasiado")
 
 nombres = {n for n, _, d in miembros if not d}
-for req in ("index.html", "flutter_bootstrap.js", "ahora.json"):
+for req in obligatorios:
     if req not in nombres:
         no("falta «" + req + "» en la raíz del paquete")
 

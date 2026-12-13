@@ -14,6 +14,8 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
+# shellcheck source=lib/frente.sh
+source "$AQUI/lib/frente.sh"
 
 ENTORNO="${1:-}"
 carpeta_entorno "$ENTORNO"
@@ -27,7 +29,7 @@ falla() { printf 'FALLA  %s\n' "$*"; FALLAS=$((FALLAS + 1)); }
 esperar() { if [[ "$2" == "$1" ]]; then ok "$3 -> $2"; else falla "$3 -> $2 (se esperaba $1)"; fi; }
 
 # 1) Contenedores
-for servicio in db auth rest storage kong meta studio caddy; do
+for servicio in db auth rest storage kong meta studio plantillas; do
   cid=$(compose ps -q "$servicio" 2>/dev/null || true)
   if [[ -z "$cid" ]]; then
     falla "contenedor $servicio: no existe"
@@ -41,6 +43,16 @@ for servicio in db auth rest storage kong meta studio caddy; do
     falla "contenedor $servicio ($estado, $salud)"
   fi
 done
+
+# 1b) El frente de la máquina (el Caddy único): corre y tiene los sitios de ESTE entorno.
+# No mira a los demás entornos: que otro no exista no hace fallar a este.
+if [[ -f "$FRENTE/compose.yml" ]] && frente_corriendo; then
+  ok "frente: el Caddy de la máquina está en marcha"
+  if [[ -f "$FRENTE/sitios/${ENTORNO}.caddy" ]]; then ok "frente: tiene los sitios de $ENTORNO"
+  else falla "frente: no hay sitios para $ENTORNO (corre crear_entorno.sh otra vez)"; fi
+else
+  falla "frente: el Caddy de la máquina NO está en marcha (corre crear_entorno.sh de este entorno para arrancarlo)"
+fi
 
 # 2) Servicios por Kong en 127.0.0.1
 ANON=$(leer_env "$ENVF" ANON_KEY)
@@ -90,7 +102,7 @@ fi
 # 4b) La app web (solo si el entorno la sirve: APP_HOST)
 APP_HOST_S=$(leer_env "$DIR/.env" APP_HOST || true)
 if [[ -n "$APP_HOST_S" ]]; then
-  if [[ ! -f "$DIR/app/actual/index.html" ]]; then
+  if [[ ! -f "${RAIZ_MISAN}/web/${ENTORNO}/app/actual/index.html" ]]; then
     aviso "app web: todavía no hay ninguna versión publicada (desplegar_app.sh); https://${APP_HOST_S} responde 503 «se está preparando»"
   elif [[ "${SALUD_SIN_PUBLICO:-0}" == "1" ]]; then
     aviso "app web: prueba pública saltada (SALUD_SIN_PUBLICO=1)"
@@ -102,6 +114,21 @@ if [[ -n "$APP_HOST_S" ]]; then
     else
       falla "app web https://${APP_HOST_S}/ahora.json -> ${c:-000} (se esperaba 200 con «version»)"
     fi
+  fi
+fi
+
+# 4c) La portada (solo si el entorno la tiene: PORTADA_HOST)
+PORTADA_S=$(leer_env "$DIR/.env" PORTADA_HOST || true)
+if [[ -n "$PORTADA_S" ]]; then
+  if [[ ! -f "${RAIZ_MISAN}/web/${ENTORNO}/portada/actual/index.html" ]]; then
+    aviso "portada: todavía no hay versión publicada (desplegar_portada.sh); https://${PORTADA_S} redirige (302) a la app"
+  elif [[ "${SALUD_SIN_PUBLICO:-0}" == "1" ]]; then
+    aviso "portada: prueba pública saltada (SALUD_SIN_PUBLICO=1)"
+  else
+    cuerpo_p=$(curl -sS --max-time 10 -w '\n%{http_code}' "https://${PORTADA_S}/ahora.json" 2>/dev/null || true)
+    c="${cuerpo_p##*$'\n'}"
+    if [[ "$c" == "200" && "$cuerpo_p" == *'"version"'* ]]; then ok "portada https://${PORTADA_S}/ahora.json -> 200 con versión"
+    else falla "portada https://${PORTADA_S}/ahora.json -> ${c:-000} (se esperaba 200 con «version»)"; fi
   fi
 fi
 

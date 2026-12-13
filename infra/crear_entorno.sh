@@ -24,6 +24,13 @@
 #             app.<ip-con-guiones>.sslip.io). Con él: HTTPS propio en Caddy, y SITE_URL, redirecciones
 #             de GoTrue y CORS quedan apuntando a https://APP_HOST. Sin él todo sigue como antes.
 #   APP_ALIAS nombres extra (coma) que redirigen con 308 a APP_HOST (p. ej. www.misan.do)
+#   PORTADA_HOST  nombre de la portada (sitio estático de la raíz del dominio, p. ej. misan.do);
+#   PORTADA_ALIAS nombres extra (coma) que redirigen con 308 a PORTADA_HOST (p. ej. www.misan.do).
+#             Mientras no haya portada publicada, PORTADA_HOST redirige (302) a la app.
+#
+# Varios entornos en la misma máquina: hay UN solo Caddy (el «frente», en <raíz>/frente) en 80/443;
+# cada entorno aporta sus sitios y usa sus propios puertos locales (PUERTO_KONG, PUERTO_PG: si no
+# se piden, se toma el primero libre a partir de 8000 y 5432 que no use otro entorno).
 #   (si APP_HOST/APP_ALIAS no vienen, una corrida posterior NO los quita; APP_ALIAS= vacío sí quita los alias)
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
@@ -36,6 +43,8 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
+# shellcheck source=lib/frente.sh
+source "$AQUI/lib/frente.sh"
 
 ENTORNO="${1:-}"
 API_HOST_ARG="${2:-}"
@@ -77,12 +86,18 @@ install -d -m 750 "$RAIZ_MISAN" "$DIR" 2>/dev/null || mkdir -p "$DIR"
 
 # --- Copia los archivos del stack (compose, Caddy, Kong, SQL de arranque, plantillas) ---
 # Se pisan en cada corrida: así un cambio del repo llega al servidor. El .env NO se toca aquí.
-APP_CADDY_ANTES=$(cat "$DIR/caddy/sitios/app.caddy" 2>/dev/null || true)
 cp -a "$AQUI/stack/." "$DIR/"
 chmod 755 "$DIR/kong/kong-entrypoint.sh"
-# La app web: «versiones/» guarda lo publicado y «actual» (enlace) apunta a la versión en uso.
-mkdir -p "$DIR/app/versiones"
-chmod 755 "$DIR/app" "$DIR/app/versiones"
+# El frente (Caddy único de la máquina): sus archivos se pisan en cada corrida; «sitios/» no.
+install -d -m 755 "$FRENTE" "$FRENTE/sitios" "$FRENTE_WEB" "$FRENTE_WEB/$ENTORNO"
+cp -a "$AQUI/frente/." "$FRENTE/"
+# Diseño viejo: la app vivía en <entorno>/app; ahora en web/<entorno>/app (es lo que ve el frente).
+if [[ -d "$DIR/app" && ! -L "$DIR/app" && ! -e "$FRENTE_WEB/$ENTORNO/app" ]]; then
+  mv "$DIR/app" "$FRENTE_WEB/$ENTORNO/app"
+  dec "  la app publicada se movió a web/$ENTORNO/app (sus versiones siguen igual)"
+fi
+mkdir -p "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada/versiones"
+chmod 755 "$FRENTE_WEB/$ENTORNO" "$FRENTE_WEB/$ENTORNO/app" "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada" "$FRENTE_WEB/$ENTORNO/portada/versiones"
 
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
 ENV_ERA_NUEVO=0
@@ -117,8 +132,17 @@ poner_env_si_falta "$ENVF" COMPOSE_PROJECT_NAME "misan-${ENTORNO}"
 poner_env_si_falta "$ENVF" API_HOST "$API_HOST_ARG"
 poner_env_si_falta "$ENVF" SUPABASE_PUBLIC_URL "https://${API_HOST_ARG}"
 poner_env_si_falta "$ENVF" API_EXTERNAL_URL "https://${API_HOST_ARG}/auth/v1"
-poner_env_si_falta "$ENVF" PUERTO_PG "${PUERTO_PG:-5432}"
-poner_env_si_falta "$ENVF" PUERTO_KONG "${PUERTO_KONG:-8000}"
+puerto_libre() { # CLAVE base: el primer puerto desde «base» que ningún OTRO entorno use
+  local clave="$1" p="$2" usados="" f
+  for f in "$RAIZ_MISAN"/*/.env; do
+    [[ -f "$f" && "$f" != "$ENVF" ]] || continue
+    usados+=" $(leer_env "$f" "$clave" || true)"
+  done
+  while [[ " $usados " == *" $p "* ]]; do p=$((p + 1)); done
+  printf '%s' "$p"
+}
+poner_env_si_falta "$ENVF" PUERTO_PG "${PUERTO_PG:-$(puerto_libre PUERTO_PG 5432)}"
+poner_env_si_falta "$ENVF" PUERTO_KONG "${PUERTO_KONG:-$(puerto_libre PUERTO_KONG 8000)}"
 
 # 2) Secretos (solo los que faltan; nada se imprime)
 poner_env_si_falta "$ENVF" POSTGRES_PASSWORD "$(gen_hex 24)"
@@ -202,9 +226,40 @@ if [[ -n "${APP_ALIAS+x}" ]]; then
   done
   cambio APP_ALIAS "$alias_limpios"
 fi
+if [[ -n "${PORTADA_HOST:-}" ]]; then
+  nombre_valido "$PORTADA_HOST" || fallar "PORTADA_HOST no es un nombre de dominio válido (minúsculas, no una IP): «$PORTADA_HOST»"
+  cambio PORTADA_HOST "$PORTADA_HOST"
+fi
+if [[ -n "${PORTADA_ALIAS+x}" ]]; then
+  alias_limpios=""
+  IFS=',' read -r -a _alias <<< "$PORTADA_ALIAS"
+  for _a in "${_alias[@]}"; do
+    _a="${_a// /}"
+    [[ -z "$_a" ]] && continue
+    nombre_valido "$_a" || fallar "PORTADA_ALIAS tiene un nombre no válido: «$_a»"
+    alias_limpios="${alias_limpios:+$alias_limpios,}$_a"
+  done
+  cambio PORTADA_ALIAS "$alias_limpios"
+fi
 APP_HOST_FINAL=$(leer_env "$ENVF" APP_HOST || true)
 APP_ALIAS_FINAL=$(leer_env "$ENVF" APP_ALIAS || true)
+PORTADA_HOST_FINAL=$(leer_env "$ENVF" PORTADA_HOST || true)
+PORTADA_ALIAS_FINAL=$(leer_env "$ENVF" PORTADA_ALIAS || true)
 if [[ -n "$APP_ALIAS_FINAL" && -z "$APP_HOST_FINAL" ]]; then fallar "APP_ALIAS necesita APP_HOST"; fi
+if [[ -n "$PORTADA_ALIAS_FINAL" && -z "$PORTADA_HOST_FINAL" ]]; then fallar "PORTADA_ALIAS necesita PORTADA_HOST"; fi
+# Ningún nombre puede repetirse (dentro del entorno ni con otro entorno: Caddy no admitiría dos sitios iguales)
+nombres_propios=" $API_HOST_ARG ${APP_HOST_FINAL} ${APP_ALIAS_FINAL//,/ } ${PORTADA_HOST_FINAL} ${PORTADA_ALIAS_FINAL//,/ } "
+repetidos=$(tr ' ' '\n' <<< "$nombres_propios" | sed '/^$/d' | sort | uniq -d || true)
+[[ -z "$repetidos" ]] || fallar "hay nombres repetidos dentro del entorno: $(tr '\n' ' ' <<< "$repetidos")"
+for _f in "$RAIZ_MISAN"/*/.env; do
+  [[ -f "$_f" && "$_f" != "$ENVF" ]] || continue
+  for _k in API_HOST APP_HOST PORTADA_HOST APP_ALIAS PORTADA_ALIAS; do
+    _v=$(leer_env "$_f" "$_k" || true)
+    for _n in ${_v//,/ }; do
+      [[ "$nombres_propios" != *" $_n "* ]] || fallar "el nombre «$_n» ya lo usa otro entorno ($(basename "$(dirname "$_f")"))"
+    done
+  done
+done
 # Orígenes extra pedidos de forma explícita: se SUMAN al de la app (no lo reemplazan).
 if [[ -n "$APP_HOST_FINAL" && -n "${CORS_ORIGINS:-}" ]]; then
   extra="https://${APP_HOST_FINAL}"
@@ -214,17 +269,6 @@ if [[ -n "$APP_HOST_FINAL" && -n "${CORS_ORIGINS:-}" ]]; then
     [[ -z "$_o" || ",$extra," == *",$_o,"* ]] || extra+=",$_o"
   done
   CORS_ORIGINS="$extra"
-fi
-
-# Sitio de Caddy de la app (se vuelve a escribir en cada corrida; sin APP_HOST queda el vacío del repo)
-if [[ -n "$APP_HOST_FINAL" ]]; then
-  {
-    sed "s|__APP_HOST__|${APP_HOST_FINAL}|g" "$AQUI/stack/caddy/app.caddy.plantilla"
-    if [[ -n "$APP_ALIAS_FINAL" ]]; then
-      printf '\n# Otros nombres: redirigen a la dirección principal conservando la ruta.\n'
-      printf '%s {\n\tredir https://%s{uri} 308\n}\n' "${APP_ALIAS_FINAL//,/, }" "$APP_HOST_FINAL"
-    fi
-  } > "$DIR/caddy/sitios/app.caddy"
 fi
 
 for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG; do
@@ -288,7 +332,7 @@ SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
 if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
   install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
   cp -a "$AQUI"/*.sh "$SCRIPTS_FIJOS/"
-  cp -a "$AQUI/lib/comun.sh" "$SCRIPTS_FIJOS/lib/"
+  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$SCRIPTS_FIJOS/lib/"
 fi
 
 # Copia diaria 07:30 UTC en el crontab del usuario que corre esto (sin root, idempotente)
@@ -310,10 +354,27 @@ fi
 # Dueño de los archivos: la persona de despliegue (si esto corre como root)
 if [[ "$(id -u)" == "0" && "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   usuario="${USUARIO_DESPLIEGUE:-misan}"
-  if id "$usuario" >/dev/null 2>&1; then chown -R "$usuario:$usuario" "$DIR"; fi
+  if id "$usuario" >/dev/null 2>&1; then chown -R "$usuario:$usuario" "$DIR" "$FRENTE" "$FRENTE_WEB/$ENTORNO"; fi
 fi
 
+# Sitios de este entorno para el frente (API, app y portada). No llevan secretos.
+escribir_sitio() {
+  local sitio="$FRENTE/sitios/${ENTORNO}.caddy"
+  rm -f "$sitio.anterior" "$sitio.nuevo"
+  frente_generar_sitio "$ENTORNO" "$ENVF" > "$sitio.nuevo"
+  if [[ -f "$sitio" ]]; then
+    if cmp -s "$sitio" "$sitio.nuevo"; then rm -f "$sitio.nuevo"; return 1; fi   # sin cambios
+    mv "$sitio" "$sitio.anterior"
+  fi
+  mv "$sitio.nuevo" "$sitio"
+  chmod 644 "$sitio"
+  return 0
+}
+rm -rf "$DIR/caddy"   # restos del diseño viejo (un Caddy por entorno)
+
 if [[ "${MISAN_SIN_DOCKER:-0}" == "1" ]]; then
+  escribir_sitio || true
+  rm -f "$FRENTE/sitios/${ENTORNO}.caddy.anterior"
   dec "Entorno «$ENTORNO» preparado en $DIR (sin Docker: modo prueba en seco)."
   exit 0
 fi
@@ -322,24 +383,18 @@ fi
 carpeta_entorno "$ENTORNO"
 compose config -q || fallar "el compose no pasa la validación (revisa $ENVF sin mostrar su contenido)"
 
-# Los puertos 80 y 443 son del primer entorno que los toma (un solo Caddy por servidor).
-if [[ -z "$(compose ps -q caddy 2>/dev/null || true)" ]]; then
-  escuchando=$(ss -ltnH 2>/dev/null | awk '{print $4}' || true)   # a una variable: «| grep -q» daría SIGPIPE
-  if grep -Eq '(^|:)(80|443)$' <<< "$escuchando"; then
-    fallar "los puertos 80 o 443 ya los usa otra cosa (¿otro entorno?). Un servidor con dos entornos necesita un Caddy compartido (ver LEEME.md)."
-  fi
-fi
-
 dec "Levantando «$ENTORNO» (la primera vez descarga las imágenes; puede tardar varios minutos)..."
 compose up -d --wait --wait-timeout 600
 
-# Si cambió el sitio de la app, Caddy lo recarga sin cortar nada (la carpeta ./caddy está montada entera).
-if [[ "$(cat "$DIR/caddy/sitios/app.caddy" 2>/dev/null || true)" != "$APP_CADDY_ANTES" ]]; then
-  if compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
-    dec "  Caddy recargó el sitio de la app"
-  else
-    dec "  AVISO: Caddy no pudo recargar el sitio de la app (mira: docker compose logs caddy); reinícialo con «compose restart caddy»"
-  fi
+# El frente: escribe los sitios de este entorno, valida TODO y recarga sin corte (si algo falla, deja todo como estaba).
+if escribir_sitio; then
+  frente_aplicar "$ENTORNO" || fallar "el frente no aceptó los sitios de «$ENTORNO»"
+elif ! frente_corriendo; then
+  # sin cambios en el sitio, pero el frente no corre (p. ej. máquina nueva con el entorno ya creado)
+  cp -p "$FRENTE/sitios/${ENTORNO}.caddy" "$FRENTE/sitios/${ENTORNO}.caddy.anterior"
+  frente_aplicar "$ENTORNO" || fallar "el frente no arrancó"
+else
+  dec "  frente: los sitios de «$ENTORNO» no cambiaron"
 fi
 
 # Registro de las imágenes que quedaron corriendo (identificadores, no secretos)
@@ -355,6 +410,9 @@ dec "Entorno «$ENTORNO» listo."
 dec "  API:      https://$(leer_env "$ENVF" API_HOST)   (el certificado HTTPS se pide la primera vez que alguien entra; puede tardar un minuto)"
 if [[ -n "$APP_HOST_FINAL" ]]; then
   dec "  App web:  https://${APP_HOST_FINAL}   (publica una versión con: bash $AQUI/desplegar_app.sh $ENTORNO <archivo.tar.gz>)"
+fi
+if [[ -n "$PORTADA_HOST_FINAL" ]]; then
+  dec "  Portada:  https://${PORTADA_HOST_FINAL}   (publica con: bash $AQUI/desplegar_portada.sh $ENTORNO <archivo.tar.gz>; mientras tanto redirige a la app)"
 fi
 dec "  Panel:    por túnel SSH a 127.0.0.1:$(leer_env "$ENVF" PUERTO_KONG); usuario $(leer_env "$ENVF" DASHBOARD_USERNAME), contraseña en $ENVF (clave DASHBOARD_PASSWORD, no se imprime)"
 dec "  Postgres: 127.0.0.1:$(leer_env "$ENVF" PUERTO_PG) (solo por túnel SSH)"

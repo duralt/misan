@@ -1,20 +1,17 @@
-# HTTPS automático (Let's Encrypt) para ${API_HOST}, delante de Kong.
-# Solo se reenvían las rutas de la API que la app usa; el panel NO sale por aquí
-# (se entra por túnel SSH a 127.0.0.1). Lo demás responde 404.
-#
-# CORS: lo pone Caddy, no Kong (kong.yml no lleva el complemento `cors`).
-# CORS_ORIGINS_RE lo arma crear_entorno.sh a partir de CORS_ORIGINS
-# (por defecto solo https://duralt.github.io).
+# GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/api.plantilla. No editar a mano.
+# API del entorno __ENTORNO__: solo se reenvían las rutas que usa la app; el panel NO sale por aquí
+# (se entra por túnel SSH). Lo demás responde 404.
+# CORS: lo pone Caddy y solo para los orígenes de ESTE entorno (su app; kong.yml no lleva `cors`).
 
-{$API_HOST} {
+__API_HOST__ {
 	encode zstd gzip
 	header -Server
 
 	@api path /auth/v1/* /rest/v1/* /storage/v1/*
-	@origen_ok header_regexp Origin `^({$CORS_ORIGINS_RE})$`
+	@origen_ok header_regexp Origin `^(__CORS_RE__)$`
 	@preflight {
 		method OPTIONS
-		header_regexp Origin `^({$CORS_ORIGINS_RE})$`
+		header_regexp Origin `^(__CORS_RE__)$`
 	}
 
 	handle @api {
@@ -34,11 +31,10 @@
 			respond 204
 		}
 
-		# GoTrue y PostgREST ponen sus propias cabeceras CORS (PostgREST, «*» por defecto):
-		# se quitan aquí para que la única que salga sea la de Caddy (dos iguales rompen el navegador).
-		reverse_proxy kong:8000 {
+		# GoTrue y PostgREST ponen sus propias cabeceras CORS: se quitan para que salga solo la de Caddy.
+		reverse_proxy 127.0.0.1:__PUERTO_KONG__ {
 			# IP real del cliente para los límites por persona de GoTrue. «header_up» REEMPLAZA
-			# lo que mande el cliente, así que no se puede falsificar. Kong la deja pasar tal cual.
+			# lo que mande el cliente, así que no se puede falsificar.
 			header_up X-Misan-Ip {remote_host}
 			header_down -Access-Control-Allow-Origin
 			header_down -Access-Control-Allow-Credentials
@@ -53,13 +49,3 @@
 		respond "No encontrado" 404
 	}
 }
-
-# Plantillas de los correos de código: solo dentro de la red de Docker
-# (el puerto 8081 no se publica). Las lee GoTrue.
-http://:8081 {
-	root * /plantillas
-	file_server
-}
-
-# Sitio de la app web (solo existe si el entorno tiene APP_HOST; ver app.caddy.plantilla).
-import sitios/*.caddy

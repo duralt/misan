@@ -24,8 +24,9 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `desplegar_app.sh <entorno> <archivo.tar.gz>` | Publica una versión de la app web (`--volver` regresa a la anterior, `--estado` dice cuál está en línea). |
 | `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
-| `stack/caddy/Caddyfile` | HTTPS automático, CORS y plantillas de correo internas. Al final importa `sitios/*.caddy`. |
-| `stack/caddy/app.caddy.plantilla`, `sitios/app.caddy` | Sitio de la app web; `crear_entorno.sh` lo escribe en `sitios/app.caddy` solo si hay `APP_HOST`. |
+| `frente/` | El Caddy ÚNICO de la máquina (80/443, `network_mode: host`): `compose.yml`, `Caddyfile` (solo importa `sitios/*.caddy`) y las plantillas `api`, `app` y `portada` con las que `crear_entorno.sh` escribe `sitios/<entorno>.caddy`. |
+| `lib/frente.sh` | Validar y recargar el frente sin corte, migrar el Caddy del diseño viejo, quitar los sitios de un entorno. |
+| `desplegar_portada.sh` | Igual que `desplegar_app.sh`, para la portada. |
 | `stack/kong/kong.yml`, `kong-entrypoint.sh` | Puerta de la API (recorte del oficial). |
 | `stack/db/*.sql` | Arranque de Postgres (copias literales del oficial). |
 | `stack/plantillas/*.html` | Correos del código de acceso (llevan `{{ .Token }}`). |
@@ -77,11 +78,23 @@ La app web se sirve desde el mismo servidor con Caddy, en un nombre propio (p. e
 
 1. **DNS** (en el panel donde se compró el dominio): tres registros **A**, los tres a la IP del servidor: `misan.do`, `www.misan.do` y `api.misan.do`. **Nunca registros AAAA** (el servidor no está preparado para IPv6). Esperar a que resuelvan antes del paso 2 (Caddy pide el certificado al primer acceso y falla si el nombre aún no apunta al servidor).
 2. **Instalar** con los dos nombres: `APP_HOST=misan.do APP_ALIAS=www.misan.do bash crear_entorno.sh <entorno> api.misan.do`. Esto también deja `SITE_URL=https://misan.do/`, `ADDITIONAL_REDIRECT_URLS=https://misan.do/**` y `CORS_ORIGINS=https://misan.do` (la API deja de aceptar el origen de la maqueta; para sumar orígenes, `CORS_ORIGINS=…` explícito se SUMA al de la app). Se puede repetir después para añadir o cambiar los nombres. En pruebas: `app.<ip-con-guiones>.sslip.io`.
-3. **Publicar la app**: `bash desplegar_app.sh <entorno> build-web.tar.gz` (el contenido de `build/web` comprimido; trae `index.html`, `flutter_bootstrap.js` y `ahora.json` en la raíz). Valida el paquete (sin rutas absolutas, `..` ni enlaces; con tope de peso), lo deja en `app/versiones/<sha>-<fecha>/`, cambia el enlace `app/actual` de golpe y guarda las últimas 5. No reinicia nada. `--volver` regresa a la anterior (repetido, vuelve a la nueva). Hasta que haya una versión, `https://misan.do` responde 503 «MiSan se está preparando».
+3. **Publicar la app**: `bash desplegar_app.sh <entorno> build-web.tar.gz` (la app queda en `web/<entorno>/app`) (el contenido de `build/web` comprimido; trae `index.html`, `flutter_bootstrap.js` y `ahora.json` en la raíz). Valida el paquete (sin rutas absolutas, `..` ni enlaces; con tope de peso), lo deja en `app/versiones/<sha>-<fecha>/`, cambia el enlace `app/actual` de golpe y guarda las últimas 5. No reinicia nada. `--volver` regresa a la anterior (repetido, vuelve a la nueva). Hasta que haya una versión, `https://misan.do` responde 503 «MiSan se está preparando».
 
 `www.misan.do` redirige con 308 a `misan.do` conservando la ruta. Caché: `no-cache` para `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `ahora.json`, `manifest.json` y `version*.json`; un año e `immutable` para `main.*.dart.js`; una hora para lo demás. Cabeceras: `nosniff`, `Referrer-Policy`, HSTS de un año y `frame-ancestors 'none'` (sin una política de contenido más estricta: rompería CanvasKit de Flutter). `llaves_para_ci.sh --app` añade `MISAN_APP_URL`; `salud.sh` revisa `https://<APP_HOST>/ahora.json`.
 
-Por comprobar (lo valida el ensayo): el `import sitios/*.caddy` y el fragmento `(servir_app)` definido en un archivo importado con `caddy validate`.
+Por comprobar (lo valida el ensayo): el `import sitios/*.caddy` con `caddy validate`.
+
+## Dos entornos y la portada
+
+Nombres finales: **real** (entorno piloto): app `app.misan.do`, API `api.misan.do`, portada `misan.do` con alias `www.misan.do`. **pruebas**: app `qa.misan.do`, API `api-qa.misan.do`.
+
+- **DNS**: registros **A** a la IP del servidor para `misan.do`, `www`, `app`, `api`, `qa` y `api-qa` (`.misan.do`). **Nunca AAAA.**
+- **Un solo frente** (`/opt/misan/frente`): un Caddy en 80/443 fuera de los entornos. Cada entorno escribe `frente/sitios/<entorno>.caddy` (API, app y portada) y usa sus propios puertos locales (`PUERTO_KONG` y `PUERTO_PG` salen solos: el primer libre desde 8000 y 5432). Crear, cambiar o borrar un entorno **valida todo y recarga** el frente sin corte (si Caddy rechaza algo, se deja como estaba); los demás no se enteran. Los nombres no pueden repetirse entre entornos. Como el frente usa la red del servidor ve la IP real de cada persona (también IPv6), así que los límites por persona dejan de compartir cubo.
+- **Archivos publicados**: `/opt/misan/web/<entorno>/{app,portada}/` (versiones y enlace `actual`), fuera de la carpeta del entorno; es lo único que ve el frente (no ve ningún `.env`). Borrar un entorno de prueba solo quita sus sitios y su carpeta.
+- **Crear**: `APP_HOST=app.misan.do PORTADA_HOST=misan.do PORTADA_ALIAS=www.misan.do bash crear_entorno.sh real api.misan.do`, y `APP_HOST=qa.misan.do bash crear_entorno.sh pruebas api-qa.misan.do --de-prueba`.
+- **Portada** (opcional, `PORTADA_HOST`/`PORTADA_ALIAS`): `bash desplegar_portada.sh <entorno> portada.tar.gz` (solo hacen falta `index.html` y `ahora.json`; mismas validaciones, versiones y `--volver` que la app). HTML y `ahora.json` sin caché, nombres con huella (`algo.3fa9c2b1.css`) un año, lo demás una hora. **Mientras no haya portada publicada**, `misan.do` redirige con 302 a la app conservando ruta y parámetros. La portada no habla con la API (sin CORS).
+- **Pasar «pruebas» del diseño viejo al nuevo** (datos intactos): `APP_HOST=qa.misan.do bash crear_entorno.sh pruebas api-qa.misan.do` (después de `git pull`). Mueve `pruebas/app` a `web/pruebas/app`, cambia el servicio `caddy` por `plantillas`, retira el Caddy propio (copiando sus certificados al frente) y arranca el frente; corte de unos segundos, una sola vez. Cambiar `API_HOST`/`APP_HOST` es lo mismo: repetir con los nombres nuevos (las sesiones abiertas se pierden, se entra con código). Las URL viejas `*.sslip.io` dejan de servirse.
+- **Estado**: `salud.sh <entorno>` mira solo ese entorno y el frente. Copias nocturnas, `ES_DE_PRUEBA`, `llaves_para_ci.sh` y las negativas del entorno real siguen siendo por entorno.
 
 ## Marca de entorno de prueba y copias en el propio servidor
 
@@ -113,7 +126,7 @@ servidor, los scripts no la imprimen). Postgres, igual, por túnel: `ssh -L 5432
 
 Envoy es el gateway por defecto del oficial; plan B si Kong da problemas.
 
-**Se quedan:** `db`, `auth`, `rest`, `storage`, `kong`, `meta` + `studio`, y `caddy` (HTTPS).
+**Se quedan:** `db`, `auth`, `rest`, `storage`, `kong`, `meta` + `studio`, y `plantillas` (un Caddy mínimo que solo sirve los correos dentro de la red del entorno). El HTTPS lo hace el frente, uno por máquina.
 
 | Servicio | Decisión | Evidencia |
 |---|---|---|
@@ -131,7 +144,7 @@ Envoy es el gateway por defecto del oficial; plan B si Kong da problemas.
 ## Memoria estimada (8 GB)
 
 Límites de contenedor: db 2 GB, studio 1 GB, kong 512 MB, storage 512 MB, auth 256 MB, rest 256 MB, meta 256 MB,
-caddy 128 MB = **≈ 4.9 GB de tope**. Uso esperado en reposo: **≈ 1.5 a 2.5 GB** (estimación, sin medir).
+plantillas 48 MB + frente 192 MB (uno por máquina) = **≈ 4.9 GB de tope**. Uso esperado en reposo: **≈ 1.5 a 2.5 GB** (estimación, sin medir).
 Queda margen para el sistema, la caché de disco y las copias, más 2 GB de swap con `vm.swappiness=10`.
 
 ## Equivalencias con `supabase/config.toml`
@@ -163,7 +176,7 @@ por `crear_entorno.sh` (modo en seco), verificación de las firmas y caducidad d
 
 1. **Arranque real**: que todas las imágenes bajan y quedan `healthy` (`salud.sh`). Las etiquetas son las del oficial en ese commit, pero no se descargaron aquí.
 2. **Caddy**: la sintaxis del `Caddyfile` (matcher `header_regexp`, `handle` anidados, sitio `http://:8081`, `header +Vary`) no se validó con `caddy validate`. Probar con `docker run --rm -v …/Caddyfile:/etc/caddy/Caddyfile caddy:2 caddy validate --config /etc/caddy/Caddyfile` (necesita las variables `API_HOST` y `CORS_ORIGINS_RE`). También: que el certificado se emite para `*.sslip.io` y que un preflight desde `https://duralt.github.io` devuelve `Access-Control-Allow-Origin`. Caddy está fijado a `caddy:2.11.9` (el oficial trae `caddy:2` flotante); la etiqueta salió de la lista de versiones de GitHub y no se verificó en Docker Hub. `crear_entorno.sh` deja los identificadores exactos en `imagenes.txt`.
-3. **Correos con código**: que GoTrue lea las plantillas por `http://caddy:8081/*.html` y que `{{ .Token }}` y el asunto con `{{ .Token }}` se rendericen (los nombres `GOTRUE_MAILER_TEMPLATES_MAGIC_LINK`/`_CONFIRMATION` y `GOTRUE_MAILER_SUBJECTS_*` están en el README de GoTrue; **los asuntos con `.Token` y el uso de `.Token` en las plantillas no están documentados ahí**). Si la plantilla no se puede leer, GoTrue usa la suya (sin código) **sin avisar**: probar un envío real.
+3. **Correos con código**: que GoTrue lea las plantillas por `http://plantillas:8081/*.html` y que `{{ .Token }}` y el asunto con `{{ .Token }}` se rendericen (los nombres `GOTRUE_MAILER_TEMPLATES_MAGIC_LINK`/`_CONFIRMATION` y `GOTRUE_MAILER_SUBJECTS_*` están en el README de GoTrue; **los asuntos con `.Token` y el uso de `.Token` en las plantillas no están documentados ahí**). Si la plantilla no se puede leer, GoTrue usa la suya (sin código) **sin avisar**: probar un envío real.
 4. **SMTP vacío**: qué hace GoTrue con `SMTP_HOST` vacío (se espera error al pedir código). Hay que dar el SMTP real antes de la prueba de aceptación.
 5. **`GOTRUE_SMTP_MAX_FREQUENCY=30s` y `GOTRUE_RATE_LIMIT_EMAIL_SENT`**: nombres tomados del README de GoTrue (donde aparecen como `SMTP_MAX_FREQUENCY` y `RATE_LIMIT_EMAIL_SENT`); confirmar que la versión v2.199.0 los acepta (los registros de `auth` avisan si no).
 6. **Permisos del volumen `storage-data`** (`/var/lib/storage`): el oficial usa una carpeta del host; aquí es un volumen con nombre. Si las subidas dan error de permisos: `docker compose -p misan-<entorno> exec -u root storage chown -R <uid>: /var/lib/storage`.
@@ -172,7 +185,7 @@ por `crear_entorno.sh` (modo en seco), verificación de las firmas y caducidad d
 9. **Copias**: que el contenedor `storage` trae `tar` y `find` (imagen basada en Alpine), que `zstd`/`age` se instalan con `apt` en Ubuntu 24.04 (aquí `zstd` se simuló) y la restauración real de un volcado de Supabase (se esperan algunos errores de extensiones; el script los cuenta y compara tablas y filas).
 10. **`instalar.sh`**: no se ejecutó (necesita Ubuntu 24.04 con root). Revisar con atención en la primera corrida: la huella de la llave de Docker, `ufw`, el archivo `sshd_config.d/00-misan.conf` y que `ssh` recargue sin cortar la sesión. En Ubuntu 24.04 `ssh` puede arrancar por socket (`ssh.socket`); se usa `systemctl reload ssh`.
 11. **Docker y `ufw`**: Docker publica puertos saltándose `ufw`. Aquí solo Caddy publica hacia fuera (80/443); Postgres y Kong van a `127.0.0.1`.
-12. **Un segundo entorno en el mismo servidor** (`pruebas`): `crear_entorno.sh` se niega si 80/443 ya están ocupados. Haría falta un Caddy compartido; no está hecho.
+12. **Dos entornos a la vez**: resuelto con el frente único (ver «Dos entornos y la portada»). Por comprobar en el ensayo `dos`: `network_mode: host`, `caddy reload` sin corte, y la migración del Caddy viejo.
 
 ## Cosas que conviene saber
 

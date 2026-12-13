@@ -7,6 +7,9 @@
 #                          frecuencia de correos, almacén, Postgres/pg_cron, panel, marca de prueba, llaves por modo,
 #                          borrar_entorno, tarea nocturna y la app web (Caddy, caché, cabeceras, alias, desplegar_app.sh)
 #   ensayo.sh copia        probar_restauracion.sh: copia cifrada real + restauración real
+#   ensayo.sh dos          (después de «copia», antes de «apagar») levanta un SEGUNDO entorno, real, a la vez
+#                          que el de prueba y comprueba el frente único (Caddy): cada nombre llega a su stack,
+#                          datos separados, CORS de cada uno, portada, y que borrar el de prueba no corta al real
 #   ensayo.sh apagar       baja todo y borra volúmenes y carpetas
 #
 # Cada comprobación imprime «ENSAYO bien: …» o «ENSAYO MAL: …» (y ::notice:: / ::error::
@@ -27,6 +30,8 @@ export MISAN_RAIZ="${MISAN_RAIZ:-${RUNNER_TEMP:-/tmp}/misan}"
 export MISAN_COPIAS="${MISAN_COPIAS:-${RUNNER_TEMP:-/tmp}/misan-copias}"
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
+# shellcheck source=lib/frente.sh
+source "$AQUI/lib/frente.sh"
 
 ENTORNO=ensayo
 API_HOST_ENSAYO=ensayo.localhost
@@ -69,6 +74,11 @@ for l in sys.stdin:
         l = l.replace(v, "***")
     sys.stdout.write(l)
 ' "$ENVF"
+}
+
+volcar_frente() { # últimas 40 líneas del Caddy único de la máquina
+  echo "  --- últimas 40 líneas de registro: frente (Caddy) ---"
+  docker compose --project-directory "$FRENTE" -f "$FRENTE/compose.yml" logs --no-color --tail 40 caddy 2>&1 | sed 's/^/  | /'
 }
 
 volcar_logs() { # servicio... -> últimas 40 líneas, filtradas
@@ -119,11 +129,10 @@ fase_levantar() {
   fi
   cargar_entorno
 
-  # 2) caddy validate con API_HOST y CORS_ORIGINS_RE reales
+  # 2) caddy validate del frente (Caddyfile + los sitios de este entorno, con sus valores reales)
   local imagen salida
   imagen=$(awk '$1 == "image:" && $2 ~ /^caddy:/ {print $2; exit}' "$DIR/compose.yml")
-  if salida=$(docker run --rm -e "API_HOST=$(leer_env "$ENVF" API_HOST)" -e "CORS_ORIGINS_RE=$(leer_env "$ENVF" CORS_ORIGINS_RE)" \
-        -v "$DIR/caddy:/etc/caddy:ro" "$imagen" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
+  if salida=$(docker run --rm -v "$FRENTE/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$FRENTE/sitios:/etc/caddy/sitios:ro" "$imagen" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
     bien "Caddyfile válido con $imagen (caddy validate)"
   else
     mal "caddy validate rechazó el Caddyfile: $(printf '%s' "$salida" | tail -n 8 | tr '\n' ' ')"
@@ -137,7 +146,7 @@ fase_levantar() {
     bien "crear_entorno.sh levantó el stack (todos los servicios sanos según Docker)"
   else
     mal "crear_entorno.sh falló al levantar el stack"
-    volcar_logs db auth rest storage kong meta studio caddy
+    volcar_logs db auth rest storage kong meta studio plantillas; volcar_frente
     return
   fi
 
@@ -207,7 +216,7 @@ fase_comprobar() {
   done
   if [[ "$c" == "000" || -z "$c" ]]; then
     mal "Caddy no contesta por HTTPS en ${API_HOST_ENSAYO} (¿no se emitió el certificado interno?)"
-    volcar_logs caddy
+    volcar_frente
   else
     "${caddy_curl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre_bueno.txt" -H "Origin: $ORIGEN_BUENO" \
       -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: apikey,authorization' "$u/rest/v1/" 2>/dev/null
@@ -218,7 +227,7 @@ fase_comprobar() {
       bien "Caddy: preflight desde $ORIGEN_BUENO -> 204 con Access-Control-Allow-Origin igual al origen"
     else
       mal "Caddy: preflight desde $ORIGEN_BUENO dio estado «${estado:-?}» y Allow-Origin «${acao:-ninguno}» (se esperaba 204 y el mismo origen)"
-      volcar_logs caddy
+      volcar_frente
     fi
 
     "${caddy_curl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre_malo.txt" -H "Origin: $ORIGEN_MALO" \
@@ -436,8 +445,8 @@ PY
           bien "correo: el cuerpo es de NUESTRA plantilla (la leyó de http://caddy:8081)"
           if [[ -z "$codigo6" ]]; then codigo6=$(grep -oE -m1 '[0-9]{6}' <<< "$texto" || true); fi
         else
-          mal "correo: el cuerpo NO es de nuestra plantilla; GoTrue usó la suya (no pudo leer http://caddy:8081/*.html o no usó la plantilla)"
-          volcar_logs auth caddy
+          mal "correo: el cuerpo NO es de nuestra plantilla; GoTrue usó la suya (no pudo leer http://plantillas:8081/*.html o no usó la plantilla)"
+          volcar_logs auth plantillas
         fi
         if [[ -n "$codigo6" && "$texto$html$asunto" == *"$codigo6"* ]]; then
           printf '{"type":"email","email":"%s","token":"%s"}' "$correo" "$codigo6" > "$TMP/verify.json"
@@ -591,7 +600,7 @@ PY
     sal=$(MISAN_SIN_DOCKER=1 bash "$AQUI/borrar_entorno.sh" "$real" --si-borra-todo 2>&1); rc=$?
     if (( rc != 0 )) && [[ -d "$RAIZ_MISAN/$real" ]]; then bien "borrar_entorno.sh se niega en un entorno sin marca y no borra nada"
     else mal "borrar_entorno.sh NO se negó en un entorno sin marca (salida $rc)"; fi
-    [[ "$RAIZ_MISAN/$real" == */misan/ensayo-real ]] && rm -rf -- "${RAIZ_MISAN:?}/$real"
+    [[ "$RAIZ_MISAN/$real" == */misan/ensayo-real ]] && rm -rf -- "${RAIZ_MISAN:?}/$real" "${FRENTE:?}/sitios/$real.caddy" "${FRENTE_WEB:?}/$real"
   else
     mal "no se pudo crear el entorno sin marca en seco"
   fi
@@ -713,6 +722,181 @@ fase_copia() {
 }
 
 # =====================================================================
+# Dos entornos a la vez en la misma máquina, detrás del mismo frente (un solo Caddy en 80/443).
+# «ensayo» es el de prueba (ya levantado); «ensayo-dos» es REAL (sin marca) y se crea aquí.
+# Al final se borra el de prueba MIENTRAS se le piden páginas seguidas al real.
+# shellcheck disable=SC2015  # «prueba && bien || mal»: bien nunca falla
+fase_dos() {
+  requiere docker curl jq python3 || return
+  cargar_entorno
+  local E2=ensayo-dos API2=api.dos.localhost APP2=app.dos.localhost POR2=portada.dos.localhost ALI2=www.dos.localhost
+  local ANON1="$ANON" DIR2="$RAIZ_MISAN/ensayo-dos" ENVF2 ANON2 sal rc c acao obtenido cuerpo
+  TMP=$(mktemp -d); chmod 700 "$TMP"
+  trap 'rm -rf "$TMP"' RETURN
+  local rcurl=(curl -ksS --max-time 15 --resolve "${API_HOST_ENSAYO}:443:127.0.0.1" --resolve "${API2}:443:127.0.0.1"
+    --resolve "${APP2}:443:127.0.0.1" --resolve "${POR2}:443:127.0.0.1" --resolve "${ALI2}:443:127.0.0.1")
+
+  # 1) Levantar el segundo entorno (real: sin --de-prueba) con app y portada
+  if APP_HOST="$APP2" PORTADA_HOST="$POR2" PORTADA_ALIAS="$ALI2" bash "$AQUI/crear_entorno.sh" "$E2" "$API2"; then
+    bien "crear_entorno.sh levantó un segundo entorno (real) con el primero ya en marcha"
+  else
+    mal "crear_entorno.sh no pudo levantar el segundo entorno a la vez que el primero"
+    volcar_frente
+    return
+  fi
+  ENVF2="$DIR2/.env"
+  ANON2=$(leer_env "$ENVF2" ANON_KEY)
+  [[ -f "$DIR2/ES_DE_PRUEBA" ]] && mal "el segundo entorno tiene la marca ES_DE_PRUEBA y no debería"
+  if [[ "$ANON1" != "$ANON2" && "$(leer_env "$ENVF" JWT_SECRET)" != "$(leer_env "$ENVF2" JWT_SECRET)" ]]; then
+    bien "los dos entornos tienen llaves y secretos distintos"
+  else
+    mal "los dos entornos comparten llave anon o JWT_SECRET"
+  fi
+  if [[ "$(leer_env "$ENVF" PUERTO_KONG)" != "$(leer_env "$ENVF2" PUERTO_KONG)" && "$(leer_env "$ENVF" PUERTO_PG)" != "$(leer_env "$ENVF2" PUERTO_PG)" ]]; then
+    bien "cada entorno tiene sus propios puertos locales (Kong $(leer_env "$ENVF" PUERTO_KONG) y $(leer_env "$ENVF2" PUERTO_KONG))"
+  else
+    mal "los dos entornos comparten puerto local de Kong o de Postgres"
+  fi
+  # Esperar a que el frente sirva el nombre nuevo
+  for _ in $(seq 1 30); do
+    c=$(cab_llave "$ANON2" | "${rcurl[@]}" --config - -o /dev/null -w '%{http_code}' "https://${API2}/auth/v1/health" 2>/dev/null || true)
+    [[ "$c" == "200" ]] && break
+    sleep 1
+  done
+
+  # 2) Cada nombre llega a SU stack: la llave de uno no vale en el otro
+  codigo_con() { # llave host -> código de /auth/v1/health
+    cab_llave "$1" | "${rcurl[@]}" --config - -o /dev/null -w '%{http_code}' "https://$2/auth/v1/health" 2>/dev/null || true
+  }
+  c=$(codigo_con "$ANON2" "$API2");            [[ "$c" == "200" ]] && bien "frente: $API2 con su llave -> 200" || mal "frente: $API2 con su llave -> $c"
+  c=$(codigo_con "$ANON1" "$API_HOST_ENSAYO"); [[ "$c" == "200" ]] && bien "frente: $API_HOST_ENSAYO con su llave -> 200" || mal "frente: $API_HOST_ENSAYO con su llave -> $c"
+  c=$(codigo_con "$ANON1" "$API2");            [[ "$c" == "401" ]] && bien "frente: $API2 rechaza la llave del otro entorno (401: llega a SU stack)" || mal "frente: $API2 con la llave del otro dio $c (se esperaba 401)"
+  c=$(codigo_con "$ANON2" "$API_HOST_ENSAYO"); [[ "$c" == "401" ]] && bien "frente: $API_HOST_ENSAYO rechaza la llave del otro entorno (401)" || mal "frente: $API_HOST_ENSAYO con la llave del otro dio $c (se esperaba 401)"
+
+  # 3) Datos separados: una fila escrita en uno no aparece en el otro
+  psql_en() { # entorno args... (como supabase_admin)
+    local d="$RAIZ_MISAN/$1"; shift
+    docker compose --project-directory "$d" --env-file "$d/.env" -f "$d/compose.yml" exec -T db psql -U supabase_admin -h localhost -d postgres -At "$@" 2>&1
+  }
+  psql_en "$E2" -c "create table public.aislamiento_dos(v text); insert into public.aislamiento_dos values ('solo-dos');" >/dev/null
+  psql_en "$ENTORNO" -c "create table public.aislamiento_uno(v text); insert into public.aislamiento_uno values ('solo-uno');" >/dev/null
+  obtenido=$(psql_en "$ENTORNO" -c "select coalesce(to_regclass('public.aislamiento_dos')::text, 'no-existe')")
+  [[ "$obtenido" == "no-existe" ]] && bien "datos: la tabla escrita en el segundo entorno NO existe en el primero" || mal "datos: la tabla del segundo entorno apareció en el primero («${obtenido:0:80}»)"
+  obtenido=$(psql_en "$E2" -c "select coalesce(to_regclass('public.aislamiento_uno')::text, 'no-existe')")
+  [[ "$obtenido" == "no-existe" ]] && bien "datos: la tabla escrita en el primer entorno NO existe en el segundo" || mal "datos: la tabla del primer entorno apareció en el segundo («${obtenido:0:80}»)"
+  obtenido=$(psql_en "$E2" -c "select v from public.aislamiento_dos")
+  [[ "$obtenido" == "solo-dos" ]] && bien "datos: el segundo entorno conserva su propia fila" || mal "datos: el segundo entorno no devolvió su fila"
+
+  # 4) CORS: cada API acepta solo el origen de SU app
+  acao_de() { # api origen -> Allow-Origin del preflight
+    "${rcurl[@]}" -X OPTIONS -o /dev/null -D "$TMP/pre.txt" -H "Origin: $2" -H 'Access-Control-Request-Method: GET' "https://$1/rest/v1/" 2>/dev/null
+    cabecera_de Access-Control-Allow-Origin "$TMP/pre.txt"
+  }
+  acao=$(acao_de "$API2" "https://$APP2");               [[ "$acao" == "https://$APP2" ]] && bien "CORS: $API2 acepta https://$APP2" || mal "CORS: $API2 con el origen de su app dio «${acao:-ninguno}»"
+  acao=$(acao_de "$API2" "$ORIGEN_BUENO");               [[ -z "$acao" ]] && bien "CORS: $API2 rechaza la app del otro entorno" || mal "CORS: $API2 aceptó $ORIGEN_BUENO («$acao»)"
+  acao=$(acao_de "$API_HOST_ENSAYO" "https://$APP2");    [[ -z "$acao" ]] && bien "CORS: $API_HOST_ENSAYO rechaza la app del segundo entorno" || mal "CORS: $API_HOST_ENSAYO aceptó https://$APP2 («$acao»)"
+  acao=$(acao_de "$API_HOST_ENSAYO" "$ORIGEN_BUENO");    [[ "$acao" == "$ORIGEN_BUENO" ]] && bien "CORS: $API_HOST_ENSAYO sigue aceptando su app" || mal "CORS: $API_HOST_ENSAYO con su app dio «${acao:-ninguno}»"
+
+  # 5) Paquetes de ejemplo para la app y la portada del segundo entorno
+  local pk="$TMP/paq"
+  armar_portada() { # sha marca archivo.tgz
+    rm -rf "$pk"; mkdir -p "$pk"
+    printf '<html>%s</html>\n' "$2" > "$pk/index.html"
+    printf '{"version":"1.0.0","sha":"%s"}\n' "$1" > "$pk/ahora.json"
+    echo 'css' > "$pk/estilo.css"
+    echo 'css' > "$pk/portada.3fa9c2b1.css"
+    tar -czf "$3" -C "$pk" .
+  }
+  armar_portada p1111111 PORTADA-UNO "$TMP/por1.tgz"
+  armar_portada p2222222 PORTADA-DOS "$TMP/por2.tgz"
+
+  # app sin versión: 503; un paquete de portada (sin flutter_bootstrap.js) NO vale como app
+  cuerpo=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${APP2}/" 2>/dev/null || true)
+  [[ "$cuerpo" == "503" ]] && bien "app del segundo entorno sin versión: 503 «se está preparando»" || mal "app del segundo entorno sin versión dio $cuerpo (se esperaba 503)"
+  if bash "$AQUI/desplegar_app.sh" "$E2" "$TMP/por1.tgz" >/dev/null 2>&1; then mal "desplegar_app.sh aceptó un paquete sin flutter_bootstrap.js"
+  else bien "desplegar_app.sh exige flutter_bootstrap.js (un paquete de portada no vale como app)"; fi
+
+  # 6) Portada
+  "${rcurl[@]}" -o /dev/null -D "$TMP/p0.txt" "https://${POR2}/u/abc?x=1" 2>/dev/null
+  c=$(head -n1 "$TMP/p0.txt" | tr -d '\r' | awk '{print $2}'); obtenido=$(cabecera_de Location "$TMP/p0.txt")
+  if [[ "$c" == "302" && "$obtenido" == "https://${APP2}/u/abc?x=1" ]]; then bien "portada sin versión: 302 (no 308) a la app conservando ruta y parámetros"
+  else mal "portada sin versión: «${c:-?}» con Location «${obtenido:-ninguna}» (se esperaba 302 a https://${APP2}/u/abc?x=1)"; fi
+  if sal=$(bash "$AQUI/desplegar_portada.sh" "$E2" "$TMP/por1.tgz" 2>&1); then bien "desplegar_portada.sh publicó la portada (solo index.html y ahora.json obligatorios)"
+  else mal "desplegar_portada.sh falló: $(printf '%s' "$sal" | tail -n 3 | tr '\n' ' ')"; fi
+  cuerpo=$("${rcurl[@]}" -D "$TMP/p1.txt" "https://${POR2}/" 2>/dev/null || true)
+  c=$(head -n1 "$TMP/p1.txt" | tr -d '\r' | awk '{print $2}')
+  [[ "$c" == "200" && "$cuerpo" == *PORTADA-UNO* ]] && bien "portada con versión: 200 con su index.html" || mal "portada con versión: «${c:-?}» o sin su index.html"
+  local par ruta esperado
+  for par in "/|no-cache" "/index.html|no-cache" "/ahora.json|no-cache" "/estilo.css|public, max-age=3600" "/portada.3fa9c2b1.css|public, max-age=31536000, immutable"; do
+    ruta="${par%%|*}"; esperado="${par#*|}"
+    "${rcurl[@]}" -o /dev/null -D "$TMP/pc.txt" "https://${POR2}$ruta" 2>/dev/null
+    obtenido=$(cabecera_de Cache-Control "$TMP/pc.txt")
+    [[ "$obtenido" == "$esperado" ]] && bien "portada: Cache-Control de $ruta = $esperado" || mal "portada: Cache-Control de $ruta es «${obtenido:-ninguno}» (se esperaba «$esperado»)"
+  done
+  "${rcurl[@]}" -o /dev/null -D "$TMP/ps.txt" -H "Origin: https://${APP2}" "https://${POR2}/" 2>/dev/null
+  if [[ "$(cabecera_de X-Content-Type-Options "$TMP/ps.txt")" == "nosniff" && "$(cabecera_de Strict-Transport-Security "$TMP/ps.txt")" == "max-age=31536000" \
+        && "$(cabecera_de Content-Security-Policy "$TMP/ps.txt")" == "frame-ancestors 'none'" && -z "$(cabecera_de Access-Control-Allow-Origin "$TMP/ps.txt")" ]]; then
+    bien "portada: cabeceras de seguridad y sin CORS (no habla con la API)"
+  else
+    mal "portada: cabeceras de seguridad incorrectas o trae Access-Control-Allow-Origin"
+  fi
+  "${rcurl[@]}" -o /dev/null -D "$TMP/pa.txt" "https://${ALI2}/p/q?r=2" 2>/dev/null
+  c=$(head -n1 "$TMP/pa.txt" | tr -d '\r' | awk '{print $2}'); obtenido=$(cabecera_de Location "$TMP/pa.txt")
+  [[ "$c" == "308" && "$obtenido" == "https://${POR2}/p/q?r=2" ]] && bien "portada: el alias redirige con 308 al principal conservando ruta y parámetros" \
+    || mal "portada: el alias dio «${c:-?}» con Location «${obtenido:-ninguna}» (se esperaba 308 a https://${POR2}/p/q?r=2)"
+  ver_portada() { "${rcurl[@]}" "https://${POR2}/ahora.json" 2>/dev/null | jq -r '.sha' 2>/dev/null || true; }
+  bash "$AQUI/desplegar_portada.sh" "$E2" "$TMP/por2.tgz" >/dev/null 2>&1 || mal "no se pudo publicar la portada 2"
+  [[ "$(ver_portada)" == "p2222222" ]] && bien "portada: la versión 2 quedó en línea" || mal "portada: tras publicar la 2, ahora.json no trae p2222222"
+  bash "$AQUI/desplegar_portada.sh" "$E2" --volver >/dev/null 2>&1 || mal "portada: --volver falló"
+  [[ "$(ver_portada)" == "p1111111" ]] && bien "portada: --volver regresó a la versión 1" || mal "portada: tras --volver, ahora.json no trae p1111111"
+
+  # 7) salud por entorno (con el otro presente) y el frente
+  sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
+  if (( rc == 0 )) && grep -q 'frente: el Caddy de la máquina está en marcha' <<< "$sal"; then bien "salud.sh del segundo entorno pasa y comprueba el frente"
+  else mal "salud.sh del segundo entorno salió con $rc: $(grep -E '^FALLA' <<< "$sal" | head -n 3 | tr '\n' ' ')"; fi
+
+  # 8) Borrar el de prueba MIENTRAS se piden páginas seguidas al real: ninguna debe fallar
+  : > "$TMP/golpes.txt"
+  (
+    while [[ ! -f "$TMP/parar" ]]; do
+      cab_llave "$ANON2" | "${rcurl[@]}" --config - -o /dev/null -w '%{http_code}\n' "https://${API2}/auth/v1/health" >> "$TMP/golpes.txt" 2>/dev/null || echo "000" >> "$TMP/golpes.txt"
+      sleep 0.1
+    done
+  ) &
+  local bg=$!
+  sleep 3
+  sal=$(bash "$AQUI/borrar_entorno.sh" "$ENTORNO" --si-borra-todo 2>&1); rc=$?
+  printf '%s\n' "$sal" | sed 's/^/  borrar: /'
+  sleep 3
+  : > "$TMP/parar"
+  wait "$bg"
+  (( rc == 0 )) && bien "borrar_entorno.sh borró el entorno de prueba con el real en marcha" || mal "borrar_entorno.sh del entorno de prueba salió con $rc"
+  local total malos
+  total=$(grep -c . "$TMP/golpes.txt" || true)
+  malos=$(grep -vc '^200$' "$TMP/golpes.txt" || true)
+  if (( total >= 20 && malos == 0 )); then bien "el real no se cortó: $total peticiones seguidas mientras se borraba el de prueba, ninguna falló"
+  else mal "el real se vio afectado al borrar el de prueba: $malos de $total peticiones no dieron 200 (códigos: $(sort "$TMP/golpes.txt" | uniq -c | tr '\n' ' '))"; fi
+  c=$(codigo_con "$ANON1" "$API_HOST_ENSAYO")
+  [[ "$c" != "200" ]] && bien "el frente ya no sirve los nombres del entorno borrado ($c)" || mal "el nombre del entorno borrado sigue contestando 200"
+  if [[ ! -f "$FRENTE/sitios/ensayo.caddy" && -f "$FRENTE/sitios/$E2.caddy" ]]; then bien "frente: se quitaron los sitios del borrado y quedan los del real"
+  else mal "frente: los sitios no quedaron como se esperaba tras el borrado"; fi
+  if [[ -z "$(docker ps -q --filter "label=com.docker.compose.project=misan-ensayo")" && -n "$(docker ps -q --filter "label=com.docker.compose.project=misan-$E2")" ]]; then
+    bien "contenedores: los del entorno de prueba desaparecieron y los del real siguen"
+  else
+    mal "contenedores: tras borrar el de prueba no quedó lo esperado"
+  fi
+  local cron_actual; cron_actual=$(crontab -l 2>/dev/null || true)
+  if grep -qF "# misan-copia:$E2" <<< "$cron_actual" && ! grep -qF "# misan-copia:ensayo " <<< "$cron_actual"; then bien "tarea nocturna: queda la del real y se fue la del de prueba"
+  else mal "tarea nocturna: el crontab no quedó con solo la del real"; fi
+  sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
+  (( rc == 0 )) && bien "salud.sh del real sigue en verde sin el otro entorno" || mal "salud.sh del real falló al no existir el otro (salida $rc: $(grep -E '^FALLA' <<< "$sal" | head -n 2 | tr '\n' ' '))"
+  sal=$(bash "$AQUI/borrar_entorno.sh" "$E2" --si-borra-todo 2>&1); rc=$?
+  (( rc != 0 )) && [[ -d "$DIR2" ]] && bien "borrar_entorno.sh se niega a borrar el real (sin marca)" || mal "borrar_entorno.sh NO se negó en el entorno real"
+  sal=$(bash "$AQUI/llaves_para_ci.sh" "$E2" --pruebas 2>&1); rc=$?
+  (( rc != 0 )) && [[ "$sal" != *SUPABASE_SERVICE_KEY* ]] && bien "llaves_para_ci --pruebas se niega en el real" || mal "llaves_para_ci --pruebas no se negó en el real"
+}
+
+# =====================================================================
 fase_apagar() {
   docker rm -f "$MAILPIT_NOMBRE" >/dev/null 2>&1
   local sal rc
@@ -721,6 +905,21 @@ fase_apagar() {
   if (( rc == 0 )); then bien "borrar_entorno.sh borró el entorno de ensayo"
   else mal "borrar_entorno.sh salió con $rc"; fi
   [[ "$RAIZ_MISAN/ensayo-real" == */misan/ensayo-real ]] && rm -rf -- "${RAIZ_MISAN:?}/ensayo-real"
+  # El segundo entorno (real) de la fase «dos» no se puede borrar con borrar_entorno.sh: se baja a mano
+  if [[ -d "$RAIZ_MISAN/ensayo-dos" && "$RAIZ_MISAN/ensayo-dos" == */misan/ensayo-dos ]]; then
+    docker compose --project-directory "$RAIZ_MISAN/ensayo-dos" --env-file "$RAIZ_MISAN/ensayo-dos/.env" -f "$RAIZ_MISAN/ensayo-dos/compose.yml" down -v --remove-orphans >/dev/null 2>&1 \
+      || mal "no se pudo bajar el segundo entorno del ensayo"
+    local cron_actual
+    cron_actual=$(crontab -l 2>/dev/null || true)
+    { grep -vF "# misan-copia:ensayo-dos" <<< "$cron_actual" || true; } | crontab - 2>/dev/null
+    rm -rf -- "${RAIZ_MISAN:?}/ensayo-dos" "${FRENTE_WEB:?}/ensayo-dos" "${FRENTE:?}/sitios/ensayo-dos.caddy"
+    echo "  apagar: segundo entorno del ensayo borrado"
+  fi
+  if [[ -f "$FRENTE/compose.yml" ]]; then
+    docker compose --project-directory "$FRENTE" -f "$FRENTE/compose.yml" down -v --remove-orphans >/dev/null 2>&1 || mal "no se pudo bajar el frente"
+    [[ "$FRENTE" == */misan/frente ]] && rm -rf -- "${FRENTE:?}"
+    [[ "$FRENTE_WEB" == */misan/web ]] && rm -rf -- "${FRENTE_WEB:?}"
+  fi
   rmdir "$RAIZ_MISAN/infra/lib" "$RAIZ_MISAN/infra" 2>/dev/null
   [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/infra"
   rmdir "$RAIZ_MISAN" "$MISAN_COPIAS" 2>/dev/null
@@ -730,8 +929,9 @@ case "${1:-}" in
   levantar)  fase_levantar ;;
   comprobar) fase_comprobar ;;
   copia)     fase_copia ;;
+  dos)       fase_dos ;;
   apagar)    fase_apagar ;;
-  *) echo "uso: ensayo.sh levantar | comprobar | copia | apagar" >&2; exit 2 ;;
+  *) echo "uso: ensayo.sh levantar | comprobar | copia | dos | apagar" >&2; exit 2 ;;
 esac
 
 echo "ENSAYO resumen (${1}): ${MALOS} falla(s)"

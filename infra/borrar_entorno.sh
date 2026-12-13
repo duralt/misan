@@ -6,6 +6,7 @@
 #
 # Se NIEGA si el entorno no tiene la marca ES_DE_PRUEBA (los entornos reales no se borran
 # con este script). Imprime qué borró; nunca imprime secretos.
+# Solo quita SUS sitios del frente (Caddy único) y lo recarga sin corte: los otros entornos no se enteran.
 # MISAN_SIN_DOCKER=1 salta Docker y el crontab (pruebas en seco).
 
 set -euo pipefail
@@ -13,6 +14,8 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
+# shellcheck source=lib/frente.sh
+source "$AQUI/lib/frente.sh"
 
 ENTORNO="${1:-}"
 validar_entorno "$ENTORNO"
@@ -28,6 +31,13 @@ if [[ ! -d "$DIR" && ! -d "$COPIAS" ]]; then
 fi
 if [[ ! -f "$DIR/ES_DE_PRUEBA" ]]; then
   fallar "«$ENTORNO» NO es un entorno de prueba (falta la marca ES_DE_PRUEBA en $DIR). No se borra nada."
+fi
+
+# Primero se le quitan los nombres al frente (así nadie recibe errores de un stack a medio bajar)
+if [[ "${MISAN_SIN_DOCKER:-0}" == "1" ]]; then
+  rm -f "$FRENTE/sitios/$ENTORNO.caddy" "$FRENTE/sitios/$ENTORNO.caddy.anterior"
+elif [[ -d "$FRENTE/sitios" ]]; then
+  frente_quitar_sitio "$ENTORNO"
 fi
 
 if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
@@ -46,10 +56,11 @@ fi
 
 if [[ -d "$DIR" ]]; then
   tenia_app=no
-  [[ -d "$DIR/app/versiones" && -n "$(ls -A "$DIR/app/versiones" 2>/dev/null || true)" ]] && tenia_app=sí
+  [[ -d "$FRENTE_WEB/$ENTORNO/app/versiones" && -n "$(ls -A "$FRENTE_WEB/$ENTORNO/app/versiones" 2>/dev/null || true)" ]] && tenia_app=sí
   tenia_llave=no
   [[ -f "$DIR/age_servidor.key" ]] && tenia_llave=sí
   rm -rf -- "${DIR:?}"
+  [[ -n "$FRENTE_WEB" && "$FRENTE_WEB" != "/" ]] && rm -rf -- "${FRENTE_WEB:?}/${ENTORNO:?}"
   echo "Borrado: carpeta $DIR (llave age del servidor incluida: $tenia_llave; versiones de la app incluidas: $tenia_app)"
 fi
 if [[ -d "$COPIAS" ]]; then
