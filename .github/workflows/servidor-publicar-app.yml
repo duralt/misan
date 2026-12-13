@@ -119,7 +119,7 @@ jobs:
             echo "::error::CHROME: $(grep -vE '^\s*$' chrome.log | head -25 | tr '\n' '|')"
             exit 1
           fi
-          echo "::notice::APP pruebas en Chrome: $(tail -n 1 chrome.log)"
+          echo "::notice::APP pruebas en Chrome: $({ grep -E 'All tests passed|tests? passed' chrome.log || echo 'pasaron'; } | tail -n 1 | cut -c1-120)"
       - name: Compilar la app de este entorno
         if: ${{ !inputs.volver }}
         working-directory: _app
