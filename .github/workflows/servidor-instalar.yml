@@ -20,6 +20,18 @@ on:
         description: 'Nombre de la API. Vacío = el que ya tiene, o <ip>.sslip.io la primera vez'
         type: string
         default: ''
+      app_host:
+        description: 'Nombre donde se sirve la app (misan.do). «auto» = app.<nombre de la API>. Vacío = como esté'
+        type: string
+        default: ''
+      app_alias:
+        description: 'Nombres que redirigen a la app (www.misan.do), separados por coma. Vacío = como esté'
+        type: string
+        default: ''
+      cors_extra:
+        description: 'Otros orígenes que pueden usar la API además de la app (https://…). Vacío = ninguno más'
+        type: string
+        default: ''
       rama:
         description: 'Rama que trae infra/'
         type: string
@@ -53,6 +65,9 @@ jobs:
         env:
           ENTORNO: ${{ inputs.entorno }}
           API_HOST: ${{ inputs.api_host }}
+          APP_HOST_PEDIDO: ${{ inputs.app_host }}
+          APP_ALIAS_PEDIDO: ${{ inputs.app_alias }}
+          CORS_EXTRA: ${{ inputs.cors_extra }}
           INFRA_DIR: _infra/infra
           DE_PRUEBA: ${{ inputs.entorno == 'pruebas' && '1' || '0' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}

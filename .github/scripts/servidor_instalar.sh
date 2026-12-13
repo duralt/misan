@@ -63,7 +63,27 @@ fi
 
 BANDERAS=""
 [ "${DE_PRUEBA:-0}" = 1 ] && BANDERAS="--de-prueba"
-REMOTO="AGE_PUBLICA='${AGE_PUBLICA:-}' bash ~/infra/crear_entorno.sh $ENTORNO $API_HOST $BANDERAS"
+# La app servida desde el propio servidor (opcional; sin estos datos el entorno queda como estaba).
+#   APP_HOST_PEDIDO  nombre de la app (misan.do). «auto» = app.<nombre de la API>, para probar sin dominio.
+#   APP_ALIAS_PEDIDO nombres que redirigen a la app (www.misan.do), separados por coma.
+#   CORS_EXTRA       otros orígenes que pueden usar la API además de la app (https://…[,https://…]).
+nombre_ok() { [[ "$1" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; }
+APP_HOST_PEDIDO="${APP_HOST_PEDIDO:-}"; APP_ALIAS_PEDIDO="${APP_ALIAS_PEDIDO:-}"; CORS_EXTRA="${CORS_EXTRA:-}"
+[ "$APP_HOST_PEDIDO" = "auto" ] && APP_HOST_PEDIDO="app.$API_HOST"
+APP_PREFIJO=""
+if [ -n "$APP_HOST_PEDIDO" ]; then
+  nombre_ok "$APP_HOST_PEDIDO" || { echo "::error::app_host no válido"; exit 1; }
+  APP_PREFIJO="APP_HOST='$APP_HOST_PEDIDO' "
+fi
+if [ -n "$APP_ALIAS_PEDIDO" ]; then
+  for a in ${APP_ALIAS_PEDIDO//,/ }; do nombre_ok "$a" || { echo "::error::app_alias no válido"; exit 1; }; done
+  APP_PREFIJO="${APP_PREFIJO}APP_ALIAS='$APP_ALIAS_PEDIDO' "
+fi
+if [ -n "$CORS_EXTRA" ]; then
+  [[ "$CORS_EXTRA" =~ ^https://[a-z0-9.-]+(,https://[a-z0-9.-]+)*$ ]] || { echo "::error::cors_extra no válido (https://nombre[,https://nombre])"; exit 1; }
+  APP_PREFIJO="${APP_PREFIJO}CORS_ORIGINS='$CORS_EXTRA' "
+fi
+REMOTO="${APP_PREFIJO}AGE_PUBLICA='${AGE_PUBLICA:-}' bash ~/infra/crear_entorno.sh $ENTORNO $API_HOST $BANDERAS"
 echo "::group::Crear o poner al día el entorno «$ENTORNO»"
 if [ -n "${SMTP_HOST:-}" ]; then
   printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nSMTP_SENDER=%s\n' \
@@ -84,6 +104,8 @@ for intento in 1 2 3 4; do
 done
 if [ "$ok" = 1 ]; then
   echo "::notice::SERVIDOR entorno «$ENTORNO» sano en https://$API_HOST · $correo"
+  app_host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+  [ -z "$app_host" ] || echo "::notice::SERVIDOR la app de «$ENTORNO» se sirve en https://$app_host (se publica con «Servidor · publicar app»)"
 else
   echo "::error::SERVIDOR: el entorno «$ENTORNO» no pasó la comprobación de salud"
   exit 1

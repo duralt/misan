@@ -1,0 +1,178 @@
+# Compila la app conectada a un entorno del servidor propio y la deja servida DESDE el servidor
+# (Caddy la sirve en el nombre APP_HOST del entorno: con dominio propio, p. ej. misan.do).
+# No pasa por GitHub Pages. Si el análisis o una prueba falla, no se publica nada.
+# En «piloto» (gente real) hay candado: hay que escribir el commit exacto de main que se revisó.
+# «volver» no compila: deja en línea la versión anterior (por si la nueva sale mal).
+name: Servidor · publicar app
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'pruebas = para probar · piloto = con gente real (pide el commit)'
+        type: choice
+        options: [pruebas, piloto]
+        default: pruebas
+      commit:
+        description: 'Commit de main que se publica (40 letras). Vacío = el último; en piloto es obligatorio'
+        type: string
+        default: ''
+      volver:
+        description: 'No compilar: volver a la versión anterior que estaba en línea'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Revisar lo pedido
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          COMMIT: ${{ inputs.commit }}
+          VOLVER: ${{ inputs.volver }}
+        run: |
+          if [ "$VOLVER" = "true" ]; then echo "Se vuelve a la versión anterior; no se compila."; exit 0; fi
+          if [ -n "$COMMIT" ] && ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::El commit va completo: 40 letras y números"; exit 1; fi
+          if [ "$ENTORNO" = "piloto" ] && [ -z "$COMMIT" ]; then echo "::error::En piloto hay que escribir el commit de main que se revisó"; exit 1; fi
+      # Las herramientas (.github/scripts) salen siempre de main; la app, del commit pedido, en _app/.
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        if: ${{ !inputs.volver }}
+        with:
+          ref: ${{ inputs.commit || 'main' }}
+          path: _app
+          fetch-depth: 0
+      - name: Comprobar que el commit es de main
+        if: ${{ !inputs.volver }}
+        working-directory: _app
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::Ese commit no está en main"; exit 1; }
+          if [ -n "$COMMIT" ] && [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then echo "::error::No se bajó el commit pedido"; exit 1; fi
+          echo "::notice::APP a publicar: $(git rev-parse --short=8 HEAD) · $(grep -m1 '^version:' pubspec.yaml)"
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: misan
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Leer del servidor a dónde va la app
+        id: destino
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+          if ! [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
+            echo "::error::El entorno «$ENTORNO» no tiene nombre para la app. Corre «Servidor · instalar» con app_host."; exit 1
+          fi
+          ssh servidor "test -f ~/infra/desplegar_app.sh" || { echo "::error::Al servidor le falta desplegar_app.sh: corre «Servidor · instalar» con la rama nueva"; exit 1; }
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+      - name: Volver a la versión anterior
+        if: ${{ inputs.volver }}
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO --volver"
+          ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO --estado"
+      - uses: subosito/flutter-action@v2
+        if: ${{ !inputs.volver }}
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      # Lo mismo que exige la publicación en GitHub: sin errores de análisis y con todas las pruebas pasando.
+      - name: Analizar y probar
+        if: ${{ !inputs.volver }}
+        working-directory: _app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
+          if grep -qE "^ *error " analyze.txt; then
+            grep -E "^ *error " analyze.txt | head -20 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+          set +e
+          flutter test --no-color --reporter expanded > test.log 2>&1
+          code=$?
+          set -e
+          echo "::notice::APP pruebas VM: $(tail -n 1 test.log)"
+          if [ "$code" != "0" ]; then
+            echo "::error::Fallaron pruebas, no se publica: $(grep -E '\[E\]' test.log | sed -E 's/^[0-9:]+ \+[0-9]+( -[0-9]+)?: //' | sort -u | head -20 | tr '\n' '|')"
+            exit 1
+          fi
+          EXTRA=""; [ -d test/navegador ] && EXTRA="test/navegador"
+          if ! flutter test --no-color --platform chrome test/sorteo_test.dart $EXTRA > chrome.log 2>&1; then
+            echo "::error::CHROME: $(grep -vE '^\s*$' chrome.log | head -25 | tr '\n' '|')"
+            exit 1
+          fi
+          echo "::notice::APP pruebas en Chrome: $(tail -n 1 chrome.log)"
+      - name: Compilar la app de este entorno
+        if: ${{ !inputs.volver }}
+        working-directory: _app
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          APP_HOST: ${{ steps.destino.outputs.host }}
+        run: |
+          set -euo pipefail
+          bash ../.github/scripts/servidor_llaves.sh "$ENTORNO" app "$RUNNER_TEMP/ll"
+          url="$(cat "$RUNNER_TEMP/ll/url")"
+          if ! flutter build web --release --base-href / --no-web-resources-cdn \
+              --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll/anon")" \
+              --dart-define=MISAN_APP="https://$APP_HOST" > build.log 2>&1; then
+            grep -E "Error|error:|\.dart:[0-9]+" build.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+            rm -rf "$RUNNER_TEMP/ll"; exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ll"
+          test -f build/web/canvaskit/canvaskit.wasm || { echo "::error::falta canvaskit.wasm"; exit 1; }
+          bash .github/scripts/fijar_cache.sh build/web
+          js="$(ls build/web/main.*.dart.js | head -1)"
+          grep -q "${url#https://}" "$js" || { echo "::error::La app no lleva la dirección del servidor"; exit 1; }
+          if grep -q -e "zvmtwchkghmzlstgussj" -e "fwtwbsutzcjkkrgritoo" "$js"; then echo "::error::La app lleva una dirección de la nube"; exit 1; fi
+          # Los enlaces que arma esta versión tienen que apuntar a ella misma (recorrido R19).
+          grep -q "https://$APP_HOST" "$js" || { echo "::error::Los enlaces de la app no apuntan a https://$APP_HOST"; exit 1; }
+          echo "Compilada: $(cat build/web/ahora.json)"
+      - name: Subir y poner en línea
+        if: ${{ !inputs.volver }}
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          paquete="$RUNNER_TEMP/app.tar.gz"
+          tar -czf "$paquete" -C _app/build/web .
+          echo "Paquete: $(du -h "$paquete" | cut -f1)"
+          remoto="/tmp/misan-app-$GITHUB_RUN_ID.tar.gz"
+          scp -q "$paquete" "servidor:$remoto"
+          ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO $remoto; rc=\$?; rm -f $remoto; exit \$rc"
+          ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO --estado"
+      - name: Comprobar desde fuera
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          APP_HOST: ${{ steps.destino.outputs.host }}
+        run: |
+          set -euo pipefail
+          esperado=""
+          [ -d _app/.git ] && esperado="$(git -C _app rev-parse --short=8 HEAD)"
+          ok=0
+          for intento in 1 2 3 4 5 6; do
+            cuerpo="$(curl -fsS --max-time 15 "https://$APP_HOST/ahora.json?t=$RANDOM$intento" || true)"
+            if [ -n "$cuerpo" ] && { [ -z "$esperado" ] || grep -q "\"sha\":\"$esperado\"" <<< "$cuerpo"; }; then ok=1; break; fi
+            echo "intento $intento: todavía no (la primera vez el certificado tarda); espero 20 s"
+            sleep 20
+          done
+          if [ "$ok" != 1 ]; then echo "::error::https://$APP_HOST/ahora.json no muestra la versión publicada"; exit 1; fi
+          curl -fsS --max-time 15 -o /dev/null "https://$APP_HOST/" || { echo "::error::https://$APP_HOST/ no abre"; exit 1; }
+          echo "::notice::APP de «$ENTORNO» en línea en https://$APP_HOST · $cuerpo"
