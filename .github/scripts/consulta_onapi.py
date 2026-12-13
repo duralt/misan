@@ -13,8 +13,8 @@ from playwright.sync_api import sync_playwright
 
 TEXTOS = [t.strip() for t in os.environ.get("TEXTOS", "MI SAN").split("|") if t.strip()]
 ENTRADAS = [
-    "https://www.onapi.gov.do/busquedas2021/signos/buscar",
-    "https://www.onapi.gov.do/busquedas2021/",
+    "https://www.onapi.gob.do/busquedas2021/signos/buscar",
+    "https://www.onapi.gob.do/busquedas2021/",
 ]
 
 ESQUEMA = r"""() => {
