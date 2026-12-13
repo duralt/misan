@@ -1,0 +1,81 @@
+# Da el rol de administrador a LA ÚNICA cuenta que existe en un entorno del servidor propio.
+# Sirve para el dueño justo después de entrar por primera vez: no hay que escribir su correo en ningún lado.
+# Si hay 0 cuentas o más de 1, no hace nada y lo dice. Nunca imprime correos ni identificadores.
+name: Servidor · administrador
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'piloto = con gente real · pruebas = para probar'
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+      confirmar:
+        description: 'Escribe HACER ADMIN para confirmar'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  admin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Revisar la confirmación
+        env:
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          if [ "$CONFIRMAR" != "HACER ADMIN" ]; then echo "::error::Falta la confirmación: escribe HACER ADMIN"; exit 1; fi
+      - uses: actions/checkout@v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: misan
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Hacer administrador a la única cuenta
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          LL="$RUNNER_TEMP/llaves_base"
+          bash .github/scripts/servidor_llaves.sh "$ENTORNO" base "$LL"
+          URL="$(cat "$LL/base")"
+          PUERTO="$(printf '%s' "$URL" | sed -E 's#.*@127\.0\.0\.1:([0-9]+)/.*#\1#')"
+          [[ "$PUERTO" =~ ^[0-9]+$ ]] || { echo "::error::No entendí la dirección de la base"; exit 1; }
+          SOCK="$RUNNER_TEMP/tunel_admin.sock"
+          ssh -f -N -M -S "$SOCK" -o ExitOnForwardFailure=yes -L "15432:127.0.0.1:$PUERTO" servidor
+          cerrar() { ssh -S "$SOCK" -O exit servidor 2>/dev/null || true; rm -rf "$LL"; }
+          trap cerrar EXIT
+          DB="$(printf '%s' "$URL" | sed -E 's#@127\.0\.0\.1:[0-9]+/#@127.0.0.1:15432/#')?sslmode=disable"
+          echo "::add-mask::$DB"
+          antes="$(psql "$DB" -At -c "select 'cuentas = ' || (select count(*) from public.personas) || ' · administradores = ' || (select count(*) from public.administradores)")"
+          echo "::notice::SERVIDOR ADMIN ($ENTORNO) antes: $antes"
+          # Solo actúa si hay exactamente una cuenta. El error dice cuántas hay, nada más.
+          if ! psql "$DB" -v ON_ERROR_STOP=1 -q -At > salida.txt 2> error.txt <<'SQL'
+          do $$
+          declare n int; v uuid;
+          begin
+            select count(*) into n from public.personas;
+            if n <> 1 then
+              raise exception 'Se esperaba 1 cuenta y hay %', n;
+            end if;
+            select id into v from public.personas;
+            insert into public.administradores (persona_id) values (v) on conflict do nothing;
+          end $$;
+          select 'hecho';
+          SQL
+          then
+            echo "::error::SERVIDOR ADMIN ($ENTORNO): no se hizo nada · $(grep -m1 -o 'Se esperaba 1 cuenta y hay [0-9]*' error.txt || echo 'error de la base')"
+            exit 1
+          fi
+          despues="$(psql "$DB" -At -c "select 'administradores = ' || count(*) from public.administradores")"
+          echo "::notice::SERVIDOR ADMIN ($ENTORNO): $(tail -n 1 salida.txt) · $despues"
