@@ -157,7 +157,8 @@ services:
       # Límites por PERSONA: GoTrue cuenta por el valor de esta cabecera (la IP real del cliente,
       # que pone Caddy). Sin ella, todos llegan con la IP de Kong y comparten un solo cubo.
       # Nombres de la v2.199.0 (internal/conf/configuration.go, campos RateLimit*, prefijo GOTRUE_).
-      # Cada número es «peticiones cada 5 minutos por IP». Si una petición llega SIN la cabecera
+      # Cada número es «peticiones cada 5 minutos por IP» (ritmo = número/300 por segundo) y GoTrue
+      # añade una ráfaga fija de 30 peticiones seguidas por IP, sea cual sea el número. Si una petición llega SIN la cabecera
       # (por ejemplo directo a Kong en 127.0.0.1), GoTrue no le aplica límite.
       GOTRUE_RATE_LIMIT_HEADER: X-Misan-Ip
       GOTRUE_RATE_LIMIT_VERIFY: ${RATE_LIMIT_VERIFY}

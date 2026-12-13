@@ -463,7 +463,6 @@ fase_comprobar() {
 
 
   # ---- h) Límites de GoTrue por persona (cabecera X-Misan-Ip) ----
-  local bad
   avisos=$(compose logs --no-color auth 2>&1 | tapar | grep -iE 'RATE_LIMIT_(HEADER|VERIFY|OTP|TOKEN_REFRESH)' | grep -iE 'unknown|unrecogni|ignor|not set|invalid|deprecat|unused|unsupported' || true)
   if [[ -n "$avisos" ]]; then
     mal "registros de auth: avisos sobre variables RATE_LIMIT_*: $(awk 'NR <= 3 {print substr($0, 1, 240)}' <<< "$avisos" | tr '\n' ' ')"
@@ -472,41 +471,50 @@ fase_comprobar() {
   fi
   if [[ "$(leer_env "$ENVF" RATE_LIMIT_TOKEN_REFRESH)" == "1500" ]]; then bien "RATE_LIMIT_TOKEN_REFRESH=1500 (por defecto)"
   else mal "RATE_LIMIT_TOKEN_REFRESH no es 1500"; fi
+  # GoTrue v2.199.0 (internal/api/apilimiter/apilimiter.go) crea cada limitador con tollbooth:
+  # ritmo = límite/300 por segundo y RÁFAGA FIJA de 30. Con el límite del ensayo (5) las primeras
+  # ~30 peticiones seguidas pasan siempre; por eso se mandan 40 y se mira dónde sale el primer 429.
+  # Se usa POST /auth/v1/verify con un código falso: da 403, no manda correos ni crea cuentas.
   printf '{"type":"email","email":"limite-%s@example.com","token":"000000"}' "$RANDOM" > "$TMP/lim.json"
-  limitar() { # prefijo-de-IP-falsa URL-base -> códigos de 9 peticiones seguidas, cada una con otra cabecera falsa
-    local ip="$1" base="$2" k out=""
-    for k in 1 2 3 4 5 6 7 8 9; do
-      out+="$(curl -ksS -o /dev/null -w '%{http_code}' --max-time 15 -H 'Content-Type: application/json' -H "X-Misan-Ip: ${ip}.${k}" --data-binary @"$TMP/lim.json" "${caddy_args[@]}" "$base/auth/v1/verify" 2>/dev/null || true) "
+  local N_LIM=40
+  # primera_429 CODIGOS... -> número de la primera petición con 429 (0 si ninguna)
+  primera_429() { awk -v n=0 '{for (i = 1; i <= NF; i++) if ($i == "429" && !n) n = i} END {print n + 0}' <<< "$1"; }
+  peticiones() { # valor-de-X-Misan-Ip(con {k} = número de petición) URL-base [opciones de curl] -> códigos
+    local ipfmt="$1" base="$2" k out="" ip
+    shift 2
+    for k in $(seq 1 "$N_LIM"); do
+      ip="${ipfmt//\{k\}/$k}"
+      out+="$(curl -sS "$@" -o /dev/null -w '%{http_code}' --max-time 15 -H 'Content-Type: application/json' -H "X-Misan-Ip: ${ip}" --data-binary @"$TMP/lim.json" "$base/auth/v1/verify" 2>/dev/null || true) "
     done
     printf '%s' "$out"
   }
-  # (a) por Caddy, una cabecera falsa distinta en cada petición NO da un cubo nuevo cada vez:
-  #     Caddy la reemplaza por la IP real, así que todas caen en el mismo cubo y llega el 429.
-  local caddy_args=(--resolve "${API_HOST_ENSAYO}:443:127.0.0.1")
-  bad=$(limitar "10.9.9" "$u")
-  if [[ "$bad" == *429* ]]; then
-    bien "Caddy reemplaza X-Misan-Ip: con cabeceras falsas distintas igual se llegó al límite (${bad})"
+  local ra rb pa pb pc rc_
+  # (a) por Caddy, cada petición con una cabecera falsa DISTINTA: si Caddy no la reemplazara, cada
+  #     una tendría su propio cubo y nunca habría 429; reemplazada, todas caen en la IP real.
+  rc_=$(peticiones "10.9.9.{k}" "$u" -k --resolve "${API_HOST_ENSAYO}:443:127.0.0.1")
+  pa=$(primera_429 "$rc_")
+  if (( pa > 0 )); then
+    bien "Caddy reemplaza X-Misan-Ip: $N_LIM peticiones con cabeceras falsas distintas llegaron al 429 en la n.º $pa (ráfaga de GoTrue: 30)"
   else
-    mal "Caddy NO reemplaza X-Misan-Ip: 9 peticiones con cabeceras falsas distintas no llegaron al 429 (${bad})"
+    mal "Caddy NO reemplaza X-Misan-Ip: $N_LIM peticiones con cabeceras falsas distintas no dieron ningún 429 (códigos: ${rc_})"
   fi
-  # (b) directo a Kong con dos valores distintos: agotar el cubo de uno no afecta al otro
-  caddy_args=()
-  local ra rb
-  limite_directo() { # valor-de-la-cabecera -> códigos de 9 peticiones
-    local v="$1" k out=""
-    for k in 1 2 3 4 5 6 7 8 9; do
-      out+="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H 'Content-Type: application/json' -H "X-Misan-Ip: ${v}" --data-binary @"$TMP/lim.json" "$BASE/auth/v1/verify" 2>/dev/null || true) "
-    done
-    printf '%s' "$out"
-  }
-  ra=$(limite_directo "198.51.100.7")
-  rb=$(limite_directo "198.51.100.8")
-  if [[ "$ra" == *429* && "$rb" != "429 429 429 429 429 429 429 429 429 " && "${rb%% *}" != "429" ]]; then
-    bien "límite por persona: la IP .7 llegó al 429 (${ra}) y la IP .8 empezó libre (${rb})"
+  # (b) directo a Kong con dos IP: la .7 llega al 429 y la .8, justo después, no empieza en 429
+  ra=$(peticiones "198.51.100.7" "$BASE")
+  pb=$(primera_429 "$ra")
+  rb=$(peticiones "198.51.100.8" "$BASE")
+  pc=$(primera_429 "$rb")
+  if (( pb > 0 )) && (( pc != 1 )); then
+    bien "límite por persona: la IP .7 llegó al 429 en la n.º $pb y la .8, justo después, empezó libre (primer 429 en la n.º $pc; 0 = ninguno)"
   else
-    mal "límite por persona: .7 dio «${ra}» y .8 dio «${rb}» (se esperaba 429 en .7 y que .8 no empezara en 429; ¿GOTRUE_RATE_LIMIT_HEADER no se aplicó?)"
+    mal "límite por persona: .7 primer 429 en la n.º $pb y .8 en la n.º $pc (se esperaba 429 en .7 y que .8 no empezara en 429; códigos .7: ${ra}) (¿GOTRUE_RATE_LIMIT_HEADER no se aplicó?)"
     volcar_logs auth
   fi
+  # Entorno limpio: los cubos viven en la memoria de auth; reiniciarlo los vacía
+  compose restart auth >/dev/null 2>&1
+  for _ in $(seq 1 30); do
+    [[ "$(cab_llave "$ANON" | curl --config - -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/auth/v1/health" 2>/dev/null || true)" == "200" ]] && break
+    sleep 1
+  done
 
   local cron_actual
   cron_actual=$(crontab -l 2>/dev/null || true)
