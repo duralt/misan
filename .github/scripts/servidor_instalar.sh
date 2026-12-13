@@ -25,12 +25,24 @@ subir_infra() {
 if [ "${SOLO_ENTORNO:-0}" != 1 ]; then
   echo "::group::Preparar la máquina (instalar.sh)"
   subir_infra
-  set +e
-  ssh servidor 'sudo -n env DEBIAN_FRONTEND=noninteractive bash ~/infra/instalar.sh'
-  cod=$?
-  set -e
+  # instalar.sh corre SUELTO de la conexión: al encender el cortafuegos la sesión SSH puede caerse
+  # (pasó en el servidor real el 13 dic). Se lanza en segundo plano, deja su registro y su código de
+  # salida en /var/log, y aquí se espera preguntando con conexiones nuevas.
+  ssh servidor 'sudo -n rm -f /var/log/misan-instalar.cod; sudo -n nohup bash -c "env DEBIAN_FRONTEND=noninteractive bash $HOME/infra/instalar.sh > /var/log/misan-instalar.log 2>&1; echo \$? > /var/log/misan-instalar.cod" > /dev/null 2>&1 < /dev/null &'
+  # Se pregunta siempre con el mismo usuario que ya entró (probar con otro dejaría intentos
+  # fallidos en el registro y fail2ban podría vetar esta máquina al instalarse).
+  preguntar() { ssh -o ConnectTimeout=10 servidor "$1" 2>/dev/null < /dev/null || true; }
+  cod=""
+  for _ in $(seq 1 120); do
+    sleep 10
+    cod="$(preguntar 'sudo -n cat /var/log/misan-instalar.cod 2>/dev/null' | tr -cd '0-9')"
+    [ -n "$cod" ] && break
+  done
+  preguntar 'sudo -n cat /var/log/misan-instalar.log'
+  cod="${cod:-999}"
   echo "::endgroup::"
   if [ "$cod" = 3 ]; then echo "::error::SERVIDOR: la máquina quedó preparada pero SSH sigue aceptando contraseña (no había llave autorizada)"; exit 1; fi
+  if [ "$cod" = 999 ]; then echo "::error::SERVIDOR: instalar.sh no terminó en 20 minutos o no se pudo preguntar por él"; exit 1; fi
   if [ "$cod" != 0 ]; then echo "::error::SERVIDOR: instalar.sh falló (código $cod)"; exit 1; fi
   echo "::notice::SERVIDOR máquina preparada (cortafuegos, fail2ban, Docker, SSH solo con llave)"
 fi
