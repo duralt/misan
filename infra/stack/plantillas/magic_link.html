@@ -1,9 +1,48 @@
 <!doctype html>
 <html lang="es">
-<body style="font-family: Arial, Helvetica, sans-serif; color: #222;">
-  <h2>Tu código para entrar a MiSan</h2>
-  <p>Escribe este código en la app:</p>
-  <p style="font-size: 32px; letter-spacing: 6px; font-weight: bold;">{{ .Token }}</p>
-  <p>Vale por poco tiempo. Si no lo pediste tú, ignora este correo.</p>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu código para entrar a MiSan</title>
+</head>
+<body style="margin:0; padding:0; background-color:#F7F2EE;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F7F2EE;">Escríbelo en la app. Vence en una hora y solo sirve una vez.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F2EE;">
+  <tr>
+    <td align="center" style="padding:28px 14px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:460px; background-color:#FFFCFA; border:1px solid #EAD9CF; border-radius:18px; overflow:hidden;">
+        <tr>
+          <td style="background-color:#A8341F; background-image:linear-gradient(135deg,#8E2A1B,#B83A22); padding:20px 26px; font-family:'Fraunces',Georgia,'Times New Roman',serif; font-size:25px; line-height:30px; font-weight:600; color:#FFFFFF;">MiSan</td>
+        </tr>
+        <tr>
+          <td style="padding:28px 26px 8px 26px;">
+            <h1 style="margin:0 0 10px 0; font-family:'Fraunces',Georgia,'Times New Roman',serif; font-size:23px; line-height:29px; font-weight:600; color:#241612;">Tu código para entrar a MiSan</h1>
+            <p style="margin:0; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:16px; line-height:24px; color:#6E5148;">Escribe este código en la app:</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 26px 6px 26px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="background-color:#FCEBC2; border:1px solid #F2B33D; border-radius:14px; padding:20px 10px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:40px; line-height:44px; font-weight:700; letter-spacing:9px; color:#241612;">{{ .Token }}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 26px 26px 26px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif;">
+            <p style="margin:0 0 8px 0; font-size:15px; line-height:22px; color:#241612;">Vence en una hora y solo sirve una vez.</p>
+            <p style="margin:0; font-size:15px; line-height:22px; color:#6E5148;">Si no lo pediste tú, ignora este correo: nadie entra a tu cuenta sin este código.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="border-top:1px solid #EAD9CF; padding:14px 26px 18px 26px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#8E7A70;">Este correo se envía solo. No hace falta responderlo.</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
 </body>
 </html>
