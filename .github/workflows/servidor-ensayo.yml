@@ -76,6 +76,11 @@ jobs:
       - name: Copia y restauración
         if: ${{ !cancelled() }}
         run: bash _infra/infra/ensayo.sh copia
+      # Un segundo entorno (real) encendido a la vez que el de prueba: cada nombre llega a su stack y borrar uno no corta al otro.
+      - name: Dos entornos a la vez y la portada
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -q 'fase_dos' _infra/infra/ensayo.sh; then bash _infra/infra/ensayo.sh dos; else echo "Esta rama no trae la fase de dos entornos."; fi
       - name: Apagar y borrar
         if: always()
         run: |
