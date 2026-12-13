@@ -343,7 +343,8 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     [[ -n "${MISAN_RAIZ:-}" ]] && extra_env+="MISAN_RAIZ=${MISAN_RAIZ} "
     [[ -n "${MISAN_COPIAS:-}" ]] && extra_env+="MISAN_COPIAS=${MISAN_COPIAS} "
     linea_cron="30 7 * * * ${extra_env}/bin/bash ${SCRIPTS_FIJOS}/copia_nocturna.sh ${ENTORNO} ${marca_cron}"
-    otras=$(crontab -l 2>/dev/null | grep -vF "$marca_cron" || true)
+    # La marca va al final de la línea y se compara entera: «pruebas» no debe tocar la de «pruebas-2».
+    otras=$(crontab -l 2>/dev/null | grep -vE "${marca_cron}\$" || true)
     { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_cron"; } | crontab -
     dec "  copia diaria instalada en el crontab de $(id -un): 07:30 UTC, registro en $DIR/copia.log"
   else

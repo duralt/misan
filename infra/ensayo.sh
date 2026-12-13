@@ -662,7 +662,7 @@ PY
 
   local cron_actual
   cron_actual=$(crontab -l 2>/dev/null || true)
-  if command -v crontab >/dev/null 2>&1 && grep -qF "# misan-copia:${ENTORNO}" <<< "$cron_actual"; then
+  if command -v crontab >/dev/null 2>&1 && grep -qE "# misan-copia:${ENTORNO}\$" <<< "$cron_actual"; then
     bien "tarea nocturna de copia instalada en el crontab (07:30 UTC)"
   else
     mal "la tarea nocturna de copia NO quedó en el crontab"
@@ -886,7 +886,7 @@ fase_dos() {
     mal "contenedores: tras borrar el de prueba no quedó lo esperado"
   fi
   local cron_actual; cron_actual=$(crontab -l 2>/dev/null || true)
-  if grep -qF "# misan-copia:$E2" <<< "$cron_actual" && ! grep -qF "# misan-copia:ensayo " <<< "$cron_actual"; then bien "tarea nocturna: queda la del real y se fue la del de prueba"
+  if grep -qE "# misan-copia:$E2\$" <<< "$cron_actual" && ! grep -qE "# misan-copia:ensayo\$" <<< "$cron_actual"; then bien "tarea nocturna: queda la del real y se fue la del de prueba"
   else mal "tarea nocturna: el crontab no quedó con solo la del real"; fi
   sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
   (( rc == 0 )) && bien "salud.sh del real sigue en verde sin el otro entorno" || mal "salud.sh del real falló al no existir el otro (salida $rc: $(grep -E '^FALLA' <<< "$sal" | head -n 2 | tr '\n' ' '))"
@@ -911,7 +911,7 @@ fase_apagar() {
       || mal "no se pudo bajar el segundo entorno del ensayo"
     local cron_actual
     cron_actual=$(crontab -l 2>/dev/null || true)
-    { grep -vF "# misan-copia:ensayo-dos" <<< "$cron_actual" || true; } | crontab - 2>/dev/null
+    { grep -vE "# misan-copia:ensayo-dos\$" <<< "$cron_actual" || true; } | crontab - 2>/dev/null
     rm -rf -- "${RAIZ_MISAN:?}/ensayo-dos" "${FRENTE_WEB:?}/ensayo-dos" "${FRENTE:?}/sitios/ensayo-dos.caddy"
     echo "  apagar: segundo entorno del ensayo borrado"
   fi
