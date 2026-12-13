@@ -88,3 +88,25 @@ else
   echo "::error::SERVIDOR: el entorno «$ENTORNO» no pasó la comprobación de salud"
   exit 1
 fi
+
+# Prueba real del correo (solo en el entorno de pruebas): se pide un código para el propio buzón que
+# envía. Si el servidor de correo rechaza la cuenta o la contraseña, GoTrue responde con error al momento.
+if [ -n "${SMTP_HOST:-}" ] && [ "${DE_PRUEBA:-0}" = 1 ] && [ -n "${SMTP_SENDER:-}" ]; then
+  LLP="${RUNNER_TEMP:-/tmp}/llaves_correo"
+  bash "$(dirname "$0")/servidor_llaves.sh" "$ENTORNO" app "$LLP" > /dev/null
+  cuerpo="$(python3 -c 'import json,sys; print(json.dumps({"email": sys.argv[1], "create_user": True}))' "$SMTP_SENDER")"
+  cod="$(curl -s -o "$LLP/otp.json" -w '%{http_code}' --max-time 60 -X POST "$(cat "$LLP/url")/auth/v1/otp" \
+    -H "apikey: $(cat "$LLP/anon")" -H 'Content-Type: application/json' -d "$cuerpo" || echo 000)"
+  if [ "$cod" = 200 ]; then
+    echo "::notice::SERVIDOR correo real: el servidor de correo aceptó el envío de un código de prueba (al propio buzón de MiSan)"
+  else
+    motivo="$(python3 -c 'import json,sys
+try:
+    d=json.load(open(sys.argv[1])); print((d.get("error_code") or "")+" "+(d.get("msg") or d.get("message") or ""))
+except Exception: print("sin detalle")' "$LLP/otp.json" | cut -c1-160)"
+    rm -rf "$LLP"
+    echo "::error::SERVIDOR correo real: NO se pudo enviar el código de prueba (HTTP $cod · $motivo)"
+    exit 1
+  fi
+  rm -rf "$LLP"
+fi
