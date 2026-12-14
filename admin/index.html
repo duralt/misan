@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es-DO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>MiSan · Back office</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="marca-nombre">MiSan</span><span class="marca-sub">Back office</span></div>
+  <span id="entorno" class="entorno" hidden></span>
+  <div class="barra-der">
+    <span id="quien" class="quien" hidden></span>
+    <button id="salir" class="btn btn-texto" type="button" hidden>Salir</button>
+  </div>
+</header>
+
+<main id="contenido">
+  <p id="cargando" class="cargando">Cargando…</p>
+
+  <section id="v-correo" class="vista vista-entrada" hidden>
+    <h1>Entrar</h1>
+    <p class="lead">Solo para el equipo de MiSan. Te enviamos un código al correo.</p>
+    <p id="correo-aviso" class="nota" role="status" hidden></p>
+    <form id="f-correo" class="formulario" novalidate>
+      <label class="campo"><span>Correo</span>
+        <input id="in-correo" type="email" inputmode="email" autocomplete="email" required>
+      </label>
+      <p id="correo-error" class="error" role="alert" hidden></p>
+      <button class="btn btn-principal" type="submit">Enviar código</button>
+    </form>
+  </section>
+
+  <section id="v-codigo" class="vista vista-entrada" hidden>
+    <h1>Pon tu código</h1>
+    <p class="lead">Escribe el código que llegó a <strong id="codigo-correo"></strong>.</p>
+    <form id="f-codigo" class="formulario" novalidate>
+      <label class="campo"><span>Código del correo</span>
+        <input id="in-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+      </label>
+      <p id="codigo-error" class="error" role="alert" hidden></p>
+      <button class="btn btn-principal" type="submit">Entrar</button>
+      <button id="codigo-otro" class="btn btn-texto" type="button">Usar otro correo</button>
+    </form>
+  </section>
+
+  <section id="v-mfa-alta" class="vista vista-entrada" hidden>
+    <h1>Segundo paso</h1>
+    <p class="lead">Primera vez aquí: vincula una aplicación de códigos (Google Authenticator, Microsoft Authenticator o parecida).</p>
+    <ol class="pasos">
+      <li>Escanea este dibujo con la aplicación.</li>
+      <li>Si no puedes escanear, escribe esta clave a mano.</li>
+      <li>Escribe el código de 6 números que te muestra.</li>
+    </ol>
+    <div class="qr-zona">
+      <img id="qr" class="qr" alt="Dibujo QR para vincular la aplicación de códigos" width="176" height="176">
+      <p class="clave-rotulo">Clave para escribir a mano</p>
+      <p id="clave" class="clave"></p>
+    </div>
+    <form id="f-mfa-alta" class="formulario" novalidate>
+      <label class="campo"><span>Código de la aplicación</span>
+        <input id="in-mfa-alta" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+      </label>
+      <p id="mfa-alta-error" class="error" role="alert" hidden></p>
+      <button class="btn btn-principal" type="submit">Confirmar y entrar</button>
+    </form>
+  </section>
+
+  <section id="v-mfa-codigo" class="vista vista-entrada" hidden>
+    <h1>Segundo paso</h1>
+    <p class="lead">Abre tu aplicación de códigos y escribe el código de MiSan.</p>
+    <form id="f-mfa-codigo" class="formulario" novalidate>
+      <label class="campo"><span>Código de la aplicación</span>
+        <input id="in-mfa-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+      </label>
+      <p id="mfa-codigo-error" class="error" role="alert" hidden></p>
+      <button class="btn btn-principal" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <div id="v-app" class="vista vista-app" hidden>
+    <nav id="menu" class="menu" aria-label="Secciones"></nav>
+    <section id="panel" class="panel" tabindex="-1"></section>
+  </div>
+</main>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+
+<dialog id="dlg" class="dlg" aria-labelledby="dlg-titulo">
+  <h2 id="dlg-titulo"></h2>
+  <p id="dlg-texto"></p>
+  <div class="dlg-botones">
+    <button id="dlg-no" class="btn btn-secundario" type="button">Cancelar</button>
+    <button id="dlg-si" class="btn btn-principal" type="button">Confirmar</button>
+  </div>
+</dialog>
+
+<script src="vendor/supabase.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
