@@ -48,7 +48,9 @@ jobs:
           for h in "$DOMINIO" "www.$DOMINIO" "app.$DOMINIO"; do
             echo "=== Certificado de $h"
             echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName 2>/dev/null | sed 's/^/  /'
-            echo "  cadena: $(echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | grep -c 'BEGIN CERTIFICATE') certificado(s) · $(echo | openssl s_client -connect "$h:443" -servername "$h" 2>&1 | grep -m1 'Verify return code')"
+            echo "  cadena que manda el servidor:"
+            echo | openssl s_client -showcerts -connect "$h:443" -servername "$h" 2>/dev/null | grep -E '^ *[0-9]+ s:|^ +i:|^ +a:|^ +v:' | sed 's/^/    /'
+            echo "  $(echo | openssl s_client -connect "$h:443" -servername "$h" 2>&1 | grep -m1 'Verify return code')"
             echo "  TLS 1.2: $(echo | openssl s_client -tls1_2 -connect "$h:443" -servername "$h" 2>&1 | grep -m1 'Verify return code' || echo 'no negocia')"
             echo "  sin nombre (SNI): $(echo | openssl s_client -connect "$h:443" -noservername 2>&1 | grep -m1 -E 'Verify return code|alert|errno' | cut -c1-120)"
             echo "  http: $(curl -sS -o /dev/null --max-time 15 -w '%{http_code} · verificación %{ssl_verify_result} · %{http_version}' "https://$h/" 2>&1 | cut -c1-160)"
