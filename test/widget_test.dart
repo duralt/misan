@@ -107,7 +107,7 @@ void main() {
   testWidgets('arranca por el splash y pasa a la bienvenida', (WidgetTester tester) async {
     telefono(tester);
     await tester.pumpWidget(const MisanApp());
-    expect(find.text('Chin a chin, todos llegan.'), findsOneWidget);
+    expect(find.text('¡Chin a chin, todos llegan!'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle(const Duration(milliseconds: 50), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 3));
