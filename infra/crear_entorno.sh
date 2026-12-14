@@ -31,6 +31,9 @@
 # Varios entornos en la misma máquina: hay UN solo Caddy (el «frente», en <raíz>/frente) en 80/443;
 # cada entorno aporta sus sitios y usa sus propios puertos locales (PUERTO_KONG, PUERTO_PG: si no
 # se piden, se toma el primero libre a partir de 8000 y 5432 que no use otro entorno).
+# Volver a correrlo con el mismo <entorno> y <API_HOST> NO cambia secretos ni ajustes: copia el stack
+# y el frente del repo, regenera sitios/<entorno>.caddy (con /admin), recrea los servicios cuya
+# configuración cambió (p. ej. auth) y recarga el frente sin corte. Es la forma de «volver a generar el frente».
 #   (si APP_HOST/APP_ALIAS no vienen, una corrida posterior NO los quita; APP_ALIAS= vacío sí quita los alias)
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
@@ -96,8 +99,9 @@ if [[ -d "$DIR/app" && ! -L "$DIR/app" && ! -e "$FRENTE_WEB/$ENTORNO/app" ]]; th
   mv "$DIR/app" "$FRENTE_WEB/$ENTORNO/app"
   dec "  la app publicada se movió a web/$ENTORNO/app (sus versiones siguen igual)"
 fi
-mkdir -p "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada/versiones"
-chmod 755 "$FRENTE_WEB/$ENTORNO" "$FRENTE_WEB/$ENTORNO/app" "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada" "$FRENTE_WEB/$ENTORNO/portada/versiones"
+mkdir -p "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada/versiones" "$FRENTE_WEB/$ENTORNO/admin/versiones"
+chmod 755 "$FRENTE_WEB/$ENTORNO" "$FRENTE_WEB/$ENTORNO/app" "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada" "$FRENTE_WEB/$ENTORNO/portada/versiones" \
+  "$FRENTE_WEB/$ENTORNO/admin" "$FRENTE_WEB/$ENTORNO/admin/versiones"
 
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
 ENV_ERA_NUEVO=0

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Publica una versión de la app web (Flutter) en el servidor, sin tocar ningún contenedor.
 # (desplegar_portada.sh es lo mismo para la portada: DESPLEGAR_SITIO=portada; ahí solo hacen falta
-# index.html y ahora.json.)
+# index.html y ahora.json. desplegar_admin.sh, para el back office: DESPLEGAR_SITIO=admin; hacen
+# falta index.html, admin.js, config.json y ahora.json; se sirve en https://<API_HOST>/admin/.)
+# Tras publicar (o volver), anota pieza, versión y sha en la base (public.anotar_publicacion);
+# si la base no responde o la función no existe, solo avisa: nunca tumba el despliegue.
 #
 #   desplegar_app.sh <entorno> <archivo.tar.gz>    valida, descomprime y deja esa versión en línea
 #   desplegar_app.sh <entorno> --volver            vuelve a la versión anterior (otra vez --volver, regresa)
@@ -32,7 +35,8 @@ SITIO="${DESPLEGAR_SITIO:-app}"
 case "$SITIO" in
   app) CLAVE_HOST=APP_HOST; OBLIGATORIOS="index.html,flutter_bootstrap.js,ahora.json" ;;
   portada) CLAVE_HOST=PORTADA_HOST; OBLIGATORIOS="index.html,ahora.json" ;;
-  *) fallar "DESPLEGAR_SITIO debe ser app o portada" ;;
+  admin) CLAVE_HOST=API_HOST; OBLIGATORIOS="index.html,admin.js,config.json,ahora.json" ;;
+  *) fallar "DESPLEGAR_SITIO debe ser app, portada o admin" ;;
 esac
 APP="${RAIZ_MISAN}/web/${ENTORNO}/${SITIO}"
 VERS="$APP/versiones"
@@ -65,6 +69,16 @@ actual_nombre() { # nombre de la carpeta a la que apunta «actual» (vacío si n
   local destino
   destino=$(readlink "$APP/actual" 2>/dev/null || true)
   printf '%s' "${destino##*/}"
+}
+
+# Anota la versión en línea en la base. Tolerante: cualquier fallo es un aviso.
+anotar_en_linea() {
+  local nombre info
+  nombre=$(actual_nombre)
+  [[ -n "$nombre" && -d "$VERS/$nombre" ]] || return 0
+  info=$(leer_ahora "$VERS/$nombre/ahora.json")
+  [[ -n "$info" ]] || return 0
+  anotar_publicacion "$SITIO" "${info% *}" "${info#* }" || true
 }
 
 informar() {
@@ -117,6 +131,7 @@ case "$ACCION" in
     apuntar "$ant"
     printf '%s\n' "$act" > "$APP/anterior"
     dec "Se volvió a la versión anterior."
+    anotar_en_linea
     informar
     exit 0
     ;;
@@ -213,4 +228,5 @@ apuntar "$ver_nombre"
 if [[ -n "$antes" && "$antes" != "$ver_nombre" ]]; then printf '%s\n' "$antes" > "$APP/anterior"; fi
 podar
 dec "Publicada la versión nueva."
+anotar_en_linea
 informar

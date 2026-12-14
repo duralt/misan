@@ -165,6 +165,10 @@ services:
       GOTRUE_RATE_LIMIT_OTP: ${RATE_LIMIT_OTP}
       GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${RATE_LIMIT_TOKEN_REFRESH}
 
+      # Segundo paso (TOTP) para el back office: inscribir y verificar el autenticador.
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+
       # SMTP (pueden venir vacías al principio)
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_SENDER}
       GOTRUE_SMTP_HOST: ${SMTP_HOST}

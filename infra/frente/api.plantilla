@@ -1,6 +1,7 @@
 # GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/api.plantilla. No editar a mano.
 # API del entorno __ENTORNO__: solo se reenvían las rutas que usa la app; el panel NO sale por aquí
-# (se entra por túnel SSH). Lo demás responde 404.
+# (se entra por túnel SSH). Además sirve el back office (/admin, sitio estático) desde
+# /srv/web/__ENTORNO__/admin/actual (se publica con desplegar_admin.sh). Lo demás responde 404.
 # CORS: lo pone Caddy y solo para los orígenes de ESTE entorno (su app; kong.yml no lleva `cors`).
 
 __API_HOST__ {
@@ -42,6 +43,39 @@ __API_HOST__ {
 			header_down -Access-Control-Allow-Headers
 			header_down -Access-Control-Expose-Headers
 			header_down -Access-Control-Max-Age
+		}
+	}
+
+	# Back office: /admin sin barra va a /admin/; /admin/* sirve archivos estáticos sin el prefijo.
+	# («redir» va antes que los «handle»; handle_path /admin/* también casaría con /admin.)
+	@admin_raiz path /admin
+	redir @admin_raiz /admin/ 308
+
+	handle_path /admin/* {
+		header {
+			-Server
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Strict-Transport-Security "max-age=31536000"
+		}
+
+		@admin_hay file {
+			root /srv/web/__ENTORNO__/admin/actual
+			try_files /index.html
+		}
+		@admin_sin_cache path / /index.html /config.json /ahora.json
+
+		handle @admin_hay {
+			header @admin_sin_cache Cache-Control "no-store"
+			root * /srv/web/__ENTORNO__/admin/actual
+			file_server
+		}
+
+		# Sin versión publicada todavía
+		handle {
+			header Cache-Control "no-store"
+			respond "No encontrado" 404
 		}
 	}
 

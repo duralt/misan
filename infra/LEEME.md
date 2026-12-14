@@ -27,6 +27,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `frente/` | El Caddy ÚNICO de la máquina (80/443, `network_mode: host`): `compose.yml`, `Caddyfile` (solo importa `sitios/*.caddy`) y las plantillas `api`, `app` y `portada` con las que `crear_entorno.sh` escribe `sitios/<entorno>.caddy`. |
 | `lib/frente.sh` | Validar y recargar el frente sin corte, migrar el Caddy del diseño viejo, quitar los sitios de un entorno. |
 | `desplegar_portada.sh` | Igual que `desplegar_app.sh`, para la portada. |
+| `desplegar_admin.sh` | Igual, para el back office (admin). |
 | `stack/kong/kong.yml`, `kong-entrypoint.sh` | Puerta de la API (recorte del oficial). |
 | `stack/db/*.sql` | Arranque de Postgres (copias literales del oficial). |
 | `stack/plantillas/*.html` | Correos del código de acceso (llevan `{{ .Token }}`). |
@@ -95,6 +96,17 @@ Nombres finales: **real** (entorno piloto): app `app.misan.do`, API `api.misan.d
 - **Portada** (opcional, `PORTADA_HOST`/`PORTADA_ALIAS`): `bash desplegar_portada.sh <entorno> portada.tar.gz` (solo hacen falta `index.html` y `ahora.json`; mismas validaciones, versiones y `--volver` que la app). HTML y `ahora.json` sin caché, nombres con huella (`algo.3fa9c2b1.css`) un año, lo demás una hora. **Mientras no haya portada publicada**, `misan.do` redirige con 302 a la app conservando ruta y parámetros. La portada no habla con la API (sin CORS).
 - **Pasar «pruebas» del diseño viejo al nuevo** (datos intactos): `APP_HOST=qa.misan.do bash crear_entorno.sh pruebas api-qa.misan.do` (después de `git pull`). Mueve `pruebas/app` a `web/pruebas/app`, cambia el servicio `caddy` por `plantillas`, retira el Caddy propio (copiando sus certificados al frente) y arranca el frente; corte de unos segundos, una sola vez. Cambiar `API_HOST`/`APP_HOST` es lo mismo: repetir con los nombres nuevos (las sesiones abiertas se pierden, se entra con código). Las URL viejas `*.sslip.io` dejan de servirse.
 - **Estado**: `salud.sh <entorno>` mira solo ese entorno y el frente. Copias nocturnas, `ES_DE_PRUEBA`, `llaves_para_ci.sh` y las negativas del entorno real siguen siendo por entorno.
+
+## Back office (admin)
+
+- **Dónde queda**: `https://<API_HOST>/admin/` (el mismo nombre de la API; `/admin` sin barra redirige a `/admin/`). Archivos en `/opt/misan/web/<entorno>/admin/{versiones,actual}`, igual que app y portada. Sin versión publicada responde 404. El frente le pone una política de contenido estricta (solo `'self'`), `nosniff`, `Referrer-Policy: no-referrer` y HSTS; `index.html`, `config.json` y `ahora.json` van con `no-store`. No cambia `/auth/v1`, `/rest/v1`, `/storage/v1` ni el CORS.
+- **Publicar**: `bash infra/desplegar_admin.sh <entorno> admin.tar.gz` (en la raíz del paquete: `index.html`, `admin.js`, `config.json`, `ahora.json`; mismas validaciones, 5 versiones y enlace atómico que la app). `--estado` dice cuál está en línea.
+- **Volver atrás**: `bash infra/desplegar_admin.sh <entorno> --volver` (repetido, regresa a la nueva).
+- **Registro en la base**: cada publicación (app, portada o admin) y cada `salud.sh` se anotan con `public.anotar_publicacion(pieza, version, sha)` y `public.anotar_salud(estado, detalle)`. Si la base no responde o esas funciones aún no existen (migración sin subir), solo sale un aviso: nunca falla el despliegue ni cambia la salida o el código de `salud.sh`.
+- **Segundo paso (TOTP)**: el servicio `auth` lleva `GOTRUE_MFA_TOTP_ENROLL_ENABLED` y `GOTRUE_MFA_TOTP_VERIFY_ENABLED` en `true` (`stack/compose.yml`).
+- **Aplicarlo a un entorno que ya existe** (regenera el frente con la ruta `/admin`, crea las carpetas y recrea `auth` con el MFA; no cambia secretos ni ajustes):
+  `cd <repo> && git pull && bash infra/crear_entorno.sh <entorno> <API_HOST>`
+  (por ejemplo `bash infra/crear_entorno.sh pruebas api-qa.misan.do`). Valida todo el frente y lo recarga sin corte (si Caddy rechaza algo, queda como estaba). Compose recrea solo los servicios cuya configuración cambió: `auth` se reinicia unos segundos (pueden fallar peticiones de código justo en ese momento). Para forzar solo `auth` después: `docker compose -p misan-<entorno> --project-directory /opt/misan/<entorno> up -d --force-recreate auth`.
 
 ## Marca de entorno de prueba y copias en el propio servidor
 

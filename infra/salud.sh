@@ -22,8 +22,9 @@ carpeta_entorno "$ENTORNO"
 ENVF="$DIR/.env"
 
 FALLAS=0
+AVISOS=0
 ok() { printf 'OK     %s\n' "$*"; }
-aviso() { printf 'AVISO  %s\n' "$*"; }
+aviso() { printf 'AVISO  %s\n' "$*"; AVISOS=$((AVISOS + 1)); }
 falla() { printf 'FALLA  %s\n' "$*"; FALLAS=$((FALLAS + 1)); }
 # esperar CODIGO_ESPERADO CODIGO_REAL «qué se probó»
 esperar() { if [[ "$2" == "$1" ]]; then ok "$3 -> $2"; else falla "$3 -> $2 (se esperaba $1)"; fi; }
@@ -187,6 +188,10 @@ else
     aviso "copias: no hay tarea diaria en el crontab de $(id -un) (corre crear_entorno.sh)"
   fi
 fi
+
+# Anotar el resultado en la base (tolerante y en silencio; no cambia la salida ni el código de salida).
+if (( FALLAS > 0 )); then ESTADO_S=falla; elif (( AVISOS > 0 )); then ESTADO_S=aviso; else ESTADO_S=bien; fi
+anotar_salud "$ESTADO_S" "$(printf '{"entorno":"%s","fallas":%d,"avisos":%d}' "$ENTORNO" "$FALLAS" "$AVISOS")" || true
 
 echo
 if (( FALLAS > 0 )); then

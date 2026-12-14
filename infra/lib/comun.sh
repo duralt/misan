@@ -69,3 +69,36 @@ curl_con_llave() {
   shift 2
   printf 'header = "%s: %s"\n' "$cab" "$llave" | curl --config - "$@"
 }
+
+# Corre SQL (por la entrada estándar) en la base del entorno con variables de psql (:'nombre').
+# Uso: sql_en_base "select ..." nombre=valor ...   Los valores NO se pegan en el SQL: van como variables
+# de psql, así que las comillas no pueden romper nada. Devuelve el código de psql.
+# Necesita DIR (carpeta_entorno). Mismo acceso que copia.sh (supabase_admin dentro del contenedor db).
+sql_en_base() {
+  local sql="$1" args=() par
+  shift
+  for par in "$@"; do args+=(-v "$par"); done
+  printf '%s\n' "$sql" | timeout 20 docker compose --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.yml" \
+    exec -T db psql -U "${PG_USUARIO_COPIA:-supabase_admin}" -h localhost -d postgres -At -q -v ON_ERROR_STOP=1 "${args[@]}" >/dev/null 2>&1
+}
+
+# Anota en la base qué versión de una pieza quedó en línea (public.anotar_publicacion). TOLERANTE:
+# sin Docker, sin base o sin la función, solo avisa y devuelve 0. Sin secretos.
+anotar_publicacion() { # <pieza> <version> <sha>
+  [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]] || return 0
+  command -v docker >/dev/null 2>&1 || { dec "  aviso: no se anotó la versión en la base (no hay Docker)"; return 0; }
+  if sql_en_base "select public.anotar_publicacion(:'pieza', :'version', :'sha');" "pieza=$1" "version=$2" "sha=$3"; then
+    dec "  anotada en la base: $1 $2"
+  else
+    dec "  aviso: no se pudo anotar la versión en la base (¿falta la función o la base no responde?); el despliegue sigue valiendo"
+  fi
+  return 0
+}
+
+# Anota el resultado de salud.sh (public.anotar_salud). Misma tolerancia; sale en silencio (no cambia la salida de salud.sh).
+anotar_salud() { # <bien|aviso|falla> <json>
+  [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]] || return 0
+  command -v docker >/dev/null 2>&1 || return 0
+  sql_en_base "select public.anotar_salud(:'estado', :'detalle');" "estado=$1" "detalle=$2" || true
+  return 0
+}
