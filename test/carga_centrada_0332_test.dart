@@ -91,7 +91,9 @@ void main() {
     final String html = File('web/index.html').readAsStringSync();
     expect(html, isNot(contains('204px')));
     expect(html, contains('padding-bottom: calc(16px + env(safe-area-inset-bottom))'));
-    expect(html, contains('#cargador .hueco { height: 112px;'));
+    // 0.34.4: el hueco de 112 px lo ocupan «MiSan» y el lema (24 px bajo la marca, 8 px entre sí, como el splash).
+    expect(html, contains('#cargador .palabra { display: block; margin-top: 24px;'));
+    expect(html, contains('#cargador .lema { display: block; margin-top: 8px;'));
   });
 
   test('la bienvenida sigue reservando su alto de botones (el splash ya no lo reserva)', () {
