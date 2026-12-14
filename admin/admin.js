@@ -19,7 +19,7 @@
     vista: { n: 'Solo vista', p: { resumen: 1, personas: 1, avisos: 1, reportes: 1, bitacora: 1, accesos: 0 } },
     a_medida: { n: 'A la medida', p: null }
   };
-  var ESTADOS_REPORTE = [['abierto', 'Abierto'], ['en_revision', 'En revisión'], ['resuelto', 'Resuelto'], ['descartado', 'Descartado']];
+  var ESTADOS_REPORTE = [['abierto', 'Abierto'], ['visto', 'Visto'], ['resuelto', 'Resuelto']];
   var PIEZAS = { app: 'App', portada: 'Portada', admin: 'Back office', base: 'Base de datos', avisos: 'Avisos' };
   var ACCIONES = {
     ver_persona: 'Vio la ficha de una persona', ver_san: 'Vio la ficha de un san', san_plus: 'Cambió el Plus de un san',
