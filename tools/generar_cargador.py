@@ -70,7 +70,7 @@ def contorno(fuente, texto, tam, alto_linea, color, clase):
             partes.append(d)
         x += av * s
     return (f'<svg class="{clase}" viewBox="0 0 {x:.2f} {alto:.2f}" width="{x:.2f}" height="{alto:.2f}" '
-            f'aria-hidden="true" focusable="false"><path fill="{color}" d="{" ".join(partes)}"/></svg>')
+            f'aria-hidden="true" focusable="false" data-texto="{texto.replace(chr(34), "&quot;")}"><path fill="{color}" d="{" ".join(partes)}"/></svg>')
 
 
 def main():

@@ -779,8 +779,8 @@ class TemaMarca extends StatelessWidget {
 
 const String familiaLetra = 'IBMPlexSans';
 
-/// Lema de MiSan, en un solo lugar (splash y bienvenida). Provisional: puede cambiar.
-const String lemaMiSan = 'Cuentas claras, san tranquilo.';
+/// Lema de MiSan, en un solo lugar (splash y bienvenida). El cargador de web/index.html lo copia con tools/generar_cargador.py.
+const String lemaMiSan = 'Chin a chin, todos llegan.';
 
 /// Fuente de títulos: Fraunces (500 y 600). Las cifras nunca la usan.
 const String familiaTitulo = 'Fraunces';
