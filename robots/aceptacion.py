@@ -1617,6 +1617,19 @@ def r16():
 
 
 # ------------------------------------------------------------------ R14: pantalla de carga (0.33.2)
+INIT_FRASES_R14 = """(function () {
+  try {
+    window.__r14 = {frases: []};
+    var anota = function () { try {
+      var f = document.getElementById('frase');
+      if (f) { var t = (f.textContent || '').trim(); if (t && window.__r14.frases.indexOf(t) < 0) window.__r14.frases.push(t); }
+    } catch (e) {} };
+    new MutationObserver(anota).observe(document, {childList: true, subtree: true, characterData: true});
+    document.addEventListener('DOMContentLoaded', anota);
+  } catch (e) {}
+})();"""
+
+
 def r14():
     R = g.cuenta("r14", "Rosa", "Catorce", creadas=g.CREADAS)
     d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
@@ -1638,6 +1651,8 @@ def r14():
         if (t instanceof HTMLScriptElement && k === 'src' && rx.test(String(v))) { setTimeout(function () { sa.call(t, k, v); }, 10000); return; }
         return sa.call(this, k, v); };
     })();""")
+    # registro en el reloj de la propia página: anota cada frase que aparece en #frase (el muestreo de fuera puede llegar antes de que exista)
+    ctx.add_init_script(INIT_FRASES_R14)
     try:
         p.goto(u.APP_URL, wait_until="commit", timeout=60000)
         shot = False
@@ -1675,6 +1690,14 @@ def r14():
         for m in muestras:
             if m["f"] and m["f"].strip() not in frases:
                 frases.append(m["f"].strip())
+        try:
+            reg = p.evaluate("() => (window.__r14 && window.__r14.frases) || []")
+        except Exception:
+            reg = []
+        origen = "muestreo desde fuera"
+        if reg:
+            frases, origen = list(reg), "registro de la propia página"
+        print(f"DIAG R14 las frases salen del {origen} (registro: {reg}; muestreadas: {[m['f'] for m in muestras][:3]})", flush=True)
         print(f"DIAG R14 centro del logo {pcts[0]:.1f} % del alto (muestras {[round(x, 1) for x in pcts]}); logo {muestras[0]['w']:.0f}px; frases vistas: {frases}; "
               f"display de la frase {[m['d'] for m in muestras]}; reduce-motion {muestras[0]['rm']}; captura sacada: {shot}", flush=True)
         if not all(35 <= x <= 50 for x in pcts):
