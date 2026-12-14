@@ -53,3 +53,13 @@ rastro; poder cambiar las cuentas de un san a escondidas; datos personales en re
 ## Lo que queda a criterio de quien construye
 Nombres internos, organización de archivos, detalle visual dentro de la línea de la marca (Fraunces + IBM Plex
 Sans, marrón #241612, crema #F7F2EE, rojo #A8341F, dorado #F2B33D), pensado primero para teléfono.
+
+## Cierres de la revisión de seguridad (14 dic 2026)
+
+Una revisión independiente, antes de subir nada a ningún entorno, dejó estos cambios:
+
+- La nota interna de un reporte no la puede leer quien lo envió: `reportes` da permiso de lectura por columnas, sin `nota_interna`. Una columna nueva en `reportes` necesita su propio permiso.
+- Buscar personas: por pedazos solo en el nombre. Con «@» busca el correo exacto y queda anotado (`buscar_correo`).
+- Solo el dueño escribe en Accesos; se comprueba otra vez ya con el candado. En «a la medida», Accesos admite 0 o 1.
+- La bitácora no la escribe nadie fuera de `admin_anotar` (tampoco `service_role`).
+- La página guarda la sesión en `sessionStorage` (cerrar la pestaña la termina), cierra a los 30 minutos sin uso aunque la pestaña haya estado dormida, y al salir borra los tokens aunque el servidor no responda.
