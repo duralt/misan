@@ -1,0 +1,129 @@
+# Publica el back office (panel de administración, sitio estático) en el servidor propio, bajo /admin/ del
+# nombre de la API del entorno. Sale de la carpeta admin/ de un commit de main; aquí no se compila nada.
+# Candado: el commit exacto de main que se revisó. Antes de subir corre admin/comprobar.py.
+# La llave pública (anon) y el nombre del entorno se leen del servidor y van en config.json.
+# «volver» no publica: deja en línea la versión anterior.
+name: Servidor · publicar back office
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'pruebas = QA · piloto = con gente real'
+        type: choice
+        options: [pruebas, piloto]
+        default: pruebas
+      commit:
+        description: 'Commit de main que se publica (40 letras)'
+        type: string
+        default: ''
+      volver:
+        description: 'No publicar: volver a la versión anterior que estaba en línea'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ENTORNO: ${{ inputs.entorno }}
+    steps:
+      - name: Revisar lo pedido
+        env:
+          COMMIT: ${{ inputs.commit }}
+          VOLVER: ${{ inputs.volver }}
+        run: |
+          if [ "$VOLVER" = "true" ]; then echo "Se vuelve a la versión anterior; no se publica nada nuevo."; exit 0; fi
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Hay que escribir el commit de main que se revisó: 40 letras y números"; exit 1; fi
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        if: ${{ !inputs.volver }}
+        with:
+          ref: ${{ inputs.commit }}
+          path: _sitio
+          fetch-depth: 0
+      - name: Comprobar el commit y la página
+        if: ${{ !inputs.volver }}
+        working-directory: _sitio
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::Ese commit no está en main"; exit 1; }
+          if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then echo "::error::No se bajó el commit pedido"; exit 1; fi
+          for f in admin/index.html admin/admin.js admin/comprobar.py; do test -f "$f" || { echo "::error::Ese commit no tiene $f"; exit 1; }; done
+          if ! python3 -I admin/comprobar.py > "$RUNNER_TEMP/comprobar.log" 2>&1; then
+            head -20 "$RUNNER_TEMP/comprobar.log" | while IFS= read -r l; do echo "::error::ADMIN: $l"; done
+            exit 1
+          fi
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: misan
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Leer del servidor la dirección y la llave pública
+        id: destino
+        run: |
+          set -euo pipefail
+          bash .github/scripts/servidor_llaves.sh "$ENTORNO" app "$RUNNER_TEMP/ll"
+          url="$(cat "$RUNNER_TEMP/ll/url")"
+          if ! [[ "$url" =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then echo "::error::No pude leer la dirección de la API de «$ENTORNO»"; exit 1; fi
+          test -s "$RUNNER_TEMP/ll/anon" || { echo "::error::No pude leer la llave pública de «$ENTORNO»"; exit 1; }
+          ssh servidor "test -f ~/infra/desplegar_admin.sh" || { echo "::error::Al servidor le falta desplegar_admin.sh: corre «Servidor · instalar» con la rama main"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Volver a la versión anterior
+        if: ${{ inputs.volver }}
+        run: |
+          set -euo pipefail
+          ssh servidor "bash ~/infra/desplegar_admin.sh $ENTORNO --volver"
+          ssh servidor "bash ~/infra/desplegar_admin.sh $ENTORNO --estado"
+      - name: Subir y poner en línea
+        if: ${{ !inputs.volver }}
+        run: |
+          set -euo pipefail
+          sha="$(git -C _sitio rev-parse --short=8 HEAD)"
+          fecha="$(TZ=UTC0 git -C _sitio log -1 --format=%cd --date=format-local:%Y%m%d-%H%M HEAD)"
+          pkg="$RUNNER_TEMP/admin"
+          rm -rf "$pkg"; mkdir -p "$pkg"
+          cp -R _sitio/admin/. "$pkg/"
+          rm -rf "$pkg/comprobar.py" "$pkg/LEEME.md" "$pkg/pruebas" "$pkg/config.ejemplo.json"
+          python3 -I - "$ENTORNO" "$RUNNER_TEMP/ll/anon" "$pkg/config.json" <<'PY'
+          import json, sys
+          entorno, ruta_anon, salida = sys.argv[1:4]
+          json.dump({"entorno": entorno, "anon": open(ruta_anon).read().strip()}, open(salida, "w"))
+          PY
+          printf '{"version":"admin-%s","sha":"%s"}\n' "$fecha" "$sha" > "$pkg/ahora.json"
+          paquete="$RUNNER_TEMP/admin.tar.gz"
+          tar -czf "$paquete" -C "$pkg" .
+          echo "Paquete: $(du -h "$paquete" | cut -f1) · $(cat "$pkg/ahora.json")"
+          remoto="/tmp/misan-admin-$GITHUB_RUN_ID.tar.gz"
+          scp -q "$paquete" "servidor:$remoto"
+          ssh servidor "bash ~/infra/desplegar_admin.sh $ENTORNO $remoto; rc=\$?; rm -f $remoto; exit \$rc"
+          ssh servidor "bash ~/infra/desplegar_admin.sh $ENTORNO --estado"
+      - name: Comprobar desde fuera
+        env:
+          URL: ${{ steps.destino.outputs.url }}
+        run: |
+          set -euo pipefail
+          esperado=""
+          [ -d _sitio/.git ] && esperado="$(git -C _sitio rev-parse --short=8 HEAD)"
+          ok=0
+          for intento in 1 2 3 4 5 6 7 8 9 10; do
+            cuerpo="$(curl -fsS --max-time 15 "$URL/admin/ahora.json?t=$RANDOM$intento" || true)"
+            if [ -n "$cuerpo" ] && { [ -z "$esperado" ] || grep -q "\"sha\":\"$esperado\"" <<< "$cuerpo"; }; then ok=1; break; fi
+            echo "intento $intento: todavía no; espero 10 s"; sleep 10
+          done
+          if [ "$ok" != 1 ]; then echo "::error::$URL/admin/ahora.json no muestra la versión publicada"; exit 1; fi
+          csp="$(curl -fsSI --max-time 15 "$URL/admin/" | tr -d '\r' | grep -i '^content-security-policy:' || true)"
+          case "$csp" in *"default-src 'none'"*) ;; *) echo "::error::El back office salió sin su política de contenido"; exit 1;; esac
+          echo "::notice::BACK OFFICE de «$ENTORNO» en línea en $URL/admin/ · $cuerpo"
