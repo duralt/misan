@@ -263,10 +263,12 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .rb .destello{animation:dest_b .95s ease-in-out both}
 .ra .dz1,.rb .dz1{animation-delay:32.85s}
 .ra .dz2,.rb .dz2{animation-delay:33.02s}
+html.espera .oscuro,html.espera .oscuro *,html.espera .oscuro *::before,html.espera .oscuro *::after{animation-play-state:paused !important}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 /* escritorio: la escena se queda en la columna, centrada */
 svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </style>
+<script>document.documentElement.className+=" espera";</script>
 </head>
 <body>
 <div id="app">
@@ -1682,6 +1684,16 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
   render();
 })();
 
+</script>
+<script>
+/* La película no arranca de golpe: espera un momento (y a que carguen las letras) antes de empezar. */
+(function () {
+  var d = document.documentElement, inicio = Date.now(), hecho = false;
+  function ya() { if (!hecho) { hecho = true; d.classList.remove('espera'); } }
+  function listo() { setTimeout(ya, Math.min(1200, Math.max(0, 2800 - (Date.now() - inicio)))); }
+  setTimeout(ya, 2800);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(listo, listo); } else { window.addEventListener('load', listo); }
+})();
 </script>
 </body>
 </html>
