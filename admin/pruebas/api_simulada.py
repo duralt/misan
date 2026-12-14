@@ -1,0 +1,207 @@
+"""API simulada (auth + rpc) con datos INVENTADOS. Se conecta a una página de Playwright con page.route."""
+import base64
+import json
+import random
+import re
+import time
+
+ROLES = {
+    "dueno": dict(resumen=2, personas=2, avisos=2, reportes=2, bitacora=2, accesos=2),
+    "vista": dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=0),
+    "soporte": dict(resumen=1, personas=1, avisos=0, reportes=2, bitacora=0, accesos=0),
+}
+UID = "11111111-1111-4111-8111-111111111111"
+CORREO = "dueno@ejemplo.test"
+
+
+def b64(d):
+    return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
+
+def jwt(aal):
+    exp = int(time.time()) + 3600
+    return f"{b64({'alg': 'HS256', 'typ': 'JWT'})}.{b64({'sub': UID, 'aud': 'authenticated', 'role': 'authenticated', 'aal': aal, 'exp': exp, 'email': CORREO})}.firma"
+
+
+def qr_falso():
+    """Dibujo SVG con aspecto de QR (no es un QR real; solo para pruebas y capturas)."""
+    r = random.Random(7)
+    n, cel = 25, 6
+    rects = []
+
+    def ojo(x, y):
+        rects.append(f'<rect x="{x*cel}" y="{y*cel}" width="{7*cel}" height="{7*cel}" fill="#000"/>')
+        rects.append(f'<rect x="{(x+1)*cel}" y="{(y+1)*cel}" width="{5*cel}" height="{5*cel}" fill="#fff"/>')
+        rects.append(f'<rect x="{(x+2)*cel}" y="{(y+2)*cel}" width="{3*cel}" height="{3*cel}" fill="#000"/>')
+
+    for y in range(n):
+        for x in range(n):
+            if (x < 8 and y < 8) or (x > n - 9 and y < 8) or (x < 8 and y > n - 9):
+                continue
+            if r.random() < .5:
+                rects.append(f'<rect x="{x*cel}" y="{y*cel}" width="{cel}" height="{cel}" fill="#000"/>')
+    ojo(0, 0); ojo(n - 7, 0); ojo(0, n - 7)
+    w = n * cel
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {w}"><rect width="{w}" height="{w}" fill="#fff"/>{"".join(rects)}</svg>'
+    return svg  # el servidor real devuelve el SVG crudo; supabase-js le antepone «data:image/svg+xml;utf-8,»
+
+
+def datos_base():
+    t = "2026-12-1"
+    return {
+        "admin_resumen": {
+            "personas": {"total": 128, "nuevas_7d": 9},
+            "sanes": {"activo": 14, "en_formacion": 5, "cerrado": 3},
+            "pagos": {"confirmados_7d": 41, "confirmados_30d": 163, "esperando_revision": 4},
+            "reportes": {"abiertos": 3},
+            "avisos": {"pendientes": 6, "enviados_24h": 52, "fallidos_24h": 2},
+            "salud": {"estado": "bien", "cuando": "2026-12-14T15:30:00Z"},
+            "versiones": [
+                {"pieza": "app", "version": "1.8.2", "sha": "a1b2c3d4e5f60718", "cuando": "2026-12-13T21:10:00Z"},
+                {"pieza": "portada", "version": "1.3.0", "sha": "0f9e8d7c6b5a4321", "cuando": "2026-12-12T18:02:00Z"},
+                {"pieza": "base", "version": "20261214180000", "sha": "77aa88bb99cc00dd", "cuando": "2026-12-14T18:30:00Z"},
+            ],
+        },
+        "admin_personas": {"total": 2, "filas": [
+            {"id": "p1", "nombre": "Carmen Peña Ejemplo", "correo": "c•••@ejemplo.test", "sanes": 2, "organiza": 1, "desde": "2026-10-03T14:00:00Z", "de_prueba": False},
+            {"id": "p2", "nombre": "Luis Mota Prueba", "correo": "l•••@ejemplo.test", "sanes": 1, "organiza": 0, "desde": "2026-11-20T09:30:00Z", "de_prueba": True},
+        ]},
+        "admin_persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo", "correo": "carmen.pena@ejemplo.test", "telefono": "809-555-0100",
+                          "desde": "2026-10-03T14:00:00Z", "acceso": None,
+                          "sanes": [{"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "papel": "organiza"},
+                                    {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "papel": "participa"}]},
+        "admin_sanes": {"total": 2, "filas": [
+            {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": "Carmen Peña Ejemplo", "miembros": 10, "cuota": 1500, "proxima_fecha": "2026-12-20", "plus": True},
+            {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "organiza": "Rosa Gil Ejemplo", "miembros": 4, "cuota": 500, "proxima_fecha": None, "plus": False},
+        ]},
+        "admin_san": {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": {"id": "p1", "nombre": "Carmen Peña Ejemplo"},
+                      "cuota": 1500, "miembros": [{"nombre": "Carmen Peña Ejemplo", "numeros": 2}, {"nombre": "Luis Mota Prueba", "numeros": 1}],
+                      "fechas": [{"n": 1, "fecha": "2026-11-20", "entregada": True, "pagos": {"confirmados": 10, "esperando": 0, "pendientes": 0}},
+                                 {"n": 2, "fecha": "2026-12-20", "entregada": False, "pagos": {"confirmados": 7, "esperando": 2, "pendientes": 1}}],
+                      "plus": {"activo": True, "hasta": "2027-03-01"}},
+        "admin_san_plus": None,
+        "admin_reportes": {"total": 2, "filas": [
+            {"id": 41, "creado": "2026-12-13T20:15:00Z", "texto": "No me deja subir el comprobante.\nSe queda cargando.", "pantalla": "pagos", "version": "1.8.2",
+             "estado": "abierto", "nota_interna": None, "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
+            {"id": 40, "creado": "2026-12-12T11:00:00Z", "texto": "Falta mi número en el san.", "pantalla": "san", "version": "1.8.1",
+             "estado": "abierto", "nota_interna": "Revisar con la organizadora.", "persona": {"id": "p2", "nombre": "Luis Mota Prueba"}, "de_prueba": True},
+        ]},
+        "admin_reporte_marcar": None,
+        "admin_avisos": {"por_canal": [
+            {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
+            {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],
+            "ultimos_fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": "2026-12-14T13:05:00Z"}],
+            "ajustes": {}},
+        "admin_bitacora": {"total": 2, "filas": [
+            {"id": 2, "cuando": "2026-12-14T16:00:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "san_plus", "seccion": "personas", "objetivo": "San de los vecinos", "datos": {"activo": True, "hasta": "2027-03-01"}},
+            {"id": 1, "cuando": "2026-12-14T15:40:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "ver_persona", "seccion": "personas", "objetivo": "Carmen Peña Ejemplo", "datos": {}},
+        ]},
+        "admin_versiones": {"publicaciones": [
+            {"pieza": "app", "version": "1.8.2", "sha": "a1b2c3d4e5f60718", "cuando": "2026-12-13T21:10:00Z"},
+            {"pieza": "admin", "version": "0.1.0", "sha": "5566778899aabbcc", "cuando": "2026-12-14T19:00:00Z"}],
+            "migraciones": [{"version": "20261214180000", "nombre": "back_office"}, {"version": "20261210120000", "nombre": "avisos_cola"}]},
+        "admin_accesos": {"filas": [
+            {"persona_id": UID, "nombre": "Dueño Ejemplo", "correo": CORREO, "rol": "dueno", "permisos": ROLES["dueno"], "desde": "2026-12-14T12:00:00Z"},
+            {"persona_id": "22222222-2222-4222-8222-222222222222", "nombre": "Ana Soporte Ejemplo", "correo": "ana@ejemplo.test", "rol": "soporte", "permisos": ROLES["soporte"], "desde": "2026-12-14T12:30:00Z"}]},
+        "admin_acceso_poner": None,
+        "admin_acceso_quitar": None,
+    }
+
+
+class Api:
+    def __init__(self, rol="dueno", es=True, factores="verificado", errores=None, codigo_ok="123456", datos=None):
+        self.rol, self.es, self.factores = rol, es, factores  # factores: "verificado" | "ninguno"
+        self.errores = errores or {}   # {"admin_avisos": "sin_acceso"}
+        self.codigo_ok = codigo_ok
+        self.aal = "aal1"
+        self.datos = datos_base()
+        if datos:
+            self.datos.update(datos)
+        self.llamadas = []     # (fn, cuerpo)
+        self.auth = []         # rutas de auth llamadas
+        self.cerro = False
+
+    def yo(self):
+        if not self.es:
+            return {"es": False}
+        return {"es": True, "nombre": "Dueño Ejemplo", "rol": self.rol, "permisos": ROLES.get(self.rol, ROLES["vista"]),
+                "segundo_paso": self.aal == "aal2"}
+
+    def sesion(self):
+        return {"access_token": jwt(self.aal), "token_type": "bearer", "expires_in": 3600, "expires_at": int(time.time()) + 3600,
+                "refresh_token": "r" + self.aal, "user": self.usuario()}
+
+    def usuario(self):
+        f = [{"id": "f1", "factor_type": "totp", "status": "verified", "friendly_name": "x", "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z"}] if self.factores == "verificado" else []
+        return {"id": UID, "aud": "authenticated", "role": "authenticated", "email": CORREO, "app_metadata": {}, "user_metadata": {},
+                "created_at": "2026-12-01T00:00:00Z", "factors": f}
+
+    def conectar(self, page):
+        page.route(re.compile(r".*/auth/v1/.*"), self._auth)
+        page.route(re.compile(r".*/rest/v1/rpc/.*"), self._rpc)
+
+    def _json(self, ruta, cuerpo, status=200):
+        ruta.fulfill(status=status, content_type="application/json", body=json.dumps(cuerpo))
+
+    def _auth(self, ruta):
+        req = ruta.request
+        p = re.sub(r".*/auth/v1", "", req.url.split("?")[0])
+        self.auth.append((req.method, p))
+        if p == "/otp":
+            return self._json(ruta, {})
+        if p == "/verify":
+            cuerpo = json.loads(req.post_data or "{}")
+            if cuerpo.get("token") != self.codigo_ok:
+                return self._json(ruta, {"code": 403, "error_code": "otp_expired", "msg": "Token has expired or is invalid"}, 403)
+            return self._json(ruta, self.sesion())
+        if p == "/user":
+            return self._json(ruta, self.usuario())
+        if p == "/factors" and req.method == "POST":
+            self.factores = "ninguno"
+            return self._json(ruta, {"id": "f2", "type": "totp", "friendly_name": "", "totp": {
+                "qr_code": qr_falso(), "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "uri": "otpauth://totp/MiSan:dueno@ejemplo.test?secret=JBSWY3DPEHPK3PXP"}})
+        m = re.match(r"/factors/(\w+)/challenge", p)
+        if m:
+            return self._json(ruta, {"id": "c1", "type": "totp", "expires_at": int(time.time()) + 300})
+        m = re.match(r"/factors/(\w+)/verify", p)
+        if m:
+            cuerpo = json.loads(req.post_data or "{}")
+            if cuerpo.get("code") != self.codigo_ok:
+                return self._json(ruta, {"code": 422, "error_code": "mfa_verification_failed", "msg": "Invalid TOTP code entered"}, 422)
+            self.aal = "aal2"
+            self.factores = "verificado"
+            return self._json(ruta, self.sesion())
+        if p.startswith("/factors/") and req.method == "DELETE":
+            return self._json(ruta, {"id": "x"})
+        if p == "/token":
+            return self._json(ruta, self.sesion())
+        if p == "/logout":
+            self.cerro = True
+            self.aal = "aal1"
+            return ruta.fulfill(status=204, body="")
+        return self._json(ruta, {}, 404)
+
+    def _rpc(self, ruta):
+        req = ruta.request
+        fn = req.url.split("?")[0].rsplit("/", 1)[-1]
+        cuerpo = json.loads(req.post_data or "{}")
+        self.llamadas.append((fn, cuerpo))
+        if fn in self.errores:
+            return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": self.errores[fn]}, 400)
+        if fn == "admin_yo":
+            return self._json(ruta, self.yo())
+        if fn != "admin_yo" and self.aal != "aal2":
+            return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "falta_segundo_paso"}, 400)
+        if fn in ("admin_personas", "admin_sanes", "admin_reportes", "admin_bitacora"):
+            d = self.datos[fn]
+            desde = cuerpo.get("p_desde", 0)
+            return self._json(ruta, {"total": d["total"], "filas": d["filas"][desde:]})
+        if fn not in self.datos:
+            return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "no_encontrado"}, 400)
+        d = self.datos[fn]
+        if d is None:
+            return ruta.fulfill(status=204, body="")
+        return self._json(ruta, d)
+
+    def llamadas_a(self, fn):
+        return [c for f, c in self.llamadas if f == fn]

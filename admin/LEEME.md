@@ -1,0 +1,23 @@
+# Back office de MiSan (página)
+
+Página estática, sin framework ni compilación. Solo habla con el servidor por el cliente de Supabase
+(`auth.*` y `rpc('admin_…')`). La URL de la API es `location.origin`; la llave pública sale de `./config.json`
+(`{"entorno":"pruebas"|"piloto","anon":"…"}`, lo genera el despliegue; hay un molde en `config.ejemplo.json`).
+
+## Archivos
+- `index.html`, `admin.css`, `admin.js`: la página. Sin scripts ni estilos en línea.
+- `vendor/supabase.js`: `@supabase/supabase-js` **2.120.0** (UMD, copiado de npm sin cambios). Para subir de versión:
+  `npm pack @supabase/supabase-js@X.Y.Z`, copiar `package/dist/umd/supabase.js` y anotar la versión aquí.
+- `fuentes/`: copia de `assets/fonts/*.ttf` (Fraunces e IBM Plex Sans).
+- `comprobar.py`: revisa la política de contenido (`python3 admin/comprobar.py`).
+- `pruebas/`: `python3 admin/pruebas/probar.py` (Playwright + chromium, API simulada con datos inventados;
+  el servidor de pruebas pone la misma política de contenido que el real).
+  `python3 admin/pruebas/probar.py --capturas CARPETA` guarda capturas a 390 y 1280 px.
+
+## Política de contenido con la que debe servirse
+`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+
+## Notas
+- Estados de reporte que ofrece la página: `abierto`, `en_revision`, `resuelto`, `descartado` (el contrato no los lista; ajustar en `ESTADOS_REPORTE` de `admin.js` si la base usa otros).
+- El filtro de estado de sanes sale de las claves de `admin_resumen().sanes` (solo si la persona ve Resumen).
+- El dibujo QR de las capturas es un dibujo falso con forma de QR; no se puede escanear.
