@@ -109,8 +109,9 @@ def datos_base():
 
 
 class Api:
-    def __init__(self, rol="dueno", es=True, factores="verificado", errores=None, codigo_ok="123456", datos=None):
-        self.rol, self.es, self.factores = rol, es, factores  # factores: "verificado" | "ninguno"
+    def __init__(self, rol="dueno", es=True, factores="verificado", errores=None, codigo_ok="123456", datos=None, permisos=None, logout_cae=False):
+        self.rol, self.es, self.factores = rol, es, factores
+        self.permisos, self.logout_cae = permisos, logout_cae  # factores: "verificado" | "ninguno"
         self.errores = errores or {}   # {"admin_avisos": "sin_acceso"}
         self.codigo_ok = codigo_ok
         self.aal = "aal1"
@@ -124,7 +125,7 @@ class Api:
     def yo(self):
         if not self.es:
             return {"es": False}
-        return {"es": True, "nombre": "Dueño Ejemplo", "rol": self.rol, "permisos": ROLES.get(self.rol, ROLES["vista"]),
+        return {"es": True, "nombre": "Dueño Ejemplo", "rol": self.rol, "permisos": self.permisos or ROLES.get(self.rol, ROLES["vista"]),
                 "segundo_paso": self.aal == "aal2"}
 
     def sesion(self):
@@ -175,6 +176,8 @@ class Api:
             return self._json(ruta, {"id": "x"})
         if p == "/token":
             return self._json(ruta, self.sesion())
+        if p == "/logout" and self.logout_cae:
+            return ruta.abort()
         if p == "/logout":
             self.cerro = True
             self.aal = "aal1"
