@@ -39,6 +39,9 @@ create table public.salud_servidor (
   detalle jsonb not null default '{}'
 );
 alter table public.reportes add column nota_interna text check (char_length(nota_interna) <= 2000);
+-- La nota interna es solo del back office: quien hizo el reporte lee su fila (política reportes_ver) pero no esa columna.
+revoke select on public.reportes from authenticated;
+grant select (id, persona_id, creado, texto, pantalla, version, estado, detalle, origen, de_prueba) on public.reportes to authenticated;
 
 alter table public.admin_accesos enable row level security;
 alter table public.admin_permisos enable row level security;
@@ -47,7 +50,7 @@ alter table public.publicaciones enable row level security;
 alter table public.salud_servidor enable row level security;
 revoke all on public.admin_accesos, public.admin_permisos, public.bitacora_admin, public.publicaciones, public.salud_servidor from public, anon, authenticated;
 revoke all on sequence public.bitacora_admin_id_seq, public.publicaciones_id_seq, public.salud_servidor_id_seq from public, anon, authenticated;
-revoke update, delete, truncate on public.bitacora_admin from service_role;
+revoke all on public.bitacora_admin from service_role;  -- admin_anotar es security definer: nadie más la toca
 create index bitacora_admin_accion on public.bitacora_admin (accion, id desc);
 
 -- La bitácora solo admite añadir: ni siquiera quien es dueño de la base la cambia, la borra ni la vacía sin quitar antes el disparador.
@@ -158,17 +161,22 @@ begin
 end $$;
 
 -- ===== 3. admin_personas =====
+-- El texto se recorta a 80. Busca por pedazos solo en el nombre; con «@» busca además el correo EXACTO y lo anota (buscar_correo), para que nadie reconstruya correos letra a letra.
 create function public.admin_personas(p_buscar text default '', p_limite integer default 30, p_desde integer default 0) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
-declare v_b text := lower(trim(coalesce(p_buscar, ''))); v_l int := greatest(1, least(coalesce(p_limite, 30), 200)); v_d int := greatest(0, coalesce(p_desde, 0)); v jsonb;
+language plpgsql security definer set search_path = '' as $$
+declare v_b text := left(lower(trim(coalesce(p_buscar, ''))), 80); v_l int := greatest(1, least(coalesce(p_limite, 30), 200)); v_d int := greatest(0, coalesce(p_desde, 0)); v jsonb;
 begin
   perform public.admin_exigir('personas', 1::smallint);
+  if position('@' in v_b) > 0 then
+    perform public.admin_anotar('buscar_correo', 'personas', null, jsonb_build_object('correo', public.admin_enmascarar(v_b)));
+  end if;
   with base as (
     select pe.id, trim(pe.nombre || ' ' || pe.apellido) as nombre, coalesce(pp.correo, u.email) as correo, pe.creada
       from public.personas pe
       left join public.personas_privado pp on pp.persona_id = pe.id
       left join auth.users u on u.id = pe.id
-     where v_b = '' or position(v_b in lower(trim(pe.nombre || ' ' || pe.apellido) || ' ' || coalesce(pp.correo, u.email, ''))) > 0
+     where v_b = '' or position(v_b in lower(trim(pe.nombre || ' ' || pe.apellido))) > 0
+        or (position('@' in v_b) > 0 and lower(coalesce(pp.correo, u.email, '')) = v_b)
   )
   select jsonb_build_object(
     'total', (select count(*) from base),
@@ -208,7 +216,7 @@ end $$;
 -- ===== 5. admin_sanes =====
 create function public.admin_sanes(p_buscar text default '', p_estado text default null, p_limite integer default 30, p_desde integer default 0) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare v_b text := lower(trim(coalesce(p_buscar, ''))); v_e text := nullif(trim(coalesce(p_estado, '')), '');
+declare v_b text := left(lower(trim(coalesce(p_buscar, ''))), 80); v_e text := nullif(trim(coalesce(p_estado, '')), '');
         v_l int := greatest(1, least(coalesce(p_limite, 30), 200)); v_d int := greatest(0, coalesce(p_desde, 0)); v jsonb;
 begin
   perform public.admin_exigir('personas', 1::smallint);
@@ -368,17 +376,21 @@ begin
 end $$;
 
 -- ===== 14. admin_acceso_poner =====
--- Extra a propósito: solo un dueño nombra dueños o toca a uno (un «a medida» con accesos en 2 no se puede ascender solo).
+-- Solo un dueño escribe en Accesos (se revisa otra vez ya con el candado). «a medida» solo admite accesos 0 o 1.
 create function public.admin_acceso_poner(p_correo text, p_rol text, p_permisos jsonb default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_obj uuid; v_antes text; v_yo text; s text; n jsonb;
 begin
   perform public.admin_exigir('accesos', 2::smallint);
+  perform pg_advisory_xact_lock(hashtext('misan_admin_accesos'));
+  perform public.admin_exigir('accesos', 2::smallint);
+  select a.rol into v_yo from public.admin_accesos a where a.persona_id = auth.uid();
+  if v_yo is distinct from 'dueno' then raise exception 'sin_acceso'; end if;
   if p_rol is null or p_rol not in ('dueno', 'administrador', 'soporte', 'vista', 'a_medida') then raise exception 'rol_invalido'; end if;
   if p_rol = 'a_medida' then
     if p_permisos is null or jsonb_typeof(p_permisos) <> 'object' then raise exception 'rol_invalido'; end if;
     for s, n in select k, v from jsonb_each(p_permisos) as t (k, v) loop
-      if s not in ('resumen', 'personas', 'avisos', 'reportes', 'bitacora', 'accesos') or jsonb_typeof(n) <> 'number' or n::text not in ('0', '1', '2') then
+      if s not in ('resumen', 'personas', 'avisos', 'reportes', 'bitacora', 'accesos') or jsonb_typeof(n) <> 'number' or n::text not in ('0', '1', '2') or (s = 'accesos' and n::text = '2') then
         raise exception 'rol_invalido';
       end if;
     end loop;
@@ -386,10 +398,7 @@ begin
   select pe.id into v_obj from auth.users u join public.personas pe on pe.id = u.id where lower(u.email) = lower(trim(coalesce(p_correo, '')));
   if v_obj is null then raise exception 'no_encontrado'; end if;
 
-  perform pg_advisory_xact_lock(hashtext('misan_admin_accesos'));
-  select a.rol into v_yo from public.admin_accesos a where a.persona_id = auth.uid();
   select a.rol into v_antes from public.admin_accesos a where a.persona_id = v_obj;
-  if (p_rol = 'dueno' or v_antes = 'dueno') and v_yo <> 'dueno' then raise exception 'sin_acceso'; end if;
   if v_antes = 'dueno' and p_rol <> 'dueno' and (select count(*) from public.admin_accesos where rol = 'dueno') <= 1 then raise exception 'ultimo_dueno'; end if;
 
   insert into public.admin_accesos (persona_id, rol, puesto_por) values (v_obj, p_rol, auth.uid())
@@ -410,10 +419,11 @@ declare v_antes text; v_yo text;
 begin
   perform public.admin_exigir('accesos', 2::smallint);
   perform pg_advisory_xact_lock(hashtext('misan_admin_accesos'));
+  perform public.admin_exigir('accesos', 2::smallint);
+  select a.rol into v_yo from public.admin_accesos a where a.persona_id = auth.uid();
+  if v_yo is distinct from 'dueno' then raise exception 'sin_acceso'; end if;
   select a.rol into v_antes from public.admin_accesos a where a.persona_id = p_persona;
   if v_antes is null then raise exception 'no_encontrado'; end if;
-  select a.rol into v_yo from public.admin_accesos a where a.persona_id = auth.uid();
-  if v_antes = 'dueno' and v_yo <> 'dueno' then raise exception 'sin_acceso'; end if;
   if v_antes = 'dueno' and (select count(*) from public.admin_accesos where rol = 'dueno') <= 1 then raise exception 'ultimo_dueno'; end if;
   delete from public.admin_accesos where persona_id = p_persona;
   perform public.admin_anotar('acceso_quitar', 'accesos', p_persona::text, jsonb_build_object('rol', v_antes));

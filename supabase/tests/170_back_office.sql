@@ -3,7 +3,7 @@
 -- · 5 Eddy (a medida) · 6 Marisol (cuenta normal). La 7 es inventada aquí para tener una persona «de verdad».
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(226);
+select plan(272);
 
 create function pg_temp.como(p uuid, aal text default 'aal2') returns void language plpgsql as $f$
 begin
@@ -346,6 +346,73 @@ select throws_ok($$ update public.bitacora_admin set accion = 'otra' $$, 'P0001'
 select throws_ok($$ delete from public.bitacora_admin $$, 'P0001', null, 'Ni el dueño de la base borra de la bitácora');
 select throws_ok($$ truncate public.bitacora_admin $$, 'P0001', null, 'Ni el dueño de la base vacía la bitácora');
 
+-- ===== 14b. Cierres de la revisión de seguridad =====
+-- A. La nota interna no se lee por la API directa, ni siquiera quien hizo el reporte.
+select pg_temp.como(pg_temp.p(7));
+select ok(pg_temp.err($$ select nota_interna from public.reportes $$) like 'permission denied%', 'Quien reportó no lee nota_interna por la API directa');
+select ok(pg_temp.err($$ select * from public.reportes $$) like 'permission denied%', 'Ni con select *');
+select is(pg_temp.err($$ select id, texto, estado from public.reportes $$), 'ok', 'Sus columnas de siempre sí las lee');
+select is((select count(*)::int from unnest(array['id', 'persona_id', 'creado', 'texto', 'pantalla', 'version', 'estado', 'detalle', 'origen', 'de_prueba']) c
+            where has_column_privilege('authenticated', 'public.reportes', c, 'select')), 10, 'authenticated conserva el select de las 10 columnas de antes');
+select is(has_column_privilege('authenticated', 'public.reportes', 'nota_interna', 'select'), false, 'authenticated no tiene select sobre nota_interna');
+select is(has_column_privilege('anon', 'public.reportes', 'nota_interna', 'select'), false, 'anon tampoco');
+
+-- B. La búsqueda de personas no reconstruye correos.
+select pg_temp.como(pg_temp.p(1));
+select set_config('t.bit', pg_temp.n_bitacora('buscar_correo')::text, true);
+select is((select provolatile from pg_proc where oid = 'public.admin_personas(text,integer,integer)'::regprocedure), 'v', 'admin_personas ya no es stable (anota)');
+select is((public.admin_personas('ejemplo.org')->>'total')::int, 0, 'Sin @ no se busca en el correo');
+select is((public.admin_personas('lucia@ejem')->>'total')::int, 0, 'Con @ el correo debe ser exacto: un pedazo no encuentra nada');
+select is((public.admin_personas('LUCIA@Ejemplo.ORG')->>'total')::int, 1, 'Con @ el correo exacto sí encuentra (sin importar mayúsculas)');
+select is(public.admin_personas('lucia@ejemplo.org')->'filas'->0->>'correo', 'l•••@ejemplo.org', 'Y la fila sigue con el correo enmascarado');
+select is((public.admin_personas('Lucía Ejemplo')->>'total')::int, 1, 'Por nombre sigue buscando por pedazos');
+select is(pg_temp.err($$ select public.admin_personas(repeat('a', 5000)) $$), 'ok', 'Un texto larguísimo no rompe nada (se recorta a 80)');
+select is((public.admin_personas('ejemplo' || repeat(' ', 200) || '@')->>'total')::int, 0, 'El recorte a 80 se aplica antes de buscar');
+select pg_temp.como(null);
+reset role;
+select is(pg_temp.n_bitacora('buscar_correo'), current_setting('t.bit')::int + 3, 'Cada búsqueda con @ queda en la bitácora (buscar_correo)');
+select is((select datos from public.bitacora_admin where accion = 'buscar_correo' and datos ->> 'correo' like 'l%' order by id desc limit 1),
+  '{"correo":"l•••@ejemplo.org"}'::jsonb, 'La bitácora guarda el correo enmascarado, no el buscado');
+select is((select seccion from public.bitacora_admin where accion = 'buscar_correo' order by id desc limit 1), 'personas', 'buscar_correo es de la sección personas');
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err($$ select public.admin_sanes(repeat('a', 5000)) $$), 'ok', 'admin_sanes también recorta el texto');
+
+-- D. Ni el servidor toca la bitácora por la API.
+select is((select count(*)::int from unnest(array['select', 'insert', 'update', 'delete', 'truncate']) pr where has_table_privilege('service_role', 'public.bitacora_admin', pr)), 0,
+  'service_role no tiene ningún permiso directo sobre bitacora_admin');
+
+-- E. Huecos
+select is(jsonb_array_length(public.admin_personas('', -5)->'filas'), 1, 'admin_personas: límite negativo se vuelve 1');
+select is(jsonb_array_length(public.admin_personas('', null)->'filas'), 7, 'admin_personas: límite null usa el de siempre');
+select is(jsonb_array_length(public.admin_personas('', 2147483647)->'filas'), 7, 'admin_personas: límite enorme se topa');
+select is(jsonb_array_length(public.admin_personas('', 30, -9)->'filas'), 7, 'admin_personas: desde negativo se vuelve 0');
+select is(pg_temp.err($$ select public.admin_personas('', 30, 2147483647) $$), 'ok', 'admin_personas: desde enorme no rompe');
+select is(jsonb_array_length(public.admin_sanes('', null, -1)->'filas'), 1, 'admin_sanes: límite negativo');
+select is(jsonb_array_length(public.admin_reportes('abierto', -1)->'filas'), 1, 'admin_reportes: límite negativo');
+select is(pg_temp.err($$ select public.admin_reportes('abierto', null, null) $$), 'ok', 'admin_reportes: límite y desde null');
+select is(pg_temp.err($$ select public.admin_reportes('abierto', 2147483647) $$), 'ok', 'admin_reportes: límite enorme');
+select is(jsonb_array_length(public.admin_bitacora(-3)->'filas'), 1, 'admin_bitacora: límite negativo');
+select cmp_ok(jsonb_array_length(public.admin_bitacora(2147483647)->'filas'), '<=', 500, 'admin_bitacora: límite enorme se topa en 500');
+select is(pg_temp.err($$ select public.admin_bitacora(null, null) $$), 'ok', 'admin_bitacora: null');
+select throws_ok($$ select public.admin_acceso_poner(null, 'vista') $$, 'P0001', 'no_encontrado', 'admin_acceso_poner: correo null');
+select throws_ok($$ select public.admin_acceso_poner('   ', 'vista') $$, 'P0001', 'no_encontrado', 'admin_acceso_poner: correo vacío');
+select pg_temp.como(pg_temp.p(3));
+select throws_ok($$ select public.admin_reporte_marcar('e7000000-0000-4000-8000-000000000001', 'visto', repeat('n', 2001)) $$, 'P0001', 'dato_invalido', 'Nota de más de 2000 letras');
+select throws_ok($$ select public.admin_reporte_marcar('e7000000-0000-4000-8000-000000000001', null) $$, 'P0001', 'dato_invalido', 'Estado null al marcar un reporte');
+select lives_ok($$ select public.admin_reporte_marcar('e7000000-0000-4000-8000-000000000001', 'visto', repeat('n', 2000)) $$, 'Nota de justo 2000 letras');
+select pg_temp.como(pg_temp.p(2), 'aal1');
+select throws_ok($$ select public.admin_san_plus('b0000000-0000-4000-8000-000000000007', true) $$, 'P0001', 'falta_segundo_paso', 'Un administrador sin segundo paso no cambia el Plus');
+select throws_ok($$ select public.admin_resumen() $$, 'P0001', 'falta_segundo_paso', 'Un administrador sin segundo paso no ve el resumen');
+select pg_temp.como(pg_temp.p(4), 'aal1');
+select throws_ok($$ select public.admin_bitacora() $$, 'P0001', 'falta_segundo_paso', 'Vista sin segundo paso no ve la bitácora');
+select pg_temp.como(null);
+select is((select count(*)::int from unnest(array['public.admin_permisos_de(uuid)', 'public.admin_niveles_del_rol(text)', 'public.admin_enmascarar(text)',
+    'public.admin_nivel(text)', 'public.admin_exigir(text,smallint)', 'public.admin_anotar(text,text,text,jsonb)', 'public.bitacora_admin_solo_anadir()']) f,
+    unnest(array['anon', 'authenticated']) r where has_function_privilege(r, f, 'execute')), 0,
+  'Ni anon ni authenticated ejecutan ningún auxiliar ni el disparador');
+reset role;
+select throws_ok($$ truncate public.bitacora_admin $$, 'P0001', null, 'TRUNCATE sobre la bitácora falla');
+
 -- ===== 15. Accesos =====
 select pg_temp.como(pg_temp.p(1));
 select is(pg_temp.llaves(public.admin_accesos()), 'filas', 'admin_accesos: las llaves');
@@ -367,21 +434,35 @@ select throws_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'jefe
 select throws_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida') $$, 'P0001', 'rol_invalido', 'a_medida exige permisos');
 select throws_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida', '{"resumen":3}') $$, 'P0001', 'rol_invalido', 'a_medida con un nivel que no existe');
 select throws_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida', '{"inventada":1}') $$, 'P0001', 'rol_invalido', 'a_medida con una sección que no existe');
-select lives_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida', '{"resumen":1,"reportes":2,"accesos":2}') $$, 'a_medida con permisos');
+select throws_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida', '{"resumen":1,"reportes":2,"accesos":2}') $$, 'P0001', 'rol_invalido', 'a_medida no admite accesos en 2');
+select lives_ok($$ select public.admin_acceso_poner('marisol@misan.test', 'a_medida', '{"resumen":1,"reportes":2,"accesos":1}') $$, 'a_medida con permisos');
 select is((select f->'permisos' from jsonb_array_elements(public.admin_accesos()->'filas') f where f->>'persona_id' = pg_temp.p(6)::text),
-  '{"resumen":1,"personas":0,"avisos":0,"reportes":2,"bitacora":0,"accesos":2}'::jsonb, 'Las secciones que faltan quedan en 0');
+  '{"resumen":1,"personas":0,"avisos":0,"reportes":2,"bitacora":0,"accesos":1}'::jsonb, 'Las secciones que faltan quedan en 0');
 select is((select f->>'persona_id' from jsonb_array_elements(public.admin_accesos()->'filas') f where f->>'persona_id' = pg_temp.p(6)::text), pg_temp.p(6)::text, 'Marisol ya está en la lista');
 select pg_temp.como(null);
 reset role;
 select is(pg_temp.n_bitacora('acceso_poner'), current_setting('t.bit')::int + 3, 'Cada acceso puesto queda en la bitácora (acceso_poner)');
 select is((select puesto_por from public.admin_accesos where persona_id = pg_temp.p(6)), pg_temp.p(1), 'Se guarda quién puso el acceso');
 
--- Marisol (a medida con accesos 2) no puede tocar al dueño ni crear dueños.
+-- Datos viejos: un a medida con accesos en 2 (ya no se puede crear) tampoco escribe: solo un dueño.
+select pg_temp.como(null);
+reset role;
+update public.admin_permisos set nivel = 2 where persona_id = pg_temp.p(5) and seccion = 'accesos';
+select pg_temp.como(pg_temp.p(5));
+select throws_ok($$ select public.admin_acceso_poner('analucia@misan.test', 'vista') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos en 2 (dato viejo) no pone accesos: solo un dueño');
+select throws_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000003') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos en 2 (dato viejo) no quita accesos');
+select pg_temp.como(null);
+reset role;
+update public.admin_permisos set nivel = 1 where persona_id = pg_temp.p(5) and seccion = 'accesos';
+
+-- Marisol (a medida con accesos 1) no puede escribir en Accesos.
 select pg_temp.como(pg_temp.p(6));
-select throws_ok($$ select public.admin_acceso_poner('analucia@misan.test', 'dueno') $$, 'P0001', 'sin_acceso', 'Solo un dueño nombra dueños');
-select throws_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000001') $$, 'P0001', 'sin_acceso', 'Solo un dueño quita a un dueño');
-select lives_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000005') $$, 'Con accesos en 2 sí se quita a alguien que no es dueño');
+select throws_ok($$ select public.admin_acceso_poner('analucia@misan.test', 'dueno') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos 1 no nombra dueños');
+select throws_ok($$ select public.admin_acceso_poner('analucia@misan.test', 'vista') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos 1 no pone accesos');
+select throws_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000001') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos 1 no quita a un dueño');
+select throws_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000005') $$, 'P0001', 'sin_acceso', 'Un a medida con accesos 1 no quita a nadie');
 select pg_temp.como(pg_temp.p(1));
+select lives_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000005') $$, 'El dueño quita a Eddy');
 select throws_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000005') $$, 'P0001', 'no_encontrado', 'Quitar a quien no tiene acceso');
 select lives_ok($$ select public.admin_acceso_quitar('a0000000-0000-4000-8000-000000000006') $$, 'El dueño quita a Marisol');
 reset role;
