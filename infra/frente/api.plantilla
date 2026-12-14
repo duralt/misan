@@ -1,0 +1,51 @@
+# GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/api.plantilla. No editar a mano.
+# API del entorno __ENTORNO__: solo se reenvían las rutas que usa la app; el panel NO sale por aquí
+# (se entra por túnel SSH). Lo demás responde 404.
+# CORS: lo pone Caddy y solo para los orígenes de ESTE entorno (su app; kong.yml no lleva `cors`).
+
+__API_HOST__ {
+	encode zstd gzip
+	header -Server
+
+	@api path /auth/v1/* /rest/v1/* /storage/v1/*
+	@origen_ok header_regexp Origin `^(__CORS_RE__)$`
+	@preflight {
+		method OPTIONS
+		header_regexp Origin `^(__CORS_RE__)$`
+	}
+
+	handle @api {
+		header +Vary Origin
+		header @origen_ok {
+			Access-Control-Allow-Origin "{http.request.header.Origin}"
+			Access-Control-Expose-Headers "Content-Range, Content-Location, Content-Encoding, Preference-Applied, X-Total-Count"
+		}
+
+		# Las peticiones de comprobación previa (preflight) las contesta Caddy.
+		handle @preflight {
+			header {
+				Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
+				Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+				Access-Control-Max-Age "86400"
+			}
+			respond 204
+		}
+
+		# GoTrue y PostgREST ponen sus propias cabeceras CORS: se quitan para que salga solo la de Caddy.
+		reverse_proxy 127.0.0.1:__PUERTO_KONG__ {
+			# IP real del cliente para los límites por persona de GoTrue. «header_up» REEMPLAZA
+			# lo que mande el cliente, así que no se puede falsificar.
+			header_up X-Misan-Ip {remote_host}
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Max-Age
+		}
+	}
+
+	handle {
+		respond "No encontrado" 404
+	}
+}
