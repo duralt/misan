@@ -35,6 +35,9 @@
     otro: 'No se pudo completar. Intenta de nuevo en un momento.'
   };
   var INACTIVIDAD_MS = 30 * 60 * 1000;
+  var MARCA = 'misan_admin_actividad';
+  var MSG_INACTIVO = 'Cerramos tu sesión porque pasaron 30 minutos sin usar el panel.';
+  var ultimaMarca = 0;
 
   var sb = null;
   var cfg = { entorno: 'pruebas', anon: '' };
@@ -159,7 +162,9 @@
     var app = id === 'v-app';
     mostrarEl($('salir'), app || id === 'v-mfa-alta' || id === 'v-mfa-codigo');
     mostrarEl($('quien'), app);
-    if (id === 'v-app') { tocar(); } else if (id === 'v-correo') { clearTimeout(tIdle); }
+    if (id === 'v-app') { tocar(); }
+    else if (id === 'v-correo') { clearTimeout(tIdle); }
+    else { marcar(true); }
     var foco = { 'v-correo': 'in-correo', 'v-codigo': 'in-codigo', 'v-mfa-alta': 'in-mfa-alta', 'v-mfa-codigo': 'in-mfa-codigo' }[id];
     if (foco) { $(foco).focus(); }
   }
@@ -213,7 +218,7 @@
   function trasSesion() {
     return rpc('admin_yo').then(function (d) {
       if (!d || !d.es) {
-        return sb.auth.signOut().then(function () {
+        return olvidarSesion().then(function () {
           irA('v-correo');
           msg('correo-aviso', 'Esta cuenta no tiene acceso.');
         });
@@ -284,10 +289,42 @@
       irA('v-correo');
       msg('correo-aviso', mensaje || '');
     };
-    return sb.auth.signOut().then(fin, fin);
+    return olvidarSesion().then(fin);
   }
 
-  function tocar() { clearTimeout(tIdle); tIdle = setTimeout(function () { cerrarSesion('Cerramos tu sesión porque pasaron 30 minutos sin usar el panel.'); }, INACTIVIDAD_MS); }
+  /* Cierra en el servidor si puede y, pase lo que pase, borra los tokens de este navegador. */
+  function borrarRastros() {
+    [window.sessionStorage, window.localStorage].forEach(function (alm) {
+      try {
+        Object.keys(alm).filter(function (k) { return k.indexOf('sb-') === 0; }).forEach(function (k) { alm.removeItem(k); });
+        if (alm === window.sessionStorage) { alm.removeItem(MARCA); }
+      } catch (e) { /* almacenamiento no disponible */ }
+    });
+    ultimaMarca = 0;
+  }
+  function olvidarSesion() {
+    var nada = function () {};
+    return Promise.resolve().then(function () { return sb.auth.signOut(); }).catch(nada)
+      .then(function () { return sb.auth.signOut({ scope: 'local' }); }).catch(nada)
+      .then(borrarRastros);
+  }
+
+  function marcar(forzar) {
+    var n = Date.now();
+    if (!forzar && n - ultimaMarca < 15000) { return; }
+    ultimaMarca = n;
+    try { window.sessionStorage.setItem(MARCA, String(n)); } catch (e) { /* sin almacenamiento */ }
+  }
+  function marcaVencida() {
+    var v = 0;
+    try { v = +window.sessionStorage.getItem(MARCA); } catch (e) { v = 0; }
+    return !v || Date.now() - v > INACTIVIDAD_MS;
+  }
+  function tocar() {
+    marcar(false);
+    clearTimeout(tIdle);
+    tIdle = setTimeout(function () { cerrarSesion(MSG_INACTIVO); }, INACTIVIDAD_MS);
+  }
 
   /* ---------- Aplicación ---------- */
   function entrarApp() {
@@ -662,7 +699,7 @@
     return SECCIONES.map(function (s) { return NOMBRE_SECCION[s.id] + ': ' + NIVELES[(p && p[s.id]) | 0]; }).join(' · ');
   }
   RENDER.accesos = function (c, vivo) {
-    var editar = nivelDe('accesos') >= 2;
+    var editar = !!yo && yo.rol === 'dueno' && nivelDe('accesos') >= 2;
     function pintar() {
       return rpc('admin_accesos').then(function (d) {
         if (!vivo()) { return; }
@@ -695,7 +732,7 @@
     var matriz = h('div', { class: 'matriz' });
     var selects = {};
     SECCIONES.forEach(function (s) {
-      var sel = h('select', { id: 'nivel-' + s.id, 'aria-label': NOMBRE_SECCION[s.id] }, [0, 1, 2].map(function (n) { return h('option', { value: n, text: NIVELES[n] }); }));
+      var sel = h('select', { id: 'nivel-' + s.id, 'aria-label': NOMBRE_SECCION[s.id] }, (s.id === 'accesos' ? [0, 1] : [0, 1, 2]).map(function (n) { return h('option', { value: n, text: NIVELES[n] }); }));
       selects[s.id] = sel;
       matriz.appendChild(h('label', { for: 'nivel-' + s.id, text: s.titulo })); matriz.appendChild(sel);
     });
@@ -738,6 +775,9 @@
     ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) {
       document.addEventListener(ev, function () { if (yo) { tocar(); } }, { passive: true, capture: true });
     });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && yo && marcaVencida()) { cerrarSesion(MSG_INACTIVO); }
+    });
     window.addEventListener('hashchange', function () {
       var id = (location.hash || '').replace('#', '');
       if (yo && nivelDe(id) >= 1) { mostrar(id); }
@@ -749,10 +789,13 @@
       e.textContent = real ? 'REAL' : 'QA';
       e.className = 'entorno ' + (real ? 'entorno-real' : 'entorno-qa');
       mostrarEl(e, true);
-      sb = window.supabase.createClient(location.origin, cfg.anon, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      try {
+        Object.keys(window.localStorage).filter(function (k) { return k.indexOf('sb-') === 0; }).forEach(function (k) { window.localStorage.removeItem(k); });
+      } catch (e) { /* restos de la versión anterior: si no se puede, no pasa nada */ }
+      sb = window.supabase.createClient(location.origin, cfg.anon, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
       return sb.auth.getSession();
     }).then(function (r) {
-      if (r.data && r.data.session) { return trasSesion(); }
+      if (r.data && r.data.session) { return marcaVencida() ? cerrarSesion(MSG_INACTIVO) : trasSesion(); }
       irA('v-correo');
     }, function () {
       mostrarEl($('cargando'), true);

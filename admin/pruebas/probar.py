@@ -352,6 +352,93 @@ def sin_politica_violada_en_todo_el_recorrido(nav, base):
     c.cerrar()
 
 
+@prueba
+def sesion_en_sessionstorage_y_no_en_localstorage(nav, base):
+    c = Ctx(nav, base, sim.Api())
+    c.ir()
+    c.page.evaluate("localStorage.setItem('sb-viejo-auth-token','resto')")
+    p = c.entrar()
+    assert p.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('sb-')).length") >= 1, "la sesión debe estar en sessionStorage"
+    assert p.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('sb-')).length") == 0, "no debe quedar nada sb- en localStorage"
+    assert p.evaluate("sessionStorage.getItem('misan_admin_actividad')") is not None
+    p.reload()
+    expect(p.locator("#v-app")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def marca_de_actividad_vencida_cierra_la_sesion(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    antes = len(api.llamadas)
+    p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
+    p.reload()
+    expect(p.locator("#v-correo")).to_be_visible()
+    expect(p.locator("#correo-aviso")).to_contain_text("30 minutos")
+    assert not [f for f, _ in api.llamadas[antes:]], "no debe pedir nada al servidor ni mostrar el panel"
+    assert p.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('sb-')||k=='misan_admin_actividad').length") == 0
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def marca_faltante_o_vencida_al_volver_a_la_pestana(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(p.locator("#v-correo")).to_be_visible()
+    expect(p.locator("#correo-aviso")).to_contain_text("30 minutos")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def cerrar_sesion_con_servidor_caido_borra_los_tokens(nav, base):
+    api = sim.Api(logout_cae=True); c = Ctx(nav, base, api); p = c.entrar()
+    p.click("#salir")
+    expect(p.locator("#v-correo")).to_be_visible()
+    assert p.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('sb-')||k=='misan_admin_actividad').length") == 0
+    assert p.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('sb-')).length") == 0
+    c.cerrar()
+
+
+@prueba
+def cuenta_sin_acceso_con_servidor_caido_borra_los_tokens(nav, base):
+    api = sim.Api(es=False, logout_cae=True); c = Ctx(nav, base, api); p = c.ir()
+    c.pide_codigo(); p.fill("#in-codigo", CODIGO); p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#correo-aviso")).to_have_text("Esta cuenta no tiene acceso.")
+    assert p.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('sb-')).length") == 0
+    c.cerrar()
+
+
+@prueba
+def no_dueno_con_accesos_en_uno_no_ve_controles(nav, base):
+    perm = dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=1)
+    api = sim.Api(rol="a_medida", permisos=perm); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Quién entra")
+    expect(p.locator("#panel")).to_contain_text("Ana Soporte Ejemplo")
+    expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(0)
+    expect(p.get_by_role("button", name="Dar acceso")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def no_dueno_con_accesos_en_dos_tampoco_ve_controles(nav, base):
+    perm = dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=2)
+    api = sim.Api(rol="administrador", permisos=perm); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Quién entra")
+    expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(0)
+    expect(p.get_by_role("button", name="Dar acceso")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def editor_a_medida_no_ofrece_control_en_accesos(nav, base):
+    c = Ctx(nav, base, sim.Api()); p = c.entrar()
+    c.seccion("Quién entra")
+    p.locator("#panel select[aria-label=Rol]").select_option("a_medida")
+    assert p.locator("#nivel-accesos option").all_text_contents() == ["Sin acceso", "Solo vista"]
+    assert p.locator("#nivel-reportes option").count() == 3
+    c.limpio(); c.cerrar()
+
+
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
