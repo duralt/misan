@@ -1,0 +1,56 @@
+# Diagnóstico público del dominio: qué responden los servidores de nombres y qué certificado
+# enseña cada dirección, visto desde fuera (una máquina de GitHub). No toca el servidor ni usa llaves.
+# Sirve cuando a alguien le sale «la conexión no es privada».
+name: Diagnóstico · dominio y certificados
+
+on:
+  workflow_dispatch:
+    inputs:
+      dominio:
+        description: 'Dominio (sin https)'
+        type: string
+        default: 'misan.do'
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Nombres y certificados
+        env:
+          DOMINIO: ${{ inputs.dominio }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -uo pipefail
+          [[ "$DOMINIO" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "::error::dominio no válido"; exit 1; }
+          marca() { # no enseña la IP del servidor propio: solo dice si es esa u otra
+            local salida=""
+            for ip in "$@"; do
+              if [ "$ip" = "$VPS_HOST" ]; then salida+="[la del servidor] "; else salida+="[OTRA: $ip] "; fi
+            done
+            printf '%s' "${salida:-[nada]}"
+          }
+          echo "=== Servidores de nombres de $DOMINIO"
+          NS="$(dig +short NS "$DOMINIO" | sort)"; echo "$NS"
+          for n in "$DOMINIO" "www.$DOMINIO" "app.$DOMINIO"; do
+            echo "=== $n"
+            for ns in $NS; do
+              echo "  autoridad $ns → A: $(marca $(dig +short +time=4 +tries=1 @"$ns" "$n" A)) · AAAA: $(marca $(dig +short +time=4 +tries=1 @"$ns" "$n" AAAA)) · CNAME: $(dig +short +time=4 +tries=1 @"$ns" "$n" CNAME | tr '\n' ' ')"
+            done
+            for r in 8.8.8.8 1.1.1.1 9.9.9.9 208.67.222.222 4.2.2.2; do
+              echo "  resolvedor $r → A: $(marca $(dig +short +time=4 +tries=1 @"$r" "$n" A | grep -E '^[0-9.]+$')) · AAAA: $(marca $(dig +short +time=4 +tries=1 @"$r" "$n" AAAA | grep ':'))"
+            done
+          done
+          echo "=== CAA: $(dig +short CAA "$DOMINIO" | tr '\n' ' ')"
+          for h in "$DOMINIO" "www.$DOMINIO" "app.$DOMINIO"; do
+            echo "=== Certificado de $h"
+            echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName 2>/dev/null | sed 's/^/  /'
+            echo "  cadena: $(echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | grep -c 'BEGIN CERTIFICATE') certificado(s) · $(echo | openssl s_client -connect "$h:443" -servername "$h" 2>&1 | grep -m1 'Verify return code')"
+            echo "  TLS 1.2: $(echo | openssl s_client -tls1_2 -connect "$h:443" -servername "$h" 2>&1 | grep -m1 'Verify return code' || echo 'no negocia')"
+            echo "  sin nombre (SNI): $(echo | openssl s_client -connect "$h:443" -noservername 2>&1 | grep -m1 -E 'Verify return code|alert|errno' | cut -c1-120)"
+            echo "  http: $(curl -sS -o /dev/null --max-time 15 -w '%{http_code} · verificación %{ssl_verify_result} · %{http_version}' "https://$h/" 2>&1 | cut -c1-160)"
+            echo "  http sin s: $(curl -sS -o /dev/null --max-time 15 -w '%{http_code} → %{redirect_url}' "http://$h/" 2>&1 | cut -c1-160)"
+          done
