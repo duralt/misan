@@ -106,14 +106,42 @@ if [ -n "$CORS_EXTRA" ]; then
 fi
 REMOTO="${APP_PREFIJO}AGE_PUBLICA='${AGE_PUBLICA:-}' bash ~/infra/crear_entorno.sh $ENTORNO $API_HOST $BANDERAS"
 echo "::group::Crear o poner al día el entorno «$ENTORNO»"
+# Lo que viaja por la entrada estándar (nunca por argumentos): el correo y, si se pide, las llaves de WhatsApp.
+#   WA_PEDIDO: igual (nada) · llaves (solo guardar las que vengan) · real · simulado
+ENTRADA=""; BANDERAS_STDIN=""
 if [ -n "${SMTP_HOST:-}" ]; then
-  printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nSMTP_SENDER=%s\n' \
-    "$SMTP_HOST" "${SMTP_PORT:-587}" "${SMTP_USER:-}" "${SMTP_PASS:-}" "${SMTP_SENDER:-}" \
-    | ssh servidor "$REMOTO --smtp-stdin"
+  ENTRADA="$(printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nSMTP_SENDER=%s' \
+    "$SMTP_HOST" "${SMTP_PORT:-587}" "${SMTP_USER:-}" "${SMTP_PASS:-}" "${SMTP_SENDER:-}")"
+  BANDERAS_STDIN="--smtp-stdin"
   correo="con correo real"
 else
-  ssh servidor "$REMOTO" < /dev/null
   correo="SIN correo todavía (faltan los secretos SMTP_*)"
+fi
+WA_PEDIDO="${WA_PEDIDO:-igual}"; whatsapp=""
+if [ "$WA_PEDIDO" != igual ]; then
+  [[ "$WA_PEDIDO" =~ ^(llaves|real|simulado)$ ]] || { echo "::error::whatsapp debe ser igual, llaves, real o simulado"; exit 1; }
+  if [ "$WA_PEDIDO" = real ] && [ "$ENTORNO" != piloto ]; then echo "::error::WhatsApp en modo real solo se permite en el entorno piloto"; exit 1; fi
+  # Formas esperadas (si una llave no encaja se avisa cuál, sin mostrar su valor).
+  forma() { local nombre="$1" valor="$2" patron="$3"; [ -z "$valor" ] || [[ "$valor" =~ $patron ]] || { echo "::error::El secreto $nombre no tiene la forma esperada (revisa que se pegó completo y sin espacios)"; exit 1; }; }
+  forma WA_TOKEN "${WA_TOKEN:-}" '^[A-Za-z0-9_-]{20,1000}$'
+  forma WA_APP_SECRET "${WA_APP_SECRET:-}" '^[A-Za-z0-9]{16,128}$'
+  forma WA_VERIFY_TOKEN "${WA_VERIFY_TOKEN:-}" '^[A-Za-z0-9_-]{16,128}$'
+  forma WA_PHONE_ID "${WA_PHONE_ID:-}" '^[0-9]{5,25}$'
+  lineas=""; puestas=""
+  for k in WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN WA_PHONE_ID; do
+    if [ -n "${!k:-}" ]; then lineas="${lineas}${k}=${!k}"$'\n'; puestas="$puestas $k"; fi
+  done
+  if [ "$WA_PEDIDO" = llaves ] && [ -z "$lineas" ]; then echo "::error::No hay ninguna llave de WhatsApp en los secretos del repositorio (WA_VERIFY_TOKEN, WA_APP_SECRET, WA_TOKEN, WA_PHONE_ID)"; exit 1; fi
+  [ "$WA_PEDIDO" = llaves ] || lineas="${lineas}WA_MODO=${WA_PEDIDO}"$'\n'
+  NL=$'\n'
+  ENTRADA="${ENTRADA:+$ENTRADA$NL}${lineas%"$NL"}"
+  BANDERAS_STDIN="$BANDERAS_STDIN --wa-stdin"
+  whatsapp=" · WhatsApp: $WA_PEDIDO (llaves recibidas:${puestas:- ninguna})"
+fi
+if [ -n "$BANDERAS_STDIN" ]; then
+  printf '%s\n' "$ENTRADA" | ssh servidor "$REMOTO $BANDERAS_STDIN"
+else
+  ssh servidor "$REMOTO" < /dev/null
 fi
 echo "::endgroup::"
 
@@ -124,7 +152,7 @@ for intento in 1 2 3 4; do
   sleep 30
 done
 if [ "$ok" = 1 ]; then
-  echo "::notice::SERVIDOR entorno «$ENTORNO» sano en https://$API_HOST · $correo"
+  echo "::notice::SERVIDOR entorno «$ENTORNO» sano en https://$API_HOST · $correo$whatsapp"
   app_host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
   [ -z "$app_host" ] || echo "::notice::SERVIDOR la app de «$ENTORNO» se sirve en https://$app_host (se publica con «Servidor · publicar app»)"
 else

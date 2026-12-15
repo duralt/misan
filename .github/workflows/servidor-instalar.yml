@@ -43,7 +43,12 @@ on:
       rama:
         description: 'Rama que trae infra/'
         type: string
-        default: 'infra/ovh'
+        default: 'main'
+      whatsapp:
+        description: 'Avisos de WhatsApp: igual = no tocar · llaves = guardar las llaves de los secretos · real = encender (solo piloto) · simulado = apagar'
+        type: choice
+        options: [igual, llaves, real, simulado]
+        default: igual
 
 permissions:
   contents: read
@@ -86,6 +91,12 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           SMTP_SENDER: ${{ secrets.SMTP_SENDER }}
           AGE_PUBLICA: ${{ vars.AGE_PUBLICA }}
+          # Las llaves de Meta solo viajan al entorno real y solo cuando se pide.
+          WA_PEDIDO: ${{ inputs.whatsapp }}
+          WA_TOKEN: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_TOKEN || '' }}
+          WA_APP_SECRET: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_APP_SECRET || '' }}
+          WA_VERIFY_TOKEN: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_VERIFY_TOKEN || '' }}
+          WA_PHONE_ID: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_PHONE_ID || '' }}
         run: |
           echo "::notice::SERVIDOR usa infra de $(git -C _infra rev-parse HEAD)"
           bash .github/scripts/servidor_instalar.sh "$ENTORNO" "$API_HOST"
