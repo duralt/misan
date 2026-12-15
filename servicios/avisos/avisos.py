@@ -563,6 +563,9 @@ class Servicio:
                     return self._responder(400, b"largo no valido")
                 if int(largo) > servicio.cfg.max_cuerpo:
                     return self._responder(413, b"cuerpo demasiado grande")
+                if not self.headers.get("X-Hub-Signature-256"):    # sin firma no se lee ni un byte del cuerpo
+                    log.warning("webhook rechazado motivo=sin_firma")
+                    return self._responder(401, b"sin firma")
                 if not servicio.puerta_post.acquire(blocking=False):
                     return self._responder(503, b"ocupado")      # sin leer el cuerpo
                 try:
