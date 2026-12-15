@@ -110,8 +110,8 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     telefonoReal(tester);
-    // Más alto: con la fila del celular, la versión queda abajo.
-    tester.view.physicalSize = const Size(390, 1600);
+    // Más alto: con la fila del celular y la de «Avisos por WhatsApp», la versión queda abajo.
+    tester.view.physicalSize = const Size(390, 2000);
     await abrir(tester, '/perfil');
     expect(find.text('AP'), findsOneWidget);
     expect(find.text('Ana Pérez'), findsWidgets);
@@ -139,6 +139,7 @@ void main() {
   testWidgets('Apariencia se abre desde Perfil dentro del modo real', (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
+    tester.view.physicalSize = const Size(390, 1600);
     await abrir(tester, '/perfil');
     await tester.tap(find.text('Apariencia').last);
     await tester.pumpAndSettle();
