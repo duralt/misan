@@ -2874,7 +2874,7 @@ def r21():
             rotulo = pa.text_content(".wa .salud .etiqueta").strip()
             plantillas = [x.strip() for x in pa.locator(".wa .lista .fila .fila-titulo").all_inner_texts()]
         exige(rotulo in ("Encendido", "En pausa", "Falta el número de MiSan"), "paso 6e: el bloque WhatsApp debe traer una de las tres etiquetas", None, f"etiqueta: {rotulo[:30]}")
-        exige(plantillas == ["Recordatorio de pago", "Te toca cobrar", "Pago confirmado", "Pago avisado"], "paso 6e: el bloque debe listar las cuatro plantillas", None, f"{len(plantillas)} plantillas: {' | '.join(plantillas)[:120]}")
+        exige(plantillas == ["Recordatorio de pago", "Te toca cobrar", "Pago confirmado", "Pago avisado", "Pago avisado (a quien organiza)"], "paso 6e: el bloque debe listar las cinco plantillas", None, f"{len(plantillas)} plantillas: {' | '.join(plantillas)[:120]}")
         with _ui(pa, "paso 6e: Pausar los envíos"):
             pa.click(".wa button:has-text('Pausar los envíos')")
             pa.click(".wa button:has-text('Sí, pausar')")

@@ -465,9 +465,11 @@ def whatsapp_etiquetas_de_estado(nav, base):
 @prueba
 def whatsapp_plantillas_con_cada_estado(nav, base):
     pl = [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
-          {"nombre": "pago_confirmado", "estado": "paused"}, {"nombre": "pago_avisado", "estado": "disabled"}]
+          {"nombre": "pago_confirmado", "estado": "paused"}, {"nombre": "pago_avisado", "estado": "disabled"},
+          {"nombre": "pago_avisado_org", "estado": "approved"}]
     c = Ctx(nav, base, sim.Api(datos=wa_datos(plantillas=pl))); p = c.entrar(); c.seccion("Avisos")
-    for nombre, estado in (("Recordatorio de pago", "Aprobada"), ("Te toca cobrar", "En revisión"), ("Pago confirmado", "Pausada por Meta"), ("Pago avisado", "Desactivada")):
+    for nombre, estado in (("Recordatorio de pago", "Aprobada"), ("Te toca cobrar", "En revisión"), ("Pago confirmado", "Pausada por Meta"), ("Pago avisado", "Desactivada"),
+                           ("Pago avisado (a quien organiza)", "Aprobada")):
         expect(p.locator("#panel .fila", has_text=nombre).locator(".etiqueta", has_text=estado)).to_be_visible()
     c.limpio(); c.cerrar()
     pl = [{"nombre": "recordatorio_pago", "estado": "rejected"}, {"nombre": "te_toca_cobrar", "estado": None},

@@ -1,0 +1,37 @@
+# Plantillas de WhatsApp en Meta: ver su estado o dar de alta las que falten.
+# Usa servicios/avisos/plantillas.json (fuente única) y los secretos WA_TOKEN y WA_WABA_ID.
+# Nunca borra ni edita plantillas en Meta. El registro solo muestra nombre y estado (nada de llaves).
+name: WhatsApp · plantillas
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'ver = solo mirar el estado · crear = dar de alta las que falten'
+        type: choice
+        options: [ver, crear]
+        default: ver
+
+permissions:
+  contents: read
+
+jobs:
+  plantillas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Plantillas en Meta
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+          ACCION: ${{ inputs.accion }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WA_TOKEN:-}" ] || [ -z "${WA_WABA_ID:-}" ]; then
+            echo "::error::Faltan los secretos WA_TOKEN y/o WA_WABA_ID en el repositorio"; exit 1
+          fi
+          [[ "$WA_WABA_ID" =~ ^[0-9]{5,25}$ ]] || { echo "::error::WA_WABA_ID debe ser solo números"; exit 1; }
+          python3 -I servicios/avisos/alta_plantillas.py "--$ACCION"

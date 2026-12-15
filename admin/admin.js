@@ -580,7 +580,7 @@
   }
 
   /* ---------- Avisos ---------- */
-  var PLANTILLAS = { recordatorio_pago: 'Recordatorio de pago', te_toca_cobrar: 'Te toca cobrar', pago_confirmado: 'Pago confirmado', pago_avisado: 'Pago avisado' };
+  var PLANTILLAS = { recordatorio_pago: 'Recordatorio de pago', te_toca_cobrar: 'Te toca cobrar', pago_confirmado: 'Pago confirmado', pago_avisado: 'Pago avisado', pago_avisado_org: 'Pago avisado (a quien organiza)' };
   var ESTADO_PLANTILLA = { approved: ['Aprobada', 'verde'], pending: ['En revisión', 'oro'], rejected: ['Rechazada', 'rojo'], paused: ['Pausada por Meta', 'rojo'], disabled: ['Desactivada', 'rojo'] };
 
   function bloqueWhatsapp(wa, editar, recargar) {
