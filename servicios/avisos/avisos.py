@@ -38,6 +38,10 @@ RE_PLANTILLA = re.compile(r"^[a-z0-9_]{1,64}$")
 RE_ESTADO_PLANTILLA = re.compile(r"^[a-z_]{1,32}$")
 RE_PARAMETRO = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 RE_RETO = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+PLANTILLAS_PROPIAS = ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado")
+RE_LARGO = re.compile(r"[0-9]{1,9}")
+RE_ACCION = re.compile(r"[a-z_]{1,30}")
+MAX_MALOS_POR_HORA = 5
 RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}$")
 MAX_LOTES_POR_CICLO = 50
 MAX_TEXTO_ENTRANTE = 500
@@ -48,7 +52,13 @@ class ErrorConfig(Exception):
 
 
 class ErrorBase(Exception):
-    """La base no respondió o rechazó la llamada. El texto lleva solo el tipo de error y su código SQLSTATE."""
+    """La base no respondió o rechazó la llamada. El texto lleva solo el tipo de error y su código SQLSTATE.
+    transitorio=True: conexión, base sin lista o función aún sin subir (conviene que Meta reintente).
+    transitorio=False: una función lanzó una excepción de negocio (dato_invalido…); repetirlo no la arregla."""
+
+    def __init__(self, msg="", transitorio=True):
+        super().__init__(msg)
+        self.transitorio = transitorio
 
 
 def enmascarar(telefono):
@@ -63,19 +73,22 @@ class Config:
     phone_id: str = ""
     app_secret: str = ""
     verify_token: str = ""
-    api_version: str = "v23.0"
+    api_version: str = "v25.0"
     dsn: str = ""
     api_base: str = "https://graph.facebook.com"
     puerto: int = 8080
     intervalo: float = 20.0
     max_cuerpo: int = 262144
     lote: int = 20
+    max_conexiones: int = 64        # conexiones simultáneas al webhook; la que pase se cierra enseguida
+    max_posts: int = 12             # POST leyendo o procesando a la vez; si está lleno, 503 sin leer el cuerpo
+    plazo_cuerpo: float = 5.0       # plazo TOTAL para leer el cuerpo completo
 
     @classmethod
     def desde_entorno(cls, env):
         g = lambda k, d="": (env.get(k) or d).strip()  # noqa: E731
         c = cls(modo=g("WA_MODO", "simulado"), token=g("WA_TOKEN"), phone_id=g("WA_PHONE_ID"), app_secret=g("WA_APP_SECRET"),
-                verify_token=g("WA_VERIFY_TOKEN"), api_version=g("WA_API_VERSION", "v23.0"), dsn=g("AVISOS_DSN"),
+                verify_token=g("WA_VERIFY_TOKEN"), api_version=g("WA_API_VERSION", "v25.0"), dsn=g("AVISOS_DSN"),
                 api_base=g("WA_API_BASE", "https://graph.facebook.com").rstrip("/"))
         if c.modo not in ("simulado", "real"):
             raise ErrorConfig("WA_MODO debe ser «simulado» o «real»")
@@ -92,6 +105,14 @@ class Config:
             if faltan:
                 raise ErrorConfig("en modo real faltan: " + ", ".join(faltan))
         return c
+
+
+def _es_transitorio(sqlstate):
+    """Sin SQLSTATE (conexión caída) o de las clases de infraestructura: transitorio. Función o permiso que aún no
+    existen (42883, 42501, 3F000, 42P01: la base todavía no se sube) también. Lo demás son excepciones de negocio."""
+    if not sqlstate:
+        return True
+    return sqlstate[:2] in ("08", "53", "57", "58", "40", "55", "XX") or sqlstate in ("42883", "42501", "3F000", "42P01")
 
 
 # ---------------------------------------------------------------- base de datos
@@ -128,7 +149,8 @@ class BasePg:
                     estado = getattr(e, "sqlstate", None)
                     # un error de SQL (función que no existe, permiso) no se arregla reconectando
                     if intento == 2 or estado:
-                        raise ErrorBase("%s%s" % (type(e).__name__, " sqlstate=%s" % estado if estado else "")) from None
+                        raise ErrorBase("%s%s" % (type(e).__name__, " sqlstate=%s" % estado if estado else ""),
+                                        transitorio=_es_transitorio(estado)) from None
 
     def recibir(self, wa, texto, mensaje_id):
         r = self._correr("select public.wa_recibir(%s::text, %s::text, %s::text) as r", (wa, texto, mensaje_id))
@@ -159,7 +181,14 @@ class Servicio:
         self.parando = threading.Event()
         self.base_ok = None
         self.ultimo_ciclo = None
-        self.espera_reintento = 0.2
+        self.esperas_resultado = (1, 5, 20)           # segundos entre reintentos de wa_resultado
+        self.sin_anotar = collections.OrderedDict()   # id -> (ok, wa_mensaje_id, error): enviado pero sin anotar
+        self.max_sin_anotar = 5000
+        self.puerta_post = threading.BoundedSemaphore(cfg.max_posts)
+        self.reloj = time.monotonic
+        self.intentos_malos = collections.OrderedDict()   # hash del remitente -> instantes de codigo_invalido
+        self.max_frenos = 10000
+        self.sal = os.urandom(16)
 
     # ----- Meta
     def _post_meta(self, cuerpo):
@@ -233,17 +262,30 @@ class Servicio:
 
     # ----- bucle de entrega
     def _guardar_resultado(self, id_, ok, wamid, error):
-        for intento in range(3):
+        """Anota el resultado. Si no se puede, queda en memoria como «enviado sin anotar» y NUNCA se reenvía
+        mientras el proceso viva; cada vuelta del bucle vuelve a intentar anotarlo."""
+        esperas = (0,) + tuple(self.esperas_resultado)
+        for n, espera in enumerate(esperas):
+            if n and self.parando.wait(espera):
+                break
             try:
                 self.base.resultado(id_, ok, wamid, error)
                 return True
             except ErrorBase as e:
-                if intento < 2:
-                    time.sleep(self.espera_reintento)
-                else:
-                    # el mensaje queda «tomado»: la base lo suelta a los 5 min y sale otra vez (una vez)
-                    log.error("resultado_perdido id=%s motivo=%s", id_, e)
+                log.error("resultado_sin_anotar id=%s intento=%d motivo=%s", id_, n + 1, e)
+        self.sin_anotar[id_] = (ok, wamid, error)
+        while len(self.sin_anotar) > self.max_sin_anotar:
+            self.sin_anotar.popitem(last=False)
         return False
+
+    def _reanotar(self):
+        for id_, (ok, wamid, error) in list(self.sin_anotar.items()):
+            try:
+                self.base.resultado(id_, ok, wamid, error)
+            except ErrorBase:
+                continue
+            self.sin_anotar.pop(id_, None)
+            log.info("resultado_anotado_despues id=%s", id_)
 
     def _entregar(self, f):
         id_ = f.get("id")
@@ -260,12 +302,15 @@ class Servicio:
         """Vacía la cola: toma lotes hasta que llegue uno incompleto. Nunca lanza."""
         total = 0
         try:
+            self._reanotar()
             for _ in range(MAX_LOTES_POR_CICLO):
                 filas = self.base.tomar(self.cfg.lote)
                 self._cambio_base(True)
                 for f in filas:
                     if self.parando.is_set():
                         return total
+                    if f.get("id") in self.sin_anotar:
+                        continue          # ya salió: solo falta anotarlo; reenviarlo se cobraría dos veces
                     self._entregar(f)
                     total += 1
                 if len(filas) < self.cfg.lote:
@@ -325,26 +370,59 @@ class Servicio:
                 self.vistos.popitem(last=False)
 
     def procesar(self, datos):
-        """Pasa a la base lo que trae un webhook. Devuelve la lista de respuestas libres por mandar [(wa, texto)].
-        Si la base falla lanza ErrorBase con las respuestas ya reunidas en .respuestas."""
-        respuestas = []
-        try:
-            for entrada in _lista(datos.get("entry")):
-                for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
-                    if not isinstance(cambio, dict):
-                        continue
-                    valor = cambio.get("value") if isinstance(cambio.get("value"), dict) else {}
-                    campo = cambio.get("field")
-                    if campo == "messages":
-                        self._mensajes(valor, respuestas)
-                    elif campo == "message_template_status_update":
-                        self._plantilla(valor)
-        except ErrorBase as e:
-            e.respuestas = respuestas
-            raise
-        return respuestas
+        """Pasa a la base lo que trae un webhook, evento por evento y aislados.
+        Devuelve (respuestas libres por mandar [(wa, texto)], hubo_fallo_transitorio)."""
+        respuestas, estado = [], {"transitorio": False}
+        for entrada in _lista(datos.get("entry")):
+            for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
+                if not isinstance(cambio, dict):
+                    continue
+                valor = cambio.get("value") if isinstance(cambio.get("value"), dict) else {}
+                campo = cambio.get("field")
+                if campo == "messages":
+                    self._mensajes(valor, respuestas, estado)
+                elif campo == "message_template_status_update":
+                    self._aislar("plantilla", valor.get("message_template_name"), estado, self._plantilla, valor)
+        return respuestas, estado["transitorio"]
 
-    def _mensajes(self, valor, respuestas):
+    def _aislar(self, tipo, ident, estado, f, *args):
+        """Corre un evento; un fallo de la base no frena a los demás. Devuelve True si salió bien.
+        De negocio: se anota solo el código y se sigue (repetirlo no sirve). Transitorio: se marca para el 503."""
+        try:
+            f(*args)
+            return True
+        except ErrorBase as e:
+            if e.transitorio:
+                estado["transitorio"] = True
+                log.error("evento_pendiente tipo=%s id=%s motivo=%s", tipo, ident, e)
+            else:
+                log.error("evento_descartado tipo=%s id=%s motivo=%s", tipo, ident, e)
+                return None
+        return False
+
+    def _frenado(self, wa):
+        k = hashlib.sha256(self.sal + wa.encode()).digest()
+        corte = self.reloj() - 3600
+        with self.candado:
+            v = self.intentos_malos.get(k)
+            if v is None:
+                return False
+            while v and v[0] <= corte:
+                v.pop(0)
+            if not v:
+                del self.intentos_malos[k]
+            return len(v) >= MAX_MALOS_POR_HORA
+
+    def _anotar_malo(self, wa):
+        k = hashlib.sha256(self.sal + wa.encode()).digest()
+        with self.candado:
+            v = self.intentos_malos.setdefault(k, [])
+            v.append(self.reloj())
+            self.intentos_malos.move_to_end(k)
+            while len(self.intentos_malos) > self.max_frenos:
+                self.intentos_malos.popitem(last=False)
+
+    def _mensajes(self, valor, respuestas, estado):
         pid = (valor.get("metadata") or {}).get("phone_number_id") if isinstance(valor.get("metadata"), dict) else None
         if self.cfg.phone_id and pid and str(pid) != self.cfg.phone_id:
             return
@@ -357,33 +435,56 @@ class Servicio:
                 continue
             if self._visto(("m", mid)):
                 continue
-            r = self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid)
+            if self._frenado(wa):
+                self._marcar(("m", mid))
+                log.warning("entrante_frenado id=%s de=%s", mid, enmascarar(wa))
+                continue
+            r = {}
+
+            def uno(wa=wa, mid=mid, texto=texto):
+                r.update(self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid) or {})
+
+            resultado = self._aislar("mensaje", mid, estado, uno)
+            if resultado is False:
+                continue                      # transitorio: sin marcar, Meta lo reintenta
             self._marcar(("m", mid))
-            accion = r.get("accion") if isinstance(r, dict) else None
-            responder = r.get("responder") if isinstance(r, dict) else None
+            if resultado is None:
+                continue                      # de negocio: descartado
+            accion = r.get("accion")
+            accion = accion if isinstance(accion, str) and RE_ACCION.fullmatch(accion) else "?"
+            responder = r.get("responder")
             log.info("entrante id=%s de=%s accion=%s responde=%s", mid, enmascarar(wa), accion, bool(responder))
+            if accion == "codigo_invalido":
+                self._anotar_malo(wa)
             if isinstance(responder, str) and responder:
                 respuestas.append((wa, responder))
-        for s in _lista(valor.get("statuses")):
-            if not isinstance(s, dict):
+        for s_ in _lista(valor.get("statuses")):
+            if not isinstance(s_, dict):
                 continue
-            wamid, estado = str(s.get("id") or "")[:200], s.get("status")
-            if not wamid or estado not in ESTADOS_ENTREGA or self._visto(("s", wamid, estado)):
+            wamid, est = str(s_.get("id") or "")[:200], s_.get("status")
+            if not wamid or est not in ESTADOS_ENTREGA or self._visto(("s", wamid, est)):
                 continue
             error = None
-            errs = s.get("errors")
+            errs = s_.get("errors")
             if isinstance(errs, list) and errs and isinstance(errs[0], dict):
                 c = errs[0].get("code")
                 if isinstance(c, int) and not isinstance(c, bool):
                     error = str(c)           # solo el código; el texto de Meta puede traer datos de la persona
-            self.base.entrega(wamid, estado, error)
-            self._marcar(("s", wamid, estado))
-            log.info("estado id=%s estado=%s error=%s", wamid, estado, error or "-")
+
+            def dos(wamid=wamid, est=est, error=error):
+                self.base.entrega(wamid, est, error)
+
+            resultado = self._aislar("estado", wamid, estado, dos)
+            if resultado is False:
+                continue
+            self._marcar(("s", wamid, est))
+            if resultado:
+                log.info("estado id=%s estado=%s error=%s", wamid, est, error or "-")
 
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")
         estado = str(valor.get("event") or "").lower()
-        if not isinstance(nombre, str) or not RE_PLANTILLA.match(nombre) or not RE_ESTADO_PLANTILLA.match(estado):
+        if nombre not in PLANTILLAS_PROPIAS or not RE_ESTADO_PLANTILLA.match(estado):
             return
         self.base.plantilla(nombre, estado)
         log.info("plantilla nombre=%s estado=%s", nombre, estado)
@@ -418,14 +519,14 @@ class Servicio:
 
         class Manejador(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
-            timeout = 10
+            timeout = 5
             server_version = "avisos"
             sys_version = ""
 
             def log_message(self, *a):
                 pass
 
-            def _responder(self, codigo, cuerpo=b"", tipo="text/plain; charset=utf-8", cerrar=False):
+            def _responder(self, codigo, cuerpo=b"", tipo="text/plain; charset=utf-8", cerrar=True):
                 self.send_response(codigo)
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(cuerpo)))
@@ -454,15 +555,46 @@ class Servicio:
 
             def do_POST(self):
                 if urllib.parse.urlsplit(self.path).path != "/wa/webhook":
-                    return self._responder(404, b"no encontrado", cerrar=True)
+                    return self._responder(404, b"no encontrado")
                 largo = self.headers.get("Content-Length")
                 if largo is None:
-                    return self._responder(411, b"falta Content-Length", cerrar=True)
-                if not largo.isdigit():
-                    return self._responder(400, b"largo no valido", cerrar=True)
+                    return self._responder(411, b"falta Content-Length")
+                if not RE_LARGO.fullmatch(largo):          # solo dígitos ASCII (isdigit() acepta «²»)
+                    return self._responder(400, b"largo no valido")
                 if int(largo) > servicio.cfg.max_cuerpo:
-                    return self._responder(413, b"cuerpo demasiado grande", cerrar=True)
-                cuerpo = self.rfile.read(int(largo))
+                    return self._responder(413, b"cuerpo demasiado grande")
+                if not servicio.puerta_post.acquire(blocking=False):
+                    return self._responder(503, b"ocupado")      # sin leer el cuerpo
+                try:
+                    self._post(int(largo))
+                finally:
+                    servicio.puerta_post.release()
+
+            def _leer_cuerpo(self, n):
+                """Lee n bytes con plazo TOTAL (no por lectura). None si se pasa."""
+                limite = time.monotonic() + servicio.cfg.plazo_cuerpo
+                partes, falta = [], n
+                while falta > 0:
+                    resto = limite - time.monotonic()
+                    if resto <= 0:
+                        return None
+                    self.connection.settimeout(resto)
+                    try:
+                        trozo = self.rfile.read1(min(falta, 8192))
+                    except OSError:
+                        return None
+                    if not trozo:
+                        return None
+                    partes.append(trozo)
+                    falta -= len(trozo)
+                return b"".join(partes)
+
+            def _post(self, n):
+                cuerpo = self._leer_cuerpo(n)
+                if cuerpo is None:
+                    log.warning("webhook cortado motivo=cuerpo_lento")
+                    self.close_connection = True
+                    return
                 cab = self.headers.get("X-Hub-Signature-256")
                 if not cab:
                     log.warning("webhook rechazado motivo=sin_firma")
@@ -476,14 +608,11 @@ class Servicio:
                         raise ValueError
                 except ValueError:
                     return self._responder(400, b"json no valido")
-                try:
-                    respuestas = servicio.procesar(datos)
-                    codigo = 200
-                except ErrorBase as e:
-                    respuestas, codigo = getattr(e, "respuestas", []), 503
-                    log.error("webhook sin procesar (Meta reintentará) motivo=%s", e)
-                self._responder(codigo, b"ok" if codigo == 200 else b"base no disponible")
-                servicio.lanzar_respuestas(respuestas)     # ya se contestó a Meta; enviar la respuesta libre no la hace esperar
+                respuestas, transitorio = servicio.procesar(datos)
+                if transitorio:
+                    log.error("webhook con fallo transitorio de la base (Meta reintentará)")
+                servicio.lanzar_respuestas(respuestas)     # en otro hilo: enviar la respuesta libre no hace esperar a Meta
+                self._responder(503 if transitorio else 200, b"base no disponible" if transitorio else b"ok")
 
             def _no_permitido(self):
                 self._responder(405, b"metodo no permitido", cerrar=True)
@@ -493,6 +622,23 @@ class Servicio:
         class Servidor(http.server.ThreadingHTTPServer):
             daemon_threads = True
             allow_reuse_address = True
+            puerta = threading.BoundedSemaphore(max(1, servicio.cfg.max_conexiones))
+
+            def process_request(self, request, client_address):
+                if not self.puerta.acquire(blocking=False):
+                    self.shutdown_request(request)         # tope de conexiones: se cierra enseguida
+                    return
+                try:
+                    super().process_request(request, client_address)
+                except BaseException:
+                    self.puerta.release()
+                    raise
+
+            def process_request_thread(self, request, client_address):
+                try:
+                    super().process_request_thread(request, client_address)
+                finally:
+                    self.puerta.release()
 
         return Servidor(direccion, Manejador)
 

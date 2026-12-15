@@ -215,7 +215,7 @@ poner_env_si_falta "$ENVF" CORS_ORIGINS "https://duralt.github.io"
 # Avisos de WhatsApp: nace SIMULADO (no habla con Meta). Pasar a «real» es una decisión explícita (ver LEEME).
 poner_env_si_falta "$ENVF" WA_MODO "simulado"
 poner_env_si_falta "$ENVF" WA_PHONE_ID ""
-poner_env_si_falta "$ENVF" WA_API_VERSION "v23.0"
+poner_env_si_falta "$ENVF" WA_API_VERSION "v25.0"
 poner_env_si_falta "$ENVF" WA_TOKEN ""
 poner_env_si_falta "$ENVF" WA_APP_SECRET ""
 
@@ -341,7 +341,7 @@ cambio CORS_ORIGINS_RE "$re"
 # --- Avisos de WhatsApp: comprobaciones (nunca imprimen un valor) ---
 WA_MODO_FINAL=$(leer_env "$ENVF" WA_MODO)
 [[ "$WA_MODO_FINAL" =~ ^(simulado|real)$ ]] || fallar "WA_MODO debe ser simulado o real"
-[[ "$(leer_env "$ENVF" WA_API_VERSION)" =~ ^v[0-9]{1,3}\.[0-9]{1,2}$ ]] || fallar "WA_API_VERSION debe verse como v23.0"
+[[ "$(leer_env "$ENVF" WA_API_VERSION)" =~ ^v[0-9]{1,3}\.[0-9]{1,2}$ ]] || fallar "WA_API_VERSION debe verse como v25.0"
 [[ -z "$(leer_env "$ENVF" WA_PHONE_ID)" || "$(leer_env "$ENVF" WA_PHONE_ID)" =~ ^[0-9]{5,25}$ ]] || fallar "WA_PHONE_ID debe ser solo números"
 [[ "$(leer_env "$ENVF" PUERTO_AVISOS)" =~ ^[0-9]{2,5}$ ]] || fallar "PUERTO_AVISOS no es un puerto"
 if [[ "$WA_MODO_FINAL" == "real" ]]; then

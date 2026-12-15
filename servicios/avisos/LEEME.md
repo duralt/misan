@@ -11,11 +11,16 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   Con firma buena pasa a la base: texto entrante → `wa_recibir` (y manda la respuesta libre que la base devuelva),
   estados `delivered`/`read`/`failed` → `wa_entrega` (solo el código de error de Meta), estados de plantilla →
   `wa_plantilla`. Meta repite eventos hasta 7 días: el servicio recuerda los ya procesados y la base es idempotente.
-  Si la base no contesta, responde 503 (Meta reintenta). La respuesta libre se manda después de contestar a Meta.
+  Cada evento del lote se procesa aislado: fallo transitorio de la base (conexión, función aún sin subir) → 503 al final
+  (Meta reintenta; la base ignora repetidos); excepción de negocio de una función → se anota solo el código y se sigue (200).
+  Plantillas: solo los cuatro nombres de MiSan llegan a la base. Freno por remitente: 5 `codigo_invalido` en una hora y
+  sus mensajes de esa hora ya no se pasan a la base (en memoria, acotado a 10 000 números, sin teléfonos en disco ni registros).
+  Recursos: máx. 64 conexiones, 12 POST a la vez (el siguiente recibe 503 sin leer el cuerpo), 5 s en total para leer el cuerpo,
+  `Content-Length` solo dígitos ASCII (si no, 400). La respuesta libre se manda después de contestar a Meta.
 - `GET /wa/salud` — `{"ok", "modo", "base", "ultimo_ciclo"}`. Siempre 200 si el proceso vive; `base` dice si el último
   ciclo llegó a Postgres. No sale por internet (el frente solo expone `/wa/webhook`).
 - Bucle cada 20 s: `wa_tomar(20)` → envía la plantilla (idioma `es`, parámetros con nombre) → `wa_resultado`.
-  Sigue tomando lotes hasta vaciar la cola. Reintentos y tope diario los decide la base (`wa_tomar` / `wa_resultado`).
+  Sigue tomando lotes hasta vaciar la cola. Reintentos y tope diario los decide la base. Si `wa_resultado` falla (1 s, 5 s, 20 s) el envío queda «sin anotar» en memoria: no se reenvía mientras el proceso viva y se vuelve a anotar en cada vuelta.
   Errores: `meta_<código>` (código de Meta), `http_<estado>`, `red`, `sin_id`, `destino_invalido`, `error_interno`.
 
 ## Ajustes (variables de entorno)
@@ -23,7 +28,7 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 |---|---|
 | `WA_MODO` | `simulado` (por defecto) o `real`. En simulado **no sale ninguna petición hacia Meta**: marca `enviado` con id `simulado-<id>`. El webhook sí se atiende (QA lo firma con su secreto de prueba). |
 | `WA_TOKEN`, `WA_PHONE_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Obligatorias en modo real. Solo en el servidor. |
-| `WA_API_VERSION` | Por defecto `v23.0`. |
+| `WA_API_VERSION` | Por defecto `v25.0`. |
 | `AVISOS_DSN` | Conexión a Postgres con el rol `avisos_worker` (solo ejecuta `wa_*`). |
 | `WA_API_BASE` | Solo para pruebas (Meta de mentira en 127.0.0.1); por defecto `https://graph.facebook.com`. |
 

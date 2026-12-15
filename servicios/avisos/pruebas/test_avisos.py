@@ -54,6 +54,14 @@ def payload_plantilla(nombre="recordatorio_pago", evento="APPROVED"):
             "value": {"event": evento, "message_template_id": 1, "message_template_name": nombre, "message_template_language": "es"}}]}]}
 
 
+def payload_varios(*ids, wa=TEL):
+    base = payload_texto(ids[0], wa=wa)
+    msgs = base["entry"][0]["changes"][0]["value"]["messages"]
+    for i in ids[1:]:
+        msgs.append({"from": wa, "id": i, "timestamp": "1790000000", "type": "text", "text": {"body": "hola"}})
+    return base
+
+
 def crudo(d):
     return json.dumps(d).encode()
 
@@ -67,6 +75,7 @@ class BaseFalsa:
         self.respuesta_recibir = {"accion": "vinculado", "responder": "Listo, Persona. Desde ahora MiSan te avisa por aquí. Para dejar de recibirlos escribe BAJA."}
         self.recibir_vistos = {}
         self.fallos = {}                    # nombre -> cuántas veces fallar antes de funcionar (-1 = siempre)
+        self.negocio = set()                # ids de mensaje para los que la base lanza una excepción de negocio
 
     def _fallar(self, nombre):
         n = self.fallos.get(nombre, 0)
@@ -78,6 +87,8 @@ class BaseFalsa:
     def recibir(self, wa, texto, mensaje_id):
         self._fallar("recibir")
         self.llamadas.append(("recibir", wa, texto, mensaje_id))
+        if mensaje_id in self.negocio:
+            raise avisos.ErrorBase("sqlstate=P0001", transitorio=False)
         if mensaje_id in self.recibir_vistos:           # idempotente, como la base real
             return {"accion": "nada", "responder": None}
         self.recibir_vistos[mensaje_id] = True
@@ -173,6 +184,7 @@ class Base(unittest.TestCase):
         self.cfg = avisos.Config(modo=self.modo, token=TOKEN, phone_id="PHONE123", app_secret=SECRETO,
                                  verify_token=VERIFICACION, api_version="v99.0", dsn="postgresql://x", api_base=self.meta.url)
         self.srv = avisos.Servicio(self.cfg, self.base)
+        self.srv.esperas_resultado = (0.01, 0.01, 0.01)
         self.http = self.srv.servidor(("127.0.0.1", 0))
         self.puerto = self.http.server_address[1]
         threading.Thread(target=self.http.serve_forever, args=(0.02,), daemon=True).start()
@@ -567,6 +579,176 @@ class PruebasSimulado(Base):
         self.assertEqual(json.loads(self.pedir("GET", "/wa/salud")[1])["modo"], "simulado")
 
 
+class PruebasEndurecimiento(Base):
+    def setUp(self):
+        super().setUp()
+
+    # --- 1. recursos
+    def _abrir(self, largo, enviar_cabeceras=True):
+        s = socket.create_connection(("127.0.0.1", self.puerto), timeout=10)
+        if enviar_cabeceras:
+            s.sendall(("POST /wa/webhook HTTP/1.1\r\nHost: x\r\nContent-Length: %s\r\nX-Hub-Signature-256: sha256=00\r\n\r\n" % largo).encode())
+        return s
+
+    def test_conexion_lenta_se_corta_por_plazo_total(self):
+        self.srv.cfg.plazo_cuerpo = 0.6
+        s = self._abrir(1000)
+        t0 = __import__("time").monotonic()
+        cerrada = False
+        try:
+            while __import__("time").monotonic() - t0 < 5:
+                s.sendall(b"x")                   # un byte cada 0,15 s: cada lectura individual sí llega a tiempo
+                threading.Event().wait(0.15)
+                s.settimeout(0.01)
+                try:
+                    if s.recv(100) == b"" or True:
+                        cerrada = True
+                        break
+                except socket.timeout:
+                    pass
+        except OSError:
+            cerrada = True
+        s.close()
+        self.assertTrue(cerrada)
+        self.assertLess(__import__("time").monotonic() - t0, 3)
+        self.assertEqual(self.base.llamadas, [])
+
+    def test_el_post_13_simultaneo_recibe_503_sin_leer_el_cuerpo(self):
+        abiertos = [self._abrir(100) for _ in range(12)]
+        try:
+            threading.Event().wait(0.4)
+            st, _ = self.post(payload_texto())
+            self.assertEqual(st, 503)
+            self.assertEqual(self.base.llamadas, [])
+        finally:
+            for a in abiertos:
+                a.close()
+        threading.Event().wait(0.3)
+        self.assertEqual(self.post(payload_texto())[0], 200)      # al liberarse, vuelve a entrar
+
+    def test_tope_de_conexiones_simultaneas(self):
+        cfg = avisos.Config(modo="simulado", app_secret=SECRETO, dsn="x", max_conexiones=3)
+        srv = avisos.Servicio(cfg, BaseFalsa())
+        http_ = srv.servidor(("127.0.0.1", 0))
+        threading.Thread(target=http_.serve_forever, args=(0.02,), daemon=True).start()
+        puerto = http_.server_address[1]
+        ocupadas = [socket.create_connection(("127.0.0.1", puerto), timeout=5) for _ in range(3)]
+        try:
+            threading.Event().wait(0.3)
+            extra = socket.create_connection(("127.0.0.1", puerto), timeout=5)
+            extra.settimeout(3)
+            try:
+                dato = extra.recv(100)
+            except OSError:
+                dato = b""
+            self.assertEqual(dato, b"")          # la que pasa del tope se cierra enseguida
+            extra.close()
+        finally:
+            for o in ocupadas:
+                o.close()
+            http_.shutdown()
+            http_.server_close()
+
+    def test_content_length_con_digitos_raros_da_400(self):
+        for valor in ("²", "１２", "-5", "1e3", "0x10", "99999999999999999999"):
+            s = self._abrir(valor)
+            resp = s.recv(300)
+            s.close()
+            self.assertTrue(resp.startswith(b"HTTP/1.1 400") or resp.startswith(b"HTTP/1.1 413"), (valor, resp[:40]))
+            self.assertNotIn(b"Traceback", resp)
+
+    # --- 2. plantillas ajenas
+    def test_plantilla_desconocida_se_descarta_con_200(self):
+        st, _ = self.post(payload_plantilla("plantilla_ajena", "APPROVED"))
+        self.assertEqual(st, 200)
+        self.assertEqual(self.base.de("plantilla"), [])
+        for n in ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado"):
+            self.post(payload_plantilla(n, "APPROVED"))
+        self.assertEqual(len(self.base.de("plantilla")), 4)
+
+    # --- 3. errores de la base
+    def test_excepcion_de_negocio_da_200_y_el_resto_del_lote_se_procesa(self):
+        self.base.negocio = {"wamid.MALO"}
+        st, _ = self.post(payload_varios("wamid.MALO", "wamid.BUENO"))
+        self.assertEqual(st, 200)
+        self.assertEqual([c[3] for c in self.base.de("recibir")], ["wamid.MALO", "wamid.BUENO"])
+        self.post(payload_varios("wamid.MALO"))          # no se reintenta lo que la base rechazó por negocio
+        self.assertEqual(len(self.base.de("recibir")), 2)
+        self.assertIn("P0001", self.salida())
+
+    def test_fallo_transitorio_procesa_los_demas_y_contesta_503(self):
+        self.base.fallos["recibir"] = 1
+        st, _ = self.post(payload_varios("wamid.A", "wamid.B"))
+        self.assertEqual(st, 503)
+        self.assertEqual([c[3] for c in self.base.de("recibir")], ["wamid.B"])
+        st, _ = self.post(payload_varios("wamid.A", "wamid.B"))     # el reintento de Meta
+        self.assertEqual(st, 200)
+        self.assertEqual([c[3] for c in self.base.de("recibir")], ["wamid.B", "wamid.A"])
+
+    # --- 4. enviado sin anotar
+    def test_enviado_sin_anotar_no_se_reenvia_y_se_anota_en_la_vuelta_siguiente(self):
+        self.base.fallos["resultado"] = -1
+        self.base.cola = [fila(1)]
+        self.srv.ciclo()
+        self.assertEqual(len(self.meta.peticiones), 1)
+        self.assertEqual(self.base.de("resultado"), [])
+        self.base.cola = [fila(1), fila(2)]          # la base lo vuelve a entregar (pasaron 5 min) y sigue sin anotar
+        self.srv.ciclo()
+        self.assertEqual(len(self.meta.peticiones), 2)           # solo salió el 2
+        self.base.fallos["resultado"] = 0
+        self.srv.ciclo()
+        self.assertEqual(self.base.de("resultado"), [("resultado", 1, True, "wamid.OUT1", None), ("resultado", 2, True, "wamid.OUT2", None)])
+        self.srv.ciclo()
+        self.assertEqual(len(self.base.de("resultado")), 2)      # ya anotados: no se repite
+
+    def test_reintentos_de_resultado_usan_las_esperas_del_plan(self):
+        self.assertEqual(avisos.Servicio(self.cfg, self.base).esperas_resultado, (1, 5, 20))
+
+    # --- 5. freno por remitente
+    def test_freno_por_remitente_al_sexto_intento(self):
+        self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": "Ese código no sirve o ya venció."}
+        for i in range(8):
+            st, _ = self.post(payload_texto("wamid.X%d" % i))
+            self.assertEqual(st, 200)
+        self.srv.esperar_respuestas()
+        self.assertEqual(len(self.base.de("recibir")), 5)
+        self.assertEqual(len(self.meta.peticiones), 5)
+        self.post(payload_texto("wamid.OTRO", wa="18095550999"))      # otro número no se afecta
+        self.assertEqual(len(self.base.de("recibir")), 6)
+
+    def test_el_freno_se_levanta_pasada_la_hora_y_solo_cuenta_codigo_invalido(self):
+        ahora = [1000.0]
+        self.srv.reloj = lambda: ahora[0]
+        self.base.respuesta_recibir = {"accion": "vinculado", "responder": "Listo"}
+        for i in range(8):
+            self.post(payload_texto("wamid.V%d" % i))
+        self.assertEqual(len(self.base.de("recibir")), 8)
+        self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": "x"}
+        for i in range(6):
+            self.post(payload_texto("wamid.C%d" % i))
+        self.assertEqual(len(self.base.de("recibir")), 13)
+        ahora[0] += 3601
+        self.post(payload_texto("wamid.D"))
+        self.assertEqual(len(self.base.de("recibir")), 14)
+
+    def test_el_freno_esta_acotado(self):
+        self.srv.max_frenos = 50
+        self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": None}
+        for i in range(120):
+            self.post(payload_texto("wamid.M%d" % i, wa="1809555%04d" % i))
+        self.assertLessEqual(len(self.srv.intentos_malos), 50)
+
+    # --- 6. acciones nuevas
+    def test_accion_nueva_con_responder_se_contesta_y_sin_responder_no(self):
+        self.base.respuesta_recibir = {"accion": "por_confirmar", "responder": "Responde SI para confirmar."}
+        self.post(payload_texto("wamid.P1"))
+        self.base.respuesta_recibir = {"accion": "cancelado", "responder": None}
+        self.post(payload_texto("wamid.P2"))
+        self.srv.esperar_respuestas()
+        self.assertEqual(len(self.meta.peticiones), 1)
+        self.assertEqual(self.meta.peticiones[0]["cuerpo"]["text"]["body"], "Responde SI para confirmar.")
+
+
 class PruebasConfig(unittest.TestCase):
     def entorno(self, **kw):
         e = {"WA_MODO": "simulado", "AVISOS_DSN": "postgresql://u:p@db/postgres"}
@@ -576,7 +758,7 @@ class PruebasConfig(unittest.TestCase):
     def test_por_defecto_es_simulado(self):
         c = avisos.Config.desde_entorno({"AVISOS_DSN": "postgresql://u:p@db/postgres"})
         self.assertEqual(c.modo, "simulado")
-        self.assertEqual(c.api_version, "v23.0")
+        self.assertEqual(c.api_version, "v25.0")
         self.assertEqual(c.api_base, "https://graph.facebook.com")
 
     def test_modo_raro_no_arranca(self):
