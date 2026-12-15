@@ -251,3 +251,11 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
     enlace: enlace,
   );
 }
+
+// 0.35.0: conectar el WhatsApp de la persona para los avisos automáticos.
+/// Lo que la persona manda a MiSan para conectar su WhatsApp.
+String mensajeDeConexionWa(String codigo) => 'Quiero recibir los avisos de MiSan. Mi código es $codigo';
+
+/// El enlace de WhatsApp que abre el chat con MiSan y el mensaje listo.
+String urlDeConexionWa(String numero, String codigo) =>
+    'https://wa.me/$numero?text=${Uri.encodeComponent(mensajeDeConexionWa(codigo))}';

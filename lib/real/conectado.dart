@@ -29,6 +29,7 @@ const Set<String> rutasConectadas = <String>{
   '/cuadre',
   '/salida',
   '/avisos',
+  '/como-te-avisamos',
   '/perfil/celular',
   '/terminos',
   '/privacidad',

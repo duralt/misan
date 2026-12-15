@@ -699,6 +699,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     alTocar: () => Navigator.of(context).pushNamed('/cuenta'),
                   ),
                 ]),
+                Grupo(titulo: 'Avisos', sangria: 72, hijos: <Widget>[
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.campana),
+                    titulo: 'Avisos por WhatsApp',
+                    subtitulo: 'Recibe en WhatsApp los avisos de tu san',
+                    flecha: true,
+                    alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
+                  ),
+                ]),
                 Grupo(titulo: 'Apariencia', sangria: 72, hijos: <Widget>[
                   ListenableBuilder(
                     listenable: apariencia,

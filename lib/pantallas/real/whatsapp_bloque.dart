@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+
+import '../../real/mensajes.dart' show urlDeConexionWa;
+import '../../real/whatsapp_real.dart';
+import '../../widgets/abrir_una_vez.dart';
+import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/grupo.dart';
+import '../../widgets/registro.dart' show ErrorConIcono;
+
+/// El bloque «WhatsApp» de «Avisos a ti» (0.35.0). No sale si el servidor no lo tiene disponible.
+class BloqueWhatsApp extends StatefulWidget {
+  const BloqueWhatsApp({super.key, required this.control});
+
+  final ControlWa control;
+
+  @override
+  State<BloqueWhatsApp> createState() => _EstadoBloqueWhatsApp();
+}
+
+class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObserver {
+  bool _acepto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Al volver a la app (de WhatsApp, por ejemplo) se pregunta otra vez cómo va.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed && widget.control.esperando) widget.control.cargar(silencioso: true);
+  }
+
+  Future<void> _quitar() async {
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('¿Quitar los avisos por WhatsApp?'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(c, false), child: const Text('No')),
+          FilledButton(onPressed: () => cerrarUnaVez(c, true), child: const Text('Sí, quitar')),
+        ],
+      ),
+    );
+    if (si == true) await widget.control.quitar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.control,
+      builder: (BuildContext context, Widget? _) {
+        final ControlWa c = widget.control;
+        final EstadoWa? e = c.estado;
+        if (e == null || !e.disponible) return const SizedBox.shrink();
+        final ThemeData t = Theme.of(context);
+        final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
+        const EdgeInsets lados = EdgeInsets.fromLTRB(16, 8, 16, 8);
+        final List<Widget> hijos;
+        if (e.vinculado) {
+          hijos = <Widget>[
+            Padding(
+              padding: lados,
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      e.terminaEn == null || e.terminaEn!.isEmpty
+                          ? 'Conectado a tu WhatsApp.'
+                          : 'Conectado al WhatsApp que termina en ${e.terminaEn}.',
+                      style: t.textTheme.bodyLarge,
+                    ),
+                  ),
+                  TextButton(onPressed: c.ocupado ? null : _quitar, child: const Text('Quitar')),
+                ],
+              ),
+            ),
+          ];
+        } else if (e.esperando) {
+          hijos = <Widget>[
+            Padding(
+              padding: lados,
+              child: Text('Falta un paso: responde SÍ en WhatsApp.',
+                  style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ];
+        } else if (c.codigo != null) {
+          final CodigoWa k = c.codigo!;
+          hijos = <Widget>[
+            Padding(
+              padding: lados,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('1. Envía el mensaje que se abre en WhatsApp.', style: t.textTheme.bodyLarge),
+                  const SizedBox(height: 4),
+                  Text('2. MiSan te pregunta si quieres conectar. Responde SÍ.', style: t.textTheme.bodyLarge),
+                  const SizedBox(height: 8),
+                  Text('Tu código: ${k.codigo} · vale 30 minutos', style: suave),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      FilledButton(
+                        onPressed: () => abrirEnlaceUnaVez(urlDeConexionWa(k.numero, k.codigo)),
+                        child: const Text('Abrir WhatsApp'),
+                      ),
+                      TextButton(
+                        onPressed: c.ocupado ? null : c.pedir,
+                        child: const Text('Pedir otro código'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ];
+        } else {
+          hijos = <Widget>[
+            CheckboxListTile(
+              value: _acepto,
+              onChanged: (bool? v) => setState(() => _acepto = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Quiero recibir los avisos de mi san por WhatsApp. Puedo quitarlos cuando quiera.'),
+            ),
+            Padding(
+              padding: lados,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: _acepto && !c.ocupado ? c.pedir : null,
+                  child: const Text('Conectar WhatsApp'),
+                ),
+              ),
+            ),
+          ];
+        }
+        return Grupo(
+          titulo: 'WhatsApp',
+          hijos: <Widget>[
+            ...hijos,
+            if (c.error != null && c.error!.isNotEmpty)
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: ErrorConIcono(c.error!)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// La línea discreta de quien organiza: «3 de 5 personas reciben avisos por WhatsApp». No sale si no hay nada que decir.
+class LineaWaDelSan extends StatefulWidget {
+  const LineaWaDelSan({super.key, required this.sanId});
+
+  final String sanId;
+
+  @override
+  State<LineaWaDelSan> createState() => _EstadoLineaWaDelSan();
+}
+
+class _EstadoLineaWaDelSan extends State<LineaWaDelSan> {
+  String? _texto;
+
+  @override
+  void initState() {
+    super.initState();
+    textoWaDelSan(widget.sanId).then((String? t) {
+      if (mounted && t != null) setState(() => _texto = t);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_texto == null) return const SizedBox.shrink();
+    final ThemeData t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      child: Text(_texto!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+    );
+  }
+}
