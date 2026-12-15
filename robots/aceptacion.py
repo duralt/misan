@@ -3030,7 +3030,20 @@ def r20():
         toco(p, r"Quiero recibir los avisos", "paso 2: marcar la casilla")
         p.wait_for_timeout(600)
         toco(p, r"^Conectar WhatsApp$", "paso 2: «Conectar WhatsApp»")
-        veo(p, r"Tu código: [A-Z2-9]{6}", "paso 2: debe quedar a la vista «Tu código: …»", espera=20)
+        try:
+            veo(p, r"Tu código: [A-Z2-9]{6}", "paso 2: debe quedar a la vista «Tu código: …»", espera=20)
+        except Falla:
+            # DIAG temporal: cómo quedó el árbol de lectura (sin códigos) para saber por qué no se lee el texto.
+            try:
+                d = p.evaluate("""() => [...document.querySelectorAll('flt-semantics')].map(e => {
+                  const a = ['role','aria-label','aria-level','flt-semantics-identifier'].map(k => e.getAttribute(k) ? k + '=' + e.getAttribute(k) : '').filter(Boolean).join(' ');
+                  let t = ''; for (const n of e.childNodes) { if (n.nodeType === 3) t += n.textContent; else if (n.nodeType === 1 && n.tagName.toLowerCase() !== 'flt-semantics' && n.tagName.toLowerCase() !== 'flt-semantics-container') t += '<' + n.tagName.toLowerCase() + '>' + n.textContent; }
+                  return '[' + a + '|' + t + '|hijos=' + e.querySelectorAll(':scope > flt-semantics-container > flt-semantics').length + ']';
+                }).join(' ')""")
+                print("DIAG R20 paso 2: " + re.sub(r"\b[A-Z2-9]{6}\b", "‹código›", d)[:3000], flush=True)
+            except Exception:
+                print("DIAG R20 paso 2: no se pudo leer el árbol", flush=True)
+            raise
         codigo = next((m_.group(1) for m_ in (re.search(r"Tu código: ([A-Z2-9]{6})", t) for t in u.leidos(p)) if m_), "")
         exige(len(codigo) == 6, "paso 2: no se pudo leer el código", p, "")
         ok_paso20(2, "casilla, conectar y código a la vista")
