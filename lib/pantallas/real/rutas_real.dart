@@ -21,6 +21,7 @@ import 'invitaciones_real.dart';
 import 'llenar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
+import 'avisos_ti_real.dart';
 import 'admin_real.dart';
 import '../../widgets/franja_fallo.dart' show ArgumentosReportar;
 import 'texto_legal_real.dart';
@@ -120,6 +121,8 @@ import 'vigila_sesion.dart';
         return (pantalla: con(const PantallaReportesAdminReal()), nombre: '/admin');
       }
       return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
+    case '/como-te-avisamos':
+      return (pantalla: con(const PantallaAvisosTiReal()), nombre: '/como-te-avisamos');
     case '/avisos':
       return (pantalla: con(const PantallaAvisosReal()), nombre: '/avisos');
     case '/unirme':

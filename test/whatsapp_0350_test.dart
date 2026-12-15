@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/archivos/archivos_vm.dart' show enlacesAbiertos;
 import 'package:misan/main.dart';
+import 'package:misan/real/mensajes.dart' show mensajeDeConexionWa, urlDeConexionWa;
 import 'package:misan/real/textos_legales.dart';
 import 'package:misan/real/whatsapp_real.dart';
 import 'package:misan/servidor/servidor.dart';
@@ -57,17 +58,18 @@ void main() {
     await abrir(tester, '/como-te-avisamos');
     expect(find.text('Conectar WhatsApp'), findsNothing);
     expect(find.textContaining('Quiero recibir los avisos de mi san por WhatsApp'), findsNothing);
+    expect(find.text('Los avisos por WhatsApp todavía no están disponibles.'), findsOneWidget);
     await cerrar(tester);
   });
 
-  testWidgets('WhatsApp ya no es una casilla más de «Por dónde» cuando el bloque está disponible', (tester) async {
+  testWidgets('en Perfil, «Avisos por WhatsApp» abre «Avisos a ti» con el bloque de WhatsApp', (tester) async {
     prepararReal(conWa(estadoWa()));
-    await abrir(tester, '/como-te-avisamos');
-    expect(find.text('Notificación en el teléfono'), findsOneWidget);
-    expect(find.text('Correo'), findsOneWidget);
-    expect(find.text('SMS'), findsOneWidget);
-    // El único «WhatsApp» que queda es el título del bloque.
-    expect(find.text('WhatsApp'), findsOneWidget);
+    await abrir(tester, '/perfil');
+    await tester.ensureVisible(find.text('Avisos por WhatsApp'));
+    await tester.tap(find.text('Avisos por WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avisos a ti'), findsOneWidget);
+    expect(find.text('Conectar WhatsApp'), findsOneWidget);
     await cerrar(tester);
   });
 

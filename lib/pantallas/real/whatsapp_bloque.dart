@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../real/mensajes.dart' show urlDeConexionWa;
 import '../../real/whatsapp_real.dart';
 import '../../widgets/abrir_una_vez.dart';
+import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 
@@ -42,8 +44,8 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
       builder: (BuildContext c) => AlertDialog(
         title: const Text('¿Quitar los avisos por WhatsApp?'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('No')),
-          FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Sí, quitar')),
+          TextButton(onPressed: () => cerrarUnaVez(c, false), child: const Text('No')),
+          FilledButton(onPressed: () => cerrarUnaVez(c, true), child: const Text('Sí, quitar')),
         ],
       ),
     );

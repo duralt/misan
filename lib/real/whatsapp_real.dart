@@ -57,13 +57,6 @@ class CodigoWa {
   }
 }
 
-/// Lo que la persona manda a MiSan para conectar su WhatsApp.
-String mensajeDeConexionWa(String codigo) => 'Quiero recibir los avisos de MiSan. Mi código es $codigo';
-
-/// El enlace de WhatsApp que abre el chat con MiSan y el mensaje listo.
-String urlDeConexionWa(String numero, String codigo) =>
-    'https://wa.me/$numero?text=${Uri.encodeComponent(mensajeDeConexionWa(codigo))}';
-
 /// Lo que se le dice a la persona cuando algo falla (el servidor ya habla en español).
 String _textoDeFallo(Object e, String respaldo) => e is ErrorDeServidor && e.mensaje.trim().isNotEmpty ? e.mensaje : respaldo;
 
