@@ -17,9 +17,20 @@ USUARIO_DESPLIEGUE=misan
 if [ -n "$API_HOST" ] && ! [[ "$API_HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then echo "::error::api_host no válido"; exit 1; fi
 if [ -n "${AGE_PUBLICA:-}" ] && ! [[ "$AGE_PUBLICA" =~ ^age1[a-z0-9]+$ ]]; then echo "::error::AGE_PUBLICA no parece una llave pública de age"; exit 1; fi
 
+# Sube infra/ y, dentro, el código del servicio de avisos (servicios/avisos/ → ~/infra/avisos/), que es donde
+# crear_entorno.sh lo busca. Sin ese código el entorno queda como estaba (el servicio no se enciende).
 subir_infra() {
-  tar -C "$(dirname "$INFRA_DIR")" -czf - "$(basename "$INFRA_DIR")" | ssh servidor \
+  local tmp raiz
+  tmp="$(mktemp -d)"; raiz="$(dirname "$INFRA_DIR")"
+  cp -a "$INFRA_DIR" "$tmp/infra"
+  if [ -f "$raiz/servicios/avisos/avisos.py" ] && [ -f "$raiz/servicios/avisos/Dockerfile" ]; then
+    rm -rf "$tmp/infra/avisos"; mkdir "$tmp/infra/avisos"
+    cp "$raiz/servicios/avisos/avisos.py" "$raiz/servicios/avisos/Dockerfile" "$tmp/infra/avisos/"
+    [ ! -f "$raiz/servicios/avisos/.dockerignore" ] || cp "$raiz/servicios/avisos/.dockerignore" "$tmp/infra/avisos/"
+  fi
+  tar -C "$tmp" -czf - infra | ssh servidor \
     'set -e; rm -rf ~/infra.nuevo; mkdir ~/infra.nuevo; tar -xzf - -C ~/infra.nuevo; rm -rf ~/infra; mv ~/infra.nuevo/* ~/infra; rmdir ~/infra.nuevo'
+  rm -rf "$tmp"
 }
 
 if [ "${SOLO_ENTORNO:-0}" != 1 ]; then
