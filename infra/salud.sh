@@ -3,7 +3,7 @@
 #
 #   salud.sh <entorno>
 #
-# Revisa: contenedores arriba y sanos, auth (/auth/v1/health), rest (/rest/v1/),
+# Revisa: contenedores arriba y sanos (incluye «avisos», el servicio de WhatsApp, si el entorno lo lleva), auth (/auth/v1/health), rest (/rest/v1/),
 # storage (/storage/v1/status), HTTPS público, disco, memoria y copias (AVISO si no hay llave
 # pública de age; FALLA si hay llave de más de 26 h y la copia más nueva tiene más de 26 h).
 # No imprime secretos: las llaves se leen del .env y viajan a curl por la entrada estándar.
@@ -30,7 +30,11 @@ falla() { printf 'FALLA  %s\n' "$*"; FALLAS=$((FALLAS + 1)); }
 esperar() { if [[ "$2" == "$1" ]]; then ok "$3 -> $2"; else falla "$3 -> $2 (se esperaba $1)"; fi; }
 
 # 1) Contenedores
-for servicio in db auth rest storage kong meta studio plantillas; do
+SERVICIOS_ENTORNO="db auth rest storage kong meta studio plantillas"
+PERFILES_S=$(leer_env "$ENVF" COMPOSE_PROFILES || true)
+AVISOS_S=0
+if [[ ",${PERFILES_S}," == *",avisos,"* ]]; then AVISOS_S=1; SERVICIOS_ENTORNO+=" avisos"; fi
+for servicio in $SERVICIOS_ENTORNO; do
   cid=$(compose ps -q "$servicio" 2>/dev/null || true)
   if [[ -z "$cid" ]]; then
     falla "contenedor $servicio: no existe"
@@ -53,6 +57,35 @@ if [[ -f "$FRENTE/compose.yml" ]] && frente_corriendo; then
   else falla "frente: no hay sitios para $ENTORNO (corre crear_entorno.sh otra vez)"; fi
 else
   falla "frente: el Caddy de la máquina NO está en marcha (corre crear_entorno.sh de este entorno para arrancarlo)"
+fi
+
+# 1c) Avisos de WhatsApp (solo si el entorno lleva el servicio). Que la base todavía no tenga el rol o las
+# funciones wa_* es AVISO, no falla: pasa entre «Servidor · instalar» y subir la base.
+if [[ "$AVISOS_S" == "1" ]]; then
+  PUERTO_AV=$(leer_env "$ENVF" PUERTO_AVISOS || true)
+  resp_av=$(curl -sS --max-time 10 "http://127.0.0.1:${PUERTO_AV:-8090}/wa/salud" 2>/dev/null || true)
+  # solo «modo» y «base» (sin secretos); el JSON se lee con python3 por la entrada estándar
+  linea_av=$(printf '%s' "$resp_av" | python3 -I -c 'import json,sys
+try:
+    d = json.load(sys.stdin)
+    print(d.get("modo", "?"), {True: "si", False: "no"}.get(d.get("base"), "sin-ciclo"))
+except Exception:
+    print("? ?")' 2>/dev/null || echo "? ?")
+  modo_av="${linea_av%% *}"; base_av="${linea_av##* }"
+  if [[ "$modo_av" == "simulado" || "$modo_av" == "real" ]]; then
+    ok "avisos /wa/salud responde (modo $modo_av)"
+    case "$base_av" in
+      si) ok "avisos: llega a la base con el rol avisos_worker" ;;
+      no) aviso "avisos: NO llega a la base (¿ya se subió la migración y se puso la contraseña del rol? Corre «Servidor · instalar» después de subir la base)" ;;
+      *) aviso "avisos: todavía no hizo su primer ciclo contra la base" ;;
+    esac
+    if [[ "$modo_av" == "real" && "$(leer_env "$ENVF" WA_PHONE_ID || true)" == "" ]]; then falla "avisos: modo real sin WA_PHONE_ID"; fi
+    if [[ -f "$DIR/ES_DE_PRUEBA" && "$modo_av" == "real" ]]; then falla "avisos: un entorno de prueba NO debe estar en modo real"; fi
+  else
+    falla "avisos: /wa/salud no responde como se esperaba (puerto ${PUERTO_AV:-8090})"
+  fi
+else
+  aviso "avisos: este entorno no lleva el servicio de WhatsApp (no llegó su código a infra; ver LEEME)"
 fi
 
 # 2) Servicios por Kong en 127.0.0.1
@@ -98,6 +131,15 @@ else
   esperar 200 "$c" "HTTPS público https://${HOST}/auth/v1/health"
   c=$(codigo_simple "https://${HOST}/")
   esperar 404 "$c" "el panel no sale por internet (https://${HOST}/)"
+fi
+
+# 4a) El webhook de WhatsApp por el nombre público: sin token correcto el servicio contesta 403 (prueba que la ruta llega
+# a «avisos», sin tocar nada); /wa/salud NO debe salir por internet.
+if [[ "$AVISOS_S" == "1" && "${SALUD_SIN_PUBLICO:-0}" != "1" ]]; then
+  c=$(codigo_simple "https://${HOST}/wa/webhook?hub.mode=subscribe&hub.verify_token=comprobacion-de-salud&hub.challenge=1")
+  esperar 403 "$c" "webhook de WhatsApp llega al servicio (https://${HOST}/wa/webhook sin token válido)"
+  c=$(codigo_simple "https://${HOST}/wa/salud")
+  esperar 404 "$c" "/wa/salud no sale por internet (https://${HOST}/wa/salud)"
 fi
 
 # 4b) La app web (solo si el entorno la sirve: APP_HOST)

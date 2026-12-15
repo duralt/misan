@@ -12,8 +12,8 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | Archivo | Para qué |
 |---|---|
 | `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
-| `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
-| `salud.sh <entorno>` | Comprueba contenedores, auth, rest, storage, HTTPS público, disco, memoria y copias. Sale con 1 si algo falla. |
+| `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
+| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias. Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
@@ -59,6 +59,10 @@ Opcionales (variables de entorno; si no vienen se usan los valores por defecto):
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | vacías (puerto 587) | Pueden venir vacías al principio. Con `--smtp-stdin` se leen de la entrada estándar como `CLAVE=valor` (no quedan en la lista de procesos). |
 | `SMTP_SENDER` | vacía | Dirección «De:» (va a `GOTRUE_SMTP_ADMIN_EMAIL`). |
 | `SMTP_SENDER_NAME` | `MiSan` | Nombre que ve quien recibe el código. |
+| `WA_MODO` | `simulado` | `simulado` (no sale nada hacia Meta) o `real`. `real` exige `WA_TOKEN`, `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_VERIFY_TOKEN`, y se rechaza en un entorno con marca `ES_DE_PRUEBA`. |
+| `WA_PHONE_ID`, `WA_API_VERSION` | vacío, `v25.0` | Id del número de WhatsApp Business en Meta (solo números) y versión de la Graph API. |
+| `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | vacíos (el de verificación se genera) | Secretos de Meta. **Solo** con `--wa-stdin` (líneas `CLAVE=valor`, igual que `--smtp-stdin`). |
+| `PUERTO_AVISOS` | `8090` | Puerto local (127.0.0.1) del servicio de avisos; el frente lo usa para `/wa/webhook`. |
 | `SITE_URL` | `https://duralt.github.io/misan/` | Equivale a `site_url` de `config.toml`. |
 | `ADDITIONAL_REDIRECT_URLS` | `https://duralt.github.io/misan/**` | Lista de redirecciones permitidas. |
 | `CORS_ORIGINS` | `https://duralt.github.io` | Orígenes permitidos por Caddy, separados por comas, sin barra final. |
@@ -134,6 +138,29 @@ ssh -L 8000:127.0.0.1:8000 <usuario>@<IP>        # y luego abrir http://localhos
 Usuario `admin`; la contraseña está en `/opt/misan/<entorno>/.env` (clave `DASHBOARD_PASSWORD`; léela en el
 servidor, los scripts no la imprimen). Postgres, igual, por túnel: `ssh -L 5432:127.0.0.1:5432 <usuario>@<IP>`.
 
+## Avisos de WhatsApp (servicio `avisos`)
+
+Un contenedor propio (`servicios/avisos/`, Python + psycopg) que recibe el webhook de la WhatsApp Cloud API oficial de Meta y
+vacía la cola `mensajes`. Detalles del servicio: `servicios/avisos/LEEME.md`.
+
+- **Código en el servidor.** `crear_entorno.sh` busca el código en `servicios/avisos/` (repo completo, como en el ensayo) o en
+  `avisos/` junto a `infra/`, lo copia a `<entorno>/avisos/` y lo construye (`docker compose build avisos`) **antes** de tocar
+  nada en marcha. Si no lo encuentra, el entorno queda exactamente como estaba y se avisa (el perfil `avisos` no se enciende).
+  El flujo «Servidor · instalar» sube hoy solo `infra/`: hace falta que también suba `servicios/avisos/` (a `avisos/` junto a `infra/`).
+- **Perfil de compose.** El servicio está en el perfil `avisos`; `crear_entorno.sh` pone `COMPOSE_PROFILES=avisos` en el `.env`
+  cuando hay código. En entornos sin él, `docker compose config` no lo ve y nada cambia.
+- **Frente.** Solo `GET`/`POST /wa/webhook` del nombre de la API llega al servicio (cuerpo máx. 256 KB); `/wa/salud` no sale
+  por internet. `/auth`, `/rest`, `/storage`, `/admin` y el CORS no cambian.
+- **Contraseña del rol.** La migración de la base crea `avisos_worker` sin contraseña (el repo es público). `crear_entorno.sh`
+  genera `AVISOS_DB_PASSWORD` en el `.env` y, cuando el rol ya existe, le pone `login` y esa contraseña (por la entrada estándar
+  de `psql`). Orden en un entorno nuevo: instalar → subir la base → **instalar otra vez** (pone la contraseña). Mientras tanto
+  `salud.sh` da un AVISO («no llega a la base»), no una falla, y el servicio sigue vivo reintentando cada ciclo.
+- **Pasar a real.** Solo en el entorno real: `WA_MODO=real` + `WA_PHONE_ID` + los tres secretos por `--wa-stdin`. En el
+  panel de Meta, el webhook es `https://<API_HOST>/wa/webhook` con el `WA_VERIFY_TOKEN` del `.env` (se lee en el servidor; no se imprime).
+- **Salud.** `salud.sh` revisa el contenedor, `/wa/salud` (modo y si llega a la base) y, por internet, que `/wa/webhook`
+  llegue al servicio (403 sin token) y que `/wa/salud` dé 404.
+- **Memoria.** +128 MB de tope (uso real: unas decenas de MB).
+
 ## Qué servicios se quedan y cuáles se quitan (evidencia en `lib/`)
 
 Envoy es el gateway por defecto del oficial; plan B si Kong da problemas.
@@ -156,7 +183,7 @@ Envoy es el gateway por defecto del oficial; plan B si Kong da problemas.
 ## Memoria estimada (8 GB)
 
 Límites de contenedor: db 2 GB, studio 1 GB, kong 512 MB, storage 512 MB, auth 256 MB, rest 256 MB, meta 256 MB,
-plantillas 48 MB + frente 192 MB (uno por máquina) = **≈ 4.9 GB de tope**. Uso esperado en reposo: **≈ 1.5 a 2.5 GB** (estimación, sin medir).
+plantillas 48 MB + avisos 128 MB + frente 192 MB (uno por máquina) = **≈ 5.0 GB de tope**. Uso esperado en reposo: **≈ 1.5 a 2.5 GB** (estimación, sin medir).
 Queda margen para el sistema, la caché de disco y las copias, más 2 GB de swap con `vm.swappiness=10`.
 
 ## Equivalencias con `supabase/config.toml`

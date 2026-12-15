@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crea (o actualiza) un entorno de MiSan en /opt/misan/<entorno>/ y lo levanta.
 #
-#   crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]
+#   crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]
 #
 # - Genera los secretos AQUÍ, en el servidor, solo si faltan. Si el .env ya existe
 #   no regenera ninguno (ni JWT, ni llaves, ni contraseñas).
@@ -14,12 +14,22 @@
 #   AGE_PUBLICA=age1… (varias separadas por espacios) se valida y se AÑADE a age_publica.txt.
 # - Deja instalada (sin root) la copia diaria 07:30 UTC en el crontab del usuario que lo corre.
 #
+# - Avisos de WhatsApp (servicio «avisos»): si trae el código del servicio (servicios/avisos/ del repo, o una
+#   carpeta avisos/ junto a este script), lo copia a <entorno>/avisos, lo construye y lo enciende (perfil «avisos»).
+#   Sin ese código el entorno queda como estaba y avisa. El servicio nace en WA_MODO=simulado (no habla con Meta).
+#   Genera AVISOS_DB_PASSWORD y WA_VERIFY_TOKEN si faltan, y pone la contraseña al rol avisos_worker cuando ese
+#   rol ya existe (lo crea la migración de la base; si aún no, avisa y basta con volver a correr esto después de subirla).
+#
 # Ajustes opcionales (variables de entorno; si no vienen se usan los valores por defecto
 # la primera vez y, en corridas siguientes, solo se cambian los que vengan puestos):
 #   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME  AGE_PUBLICA
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
-#   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG
+#   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG  PUERTO_AVISOS
+#   WA_MODO (simulado|real)  WA_PHONE_ID  WA_API_VERSION   (no son secretos)
+#   WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN   (secretos de Meta: SOLO por --wa-stdin, como CLAVE=valor; nunca por
+#             argumentos ni por el entorno del comando). WA_MODO=real exige token, phone id, secreto y token de
+#             verificación, y se rechaza en un entorno marcado ES_DE_PRUEBA (QA corre siempre en simulado).
 #   APP_HOST  nombre donde se sirve la app web desde este servidor (p. ej. misan.do; en pruebas
 #             app.<ip-con-guiones>.sslip.io). Con él: HTTPS propio en Caddy, y SITE_URL, redirecciones
 #             de GoTrue y CORS quedan apuntando a https://APP_HOST. Sin él todo sigue como antes.
@@ -37,6 +47,8 @@
 #   (si APP_HOST/APP_ALIAS no vienen, una corrida posterior NO los quita; APP_ALIAS= vacío sí quita los alias)
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
+# Con --wa-stdin igual para WA_MODO, WA_PHONE_ID, WA_API_VERSION, WA_TOKEN, WA_APP_SECRET y WA_VERIFY_TOKEN
+# (se pueden dar los dos flags a la vez; las líneas van todas por la misma entrada).
 #
 # Ganchos para pruebas en seco (no para producción):
 #   MISAN_RAIZ=/ruta   cambia /opt/misan      MISAN_SIN_DOCKER=1   no toca Docker ni el crontab
@@ -52,12 +64,14 @@ source "$AQUI/lib/frente.sh"
 ENTORNO="${1:-}"
 API_HOST_ARG="${2:-}"
 SMTP_STDIN=0
+WA_STDIN=0
 DE_PRUEBA=0
-[[ -n "$ENTORNO" && -n "$API_HOST_ARG" ]] || fallar "uso: crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin]"
+[[ -n "$ENTORNO" && -n "$API_HOST_ARG" ]] || fallar "uso: crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]"
 shift 2
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --smtp-stdin) SMTP_STDIN=1 ;;
+    --wa-stdin) WA_STDIN=1 ;;
     --de-prueba) DE_PRUEBA=1 ;;
     *) fallar "opción desconocida: $1" ;;
   esac
@@ -75,11 +89,14 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   docker compose version >/dev/null 2>&1 || fallar "falta el plugin «docker compose» (corre instalar.sh)"
 fi
 
-# --- Ajustes SMTP por la entrada estándar (lista blanca de claves) ---
-if [[ "$SMTP_STDIN" == "1" ]]; then
+# --- Ajustes SMTP y de WhatsApp por la entrada estándar (lista blanca de claves, según las banderas) ---
+if [[ "$SMTP_STDIN" == "1" || "$WA_STDIN" == "1" ]]; then
   while IFS= read -r linea || [[ -n "$linea" ]]; do
-    [[ "$linea" =~ ^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_SENDER|SMTP_SENDER_NAME)=(.*)$ ]] || continue
-    export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+    if [[ "$SMTP_STDIN" == "1" && "$linea" =~ ^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_SENDER|SMTP_SENDER_NAME)=(.*)$ ]]; then
+      export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+    elif [[ "$WA_STDIN" == "1" && "$linea" =~ ^(WA_MODO|WA_PHONE_ID|WA_API_VERSION|WA_TOKEN|WA_APP_SECRET|WA_VERIFY_TOKEN)=(.*)$ ]]; then
+      export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+    fi
   done
 fi
 
@@ -91,6 +108,18 @@ install -d -m 750 "$RAIZ_MISAN" "$DIR" 2>/dev/null || mkdir -p "$DIR"
 # Se pisan en cada corrida: así un cambio del repo llega al servidor. El .env NO se toca aquí.
 cp -a "$AQUI/stack/." "$DIR/"
 chmod 755 "$DIR/kong/kong-entrypoint.sh"
+# Código del servicio de avisos (WhatsApp). En el repo vive en servicios/avisos/; en el servidor, si el flujo lo sube
+# junto a infra/, en avisos/. Sin él, el entorno queda como estaba (el perfil «avisos» no se enciende).
+FUENTE_AVISOS=""
+for _c in "$AQUI/../servicios/avisos" "$AQUI/avisos"; do
+  if [[ -f "$_c/avisos.py" && -f "$_c/Dockerfile" ]]; then FUENTE_AVISOS=$(cd "$_c" && pwd); break; fi
+done
+if [[ -n "$FUENTE_AVISOS" ]]; then
+  rm -rf "$DIR/avisos"
+  install -d -m 755 "$DIR/avisos"
+  cp "$FUENTE_AVISOS/avisos.py" "$FUENTE_AVISOS/Dockerfile" "$DIR/avisos/"
+  [[ ! -f "$FUENTE_AVISOS/.dockerignore" ]] || cp "$FUENTE_AVISOS/.dockerignore" "$DIR/avisos/"
+fi
 # El frente (Caddy único de la máquina): sus archivos se pisan en cada corrida; «sitios/» no.
 install -d -m 755 "$FRENTE" "$FRENTE/sitios" "$FRENTE_WEB" "$FRENTE_WEB/$ENTORNO"
 cp -a "$AQUI/frente/." "$FRENTE/"
@@ -147,6 +176,7 @@ puerto_libre() { # CLAVE base: el primer puerto desde «base» que ningún OTRO 
 }
 poner_env_si_falta "$ENVF" PUERTO_PG "${PUERTO_PG:-$(puerto_libre PUERTO_PG 5432)}"
 poner_env_si_falta "$ENVF" PUERTO_KONG "${PUERTO_KONG:-$(puerto_libre PUERTO_KONG 8000)}"
+poner_env_si_falta "$ENVF" PUERTO_AVISOS "${PUERTO_AVISOS:-$(puerto_libre PUERTO_AVISOS 8090)}"
 
 # 2) Secretos (solo los que faltan; nada se imprime)
 poner_env_si_falta "$ENVF" POSTGRES_PASSWORD "$(gen_hex 24)"
@@ -158,6 +188,8 @@ poner_env_si_falta "$ENVF" DASHBOARD_PASSWORD "$(gen_hex 16)"
 poner_env_si_falta "$ENVF" PG_META_CRYPTO_KEY "$(gen_hex 24)"      # 48 caracteres (mínimo 32)
 poner_env_si_falta "$ENVF" S3_PROTOCOL_ACCESS_KEY_ID "$(gen_hex 16)"
 poner_env_si_falta "$ENVF" S3_PROTOCOL_ACCESS_KEY_SECRET "$(gen_hex 32)"
+poner_env_si_falta "$ENVF" AVISOS_DB_PASSWORD "$(gen_hex 24)"        # contraseña del rol avisos_worker (solo wa_*)
+poner_env_si_falta "$ENVF" WA_VERIFY_TOKEN "$(gen_hex 16)"           # el que se escribe en el panel de Meta al registrar el webhook
 
 # 3) Ajustes equivalentes a supabase/config.toml ([api] y [auth])
 poner_env_si_falta "$ENVF" SITE_URL "https://duralt.github.io/misan/"
@@ -180,6 +212,12 @@ poner_env_si_falta "$ENVF" PGRST_DB_SCHEMAS "public,graphql_public" # [api] sche
 poner_env_si_falta "$ENVF" PGRST_DB_EXTRA_SEARCH_PATH "public,extensions"
 poner_env_si_falta "$ENVF" PGRST_DB_MAX_ROWS "1000"                 # [api] max_rows
 poner_env_si_falta "$ENVF" CORS_ORIGINS "https://duralt.github.io"
+# Avisos de WhatsApp: nace SIMULADO (no habla con Meta). Pasar a «real» es una decisión explícita (ver LEEME).
+poner_env_si_falta "$ENVF" WA_MODO "simulado"
+poner_env_si_falta "$ENVF" WA_PHONE_ID ""
+poner_env_si_falta "$ENVF" WA_API_VERSION "v25.0"
+poner_env_si_falta "$ENVF" WA_TOKEN ""
+poner_env_si_falta "$ENVF" WA_APP_SECRET ""
 
 # 4) SMTP: pueden venir vacías al principio
 poner_env_si_falta "$ENVF" SMTP_HOST ""
@@ -275,7 +313,12 @@ if [[ -n "$APP_HOST_FINAL" && -n "${CORS_ORIGINS:-}" ]]; then
   CORS_ORIGINS="$extra"
 fi
 
-for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG; do
+# QA y pruebas corren siempre en simulado: se rechaza ANTES de escribir nada en el .env.
+if [[ "${WA_MODO:-}" == "real" ]] && { [[ -f "$DIR/ES_DE_PRUEBA" ]] || [[ "$DE_PRUEBA" == "1" && "$ENV_ERA_NUEVO" == "1" ]]; }; then
+  fallar "WA_MODO=real no se permite en un entorno de prueba (ES_DE_PRUEBA): ahí los avisos van siempre en simulado"
+fi
+
+for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
 
@@ -294,6 +337,22 @@ done
 cambio CORS_ORIGINS_RE "$re"
 
 [[ "$(leer_env "$ENVF" DISABLE_SIGNUP)" =~ ^(true|false)$ ]] || fallar "DISABLE_SIGNUP debe ser true o false"
+
+# --- Avisos de WhatsApp: comprobaciones (nunca imprimen un valor) ---
+WA_MODO_FINAL=$(leer_env "$ENVF" WA_MODO)
+[[ "$WA_MODO_FINAL" =~ ^(simulado|real)$ ]] || fallar "WA_MODO debe ser simulado o real"
+[[ "$(leer_env "$ENVF" WA_API_VERSION)" =~ ^v[0-9]{1,3}\.[0-9]{1,2}$ ]] || fallar "WA_API_VERSION debe verse como v25.0"
+[[ -z "$(leer_env "$ENVF" WA_PHONE_ID)" || "$(leer_env "$ENVF" WA_PHONE_ID)" =~ ^[0-9]{5,25}$ ]] || fallar "WA_PHONE_ID debe ser solo números"
+[[ "$(leer_env "$ENVF" PUERTO_AVISOS)" =~ ^[0-9]{2,5}$ ]] || fallar "PUERTO_AVISOS no es un puerto"
+if [[ "$WA_MODO_FINAL" == "real" ]]; then
+  for _k in WA_TOKEN WA_PHONE_ID WA_APP_SECRET WA_VERIFY_TOKEN; do
+    [[ -n "$(leer_env "$ENVF" "$_k" || true)" ]] || fallar "WA_MODO=real exige $_k (llega por --wa-stdin; falta)"
+  done
+  # QA y pruebas corren siempre en simulado: la marca puede haberse creado en esta misma corrida (más abajo) o antes.
+  if [[ "$DE_PRUEBA" == "1" && "$ENV_ERA_NUEVO" == "1" || -f "$DIR/ES_DE_PRUEBA" ]]; then
+    fallar "WA_MODO=real no se permite en un entorno de prueba (ES_DE_PRUEBA): ahí los avisos van siempre en simulado"
+  fi
+fi
 
 # Marca de entorno de prueba: solo al crear; un entorno que ya existía no cambia de naturaleza
 if [[ "$DE_PRUEBA" == "1" ]]; then
@@ -386,10 +445,42 @@ fi
 
 # --- Docker ---
 carpeta_entorno "$ENTORNO"
+# Servicio de avisos: el perfil se enciende solo si hay código del servicio (ya copiado ahora o en una corrida anterior).
+if [[ -f "$DIR/avisos/avisos.py" && -f "$DIR/avisos/Dockerfile" ]]; then
+  cambio COMPOSE_PROFILES avisos
+  PERFIL_AVISOS=1
+else
+  PERFIL_AVISOS=0
+  dec "  AVISO: este entorno NO lleva el servicio de avisos (no llegó el código: servicios/avisos/ ni avisos/ junto a infra/); todo lo demás sigue igual"
+fi
 compose config -q || fallar "el compose no pasa la validación (revisa $ENVF sin mostrar su contenido)"
+# Se construye ANTES de tocar nada en marcha: si el código del servicio no se construye, el entorno queda como estaba.
+if [[ "$PERFIL_AVISOS" == "1" ]]; then
+  dec "Construyendo el servicio de avisos..."
+  compose build avisos >/dev/null || fallar "no se pudo construir el servicio de avisos (el entorno sigue como estaba; mira: docker compose build avisos)"
+fi
 
 dec "Levantando «$ENTORNO» (la primera vez descarga las imágenes; puede tardar varios minutos)..."
 compose up -d --wait --wait-timeout 600
+
+# Contraseña del rol avisos_worker (la guarda el .env; la migración de la base crea el rol SIN contraseña).
+# Entra por la entrada estándar de psql: no queda en la lista de procesos. Si el rol aún no existe, no pasa nada:
+# al volver a correr esto después de subir la base queda puesta.
+if [[ "$PERFIL_AVISOS" == "1" ]]; then
+  _usuario_pg="${PG_USUARIO_COPIA:-supabase_admin}"
+  _hay=$(printf '%s\n' "select count(*) from pg_roles where rolname = 'avisos_worker';" \
+    | compose exec -T db psql -U "$_usuario_pg" -h localhost -d postgres -At -q -v ON_ERROR_STOP=1 2>/dev/null || true)
+  if [[ "${_hay//[[:space:]]/}" == "1" ]]; then
+    if printf "alter role avisos_worker with login password '%s';\n" "$(leer_env "$ENVF" AVISOS_DB_PASSWORD)" \
+      | compose exec -T db psql -U "$_usuario_pg" -h localhost -d postgres -At -q -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
+      dec "  avisos: contraseña del rol avisos_worker puesta"
+    else
+      dec "  AVISO: no se pudo poner la contraseña del rol avisos_worker"
+    fi
+  else
+    dec "  avisos: el rol avisos_worker todavía no existe (lo crea la migración de la base); después de subirla, vuelve a correr «Servidor · instalar» para ponerle su contraseña"
+  fi
+fi
 
 # El frente: escribe los sitios de este entorno, valida TODO y recarga sin corte (si algo falla, deja todo como estaba).
 if escribir_sitio; then
@@ -421,4 +512,7 @@ if [[ -n "$PORTADA_HOST_FINAL" ]]; then
 fi
 dec "  Panel:    por túnel SSH a 127.0.0.1:$(leer_env "$ENVF" PUERTO_KONG); usuario $(leer_env "$ENVF" DASHBOARD_USERNAME), contraseña en $ENVF (clave DASHBOARD_PASSWORD, no se imprime)"
 dec "  Postgres: 127.0.0.1:$(leer_env "$ENVF" PUERTO_PG) (solo por túnel SSH)"
+if [[ "$PERFIL_AVISOS" == "1" ]]; then
+  dec "  Avisos:   modo $WA_MODO_FINAL; webhook de Meta en https://$(leer_env "$ENVF" API_HOST)/wa/webhook (token de verificación en $ENVF, clave WA_VERIFY_TOKEN, no se imprime)"
+fi
 dec "  Siguiente: bash $AQUI/salud.sh $ENTORNO"
