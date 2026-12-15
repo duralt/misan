@@ -299,7 +299,7 @@ select is(pg_temp.llaves(public.admin_avisos()->'por_canal'->0), 'canal,enviados
 select is((select (c->>'pendientes')::int from jsonb_array_elements(public.admin_avisos()->'por_canal') c where c->>'canal' = 'whatsapp'), 1, 'Un aviso de WhatsApp pendiente');
 select is((select (c->>'fallidos_24h')::int from jsonb_array_elements(public.admin_avisos()->'por_canal') c where c->>'canal' = 'sms'), 1, 'Un SMS fallido');
 select is(pg_temp.llaves(public.admin_avisos()->'ultimos_fallos'->0), 'canal,creado,error,id,plantilla', 'admin_avisos: llaves de cada fallo');
-select is(public.admin_avisos()->'ajustes', '{}'::jsonb, 'admin_avisos: ajustes vacíos por ahora');
+select is(pg_temp.llaves(public.admin_avisos()->'ajustes'), 'whatsapp', 'admin_avisos: ajustes trae whatsapp');
 
 -- ===== 12. Servidor anota publicaciones y salud =====
 select pg_temp.como(pg_temp.p(1));

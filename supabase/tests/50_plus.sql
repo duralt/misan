@@ -16,8 +16,8 @@ end $f$;
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select lives_ok($$ select public.guardar_avisos(array['notificacion', 'correo']::public.canal[]) $$,
   'Los avisos por notificación y correo son gratis');
-select throws_ok($$ select public.guardar_avisos(array['whatsapp']::public.canal[]) $$,
-  'P0001', 'WhatsApp y SMS son de MiSan Plus', 'WhatsApp pide Plus');
+select throws_ok($$ select public.guardar_avisos(array['sms']::public.canal[]) $$,
+  'P0001', 'WhatsApp y SMS son de MiSan Plus', 'SMS pide Plus (WhatsApp ya no se administra aquí)');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.guardar_avisos(array['sms']::public.canal[]) $$,
@@ -45,7 +45,7 @@ select is((select count(*)::int from public.planes_plus), 0, 'Las demás no ven 
 reset role;
 update public.planes_plus set hasta = current_date - 1 where san_id = 'b0000000-0000-4000-8000-000000000001';
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
-select throws_ok($$ select public.guardar_avisos(array['whatsapp']::public.canal[]) $$,
+select throws_ok($$ select public.guardar_avisos(array['sms']::public.canal[]) $$,
   'P0001', 'WhatsApp y SMS son de MiSan Plus', 'Un Plus vencido ya no vale');
 
 -- Renovación
