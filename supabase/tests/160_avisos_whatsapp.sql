@@ -8,6 +8,11 @@ create extension if not exists pgtap with schema extensions;
 select plan(176);
 -- Solo para que pgTAP pueda correr con el rol del servicio dentro de esta prueba (el rollback lo deshace).
 grant usage on schema extensions to avisos_worker;
+-- Quien corre la prueba tiene que poder ponerse ese rol. En Supabase «postgres» no es superusuario: como creó el rol
+-- lo administra, pero no es miembro hasta dárselo (el rollback también deshace esto).
+do $$ begin
+  if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
+end $$;
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
