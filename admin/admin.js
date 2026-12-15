@@ -32,6 +32,7 @@
     ultimo_dueno: 'No se puede: tiene que quedar al menos un dueño.',
     rol_invalido: 'Ese rol no es válido. Elige uno de la lista.',
     sesion: 'Tu sesión venció. Entra de nuevo.',
+    dato_invalido: 'Ese valor no sirve.',
     otro: 'No se pudo completar. Intenta de nuevo en un momento.'
   };
   var INACTIVIDAD_MS = 30 * 60 * 1000;
@@ -127,7 +128,7 @@
   function Fallo(codigo, mensaje) { this.codigo = codigo; this.mensaje = mensaje || MENSAJES[codigo] || MENSAJES.otro; }
   function traducir(e) {
     var texto = [e && e.message, e && e.details, e && e.hint].join(' ');
-    var codigos = ['falta_segundo_paso', 'sin_acceso', 'no_encontrado', 'ultimo_dueno', 'rol_invalido'];
+    var codigos = ['falta_segundo_paso', 'sin_acceso', 'no_encontrado', 'ultimo_dueno', 'rol_invalido', 'dato_invalido'];
     for (var i = 0; i < codigos.length; i++) { if (texto.indexOf(codigos[i]) !== -1) { return new Fallo(codigos[i]); } }
     if (e && (e.status === 401 || /jwt|expired|not authenticated/i.test(texto))) { return new Fallo('sesion'); }
     return new Fallo('otro');
@@ -579,7 +580,78 @@
   }
 
   /* ---------- Avisos ---------- */
+  var PLANTILLAS = { recordatorio_pago: 'Recordatorio de pago', te_toca_cobrar: 'Te toca cobrar', pago_confirmado: 'Pago confirmado', pago_avisado: 'Pago avisado' };
+  var ESTADO_PLANTILLA = { approved: ['Aprobada', 'verde'], pending: ['En revisión', 'oro'], rejected: ['Rechazada', 'rojo'], paused: ['Pausada por Meta', 'rojo'], disabled: ['Desactivada', 'rojo'] };
+
+  function bloqueWhatsapp(wa, editar, recargar) {
+    var estado = wa.numero_publico === null || wa.numero_publico === undefined ? ['Falta el número de MiSan', 'neutro'] : (wa.pausado ? ['En pausa', 'oro'] : ['Encendido', 'verde']);
+    var hoy = wa.hoy || {};
+    var caja = h('div', { class: 'bloque wa' }, h('h3', { text: 'WhatsApp' }),
+      h('div', { class: 'salud' }, etiqueta(estado[0], estado[1]),
+        h('span', { class: 'salud-texto tabular', text: 'Hoy: ' + num(hoy.enviados) + ' enviados · ' + num(hoy.pendientes) + ' en cola · ' + num(hoy.omitidos) + ' omitidos · ' + num(hoy.fallidos) + ' fallidos' })),
+      h('p', { class: 'sub', text: wa.vinculados === 1 ? '1 persona tiene WhatsApp conectado.' : num(wa.vinculados) + ' personas tienen WhatsApp conectado.' }));
+    var lp = h('div', { class: 'lista' });
+    (wa.plantillas || []).forEach(function (p) {
+      var e = p.estado === null || p.estado === undefined ? ['Sin registrar en Meta', 'neutro'] : (ESTADO_PLANTILLA[p.estado] || [String(p.estado), 'neutro']);
+      lp.appendChild(h('div', { class: 'fila' }, h('div', { class: 'fila-linea' }, h('span', { class: 'fila-titulo', text: PLANTILLAS[p.nombre] || bonito(p.nombre) })),
+        h('div', { class: 'fila-meta' }, etiqueta(e[0], e[1]))));
+    });
+    caja.appendChild(h('h3', { class: 'wa-sub', text: 'Plantillas en Meta' }));
+    caja.appendChild(lp);
+    if (!editar) {
+      caja.appendChild(h('h3', { class: 'wa-sub', text: 'Límites' }));
+      caja.appendChild(datos([
+        ['Tope de mensajes al día', num(wa.tope_diario)], ['Tope por persona al día', num(wa.tope_destino)],
+        ['Número de WhatsApp de MiSan', wa.numero_publico || 'Sin número'], ['Gratis para todos hasta', wa.gratis_hasta ? fechaDia(wa.gratis_hasta) : 'Sin fecha']]));
+      return caja;
+    }
+    var zonaPausa = h('div', { class: 'acciones' });
+    function botonPausa() {
+      vaciar(zonaPausa);
+      if (wa.pausado) {
+        zonaPausa.appendChild(h('button', { type: 'button', class: 'btn btn-principal', text: 'Reanudar los envíos', on: { click: function () { guardar('wa_pausado', 'no', null); } } }));
+      } else {
+        zonaPausa.appendChild(h('button', { type: 'button', class: 'btn btn-peligro', text: 'Pausar los envíos', on: { click: pedirConfirmacion } }));
+      }
+    }
+    function pedirConfirmacion() {
+      vaciar(zonaPausa);
+      zonaPausa.appendChild(h('div', { class: 'wa-confirma', role: 'alertdialog', 'aria-label': 'Confirmar pausa' },
+        h('p', { text: 'Mientras esté en pausa no sale ningún WhatsApp. Lo que lleve más de 18 horas en cola ya no se envía.' }),
+        h('div', { class: 'dlg-botones' },
+          h('button', { type: 'button', class: 'btn btn-secundario', text: 'No', on: { click: botonPausa } }),
+          h('button', { type: 'button', class: 'btn btn-peligro', text: 'Sí, pausar', on: { click: function () { guardar('wa_pausado', 'si', null); } } }))));
+    }
+    function guardar(clave, valor, errorEl) {
+      if (errorEl) { errorEl.hidden = true; }
+      return rpc('admin_avisos_guardar', { p_clave: clave, p_valor: valor }).then(function () { recargar('Guardado.'); })
+        .catch(function (e) {
+          if (e.codigo === 'dato_invalido' && errorEl) { errorEl.textContent = MENSAJES.dato_invalido; errorEl.hidden = false; }
+          else { errorEn(errorEl ? null : caja, e); }
+        });
+    }
+    botonPausa();
+    caja.appendChild(h('h3', { class: 'wa-sub', text: 'Envíos' }));
+    caja.appendChild(zonaPausa);
+    caja.appendChild(h('h3', { class: 'wa-sub', text: 'Límites' }));
+    function campo(rotulo, atributos, valor, clave, ayuda) {
+      var inp = h('input', atributos); inp.value = valor === null || valor === undefined ? '' : String(valor);
+      var err = h('p', { class: 'error', role: 'alert', hidden: true });
+      var b = h('button', { type: 'submit', class: 'btn btn-secundario', text: 'Guardar' });
+      return h('form', { class: 'wa-campo', novalidate: true, on: { submit: function (ev) { ev.preventDefault(); b.disabled = true; guardar(clave, inp.value.trim(), err).then(function () { b.disabled = false; }); } } },
+        h('label', { class: 'campo' }, h('span', { text: rotulo }), inp), ayuda ? h('p', { class: 'ayuda', text: ayuda }) : null, err, b);
+    }
+    caja.appendChild(campo('Tope de mensajes al día', { type: 'number', inputmode: 'numeric', min: 1, max: 2000 }, wa.tope_diario, 'wa_tope_diario'));
+    caja.appendChild(campo('Tope por persona al día', { type: 'number', inputmode: 'numeric', min: 1, max: 20 }, wa.tope_destino, 'wa_tope_destino'));
+    caja.appendChild(campo('Número de WhatsApp de MiSan', { type: 'text', inputmode: 'numeric', autocomplete: 'off' }, wa.numero_publico, 'wa_numero_publico', 'Solo números, con el código del país.'));
+    caja.appendChild(campo('Gratis para todos hasta', { type: 'date' }, wa.gratis_hasta, 'wa_gratis_hasta'));
+    return caja;
+  }
+
   RENDER.avisos = function (c, vivo) {
+    return cargarAvisos(c, vivo, '');
+  };
+  function cargarAvisos(c, vivo, mensaje) {
     return rpc('admin_avisos').then(function (d) {
       if (!vivo()) { return; }
       vaciar(c);
@@ -597,13 +669,16 @@
           h('div', { class: 'fila-meta', text: fecha(f.creado, true) + ' · ' + (f.error || 'sin detalle') })));
       });
       c.appendChild(h('div', { class: 'bloque' }, h('h3', { text: 'Últimos fallos' }), (d.ultimos_fallos || []).length ? lf : h('p', { class: 'vacio', text: 'No hay fallos recientes.' })));
-      var aj = d.ajustes || {};
-      var claves = Object.keys(aj);
-      c.appendChild(h('div', { class: 'bloque' }, h('h3', { text: 'Ajustes' }),
-        claves.length ? datos(claves.map(function (k) { return [bonito(k), typeof aj[k] === 'object' ? JSON.stringify(aj[k]) : String(aj[k])]; }))
-          : h('p', { class: 'vacio', text: 'Todavía no hay ajustes que cambiar aquí. Los de WhatsApp llegan con ese proyecto.' })));
+      var wa = d.ajustes && d.ajustes.whatsapp;
+      if (wa) {
+        var caja = bloqueWhatsapp(wa, nivelDe('avisos') >= 2, function (m) { cargarAvisos(c, vivo, m); });
+        if (mensaje) { caja.insertBefore(h('p', { class: 'nota', role: 'status', text: mensaje }), caja.children[1]); }
+        c.appendChild(caja);
+      } else {
+        c.appendChild(h('div', { class: 'bloque' }, h('h3', { text: 'Ajustes' }), h('p', { class: 'vacio', text: 'Todavía no hay ajustes que cambiar aquí.' })));
+      }
     });
-  };
+  }
 
   /* ---------- Reportes ---------- */
   RENDER.reportes = function (c, vivo) {

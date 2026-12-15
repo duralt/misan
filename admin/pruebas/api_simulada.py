@@ -91,7 +91,11 @@ def datos_base():
             {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
             {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],
             "ultimos_fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": "2026-12-14T13:05:00Z"}],
-            "ajustes": {}},
+            "ajustes": {"whatsapp": {
+                "pausado": False, "numero_publico": "18095550123", "tope_diario": 300, "tope_destino": 3, "gratis_hasta": "2027-01-31",
+                "plantillas": [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
+                               {"nombre": "pago_confirmado", "estado": "rejected"}, {"nombre": "pago_avisado", "estado": None}],
+                "vinculados": 12, "hoy": {"enviados": 41, "pendientes": 3, "omitidos": 2, "fallidos": 1}}}},
         "admin_bitacora": {"total": 2, "filas": [
             {"id": 2, "cuando": "2026-12-14T16:00:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "san_plus", "seccion": "personas", "objetivo": "San de los vecinos", "datos": {"activo": True, "hasta": "2027-03-01"}},
             {"id": 1, "cuando": "2026-12-14T15:40:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "ver_persona", "seccion": "personas", "objetivo": "Carmen Peña Ejemplo", "datos": {}},
@@ -195,6 +199,18 @@ class Api:
             return self._json(ruta, self.yo())
         if fn != "admin_yo" and self.aal != "aal2":
             return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "falta_segundo_paso"}, 400)
+        if fn == "admin_avisos_guardar":
+            wa = self.datos["admin_avisos"]["ajustes"]["whatsapp"]
+            k, v = cuerpo["p_clave"], cuerpo["p_valor"]
+            if k == "wa_pausado":
+                wa["pausado"] = v == "si"
+            elif k == "wa_numero_publico":
+                wa["numero_publico"] = v or None
+            elif k in ("wa_tope_diario", "wa_tope_destino"):
+                wa["tope_diario" if k == "wa_tope_diario" else "tope_destino"] = int(v)
+            elif k == "wa_gratis_hasta":
+                wa["gratis_hasta"] = v
+            return ruta.fulfill(status=204, body="")
         if fn in ("admin_personas", "admin_sanes", "admin_reportes", "admin_bitacora"):
             d = self.datos[fn]
             desde = cuerpo.get("p_desde", 0)

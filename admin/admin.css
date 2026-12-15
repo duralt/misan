@@ -180,3 +180,9 @@ button.fila:hover{background:rgba(36,22,18,.045)}
 .fila.fila-col{flex-direction:column;align-items:stretch;gap:.15rem}
 .fila.fila-col>.fila-meta{text-align:left}
 .fila.fila-col>.fila-linea{flex:none}
+
+.et-verde{background:#2F6B3F;border-color:#2F6B3F;color:#fff}
+.wa-sub{margin-top:1.5rem}
+.wa-confirma{max-width:30rem;padding-left:.8rem;border-left:3px solid var(--rojo)}
+.wa-confirma .dlg-botones{justify-content:flex-start;margin-top:.6rem}
+.wa-campo{display:flex;flex-direction:column;gap:.5rem;align-items:flex-start;max-width:24rem;padding:.8rem 0;border-top:1px solid var(--linea)}
