@@ -612,6 +612,10 @@ Future<void> cambiarSanReal(String sanId, {String? nombre, int? cuota}) => _llam
       if (cuota != null) 'p_cuota': cuota,
     });
 
+/// `cambiar_nombre_miembro`: quien organiza corrige el nombre de una persona que aún no tiene cuenta.
+Future<void> corregirNombreReal(String fila, String nombre) =>
+    _llamarYLeer('cambiar_nombre_miembro', <String, Object?>{'p_miembro': fila, 'p_nombre': nombre});
+
 /// `reportar_problema`: el texto, la pantalla desde donde se abrió y la versión. Con [detalle] (un fallo de la
 /// app) viaja también `p_detalle` y `p_origen = 'error'`; si el servidor todavía no acepta esos parámetros,
 /// el detalle va dentro del texto.

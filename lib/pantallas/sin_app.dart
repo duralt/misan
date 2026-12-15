@@ -10,6 +10,7 @@ import '../real/sanes_reales.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import '../tema.dart';
+import 'real/gestion_san_real.dart' show corregirNombreDePersonaReal;
 import 'real/pagos_real.dart' show cuotaPorFechaReal, cuotaRealDe, fechaIdReal;
 
 // Personas «sin la app»: quien organiza las agrega, las lleva, anota por ellas y les avisa. Lo mismo
@@ -156,6 +157,15 @@ Future<void> cambiarSinApp(BuildContext context, San san, Miembro m, bool sinApp
   await _probar(context, () => llevarSinAppReal(fila, sinApp));
 }
 
+/// «Corregir el nombre» (0.35.2): solo para quien organiza y para una persona que aún no tiene cuenta.
+Widget botonCorregirNombre(BuildContext context, San san, Miembro m) => TextButton(
+      onPressed: () {
+        final String? fila = sanesReales.filaDeMiembro(san.id, m);
+        if (fila != null) corregirNombreDePersonaReal(context, fila, m.nombre);
+      },
+      child: const Text('Corregir el nombre'),
+    );
+
 /// Los botones de quien organiza en la fila de una persona sin la app (nulo si no toca).
 Widget? accionesSinApp(BuildContext context, San san, Miembro m) {
   if (!puedeOrganizar(san) || !esSinApp(san, m)) return null;
@@ -173,6 +183,7 @@ Widget? accionesSinApp(BuildContext context, San san, Miembro m) {
       TextButton(onPressed: () => pasarlaALaApp(context, san, m), child: const Text('Pasarla a la app')),
       if (formando)
         TextButton(onPressed: () => cambiarSinApp(context, san, m, false), child: const Text('Ahora tiene la app')),
+      if (modoReal) botonCorregirNombre(context, san, m),
     ],
   );
 }

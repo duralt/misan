@@ -6,6 +6,7 @@ import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
 import '../../real/mensajes.dart' show fechaDeCobroDe, fechasDeCobroDe;
 import '../../real/sanes_reales.dart';
+import 'gestion_san_real.dart' show corregirNombreDePersonaReal;
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/abrir_una_vez.dart';
@@ -305,6 +306,14 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(estado, style: t.textTheme.labelLarge),
+                          // 0.35.2: quien organiza corrige un nombre mal escrito antes de enviar (solo sin cuenta).
+                          if (g.estado == 'invitado')
+                            TextButton(
+                              onPressed: () async {
+                                if (await corregirNombreDePersonaReal(context, g.fila, g.nombre) && mounted) _leer();
+                              },
+                              child: const Text('Corregir el nombre'),
+                            ),
                           if (p != null)
                             Wrap(
                               spacing: 8,

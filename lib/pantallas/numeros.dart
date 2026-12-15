@@ -921,6 +921,7 @@ class _PestanaMiembros extends StatelessWidget {
                                 onPressed: () => cambiarSinApp(context, san, gente[i].miembro, true),
                                 child: const Text('La llevo yo'),
                               ),
+                              botonCorregirNombre(context, san, gente[i].miembro),
                             ],
                           )
                         : null)
