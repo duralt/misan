@@ -18,15 +18,15 @@ frente_validar() {
 }
 
 # Escribe el contenido del sitio de un entorno a la salida estándar.
-# Lee del .env del entorno: API_HOST PUERTO_KONG CORS_ORIGINS_RE APP_HOST APP_ALIAS PORTADA_HOST PORTADA_ALIAS
+# Lee del .env del entorno: API_HOST PUERTO_KONG PUERTO_AVISOS CORS_ORIGINS_RE APP_HOST APP_ALIAS PORTADA_HOST PORTADA_ALIAS
 frente_generar_sitio() { # <entorno> <archivo .env>
-  local ent="$1" envf="$2" t api_host puerto re app_host app_alias portada portada_alias sin
-  api_host=$(leer_env "$envf" API_HOST); puerto=$(leer_env "$envf" PUERTO_KONG); re=$(leer_env "$envf" CORS_ORIGINS_RE)
+  local ent="$1" envf="$2" t api_host puerto puerto_avisos re app_host app_alias portada portada_alias sin
+  api_host=$(leer_env "$envf" API_HOST); puerto=$(leer_env "$envf" PUERTO_KONG); puerto_avisos=$(leer_env "$envf" PUERTO_AVISOS || true); re=$(leer_env "$envf" CORS_ORIGINS_RE)
   app_host=$(leer_env "$envf" APP_HOST || true); app_alias=$(leer_env "$envf" APP_ALIAS || true)
   portada=$(leer_env "$envf" PORTADA_HOST || true); portada_alias=$(leer_env "$envf" PORTADA_ALIAS || true)
 
   t=$(cat "$FRENTE/api.plantilla")
-  t="${t//__ENTORNO__/$ent}"; t="${t//__API_HOST__/$api_host}"; t="${t//__PUERTO_KONG__/$puerto}"; t="${t//__CORS_RE__/$re}"
+  t="${t//__ENTORNO__/$ent}"; t="${t//__API_HOST__/$api_host}"; t="${t//__PUERTO_KONG__/$puerto}"; t="${t//__PUERTO_AVISOS__/${puerto_avisos:-8090}}"; t="${t//__CORS_RE__/$re}"
   printf '%s\n' "$t"
 
   if [[ -n "$app_host" ]]; then

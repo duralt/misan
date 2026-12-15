@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""Servicio «avisos» de MiSan: entrega por la WhatsApp Cloud API oficial de Meta.
+
+Dos tareas en un solo proceso:
+  1. Webhook (GET/POST /wa/webhook): comprueba la firma de Meta, pasa los mensajes entrantes a la base
+     (wa_recibir), los estados de entrega (wa_entrega) y los estados de plantilla (wa_plantilla).
+  2. Bucle cada 20 s: wa_tomar -> envío de la plantilla -> wa_resultado.
+
+La base decide qué se manda y a quién; este servicio solo entrega. Biblioteca estándar y, para hablar con
+Postgres, psycopg (que se importa solo cuando de verdad se conecta, así las pruebas no lo necesitan).
+
+Reglas que este archivo cumple (ver LEEME.md):
+  - En WA_MODO=simulado no sale ninguna petición hacia Meta.
+  - Los registros llevan solo ids, estados y códigos de error: nunca teléfonos completos, textos ni llaves.
+"""
+import collections
+import hashlib
+import hmac
+import http.client
+import http.server
+import json
+import logging
+import os
+import re
+import signal
+import sys
+import threading
+import time
+import urllib.parse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+log = logging.getLogger("avisos")
+
+ESTADOS_ENTREGA = ("delivered", "read", "failed")
+RE_TELEFONO = re.compile(r"^[0-9]{6,20}$")
+RE_PLANTILLA = re.compile(r"^[a-z0-9_]{1,64}$")
+RE_ESTADO_PLANTILLA = re.compile(r"^[a-z_]{1,32}$")
+RE_PARAMETRO = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
+RE_RETO = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}$")
+MAX_LOTES_POR_CICLO = 50
+MAX_TEXTO_ENTRANTE = 500
+
+
+class ErrorConfig(Exception):
+    pass
+
+
+class ErrorBase(Exception):
+    """La base no respondió o rechazó la llamada. El texto lleva solo el tipo de error y su código SQLSTATE."""
+
+
+def enmascarar(telefono):
+    t = "".join(c for c in str(telefono or "") if c.isdigit())
+    return "•••" + t[-4:] if len(t) >= 6 else "•••"
+
+
+@dataclass
+class Config:
+    modo: str = "simulado"
+    token: str = ""
+    phone_id: str = ""
+    app_secret: str = ""
+    verify_token: str = ""
+    api_version: str = "v23.0"
+    dsn: str = ""
+    api_base: str = "https://graph.facebook.com"
+    puerto: int = 8080
+    intervalo: float = 20.0
+    max_cuerpo: int = 262144
+    lote: int = 20
+
+    @classmethod
+    def desde_entorno(cls, env):
+        g = lambda k, d="": (env.get(k) or d).strip()  # noqa: E731
+        c = cls(modo=g("WA_MODO", "simulado"), token=g("WA_TOKEN"), phone_id=g("WA_PHONE_ID"), app_secret=g("WA_APP_SECRET"),
+                verify_token=g("WA_VERIFY_TOKEN"), api_version=g("WA_API_VERSION", "v23.0"), dsn=g("AVISOS_DSN"),
+                api_base=g("WA_API_BASE", "https://graph.facebook.com").rstrip("/"))
+        if c.modo not in ("simulado", "real"):
+            raise ErrorConfig("WA_MODO debe ser «simulado» o «real»")
+        if not c.dsn:
+            raise ErrorConfig("falta AVISOS_DSN")
+        if not RE_VERSION.match(c.api_version):
+            raise ErrorConfig("WA_API_VERSION no tiene el formato vNN.N")
+        u = urllib.parse.urlsplit(c.api_base)
+        if not (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1"))) or not u.hostname:
+            raise ErrorConfig("WA_API_BASE debe ser https (o http solo hacia esta misma máquina)")
+        if c.modo == "real":
+            faltan = [k for k, v in (("WA_TOKEN", c.token), ("WA_PHONE_ID", c.phone_id), ("WA_APP_SECRET", c.app_secret),
+                                     ("WA_VERIFY_TOKEN", c.verify_token)) if not v]
+            if faltan:
+                raise ErrorConfig("en modo real faltan: " + ", ".join(faltan))
+        return c
+
+
+# ---------------------------------------------------------------- base de datos
+class BasePg:
+    """Llama a las funciones wa_* con el rol avisos_worker. Reconecta sola; una conexión a la vez."""
+
+    def __init__(self, dsn):
+        self.dsn = dsn
+        self.con = None
+        self.cierre = threading.Lock()
+
+    def _conectar(self):
+        import psycopg
+        from psycopg.rows import dict_row
+        return psycopg.connect(self.dsn, autocommit=True, connect_timeout=5, row_factory=dict_row,
+                               options="-c statement_timeout=15000 -c application_name=misan-avisos")
+
+    def _correr(self, sql, params):
+        with self.cierre:
+            for intento in (1, 2):
+                try:
+                    if self.con is None or self.con.closed:
+                        self.con = self._conectar()
+                    with self.con.cursor() as cur:
+                        cur.execute(sql, params)
+                        return cur.fetchall() if cur.description else []
+                except Exception as e:  # noqa: BLE001
+                    try:
+                        if self.con is not None:
+                            self.con.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self.con = None
+                    estado = getattr(e, "sqlstate", None)
+                    # un error de SQL (función que no existe, permiso) no se arregla reconectando
+                    if intento == 2 or estado:
+                        raise ErrorBase("%s%s" % (type(e).__name__, " sqlstate=%s" % estado if estado else "")) from None
+
+    def recibir(self, wa, texto, mensaje_id):
+        r = self._correr("select public.wa_recibir(%s::text, %s::text, %s::text) as r", (wa, texto, mensaje_id))
+        v = r[0]["r"] if r else None
+        return json.loads(v) if isinstance(v, str) else (v or {})
+
+    def tomar(self, maximo):
+        return self._correr("select id, destino, plantilla, datos, intentos from public.wa_tomar(%s::int)", (maximo,))
+
+    def resultado(self, id_, ok, wa_mensaje_id, error):
+        self._correr("select public.wa_resultado(%s::bigint, %s::boolean, %s::text, %s::text)", (id_, ok, wa_mensaje_id, error))
+
+    def entrega(self, wa_mensaje_id, estado, error):
+        self._correr("select public.wa_entrega(%s::text, %s::text, %s::text)", (wa_mensaje_id, estado, error))
+
+    def plantilla(self, nombre, estado):
+        self._correr("select public.wa_plantilla(%s::text, %s::text)", (nombre, estado))
+
+
+# ---------------------------------------------------------------- servicio
+class Servicio:
+    def __init__(self, cfg, base):
+        self.cfg = cfg
+        self.base = base
+        self.vistos = collections.OrderedDict()      # eventos ya procesados en este arranque (Meta repite)
+        self.candado = threading.Lock()
+        self.hilos = []
+        self.parando = threading.Event()
+        self.base_ok = None
+        self.ultimo_ciclo = None
+        self.espera_reintento = 0.2
+
+    # ----- Meta
+    def _post_meta(self, cuerpo):
+        """(ok, wa_mensaje_id, error). Solo se llama en modo real."""
+        u = urllib.parse.urlsplit(self.cfg.api_base)
+        clase = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        ruta = "%s/%s/%s/messages" % (u.path.rstrip("/"), self.cfg.api_version, self.cfg.phone_id)
+        try:
+            con = clase(u.hostname, u.port, timeout=15)
+            try:
+                con.request("POST", ruta, body=json.dumps(cuerpo).encode(),
+                            headers={"Authorization": "Bearer " + self.cfg.token, "Content-Type": "application/json"})
+                r = con.getresponse()
+                datos = r.read(65536)
+                estado = r.status
+            finally:
+                con.close()
+        except (OSError, http.client.HTTPException):
+            return False, None, "red"
+        try:
+            d = json.loads(datos)
+        except ValueError:
+            d = {}
+        if 200 <= estado < 300:
+            m = d.get("messages") if isinstance(d, dict) else None
+            wamid = m[0].get("id") if isinstance(m, list) and m and isinstance(m[0], dict) else None
+            return (True, str(wamid), None) if wamid else (False, None, "sin_id")
+        err = d.get("error") if isinstance(d, dict) else None
+        codigo = err.get("code") if isinstance(err, dict) else None
+        if isinstance(codigo, int) and not isinstance(codigo, bool):
+            return False, None, "meta_%d" % codigo
+        return False, None, "http_%d" % estado
+
+    @staticmethod
+    def _limpiar_parametro(v):
+        t = re.sub(r"[\r\n\t]+", " ", str(v))
+        t = re.sub(r" {2,}", " ", t).strip()[:1024]
+        return t or "-"
+
+    def _enviar(self, f):
+        destino, plantilla, datos = str(f.get("destino") or ""), f.get("plantilla"), f.get("datos")
+        if isinstance(datos, str):
+            try:
+                datos = json.loads(datos)
+            except ValueError:
+                datos = None
+        if self.cfg.modo == "simulado":
+            if not isinstance(datos, dict):
+                raise ValueError("datos")
+            return True, "simulado-%s" % f["id"], None
+        if not RE_TELEFONO.match(destino):
+            return False, None, "destino_invalido"
+        if not isinstance(plantilla, str) or not RE_PLANTILLA.match(plantilla) or not isinstance(datos, dict):
+            raise ValueError("fila")
+        parametros = []
+        for k, v in datos.items():
+            if not RE_PARAMETRO.match(str(k)):
+                raise ValueError("parametro")
+            parametros.append({"type": "text", "parameter_name": str(k), "text": self._limpiar_parametro(v)})
+        cuerpo = {"messaging_product": "whatsapp", "to": destino, "type": "template",
+                  "template": {"name": plantilla, "language": {"code": "es"},
+                               "components": [{"type": "body", "parameters": parametros}]}}
+        return self._post_meta(cuerpo)
+
+    def _enviar_texto(self, wa, texto):
+        if self.cfg.modo == "simulado":
+            return True, None
+        ok, _, err = self._post_meta({"messaging_product": "whatsapp", "to": wa, "type": "text",
+                                      "text": {"preview_url": False, "body": texto}})
+        return ok, err
+
+    # ----- bucle de entrega
+    def _guardar_resultado(self, id_, ok, wamid, error):
+        for intento in range(3):
+            try:
+                self.base.resultado(id_, ok, wamid, error)
+                return True
+            except ErrorBase as e:
+                if intento < 2:
+                    time.sleep(self.espera_reintento)
+                else:
+                    # el mensaje queda «tomado»: la base lo suelta a los 5 min y sale otra vez (una vez)
+                    log.error("resultado_perdido id=%s motivo=%s", id_, e)
+        return False
+
+    def _entregar(self, f):
+        id_ = f.get("id")
+        try:
+            ok, wamid, error = self._enviar(f)
+        except Exception as e:  # noqa: BLE001
+            log.error("envio_inesperado id=%s tipo=%s", id_, type(e).__name__)
+            ok, wamid, error = False, None, "error_interno"
+        self._guardar_resultado(id_, ok, wamid, error)
+        log.info("envio id=%s plantilla=%s a=%s ok=%s wamid=%s error=%s modo=%s", id_, f.get("plantilla"),
+                 enmascarar(f.get("destino")), ok, wamid or "-", error or "-", self.cfg.modo)
+
+    def ciclo(self):
+        """Vacía la cola: toma lotes hasta que llegue uno incompleto. Nunca lanza."""
+        total = 0
+        try:
+            for _ in range(MAX_LOTES_POR_CICLO):
+                filas = self.base.tomar(self.cfg.lote)
+                self._cambio_base(True)
+                for f in filas:
+                    if self.parando.is_set():
+                        return total
+                    self._entregar(f)
+                    total += 1
+                if len(filas) < self.cfg.lote:
+                    break
+        except ErrorBase as e:
+            self._cambio_base(False, str(e))
+        except Exception as e:  # noqa: BLE001
+            log.error("ciclo_inesperado tipo=%s", type(e).__name__)
+        finally:
+            self.ultimo_ciclo = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        return total
+
+    def _cambio_base(self, ok, motivo=""):
+        if self.base_ok is not ok:
+            if ok:
+                log.info("base ok")
+            else:
+                log.error("base no responde motivo=%s", motivo)
+        self.base_ok = ok
+
+    def bucle(self):
+        log.info("bucle de entrega en marcha modo=%s cada=%ss", self.cfg.modo, self.cfg.intervalo)
+        while not self.parando.is_set():
+            self.ciclo()
+            self.parando.wait(self.cfg.intervalo)
+
+    def parar(self):
+        self.parando.set()
+
+    # ----- webhook
+    def firma_valida(self, cuerpo, cabecera):
+        if not self.cfg.app_secret or not cabecera:
+            return False
+        esperado = "sha256=" + hmac.new(self.cfg.app_secret.encode(), cuerpo, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(esperado.encode(), cabecera.encode("utf-8", "replace"))
+
+    def reto_de_saludo(self, consulta):
+        """Devuelve el reto si el saludo de Meta es válido; 'raro' si el reto trae caracteres no permitidos; None si no."""
+        q = urllib.parse.parse_qs(consulta, keep_blank_values=True)
+        uno = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+        esperado = self.cfg.verify_token
+        if not esperado or uno("hub.mode") != "subscribe":
+            return None
+        if not hmac.compare_digest(uno("hub.verify_token").encode(), esperado.encode()):
+            return None
+        reto = uno("hub.challenge")
+        return reto if RE_RETO.match(reto) else "raro"
+
+    def _visto(self, clave):
+        with self.candado:
+            return clave in self.vistos
+
+    def _marcar(self, clave):
+        with self.candado:
+            self.vistos[clave] = True
+            while len(self.vistos) > 20000:
+                self.vistos.popitem(last=False)
+
+    def procesar(self, datos):
+        """Pasa a la base lo que trae un webhook. Devuelve la lista de respuestas libres por mandar [(wa, texto)].
+        Si la base falla lanza ErrorBase con las respuestas ya reunidas en .respuestas."""
+        respuestas = []
+        try:
+            for entrada in _lista(datos.get("entry")):
+                for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
+                    if not isinstance(cambio, dict):
+                        continue
+                    valor = cambio.get("value") if isinstance(cambio.get("value"), dict) else {}
+                    campo = cambio.get("field")
+                    if campo == "messages":
+                        self._mensajes(valor, respuestas)
+                    elif campo == "message_template_status_update":
+                        self._plantilla(valor)
+        except ErrorBase as e:
+            e.respuestas = respuestas
+            raise
+        return respuestas
+
+    def _mensajes(self, valor, respuestas):
+        pid = (valor.get("metadata") or {}).get("phone_number_id") if isinstance(valor.get("metadata"), dict) else None
+        if self.cfg.phone_id and pid and str(pid) != self.cfg.phone_id:
+            return
+        for m in _lista(valor.get("messages")):
+            if not isinstance(m, dict) or m.get("type") != "text":
+                continue
+            wa, mid = str(m.get("from") or ""), str(m.get("id") or "")[:200]
+            texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
+            if not RE_TELEFONO.match(wa) or not mid or not isinstance(texto, str):
+                continue
+            if self._visto(("m", mid)):
+                continue
+            r = self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid)
+            self._marcar(("m", mid))
+            accion = r.get("accion") if isinstance(r, dict) else None
+            responder = r.get("responder") if isinstance(r, dict) else None
+            log.info("entrante id=%s de=%s accion=%s responde=%s", mid, enmascarar(wa), accion, bool(responder))
+            if isinstance(responder, str) and responder:
+                respuestas.append((wa, responder))
+        for s in _lista(valor.get("statuses")):
+            if not isinstance(s, dict):
+                continue
+            wamid, estado = str(s.get("id") or "")[:200], s.get("status")
+            if not wamid or estado not in ESTADOS_ENTREGA or self._visto(("s", wamid, estado)):
+                continue
+            error = None
+            errs = s.get("errors")
+            if isinstance(errs, list) and errs and isinstance(errs[0], dict):
+                c = errs[0].get("code")
+                if isinstance(c, int) and not isinstance(c, bool):
+                    error = str(c)           # solo el código; el texto de Meta puede traer datos de la persona
+            self.base.entrega(wamid, estado, error)
+            self._marcar(("s", wamid, estado))
+            log.info("estado id=%s estado=%s error=%s", wamid, estado, error or "-")
+
+    def _plantilla(self, valor):
+        nombre = valor.get("message_template_name")
+        estado = str(valor.get("event") or "").lower()
+        if not isinstance(nombre, str) or not RE_PLANTILLA.match(nombre) or not RE_ESTADO_PLANTILLA.match(estado):
+            return
+        self.base.plantilla(nombre, estado)
+        log.info("plantilla nombre=%s estado=%s", nombre, estado)
+
+    def _mandar_respuestas(self, respuestas):
+        for wa, texto in respuestas:
+            try:
+                ok, err = self._enviar_texto(wa, texto)
+            except Exception as e:  # noqa: BLE001
+                ok, err = False, type(e).__name__
+            log.info("respuesta a=%s ok=%s error=%s modo=%s", enmascarar(wa), ok, err or "-", self.cfg.modo)
+
+    def lanzar_respuestas(self, respuestas):
+        if not respuestas:
+            return
+        t = threading.Thread(target=self._mandar_respuestas, args=(respuestas,), daemon=True)
+        with self.candado:
+            self.hilos = [h for h in self.hilos if h.is_alive()] + [t]
+            t.start()
+
+    def esperar_respuestas(self):
+        with self.candado:
+            hilos = list(self.hilos)
+        for h in hilos:
+            h.join(10)
+
+    def salud(self):
+        return {"ok": True, "modo": self.cfg.modo, "base": self.base_ok, "ultimo_ciclo": self.ultimo_ciclo}
+
+    def servidor(self, direccion):
+        servicio = self
+
+        class Manejador(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            timeout = 10
+            server_version = "avisos"
+            sys_version = ""
+
+            def log_message(self, *a):
+                pass
+
+            def _responder(self, codigo, cuerpo=b"", tipo="text/plain; charset=utf-8", cerrar=False):
+                self.send_response(codigo)
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(cuerpo)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if cerrar:
+                    self.send_header("Connection", "close")
+                    self.close_connection = True
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(cuerpo)
+                    self.wfile.flush()
+
+            def do_GET(self):
+                u = urllib.parse.urlsplit(self.path)
+                if u.path == "/wa/webhook":
+                    reto = servicio.reto_de_saludo(u.query)
+                    if reto is None:
+                        return self._responder(403, b"no")
+                    if reto == "raro":
+                        return self._responder(400, b"reto no valido")
+                    return self._responder(200, reto.encode())
+                if u.path == "/wa/salud":
+                    return self._responder(200, json.dumps(servicio.salud()).encode(), "application/json")
+                self._responder(404, b"no encontrado")
+
+            def do_POST(self):
+                if urllib.parse.urlsplit(self.path).path != "/wa/webhook":
+                    return self._responder(404, b"no encontrado", cerrar=True)
+                largo = self.headers.get("Content-Length")
+                if largo is None:
+                    return self._responder(411, b"falta Content-Length", cerrar=True)
+                if not largo.isdigit():
+                    return self._responder(400, b"largo no valido", cerrar=True)
+                if int(largo) > servicio.cfg.max_cuerpo:
+                    return self._responder(413, b"cuerpo demasiado grande", cerrar=True)
+                cuerpo = self.rfile.read(int(largo))
+                cab = self.headers.get("X-Hub-Signature-256")
+                if not cab:
+                    log.warning("webhook rechazado motivo=sin_firma")
+                    return self._responder(401, b"sin firma")
+                if not servicio.firma_valida(cuerpo, cab):
+                    log.warning("webhook rechazado motivo=firma_invalida")
+                    return self._responder(403, b"firma no valida")
+                try:
+                    datos = json.loads(cuerpo)
+                    if not isinstance(datos, dict):
+                        raise ValueError
+                except ValueError:
+                    return self._responder(400, b"json no valido")
+                try:
+                    respuestas = servicio.procesar(datos)
+                    codigo = 200
+                except ErrorBase as e:
+                    respuestas, codigo = getattr(e, "respuestas", []), 503
+                    log.error("webhook sin procesar (Meta reintentará) motivo=%s", e)
+                self._responder(codigo, b"ok" if codigo == 200 else b"base no disponible")
+                servicio.lanzar_respuestas(respuestas)     # ya se contestó a Meta; enviar la respuesta libre no la hace esperar
+
+            def _no_permitido(self):
+                self._responder(405, b"metodo no permitido", cerrar=True)
+
+            do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _no_permitido
+
+        class Servidor(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+            allow_reuse_address = True
+
+        return Servidor(direccion, Manejador)
+
+
+def _lista(x):
+    return x if isinstance(x, list) else []
+
+
+def principal(env=None):
+    logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.Formatter.converter = time.gmtime
+    try:
+        cfg = Config.desde_entorno(env if env is not None else os.environ)
+    except ErrorConfig as e:
+        log.error("configuración no válida: %s", e)
+        return 2
+    servicio = Servicio(cfg, BasePg(cfg.dsn))
+    httpd = servicio.servidor(("0.0.0.0", cfg.puerto))
+
+    def apagar(*_):
+        servicio.parar()
+        threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, apagar)
+    signal.signal(signal.SIGINT, apagar)
+    hilo = threading.Thread(target=servicio.bucle, daemon=True)
+    hilo.start()
+    log.info("avisos escuchando en el puerto %d modo=%s", cfg.puerto, cfg.modo)
+    httpd.serve_forever()
+    hilo.join(10)
+    log.info("avisos detenido")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(principal())

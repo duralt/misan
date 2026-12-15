@@ -1,6 +1,6 @@
 # GENERADO por crear_entorno.sh (entorno __ENTORNO__) a partir de frente/api.plantilla. No editar a mano.
 # API del entorno __ENTORNO__: solo se reenvían las rutas que usa la app; el panel NO sale por aquí
-# (se entra por túnel SSH). Además sirve el back office (/admin, sitio estático) desde
+# (se entra por túnel SSH). También deja pasar /wa/webhook (WhatsApp) hacia el servicio «avisos». Además sirve el back office (/admin, sitio estático) desde
 # /srv/web/__ENTORNO__/admin/actual (se publica con desplegar_admin.sh). Lo demás responde 404.
 # CORS: lo pone Caddy y solo para los orígenes de ESTE entorno (su app; kong.yml no lleva `cors`).
 
@@ -77,6 +77,31 @@ __API_HOST__ {
 			header Cache-Control "no-store"
 			respond "No encontrado" 404
 		}
+	}
+
+	# Webhook de WhatsApp (Meta): solo esta ruta, solo GET (saludo) y POST (eventos), cuerpo acotado.
+	# La firma (X-Hub-Signature-256) la comprueba el servicio «avisos»; aquí no se toca ni /auth, /rest, /storage ni CORS.
+	# /wa/salud NO sale por internet.
+	@wa_webhook {
+		path /wa/webhook
+		method GET POST
+	}
+	handle @wa_webhook {
+		request_body {
+			max_size 256KB
+		}
+		reverse_proxy 127.0.0.1:__PUERTO_AVISOS__ {
+			header_up X-Misan-Ip {remote_host}
+			# Sin avisos en marcha, Meta recibe 502 y reintenta; nada más se ve afectado.
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+			}
+		}
+	}
+	@wa_otro_metodo path /wa/webhook
+	handle @wa_otro_metodo {
+		respond "Método no permitido" 405
 	}
 
 	handle {

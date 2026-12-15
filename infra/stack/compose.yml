@@ -2,7 +2,7 @@
 #
 # Basado en docker/docker-compose.yml de supabase/supabase (commit y etiquetas
 # fijados en ORIGEN.md). Servicios que se quedan: db, auth, rest, storage, kong,
-# meta, studio y plantillas (un Caddy mínimo que sirve los correos). Se quitan realtime, imgproxy, functions, analytics,
+# meta, studio y plantillas (un Caddy mínimo que sirve los correos), más avisos (WhatsApp; perfil opcional). Se quitan realtime, imgproxy, functions, analytics,
 # vector y supavisor porque la app no los usa (ver LEEME.md).
 #
 # Lo arranca ../crear_entorno.sh; las variables vienen de .env (permisos 600).
@@ -323,6 +323,49 @@ services:
         "-c",
         "effective_cache_size=3GB"
       ]
+
+  # --- Avisos de WhatsApp (servicio propio, solo API oficial de Meta). Perfil «avisos»: crear_entorno.sh lo
+  # enciende (COMPOSE_PROFILES=avisos en el .env) cuando trae el código del servicio. Puerto solo en 127.0.0.1:
+  # el Caddy del frente expone únicamente /wa/webhook. Habla con la base con el rol avisos_worker (solo wa_*).
+  # En WA_MODO=simulado no sale ninguna petición hacia Meta. ---
+  avisos:
+    profiles: ["avisos"]
+    build:
+      context: ./avisos
+    restart: unless-stopped
+    init: true
+    mem_limit: 128m
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PUERTO_AVISOS:-8090}:8080"
+    # Vivo = el proceso contesta. Que la base aún no tenga el rol o las funciones NO lo hace «no sano»
+    # (así «up --wait» no se cae en un entorno al que todavía no se le sube la base); eso lo dice /wa/salud.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-I",
+          "-c",
+          "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/wa/salud', timeout=4).status == 200 else 1)"
+        ]
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 10s
+    environment:
+      WA_MODO: ${WA_MODO:-simulado}
+      WA_TOKEN: ${WA_TOKEN:-}
+      WA_PHONE_ID: ${WA_PHONE_ID:-}
+      WA_APP_SECRET: ${WA_APP_SECRET:-}
+      WA_VERIFY_TOKEN: ${WA_VERIFY_TOKEN:-}
+      WA_API_VERSION: ${WA_API_VERSION:-v23.0}
+      AVISOS_DSN: postgresql://avisos_worker:${AVISOS_DB_PASSWORD:-}@db:5432/postgres
 
   # --- Plantillas de los correos de código: solo dentro de la red de este entorno (puerto sin publicar).
   # El Caddy de cara a internet es UNO por servidor y vive fuera de los entornos (../frente). ---
