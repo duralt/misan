@@ -662,9 +662,9 @@ class PruebasEndurecimiento(Base):
         st, _ = self.post(payload_plantilla("plantilla_ajena", "APPROVED"))
         self.assertEqual(st, 200)
         self.assertEqual(self.base.de("plantilla"), [])
-        for n in ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado"):
+        for n in ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado", "pago_avisado_org"):
             self.post(payload_plantilla(n, "APPROVED"))
-        self.assertEqual(len(self.base.de("plantilla")), 4)
+        self.assertEqual(len(self.base.de("plantilla")), 5)
 
     # --- 3. errores de la base
     def test_excepcion_de_negocio_da_200_y_el_resto_del_lote_se_procesa(self):

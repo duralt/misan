@@ -40,3 +40,15 @@ Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••123
 
 ## En el servidor
 Lo construye y enciende `infra/crear_entorno.sh` (perfil `avisos` del compose); ver `infra/LEEME.md`. Imagen: `python:3.13-slim` + `psycopg[binary]`.
+
+## Plantillas de WhatsApp
+`plantillas.json` es la fuente única de las 5 plantillas (recordatorio_pago, te_toca_cobrar, pago_confirmado, pago_avisado,
+pago_avisado_org): texto, idioma `es`, categoría UTILITY, parámetros con nombre y ejemplos inventados. Las pruebas comprueban que
+los parámetros de cada cuerpo coinciden con las claves que la base pone en `datos` y con lo que el servicio manda a Meta.
+
+`alta_plantillas.py` las da de alta en la cuenta de Meta (solo biblioteca estándar; no borra ni edita las existentes):
+
+    WA_TOKEN=… WA_WABA_ID=… python3 servicios/avisos/alta_plantillas.py           # ver (no crea nada)
+    WA_TOKEN=… WA_WABA_ID=… python3 servicios/avisos/alta_plantillas.py --crear   # crea las que faltan
+
+Imprime nombre y estado; si Meta rechaza algo, su código y mensaje (nunca el token). Sale con 1 si algo falla.
