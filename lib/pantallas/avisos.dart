@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../real/whatsapp_real.dart';
+import '../servidor/modo.dart';
+import 'real/whatsapp_bloque.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -24,15 +27,20 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
 
   late final TextEditingController _correo;
 
+  /// 0.35.0: el estado del WhatsApp en la versión conectada (en la maqueta no existe).
+  final ControlWa _wa = ControlWa();
+
   @override
   void initState() {
     super.initState();
     _correo = TextEditingController(text: estado.correo);
+    if (modoReal) _wa.cargar();
   }
 
   @override
   void dispose() {
     _correo.dispose();
+    _wa.dispose();
     super.dispose();
   }
 
@@ -59,7 +67,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
-        listenable: estado,
+        listenable: Listenable.merge(<Listenable>[estado, _wa]),
         builder: (BuildContext context, Widget? _) {
           final ThemeData t = Theme.of(context);
           final List<bool> canales = estado.canales;
@@ -70,6 +78,8 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
             children: <Widget>[
               GrupoPorDonde(
                 paraTi: true,
+                // Con el bloque «WhatsApp» disponible, WhatsApp deja de ser una casilla más (el servidor la ignora).
+                sinWhatsApp: modoReal && (_wa.estado?.disponible ?? false),
                 marcados: canales,
                 alCambiar: (int i, bool v) {
                   // WhatsApp y SMS cuestan por mensaje: sin Plus en ningún san, se ofrece Plus.
@@ -116,6 +126,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                     _interruptor(_tipos[i], tipos[i], (bool v) => estado.ponerTipo(i, v)),
                 ],
               ),
+              if (modoReal) BloqueWhatsApp(control: _wa),
             ],
           );
         },

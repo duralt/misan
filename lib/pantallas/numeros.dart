@@ -14,6 +14,7 @@ import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComisi
 import '../real/detalle_cobro.dart' show FilaDetalleCobro, textoPersonasQuePagaron;
 import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
+import 'real/whatsapp_bloque.dart' show LineaWaDelSan;
 import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
 import '../real/divisiones_reales.dart' show divisionesReales;
@@ -103,6 +104,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               child: Text(textoPersonasDelSan(san)!,
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ),
+          if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
           if (modoReal && puedeOrganizar(san))
             Builder(builder: (BuildContext context) {
               final int sinAceptar = sanesReales

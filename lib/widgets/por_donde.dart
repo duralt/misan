@@ -11,10 +11,14 @@ class GrupoPorDonde extends StatelessWidget {
     required this.marcados,
     required this.alCambiar,
     this.paraTi = false,
+    this.sinWhatsApp = false,
   });
 
   /// Avisos a ti: los títulos son los de tu teléfono («Notificación en el teléfono»).
   final bool paraTi;
+
+  /// El WhatsApp se conecta en su propio bloque: aquí no sale como casilla.
+  final bool sinWhatsApp;
 
   final List<bool> marcados;
 
@@ -40,6 +44,7 @@ class GrupoPorDonde extends StatelessWidget {
       titulo: 'Por dónde',
       hijos: <Widget>[
         for (int i = 0; i < _titulos.length; i++)
+          if (!(sinWhatsApp && i == 2))
           MergeSemantics(
             child: Fila(
               titulo: (paraTi ? _titulosParaTi : _titulos)[i],

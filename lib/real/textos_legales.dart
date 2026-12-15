@@ -37,6 +37,7 @@ const String textoAvisoDePrivacidad = r'''# Aviso de privacidad de MiSan (versi�
 - Tu opinión sobre MiSan, si decides darla.
 
 **2. Para qué los usamos.** Solo para que el san funcione: mostrar a quién le toca, anotar los pagos, avisarte lo que pasa en tus sanes y atender los problemas que reportes. No vendemos tus datos ni los usamos para publicidad.
+Si vinculas tu WhatsApp, MiSan usa tu número solo para mandarte los avisos de tu san. Esos mensajes viajan por WhatsApp (Meta).
 
 **3. Quién ve qué.**
 - Las personas de un mismo san ven tu nombre, tus números, tu turno y si tus pagos están enviados o confirmados.
