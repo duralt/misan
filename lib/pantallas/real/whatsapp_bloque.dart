@@ -7,6 +7,10 @@ import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 
+/// Cada texto informativo es su propio nodo de lectura: si no, su etiqueta se funde con la del título del grupo
+/// y la lectura web lo pinta como un grupo sin etiqueta (0.35.1).
+Widget _nodo(Widget texto) => Semantics(container: true, child: texto);
+
 /// El bloque «WhatsApp» de «Avisos a ti» (0.35.0). No sale si el servidor no lo tiene disponible.
 class BloqueWhatsApp extends StatefulWidget {
   const BloqueWhatsApp({super.key, required this.control});
@@ -71,12 +75,12 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(
+                    child: _nodo(Text(
                       e.terminaEn == null || e.terminaEn!.isEmpty
                           ? 'Conectado a tu WhatsApp.'
                           : 'Conectado al WhatsApp que termina en ${e.terminaEn}.',
                       style: t.textTheme.bodyLarge,
-                    ),
+                    )),
                   ),
                   TextButton(onPressed: c.ocupado ? null : _quitar, child: const Text('Quitar')),
                 ],
@@ -87,8 +91,8 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
           hijos = <Widget>[
             Padding(
               padding: lados,
-              child: Text('Falta un paso: responde SÍ en WhatsApp.',
-                  style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+              child: _nodo(Text('Falta un paso: responde SÍ en WhatsApp.',
+                  style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600))),
             ),
           ];
         } else if (c.codigo != null) {
@@ -99,11 +103,11 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('1. Envía el mensaje que se abre en WhatsApp.', style: t.textTheme.bodyLarge),
+                  _nodo(Text('1. Envía el mensaje que se abre en WhatsApp.', style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 4),
-                  Text('2. MiSan te pregunta si quieres conectar. Responde SÍ.', style: t.textTheme.bodyLarge),
+                  _nodo(Text('2. MiSan te pregunta si quieres conectar. Responde SÍ.', style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 8),
-                  Text('Tu código: ${k.codigo} · vale 30 minutos', style: suave),
+                  _nodo(Text('Tu código: ${k.codigo} · vale 30 minutos', style: suave)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -182,7 +186,9 @@ class _EstadoLineaWaDelSan extends State<LineaWaDelSan> {
     final ThemeData t = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-      child: Text(_texto!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      child: Semantics(
+          container: true,
+          child: Text(_texto!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant))),
     );
   }
 }
