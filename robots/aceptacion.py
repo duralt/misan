@@ -2867,6 +2867,44 @@ def r21():
               "paso 6d: B sí debe ver su reporte (id, texto, estado)", None, f"HTTP {st}, {len(r) if isinstance(r, list) else '-'} filas")
         ok_paso(6, "anónimo rechazado, aal1 → falta_segundo_paso, B aal2 → sin_acceso, nota interna oculta a B")
 
+        # ---- 6e. Avisos: bloque «WhatsApp» (A edita, B solo mira)
+        with _ui(pa, "paso 6e: abrir Avisos"):
+            pa.click("#menu button[data-sec=avisos]")
+            pa.wait_for_selector(".wa .salud .etiqueta", state="visible", timeout=15000)
+            rotulo = pa.text_content(".wa .salud .etiqueta").strip()
+            plantillas = [x.strip() for x in pa.locator(".wa .lista .fila .fila-titulo").all_inner_texts()]
+        exige(rotulo in ("Encendido", "En pausa", "Falta el número de MiSan"), "paso 6e: el bloque WhatsApp debe traer una de las tres etiquetas", None, f"etiqueta: {rotulo[:30]}")
+        exige(plantillas == ["Recordatorio de pago", "Te toca cobrar", "Pago confirmado", "Pago avisado"], "paso 6e: el bloque debe listar las cuatro plantillas", None, f"{len(plantillas)} plantillas: {' | '.join(plantillas)[:120]}")
+        with _ui(pa, "paso 6e: Pausar los envíos"):
+            pa.click(".wa button:has-text('Pausar los envíos')")
+            pa.click(".wa button:has-text('Sí, pausar')")
+            pa.wait_for_selector(".wa .salud .etiqueta:has-text('En pausa')", state="visible", timeout=15000)
+        exige(config_leer("wa_pausado") == "si", "paso 6e: en la base wa_pausado debe ser «si»", None, f"vale {config_leer('wa_pausado')}")
+        with _ui(pa, "paso 6e: Reanudar los envíos"):
+            pa.click(".wa button:has-text('Reanudar los envíos')")
+            pa.wait_for_selector(".wa .salud .etiqueta:has-text('Encendido'), .wa .salud .etiqueta:has-text('Falta el número de MiSan')", state="visible", timeout=15000)
+        exige(config_leer("wa_pausado") == "no", "paso 6e: en la base wa_pausado debe volver a «no»", None, f"vale {config_leer('wa_pausado')}")
+        for nuevo in ("5", "6"):
+            with _ui(pa, f"paso 6e: «Tope por persona al día» a {nuevo}"):
+                pa.fill("form.wa-campo:has-text('Tope por persona al día') input", nuevo)
+                pa.click("form.wa-campo:has-text('Tope por persona al día') button[type=submit]")
+                for _ in range(15):   # la nota «Guardado.» de la vuelta anterior sigue en pantalla: se espera primero a la base y luego al repintado
+                    if config_leer("wa_tope_destino") == nuevo:
+                        break
+                    time.sleep(1)
+                pa.wait_for_timeout(1500)
+                pa.wait_for_selector(".wa .nota:has-text('Guardado.')", state="visible", timeout=15000)
+            exige(config_leer("wa_tope_destino") == nuevo, f"paso 6e: en la base wa_tope_destino debe ser {nuevo}", None, f"vale {config_leer('wa_tope_destino')}")
+        with _ui(pb, "paso 6e: B abre Avisos"):
+            pb.click("#menu button[data-sec=avisos]")
+            pb.wait_for_selector(".wa .salud .etiqueta", state="visible", timeout=15000)
+            editables = pb.locator(".wa button, .wa input, .wa select, .wa textarea").count()
+        exige(editables == 0, "paso 6e: B (solo vista) no debe ver botones ni campos en el bloque WhatsApp", None, f"{editables} controles")
+        with _ui(pa, "paso 6e: Bitácora con «guardar avisos»"):
+            pa.click("#menu button[data-sec=bitacora]")
+            pa.locator("#panel .fila", has_text="wa_tope_destino").first.wait_for(state="visible", timeout=15000)
+        ok_paso("6e", "Avisos: pausa, reanudar, tope 5 y 6, B sin controles, bitácora")
+
         # ---- 7. A quita el acceso de B desde la página
         with _ui(pa, "paso 7: Accesos, quitar el acceso de B"):
             pa.click("#menu button[data-sec=accesos]")
@@ -2895,12 +2933,180 @@ def r21():
         if reporte:
             st2, r = u.http("DELETE", f"/rest/v1/reportes?id=eq.{reporte}", llave=u.SERVICIO)
             sucio = sucio or st2 >= 300
+        for k_, v_ in (('wa_pausado', 'no'), ('wa_tope_destino', '6')):
+            st3, _r = u.http('POST', '/rest/v1/avisos_config?on_conflict=clave', {'clave': k_, 'valor': v_}, llave=u.SERVICIO, extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
+            sucio = sucio or st3 >= 300
         print(f"      R21 limpieza de accesos y reporte: {'con restos' if sucio else 'completa'} (las cuentas las borra la limpieza general)", flush=True)
+
+
+# ------------------------------------------------------------------ R20: avisos por WhatsApp (servicio de QA en modo simulado)
+def config_poner(clave, valor, paso):
+    st, r = u.http("POST", "/rest/v1/avisos_config?on_conflict=clave", {"clave": clave, "valor": valor}, llave=u.SERVICIO,
+                   extra={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    if st >= 300:
+        raise Falla(f"{paso}: no puedo escribir «{clave}» en avisos_config con la llave de servicio", "", f"HTTP {st} {u.limpio(u.msg(r))[:80]}")
+
+
+def config_leer(clave):
+    filas = g.sdb(f"avisos_config?clave=eq.{clave}&select=valor")
+    return filas[0]["valor"] if filas else None
+
+
+def wa_entra(celular, texto, id_mensaje, paso):
+    """Simula un mensaje entrante (en simulado no entra nada por el webhook). Devuelve el JSON {accion, responder}."""
+    st, r = u.http("POST", "/rest/v1/rpc/wa_recibir", {"p_wa": celular.lstrip("+"), "p_texto": texto, "p_mensaje_id": id_mensaje}, llave=u.SERVICIO)
+    if st >= 300 or not isinstance(r, dict):
+        raise Falla(f"{paso}: wa_recibir debe responder", "", f"HTTP {st} {u.limpio(u.msg(r))[:80]}")
+    return r
+
+
+def msgs_wa(P, plantilla=None):
+    filtro = f"&plantilla=eq.{plantilla}" if plantilla else ""
+    return g.sdb(f"mensajes?persona_id=eq.{P.id}&canal=eq.whatsapp{filtro}&select=id,plantilla,estado,error&order=id.asc") or []
+
+
+def esperar_msg(P, plantilla, estado, segundos, paso, n=1):
+    """Espera a que haya al menos n avisos de esa plantilla y el último llegue a `estado`."""
+    fin = time.time() + segundos
+    filas = []
+    while time.time() < fin:
+        filas = msgs_wa(P, plantilla)
+        if len(filas) >= n and filas[-1]["estado"] == estado:
+            return filas
+        time.sleep(4)
+    raise Falla(f"{paso}: el aviso «{plantilla}» debe quedar {estado} en {segundos} s", "",
+                f"{len(filas)} avisos; estados: {[x['estado'] for x in filas]}; errores: {[x['error'] for x in filas if x['error']]}")
+
+
+def ir_avisos(p, paso):
+    toco(p, r"^Perfil$", f"{paso}: pestaña Perfil", espera=10)
+    p.wait_for_timeout(1500)
+    toco(p, r"Avisos por WhatsApp", f"{paso}: fila «Avisos por WhatsApp»", espera=10)
+    veo(p, r"Avisos a ti", f"{paso}: pantalla «Avisos a ti»")
+    p.wait_for_timeout(1500)
+
+
+def r20():
+    """Avisos por WhatsApp: conexión en dos pasos, cola de pagos, pausa, BAJA. El servicio de QA está en modo simulado."""
+    entorno_admin()   # misma protección que R21: la base de este destino debe declararse de pruebas
+    config_poner("wa_numero_publico", "18095550100", "paso 1")
+    config_poner("wa_pausado", "no", "paso 1")
+    try:
+        sfx = u.CORRIDA[:4]
+        O = g.cuenta("r20o", "Olga", "Veinte", creadas=g.CREADAS)
+        M = g.cuenta("r20m", "Marisol", "Veinte", creadas=g.CREADAS)
+        X = g.cuenta("r20x", "Ximena", "Veinte", creadas=g.CREADAS)
+        Y = g.cuenta("r20y", "Yadira", "Veinte", creadas=g.CREADAS)
+        f0 = g.hoy() - timedelta(days=21)
+        sid = g.crear_san(O, "San R20 " + sfx, cuota=1000, cupo=4, primer_pago=f0.isoformat())
+        gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]}]
+        for n, r_ in ((2, X), (3, Y), (4, M)):
+            gente.append({"nombre": f"{r_.nombre} {r_.apellido}", "telefono": r_.telefono, "numeros": 1, "cobros": [{"n": n, "numeros": 1, "pedido": True}]})
+        g.armar(O, sid, g.fechas_semanales(f0, 4), gente)
+        for r_ in (X, Y, M):
+            g.aceptar(sid, r_)
+        st, _ = O.rpc("activar_san", p_san=sid)
+        if st >= 300:
+            O.rpc("sortear_reparto", p_san=sid)
+            O.rpc("activar_san", p_san=sid)
+        mid = {r_.letra: g.miembro_de(sid, r_) for r_ in (O, M, X, Y)}
+        fechas = {x["n"]: x["id"] for x in g.sdb(f"fechas?san_id=eq.{sid}&select=id,n&order=n.asc")}
+        exige(len(fechas) == 4 and all(mid.values()), "paso 1: el san de prueba debe quedar armado con cuatro personas y cuatro fechas", None, f"{len(fechas)} fechas")
+        ok_paso20(1, "número de MiSan puesto, san activo de cuatro")
+
+        def paga_y_confirma(n, cobra):
+            pid = g.pagar(M, fechas[n], mid[cobra.letra])
+            exige(pid is not None, f"M debe poder avisar su pago de la fecha {n}", None, "enviar_pago no devolvió el pago")
+            g.confirmar(cobra, pid)
+            est = (g.sdb(f"pagos?id=eq.{pid}&select=estado") or [{}])[0].get("estado")
+            exige(est == "confirmado", f"el pago de la fecha {n} debe quedar confirmado", None, f"estado {est}")
+            return pid
+
+        # ---- 2. M: Perfil → Avisos por WhatsApp → casilla → Conectar → código
+        p = g.abrir(M)
+        M.pagina = p
+        ir_avisos(p, "paso 2")
+        veo(p, r"Quiero recibir los avisos", "paso 2: debe salir el bloque «WhatsApp» con su casilla")
+        toco(p, r"Quiero recibir los avisos", "paso 2: marcar la casilla")
+        p.wait_for_timeout(600)
+        toco(p, r"^Conectar WhatsApp$", "paso 2: «Conectar WhatsApp»")
+        veo(p, r"Tu código: [A-Z2-9]{6}", "paso 2: debe quedar a la vista «Tu código: …»", espera=20)
+        codigo = next((m_.group(1) for m_ in (re.search(r"Tu código: ([A-Z2-9]{6})", t) for t in u.leidos(p)) if m_), "")
+        exige(len(codigo) == 6, "paso 2: no se pudo leer el código", p, "")
+        ok_paso20(2, "casilla, conectar y código a la vista")
+
+        # ---- 3. entra «Mi código es …» → por_confirmar
+        r3 = wa_entra(M.telefono, f"Mi código es {codigo}", f"r20-{u.CORRIDA}-1", "paso 3")
+        exige(r3.get("accion") == "por_confirmar", "paso 3: wa_recibir con el código debe dar por_confirmar", None, f"accion: {r3.get('accion')}")
+        resp = str(r3.get("responder") or "")
+        exige(M.correo not in resp and M.correo.split("@")[0] not in resp, "paso 3: la respuesta no debe traer el correo completo", None, "la respuesta trae el correo")
+        veo(p, r"Falta un paso: responde S[ÍI] en WhatsApp", "paso 3: la app debe decir «Falta un paso: responde SÍ en WhatsApp.»", espera=40)
+        ok_paso20(3, "por_confirmar sin correo completo; la app pide el SÍ")
+
+        # ---- 4. SI → vinculado
+        r4 = wa_entra(M.telefono, "SI", f"r20-{u.CORRIDA}-2", "paso 4")
+        exige(r4.get("accion") == "vinculado", "paso 4: wa_recibir con SI debe dar vinculado", None, f"accion: {r4.get('accion')}")
+        ult4 = M.telefono[-4:]
+        veo(p, rf"Conectado al WhatsApp que termina en {ult4}", "paso 4: la app debe decir «Conectado al WhatsApp que termina en …»", espera=40)
+        ok_paso20(4, "vinculado y la app lo muestra")
+
+        # ---- 5. el mismo id otra vez → nada
+        r5 = wa_entra(M.telefono, "SI", f"r20-{u.CORRIDA}-2", "paso 5")
+        exige(r5.get("accion") == "nada", "paso 5: repetir el mismo mensaje debe dar nada", None, f"accion: {r5.get('accion')}")
+        ok_paso20(5, "mensaje repetido sin efecto")
+
+        # ---- 6. pago de M confirmado → pago_confirmado por whatsapp → enviado
+        paga_y_confirma(1, O)
+        filas = esperar_msg(M, "pago_confirmado", "enviado", 90, "paso 6")
+        av = msgs_wa(O, "pago_avisado")
+        ok_paso20(6, f"pago_confirmado enviado; pago_avisado para quien verifica: {len(av)} (esa persona no tiene WhatsApp conectado, no se exige)")
+
+        # ---- 7. línea de quien organiza
+        q = g.a_san(O, "San R20 " + sfx)
+        q.wait_for_timeout(1500)
+        veo(q, r"1 de 4 personas reciben avisos por WhatsApp", "paso 7: la pantalla del san de quien organiza debe decir «1 de 4 personas reciben avisos por WhatsApp»", espera=25)
+        ok_paso20(7, "línea de WhatsApp de quien organiza")
+
+        # ---- 8. pausa
+        config_poner("wa_pausado", "si", "paso 8")
+        paga_y_confirma(2, X)
+        filas = esperar_msg(M, "pago_confirmado", "pendiente", 20, "paso 8", n=2)
+        time.sleep(45)
+        filas = msgs_wa(M, "pago_confirmado")
+        exige(len(filas) == 2 and filas[-1]["estado"] == "pendiente", "paso 8: en pausa el aviso debe seguir pendiente a los 45 s", None, f"estados: {[x['estado'] for x in filas]}")
+        config_poner("wa_pausado", "no", "paso 8")
+        esperar_msg(M, "pago_confirmado", "enviado", 90, "paso 8", n=2)
+        ok_paso20(8, "en pausa quedó pendiente; al reanudar pasó a enviado")
+
+        # ---- 9. BAJA
+        antes = len(msgs_wa(M))
+        r9_ = wa_entra(M.telefono, "BAJA", f"r20-{u.CORRIDA}-3", "paso 9")
+        exige(r9_.get("accion") == "baja", "paso 9: wa_recibir con BAJA debe dar baja", None, f"accion: {r9_.get('accion')}")
+        p2 = g.abrir(M)
+        M.pagina = p2
+        ir_avisos(p2, "paso 9")
+        veo(p2, r"Conectar WhatsApp", "paso 9: la app de M debe volver al estado sin conectar")
+        exige(not hay(p2, r"Conectado al WhatsApp"), "paso 9: la app no debe decir que sigue conectada", p2, "")
+        paga_y_confirma(3, Y)
+        time.sleep(5)
+        despues = len(msgs_wa(M))
+        exige(despues == antes, "paso 9: tras la baja un aviso nuevo para M no debe encolarse por whatsapp", None, f"avisos whatsapp de M: {antes} antes, {despues} después")
+        ok_paso20(9, "baja: la app vuelve a sin conectar y no se encola más")
+    finally:
+        try:
+            config_poner("wa_pausado", "no", "limpieza")
+            print("      R20 limpieza: wa_pausado en «no» (las cuentas las borra la limpieza general)", flush=True)
+        except Falla as ex:
+            print(f"MAL   R20 limpieza: no se pudo dejar wa_pausado en «no» ({ex.base})", flush=True)
+
+
+def ok_paso20(n, que):
+    print(f"      R20 paso {n}: bien ({que})", flush=True)
 
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R21", r21)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21)]
 PENDIENTES = {}
 
 
