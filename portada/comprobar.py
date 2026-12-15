@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Comprueba portada/index.html. Sale con error si algo falla."""
-import os, re, sys
+import os, re, subprocess, sys
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 h = open(RUTA, encoding="utf-8").read()
@@ -26,6 +26,26 @@ exige("https://app.misan.do/" in h, "falta: https://app.misan.do/")
 for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"'):
     exige(t not in h, "no debe estar: " + t)
 exige(len(h.encode("utf-8")) < 600 * 1024, "pesa 600 KB o más")
+
+# Páginas legales (privacidad y términos): existen, están al día con el .dart y no tienen relleno.
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for nombre in ("privacidad", "terminos"):
+    ruta = os.path.join(os.path.dirname(RUTA), nombre, "index.html")
+    if not os.path.isfile(ruta):
+        fallos.append("falta portada/%s/index.html" % nombre)
+        continue
+    pagina = open(ruta, encoding="utf-8").read()
+    sin_css = re.sub(r"<style>.*?</style>", "", pagina, flags=re.S)
+    exige(not re.search(r"\[[^\]\n]*\]", sin_css), "%s: quedan corchetes de relleno" % nombre)
+    exige("{{" not in pagina, "%s: queda un hueco {{" % nombre)
+    exige("<script" not in pagina, "%s: no debe llevar JavaScript" % nombre)
+    exige('href="/terminos/"' in h and 'href="/privacidad/"' in h, "la portada debe enlazar a /terminos/ y /privacidad/")
+gen = os.path.join(RAIZ, "tools", "generar_legales.py")
+if os.path.isfile(gen):
+    r = subprocess.run([sys.executable, "-I", gen, "--comprobar"], capture_output=True, text=True)
+    exige(r.returncode == 0, "generar_legales.py --comprobar falla: " + (r.stdout + r.stderr).strip())
+else:
+    fallos.append("falta tools/generar_legales.py")
 
 if fallos:
     print("FALLA:")
