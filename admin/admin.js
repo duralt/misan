@@ -588,7 +588,7 @@
     var hoy = wa.hoy || {};
     var caja = h('div', { class: 'bloque wa' }, h('h3', { text: 'WhatsApp' }),
       h('div', { class: 'salud' }, etiqueta(estado[0], estado[1]),
-        h('span', { class: 'salud-texto tabular', text: 'Hoy: ' + num(hoy.enviados) + ' enviados · ' + num(hoy.pendientes) + ' en cola · ' + num(hoy.omitidos) + ' omitidos · ' + num(hoy.fallidos) + ' fallidos' })),
+        h('span', { class: 'salud-texto tabular', text: 'Hoy: ' + num(hoy.enviados) + (hoy.enviados === 1 ? ' enviado · ' : ' enviados · ') + num(hoy.pendientes) + ' en cola · ' + num(hoy.omitidos) + (hoy.omitidos === 1 ? ' omitido · ' : ' omitidos · ') + num(hoy.fallidos) + (hoy.fallidos === 1 ? ' fallido' : ' fallidos') })),
       h('p', { class: 'sub', text: wa.vinculados === 1 ? '1 persona tiene WhatsApp conectado.' : num(wa.vinculados) + ' personas tienen WhatsApp conectado.' }));
     var lp = h('div', { class: 'lista' });
     (wa.plantillas || []).forEach(function (p) {

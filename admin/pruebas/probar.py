@@ -454,7 +454,7 @@ def whatsapp_etiquetas_de_estado(nav, base):
         c.seccion("Avisos")
         expect(p.locator("#panel .etiqueta", has_text=texto).first).to_be_visible()
         if texto == "Encendido":
-            expect(p.locator("#panel")).to_contain_text("41 enviados · 3 en cola · 2 omitidos · 1 fallidos")
+            expect(p.locator("#panel")).to_contain_text("41 enviados · 3 en cola · 2 omitidos · 1 fallido")
             expect(p.locator("#panel")).to_contain_text("12 personas tienen WhatsApp conectado")
         c.limpio(); c.cerrar()
     c = Ctx(nav, base, sim.Api(datos=wa_datos(vinculados=1))); p = c.entrar(); c.seccion("Avisos")
