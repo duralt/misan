@@ -439,6 +439,110 @@ def editor_a_medida_no_ofrece_control_en_accesos(nav, base):
     c.limpio(); c.cerrar()
 
 
+def wa_datos(**cambios):
+    d = sim.datos_base()["admin_avisos"]
+    wa = d["ajustes"]["whatsapp"]
+    for k, v in cambios.items():
+        wa[k] = v
+    return {"admin_avisos": d}
+
+
+@prueba
+def whatsapp_etiquetas_de_estado(nav, base):
+    for cambios, texto in (({"numero_publico": None}, "Falta el número de MiSan"), ({"pausado": True}, "En pausa"), ({}, "Encendido")):
+        c = Ctx(nav, base, sim.Api(datos=wa_datos(**cambios))); p = c.entrar()
+        c.seccion("Avisos")
+        expect(p.locator("#panel .etiqueta", has_text=texto).first).to_be_visible()
+        if texto == "Encendido":
+            expect(p.locator("#panel")).to_contain_text("41 enviados · 3 en cola · 2 omitidos · 1 fallidos")
+            expect(p.locator("#panel")).to_contain_text("12 personas tienen WhatsApp conectado")
+        c.limpio(); c.cerrar()
+    c = Ctx(nav, base, sim.Api(datos=wa_datos(vinculados=1))); p = c.entrar(); c.seccion("Avisos")
+    expect(p.locator("#panel")).to_contain_text("1 persona tiene WhatsApp conectado")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_plantillas_con_cada_estado(nav, base):
+    pl = [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
+          {"nombre": "pago_confirmado", "estado": "paused"}, {"nombre": "pago_avisado", "estado": "disabled"}]
+    c = Ctx(nav, base, sim.Api(datos=wa_datos(plantillas=pl))); p = c.entrar(); c.seccion("Avisos")
+    for nombre, estado in (("Recordatorio de pago", "Aprobada"), ("Te toca cobrar", "En revisión"), ("Pago confirmado", "Pausada por Meta"), ("Pago avisado", "Desactivada")):
+        expect(p.locator("#panel .fila", has_text=nombre).locator(".etiqueta", has_text=estado)).to_be_visible()
+    c.limpio(); c.cerrar()
+    pl = [{"nombre": "recordatorio_pago", "estado": "rejected"}, {"nombre": "te_toca_cobrar", "estado": None},
+          {"nombre": "pago_confirmado", "estado": "in_appeal"}, {"nombre": "pago_avisado", "estado": "approved"}]
+    c = Ctx(nav, base, sim.Api(datos=wa_datos(plantillas=pl))); p = c.entrar(); c.seccion("Avisos")
+    expect(p.locator("#panel .fila", has_text="Recordatorio de pago").locator(".etiqueta", has_text="Rechazada")).to_be_visible()
+    expect(p.locator("#panel .fila", has_text="Te toca cobrar").locator(".etiqueta", has_text="Sin registrar en Meta")).to_be_visible()
+    expect(p.locator("#panel .fila", has_text="Pago confirmado").locator(".etiqueta", has_text="in_appeal")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_nivel_uno_sin_controles(nav, base):
+    perm = dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=0)
+    c = Ctx(nav, base, sim.Api(rol="vista", permisos=perm)); p = c.entrar(); c.seccion("Avisos")
+    expect(p.locator("#panel")).to_contain_text("Encendido")
+    expect(p.locator("#panel")).to_contain_text("300")
+    expect(p.locator("#panel input")).to_have_count(0)
+    expect(p.get_by_role("button", name="Guardar")).to_have_count(0)
+    expect(p.get_by_role("button", name="Pausar los envíos")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_pausar_con_confirmacion_y_reanudar(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    p.get_by_role("button", name="Pausar los envíos").click()
+    expect(p.locator("#panel")).to_contain_text("Lo que lleve más de 18 horas en cola ya no se envía.")
+    p.get_by_role("button", name="No", exact=True).click()
+    assert not api.llamadas_a("admin_avisos_guardar"), "«No» no debe llamar nada"
+    p.get_by_role("button", name="Pausar los envíos").click()
+    p.get_by_role("button", name="Sí, pausar").click()
+    expect(p.locator("#panel .etiqueta", has_text="En pausa").first).to_be_visible()
+    assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_pausado", "p_valor": "si"}]
+    p.get_by_role("button", name="Reanudar los envíos").click()
+    expect(p.locator("#panel .etiqueta", has_text="Encendido").first).to_be_visible()
+    assert api.llamadas_a("admin_avisos_guardar")[-1] == {"p_clave": "wa_pausado", "p_valor": "no"}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_guardar_valores_y_repintar(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    antes = len(api.llamadas_a("admin_avisos"))
+    p.get_by_label("Tope de mensajes al día").fill("500")
+    p.locator(".wa-campo", has_text="Tope de mensajes al día").get_by_role("button", name="Guardar").click()
+    expect(p.locator("#panel")).to_contain_text("Guardado.")
+    assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_tope_diario", "p_valor": "500"}]
+    assert len(api.llamadas_a("admin_avisos")) == antes + 1, "debe volver a pedir admin_avisos"
+    expect(p.get_by_label("Tope de mensajes al día")).to_have_value("500")
+    for etiqueta, clave, valor in (("Tope por persona al día", "wa_tope_destino", "5"), ("Número de WhatsApp de MiSan", "wa_numero_publico", "18095550999"),
+                                   ("Gratis para todos hasta", "wa_gratis_hasta", "2027-03-15")):
+        p.get_by_label(etiqueta).fill(valor)
+        n = len(api.llamadas_a("admin_avisos_guardar"))
+        p.locator(".wa-campo", has_text=etiqueta).get_by_role("button", name="Guardar").click()
+        for _ in range(50):
+            if len(api.llamadas_a("admin_avisos_guardar")) > n:
+                break
+            p.wait_for_timeout(100)
+        expect(p.locator("#panel")).to_contain_text("Guardado.")
+        p.wait_for_timeout(300)  # que termine de repintar antes de escribir en el campo siguiente
+        assert api.llamadas_a("admin_avisos_guardar")[-1] == {"p_clave": clave, "p_valor": valor}, api.llamadas_a("admin_avisos_guardar")
+    expect(p.locator("#panel")).to_contain_text("Solo números, con el código del país.")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_dato_invalido_muestra_mensaje(nav, base):
+    api = sim.Api(errores={"admin_avisos_guardar": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    p.get_by_label("Tope por persona al día").fill("99")
+    p.locator(".wa-campo", has_text="Tope por persona al día").get_by_role("button", name="Guardar").click()
+    expect(p.locator("#panel")).to_contain_text("Ese valor no sirve.")
+    c.limpio(); c.cerrar()
+
+
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
