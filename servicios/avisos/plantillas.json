@@ -1,0 +1,44 @@
+{
+  "plantillas": [
+    {
+      "name": "recordatorio_pago",
+      "language": "es",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: mañana, {{fecha}}, toca pagar tu cuota de {{monto}} en el san {{san}}. Si ya pagaste, avísalo en la app.",
+      "ejemplos": {"fecha": "mar 16 dic", "monto": "RD$ 1,500", "san": "San de Prueba"}
+    },
+    {
+      "name": "te_toca_cobrar",
+      "language": "es",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: este {{fecha}} te toca cobrar {{monto}} en el san {{san}}. Entra a la app para ver cómo va.",
+      "ejemplos": {"fecha": "mar 16 dic", "monto": "RD$ 15,000", "san": "San de Prueba"}
+    },
+    {
+      "name": "pago_confirmado",
+      "language": "es",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{organiza}} confirmó tu pago de {{monto}} en el san {{san}}. Ya quedó anotado.",
+      "ejemplos": {"organiza": "Ana", "monto": "RD$ 1,500", "san": "San de Prueba"}
+    },
+    {
+      "name": "pago_avisado",
+      "language": "es",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{nombre}} avisó su pago de {{monto}} en el san {{san}}. Entra a verificarlo.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "san": "San de Prueba"}
+    },
+    {
+      "name": "pago_avisado_org",
+      "language": "es",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "recibe": "Marta", "san": "San de Prueba"}
+    }
+  ]
+}
