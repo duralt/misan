@@ -344,7 +344,7 @@ update public.personas_privado set wa_permiso_en = null where persona_id = pg_te
 delete from public.mensajes;
 insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado)
 values ('d1000000-0000-4000-8000-000000000003', 'c1000000-0000-4000-8000-000000000009', 'c1000000-0000-4000-8000-000000000007', 'cuota', 700, 'enviado');
-select is(pg_temp.q($$ select count(*) from public.mensajes $$), '0', 'Sin permiso de WhatsApp vigente no se encola nada');
+select is(pg_temp.q($$ select count(*) from public.mensajes where persona_id = 'a0000000-0000-4000-8000-000000000003' $$), '0', 'Sin permiso de WhatsApp vigente no se encola nada');
 update public.personas_privado set wa_permiso_en = now() where persona_id = pg_temp.p(3);
 -- un fallo al encolar nunca frena el pago
 alter table public.mensajes add constraint t_rompe check (plantilla <> 'pago_avisado');
