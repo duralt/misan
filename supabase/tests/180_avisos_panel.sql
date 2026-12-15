@@ -124,7 +124,7 @@ delete from public.avisos_config where clave = 'wa_pausado';
 insert into public.avisos_config (clave, valor) values ('wa_plantilla_recordatorio_pago', 'approved') on conflict (clave) do update set valor = excluded.valor;
 select pg_temp.como(pg_temp.p(1));
 select is(public.admin_avisos() -> 'ajustes', '{"whatsapp":{"pausado":false,"numero_publico":"18095559999","tope_diario":150,"tope_destino":6,"gratis_hasta":"2027-06-14",
-  "plantillas":[{"nombre":"recordatorio_pago","estado":"approved"},{"nombre":"te_toca_cobrar","estado":null},{"nombre":"pago_confirmado","estado":null},{"nombre":"pago_avisado","estado":null}],
+  "plantillas":[{"nombre":"recordatorio_pago","estado":"approved"},{"nombre":"te_toca_cobrar","estado":null},{"nombre":"pago_confirmado","estado":null},{"nombre":"pago_avisado","estado":null},{"nombre":"pago_avisado_org","estado":null}],
   "vinculados":2,"hoy":{"enviados":1,"pendientes":2,"omitidos":1,"fallidos":1}}}'::jsonb, 'ajustes.whatsapp tiene exactamente la forma acordada');
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.admin_avisos()) k), 'ajustes,por_canal,ultimos_fallos', 'admin_avisos conserva sus claves');
 reset role;
