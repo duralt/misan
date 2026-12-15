@@ -5,7 +5,7 @@
 -- primera fecha pasa al 21 dic (cobra Yokasta 7,500 netos; Junior debe 1,000, Darío 1,500, Ana y Eddy 2,500).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(141);
+select plan(176);
 -- Solo para que pgTAP pueda correr con el rol del servicio dentro de esta prueba (el rollback lo deshace).
 grant usage on schema extensions to avisos_worker;
 
@@ -45,6 +45,7 @@ begin
   select codigo into v_cod from public.wa_pedir_codigo();
   perform pg_temp.como_worker();
   v_r := public.wa_recibir(pg_temp.tel(n), 'Quiero recibir los avisos de MiSan. Mi código es ' || v_cod, p_msg);
+  v_r := public.wa_recibir(pg_temp.tel(n), 'Sí', p_msg || '-si');
   reset role;
   return v_r;
 end $f$;
@@ -103,7 +104,7 @@ select ok((select valor::date from public.avisos_config where clave = 'wa_gratis
 
 -- ===== 2. Sin número configurado nada está disponible =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"termina_en":null,"desde":null}'::jsonb, 'Sin número público: no disponible');
+select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null}'::jsonb, 'Sin número público: no disponible');
 select throws_ok($$ select * from public.wa_pedir_codigo() $$, 'P0001', 'avisos_no_disponibles', 'Sin número público: avisos_no_disponibles');
 select pg_temp.como(null);
 select ok(pg_temp.err($$ select * from public.wa_pedir_codigo() $$) like 'permission denied%', 'Sin sesión no se pide código');
@@ -120,7 +121,7 @@ update public.avisos_config set valor = '2099-01-01' where clave = 'wa_gratis_ha
 
 -- ===== 3. Pedir código =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"termina_en":null,"desde":null}'::jsonb, 'Con número público: disponible y sin vincular');
+select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null}'::jsonb, 'Con número público: disponible y sin vincular');
 select set_config('t.c1', (select codigo from public.wa_pedir_codigo()), true);
 select ok(current_setting('t.c1') ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$', 'El código son 6 caracteres sin letras confusas');
 select is((select numero from public.wa_pedir_codigo()), '18095559999', 'El número público sale solo con dígitos');
@@ -131,8 +132,9 @@ select is(pg_temp.q($$ select count(*) from public.wa_codigos where codigo_hash 
 select pg_temp.como(pg_temp.p(1));
 select set_config('t.c1', (select codigo from public.wa_pedir_codigo()), true);
 select pg_temp.como_worker();
-select is(public.wa_recibir('18095550001', 'Quiero recibir los avisos de MiSan. Mi código es ' || current_setting('t.c1'), 'm-vieja') ->> 'accion', 'vinculado',
-  'El último código pedido sirve');
+select is(public.wa_recibir('18095550001', 'Quiero recibir los avisos de MiSan. Mi código es ' || current_setting('t.c1'), 'm-vieja') ->> 'accion', 'por_confirmar',
+  'El último código pedido sirve, pero pide confirmar');
+select is(public.wa_recibir('18095550001', 'SÍ', 'm-vieja-si') ->> 'accion', 'vinculado', 'Con el SÍ queda vinculada');
 
 -- ===== 4. Vincular =====
 select pg_temp.como(pg_temp.p(1));
@@ -148,7 +150,7 @@ select is(pg_temp.q($$ select (wa_permiso_en is not null and telefono = '+180955
 select is(pg_temp.q($$ select count(*) from public.wa_codigos where persona_id = 'a0000000-0000-4000-8000-000000000001' $$), '0', 'El código se gasta al usarlo');
 
 -- respuesta exacta al vincular (persona 2)
-select is((select pg_temp.vincular(2, 'm-2')), '{"accion":"vinculado","responder":"Listo, Darío. Desde ahora MiSan te avisa por aquí. Para dejar de recibirlos escribe BAJA."}'::jsonb,
+select is((select pg_temp.vincular(2, 'm-2')), '{"accion":"vinculado","responder":"Listo, Darío. Desde ahora MiSan te avisa por aquí. Para dejar de recibir avisos escribe BAJA."}'::jsonb,
   'Al vincular responde con el texto acordado');
 select pg_temp.como_worker();
 select is(public.wa_recibir('18095550002', 'Quiero recibir los avisos de MiSan. Mi código es XXXXXX', 'm-2'), '{"accion":"nada","responder":null}'::jsonb,
@@ -157,7 +159,8 @@ select is(pg_temp.q($$ select count(*) from public.wa_entrantes where mensaje_id
 select pg_temp.como(pg_temp.p(2));
 select set_config('t.c2', (select codigo from public.wa_pedir_codigo()), true);
 select pg_temp.como_worker();
-select public.wa_recibir('18095550002', 'mi codigo es ' || current_setting('t.c2'), 'm-2b');
+select is(public.wa_recibir('18095550002', 'mi codigo es ' || current_setting('t.c2'), 'm-2b') ->> 'accion', 'por_confirmar', 'Un código vigente pide confirmación');
+select is(public.wa_recibir('18095550002', 'si', 'm-2s') ->> 'accion', 'vinculado', 'El SÍ (en minúsculas y sin acento) conecta');
 select is(public.wa_recibir('18095550002', 'mi codigo es ' || current_setting('t.c2'), 'm-2c') ->> 'accion', 'codigo_invalido', 'Un código ya usado no sirve otra vez');
 
 -- código vencido
@@ -182,7 +185,8 @@ reset role;
 select is(pg_temp.q($$ select count(*) from public.personas_privado where wa_permiso_en is not null and persona_id in ('a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004') $$), '0',
   'Con un código ajeno no se vincula ni a quien lo pidió ni a quien lo mandó');
 select pg_temp.como_worker();
-select is(public.wa_recibir('18095550003', 'Mi código es ' || current_setting('t.c3'), 'm-3b') ->> 'accion', 'vinculado', 'El código ajeno no se quemó: su dueña aún lo puede usar');
+select is(public.wa_recibir('18095550003', 'Mi código es ' || current_setting('t.c3'), 'm-3b') ->> 'accion', 'por_confirmar', 'El código ajeno no se quemó: su dueña aún lo puede usar');
+select is(public.wa_recibir('18095550003', 'Sí.', 'm-3b-si') ->> 'accion', 'vinculado', 'Y con su SÍ se vincula');
 
 -- código desconocido, texto suelto y entradas raras
 select is(public.wa_recibir('18095550004', 'mi código es ZZZZZZ', 'm-4b') ->> 'accion', 'codigo_invalido', 'Un código desconocido no sirve');
@@ -346,6 +350,8 @@ alter table public.mensajes drop constraint t_rompe;
 select is(pg_temp.q($$ select count(*) from public.pagos where monto = 800 $$), '1', 'Y el pago quedó guardado');
 
 -- ===== 8. Toma por el servicio =====
+-- (aquí se manda todo al mismo teléfono: se sube el tope por destino para probar el resto; la sección 12 lo prueba con su 6)
+update public.avisos_config set valor = '1000' where clave = 'wa_tope_destino';
 delete from public.mensajes;
 insert into public.mensajes (persona_id, destino, canal, plantilla, datos, san_id, estado, clave)
 select pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{"fecha":"21 dic","monto":"RD$1,000","san":"San de la oficina"}', 'b0000000-0000-4000-8000-000000000001', 'pendiente', 't-' || g
@@ -494,10 +500,98 @@ select public.wa_plantilla('recordatorio_pago', 'paused');
 reset role;
 select is(pg_temp.q($$ select valor from public.avisos_config where clave = 'wa_plantilla_recordatorio_pago' $$), 'paused', 'wa_plantilla guarda el estado (y lo cambia)');
 select pg_temp.como_worker();
-select ok(pg_temp.err($$ select public.wa_plantilla('otra_cosa', 'approved') $$) like '%dato_invalido%', 'Solo acepta las cuatro plantillas');
-select ok(pg_temp.err($$ select public.wa_plantilla('pago_avisado', 'x; drop table y') $$) like '%dato_invalido%', 'Rechaza estados raros');
+select lives_ok($$ select public.wa_plantilla('hello_world', 'approved') $$, 'Una plantilla ajena (hello_world) se ignora sin error');
+select lives_ok($$ select public.wa_plantilla('pago_avisado', 'x; drop table y') $$, 'Un estado raro en una plantilla nuestra se ignora sin error');
+reset role;
+select is(pg_temp.q($$ select count(*) from public.avisos_config where clave in ('wa_plantilla_hello_world', 'wa_plantilla_pago_avisado') $$), '0', 'Y no guarda nada');
+select pg_temp.como_worker();
 select pg_temp.como_servidor();
 select lives_ok($$ select public.wa_entrega('wamid.E1', 'read', null) $$, 'service_role también puede');
+
+-- ===== 12. Tope por destino =====
+reset role;
+update public.avisos_config set valor = '6' where clave = 'wa_tope_destino';
+select pg_temp.vincular(1, 'td-1');
+delete from public.mensajes;
+update public.avisos_config set valor = '150' where clave = 'wa_tope_diario';
+insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, enviado, clave)
+select pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'dh-' || g from generate_series(1, 3) g;
+insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, clave)
+select pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', 'dp-' || g from generate_series(1, 4) g;
+insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, clave)
+values (pg_temp.p(2), '18095550002', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', 'dp-otro');
+select pg_temp.como_worker();
+select is((select count(*)::int from public.wa_tomar(20)), 4, 'Con 3 enviados hoy al mismo destino salen 3 más, y el de otro destino también');
+reset role;
+select is(pg_temp.q($$ select count(*) from public.mensajes where estado = 'omitido' and error = 'tope_destino' and destino = '18095550001' $$), '1', 'El séptimo del día al mismo destino queda omitido por tope_destino');
+select is(pg_temp.q($$ select estado::text from public.mensajes where clave = 'dp-otro' $$), 'pendiente', 'El de otro destino salió (queda tomado, pendiente de resultado)');
+select is(pg_temp.q($$ select valor from public.avisos_config where clave = 'wa_tope_destino' $$), '6', 'El tope por destino está en avisos_config (6)');
+
+-- ===== 13. Palabras de baja =====
+create function pg_temp.baja_de(p_w text) returns text language plpgsql as $f$
+declare r jsonb;
+begin
+  perform pg_temp.vincular(6, 'bj-' || p_w);
+  perform pg_temp.como_worker();
+  r := public.wa_recibir('18095550006', p_w, 'bj-' || p_w || '-baja');
+  reset role;
+  return r ->> 'accion';
+end $f$;
+select is((select pg_temp.baja_de(w)), 'baja', 'Palabra de baja: ' || w) from unnest(array['STOP', 'parar', 'Alto!', 'CANCELAR', ' salir ', 'no más', 'No mas.']) w;
+select pg_temp.como_worker();
+select is(public.wa_recibir('18095550006', 'NO', 'no-sin-espera') ->> 'accion', 'nada', 'NO solo, sin nada que confirmar, no es baja ni hace nada');
+reset role;
+
+-- ===== 14. Confirmación en dos pasos =====
+-- Ana Lucía (4) pide su código y lo manda desde su celular.
+select pg_temp.como(pg_temp.p(4));
+select set_config('t.c4', (select codigo from public.wa_pedir_codigo()), true);
+select pg_temp.como_worker();
+select set_config('t.r4', public.wa_recibir('18095550004', 'Mi código es ' || current_setting('t.c4'), 'cf-1')::text, true);
+reset role;
+select is(current_setting('t.r4')::jsonb ->> 'accion', 'por_confirmar', 'Un código válido no vincula: pide confirmar');
+select is(current_setting('t.r4')::jsonb ->> 'responder',
+  '¿Conectar este WhatsApp con la cuenta de MiSan de Ana Lucía Mejía (a•••@misan.test)? Responde SÍ para conectar. Si tú no sacaste este código en la app, responde NO.',
+  'El texto trae nombre y correo enmascarado');
+select ok(position('analucia@misan.test' in current_setting('t.r4')) = 0, 'Y no trae el correo completo');
+select is(pg_temp.q($$ select (wa_permiso_en is null)::text from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'true', 'Hasta el SÍ no hay permiso');
+select is(pg_temp.q($$ select ('whatsapp' = any (canales::text[]))::text from public.ajustes_avisos where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'false', 'Ni canal');
+select pg_temp.como(pg_temp.p(4));
+select is(public.wa_estado() ->> 'esperando_confirmacion', 'true', 'wa_estado dice que espera la confirmación');
+select pg_temp.como_worker();
+select is(public.wa_recibir('18095550005', 'SÍ', 'cf-2') ->> 'accion', 'nada', 'Un SÍ desde otro teléfono no conecta nada');
+reset role;
+select is(pg_temp.q($$ select (wa_permiso_en is null)::text from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'true', 'Sigue sin vincular');
+-- espera vencida
+update public.wa_codigos set confirma_vence = now() - interval '1 second' where persona_id = pg_temp.p(4);
+select pg_temp.como_worker();
+select is(public.wa_recibir('18095550004', 'sí', 'cf-3') ->> 'accion', 'nada', 'Con la espera vencida el SÍ no conecta');
+reset role;
+select is(pg_temp.q($$ select (wa_permiso_en is null)::text from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'true', 'Y no queda vinculada');
+-- NO borra el código
+select pg_temp.como(pg_temp.p(4));
+select set_config('t.c4', (select codigo from public.wa_pedir_codigo()), true);
+select pg_temp.como_worker();
+select public.wa_recibir('18095550004', current_setting('t.c4'), 'cf-4');
+select is(public.wa_recibir('18095550004', ' no. ', 'cf-5'), '{"accion":"cancelado","responder":"Entendido. No conectamos nada."}'::jsonb, 'NO cancela con su texto');
+select is(public.wa_recibir('18095550004', 'sí', 'cf-6') ->> 'accion', 'nada', 'Un SÍ después del NO no hace nada');
+select is(public.wa_recibir('18095550004', current_setting('t.c4'), 'cf-7') ->> 'accion', 'codigo_invalido', 'El código quedó borrado');
+reset role;
+select is(pg_temp.q($$ select count(*) from public.personas_privado where wa_permiso_en is not null and persona_id = 'a0000000-0000-4000-8000-000000000004' $$), '0', 'Ana Lucía sigue sin vincular');
+-- dos cuentas esperando el mismo teléfono: ninguna se vincula
+select pg_temp.como(pg_temp.p(4));
+select set_config('t.c4', (select codigo from public.wa_pedir_codigo()), true);
+select pg_temp.como(pg_temp.p(5));
+select set_config('t.c5', (select codigo from public.wa_pedir_codigo()), true);
+reset role;
+update public.wa_codigos set confirma_tel = '+18095550004', confirma_vence = now() + interval '5 minutes' where persona_id in (pg_temp.p(4), pg_temp.p(5));
+select pg_temp.como_worker();
+select is(public.wa_recibir('18095550004', 'SI', 'cf-8'),
+  '{"accion":"codigo_invalido","responder":"Ese código no sirve o ya venció. Entra a MiSan y pide uno nuevo."}'::jsonb, 'Dos esperas para el mismo teléfono: código inválido');
+reset role;
+select is(pg_temp.q($$ select count(*) from public.personas_privado where wa_permiso_en is not null and persona_id in ('a0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000005') $$), '0', 'Ninguna se vinculó');
+select is(pg_temp.q($$ select count(*) from public.wa_codigos where persona_id in ('a0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000005') and confirma_tel is null $$), '2', 'Las esperas se borraron pero los códigos siguen');
+select is(pg_temp.q($$ select string_agg(accion, ',' order by mensaje_id) from public.wa_entrantes where mensaje_id in ('cf-1', 'cf-5') $$), 'por_confirmar,cancelado', 'wa_entrantes acepta las acciones nuevas');
 
 -- ===== 11. Programación =====
 reset role;

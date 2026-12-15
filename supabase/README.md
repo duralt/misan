@@ -168,5 +168,6 @@ La base decide qué se manda y lo deja en `mensajes` (canal `whatsapp`); el serv
 - App (authenticated): `wa_pedir_codigo`, `wa_estado`, `wa_quitar`.
 - Servicio (`avisos_worker` y `service_role`): `wa_recibir`, `wa_tomar`, `wa_resultado`, `wa_entrega`, `wa_plantilla`. El rol nace sin acceso (`NOLOGIN`): la instalación del servidor le pone `LOGIN` y contraseña.
 - Encolado: `encolar_avisos_vispera` (pg_cron `0 13 * * *` = 9:00 a. m. en RD) y el disparador `wa_pago_aviso` sobre `pagos`. Sin duplicados por la clave única `mensajes.clave`.
-- Tope diario `avisos_config.wa_tope_diario` (150): lo que sobra queda `omitido`. Tres intentos por mensaje. Gratis hasta `wa_gratis_hasta`; después, solo sanes con Plus.
+- Vincular es en dos pasos: el código deja una espera de 10 minutos y el mismo teléfono debe responder SÍ (NO la cancela). Bajas: BAJA, STOP, PARAR, ALTO, CANCELAR, SALIR, NO MAS.
+- Tope diario `avisos_config.wa_tope_diario` (150) y por teléfono `wa_tope_destino` (6): lo que sobra queda `omitido` (`tope_diario` / `tope_destino`). Tres intentos por mensaje. Gratis hasta `wa_gratis_hasta`; después, solo sanes con Plus.
 - Los teléfonos completos solo viven en `personas_privado` y `mensajes.destino`; en errores y registros salen como `•••1234`.

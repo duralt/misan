@@ -7,27 +7,30 @@
 -- =====================================================================
 -- 1. Tablas y columnas (RLS activado y sin permisos: solo se llega por funciones)
 -- =====================================================================
--- Ajustes del servidor: wa_numero_publico (el número de MiSan, solo dígitos), wa_tope_diario, wa_gratis_hasta y wa_plantilla_<nombre>.
+-- Ajustes del servidor: wa_numero_publico (el número de MiSan, solo dígitos), wa_tope_diario, wa_tope_destino (por teléfono y día), wa_gratis_hasta y wa_plantilla_<nombre>.
 -- Solo los cambia quien administra la base (o la llave de servicio): ninguna función de la app los toca.
 create table public.avisos_config (
   clave text primary key check (char_length(clave) between 1 and 60),
   valor text not null check (char_length(valor) <= 200)
 );
 -- Piloto gratis para todos los sanes hasta esa fecha (seis meses, lo que cubre el presupuesto); después, solo sanes con Plus.
-insert into public.avisos_config (clave, valor) values ('wa_tope_diario', '150'), ('wa_gratis_hasta', '2027-06-14');
+insert into public.avisos_config (clave, valor) values ('wa_tope_diario', '150'), ('wa_tope_destino', '6'), ('wa_gratis_hasta', '2027-06-14');
 
--- Código para vincular: uno vigente por persona, vale 30 minutos y se guarda solo su huella.
+-- Código para vincular: uno vigente por persona, vale 30 minutos y se guarda solo su huella. Al llegar por WhatsApp el
+-- código NO vincula: deja una espera (confirma_tel, 10 minutos como máximo) hasta que ese mismo teléfono responda SÍ.
 create table public.wa_codigos (
   persona_id uuid primary key references public.personas (id) on delete cascade,
   codigo_hash text not null unique,
   creado timestamptz not null default now(),
-  vence timestamptz not null
+  vence timestamptz not null,
+  confirma_tel text,
+  confirma_vence timestamptz
 );
 -- Mensajes entrantes ya procesados (Meta repite el webhook hasta 7 días): solo el id, la hora y qué se hizo. Nunca el texto ni el teléfono.
 create table public.wa_entrantes (
   mensaje_id text primary key check (char_length(mensaje_id) between 1 and 200),
   recibido timestamptz not null default now(),
-  accion text not null check (accion in ('vinculado', 'baja', 'codigo_invalido', 'nada'))
+  accion text not null check (accion in ('vinculado', 'baja', 'codigo_invalido', 'nada', 'por_confirmar', 'cancelado'))
 );
 create index wa_entrantes_recibido on public.wa_entrantes (recibido);
 
@@ -74,6 +77,10 @@ $$;
 
 create function public.wa_tope() returns integer language sql stable security definer set search_path = '' as $$
   select coalesce((select case when c.valor ~ '^[0-9]{1,6}$' then c.valor::integer end from public.avisos_config c where c.clave = 'wa_tope_diario'), 150);
+$$;
+
+create function public.wa_tope_destino() returns integer language sql stable security definer set search_path = '' as $$
+  select coalesce((select case when c.valor ~ '^[0-9]{1,4}$' then c.valor::integer end from public.avisos_config c where c.clave = 'wa_tope_destino'), 6);
 $$;
 
 create function public.wa_gratis_hasta() returns date language plpgsql stable security definer set search_path = '' as $$
@@ -164,7 +171,7 @@ begin
     continue when char_length(v_cod) < 6;
     begin
       insert into public.wa_codigos as w (persona_id, codigo_hash, vence) values (v_yo, public.wa_hash(v_cod), v_vence)
-      on conflict (persona_id) do update set codigo_hash = excluded.codigo_hash, creado = now(), vence = excluded.vence;
+      on conflict (persona_id) do update set codigo_hash = excluded.codigo_hash, creado = now(), vence = excluded.vence, confirma_tel = null, confirma_vence = null;
       exit;
     exception when unique_violation then   -- la huella ya la tenía otra persona: se saca otro código
       v_vez := v_vez + 1;
@@ -183,6 +190,8 @@ begin
   end if;
   return jsonb_build_object('disponible', public.wa_numero_publico() is not null,
                             'vinculado', v_dest is not null,
+                            'esperando_confirmacion', exists (select 1 from public.wa_codigos c where c.persona_id = v_yo
+                                                               and c.confirma_tel is not null and c.confirma_vence > now() and c.vence > now()),
                             'termina_en', case when v_dest is not null then right(v_dest, 4) end,
                             'desde', v_desde);
 end $$;
@@ -195,17 +204,31 @@ end $$;
 -- =====================================================================
 -- 4. Para el servicio (avisos_worker y service_role)
 -- =====================================================================
+-- ¿Se puede conectar este celular a esa cuenta? (la cuenta no tiene otro celular validado y ese celular no es de otra cuenta)
+create function public.wa_comprobar(p_persona uuid, p_tel text) returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_pp public.personas_privado;
+begin
+  select * into v_pp from public.personas_privado pp where pp.persona_id = p_persona for update;
+  if not found then return false; end if;
+  if v_pp.telefono_validado_en is not null and v_pp.telefono is distinct from p_tel then return false; end if;
+  return not exists (select 1 from public.personas_privado o where o.telefono = p_tel and o.persona_id <> p_persona and o.telefono_validado_en is not null);
+end $$;
+
 -- Lo que llega por WhatsApp. Idempotente por p_mensaje_id: Meta reintenta el mismo webhook y no se hace nada dos veces.
--- Del texto no se guarda nada salvo lo que coincida con un código vigente o con BAJA. Todo lo que no sirva para vincular
--- (vencido, desconocido o ajeno) da la misma respuesta, para no decir de quién era un código.
+-- Vincular es en dos pasos, para que mandar un mensaje que otra persona te pidió no conecte tu celular a su cuenta:
+--  1. llega un código vigente: no se vincula; se guarda una espera de 10 minutos para ese teléfono y se pregunta
+--     «¿Conectar este WhatsApp con la cuenta de … ?» (nombre y correo enmascarado);
+--  2. desde ese mismo teléfono llega SÍ: se repiten las comprobaciones y se vincula; NO borra el código.
+-- Del texto no se guarda nada salvo lo que coincida con un código vigente o con una palabra de baja. Todo lo que no sirva
+-- para vincular (vencido, desconocido, ajeno o no vinculable) da la misma respuesta, para no decir de quién era un código.
 create function public.wa_recibir(p_wa text, p_texto text, p_mensaje_id text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id text := left(btrim(coalesce(p_mensaje_id, '')), 200);
-  v_tel text; v_txt text; v_norm text; v_cand text; v_persona uuid; v_pp public.personas_privado; v_nombre text; v_n integer; v_ok boolean;
+  v_tel text; v_txt text; v_norm text; v_w text; v_cand text; v_persona uuid; v_nombre text; v_n integer; v_ok boolean;
+  v_arr uuid[]; v_nom text; v_cor text; v_quien text;
   c_nada constant jsonb := jsonb_build_object('accion', 'nada', 'responder', null);
   c_invalido constant jsonb := jsonb_build_object('accion', 'codigo_invalido', 'responder', 'Ese código no sirve o ya venció. Entra a MiSan y pide uno nuevo.');
-  v_res jsonb;
 begin
   if v_id = '' then raise exception 'dato_invalido'; end if;
   insert into public.wa_entrantes (mensaje_id, accion) values (v_id, 'nada') on conflict (mensaje_id) do nothing;
@@ -215,9 +238,12 @@ begin
   v_tel := public.normalizar_telefono_cuenta(regexp_replace(left(coalesce(p_wa, ''), 40), '[^0-9]', '', 'g'));
   if v_tel is null then return c_nada; end if;
   v_txt := left(btrim(coalesce(p_texto, '')), 500);
+  v_norm := translate(upper(v_txt), 'ÁÉÍÓÚÜ', 'AEIOUU');
+  -- mensaje entero sin mayúsculas, acentos, espacios sobrantes ni puntuación en los extremos
+  v_w := btrim(regexp_replace(regexp_replace(regexp_replace(v_norm, '[[:space:]]+', ' ', 'g'), '^[[:space:][:punct:]¿¡]+', ''), '[[:space:][:punct:]¿¡]+$', ''));
 
-  -- BAJA
-  if v_txt ~* '^baja[[:space:][:punct:]]*$' then
+  -- BAJA y sus sinónimos («NO» solo es la respuesta a una confirmación; «NO MAS» sí es baja)
+  if v_w in ('BAJA', 'STOP', 'PARAR', 'ALTO', 'CANCELAR', 'SALIR', 'NO MAS') then
     select pp.persona_id into v_persona from public.personas_privado pp
      where pp.telefono = v_tel and pp.wa_permiso_en is not null and pp.telefono_validado_en is not null;
     if v_persona is null then return c_nada; end if;
@@ -226,18 +252,19 @@ begin
     return jsonb_build_object('accion', 'baja', 'responder', 'Listo. MiSan ya no te escribe por aquí. Puedes volver a activarlo en la app cuando quieras.');
   end if;
 
-  -- Código: el texto de wa.me trae «Mi código es XXXXXX», pero sirve cualquier texto que traiga un código vigente.
-  v_norm := translate(upper(v_txt), 'ÁÉÍÓÚÜ', 'AEIOUU');
-  for v_cand in
-    select m[1] from regexp_matches(v_norm, '\m([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})\M', 'g') m limit 10
-  loop
-    select c.persona_id into v_persona from public.wa_codigos c where c.codigo_hash = public.wa_hash(v_cand) and c.vence > now();
-    if v_persona is null then continue; end if;
-
-    -- El celular desde el que escribe tiene que ser el de la cuenta: si ya tiene uno validado distinto, o ese número
-    -- ya está validado en otra cuenta, no se vincula (y el código sigue siendo de su dueña).
-    select * into v_pp from public.personas_privado pp where pp.persona_id = v_persona for update;
-    v_ok := found and not (v_pp.telefono_validado_en is not null and v_pp.telefono is distinct from v_tel);
+  -- SÍ: confirma la espera de ESTE teléfono (si hay exactamente una)
+  if v_w = 'SI' then
+    select array_agg(c.persona_id) into v_arr from public.wa_codigos c
+     where c.confirma_tel = v_tel and c.confirma_vence > now() and c.vence > now();
+    v_n := coalesce(cardinality(v_arr), 0);
+    if v_n = 0 then return c_nada; end if;
+    if v_n > 1 then
+      update public.wa_codigos set confirma_tel = null, confirma_vence = null where persona_id = any (v_arr);
+      update public.wa_entrantes set accion = 'codigo_invalido' where mensaje_id = v_id;
+      return c_invalido;
+    end if;
+    v_persona := v_arr[1];
+    v_ok := public.wa_comprobar(v_persona, v_tel);
     if v_ok then
       begin
         perform public.fijar_telefono_validado(v_persona, v_tel);
@@ -245,8 +272,11 @@ begin
         v_ok := false;
       end;
     end if;
-    if not v_ok then continue; end if;
-
+    if not v_ok then
+      update public.wa_codigos set confirma_tel = null, confirma_vence = null where persona_id = v_persona;
+      update public.wa_entrantes set accion = 'codigo_invalido' where mensaje_id = v_id;
+      return c_invalido;
+    end if;
     update public.personas_privado set wa_permiso_en = now() where persona_id = v_persona;
     insert into public.ajustes_avisos as a (persona_id, canales) values (v_persona, array['notificacion', 'whatsapp']::public.canal[])
     on conflict (persona_id) do update
@@ -255,7 +285,36 @@ begin
     select nullif(btrim(pe.nombre), '') into v_nombre from public.personas pe where pe.id = v_persona;
     update public.wa_entrantes set accion = 'vinculado' where mensaje_id = v_id;
     return jsonb_build_object('accion', 'vinculado',
-      'responder', 'Listo' || case when v_nombre is null then '' else ', ' || v_nombre end || '. Desde ahora MiSan te avisa por aquí. Para dejar de recibirlos escribe BAJA.');
+      'responder', 'Listo' || case when v_nombre is null then '' else ', ' || v_nombre end || '. Desde ahora MiSan te avisa por aquí. Para dejar de recibir avisos escribe BAJA.');
+  end if;
+
+  -- NO: borra el código entero de la espera de este teléfono
+  if v_w = 'NO' then
+    delete from public.wa_codigos c where c.confirma_tel = v_tel and c.confirma_vence > now() and c.vence > now();
+    get diagnostics v_n = row_count;
+    if v_n = 0 then return c_nada; end if;
+    update public.wa_entrantes set accion = 'cancelado' where mensaje_id = v_id;
+    return jsonb_build_object('accion', 'cancelado', 'responder', 'Entendido. No conectamos nada.');
+  end if;
+
+  -- Código: el texto de wa.me trae «Mi código es XXXXXX», pero sirve cualquier texto que traiga un código vigente.
+  for v_cand in
+    select m[1] from regexp_matches(v_norm, '\m([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})\M', 'g') m limit 10
+  loop
+    select c.persona_id into v_persona from public.wa_codigos c where c.codigo_hash = public.wa_hash(v_cand) and c.vence > now();
+    if v_persona is null then continue; end if;
+    if not public.wa_comprobar(v_persona, v_tel) then continue; end if;
+
+    update public.wa_codigos set confirma_tel = v_tel, confirma_vence = least(now() + interval '10 minutes', vence) where persona_id = v_persona;
+    select nullif(btrim(coalesce(pe.nombre, '') || ' ' || coalesce(pe.apellido, '')), ''), public.admin_enmascarar(coalesce(nullif(pp.correo, ''), u.email))
+      into v_nom, v_cor
+      from public.personas pe left join public.personas_privado pp on pp.persona_id = pe.id left join auth.users u on u.id = pe.id
+     where pe.id = v_persona;
+    v_quien := case when v_nom is not null and v_cor is not null then v_nom || ' (' || v_cor || ')'
+                    else coalesce(v_nom, v_cor, 'esta cuenta') end;
+    update public.wa_entrantes set accion = 'por_confirmar' where mensaje_id = v_id;
+    return jsonb_build_object('accion', 'por_confirmar',
+      'responder', '¿Conectar este WhatsApp con la cuenta de MiSan de ' || v_quien || '? Responde SÍ para conectar. Si tú no sacaste este código en la app, responde NO.');
   end loop;
 
   -- ¿Parecía un intento de código? Si dice «código» o es solo un código, se contesta; un saludo cualquiera no.
@@ -284,6 +343,19 @@ begin
   update public.mensajes m set estado = 'omitido', error = 'sin_permiso'
    where m.canal = 'whatsapp' and m.estado = 'pendiente' and (m.tomado_en is null or m.tomado_en < now() - interval '5 minutes')
      and public.wa_destino(m.persona_id) is distinct from m.destino;
+  -- tope por destino: como mucho wa_tope_destino (6) al día al mismo teléfono, contando lo enviado hoy y lo que está en manos del servicio
+  update public.mensajes m set estado = 'omitido', error = 'tope_destino'
+   where m.id in (
+     select x.id from (
+       select e.id, e.destino, row_number() over (partition by e.destino order by e.id) as rn
+         from public.mensajes e
+        where e.canal = 'whatsapp' and e.estado = 'pendiente' and e.intentos < 3
+          and (e.tomado_en is null or e.tomado_en < now() - interval '5 minutes')) x
+      where x.rn > greatest(public.wa_tope_destino() - (
+              select count(*) from public.mensajes u
+               where u.canal = 'whatsapp' and u.destino = x.destino
+                 and ((u.estado = 'enviado' and (u.enviado at time zone 'America/Santo_Domingo')::date = v_hoy)
+                      or (u.estado = 'pendiente' and u.tomado_en >= now() - interval '5 minutes'))), 0));
   -- cupo del día (hora de Santo Domingo): lo enviado hoy y lo que está en manos del servicio
   select count(*) into v_usados from public.mensajes m
    where m.canal = 'whatsapp'
@@ -348,8 +420,9 @@ create function public.wa_plantilla(p_nombre text, p_estado text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_est text := lower(btrim(coalesce(p_estado, '')));
 begin
+  -- Meta avisa de TODAS las plantillas de la cuenta: las que no son nuestras (o un estado raro) se ignoran sin error.
   if p_nombre is null or p_nombre not in ('recordatorio_pago', 'te_toca_cobrar', 'pago_confirmado', 'pago_avisado') or v_est !~ '^[a-z_]{3,30}$' then
-    raise exception 'dato_invalido';
+    return;
   end if;
   insert into public.avisos_config (clave, valor) values ('wa_plantilla_' || p_nombre, v_est)
   on conflict (clave) do update set valor = excluded.valor;
@@ -467,7 +540,7 @@ end $$;
 -- =====================================================================
 -- Piezas internas y encolado: nadie desde fuera (corren con los permisos del dueño).
 revoke all on function
-  public.wa_numero_publico(), public.wa_tope(), public.wa_gratis_hasta(), public.wa_san_con_avisos(uuid, date), public.wa_destino(uuid),
+  public.wa_numero_publico(), public.wa_tope(), public.wa_tope_destino(), public.wa_comprobar(uuid, text), public.wa_gratis_hasta(), public.wa_san_con_avisos(uuid, date), public.wa_destino(uuid),
   public.wa_hash(text), public.wa_enmascarar_texto(text), public.wa_encolar(uuid, uuid, text, jsonb, text, date),
   public.wa_desvincular(uuid, text), public.encolar_avisos_vispera(date), public.trg_wa_pago()
   from public, anon, authenticated, service_role;
