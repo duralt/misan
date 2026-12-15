@@ -72,6 +72,34 @@ Future<void> cambiarNombreDelSanReal(BuildContext context, San san) async {
   }
 }
 
+/// «Corregir el nombre» de una persona sin cuenta (0.35.2): hoja con el nombre actual, «Guardar» y «Cancelar».
+/// Verdadero si quedó guardado.
+Future<bool> corregirNombreDePersonaReal(BuildContext context, String fila, String actual) async {
+  final String? nuevo = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (BuildContext h) => _HojaCampo(
+      titulo: 'Corregir el nombre',
+      etiqueta: 'Nombre',
+      inicial: actual,
+      maximo: 60,
+      boton: 'Guardar',
+      cancelar: true,
+      validar: (String v) => v.trim().length >= 2 && v.trim().length <= 60,
+    ),
+  );
+  if (nuevo == null || !context.mounted || _ocupado) return false;
+  _ocupado = true;
+  try {
+    final bool ok = await _correr(context, () => corregirNombreReal(fila, nuevo.trim()));
+    if (ok && context.mounted) avisar(context, 'Nombre corregido.');
+    return ok;
+  } finally {
+    _ocupado = false;
+  }
+}
+
 /// «Cambiar la cuota» (solo en formación): el monto actual, el campo y lo que va a pasar, dicho claro.
 Future<void> cambiarCuotaDelSanReal(BuildContext context, San san) async {
   final int entraron = personasQueYaEntraron(san.id);
@@ -249,6 +277,7 @@ class _HojaCampo extends StatefulWidget {
     this.ayuda,
     this.frase,
     this.quitar,
+    this.cancelar = false,
   });
 
   final String titulo;
@@ -263,6 +292,9 @@ class _HojaCampo extends StatefulWidget {
 
   /// Si no es nulo, un botón que cierra la hoja con «» (vacío) para quitar el valor.
   final String? quitar;
+
+  /// Un botón «Cancelar» que cierra la hoja sin cambiar nada.
+  final bool cancelar;
 
   @override
   State<_HojaCampo> createState() => _EstadoHojaCampo();
@@ -316,6 +348,7 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
           ),
           if (widget.quitar != null)
             TextButton(onPressed: () => cerrarUnaVez(context, ''), child: Text(widget.quitar!)),
+          if (widget.cancelar) TextButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cancelar')),
         ],
       ),
     );
