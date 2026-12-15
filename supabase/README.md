@@ -24,6 +24,8 @@ pruebas (`tests/`) y la configuración local (`config.toml`). La app Flutter tod
 | `ajustes_avisos`, `ajustes_recordatorios` | Canales y tipos de aviso de cada persona, y recordatorios de cada san. |
 | `notificaciones` | Avisos dentro de la app. |
 | `mensajes` | Cola de WhatsApp, SMS y correo. Solo el servidor la toca. |
+| `avisos_config` | Ajustes del servidor para los avisos por WhatsApp (número público, tope diario, fecha del piloto gratis, estado de cada plantilla). Solo se cambia con la llave de servicio o desde la base. |
+| `wa_codigos`, `wa_entrantes` | Código de 30 minutos para vincular el WhatsApp (solo su huella) y ids de los mensajes entrantes ya atendidos (para no repetir). Sin permisos para la app. |
 | `plantillas`, `plantilla_miembros` | Plantillas de san de cada organizadora. |
 | `renovaciones`, `respuestas_renovacion` | La pregunta «¿seguimos?» al terminar un san y lo que contesta cada quien. |
 
@@ -159,3 +161,13 @@ Será una función propia: se niega si la persona está en un san activo; si no,
 
 - `unirse_con_clave` avisa a quien organiza (tipo `se_unio`, «{Nombre Apellido} se unió a {san}», datos `san_id` y `miembro_id`) cuando alguien queda activo, tanto con fila nueva como con la fila que ya tenía por teléfono (esa conserva su nombre). Quien organiza no se avisa a sí misma. Un intento fallido no deja aviso.
 - **`mis_avisos(p_limite integer default 50) returns table(id, tipo, texto, datos, leida, creada)`**: los avisos propios, más nuevos primero, con límite de 1 a 200. `marcar_leidas()` sigue igual.
+
+## Avisos por WhatsApp (migración `20261214190000_avisos_whatsapp.sql`)
+
+La base decide qué se manda y lo deja en `mensajes` (canal `whatsapp`); el servicio «avisos» (rol `avisos_worker`) recibe el webhook de Meta y vacía la cola.
+- App (authenticated): `wa_pedir_codigo`, `wa_estado`, `wa_quitar`.
+- Servicio (`avisos_worker` y `service_role`): `wa_recibir`, `wa_tomar`, `wa_resultado`, `wa_entrega`, `wa_plantilla`. El rol nace sin acceso (`NOLOGIN`): la instalación del servidor le pone `LOGIN` y contraseña.
+- Encolado: `encolar_avisos_vispera` (pg_cron `0 13 * * *` = 9:00 a. m. en RD) y el disparador `wa_pago_aviso` sobre `pagos`. Sin duplicados por la clave única `mensajes.clave`.
+- Vincular es en dos pasos: el código deja una espera de 10 minutos y el mismo teléfono debe responder SÍ (NO la cancela). Bajas: BAJA, STOP, PARAR, ALTO, CANCELAR, SALIR, NO MAS.
+- Tope diario `avisos_config.wa_tope_diario` (150) y por teléfono `wa_tope_destino` (6): lo que sobra queda `omitido` (`tope_diario` / `tope_destino`). Tres intentos por mensaje. Gratis hasta `wa_gratis_hasta`; después, solo sanes con Plus.
+- Los teléfonos completos solo viven en `personas_privado` y `mensajes.destino`; en errores y registros salen como `•••1234`.
