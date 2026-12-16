@@ -3,7 +3,7 @@
 -- · 2 Darío · 3 Junior (soporte) · 4 Ana Lucía (vista) · 6 Marisol (sin acceso).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(107);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -159,7 +159,7 @@ select pg_temp.como(pg_temp.p(1));
 select is(pg_temp.err(format($$ select public.admin_avisos_guardar(%L, %L) $$, c, v)), 'dato_invalido', 'Inválido: ' || c || ' = ' || coalesce(v, 'nulo'))
   from (values ('wa_pausado', 'quizá'), ('wa_pausado', ''), ('wa_numero_publico', '0809555123'), ('wa_numero_publico', '1809555'), ('wa_numero_publico', '+18095550123'),
                ('wa_numero_publico', '1809555012345678'), ('wa_numero_publico', 'abcdefghij'), ('wa_tope_diario', '0'), ('wa_tope_diario', '2001'), ('wa_tope_diario', 'abc'),
-               ('wa_tope_diario', '1.5'), ('wa_tope_destino', '0'), ('wa_tope_destino', '21'), ('wa_gratis_hasta', '2027-13-45'), ('wa_gratis_hasta', 'mañana'),
+               ('wa_tope_diario', '1.5'), ('wa_tope_destino', '0'), ('wa_gratis_hasta', '2027-13-45'), ('wa_gratis_hasta', 'mañana'),
                ('wa_gratis_hasta', ''), ('wa_plantilla_pago_avisado', 'approved'), ('otra_clave', 'x'), (null, 'x')) as t(c, v);
 select is(pg_temp.err($$ select public.admin_avisos_guardar('wa_pausado', null) $$), 'dato_invalido', 'Valor nulo: inválido');
 select pg_temp.como(pg_temp.p(1), 'aal1');
@@ -175,6 +175,63 @@ select is(pg_temp.q($$ select valor from public.avisos_config where clave = 'wa_
 select is(pg_temp.q($$ select count(*) from public.bitacora_admin where accion = 'avisos_guardar' $$), '7', 'Quedó en la bitácora cada cambio bueno (7)');
 select is(pg_temp.q($$ select datos::text from public.bitacora_admin where accion = 'avisos_guardar' and objetivo = 'wa_tope_diario' $$), '{"antes": "150", "despues": "300"}', 'La bitácora guarda antes y después');
 select is(pg_temp.q($$ select seccion from public.bitacora_admin where accion = 'avisos_guardar' and objetivo = 'wa_pausado' limit 1 $$), 'avisos', 'En la sección avisos');
+
+-- ===== E2. Tope por destino hasta 100 y admin_avisos_guardar_varios =====
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err($$ select public.admin_avisos_guardar('wa_tope_destino', '21') $$), 'ok', 'wa_tope_destino = 21 ya se guarda');
+select is(pg_temp.err($$ select public.admin_avisos_guardar('wa_tope_destino', '100') $$), 'ok', 'wa_tope_destino = 100 se guarda (el máximo)');
+reset role;
+select is(pg_temp.q($$ select valor from public.avisos_config where clave = 'wa_tope_destino' $$), '100', 'Y queda en 100');
+select is(pg_temp.q($$ select public.wa_tope_destino()::text $$), '100', 'wa_tope_destino() lo lee sin recortar');
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err(format($$ select public.admin_avisos_guardar('wa_tope_destino', %L) $$, v)), 'dato_invalido', 'wa_tope_destino inválido: ' || v)
+  from (values ('101'), ('0'), ('1000'), ('abc')) as t(v);
+reset role;
+select is(pg_temp.q($$ select valor from public.avisos_config where clave = 'wa_tope_destino' $$), '100', 'Lo inválido no movió el tope');
+
+-- varios: todo o nada
+create temp table ref_antes as select
+  (select string_agg(clave || '=' || valor, ',' order by clave) from public.avisos_config) as config,
+  (select count(*)::int from public.bitacora_admin where accion = 'avisos_guardar') as bitacora;
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_tope_diario":"300","wa_tope_destino":"40","wa_numero_publico":"18095550100"}') $$), 'ok', 'varios: guarda tres ajustes juntos');
+reset role;
+select is(pg_temp.q($$ select string_agg(clave || '=' || valor, ',' order by clave) from public.avisos_config where clave in ('wa_tope_diario', 'wa_tope_destino', 'wa_numero_publico') $$),
+  'wa_numero_publico=18095550100,wa_tope_destino=40,wa_tope_diario=300', 'varios: los tres quedaron guardados');
+select is(pg_temp.q($$ select (select count(*) from public.bitacora_admin where accion = 'avisos_guardar') - (select bitacora from ref_antes) $$), '3', 'varios: tres filas nuevas en la bitácora');
+select is(pg_temp.q($$ select string_agg(objetivo, ',' order by objetivo) from (select objetivo from public.bitacora_admin where accion = 'avisos_guardar' order by id desc limit 3) x $$),
+  'wa_numero_publico,wa_tope_destino,wa_tope_diario', 'varios: cada cambio anotado por separado');
+drop table ref_antes;
+create temp table ref_antes as select
+  (select string_agg(clave || '=' || valor, ',' order by clave) from public.avisos_config) as config,
+  (select count(*)::int from public.bitacora_admin where accion = 'avisos_guardar') as bitacora;
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_pausado":"si","wa_tope_diario":"500","wa_tope_destino":"101"}') $$), 'dato_invalido', 'varios: con un valor inválido entre válidos, falla');
+reset role;
+select is(pg_temp.q($$ select string_agg(clave || '=' || valor, ',' order by clave) from public.avisos_config $$), (select config from ref_antes), 'varios: no cambió ningún ajuste');
+select is(pg_temp.q($$ select count(*) from public.bitacora_admin where accion = 'avisos_guardar' $$), (select bitacora::text from ref_antes), 'varios: ni anotó nada en la bitácora');
+select pg_temp.como(pg_temp.p(1));
+select is(pg_temp.err(format($$ select public.admin_avisos_guardar_varios(%L::jsonb) $$, v)), 'dato_invalido', 'varios inválido: ' || v)
+  from (values ('{}'), ('null'), ('[{"wa_tope_diario":"300"}]'), ('{"wa_tope_diario":300}'), ('{"wa_pausado":true}'), ('{"wa_tope_diario":null}'), ('{"otra_clave":"x"}'),
+               ('{"wa_pausado":"si","otra_clave":"x"}'), ('"wa_pausado"'),
+               ('{"a":"1","b":"1","c":"1","d":"1","e":"1","f":"1","g":"1","h":"1","i":"1"}')) as t(v);
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios(null) $$), 'dato_invalido', 'varios inválido: nulo de SQL');
+select pg_temp.como(pg_temp.p(1), 'aal1');
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_pausado":"si"}') $$), 'falta_segundo_paso', 'varios: sin segundo paso no guarda');
+select pg_temp.como(pg_temp.p(4));
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_pausado":"si"}') $$), 'sin_acceso', 'varios: vista (nivel 1) no guarda');
+select pg_temp.como(pg_temp.p(6));
+select is(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_pausado":"si"}') $$), 'sin_acceso', 'varios: sin acceso al back office no guarda');
+select pg_temp.como(null);
+select ok(pg_temp.err($$ select public.admin_avisos_guardar_varios('{"wa_pausado":"si"}') $$) like 'permission denied%', 'varios: anónimo no la llama');
+reset role;
+select is(pg_temp.q($$ select string_agg(clave || '=' || valor, ',' order by clave) from public.avisos_config $$), (select config from ref_antes), 'varios: lo rechazado no cambió nada');
+select ok(has_function_privilege('authenticated', 'public.admin_avisos_guardar_varios(jsonb)', 'execute') and not has_function_privilege('anon', 'public.admin_avisos_guardar_varios(jsonb)', 'execute')
+      and not has_function_privilege('service_role', 'public.admin_avisos_guardar_varios(jsonb)', 'execute') and not has_function_privilege('avisos_worker', 'public.admin_avisos_guardar_varios(jsonb)', 'execute'),
+  'varios: solo authenticated');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'admin_avisos_guardar_varios' and p.prosecdef and 'search_path=""' = any (p.proconfig)), 1,
+  'varios: una sola firma, security definer con search_path vacío');
+drop table ref_antes;
 
 -- ===== F. wa_san_resumen =====
 update public.avisos_config set valor = '18095559999' where clave = 'wa_numero_publico';

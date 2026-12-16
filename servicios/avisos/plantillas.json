@@ -37,7 +37,7 @@
       "language": "es",
       "category": "UTILITY",
       "parameter_format": "named",
-      "cuerpo": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}.",
+      "cuerpo": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}. Quien cobra lo confirma.",
       "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "recibe": "Marta", "san": "San de Prueba"}
     }
   ]

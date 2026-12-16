@@ -20,7 +20,7 @@ TEXTOS = {
     "te_toca_cobrar": "MiSan: este {{fecha}} te toca cobrar {{monto}} en el san {{san}}. Entra a la app para ver cómo va.",
     "pago_confirmado": "MiSan: {{organiza}} confirmó tu pago de {{monto}} en el san {{san}}. Ya quedó anotado.",
     "pago_avisado": "MiSan: {{nombre}} avisó su pago de {{monto}} en el san {{san}}. Entra a verificarlo.",
-    "pago_avisado_org": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}.",
+    "pago_avisado_org": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}. Quien cobra lo confirma.",
 }
 
 

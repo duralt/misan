@@ -23,8 +23,10 @@ No usa frameworks, compilación, analítica ni cookies. Lo único externo es Goo
   arte y muchas clases animadas del celular (`esc1`, `ex1`…, `libab`, `vibra`, `hop0`…, `clogo`, `cword`, `lw`); lo
   propio lleva el prefijo `pz` y su CSS está entre `/* == película panorámica (escritorio) == */` y su `fin`. Cada
   `@keyframes` va doble (`_a`/`_b`): «Ver de nuevo» alterna `.ra`/`.rb` en `#arranque` para reiniciar. Los 8
-  cuadritos bajo el escenario (`.pzc`) se llenan de dos en dos con los actos. Con movimiento reducido queda el
-  cuadro del lío y el botón «Ver la historia animada».
+  cuadritos bajo el escenario (`.pzc`) se llenan de dos en dos con los actos. La película arranca sola siempre,
+  también con movimiento reducido; en ese caso, mientras corre, el botón dice «Detener la animación» (salta al
+  cuadro final quieto, clase `detenida` en `<html>`) y luego vuelve a «Ver de nuevo». El resto de la página sí
+  respeta el movimiento reducido.
 - Calculadora: atajos RD$500 a RD$5,000 y «Otro monto» (entero de 1 a 9,999,999), de 4 a 20 personas.
 - «Cómo funciona» muestra un reproductor solo si la constante `VIDEO_URL` del script tiene un enlace `https://`
   (hoy está vacía: no se publica un botón de reproducir muerto).

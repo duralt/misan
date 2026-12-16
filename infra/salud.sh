@@ -81,6 +81,20 @@ except Exception:
     esac
     if [[ "$modo_av" == "real" && "$(leer_env "$ENVF" WA_PHONE_ID || true)" == "" ]]; then falla "avisos: modo real sin WA_PHONE_ID"; fi
     if [[ -f "$DIR/ES_DE_PRUEBA" && "$modo_av" == "real" ]]; then falla "avisos: un entorno de prueba NO debe estar en modo real"; fi
+    if [[ "$modo_av" == "real" ]]; then
+      # Estado de las plantillas guardado en la base (solo dos números): comprueba desde fuera que la consulta a Meta funcionó. Nunca falla.
+      pl=$(compose exec -T db psql -U postgres -h localhost -d postgres -Atc "select count(*) || ' ' || count(*) filter (where valor = 'approved') from public.avisos_config where left(clave, 13) = 'wa_plantilla_'" 2>/dev/null || true)
+      pl="${pl//$'\r'/}"
+      if [[ "$pl" =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
+        pl_n="${BASH_REMATCH[1]}"; pl_ap="${BASH_REMATCH[2]}"
+        ok "avisos: plantillas con estado: $pl_n de 5 (aprobadas: $pl_ap)"
+        if [[ "$pl_n" == "0" && -n "$(leer_env "$ENVF" WA_WABA_ID || true)" ]]; then
+          aviso "avisos: ninguna plantilla tiene estado todavía (la consulta a Meta corre al arrancar y cada 15 min)"
+        fi
+      else
+        aviso "avisos: no se pudo consultar el estado de las plantillas en la base"
+      fi
+    fi
   else
     falla "avisos: /wa/salud no responde como se esperaba (puerto ${PUERTO_AV:-8090})"
   fi

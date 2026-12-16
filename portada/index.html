@@ -278,11 +278,9 @@ html.cubierta #carga,html.cubierta .pzcarga{opacity:1;visibility:visible;transit
 @media (prefers-reduced-motion: reduce){
  *,*::before,*::after{transition:none!important}
  *:not(#arranque):not(#arranque *),*:not(#arranque):not(#arranque *)::before,*:not(#arranque):not(#arranque *)::after{animation:none!important}
- html:not(.anima) #arranque,html:not(.anima) #arranque *{animation-play-state:paused!important;animation-delay:-3.8s!important}
- html:not(.anima) #arranque .lw,html:not(.anima) #arranque .destello{animation:none!important}
- html:not(.anima) #arranque .lw{opacity:0}
 }
-.ver-cartel{background:#F2B33D!important;border-color:#F2B33D!important;color:#241612!important}
+/* «Detener la animación» (solo con movimiento reducido): la película salta a su cuadro final quieto */
+html.detenida #arranque,html.detenida #arranque *,html.detenida #arranque *::before,html.detenida #arranque *::after{animation:none!important}
 /* la escena de celular se queda en la columna, centrada */
 svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 .cab{display:contents}
@@ -689,7 +687,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
  #calcula .c-ctrls>.c-fre{padding-left:0!important;border-left:0!important}
 }
 </style>
-<script>if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){document.documentElement.className+=" espera cubierta";}</script>
+<script>document.documentElement.className+=" espera cubierta";</script>
 </head>
 <body>
 <div id="app">
@@ -1477,7 +1475,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <div class="w e-pie" style="max-width: 640px; margin: 0 auto; box-sizing: border-box; position: relative; padding: 16px 20px 48px; display: flex; flex-direction: column">
 <div style="display: flex; justify-content: flex-end; margin-bottom: 14px">
 <div class="solo-pc pzc" aria-hidden="true" style="display: flex; align-items: center; gap: 8px; padding-left: 6px"><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq0"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq1"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq2"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq3"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq4"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq5"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq6"></i></span><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 1.5px solid rgba(247,242,238,0.35)"><i class="pzq7"></i></span></div>
-<button type="button" class="{%verCls%}" onClick="{%verDeNuevo%}" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(247,242,238,0.35); background: transparent; color: #F7F2EE; font-size: 14px; font-weight: 600"><sc-if value="{%cartel%}" hint-placeholder-val="{% false %}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg></sc-if><sc-if value="{%yaVista%}" hint-placeholder-val="{% true %}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path></svg></sc-if>{%verTxt%}</button>
+<button type="button" class="tap" onClick="{%verDeNuevo%}" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(247,242,238,0.35); background: transparent; color: #F7F2EE; font-size: 14px; font-weight: 600"><sc-if value="{%parar%}" hint-placeholder-val="{% false %}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></sc-if><sc-if value="{%noParar%}" hint-placeholder-val="{% true %}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path></svg></sc-if>{%verTxt%}</button>
 </div>
 <p class="sube d3" style="margin: 0; font-size: 17px; line-height: 1.6; color: #E9DCD5; text-wrap: pretty">Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.</p>
 <div class="sube d4" style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px">
@@ -1914,8 +1912,12 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 
   /* ---------- estado ---------- */
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var state = { meta: 0, vuelta: 0, quien: 0, grupo: 0, personas: 10, cuota: 1000, modo: 'atajo', otro: '', freq: 'quincenal', miTurno: 7, inicio: '', paso: 0, abierta: 0, vista: false };
+  var state = { meta: 0, vuelta: 0, quien: 0, grupo: 0, personas: 10, cuota: 1000, modo: 'atajo', otro: '', freq: 'quincenal', miTurno: 7, inicio: '', paso: 0, abierta: 0, corre: true };
   function setState(p) { for (var k in p) { state[k] = p[k]; } render(); }
+  /* al terminar la película (la última frase de la narración) ya no hay nada que detener */
+  document.addEventListener('animationend', function (e) {
+    if (state.corre && /^(pz)?nr4_/.test(e.animationName)) { setState({ corre: false }); }
+  });
 
   /* ---------- valores (porte de renderVals) ---------- */
   function renderVals() {
@@ -1923,7 +1925,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
     var NOMBRES = ['Elena M.', 'Ramón T.', 'Yudelka P.', 'Carlos D.', 'Marisol R.', 'Luis F.', 'Ana G.', 'Pedro S.', 'Rosa V.', 'Miguel A.', 'Carmen L.', 'José B.', 'Patricia N.', 'Rafael C.', 'Juana E.', 'Manuel H.', 'Altagracia K.', 'Francisco O.', 'Daniela J.', 'Wilson Q.'];
     var rd = function (n) { return 'RD$' + n.toLocaleString('en-US'); };
     var dos = function (n) { return (n < 10 ? '0' : '') + n; };
-    var cartel = REDUCE && !s.vista;
+    var parar = REDUCE && s.corre; /* con movimiento reducido, mientras corre la película se puede detener */
 
     var p = s.personas, k = Math.min(s.miTurno, p);
     /* cuota: un atajo, o «Otro monto» (entero de 1 a 9,999,999; se aceptan comas y espacios) */
@@ -2057,11 +2059,14 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
     return {
       grupos: grupos,
       escenaCls: s.vuelta % 2 === 0 ? 'ra' : 'rb',
-      verDeNuevo: function () { document.documentElement.classList.add('anima'); setState({ vuelta: s.vuelta + 1, vista: true }); },
-      cartel: cartel,
-      yaVista: !cartel,
-      verCls: cartel ? 'tap ver-cartel' : 'tap',
-      verTxt: cartel ? 'Ver la historia animada' : 'Ver de nuevo',
+      verDeNuevo: function () {
+        var d = document.documentElement;
+        if (parar) { d.classList.add('detenida'); setState({ corre: false }); return; }
+        d.classList.remove('detenida'); setState({ vuelta: s.vuelta + 1, corre: true });
+      },
+      parar: parar,
+      noParar: !parar,
+      verTxt: parar ? 'Detener la animación' : 'Ver de nuevo',
       metas: METAS.map(function (m, i) {
         var on = s.meta === i;
         return { label: m[0], icon: m[3], pressed: String(on), bg: on ? '#F7F2EE' : 'transparent', fg: on ? '#8E2A1B' : '#F7F2EE', bd: on ? '#F7F2EE' : 'rgba(247,242,238,0.6)',

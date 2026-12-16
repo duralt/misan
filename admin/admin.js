@@ -634,17 +634,62 @@
     caja.appendChild(h('h3', { class: 'wa-sub', text: 'Envíos' }));
     caja.appendChild(zonaPausa);
     caja.appendChild(h('h3', { class: 'wa-sub', text: 'Límites' }));
-    function campo(rotulo, atributos, valor, clave, ayuda) {
-      var inp = h('input', atributos); inp.value = valor === null || valor === undefined ? '' : String(valor);
-      var err = h('p', { class: 'error', role: 'alert', hidden: true });
-      var b = h('button', { type: 'submit', class: 'btn btn-secundario', text: 'Guardar' });
-      return h('form', { class: 'wa-campo', novalidate: true, on: { submit: function (ev) { ev.preventDefault(); b.disabled = true; guardar(clave, inp.value.trim(), err).then(function () { b.disabled = false; }); } } },
-        h('label', { class: 'campo' }, h('span', { text: rotulo }), inp), ayuda ? h('p', { class: 'ayuda', text: ayuda }) : null, err, b);
+    var CAMPOS = [
+      { clave: 'wa_tope_diario', rotulo: 'Tope de mensajes al día', atr: { type: 'number', inputmode: 'numeric', min: 1, max: 2000 }, valor: wa.tope_diario,
+        ayuda: 'Entre 1 y 2000.', msg: 'Escribe un número entre 1 y 2000.', ok: function (v) { return /^\d+$/.test(v) && +v >= 1 && +v <= 2000; } },
+      { clave: 'wa_tope_destino', rotulo: 'Tope por persona al día', atr: { type: 'number', inputmode: 'numeric', min: 1, max: 100 }, valor: wa.tope_destino,
+        ayuda: 'Entre 1 y 100. Quien cobra recibe un aviso por cada pago: en un san de 27 personas, hasta 26 en un día.', msg: 'Escribe un número entre 1 y 100.', ok: function (v) { return /^\d+$/.test(v) && +v >= 1 && +v <= 100; } },
+      { clave: 'wa_numero_publico', rotulo: 'Número de WhatsApp de MiSan', atr: { type: 'text', inputmode: 'numeric', autocomplete: 'off' }, valor: wa.numero_publico,
+        ayuda: 'Solo números, con el código del país.', msg: 'Solo números, con el código del país. Ejemplo: 18095550100.', ok: function (v) { return v === '' || /^[1-9]\d{7,14}$/.test(v); } },
+      { clave: 'wa_gratis_hasta', rotulo: 'Gratis para todos hasta', atr: { type: 'date' }, valor: wa.gratis_hasta,
+        ayuda: null, msg: 'Elige una fecha.', ok: function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v); } }
+    ];
+    var guardando = false;
+    var errorGeneral = null;
+    var enviar = h('button', { type: 'submit', class: 'btn btn-principal', text: 'Guardar cambios', disabled: true });
+    var form = h('form', { class: 'wa-limites', novalidate: true });
+    CAMPOS.forEach(function (c, i) {
+      var id = 'lim-' + i;
+      c.original = c.valor === null || c.valor === undefined ? '' : String(c.valor);
+      c.inp = h('input', Object.assign({ id: id }, c.atr)); c.inp.value = c.original;
+      c.err = h('p', { class: 'error', id: id + '-error', hidden: true });
+      var desc = [];
+      if (c.ayuda) { desc.push(id + '-ayuda'); }
+      desc.push(id + '-error');
+      c.inp.setAttribute('aria-describedby', desc.join(' '));
+      c.inp.addEventListener('input', revisar); c.inp.addEventListener('change', revisar);
+      form.appendChild(h('div', { class: 'wa-campo' },
+        h('div', { class: 'campo' }, h('label', { for: id, text: c.rotulo }), c.inp),
+        c.ayuda ? h('p', { class: 'ayuda', id: id + '-ayuda', text: c.ayuda }) : null, c.err));
+    });
+    form.appendChild(enviar);
+    function revisar() {
+      enviar.disabled = guardando || !CAMPOS.some(function (c) { return c.inp.value.trim() !== c.original; });
     }
-    caja.appendChild(campo('Tope de mensajes al día', { type: 'number', inputmode: 'numeric', min: 1, max: 2000 }, wa.tope_diario, 'wa_tope_diario'));
-    caja.appendChild(campo('Tope por persona al día', { type: 'number', inputmode: 'numeric', min: 1, max: 20 }, wa.tope_destino, 'wa_tope_destino'));
-    caja.appendChild(campo('Número de WhatsApp de MiSan', { type: 'text', inputmode: 'numeric', autocomplete: 'off' }, wa.numero_publico, 'wa_numero_publico', 'Solo números, con el código del país.'));
-    caja.appendChild(campo('Gratis para todos hasta', { type: 'date' }, wa.gratis_hasta, 'wa_gratis_hasta'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (guardando) { return; }
+      var primero = null;
+      CAMPOS.forEach(function (c) {
+        var mal = c.inp.value.trim() !== c.original && !c.ok(c.inp.value.trim());
+        c.err.textContent = mal ? c.msg : ''; c.err.hidden = !mal;
+        if (mal) { c.inp.setAttribute('aria-invalid', 'true'); if (!primero) { primero = c.inp; } } else { c.inp.removeAttribute('aria-invalid'); }
+      });
+      if (primero) { primero.focus(); return; }
+      var cambios = {};
+      CAMPOS.forEach(function (c) { var v = c.inp.value.trim(); if (v !== c.original) { cambios[c.clave] = v; } });
+      if (!Object.keys(cambios).length) { return; }
+      if (errorGeneral && errorGeneral.parentNode) { errorGeneral.parentNode.removeChild(errorGeneral); }
+      errorGeneral = null;
+      guardando = true; enviar.disabled = true; enviar.textContent = 'Guardando…';
+      rpc('admin_avisos_guardar_varios', { p_cambios: cambios }).then(function () { recargar('Límites guardados.'); })
+        .catch(function (e) {
+          guardando = false; enviar.textContent = 'Guardar cambios'; revisar();
+          errorEn(form, e);
+          errorGeneral = form.firstChild && form.firstChild.classList && form.firstChild.classList.contains('error') ? form.firstChild : null;
+        });
+    });
+    caja.appendChild(form);
     return caja;
   }
 

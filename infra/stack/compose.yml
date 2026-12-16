@@ -362,6 +362,7 @@ services:
       WA_MODO: ${WA_MODO:-simulado}
       WA_TOKEN: ${WA_TOKEN:-}
       WA_PHONE_ID: ${WA_PHONE_ID:-}
+      WA_WABA_ID: ${WA_WABA_ID:-}
       WA_APP_SECRET: ${WA_APP_SECRET:-}
       WA_VERIFY_TOKEN: ${WA_VERIFY_TOKEN:-}
       WA_API_VERSION: ${WA_API_VERSION:-v25.0}
