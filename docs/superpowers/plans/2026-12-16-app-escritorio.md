@@ -52,14 +52,17 @@ real. El marco solo aplica con `modoReal`.
   leyenda; cada puesto abre la tarjeta de su fecha (`_FilaFecha` de siempre) en un diálogo. Compartido con el teléfono:
   `estadoDeFecha`, `_lineaPrecio`, `_sinFechas`, `_accesosDelSan`, `_textoParticipantes`, `elegirEnMenuSan`;
   `CuotasDeFechaReal` y Miembros con `incrustada`. Cuadre y Excel salen como botones (y no se repiten en el menú).
-- E6b: Pagos como `3-pagos.png` (`lib/pantallas/real/pagos_escritorio.dart`): tabla con «Para ahora», «Más adelante»
+- E6b cerrada (verde): Pagos como `3-pagos.png` (`lib/pantallas/real/pagos_escritorio.dart`): tabla con «Para ahora», «Más adelante»
   y «Ya pagados» y panel con `PantallaPagarReal(enPanel: true)`. Compartido: `cuotasParaAhoraReal`,
   `masAdelanteReal`, `estadoDeMiCuota`, `quienCobraReal`, `comprobanteEnviadoReal`; `filasDePagosReal(sinCuotas:)`.
+- E6c: Inicio como `1-inicio.png`: «Te toca» en fichas (`FichaTeToca`, `lib/widgets/ficha_te_toca.dart`) con la
+  cifra grande, de `resumenDePagosReal()` (el mismo resumen de las filas del teléfono) y `misInvitaciones`; cada ficha
+  lleva a donde lleva su fila. Lo demás de «Te toca» (salidas, cubiertas, divisiones, cómo cobrar, borradores) va en
+  tarjetas con sus filas de siempre (`_teToca(escritorio: true)`).
 
 ## Fuera de esta versión
 
 - La maqueta (sin `modoReal`) no lleva marco: sigue en la columna de 640 (lo fija `arreglos_0156_test.dart`).
-- «Te toca» usa las filas de hoy en tarjetas (no las cifras grandes de la maqueta: serían textos nuevos).
-- Un san: Cobros / Este mes en pestañas a la izquierda, Miembros fijo a la derecha (no la línea de tiempo ni la
-  tabla de la maqueta). Pagos: grupos de hoy lado a lado, sin la tabla ni el panel «Pagar mi cuota».
+- Este mes y Miembros usan las filas de hoy (sin los avatares de la maqueta en las cuotas). «Tus sanes» usa la
+  tarjeta de hoy con su ronda (no los cuadritos vacíos de un san que se está armando).
 - Faltan las capturas en 1440, 1024 y 390 (no hay Flutter en esta máquina).

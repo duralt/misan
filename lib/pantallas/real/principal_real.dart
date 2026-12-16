@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
+import '../../datos.dart' show San, fechaLarga, puedeOrganizar, rd, sanesDelServidor;
+import '../../real/pagos_reales.dart' show CuotaReal, PagoReal;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
@@ -34,8 +35,9 @@ import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
 import 'pagos_escritorio.dart';
+import '../../widgets/ficha_te_toca.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal;
+import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal, resumenDePagosReal;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
@@ -455,8 +457,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     final ColoresMiSan k = context.col;
     return _cuerpoAncho(() {
       final List<Widget> organizar = _paraOrganizar(context);
+      final List<Widget> fichas = _fichasTeToca(context);
+      final List<Widget> otras = _teToca(context, escritorio: true);
       final List<Widget> tarjetas = <Widget>[
-        for (final Widget f in _teToca(context)) Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[f]),
+        ...fichas,
+        for (final Widget f in otras) Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[f]),
+        if (fichas.isEmpty && otras.isEmpty)
+          Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[
+            _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+          ]),
       ];
       return <Widget>[
         Row(
@@ -506,12 +515,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 _grupoParaOrganizar(context, margen: EdgeInsets.zero),
               ]);
             }
-            final double der = math.min(400, cs.maxWidth * 0.38);
+            final double der = (cs.maxWidth * 0.3).clamp(300, 340).toDouble();
             final double izq = cs.maxWidth - der - 16;
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SizedBox(width: izq, child: _rejilla(tarjetas, izq, izq >= 560 ? 2 : 1)),
+                SizedBox(width: izq, child: _rejilla(tarjetas, izq, izq >= 700 ? 3 : (izq >= 440 ? 2 : 1))),
                 const SizedBox(width: 16),
                 SizedBox(width: der, child: _grupoParaOrganizar(context, margen: EdgeInsets.zero)),
               ],
@@ -652,11 +661,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
 
   /// «Te toca» con lo que SÍ se sabe: invitaciones por responder, sanes míos por empezar y sanes
   /// sin terminar. Los pagos todavía no se leen: no se afirma nada de ellos.
-  List<Widget> _teToca(BuildContext context) {
+  /// Las filas de «Te toca». En computadora ([escritorio]) sin las cuotas por pagar, los pagos por confirmar ni las
+  /// invitaciones (van en fichas con la cifra grande) y sin la fila de vacío.
+  List<Widget> _teToca(BuildContext context, {bool escritorio = false}) {
     final List<Widget> filas = <Widget>[
       // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
       if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
-      ...filasDePagosReal(context, resumen: true),
+      ...filasDePagosReal(context, resumen: true, sinCuotas: escritorio),
       ...filasDeDivisionesReal(context),
       if (formasDeCobro.disponible == true)
         for (final FormaDeCobroReal f in formasDeCobro.lista)
@@ -667,7 +678,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
             ),
-      if (sanesReales.misInvitaciones.isNotEmpty)
+      if (sanesReales.misInvitaciones.isNotEmpty && !escritorio)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
           titulo: sanesReales.misInvitaciones.length == 1
@@ -687,9 +698,43 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           alTocar: () => seguirBorradorReal(context, b),
         ),
     ];
-    if (filas.isNotEmpty) return filas;
+    if (filas.isNotEmpty || escritorio) return filas;
     return <Widget>[
       _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+    ];
+  }
+
+  /// «Te toca» en computadora: fichas con la cifra grande (cuotas por pagar con su total, pagos por confirmar e
+  /// invitaciones sin responder), de los mismos datos que las filas del teléfono; cada una lleva a donde lleva su fila.
+  List<Widget> _fichasTeToca(BuildContext context) {
+    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final int invitaciones = sanesReales.misInvitaciones.length;
+    return <Widget>[
+      if (r.pagar.isNotEmpty)
+        FichaTeToca(
+          icono: IconoMiSan.cuota,
+          cifra: r.pagar.length,
+          que: r.pagar.length == 1 ? 'cuota por pagar' : 'cuotas por pagar',
+          linea: rd(r.total),
+          alerta: r.atrasadas,
+          oscura: true,
+          alTocar: () => Navigator.of(context).pushNamed('/pagos'),
+        ),
+      if (r.confirmar.isNotEmpty)
+        FichaTeToca(
+          icono: IconoMiSan.comprobante,
+          cifra: r.confirmar.length,
+          que: r.confirmar.length == 1 ? 'pago por confirmar' : 'pagos por confirmar',
+          linea: 'Revisa si te llegó el dinero.',
+          alTocar: () => Navigator.of(context).pushNamed('/validar'),
+        ),
+      if (invitaciones > 0)
+        FichaTeToca(
+          icono: IconoMiSan.invitacion,
+          cifra: invitaciones,
+          que: invitaciones == 1 ? 'invitación sin responder' : 'invitaciones sin responder',
+          alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
+        ),
     ];
   }
 

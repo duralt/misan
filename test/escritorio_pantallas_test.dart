@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/pagos_escritorio.dart';
+import 'package:misan/widgets/ficha_te_toca.dart';
 import 'package:misan/widgets/linea_cobros.dart';
 import 'package:misan/widgets/marco_escritorio.dart';
 import 'package:misan/widgets/selector_secciones.dart';
@@ -137,8 +138,18 @@ void main() {
       for (final String titulo in <String>['Hola, Elena', 'Te toca', 'Tus sanes']) {
         expect(tester.getSemantics(find.text(titulo)), containsSemantics(isHeader: true), reason: titulo);
       }
-      expect(find.textContaining('1 cuota por pagar'), findsOneWidget);
-      expect(find.text('1 pago por confirmar'), findsOneWidget);
+      // «Te toca» en fichas con la cifra grande.
+      expect(find.byType(FichaTeToca), findsNWidgets(2));
+      final Finder cuotas = find.byType(FichaTeToca).first;
+      expect(find.descendant(of: cuotas, matching: find.text('1')), findsOneWidget);
+      expect(find.descendant(of: cuotas, matching: find.text('cuota por pagar')), findsOneWidget);
+      expect(find.descendant(of: cuotas, matching: find.text('RD\$2,000')), findsOneWidget);
+      expect(find.descendant(of: cuotas, matching: find.textContaining('1 atrasada')), findsOneWidget);
+      final Finder pagos = find.byType(FichaTeToca).last;
+      expect(find.descendant(of: pagos, matching: find.text('pago por confirmar')), findsOneWidget);
+      expect(find.descendant(of: pagos, matching: find.text('Revisa si te llegó el dinero.')), findsOneWidget);
+      expect(tester.getTopLeft(cuotas).dy, closeTo(tester.getTopLeft(pagos).dy, 1));
+      expect(tester.getSemantics(cuotas), containsSemantics(isButton: true));
       expect(find.text('Para organizar (1)'), findsOneWidget);
       expect(find.text('San de la oficina'), findsWidgets);
       expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
@@ -152,6 +163,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(pestanaPrincipal.value, 1);
       h.dispose();
+      await cerrar(tester);
+    });
+
+    testWidgets('a 1280×800 cada ficha de «Te toca» lleva a donde lleva su fila', (WidgetTester tester) async {
+      prepararReal(servidorDeElena());
+      ventana(tester, 1280, 800);
+      await abrir(tester);
+      await tester.tap(find.byType(FichaTeToca).last);
+      await tester.pumpAndSettle();
+      expect(rutaVisible.value, '/validar');
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+      await abrir(tester);
+      await tester.tap(find.byType(FichaTeToca).first);
+      await tester.pumpAndSettle();
+      expect(pestanaPrincipal.value, 2);
+      expect(find.text('PAGAR MI CUOTA'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await cerrar(tester);
     });
 

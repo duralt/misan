@@ -84,6 +84,30 @@ String? comprobanteEnviadoReal(CuotaReal c) {
   return null;
 }
 
+/// Lo que resume «Te toca»: las cuotas por pagar (lo ya enviado no cuenta) con su total, cuáles están atrasadas
+/// («1 atrasada: San de la oficina», o nulo) y los pagos que me toca confirmar. Filas del teléfono y fichas de la
+/// computadora.
+({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
+  final DateTime h = hoy;
+  final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in cuotasParaAhoraReal()) if (c.porMandar > 0) c];
+  // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas y de qué sanes.
+  final List<CuotaReal> atrasadas = <CuotaReal>[for (final CuotaReal c in pagar) if (c.fecha.isBefore(h)) c];
+  final List<String> sanesAtrasados = <String>[];
+  for (final CuotaReal c in atrasadas) {
+    final String n = sanPorId(c.sanId)?.nombre ?? '';
+    if (n.isNotEmpty && !sanesAtrasados.contains(n)) sanesAtrasados.add(n);
+  }
+  return (
+    pagar: pagar,
+    total: pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar),
+    atrasadas: atrasadas.isEmpty
+        ? null
+        : '${atrasadas.length == 1 ? '1 atrasada' : '${atrasadas.length} atrasadas'}'
+            '${sanesAtrasados.isEmpty ? '' : ': ${_listaY(sanesAtrasados)}'}',
+    confirmar: sanesReales.libro.porConfirmar(),
+  );
+}
+
 /// «Te toca» y Pagos: lo que me toca pagar, lo que me toca confirmar y las ganancias por pasar.
 /// Todo con las cifras del servidor. Con [sinCuotas] (Pagos en computadora) no van las cuotas ni «por confirmar»:
 /// allí salen en la tabla y en el botón de arriba.
@@ -112,29 +136,17 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     ));
   }
   if (resumen) {
-    if (pagar.isNotEmpty) {
-      // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas y de qué sanes.
-      final List<CuotaReal> atrasadas = <CuotaReal>[for (final CuotaReal c in pagar) if (c.fecha.isBefore(h)) c];
-      final List<String> sanesAtrasados = <String>[];
-      for (final CuotaReal c in atrasadas) {
-        final String n = sanPorId(c.sanId)?.nombre ?? '';
-        if (n.isNotEmpty && !sanesAtrasados.contains(n)) sanesAtrasados.add(n);
-      }
-      final int total = pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar);
+    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    if (pagar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(total)}',
-        pie: atrasadas.isEmpty
-            ? null
-            : ErrorConIcono(
-                '${atrasadas.length == 1 ? '1 atrasada' : '${atrasadas.length} atrasadas'}'
-                '${sanesAtrasados.isEmpty ? '' : ': ${_listaY(sanesAtrasados)}'}',
-              ),
+        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(r.total)}',
+        pie: r.atrasadas == null ? null : ErrorConIcono(r.atrasadas!),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/pagos'),
       ));
     }
-    if (confirmar.isNotEmpty) {
+    if (confirmar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
         titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
