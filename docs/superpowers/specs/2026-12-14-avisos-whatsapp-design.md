@@ -88,7 +88,7 @@ una cuenta de Meta más alta de lo previsto; que un robot de pruebas escriba a u
 2. `te_toca_cobrar`: «MiSan: este {{fecha}} te toca cobrar {{monto}} en el san {{san}}. Entra a la app para ver cómo va.»
 3. `pago_confirmado`: «MiSan: {{organiza}} confirmó tu pago de {{monto}} en el san {{san}}. Ya quedó anotado.»
 4. `pago_avisado`: «MiSan: {{nombre}} avisó su pago de {{monto}} en el san {{san}}. Entra a verificarlo.»
-5. `pago_avisado_org` (15 dic, decisión de Alexis: avisar también a quien organiza; solo quien recibe puede confirmar): «MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}.» Los textos viven en `servicios/avisos/plantillas.json` (fuente única) y se dan de alta con el flujo «WhatsApp · plantillas».
+5. `pago_avisado_org` (15 dic, decisión de Alexis: avisar también a quien organiza; solo quien recibe puede confirmar): «MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}. Quien cobra lo confirma.» Los textos viven en `servicios/avisos/plantillas.json` (fuente única) y se dan de alta con el flujo «WhatsApp · plantillas».
 
 ## Pruebas
 - Base: pruebas de las reglas de encolado (quién recibe, interruptores, sin duplicados, san sin avisos).
