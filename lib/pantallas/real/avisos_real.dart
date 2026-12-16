@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../../real/avisos_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -156,7 +157,16 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
         avisar(context,
             a.pendiente ? 'Aviso ignorado. Lo pendiente sigue en Inicio.' : 'Aviso borrado');
       },
-      child: fila,
+      // Lo mismo que deslizar, para el lector de pantalla (y quien no puede deslizar).
+      child: Semantics(
+        customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+          CustomSemanticsAction(label: a.pendiente ? 'Ignorar' : 'Borrar'): () {
+            _ocultar(a.id);
+            avisar(context, a.pendiente ? 'Aviso ignorado. Lo pendiente sigue en Inicio.' : 'Aviso borrado');
+          },
+        },
+        child: fila,
+      ),
     );
   }
 
@@ -198,7 +208,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     final ThemeData t = Theme.of(context);
     final List<AvisoReal> todos = avisosReales.lista;
     if (avisosReales.cargando && todos.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
     }
     if (avisosReales.error != null && todos.isEmpty) {
       return ListView(

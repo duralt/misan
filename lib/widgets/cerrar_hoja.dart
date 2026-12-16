@@ -11,16 +11,34 @@ bool cerrarUnaVez(BuildContext context, [Object? resultado]) {
   return true;
 }
 
-final Set<Object> _enCurso = <Object>{};
+/// Las acciones de [unaVez] en curso, para que los botones se apaguen mientras esperan al servidor
+/// (véase [MientrasUnaVez]).
+final ValueNotifier<Set<Object>> accionesEnCurso = ValueNotifier<Set<Object>>(<Object>{});
 
 /// Una acción a la vez: corre [accion] solo si no hay otra con la misma [clave] en curso (el segundo
 /// toque, mientras el servidor aún no respondió, no llama nada). Quien ya tenga su propia bandera
 /// (`_ocupado`, `_enviando`…) puede seguir con ella.
 Future<void> unaVez(Object clave, Future<void> Function() accion) async {
-  if (!_enCurso.add(clave)) return;
+  if (accionesEnCurso.value.contains(clave)) return;
+  accionesEnCurso.value = <Object>{...accionesEnCurso.value, clave};
   try {
     await accion();
   } finally {
-    _enCurso.remove(clave);
+    accionesEnCurso.value = <Object>{...accionesEnCurso.value}..remove(clave);
   }
+}
+
+/// Arma un botón que se apaga mientras corre la acción [clave] de [unaVez]. La [clave] tiene que ser
+/// la misma que usa la llamada a [unaVez] de ese botón.
+class MientrasUnaVez extends StatelessWidget {
+  const MientrasUnaVez({super.key, required this.clave, required this.builder});
+
+  final Object clave;
+  final Widget Function(BuildContext context, bool ocupado) builder;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<Object>>(
+        valueListenable: accionesEnCurso,
+        builder: (BuildContext c, Set<Object> s, Widget? _) => builder(c, s.contains(clave)),
+      );
 }

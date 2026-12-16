@@ -379,11 +379,11 @@ class CampoCelular extends StatelessWidget {
                 inputFormatters: <TextInputFormatter>[FormatoCelular(controlador)],
                 decoration: decoracion.copyWith(
                   hintText: decoracion.hintText ?? 'Ej.: ${nacionalBonito(pais, pais.ejemplo)}',
-                  // El ejemplo se ve claramente más claro que un valor escrito: el campo no parece lleno.
+                  // El ejemplo va en tinta suave (se lee bien) y el «Ej.:» lo distingue de un valor escrito.
                   hintStyle: Theme.of(context)
                       .textTheme
                       .bodyLarge!
-                      .copyWith(color: context.col.tintaSuave.withValues(alpha: 0.6)),
+                      .copyWith(color: context.col.tintaSuave),
                   // La etiqueta queda arriba y el ejemplo del país se ve siempre como ayuda.
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),

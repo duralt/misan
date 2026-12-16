@@ -159,11 +159,14 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
     return 'Le pediremos a ${b.nombre} que acepte. Después lo aprueba quien organiza (${o.nombre}).';
   }
 
+  /// La clave de [unaVez] de «Pedir el cambio» (la misma apaga el botón mientras envía).
+  String get _clavePedir => 'pedir-cambio-${widget.san.id}';
+
   Future<void> _pedir() async {
     final TurnoParaCambiar? b = _elegido;
     final String? mia = _miFechaId;
     if (b == null || mia == null) return;
-    await unaVez('pedir-cambio-${widget.san.id}', () async {
+    await unaVez(_clavePedir, () async {
       try {
         await pedirCambioReal(widget.san.id, mia, b.miembroId, b.fechaId);
         if (!mounted) return;
@@ -186,22 +189,29 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
         ? 'No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.'
         : 'Ya pediste cambiar con ${mio.conNombre} (${_dia(mio.fechaCon)}). Espera a que '
             '${mio.estado == 'por_aprobar' ? _organiza.nombre : mio.conNombre} lo ${mio.estado == 'por_aprobar' ? 'apruebe' : 'acepte'} o retira el pedido.';
+    // La clave de [unaVez] de «Retirar el pedido» (la misma apaga el botón mientras envía).
+    final String claveRetira = 'retira-hoja-${mio?.id}';
     return <Widget>[
       Text(texto, style: t.textTheme.bodyMedium),
       const SizedBox(height: 12),
       if (mio != null)
-        OutlinedButton(
-          onPressed: () async {
-            await unaVez('retira-hoja-${mio.id}', () async {
-              try {
-                await cancelarCambioReal(mio);
-                if (mounted) cerrarUnaVez(context);
-              } on ErrorDeServidor catch (e) {
-                if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
-              }
-            });
-          },
-          child: const Text('Retirar el pedido'),
+        MientrasUnaVez(
+          clave: claveRetira,
+          builder: (BuildContext _, bool ocupado) => OutlinedButton(
+            onPressed: ocupado
+                ? null
+                : () async {
+                    await unaVez(claveRetira, () async {
+                      try {
+                        await cancelarCambioReal(mio);
+                        if (mounted) cerrarUnaVez(context);
+                      } on ErrorDeServidor catch (e) {
+                        if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
+                      }
+                    });
+                  },
+            child: const Text('Retirar el pedido'),
+          ),
         ),
       if (mio != null) const SizedBox(height: 8),
       FilledButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cerrar')),
@@ -224,7 +234,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
           Text('¿Con quién quieres cambiar?', style: t.textTheme.titleMedium),
           const SizedBox(height: 8),
           if (_turnos == null && _error == null)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(semanticsLabel: 'Cargando')))
           else if (_turnos != null && _turnos!.isEmpty)
             ..._sinTurnos(t)
           else if (_turnos != null)
@@ -247,7 +257,11 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
             const SizedBox(height: 12),
             Text(_explicacion(_elegido!), style: t.textTheme.bodyMedium),
             const SizedBox(height: 12),
-            FilledButton(onPressed: _pedir, child: const Text('Pedir el cambio')),
+            MientrasUnaVez(
+              clave: _clavePedir,
+              builder: (BuildContext _, bool ocupado) =>
+                  FilledButton(onPressed: ocupado ? null : _pedir, child: const Text('Pedir el cambio')),
+            ),
           ],
         ],
       ),
@@ -316,8 +330,11 @@ class _FilaCambio extends StatelessWidget {
     return '';
   }
 
+  /// La clave de [unaVez] de cada botón de la fila (la misma apaga el botón mientras envía).
+  String _claveDe(String clave) => 'cambio-$clave-${cambio.id}';
+
   Future<void> _accion(BuildContext context, String clave, Future<void> Function() hacer) async {
-    await unaVez('cambio-$clave-${cambio.id}', () async {
+    await unaVez(_claveDe(clave), () async {
       try {
         await hacer();
       } on ErrorDeServidor catch (e) {
@@ -347,44 +364,65 @@ class _FilaCambio extends StatelessWidget {
     final String b = _dia(c.fechaCon);
     final List<Widget> botones = <Widget>[
       if (c.puedoResponder) ...<Widget>[
-        FilledButton.tonal(
-          onPressed: () async {
-            if (!await _confirmar(context, 'Si aceptas, pasas a cobrar el $a en vez del $b.', 'Aceptar')) return;
-            if (!context.mounted) return;
-            await _accion(context, 'acepta', () async {
-              final String? r = await responderCambioReal(c, true);
-              if (!context.mounted) return;
-              if (r == 'por_aprobar') {
-                avisar(context, 'Listo: falta que $_organiza lo apruebe.');
-              } else if (r == 'aceptado') {
-                avisar(context, 'Listo: ya se cambiaron los turnos.');
-              }
-            });
-          },
-          child: const Text('Aceptar'),
+        MientrasUnaVez(
+          clave: _claveDe('acepta'),
+          builder: (BuildContext _, bool ocupado) => FilledButton.tonal(
+            onPressed: ocupado
+                ? null
+                : () async {
+                    if (!await _confirmar(context, 'Si aceptas, pasas a cobrar el $a en vez del $b.', 'Aceptar')) return;
+                    if (!context.mounted) return;
+                    await _accion(context, 'acepta', () async {
+                      final String? r = await responderCambioReal(c, true);
+                      if (!context.mounted) return;
+                      if (r == 'por_aprobar') {
+                        avisar(context, 'Listo: falta que $_organiza lo apruebe.');
+                      } else if (r == 'aceptado') {
+                        avisar(context, 'Listo: ya se cambiaron los turnos.');
+                      }
+                    });
+                  },
+            child: const Text('Aceptar'),
+          ),
         ),
-        TextButton(
-          onPressed: () => _accion(context, 'noacepta', () => responderCambioReal(c, false)),
-          child: const Text('No aceptar'),
+        MientrasUnaVez(
+          clave: _claveDe('noacepta'),
+          builder: (BuildContext _, bool ocupado) => TextButton(
+            onPressed: ocupado ? null : () => _accion(context, 'noacepta', () => responderCambioReal(c, false)),
+            child: const Text('No aceptar'),
+          ),
         ),
       ],
       if (c.puedoAprobar) ...<Widget>[
-        FilledButton.tonal(
-          onPressed: () async {
-            if (!await _confirmar(context, '${c.deNombre} cobrará el $b y ${c.conNombre} el $a.', 'Aprobar')) return;
-            if (context.mounted) await _accion(context, 'aprueba', () => resolverCambioReal(c, true));
-          },
-          child: const Text('Aprobar el cambio'),
+        MientrasUnaVez(
+          clave: _claveDe('aprueba'),
+          builder: (BuildContext _, bool ocupado) => FilledButton.tonal(
+            onPressed: ocupado
+                ? null
+                : () async {
+                    if (!await _confirmar(context, '${c.deNombre} cobrará el $b y ${c.conNombre} el $a.', 'Aprobar')) {
+                      return;
+                    }
+                    if (context.mounted) await _accion(context, 'aprueba', () => resolverCambioReal(c, true));
+                  },
+            child: const Text('Aprobar el cambio'),
+          ),
         ),
-        OutlinedButton(
-          onPressed: () => _accion(context, 'noaprueba', () => resolverCambioReal(c, false)),
-          child: const Text('No aprobar'),
+        MientrasUnaVez(
+          clave: _claveDe('noaprueba'),
+          builder: (BuildContext _, bool ocupado) => OutlinedButton(
+            onPressed: ocupado ? null : () => _accion(context, 'noaprueba', () => resolverCambioReal(c, false)),
+            child: const Text('No aprobar'),
+          ),
         ),
       ],
       if (c.puedoCancelar)
-        TextButton(
-          onPressed: () => _accion(context, 'retira', () => cancelarCambioReal(c)),
-          child: const Text('Retirar el pedido'),
+        MientrasUnaVez(
+          clave: _claveDe('retira'),
+          builder: (BuildContext _, bool ocupado) => TextButton(
+            onPressed: ocupado ? null : () => _accion(context, 'retira', () => cancelarCambioReal(c)),
+            child: const Text('Retirar el pedido'),
+          ),
         ),
     ];
     return Fila(

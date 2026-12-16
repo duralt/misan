@@ -59,7 +59,7 @@ class _EstadoSanReal extends State<PantallaSanReal> {
               ),
             ]);
           }
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(body: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
         }
         return _marco('San', <Widget>[
           Text('No encontramos este san.', style: Theme.of(context).textTheme.bodyLarge),

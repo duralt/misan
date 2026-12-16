@@ -50,6 +50,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
           detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
           boton: 'Enviarme el código',
           alBoton: sesionReal.cargando ? null : _enviar,
+          ocupado: sesionReal.cargando,
           hijos: <Widget>[
             TextField(
               controller: _correo,
@@ -130,7 +131,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     if (ok && mounted) {
       _codigo.clear();
       _arrancarReloj();
-      avisar(context, 'Te mandamos otro código');
+      avisar(context, 'Te mandamos otro código.');
     }
   }
 
@@ -148,6 +149,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
           titulo: 'Escribe el código de 6 cifras que te mandamos a $correo',
           boton: 'Entrar',
           alBoton: _completo && !sesionReal.cargando ? _entrar : null,
+          ocupado: sesionReal.cargando,
           hijos: <Widget>[
             TextField(
               controller: _codigo,

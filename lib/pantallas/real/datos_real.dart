@@ -138,6 +138,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
       detalle: 'Así te van a ver quienes organizan un san contigo.',
       boton: _cambiando ? 'Guardar' : 'Continuar',
       alBoton: _valido && !_guardando ? _guardar : null,
+      ocupado: _guardando,
       hijos: <Widget>[
         TextField(
           controller: _nombre,
@@ -187,7 +188,10 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Checkbox(value: _acepto, onChanged: (bool? v) => setState(() => _acepto = v ?? false)),
+              Semantics(
+                label: 'Acepto los términos de uso y el aviso de privacidad',
+                child: Checkbox(value: _acepto, onChanged: (bool? v) => setState(() => _acepto = v ?? false)),
+              ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 12),

@@ -113,10 +113,14 @@ class PasoRegistro extends StatelessWidget {
     this.progreso = true,
     this.total = pasosRegistro,
     this.conVolver = true,
+    this.ocupado = false,
   });
 
   /// Falso quita la flecha de volver (la primera pantalla del modo real no tiene a dónde volver).
   final bool conVolver;
+
+  /// Mientras espera al servidor: el botón se apaga y muestra la rueda junto a su texto.
+  final bool ocupado;
 
   /// Tramos de la barra (5 si entró con Google o Apple).
   final int total;
@@ -158,7 +162,18 @@ class PasoRegistro extends StatelessWidget {
               hijos: <Widget>[
                 Expanded(
                   child: FilledButton(
-                      onPressed: alBoton, child: Text(boton!, textAlign: TextAlign.center)),
+                    onPressed: ocupado ? null : alBoton,
+                    child: ocupado
+                        ? Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                            const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando')),
+                            const SizedBox(width: 12),
+                            Flexible(child: Text(boton!, textAlign: TextAlign.center)),
+                          ])
+                        : Text(boton!, textAlign: TextAlign.center),
+                  ),
                 ),
               ],
             ),

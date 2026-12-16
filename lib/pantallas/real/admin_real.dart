@@ -201,7 +201,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
         Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _leer, child: const Text('Reintentar'))),
       ]);
     }
-    if (lista == null) return const Center(child: CircularProgressIndicator());
+    if (lista == null) return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
     final ResumenOpiniones? r = _resumen;
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -238,7 +238,7 @@ class _EstadoReportesAdminReal extends State<PantallaReportesAdminReal> {
         Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _leer, child: const Text('Reintentar'))),
       ]);
     }
-    if (lista == null) return const Center(child: CircularProgressIndicator());
+    if (lista == null) return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
     if (lista.isEmpty) {
       final String vacio = switch (_estado) {
         'visto' => 'No hay reportes vistos.',

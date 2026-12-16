@@ -285,7 +285,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
               ),
             ),
           if (_porFila == null && _error == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'))),
           if (san != null && _porFila != null)
             Grupo(
               margen: const EdgeInsets.only(top: 16),

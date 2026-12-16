@@ -82,7 +82,7 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
               FilledButton(
                 onPressed: _puede ? () => _guardar(_campo.e164!) : null,
                 child: _guardando
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                     : const Text('Guardar'),
               ),
               if (celularPropio.telefono != null && !celularPropio.validado)

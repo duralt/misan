@@ -253,7 +253,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
         if (x == null) {
           cuerpo.add(sanesReales.cargado
               ? Text('Esa salida no está en tu lista.', style: t.textTheme.bodyLarge)
-              : const Center(child: CircularProgressIndicator()));
+              : const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
         } else {
           _leerCuentaSiCambio(x);
           final Set<String> mias = l.misFilas;
