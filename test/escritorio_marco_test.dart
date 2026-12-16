@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
-import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
+import 'package:misan/version/aviso_version.dart' show ConBandaDeVersion;
+import 'package:misan/widgets/franja_fallo.dart' show ConFranjaDeFallo, claveNavegador;
 import 'package:misan/widgets/marco_escritorio.dart';
 
 import 'real_ayuda.dart';
@@ -116,6 +117,35 @@ void main() {
     expect(tester.getSemantics(enRiel('Inicio')), containsSemantics(isButton: true, isSelected: true));
     expect(tester.getSemantics(enRiel('Pagos')), containsSemantics(isButton: true, isSelected: false));
     h.dispose();
+    await cerrar(tester);
+  });
+
+  testWidgets('cruzar 1024 px (900 → 1100 → 900) no desmonta nada: misma ruta, mismo texto, mismos elementos',
+      (WidgetTester tester) async {
+    prepararReal(conElena());
+    ventana(tester, 900, 800);
+    await abrir(tester);
+    claveNavegador.currentState!.pushNamed('/unirme');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'K7Q2-PR');
+    await tester.pump();
+    final String texto = tester.widget<TextField>(find.byType(TextField).first).controller!.text;
+    expect(texto, isNotEmpty);
+    final Element banda = tester.element(find.byType(ConBandaDeVersion));
+    final Element franja = tester.element(find.byType(ConFranjaDeFallo));
+    final NavigatorState nav = claveNavegador.currentState!;
+    final State<StatefulWidget> campo = tester.state(find.byType(EditableText).first);
+    for (final double ancho in <double>[1100, 900]) {
+      ventana(tester, ancho, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$ancho');
+      expect(rutaVisible.value, '/unirme', reason: '$ancho');
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, texto, reason: '$ancho');
+      expect(identical(tester.element(find.byType(ConBandaDeVersion)), banda), isTrue, reason: 'banda a $ancho');
+      expect(identical(tester.element(find.byType(ConFranjaDeFallo)), franja), isTrue, reason: 'franja a $ancho');
+      expect(identical(claveNavegador.currentState, nav), isTrue, reason: 'navegador a $ancho');
+      expect(identical(tester.state(find.byType(EditableText).first), campo), isTrue, reason: 'campo a $ancho');
+    }
     await cerrar(tester);
   });
 }

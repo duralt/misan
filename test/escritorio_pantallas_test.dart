@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/tema.dart' show construirTema, paletasMiSan;
 import 'package:misan/pantallas/real/pagos_escritorio.dart';
 import 'package:misan/widgets/ficha_te_toca.dart';
 import 'package:misan/widgets/linea_cobros.dart';
@@ -53,13 +55,22 @@ void main() {
   /// Elena M. está en dos sanes: «San de la oficina» (organiza Marisol R.; Elena debe la cuota de una fecha ya
   /// pasada y le toca confirmar un pago de Yudelka P.) y uno que ella organiza y se está armando. [gente] cambia
   /// cuántas personas tiene el de la oficina (una fecha por persona).
-  ServidorFalso servidorDeElena({int gente = 4, String nombreLargo = 'San de diciembre'}) {
+  ///
+  /// [monto] es la cuota de Elena (y lo que ya pagó); con [completo], además una cuota «más adelante», una fecha en
+  /// que cobra (Te llegan [monto]), un cambio de turno por responder y una división pendiente.
+  ServidorFalso servidorDeElena({
+    int gente = 4,
+    String nombreLargo = 'San de diciembre',
+    String nombreOficina = 'San de la oficina',
+    int monto = 2000,
+    bool completo = false,
+  }) {
     final ServidorFalso f = servidorConSesion(nombre: 'Elena', apellido: 'Marte');
     const List<String> nombres = <String>[
       'Marisol Reyes', 'Elena Marte', 'Ramón Tejada', 'Yudelka Peña', 'Carlos Díaz', 'Nelly Cruz', 'Julio Abreu',
       'Rosa Vidal',
     ];
-    f.tablas['sanes']!.add(filaSan(nombre: 'San de la oficina', cupo: gente, numerosPorFecha: 1, tope: 1, cuota: 2000));
+    f.tablas['sanes']!.add(filaSan(nombre: nombreOficina, cupo: gente, numerosPorFecha: 1, tope: 1, cuota: 2000));
     f.tablas['sanes']!.add(filaSan(id: 's-2', nombre: nombreLargo, estado: 'formando', organizadoraId: 'p-1', cupo: 10));
     f.tablas['miembros'] = <Map<String, Object?>>[
       for (int i = 0; i < gente; i++)
@@ -76,7 +87,16 @@ void main() {
       for (int i = 0; i < gente; i++) filaCobro('c-${i + 1}', 'f-${i + 1}', 'm-${i + 1}', 1),
     ];
     f.tablas['estado_cuotas'] = <Map<String, Object?>>[
-      cuota('2020-01-15', 'f-1', 1, 'm-2', 'Elena Marte', 2000),
+      cuota('2020-01-15', 'f-1', 1, 'm-2', 'Elena Marte', monto),
+      if (completo) ...<Map<String, Object?>>[
+        cuota('2030-03-15', 'f-3', 3, 'm-2', 'Elena Marte', monto),
+        <String, Object?>{
+          ...cuota('2030-02-15', 'f-2', 2, 'm-2', 'Elena Marte', 0),
+          'al_dia': true,
+          'bruto': monto,
+          'neto': monto,
+        },
+      ],
       cuota('2020-01-15', 'f-1', 1, 'm-3', 'Ramón Tejada', 2000, enviado: 2000),
     ];
     f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[
@@ -110,7 +130,7 @@ void main() {
         'de_miembro_id': 'm-2',
         'para_miembro_id': 'm-1',
         'tipo': 'cuota',
-        'monto': 2000,
+        'monto': monto,
         'estado': 'confirmado',
         'captura_path': null,
         'enviado': '2020-01-14T10:00:00Z',
@@ -118,7 +138,41 @@ void main() {
         'salida_id': null,
       },
     ];
+    if (completo) {
+      f.respuestasRpc['mis_cambios'] = <Map<String, Object?>>[
+        <String, Object?>{
+          'id': 'k-1', 'san_id': 's-1', 'san_nombre': nombreOficina, 'estado': 'pedido',
+          'de_miembro_id': 'm-3', 'de_nombre': 'Ramón Tejada', 'con_miembro_id': 'm-2', 'con_nombre': 'Elena Marte',
+          'fecha_de_id': 'f-3', 'fecha_de': '2030-03-15', 'fecha_con_id': 'f-2', 'fecha_con': '2030-02-15',
+          'mi_papel': 'me_piden', 'puedo_responder': true, 'puedo_aprobar': false, 'puedo_cancelar': false,
+          'creado': '2026-12-08T10:00:00Z', 'resuelto': null,
+        },
+      ];
+      f.respuestasRpc['mis_divisiones'] = <Map<String, Object?>>[
+        <String, Object?>{
+          'id': 'd-1', 'san_id': 's-1', 'san_nombre': nombreOficina, 'san_empezado': true, 'estado': 'esperando',
+          'de_miembro_id': 'm-2', 'de_nombre': 'Elena Marte', 'para_nombre': 'Rosa Vidal',
+          'para_telefono': '+18095550199', 'numeros': 0.5, 'numeros_quedan': 0.5, 'cuota_a': 1000, 'cuota_b': 1000,
+          'llega_a': 4000, 'llega_b': 4000, 'fecha_cobro': '2030-02-15', 'monto': null, 'devuelto': null,
+          'falta': null, 'acepta_persona': null, 'acepta_organiza': null, 'mi_papel': 'divido',
+          'puedo_responder': false, 'puedo_aprobar': false, 'puedo_cancelar': true, 'puedo_pagar': false,
+          'creada': '2026-12-09T10:00:00Z', 'resuelta': null, 'clave': 'Q7W2-ZX9P',
+        },
+      ];
+    }
     return f;
+  }
+
+  /// Ningún monto de [cifra] sale cortado ni con «…».
+  void montoEntero(WidgetTester tester, String cifra) {
+    final Iterable<RenderParagraph> ps = tester
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .where((RenderParagraph p) => p.text.toPlainText().contains(cifra));
+    expect(ps, isNotEmpty, reason: cifra);
+    for (final RenderParagraph p in ps) {
+      expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
+      expect(p.text.toPlainText().contains('…'), isFalse);
+    }
   }
 
   Finder enColumna(Finder f) => find.ancestor(of: f, matching: find.byType(ColumnaCentrada));
@@ -368,6 +422,79 @@ void main() {
       await cerrar(tester);
     });
   });
+  group('Revisión · montos enteros y 1024 exactos', () {
+    for (final Size tam in const <Size>[Size(1024, 768), Size(1440, 900)]) {
+      testWidgets('a ${tam.width.toInt()}×${tam.height.toInt()}: Pagos con las tres secciones, el panel y montos de '
+          'siete cifras enteros', (WidgetTester tester) async {
+        prepararReal(servidorDeElena(monto: 9999999, completo: true));
+        ventana(tester, tam.width, tam.height);
+        await abrir(tester, '/pagos');
+        expect(tester.takeException(), isNull);
+        for (final String t in <String>['Para ahora', 'Más adelante', 'Ya pagados', 'PAGAR MI CUOTA']) {
+          expect(find.text(t), findsOneWidget, reason: t);
+        }
+        expect(find.text('Te llegan'), findsOneWidget);
+        montoEntero(tester, 'RD\$9,999,999');
+        expect(tester.takeException(), isNull);
+        await cerrar(tester);
+      });
+
+      testWidgets('a ${tam.width.toInt()}: una fila con RD\$9,999,999.00 y «Te llegan» no corta el monto',
+          (WidgetTester tester) async {
+        // El ancho de la tabla en esa ventana: 1024 → 688 (panel debajo); 1440 → 732 (panel al lado).
+        final double ancho = tam.width < 1100 ? 688 : 732;
+        await tester.pumpWidget(MaterialApp(
+          theme: construirTema(paletasMiSan.first, Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: ancho,
+                child: Column(children: <Widget>[
+                  FilaTablaPago(
+                    fecha: DateTime(2030, 1, 15),
+                    san: 'San de la familia y los amigos del barrio que se junta cada quincena',
+                    aQuien: 'Yudelka Peña de los Santos y Carlos Díaz',
+                    monto: 'RD\$9,999,999.00',
+                    encimaDelMonto: 'Te llegan',
+                    estado: EstadoEnTabla.cobras,
+                  ),
+                  FilaTablaPago(
+                    fecha: DateTime(2030, 1, 15),
+                    san: 'San de la oficina',
+                    aQuien: 'Ramón T.',
+                    monto: 'RD\$9,999,999.00',
+                    estado: EstadoEnTabla.porConfirmar,
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ));
+        expect(tester.takeException(), isNull);
+        montoEntero(tester, 'RD\$9,999,999.00');
+      });
+    }
+
+    testWidgets('a 1024×768: el san con nombre largo y las dos tarjetas (cambios y divisiones), sin desbordes',
+        (WidgetTester tester) async {
+      prepararReal(servidorDeElena(
+        completo: true,
+        nombreOficina: 'San de la oficina de contabilidad y finanzas del segundo piso',
+      ));
+      ventana(tester, 1024, 768);
+      await abrir(tester, '/san/s-1');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Cambios de turno'), findsOneWidget);
+      expect(find.text('Divisiones'), findsOneWidget);
+      // Angosto: las tarjetas bajan debajo del encabezado y el nombre conserva al menos 360 px.
+      final Rect nombre = tester.getRect(find.text('San de la oficina de contabilidad y finanzas del segundo piso').first);
+      expect(nombre.width, greaterThanOrEqualTo(360));
+      expect(tester.getRect(find.text('Cambios de turno')).top, greaterThan(nombre.bottom));
+      await cerrar(tester);
+    });
+  });
+
   group('E5 · repaso', () {
     for (final Size tam in const <Size>[Size(1024, 768), Size(1440, 900), Size(1920, 1080)]) {
       testWidgets('a ${tam.width.toInt()}×${tam.height.toInt()}: riel, contenido con tope de 1120 y sin desbordes',
