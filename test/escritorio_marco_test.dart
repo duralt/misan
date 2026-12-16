@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 import 'package:misan/widgets/marco_escritorio.dart';
 
 import 'real_ayuda.dart';
