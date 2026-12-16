@@ -6,7 +6,7 @@ const String versionDeTerminos = '2026-12-13';
 
 const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del piloto, 13 de diciembre de 2026)
 
-**1. Qué es MiSan.** MiSan es una libreta para llevar un san entre personas que se conocen: quién participa, cuánto se paga, a quién le toca cobrar y qué pagos se han hecho.
+**1. Qué es MiSan.** MiSan es una libreta para llevar un san entre personas que se conocen: quién participa, cuánto se paga, a quién le toca cobrar y qué pagos se han hecho. MISAN es un nombre comercial registrado en la Oficina Nacional de la Propiedad Industrial (ONAPI) de la República Dominicana, con el registro núm. 970506.
 
 **2. MiSan no guarda ni mueve dinero.** Cada pago lo hace una persona directamente a otra, por los medios que ellas elijan (transferencia, efectivo u otro). MiSan solo anota lo que las personas le dicen. MiSan no es un banco, no presta, no cobra y no garantiza que alguien pague.
 
