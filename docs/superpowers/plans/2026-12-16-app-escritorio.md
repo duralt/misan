@@ -55,7 +55,7 @@ real. El marco solo aplica con `modoReal`.
 - E6b cerrada (verde): Pagos como `3-pagos.png` (`lib/pantallas/real/pagos_escritorio.dart`): tabla con «Para ahora», «Más adelante»
   y «Ya pagados» y panel con `PantallaPagarReal(enPanel: true)`. Compartido: `cuotasParaAhoraReal`,
   `masAdelanteReal`, `estadoDeMiCuota`, `quienCobraReal`, `comprobanteEnviadoReal`; `filasDePagosReal(sinCuotas:)`.
-- E6c: Inicio como `1-inicio.png`: «Te toca» en fichas (`FichaTeToca`, `lib/widgets/ficha_te_toca.dart`) con la
+- E6c cerrada (verde, 1939 pruebas): Inicio como `1-inicio.png`: «Te toca» en fichas (`FichaTeToca`, `lib/widgets/ficha_te_toca.dart`) con la
   cifra grande, de `resumenDePagosReal()` (el mismo resumen de las filas del teléfono) y `misInvitaciones`; cada ficha
   lleva a donde lleva su fila. Lo demás de «Te toca» (salidas, cubiertas, divisiones, cómo cobrar, borradores) va en
   tarjetas con sus filas de siempre (`_teToca(escritorio: true)`).
