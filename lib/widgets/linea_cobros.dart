@@ -219,7 +219,7 @@ class PuestoDeCobroVista extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(color: k.error, shape: BoxShape.circle),
-        child: const Icon(Icons.schedule_rounded, size: 14, color: Colors.white),
+        child: Icon(Icons.schedule_rounded, size: 14, color: k.sobrePrimario),
       );
     }
     final Widget conAdornos = Stack(
