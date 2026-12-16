@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,7 @@ import '../widgets/iconos.dart';
 import '../widgets/ronda.dart';
 import '../widgets/menu_san.dart';
 import '../widgets/selector_secciones.dart';
+import '../widgets/marco_escritorio.dart';
 
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
 /// Este mes y Miembros.
@@ -65,7 +67,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   @override
   Widget build(BuildContext context) {
     final San san = widget.san ?? contabilidad;
-    final ThemeData t = Theme.of(context);
+    if (esEscritorio(context)) return _escritorio(context, san);
     final Widget cuerpo;
     switch (_vista) {
       case 0:
@@ -87,51 +89,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(
-              // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              san.aMedida
-                  ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
-                  : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
-              '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
-              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          if (modoReal && textoPersonasDelSan(san) != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(textoPersonasDelSan(san)!,
-                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            ),
-          if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
-          if (modoReal && puedeOrganizar(san))
-            Builder(builder: (BuildContext context) {
-              final int sinAceptar = sanesReales
-                  .genteDe(san.id)
-                  .where((({String fila, String nombre, String estado}) g) =>
-                      g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
-                  .length;
-              if (sinAceptar == 0) return const SizedBox.shrink();
-              return Grupo(
-                margen: const EdgeInsets.fromLTRB(0, 12, 0, 0),
-                hijos: <Widget>[
-                  Fila(
-                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Invitaciones · $sinAceptar sin aceptar',
-                    flecha: true,
-                    alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
-                  ),
-                ],
-              );
-            }),
-          // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
-          if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Ronda.deFechas(san: san),
-            ),
-          BandaSalida(san: san),
+          ..._cabecera(context, san),
           SelectorSecciones(
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
             actual: _vista,
@@ -143,6 +101,147 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         ],
       ),
       // Modo real: armar, sortear y empezar (solo quien organiza, mientras se arma).
+      bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
+    );
+  }
+
+  /// Lo de arriba del san (precio y fechas, personas, WhatsApp, invitaciones, la ronda y la salida). Lo usan el
+  /// teléfono y la computadora.
+  List<Widget> _cabecera(BuildContext context, San san) {
+    final ThemeData t = Theme.of(context);
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(
+          // En el modo real no se enseña una cuenta de la app («cada número cobra»).
+          san.aMedida
+              ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
+              : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
+          '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      ),
+      if (modoReal && textoPersonasDelSan(san) != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+          child: Text(textoPersonasDelSan(san)!,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
+      if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
+      if (modoReal && puedeOrganizar(san))
+        Builder(builder: (BuildContext context) {
+          final int sinAceptar = sanesReales
+              .genteDe(san.id)
+              .where((({String fila, String nombre, String estado}) g) =>
+                  g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
+              .length;
+          if (sinAceptar == 0) return const SizedBox.shrink();
+          return Grupo(
+            margen: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+            hijos: <Widget>[
+              Fila(
+                inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                titulo: 'Invitaciones · $sinAceptar sin aceptar',
+                flecha: true,
+                alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+              ),
+            ],
+          );
+        }),
+      // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
+      if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Ronda.deFechas(san: san),
+        ),
+      BandaSalida(san: san),
+    ];
+  }
+
+  /// Un san por dentro en computadora: arriba el nombre y lo del san; debajo, lado a lado, Cobros / Este mes y
+  /// Miembros. Las mismas secciones del teléfono (cada una se desplaza por su cuenta).
+  Widget _escritorio(BuildContext context, San san) {
+    final ColoresMiSan k = context.col;
+    final int izquierda = _vista == 1 ? 1 : 0;
+    final Widget cuerpoIzq = izquierda == 1
+        ? (modoReal ? CuotasDeFechaReal(san: san) : _PestanaMes(san: san))
+        : _PestanaCobros(san: san);
+    return Scaffold(
+      appBar: AppBar(
+        actions: <Widget>[MenuSan(san: san)],
+        leading: BotonVolver('/sanes'),
+      ),
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints cs) {
+          final double lado = math.max(28, (cs.maxWidth - anchoMaximoTrabajo) / 2);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(lado, 0, lado, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Lo de arriba no se come la pantalla: si es mucho, se desplaza.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: cs.maxHeight * 0.42),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                          child: Semantics(
+                            header: true,
+                            child: Text(san.nombre, style: estiloTitulo(40, altura: 1.15, color: k.tinta)),
+                          ),
+                        ),
+                        ..._cabecera(context, san),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SelectorSecciones(
+                              etiquetas: const <String>['Cobros', 'Este mes'],
+                              actual: izquierda,
+                              alElegir: (int v) => setState(() => _vista = v),
+                            ),
+                            Expanded(child: cuerpoIzq),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                              child: Semantics(
+                                header: true,
+                                child: Text('Miembros', style: estiloTitulo(24, color: k.tinta)),
+                              ),
+                            ),
+                            Expanded(child: _PestanaMiembros(san: san)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
       bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
     );
   }

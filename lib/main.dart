@@ -237,7 +237,7 @@ class MisanApp extends StatelessWidget {
   static bool esRutaDeMarca(String nombre) => _esDeMarca(nombre);
 
   /// En computadora, las rutas que se componen a lo ancho; las demás van en la columna de 640.
-  static bool _esAncha(String nombre) => rutasDePestana.contains(nombre);
+  static bool _esAncha(String nombre) => rutasDePestana.contains(nombre) || nombre.startsWith('/san/');
 
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);

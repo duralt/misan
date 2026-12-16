@@ -162,4 +162,42 @@ void main() {
       await cerrar(tester);
     });
   });
+  group('E3 · un san por dentro', () {
+    testWidgets('a 1280×800: el nombre grande y Cobros con Miembros lado a lado, sin desbordes',
+        (WidgetTester tester) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      prepararReal(servidorDeElena());
+      ventana(tester, 1280, 800);
+      await abrir(tester, '/san/s-1');
+      expect(tester.takeException(), isNull);
+      expect(rutaVisible.value, '/san/s-1');
+      expect(find.byType(RielEscritorio), findsOneWidget);
+      expect(enColumna(find.text('Miembros')), findsNothing);
+      expect(tester.getSemantics(find.text('San de la oficina').first), containsSemantics(isHeader: true));
+      expect(tester.getSemantics(find.text('Miembros')), containsSemantics(isHeader: true));
+      final Rect cobros = tester.getRect(find.text('Cobros').first);
+      final Rect miembros = tester.getRect(find.text('Miembros'));
+      expect(miembros.left, greaterThan(cobros.right));
+      expect(find.textContaining('Yudelka'), findsWidgets);
+      await tester.tap(find.text('Este mes').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Miembros'), findsOneWidget);
+      h.dispose();
+      await cerrar(tester);
+    });
+
+    testWidgets('a 390×844 el san sigue con sus tres secciones y sin riel', (WidgetTester tester) async {
+      prepararReal(servidorDeElena());
+      ventana(tester, 390, 844);
+      await abrir(tester, '/san/s-1');
+      expect(find.byType(RielEscritorio), findsNothing);
+      for (final String n in <String>['Cobros', 'Este mes', 'Miembros']) {
+        expect(find.text(n), findsWidgets, reason: n);
+      }
+      expect(tester.getSize(find.byType(Scaffold).first).width, 390);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
 }
