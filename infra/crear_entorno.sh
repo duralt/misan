@@ -26,7 +26,8 @@
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG  PUERTO_AVISOS
-#   WA_MODO (simulado|real)  WA_PHONE_ID  WA_API_VERSION   (no son secretos)
+#   WA_MODO (simulado|real)  WA_PHONE_ID  WA_WABA_ID  WA_API_VERSION   (no son secretos; WA_WABA_ID es opcional: con él el
+#             servicio le pregunta a Meta el estado de las plantillas)
 #   WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN   (secretos de Meta: SOLO por --wa-stdin, como CLAVE=valor; nunca por
 #             argumentos ni por el entorno del comando). WA_MODO=real exige token, phone id, secreto y token de
 #             verificación, y se rechaza en un entorno marcado ES_DE_PRUEBA (QA corre siempre en simulado).
@@ -47,7 +48,7 @@
 #   (si APP_HOST/APP_ALIAS no vienen, una corrida posterior NO los quita; APP_ALIAS= vacío sí quita los alias)
 # Con --smtp-stdin, las variables SMTP_* se leen de la entrada estándar como líneas
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
-# Con --wa-stdin igual para WA_MODO, WA_PHONE_ID, WA_API_VERSION, WA_TOKEN, WA_APP_SECRET y WA_VERIFY_TOKEN
+# Con --wa-stdin igual para WA_MODO, WA_PHONE_ID, WA_WABA_ID, WA_API_VERSION, WA_TOKEN, WA_APP_SECRET y WA_VERIFY_TOKEN
 # (se pueden dar los dos flags a la vez; las líneas van todas por la misma entrada).
 #
 # Ganchos para pruebas en seco (no para producción):
@@ -94,7 +95,7 @@ if [[ "$SMTP_STDIN" == "1" || "$WA_STDIN" == "1" ]]; then
   while IFS= read -r linea || [[ -n "$linea" ]]; do
     if [[ "$SMTP_STDIN" == "1" && "$linea" =~ ^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_SENDER|SMTP_SENDER_NAME)=(.*)$ ]]; then
       export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
-    elif [[ "$WA_STDIN" == "1" && "$linea" =~ ^(WA_MODO|WA_PHONE_ID|WA_API_VERSION|WA_TOKEN|WA_APP_SECRET|WA_VERIFY_TOKEN)=(.*)$ ]]; then
+    elif [[ "$WA_STDIN" == "1" && "$linea" =~ ^(WA_MODO|WA_PHONE_ID|WA_WABA_ID|WA_API_VERSION|WA_TOKEN|WA_APP_SECRET|WA_VERIFY_TOKEN)=(.*)$ ]]; then
       export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
     fi
   done
@@ -215,6 +216,7 @@ poner_env_si_falta "$ENVF" CORS_ORIGINS "https://duralt.github.io"
 # Avisos de WhatsApp: nace SIMULADO (no habla con Meta). Pasar a «real» es una decisión explícita (ver LEEME).
 poner_env_si_falta "$ENVF" WA_MODO "simulado"
 poner_env_si_falta "$ENVF" WA_PHONE_ID ""
+poner_env_si_falta "$ENVF" WA_WABA_ID ""
 poner_env_si_falta "$ENVF" WA_API_VERSION "v25.0"
 poner_env_si_falta "$ENVF" WA_TOKEN ""
 poner_env_si_falta "$ENVF" WA_APP_SECRET ""
@@ -318,7 +320,7 @@ if [[ "${WA_MODO:-}" == "real" ]] && { [[ -f "$DIR/ES_DE_PRUEBA" ]] || [[ "$DE_P
   fallar "WA_MODO=real no se permite en un entorno de prueba (ES_DE_PRUEBA): ahí los avisos van siempre en simulado"
 fi
 
-for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
+for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_WABA_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
 
@@ -343,6 +345,7 @@ WA_MODO_FINAL=$(leer_env "$ENVF" WA_MODO)
 [[ "$WA_MODO_FINAL" =~ ^(simulado|real)$ ]] || fallar "WA_MODO debe ser simulado o real"
 [[ "$(leer_env "$ENVF" WA_API_VERSION)" =~ ^v[0-9]{1,3}\.[0-9]{1,2}$ ]] || fallar "WA_API_VERSION debe verse como v25.0"
 [[ -z "$(leer_env "$ENVF" WA_PHONE_ID)" || "$(leer_env "$ENVF" WA_PHONE_ID)" =~ ^[0-9]{5,25}$ ]] || fallar "WA_PHONE_ID debe ser solo números"
+[[ -z "$(leer_env "$ENVF" WA_WABA_ID)" || "$(leer_env "$ENVF" WA_WABA_ID)" =~ ^[0-9]{5,25}$ ]] || fallar "WA_WABA_ID debe ser solo números"
 [[ "$(leer_env "$ENVF" PUERTO_AVISOS)" =~ ^[0-9]{2,5}$ ]] || fallar "PUERTO_AVISOS no es un puerto"
 if [[ "$WA_MODO_FINAL" == "real" ]]; then
   for _k in WA_TOKEN WA_PHONE_ID WA_APP_SECRET WA_VERIFY_TOKEN; do

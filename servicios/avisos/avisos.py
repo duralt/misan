@@ -44,6 +44,8 @@ RE_ACCION = re.compile(r"[a-z_]{1,30}")
 MAX_MALOS_POR_HORA = 5
 RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}$")
 MAX_LOTES_POR_CICLO = 50
+CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
+RE_WABA = re.compile(r"^[0-9]{5,25}$")
 MAX_TEXTO_ENTRANTE = 500
 
 
@@ -71,6 +73,7 @@ class Config:
     modo: str = "simulado"
     token: str = ""
     phone_id: str = ""
+    waba_id: str = ""               # opcional: sin él el estado de las plantillas solo llega por webhook
     app_secret: str = ""
     verify_token: str = ""
     api_version: str = "v25.0"
@@ -87,7 +90,7 @@ class Config:
     @classmethod
     def desde_entorno(cls, env):
         g = lambda k, d="": (env.get(k) or d).strip()  # noqa: E731
-        c = cls(modo=g("WA_MODO", "simulado"), token=g("WA_TOKEN"), phone_id=g("WA_PHONE_ID"), app_secret=g("WA_APP_SECRET"),
+        c = cls(modo=g("WA_MODO", "simulado"), token=g("WA_TOKEN"), phone_id=g("WA_PHONE_ID"), waba_id=g("WA_WABA_ID"), app_secret=g("WA_APP_SECRET"),
                 verify_token=g("WA_VERIFY_TOKEN"), api_version=g("WA_API_VERSION", "v25.0"), dsn=g("AVISOS_DSN"),
                 api_base=g("WA_API_BASE", "https://graph.facebook.com").rstrip("/"))
         if c.modo not in ("simulado", "real"):
@@ -99,6 +102,8 @@ class Config:
         u = urllib.parse.urlsplit(c.api_base)
         if not (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1"))) or not u.hostname:
             raise ErrorConfig("WA_API_BASE debe ser https (o http solo hacia esta misma máquina)")
+        if c.waba_id and not RE_WABA.match(c.waba_id):
+            raise ErrorConfig("WA_WABA_ID debe ser solo números")
         if c.modo == "real":
             faltan = [k for k, v in (("WA_TOKEN", c.token), ("WA_PHONE_ID", c.phone_id), ("WA_APP_SECRET", c.app_secret),
                                      ("WA_VERIFY_TOKEN", c.verify_token)) if not v]
@@ -186,6 +191,7 @@ class Servicio:
         self.max_sin_anotar = 5000
         self.puerta_post = threading.BoundedSemaphore(cfg.max_posts)
         self.reloj = time.monotonic
+        self.plazo_consulta = 10.0                    # segundos máximos para preguntarle a Meta por las plantillas
         self.intentos_malos = collections.OrderedDict()   # hash del remitente -> instantes de codigo_invalido
         self.max_frenos = 10000
         self.sal = os.urandom(16)
@@ -331,9 +337,77 @@ class Servicio:
                 log.error("base no responde motivo=%s", motivo)
         self.base_ok = ok
 
+    def sincronizar_plantillas(self):
+        """Le pregunta a Meta el estado de las plantillas propias y lo pasa a la base (Meta solo manda el webhook
+        cuando el estado CAMBIA). Solo en modo real y con waba_id. Nunca lanza y nunca escribe el token."""
+        if self.cfg.modo != "real" or not self.cfg.waba_id:
+            return
+        try:
+            self._sincronizar_plantillas()
+        except Exception as e:  # noqa: BLE001
+            log.warning("plantillas_consulta_fallida motivo=%s", type(e).__name__)
+
+    def _sincronizar_plantillas(self):
+        u = urllib.parse.urlsplit(self.cfg.api_base)
+        clase = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        ruta = "%s/%s/%s/message_templates?fields=name,status,language&limit=100" % (
+            u.path.rstrip("/"), self.cfg.api_version, self.cfg.waba_id)
+        try:
+            con = clase(u.hostname, u.port, timeout=min(self.plazo_consulta, 10))
+            try:
+                con.request("GET", ruta, headers={"Authorization": "Bearer " + self.cfg.token})
+                r = con.getresponse()
+                datos = r.read(262144)
+                estado = r.status
+            finally:
+                con.close()
+        except (OSError, http.client.HTTPException):
+            log.warning("plantillas_consulta_fallida motivo=red")
+            return
+        try:
+            d = json.loads(datos)
+        except ValueError:
+            d = None
+        if estado != 200:
+            err = d.get("error") if isinstance(d, dict) else None
+            codigo = err.get("code") if isinstance(err, dict) else None
+            if isinstance(codigo, int) and not isinstance(codigo, bool):
+                log.warning("plantillas_consulta_fallida motivo=meta_%d http=%d", codigo, estado)
+            else:
+                log.warning("plantillas_consulta_fallida motivo=http_%d", estado)
+            return
+        lista = d.get("data") if isinstance(d, dict) else None
+        if not isinstance(lista, list):
+            log.warning("plantillas_consulta_fallida motivo=forma_inesperada")
+            return
+        paging = d.get("paging")
+        if isinstance(paging, dict) and paging.get("next"):
+            log.warning("plantillas_consulta_incompleta motivo=paging_next (no se pagina)")
+        for e in lista:
+            if not isinstance(e, dict):
+                continue
+            nombre, idioma, estado_p = e.get("name"), e.get("language"), e.get("status")
+            if nombre not in PLANTILLAS_PROPIAS or (idioma is not None and idioma != "es"):
+                continue
+            if not isinstance(estado_p, str) or not RE_ESTADO_PLANTILLA.match(estado_p.lower()):
+                continue
+            try:
+                self.base.plantilla(nombre, estado_p.lower())
+            except ErrorBase as ex:
+                log.warning("plantillas_consulta_fallida motivo=base %s", ex)
+                return
+            log.info("plantilla nombre=%s estado=%s origen=consulta", nombre, estado_p.lower())
+
     def bucle(self):
         log.info("bucle de entrega en marcha modo=%s cada=%ss", self.cfg.modo, self.cfg.intervalo)
+        if self.cfg.modo == "real" and not self.cfg.waba_id:
+            log.info("sin WA_WABA_ID: el estado de las plantillas solo llega por webhook")
+        proxima = None
         while not self.parando.is_set():
+            ahora = self.reloj()
+            if proxima is None or ahora >= proxima:
+                self.sincronizar_plantillas()
+                proxima = ahora + CADA_PLANTILLAS_S
             self.ciclo()
             self.parando.wait(self.cfg.intervalo)
 
