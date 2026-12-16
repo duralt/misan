@@ -768,7 +768,7 @@ def r8():
     for loc in u._candidatos(pd, re.compile(re.escape(ic["texto"][:22]))):
         try:
             if loc.count() > 0:
-                caja = loc.first.bounding_box()
+                caja = u.caja_quieta(loc.first)
                 if caja:
                     break
         except Exception:
@@ -850,6 +850,36 @@ def r11():
 
 
 # ------------------------------------------------------------------ R3: Excel (pendiente de la 0.33.0)
+def espera_resumen(p, etq, segundos=10):
+    """«Revisa lo que leímos»: el resumen («27 personas · 100 números · …») aparece al escribir el valor del número y empuja el
+    contenido hacia abajo. Antes de tocar nada más se espera a que esté a la vista (y la pantalla ya quieta)."""
+    try:
+        u.esperar(p, r"\d+ personas · \d+ números", espera=segundos)
+    except AssertionError:
+        print(f"DIAG {etq} no salió el resumen «n personas · n números» en {segundos} s; se sigue", flush=True)
+    p.wait_for_timeout(400)
+
+
+def exige_enlace_por_persona(p, etq):
+    """Antes de «Seguir»: «Cada quien con su enlace» debe ser la opción marcada de «¿Cómo van a entrar?» (si no, el san se
+    crea sin enlaces). Se lee por accesibilidad (radio + is_checked). Si está mal, se corrige tocándola y se vuelve a comprobar."""
+    rx = re.compile(r"^Cada quien con su enlace")
+    radio = p.get_by_role("radio", name=rx)
+    try:
+        radio.first.wait_for(state="attached", timeout=4000)
+    except Exception:
+        print(f"DIAG {etq} no se pudo comprobar «Cada quien con su enlace»: la pantalla no expone ese radio", flush=True)
+        return
+    marcado = radio.first.is_checked()
+    if not marcado:
+        print(f"DIAG {etq} la opción de entrada no era «Cada quien con su enlace»; se corrige", flush=True)
+        g.opt(p, r"^Cada quien con su enlace", 6)
+        p.wait_for_timeout(800)
+        marcado = radio.first.is_checked()
+    if not marcado:
+        raise Falla(f"{etq}: antes de «Seguir», «Cada quien con su enlace» debe quedar marcada en «¿Cómo van a entrar?»", leido(p), "el san se crearía sin enlaces")
+
+
 def flujo_excel(R, ganchos=None):
     """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
@@ -873,8 +903,10 @@ def flujo_excel(R, ganchos=None):
             break
         g.rodar(p, 450)
         p.wait_for_timeout(500)
+    espera_resumen(p, "R3")
     g.opt(p, r"^Sí, soy esta fila", 6)
     p.wait_for_timeout(1200)
+    exige_enlace_por_persona(p, "R3")
     toco(p, r"^Seguir$", "Seguir tras la revisión")
     p.wait_for_timeout(2500)
     for _ in range(30):
@@ -1129,7 +1161,7 @@ def r13():
                 pass
         exige(cand is not None, "H5: dentro de la fecha debe salir la tarjeta «Pedro Rosario · 1 de sus 2 números…»", q5, "")
         n_ = cand.count()
-        caja = cand.first.bounding_box()
+        caja = u.caja_quieta(cand.first)
         desc = f"etiqueta «Pedro Rosario · 1 de sus 2 números · Turno pedido · Aceptó · RD$7,000», caja x={int(caja['x'])} y={int(caja['y'])} ancho={int(caja['width'])} alto={int(caja['height'])}" if caja else "sin caja"
         print(f"DIAG R13 H5 elemento tocado: {desc}; coincidencias {n_}", flush=True)
         q5.mouse.click(caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2)
@@ -1389,7 +1421,7 @@ def tarjeta_en_armar(q, hdr_rx, card_rx):
     for loc in u._candidatos(q, rx) + [q.get_by_label(rx)]:
         try:
             if loc.count() > 0:
-                caja = loc.first.bounding_box()
+                caja = u.caja_quieta(loc.first)
                 if caja:
                     q.mouse.click(caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2)
                     q.wait_for_timeout(2000)
@@ -1923,6 +1955,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
             g.escribir_libre(p, r"Valor del número", "1000")
         except Exception as ex:
             print(f"DIAG {etq} 1 no se pudo escribir el valor: {u.limpio(ex)[:60]}", flush=True)
+    espera_resumen(p, etq)   # el resumen empuja el contenido: nada se toca hasta verlo
     for _ in range(14):
         if hay(p, r"¿Tú estás en la lista\?"):
             break
@@ -1943,6 +1976,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     print(f"DIAG {etq} 3 fila de {nombre_org} elegida: {fila_ok}", flush=True)
     if not fila_ok: faltas.append(f"no se pudo elegir la fila «{nombre_org}»")
     foto17(p, "fila-elegida")
+    exige_enlace_por_persona(p, etq)
     toco(p, r"^Seguir$", "Seguir tras la revisión")
     p.wait_for_timeout(3000)
     intentos_crear = 0
@@ -2884,17 +2918,93 @@ def r21():
             pa.click(".wa button:has-text('Reanudar los envíos')")
             pa.wait_for_selector(".wa .salud .etiqueta:has-text('Encendido'), .wa .salud .etiqueta:has-text('Falta el número de MiSan')", state="visible", timeout=15000)
         exige(config_leer("wa_pausado") == "no", "paso 6e: en la base wa_pausado debe volver a «no»", None, f"vale {config_leer('wa_pausado')}")
-        for nuevo in ("5", "6"):
-            with _ui(pa, f"paso 6e: «Tope por persona al día» a {nuevo}"):
-                pa.fill("form.wa-campo:has-text('Tope por persona al día') input", nuevo)
-                pa.click("form.wa-campo:has-text('Tope por persona al día') button[type=submit]")
-                for _ in range(15):   # la nota «Guardado.» de la vuelta anterior sigue en pantalla: se espera primero a la base y luego al repintado
-                    if config_leer("wa_tope_destino") == nuevo:
+        # Límites: UN formulario (form.wa-limites) con un campo por ajuste y un solo botón «Guardar cambios», deshabilitado hasta que algo cambia.
+        # Al guardar llama una vez a admin_avisos_guardar_varios y la nota es «Límites guardados.». Todo va en try/finally para que un fallo
+        # a mitad no deje cambiada la configuración.
+        CAMPO_PERSONA, CAMPO_DIA = "Tope por persona al día", "Tope de mensajes al día"
+        BOTON_LIMITES = "form.wa-limites button[type=submit]"
+
+        def campo_limite(rotulo):
+            return f"form.wa-limites .wa-campo:has-text('{rotulo}') input"
+
+        def abrir_limites(paso):
+            with _ui(pa, paso):
+                pa.click("#menu button[data-sec=avisos]")
+                pa.wait_for_selector(BOTON_LIMITES, state="visible", timeout=15000)
+
+        def guardar_limites(esperado, paso):
+            """Clic en «Guardar cambios»; espera a la base (todas las claves de `esperado`) y a la nota NUEVA «Límites guardados.»."""
+            with _ui(pa, paso):
+                pa.evaluate("document.querySelectorAll('.wa .nota').forEach(n => n.setAttribute('data-viejo', '1'))")
+                pa.click(BOTON_LIMITES)
+                for _ in range(15):
+                    if all(config_leer(k) == v for k, v in esperado.items()):
                         break
                     time.sleep(1)
+                pa.wait_for_selector(".wa .nota:has-text('Límites guardados.'):not([data-viejo])", state="visible", timeout=15000)
+
+        # a. valores originales (si la base aún no tiene la fila, se toma lo que muestra la página)
+        abrir_limites("paso 6e: abrir «Límites»")
+        orig_persona = config_leer("wa_tope_destino")
+        orig_dia = config_leer("wa_tope_diario")
+        with _ui(pa, "paso 6e: leer los límites que muestra la página"):
+            if orig_persona is None:
+                orig_persona = pa.input_value(campo_limite(CAMPO_PERSONA))
+            if orig_dia is None:
+                orig_dia = pa.input_value(campo_limite(CAMPO_DIA))
+        try:
+            dia_nuevo = str(int(orig_dia) + 1) if int(orig_dia) < 2000 else str(int(orig_dia) - 1)
+        except ValueError:
+            dia_nuevo = "100"
+        uno = "5" if orig_persona != "5" else "6"      # tope por persona, un solo campo
+        dos = "40" if orig_persona != "40" else "41"   # tope por persona, junto con el de mensajes
+        try:
+            # b. sin cambios, el botón está deshabilitado
+            with _ui(pa, "paso 6e: «Guardar cambios» al abrir"):
+                deshabilitado = pa.is_disabled(BOTON_LIMITES)
+            exige(deshabilitado, "paso 6e: «Guardar cambios» debe estar deshabilitado al abrir Límites", None, "estaba habilitado")
+            # c. un solo campo
+            with _ui(pa, f"paso 6e: «{CAMPO_PERSONA}» a {uno}"):
+                pa.fill(campo_limite(CAMPO_PERSONA), uno)
+                pa.wait_for_selector(f"{BOTON_LIMITES}:not([disabled])", state="visible", timeout=8000)
+            guardar_limites({"wa_tope_destino": uno}, f"paso 6e: guardar «{CAMPO_PERSONA}» = {uno}")
+            exige(config_leer("wa_tope_destino") == uno, f"paso 6e: en la base wa_tope_destino debe ser {uno}", None, f"vale {config_leer('wa_tope_destino')}")
+            # d. dos campos con UN clic
+            with _ui(pa, f"paso 6e: dos campos ({dos} y {dia_nuevo})"):
+                pa.fill(campo_limite(CAMPO_PERSONA), dos)
+                pa.fill(campo_limite(CAMPO_DIA), dia_nuevo)
+                pa.wait_for_selector(f"{BOTON_LIMITES}:not([disabled])", state="visible", timeout=8000)
+            guardar_limites({"wa_tope_destino": dos, "wa_tope_diario": dia_nuevo}, "paso 6e: guardar los dos campos con un solo clic")
+            exige(config_leer("wa_tope_destino") == dos and config_leer("wa_tope_diario") == dia_nuevo,
+                  f"paso 6e: en la base deben quedar wa_tope_destino {dos} y wa_tope_diario {dia_nuevo}", None,
+                  f"vale {config_leer('wa_tope_destino')} y {config_leer('wa_tope_diario')}")
+            # e. valor inválido: se avisa en el campo y la base no cambia
+            with _ui(pa, f"paso 6e: «{CAMPO_PERSONA}» a 101"):
+                pa.fill(campo_limite(CAMPO_PERSONA), "101")
+                pa.wait_for_selector(f"{BOTON_LIMITES}:not([disabled])", state="visible", timeout=8000)
+                pa.click(BOTON_LIMITES)
+                pa.wait_for_selector(f"form.wa-limites .wa-campo:has-text('{CAMPO_PERSONA}') p.error:has-text('Escribe un número entre 1 y 100.')",
+                                     state="visible", timeout=8000)
                 pa.wait_for_timeout(1500)
-                pa.wait_for_selector(".wa .nota:has-text('Guardado.')", state="visible", timeout=15000)
-            exige(config_leer("wa_tope_destino") == nuevo, f"paso 6e: en la base wa_tope_destino debe ser {nuevo}", None, f"vale {config_leer('wa_tope_destino')}")
+            exige(config_leer("wa_tope_destino") == dos, "paso 6e: con 101 la base NO debe cambiar (wa_tope_destino)", None, f"vale {config_leer('wa_tope_destino')}")
+        finally:
+            # f. restaurar los originales por la interfaz (también si algo falló a mitad)
+            try:
+                quedan = [(CAMPO_PERSONA, orig_persona, "wa_tope_destino"), (CAMPO_DIA, orig_dia, "wa_tope_diario")]
+                quedan = [x for x in quedan if config_leer(x[2]) != x[1]]
+                if quedan:
+                    abrir_limites("paso 6e: volver a abrir «Límites» para restaurar")
+                    with _ui(pa, "paso 6e: restaurar los límites"):
+                        for rotulo, valor, _clave in quedan:
+                            pa.fill(campo_limite(rotulo), valor)
+                        pa.wait_for_selector(f"{BOTON_LIMITES}:not([disabled])", state="visible", timeout=8000)
+                    guardar_limites({clave: valor for _r, valor, clave in quedan}, "paso 6e: guardar los límites originales")
+            except Exception as ex_rest:
+                print(f"DIAG R21 paso 6e: no se pudieron restaurar los límites por la interfaz ({type(ex_rest).__name__}): "
+                      f"originales wa_tope_destino={orig_persona} wa_tope_diario={orig_dia}", flush=True)
+        exige(config_leer("wa_tope_destino") == orig_persona and config_leer("wa_tope_diario") == orig_dia,
+              "paso 6e: los límites originales deben quedar restaurados", None,
+              f"destino {config_leer('wa_tope_destino')} (orig {orig_persona}), diario {config_leer('wa_tope_diario')} (orig {orig_dia})")
         with _ui(pb, "paso 6e: B abre Avisos"):
             pb.click("#menu button[data-sec=avisos]")
             pb.wait_for_selector(".wa .salud .etiqueta", state="visible", timeout=15000)
@@ -2903,7 +3013,7 @@ def r21():
         with _ui(pa, "paso 6e: Bitácora con «guardar avisos»"):
             pa.click("#menu button[data-sec=bitacora]")
             pa.locator("#panel .fila", has_text="wa_tope_destino").first.wait_for(state="visible", timeout=15000)
-        ok_paso("6e", "Avisos: pausa, reanudar, tope 5 y 6, B sin controles, bitácora")
+        ok_paso("6e", "Avisos: pausa, reanudar, límites (un campo, dos con un clic, 101 rechazado, originales restaurados), B sin controles, bitácora")
 
         # ---- 7. A quita el acceso de B desde la página
         with _ui(pa, "paso 7: Accesos, quitar el acceso de B"):
