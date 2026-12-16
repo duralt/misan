@@ -158,6 +158,9 @@ void main() {
     f.fallarCon(ErrorDeServidor('Esa invitación no existe o ya se usó.'));
     await tester.tap(find.text('No voy'));
     await tester.pumpAndSettle();
+    // 0.35.4: «No voy» pide confirmar antes de llamar al servidor.
+    await tester.tap(find.text('Sí, no voy'));
+    await tester.pumpAndSettle();
     expect(find.text('Esa invitación no existe o ya se usó.'), findsOneWidget);
     expect(veces(f, 'rechazar_invitacion'), 1);
     expect(datosDe(f, 'rechazar_invitacion'), <String, Object?>{'p_codigo': codigo});

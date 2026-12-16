@@ -212,7 +212,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       formasDeCobro.cargar();
       celularPropio.cargar();
       adminReal.preguntar();
-      _pedirTerminos(leida);
+      // La hoja de términos (que no se cierra sin aceptar) va primero: la invitación o la división se abren después.
+      await _pedirTerminos(leida);
+      if (!mounted) return;
       // Venía de una invitación sin sesión: vuelve a ella (ya con nombre y sesión).
       final String? pendiente = invitacionPendiente;
       if (pendiente != null) {
@@ -246,7 +248,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   /// Lo de debajo de la banda: cargando, el error con «Reintentar», o la lista.
   Widget _cuerpo(List<Widget> Function() hijos) {
     if (_cargando) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
     }
     if (_error != null) {
       return ListView(
@@ -582,20 +584,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                     ...filasDePagosReal(context),
                 ]),
                 if (filasMasAdelanteReal(context).isNotEmpty)
-                  Opacity(
-                    opacity: 0.75,
-                    child: Grupo(
-                      titulo: 'Más adelante',
-                      sangria: 72,
-                      hijos: <Widget>[
-                        if (lineaMasAdelanteReal() != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            child: Text(lineaMasAdelanteReal()!, style: Theme.of(context).textTheme.bodyMedium),
-                          ),
-                        ...filasMasAdelanteReal(context),
-                      ],
-                    ),
+                  Grupo(
+                    titulo: 'Más adelante',
+                    sangria: 72,
+                    hijos: <Widget>[
+                      if (lineaMasAdelanteReal() != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Text(lineaMasAdelanteReal()!, style: Theme.of(context).textTheme.bodyMedium),
+                        ),
+                      ...filasMasAdelanteReal(context),
+                    ],
                   ),
                 const SeccionYaPagados(),
               ]),
@@ -984,7 +983,7 @@ class _EstadoHojaTerminos extends State<_HojaTerminos> {
               FilledButton(
                 onPressed: _enviando ? null : _aceptar,
                 child: _enviando
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                     : const Text('Acepto y sigo'),
               ),
             ],

@@ -199,7 +199,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
                 ),
                 Flexible(
                   child: Text(
-                    ' · ${rd(c.debe)}',
+                    ' · ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}',
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium!
@@ -522,7 +522,8 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             FilledButton(
               onPressed: _leyendo ? null : _leerFilas,
               child: _leyendo
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Cargando'))
                   : const Text('Reintentar'),
             ),
           ],
@@ -575,7 +576,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                   ? 'Cuota pagada · ${rd(c.debe)}'
                   : (c.porMandar == 0 && c.enviado > 0
                       ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
-                      : 'Te toca pagar ${rd(c.debe)}'),
+                      : 'Te toca pagar ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}'),
               style: t.textTheme.headlineSmall,
             ),
             if ((c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0))
@@ -592,7 +593,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             else if (filas == null)
               const Padding(
                 padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
               )
             else if (filas.isEmpty)
               c.alDia
@@ -667,7 +668,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         FilledButton(
           onPressed: _ocupadoCon != null || falta ? null : () => _pagar(x),
           child: _ocupadoCon == x.para
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
               : Text(otraVez
                   ? 'Enviar otra vez'
                   : (efectivo ? 'Ya le entregué ${rd(x.monto)} a ${x.nombre}' : 'Ya pagué')),
@@ -716,7 +717,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     child: FilledButton(
                       onPressed: _ocupadoCon != null ? null : () => _anotar(x),
                       child: _ocupadoCon == x.para
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                           : const Text('Anotar entregada'),
                     ),
                   )
@@ -942,7 +943,7 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(8),
-                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando')),
               ),
             )
           else
@@ -976,7 +977,7 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
         if (_ocupado)
           const Padding(
             padding: EdgeInsets.all(8),
-            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))),
           )
         else
           Row(
@@ -1138,7 +1139,7 @@ class _EstadoCuentaReal extends State<PantallaCuentaReal> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
-          if (_cargando) const Center(child: CircularProgressIndicator()),
+          if (_cargando) const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
           if (_error != null) ...<Widget>[
             ErrorConIcono(_error!),
             const SizedBox(height: 16),
@@ -1408,7 +1409,7 @@ Widget? esperaDeCarga() {
   }
   return const Padding(
     padding: EdgeInsets.all(32),
-    child: Center(child: CircularProgressIndicator()),
+    child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
   );
 }
 

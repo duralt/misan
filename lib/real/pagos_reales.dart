@@ -119,7 +119,7 @@ class PagoReal {
         monto: _entero(f['monto']),
         estado: '${f['estado'] ?? ''}',
         comprobante: f['captura_path'] as String?,
-        enviado: DateTime.tryParse('${f['enviado']}'),
+        enviado: DateTime.tryParse('${f['enviado']}')?.toLocal(),
         enviadoTexto: f['enviado'] == null ? null : '${f['enviado']}',
         cubiertaId: f['cubierta_id'] as String?,
         salidaId: f['salida_id'] as String?,

@@ -108,7 +108,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (!mounted) return;
       setState(() {
         _inv = inv;
-        if (inv != null) _unidades = inv.escala;
+        if (inv != null) {
+          // En un san de medios donde lo más que se puede llevar es menos de 1 número (tope o lugares de ½), se
+          // empieza en ese máximo; si no, en 1 número, como siempre.
+          final int tope = inv.tope ?? inv.libres;
+          final int maximo = inv.libres < tope ? inv.libres : tope;
+          _unidades = maximo >= 1 && maximo < inv.escala ? maximo : inv.escala;
+        }
         _cargando = false;
       });
       // Una invitación abierta y sin terminar se recuerda (solo su código) para «Tienes una
@@ -228,8 +234,24 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final NavigatorState nav = Navigator.of(context);
     if (sesionReal.actual == null) {
       invitacionPendiente = widget.clave;
+      guardarInvitacion(widget.clave);
       nav.pushNamed('/entrar');
       return;
+    }
+    if (!acepta) {
+      // «No voy» borra el turno y no se deshace: se confirma antes de llamar al servidor.
+      final bool? seguro = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: const Text('¿Seguro que no vas?'),
+          content: const Text('Para entrar después tendrías que pedirle otro enlace a quien organiza.'),
+          actions: <Widget>[
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Volver')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, no voy')),
+          ],
+        ),
+      );
+      if (seguro != true || !mounted) return;
     }
     if (acepta && (!await _esTuya(inv) || !mounted)) return;
     if (acepta && (!await _conCelular() || !mounted)) return;
@@ -269,6 +291,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       nav.pushNamedAndRemoveUntil('/entrar', (Route<dynamic> _) => false);
     }
   }
+
+  /// El san ya empezó o terminó y con este enlace ya no se entra. Una invitación personal con el san activo sí se
+  /// responde: la base la deja para quien lleva quien organiza y para tomar el número de quien sale.
+  bool _yaNoSeEntra(InvitacionReal inv) => inv.yaEmpezo && !(inv.personal && inv.estado == 'activo');
 
   /// Ya van todas las personas que caben (el servidor dice «Este san es de 3 personas y ya están completas»).
   bool _personasLlenas(InvitacionReal inv) =>
@@ -686,7 +712,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (_cargando) {
       hijos.add(const Padding(
         padding: EdgeInsets.only(top: 48),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
       ));
     } else if (inv == null && _error != null) {
       hijos.addAll(<Widget>[
@@ -699,7 +725,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ]);
     } else if (inv == null) {
       hijos.add(Text('Ese enlace o código no existe. Revisa que esté completo.', style: Theme.of(context).textTheme.bodyLarge));
-    } else if (inv.yaEmpezo) {
+    } else if (_yaNoSeEntra(inv)) {
       hijos.add(Text(
           inv.estado == 'activo' || inv.estado == 'formando'
               ? 'El san ${inv.nombre} ya empezó: ya no se puede entrar con este enlace.'
@@ -727,7 +753,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return Scaffold(
       appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
-      bottomNavigationBar: inv == null || inv.yaEmpezo || (!personal && _cerrado(inv))
+      bottomNavigationBar: inv == null || _yaNoSeEntra(inv) || (!personal && _cerrado(inv))
           ? null
           : SafeArea(
               child: Padding(
@@ -835,7 +861,7 @@ class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
               if (!sanesReales.cargado)
                 const Padding(
                   padding: EdgeInsets.only(top: 48),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
                 )
               else if (lista.isEmpty)
                 Grupo(hijos: const <Widget>[

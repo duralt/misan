@@ -177,6 +177,9 @@ void main() {
     final ServidorFalso f = await abrir(tester, para: 'Pedro Rosario');
     await tester.tap(find.text('No voy'));
     await tester.pumpAndSettle();
+    // 0.35.4: «No voy» pide confirmar antes de llamar al servidor.
+    await tester.tap(find.text('Sí, no voy'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('¿Eres'), findsNothing);
     expect(veces(f, 'rechazar_invitacion'), 1);
     await cerrar(tester);
