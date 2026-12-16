@@ -130,13 +130,26 @@ class _EstadoMarcoApp extends State<MarcoApp> {
 
 /// En computadora, las pantallas que no se rediseñaron van en la columna de 640 de siempre, centrada en el área de
 /// trabajo. En teléfono no hace nada.
-class ColumnaDeTrabajo extends StatelessWidget {
+///
+/// Como [MarcoApp], el contenido va en un [KeyedSubtree] con su [GlobalKey]: al cruzar 1024 px se muda, no se
+/// vuelve a crear (lo escrito en un campo se queda).
+class ColumnaDeTrabajo extends StatefulWidget {
   const ColumnaDeTrabajo({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => esEscritorio(context) ? ColumnaCentrada(child: child) : child;
+  State<ColumnaDeTrabajo> createState() => _EstadoColumnaDeTrabajo();
+}
+
+class _EstadoColumnaDeTrabajo extends State<ColumnaDeTrabajo> {
+  final GlobalKey _contenido = GlobalKey(debugLabel: 'contenido de la columna');
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child = KeyedSubtree(key: _contenido, child: widget.child);
+    return esEscritorio(context) ? ColumnaCentrada(child: child) : child;
+  }
 }
 
 /// Una ruta dentro del área de trabajo: ancha (la pantalla se compone para computadora) o en la columna de 640.
