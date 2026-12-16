@@ -553,6 +553,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   ResumenSanNumeros(
                     san: s,
                     margen: EdgeInsets.zero,
+                    escritorio: true,
                     estadoTexto: textoDeEstadoEnLinea(sanesReales.estadoDe[s.id] ?? ''),
                   ),
               ],

@@ -497,7 +497,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         children: <Widget>[esteMes(ancho), const SizedBox(height: 28), miembros],
       );
     }
-    final double der = (ancho * 0.31).clamp(320, 360).toDouble();
+    final double der = (ancho * 0.33).clamp(320, 360).toDouble();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1255,12 +1255,17 @@ class _PestanaMiembros extends StatelessWidget {
           ),
         Grupo(
           sangria: 60,
+          // En computadora la lista usa todo el ancho de su columna (la línea de cada persona cabe en un renglón).
+          margen: incrustada ? const EdgeInsets.only(top: 12) : const EdgeInsets.fromLTRB(16, 16, 16, 0),
           hijos: <Widget>[
             for (int i = 0; i < gente.length; i++)
               Fila(
                 inicio: AvatarPersona(gente[i].miembro),
                 titulo: gente[i].miembro.nombre,
-                marca: gente[i].miembro == yo ? 'Tú' : null,
+                // En computadora «Cobra este mes» va junto al nombre (como «Tú») y no al final de la línea.
+                marca: gente[i].miembro == yo
+                    ? 'Tú'
+                    : (incrustada && mes(i, gente[i]) == 'Cobra este mes' ? 'Cobra este mes' : null),
                 // Quien organiza toca a alguien que ya entró (san en formación): hoja con «Quitar del san».
                 alTocar: modoReal &&
                         organiza &&
@@ -1291,8 +1296,9 @@ class _PestanaMiembros extends StatelessWidget {
                         ],
                       )
                     : null,
-                subtitulo:
-                    '${_numerosYCuota(san, gente[i])}${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
+                subtitulo: incrustada && gente[i].miembro != yo && mes(i, gente[i]) == 'Cobra este mes'
+                    ? _numerosYCuota(san, gente[i])
+                    : '${_numerosYCuota(san, gente[i])}${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: accionesSinApp(context, san, gente[i].miembro) ??
                     (modoReal
                     ? (organiza &&

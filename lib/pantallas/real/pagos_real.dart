@@ -13,6 +13,7 @@ import '../../widgets/barra.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
+import '../../widgets/iniciales.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
 import '../detalle_cobro.dart' show ArgsDetalleCobro, mostrarDetalleCobro;
@@ -547,9 +548,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     final String numero = '${c['numero'] ?? ''}';
     final TextStyle cifras = t.textTheme.bodyMedium!.copyWith(
         fontWeight: FontWeight.w600, fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
+    final Widget datos = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text('${c['banco'] ?? ''} · ${c['tipo'] ?? ''}', style: t.textTheme.bodyMedium),
@@ -569,8 +568,21 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
               ],
             ),
         ],
-      ),
-    );
+      );
+    // En computadora los datos de la cuenta van en una caja suave con borde (como la maqueta).
+    if (widget.enPanel) {
+      return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: context.col.superficie,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: context.col.borde),
+        ),
+        child: datos,
+      );
+    }
+    return Padding(padding: const EdgeInsets.only(top: 4), child: datos);
   }
 
   /// Error al leer a quién pagar (o lista vacía cuando se debe): mensaje y «Reintentar», sin tarjetas.
@@ -782,13 +794,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     final bool efectivo = info != null && info.sabe && info.forma == 'efectivo';
     final bool sinDecir = info != null && info.sabe && info.forma == null;
     final String telefonoDe = sanesReales.telefonoDeFila(x.para);
-    return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
-      Fila(
-        alinearArriba: true,
-        inicio: const CuadritoIcono(IconoMiSan.persona),
-        titulo: 'Para ${x.nombre}',
-        subtitulo: linea,
-        pie: cubre != null
+    final Widget? pie = cubre != null
             ? null
             : listo
             ? BotonVerRecibo(pagoId: _idDeMiPago(x.para))
@@ -867,7 +873,47 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                         _accionDePago(t, x),
                       ],
                     ],
-                  ),
+                  );
+    // En computadora (panel de Pagos): «Para …» con sus iniciales arriba y lo demás a todo el ancho del panel.
+    if (widget.enPanel) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: context.col.borde))),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Row(
+                  children: <Widget>[
+                    Iniciales(inicialesDe(x.nombre), tam: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text('Para ${x.nombre}', style: t.textTheme.titleMedium),
+                          Text(linea, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (pie != null) Padding(padding: const EdgeInsets.only(top: 12), child: pie),
+          ],
+        ),
+      );
+    }
+    return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
+      Fila(
+        alinearArriba: true,
+        inicio: const CuadritoIcono(IconoMiSan.persona),
+        titulo: 'Para ${x.nombre}',
+        subtitulo: linea,
+        pie: pie,
       ),
     ]);
   }
@@ -1300,7 +1346,102 @@ class CuotasDeFechaReal extends StatelessWidget {
         String estadoDe(CuotaReal c) => c.alDia
             ? 'Al día'
             : (c.enviado > 0 && c.confirmado == 0 ? 'Envió ${rd(c.enviado)} · falta confirmar' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'));
-        Widget fila(CuotaReal c, {bool atrasada = false}) => Fila(
+        // Lo que va después del estado (confirmado, enviado, cubierto, quién lo anotó).
+        List<String> detalleDe(CuotaReal c) => <String>[
+              if (c.confirmado > 0 && !c.alDia) 'confirmado ${rd(c.confirmado)}',
+              if (c.enviado > 0 && c.confirmado > 0) 'enviado ${rd(c.enviado)}',
+              if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
+              for (final PagoReal p in l.pagos)
+                if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
+                  l.esSinAppFila(p.de)
+                      ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
+                      : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
+            ];
+        // En computadora: una fila compacta sobre el fondo (iniciales, nombre, estado con su punto, monto a la derecha
+        // y la acción en la misma fila si es «Pagar mi cuota»; si es un enlace largo, en su línea bajo el estado).
+        Widget compacta(CuotaReal c, {bool atrasada = false}) {
+          final ColoresMiSan k = context.col;
+          final Widget? boton = _botonDe(c, organiza, yo, san, context);
+          final Color punto = c.alDia ? k.contorno : (c.enviado > 0 ? k.pendiente : k.secundario);
+          return Semantics(
+            container: true,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.borde))),
+              child: LayoutBuilder(builder: (BuildContext context, BoxConstraints cs) {
+                // «Pagar mi cuota» va en la misma fila si cabe con el nombre; en una columna angosta, bajo el estado.
+                final bool enLinea = boton != null && c.miembroId == yo && cs.maxWidth >= 380;
+                return Row(
+                children: <Widget>[
+                  Iniciales(inicialesDe(c.nombre), tam: 34),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(c.miembroId == yo ? 'Tú' : c.nombre,
+                            style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                  width: 7, height: 7, decoration: BoxDecoration(color: punto, shape: BoxShape.circle)),
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                <String>[estadoDe(c), ...detalleDe(c)].join(' · '),
+                                style: t.textTheme.bodyMedium!.copyWith(fontSize: 13, color: punto == k.contorno ? k.tintaSuave : punto, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (atrasada)
+                          Row(children: <Widget>[
+                            Icon(Icons.schedule_rounded, size: 15, color: k.error),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Cuota del ${fechaCorta(c.fecha)} · ${textoAtraso(c.fecha, hoy).toLowerCase()}',
+                                style: t.textTheme.bodyMedium!
+                                    .copyWith(fontSize: 13, color: k.error, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ]),
+                        if (boton != null && !enLinea) boton,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    rd(c.debe),
+                    softWrap: false,
+                    style: t.textTheme.bodyMedium!.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]),
+                  ),
+                  if (enLinea) ...<Widget>[const SizedBox(width: 10), boton],
+                ],
+              );
+              }),
+            ),
+          );
+        }
+
+        // Título de cada bloque en computadora: sin caja, en tinta suave.
+        Widget tituloCompacto(String texto) => Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 2),
+              child: Semantics(
+                header: true,
+                child: Text(texto,
+                    style: t.textTheme.titleSmall!.copyWith(color: context.col.tintaSuave)),
+              ),
+            );
+        Widget fila(CuotaReal c, {bool atrasada = false}) => incrustada ? compacta(c, atrasada: atrasada) : Fila(
               titulo: c.miembroId == yo ? 'Tú' : c.nombre,
               subtitulo: <String>[
                 estadoDe(c),
@@ -1333,6 +1474,24 @@ class CuotasDeFechaReal extends StatelessWidget {
               ]) : _botonDe(c, organiza, yo, san, context),
             );
         if (!conFecha && (!conAtrasadas || atrasadas.isEmpty)) return const SizedBox.shrink();
+        final String tituloFecha = 'Cuotas del ${_fecha(l.diaDeFecha(fechaId) ?? hoy)}'
+            '${i < san.cobros.length && san.cobros[i].isNotEmpty ? ' · para ${san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ')}' : ''}';
+        if (incrustada) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (conFecha) ...<Widget>[
+                tituloCompacto(tituloFecha),
+                if (deLaFecha.isEmpty) const Fila(titulo: 'Nadie debe en esta fecha'),
+                for (final CuotaReal c in deLaFecha) fila(c),
+              ],
+              if (conAtrasadas && atrasadas.isNotEmpty) ...<Widget>[
+                tituloCompacto('Atrasadas'),
+                for (final CuotaReal c in atrasadas) fila(c, atrasada: true),
+              ],
+            ],
+          );
+        }
         return _lista(padding: const EdgeInsets.only(bottom: 24), <Widget>[
             if (conFecha)
             Grupo(

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
-import 'package:misan/tema.dart' show construirTema, paletasMiSan;
+import 'package:misan/tema.dart' show construirTema, familiaTitulo, paletasMiSan;
 import 'package:misan/pantallas/real/pagos_escritorio.dart';
+import 'package:misan/pantallas/real/pagos_real.dart' show PantallaPagarReal;
+import 'package:misan/widgets/resumen_san.dart' show ResumenSanNumeros;
 import 'package:misan/widgets/ficha_te_toca.dart';
 import 'package:misan/widgets/linea_cobros.dart';
 import 'package:misan/widgets/marco_escritorio.dart';
@@ -584,6 +589,131 @@ void main() {
       expect(find.text('Aquí verás tus sanes'), findsOneWidget);
       expect(find.descendant(of: find.byType(RielEscritorio), matching: find.text('Julio A.')), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
+
+  // Va al final: carga las letras reales (Plex y Fraunces) para medir como en el navegador; las pruebas de arriba
+  // siguen midiendo con la letra de prueba.
+  group('Acabado como la maqueta (letras reales)', () {
+    setUpAll(() async {
+      Future<void> cargar(String familia, List<String> archivos) async {
+        final FontLoader l = FontLoader(familia);
+        for (final String a in archivos) {
+          l.addFont(Future<ByteData>.value(ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+        }
+        await l.load();
+      }
+
+      await cargar('IBMPlexSans', <String>[
+        'IBMPlexSans-Regular.ttf',
+        'IBMPlexSans-Medium.ttf',
+        'IBMPlexSans-SemiBold.ttf',
+        'IBMPlexSans-Bold.ttf',
+      ]);
+      await cargar('Fraunces', <String>['Fraunces-Medium.ttf', 'Fraunces-SemiBold.ttf']);
+    });
+
+    /// Elena con su cuenta de transferencia a la vista y una cuota en la fecha de «Este mes».
+    ServidorFalso servidorAcabado() {
+      final ServidorFalso f = servidorDeElena();
+      f.respuestasRpc['cuenta_para_pagar'] = <String, Object?>{
+        'banco': 'Banco Ejemplo',
+        'tipo': 'ahorro',
+        'numero': '000-000000-1',
+        'titular': 'Marisol Reyes',
+        'documento': '',
+        'forma_de_cobro': 'transferencia',
+      };
+      f.tablas['estado_cuotas']!.add(cuota('2030-02-15', 'f-2', 2, 'm-2', 'Elena Marte', 2000));
+      return f;
+    }
+
+    /// El texto de [p] va en un solo renglón (su ancho natural cabe en su caja).
+    bool unRenglon(RenderParagraph p) => p.getMaxIntrinsicWidth(double.infinity) <= p.size.width + 0.5;
+
+    for (final Size tam in const <Size>[Size(1024, 768), Size(1440, 900)]) {
+      final String t = '${tam.width.toInt()}×${tam.height.toInt()}';
+      testWidgets('a $t: en el panel de Pagos ningún botón parte su texto y «Copiar» va junto a su dato',
+          (WidgetTester tester) async {
+        prepararReal(servidorAcabado());
+        ventana(tester, tam.width, tam.height);
+        await abrir(tester, '/pagos');
+        expect(tester.takeException(), isNull);
+        final Finder panel = find.byType(PantallaPagarReal);
+        expect(panel, findsOneWidget);
+        expect(find.descendant(of: panel, matching: find.text('Cobra por transferencia')), findsOneWidget);
+        final Iterable<RenderParagraph> enBotones = tester.renderObjectList<RenderParagraph>(find.descendant(
+          of: find.descendant(of: panel, matching: find.byWidgetPredicate((Widget w) => w is ButtonStyleButton)),
+          matching: find.byType(RichText),
+        ));
+        expect(enBotones, isNotEmpty);
+        for (final RenderParagraph p in enBotones) {
+          expect(unRenglon(p), isTrue, reason: '«${p.text.toPlainText()}» parte en dos líneas');
+        }
+        for (final String dato in <String>['Cuenta 000-000000-1', 'Monto RD\$2,000']) {
+          final Rect r = tester.getRect(find.descendant(of: panel, matching: find.text(dato)));
+          expect(unRenglon(tester.renderObject<RenderParagraph>(find.descendant(of: panel, matching: find.text(dato)))),
+              isTrue, reason: dato);
+          final bool junto = find
+              .descendant(of: panel, matching: find.text('Copiar'))
+              .evaluate()
+              .map((Element e) => tester.getRect(find.byElementPredicate((Element x) => x == e)))
+              .any((Rect c) => (c.center.dy - r.center.dy).abs() < 12 && c.left > r.left);
+          expect(junto, isTrue, reason: '«Copiar» junto a $dato');
+        }
+        await cerrar(tester);
+      });
+
+      testWidgets('a $t: en «Este mes» «Pagar mi cuota» va en la misma fila que su monto',
+          (WidgetTester tester) async {
+        prepararReal(servidorAcabado());
+        ventana(tester, tam.width, tam.height);
+        await abrir(tester, '/san/s-1');
+        expect(tester.takeException(), isNull);
+        final List<Rect> botones = <Rect>[
+          for (final Element e in find.widgetWithText(FilledButton, 'Pagar mi cuota').evaluate())
+            tester.getRect(find.byElementPredicate((Element x) => x == e)),
+        ];
+        final List<Rect> montos = <Rect>[
+          for (final Element e in find.text('RD\$2,000').evaluate())
+            tester.getRect(find.byElementPredicate((Element x) => x == e)),
+        ];
+        expect(botones, isNotEmpty);
+        expect(
+          botones.any((Rect b) => montos.any((Rect m) => (b.center.dy - m.center.dy).abs() < 12 && b.left > m.right)),
+          isTrue,
+        );
+        await cerrar(tester);
+      });
+
+      testWidgets('a $t: la ficha de cada san lleva el nombre en la letra de títulos', (WidgetTester tester) async {
+        prepararReal(servidorAcabado());
+        ventana(tester, tam.width, tam.height);
+        await abrir(tester);
+        expect(tester.takeException(), isNull);
+        final Text nombre = tester.widget<Text>(
+            find.descendant(of: find.byType(ResumenSanNumeros).first, matching: find.text('San de la oficina')));
+        expect(nombre.style?.fontFamily, familiaTitulo);
+        await cerrar(tester);
+      });
+    }
+
+    testWidgets('a 1440×900: en «Miembros» la línea de cada persona va en un renglón', (WidgetTester tester) async {
+      prepararReal(servidorAcabado());
+      ventana(tester, 1440, 900);
+      await abrir(tester, '/san/s-1');
+      expect(tester.takeException(), isNull);
+      final Finder miembros = find.ancestor(of: find.text('Miembros'), matching: find.byType(Column)).first;
+      final Iterable<RenderParagraph> lineas = tester
+          .renderObjectList<RenderParagraph>(find.byType(RichText))
+          .where((RenderParagraph p) => RegExp(r'^\d+ número').hasMatch(p.text.toPlainText()));
+      expect(lineas, isNotEmpty);
+      expect(lineas.any((RenderParagraph p) => p.text.toPlainText().contains('por fecha')), isTrue);
+      for (final RenderParagraph p in lineas) {
+        expect(unRenglon(p), isTrue, reason: p.text.toPlainText());
+      }
+      expect(miembros, findsOneWidget);
       await cerrar(tester);
     });
   });
