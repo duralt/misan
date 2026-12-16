@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/material.dart';
 
 import '../../datos.dart' show fechaCorta, fechaSinDia, hoy, rd, sanPorId;
@@ -64,7 +62,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
 
     Widget filaCuota(CuotaReal c) {
       final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
-      final String? captura = e.soloFaltaConfirmar ? comprobanteEnviadoReal(c) : null;
+      final String? rutaEnviada = e.soloFaltaConfirmar ? comprobanteEnviadoReal(c) : null;
       final String quien = quienCobraReal(c.sanId, c.fechaId);
       return FilaTablaPago(
         key: ValueKey<String>(claveCuota(c)),
@@ -75,10 +73,10 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         estado: e.atrasada
             ? EstadoEnTabla.atrasada
             : (e.soloFaltaConfirmar ? EstadoEnTabla.porConfirmar : EstadoEnTabla.pendiente),
-        comprobante: captura == null
+        comprobante: rutaEnviada == null
             ? null
             : TextButton(
-                onPressed: () => verComprobanteReal(context, nombre: quien.isEmpty ? '' : 'a $quien', ruta: captura),
+                onPressed: () => verComprobanteReal(context, nombre: quien.isEmpty ? '' : 'a $quien', ruta: rutaEnviada),
                 child: const Text('Ver comprobante'),
               ),
         elegida: elegida == claveCuota(c),
