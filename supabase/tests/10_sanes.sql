@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -68,8 +68,11 @@ select is((select count(*)::int from public.notificaciones where tipo = 'invitac
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select lives_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1) $$, 'Eddy se une con la clave');
-select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1) $$,
-  'P0001', 'Ya estás en este san', 'No se une dos veces');
+select is(public.unirse_con_clave(current_setting('t.clave'), 1),
+  (select id from public.miembros where san_id = (select id from public.sanes where clave = current_setting('t.clave')) and persona_id = auth.uid()),
+  'Entrar otra vez no es error: devuelve su misma fila');
+select is((select count(*)::int from public.miembros where san_id = (select id from public.sanes where clave = current_setting('t.clave')) and persona_id = auth.uid()),
+  1, 'y no se une dos veces');
 select throws_ok($$ select public.unirse_con_clave('ZZZZ-9999', 1) $$,
   'P0001', 'Esa clave no existe o el san ya empezó', 'Clave que no existe');
 

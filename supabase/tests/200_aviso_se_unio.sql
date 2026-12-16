@@ -42,7 +42,7 @@ select is((select count(*)::int from public.notificaciones where persona_id = 'a
 
 -- intentos fallidos: sin aviso
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
-select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1) $$, 'P0001', 'Ya estás en este san', 'Entrar dos veces se niega');
+select lives_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1) $$, 'Entrar otra vez no es error (y no repite el aviso)');
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.unirse_con_clave('XXXX-XXXX-XXXX', 1) $$, 'P0001', 'Esa clave no existe o el san ya empezó', 'Una clave mala se niega');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
