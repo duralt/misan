@@ -46,5 +46,13 @@ real. El marco solo aplica con `modoReal`.
 - E3 cerrada (verde): `_escritorio` y `_cabecera` en `numeros.dart`; `/san/<id>` es ruta ancha; `san_real.dart` deja
   cargando/error/cobro obligatorio en la columna.
 - E4 cerrada (verde): `_pagosEscritorio` en `principal_real.dart` («Para ahora» | «Más adelante» + «Ya pagados»).
-- E5 en curso: pruebas a 1024, 1440 y 1920, nombres largos, san de 20, vacíos. Por debajo de 900 px de contenido
+- E5 cerrada (verde, 1936 pruebas): pruebas a 1024, 1440 y 1920, nombres largos, san de 20, vacíos. Por debajo de 900 px de contenido
   (ventanas cerca de 1024) Inicio y Pagos apilan sus dos columnas; el san mantiene cada columna ≥ 360.
+
+## Fuera de esta versión
+
+- La maqueta (sin `modoReal`) no lleva marco: sigue en la columna de 640 (lo fija `arreglos_0156_test.dart`).
+- «Te toca» usa las filas de hoy en tarjetas (no las cifras grandes de la maqueta: serían textos nuevos).
+- Un san: Cobros / Este mes en pestañas a la izquierda, Miembros fijo a la derecha (no la línea de tiempo ni la
+  tabla de la maqueta). Pagos: grupos de hoy lado a lado, sin la tabla ni el panel «Pagar mi cuota».
+- Faltan las capturas en 1440, 1024 y 390 (no hay Flutter en esta máquina).
