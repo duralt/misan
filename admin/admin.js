@@ -642,7 +642,7 @@
       { clave: 'wa_numero_publico', rotulo: 'Número de WhatsApp de MiSan', atr: { type: 'text', inputmode: 'numeric', autocomplete: 'off' }, valor: wa.numero_publico,
         ayuda: 'Solo números, con el código del país.', msg: 'Solo números, con el código del país. Ejemplo: 18095550100.', ok: function (v) { return v === '' || /^[1-9]\d{7,14}$/.test(v); } },
       { clave: 'wa_gratis_hasta', rotulo: 'Gratis para todos hasta', atr: { type: 'date' }, valor: wa.gratis_hasta,
-        ayuda: null, msg: 'Elige una fecha.', ok: function (v) { return v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v); } }
+        ayuda: null, msg: 'Elige una fecha.', ok: function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v); } }
     ];
     var guardando = false;
     var errorGeneral = null;
@@ -671,7 +671,7 @@
       if (guardando) { return; }
       var primero = null;
       CAMPOS.forEach(function (c) {
-        var mal = !c.ok(c.inp.value.trim());
+        var mal = c.inp.value.trim() !== c.original && !c.ok(c.inp.value.trim());
         c.err.textContent = mal ? c.msg : ''; c.err.hidden = !mal;
         if (mal) { c.inp.setAttribute('aria-invalid', 'true'); if (!primero) { primero = c.inp; } } else { c.inp.removeAttribute('aria-invalid'); }
       });

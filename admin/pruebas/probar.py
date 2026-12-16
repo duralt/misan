@@ -592,6 +592,32 @@ def whatsapp_limites_fuera_de_rango_no_llama_y_marca_el_campo(nav, base):
 
 
 @prueba
+def whatsapp_limites_fecha_vacia_no_llama_y_pide_fecha(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    campo = p.get_by_label("Gratis para todos hasta")
+    campo.fill("")
+    _boton_limites(p).click()
+    expect(p.locator(".wa-campo", has=campo).locator(".error")).to_have_text("Elige una fecha.")
+    expect(campo).to_have_attribute("aria-invalid", "true")
+    assert not api.llamadas_a("admin_avisos_guardar_varios"), "fecha vacía no debe hacer petición"
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_foco_en_el_primer_campo_con_error(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    p.get_by_label("Tope por persona al día").fill("500")
+    p.get_by_label("Tope de mensajes al día").fill("450")  # deja el foco en el primer campo, que es válido
+    _boton_limites(p).click()
+    expect(p.get_by_label("Tope por persona al día")).to_be_focused()
+    p.get_by_label("Tope de mensajes al día").fill("9999"); p.get_by_label("Tope por persona al día").fill("500")
+    _boton_limites(p).click()
+    expect(p.get_by_label("Tope de mensajes al día")).to_be_focused()
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    c.limpio(); c.cerrar()
+
+
+@prueba
 def whatsapp_limites_fallo_del_servidor_conserva_lo_escrito(nav, base):
     api = sim.Api(errores={"admin_avisos_guardar_varios": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
     p.get_by_label("Tope por persona al día").fill("99")
