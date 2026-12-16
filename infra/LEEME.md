@@ -160,6 +160,7 @@ vacía la cola `mensajes`. Detalles del servicio: `servicios/avisos/LEEME.md`.
   panel de Meta, el webhook es `https://<API_HOST>/wa/webhook` con el `WA_VERIFY_TOKEN` del `.env` (se lee en el servidor; no se imprime).
 - **Salud.** `salud.sh` revisa el contenedor, `/wa/salud` (modo y si llega a la base) y, por internet, que `/wa/webhook`
   llegue al servicio (403 sin token) y que `/wa/salud` dé 404.
+  En modo real también imprime cuántas plantillas tienen estado guardado en la base (`N de 5`, aprobadas `M`); con `WA_WABA_ID` y N=0 da un AVISO. Nunca hace fallar la salud.
 - **Memoria.** +128 MB de tope (uso real: unas decenas de MB).
 
 ## Qué servicios se quedan y cuáles se quitan (evidencia en `lib/`)
