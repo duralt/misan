@@ -211,6 +211,19 @@ class Api:
             elif k == "wa_gratis_hasta":
                 wa["gratis_hasta"] = v
             return ruta.fulfill(status=204, body="")
+        if fn == "admin_avisos_guardar_varios":
+            wa = self.datos["admin_avisos"]["ajustes"]["whatsapp"]
+            cambios = cuerpo["p_cambios"]
+            if not all(isinstance(v, str) for v in cambios.values()):
+                return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "dato_invalido"}, 400)
+            for k, v in cambios.items():
+                if k == "wa_numero_publico":
+                    wa["numero_publico"] = v or None
+                elif k in ("wa_tope_diario", "wa_tope_destino"):
+                    wa["tope_diario" if k == "wa_tope_diario" else "tope_destino"] = int(v)
+                elif k == "wa_gratis_hasta":
+                    wa["gratis_hasta"] = v or None
+            return ruta.fulfill(status=204, body="")
         if fn in ("admin_personas", "admin_sanes", "admin_reportes", "admin_bitacora"):
             d = self.datos[fn]
             desde = cuerpo.get("p_desde", 0)

@@ -510,38 +510,126 @@ def whatsapp_pausar_con_confirmacion_y_reanudar(nav, base):
     c.limpio(); c.cerrar()
 
 
+def _boton_limites(p):
+    return p.get_by_role("button", name="Guardar cambios")
+
+
 @prueba
-def whatsapp_guardar_valores_y_repintar(nav, base):
+def whatsapp_limites_un_solo_boton_deshabilitado_al_inicio(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
-    antes = len(api.llamadas_a("admin_avisos"))
-    p.get_by_label("Tope de mensajes al día").fill("500")
-    p.locator(".wa-campo", has_text="Tope de mensajes al día").get_by_role("button", name="Guardar").click()
-    expect(p.locator("#panel")).to_contain_text("Guardado.")
-    assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_tope_diario", "p_valor": "500"}]
-    assert len(api.llamadas_a("admin_avisos")) == antes + 1, "debe volver a pedir admin_avisos"
-    expect(p.get_by_label("Tope de mensajes al día")).to_have_value("500")
-    for etiqueta, clave, valor in (("Tope por persona al día", "wa_tope_destino", "5"), ("Número de WhatsApp de MiSan", "wa_numero_publico", "18095550999"),
-                                   ("Gratis para todos hasta", "wa_gratis_hasta", "2027-03-15")):
-        p.get_by_label(etiqueta).fill(valor)
-        n = len(api.llamadas_a("admin_avisos_guardar"))
-        p.locator(".wa-campo", has_text=etiqueta).get_by_role("button", name="Guardar").click()
-        for _ in range(50):
-            if len(api.llamadas_a("admin_avisos_guardar")) > n:
-                break
-            p.wait_for_timeout(100)
-        expect(p.locator("#panel")).to_contain_text("Guardado.")
-        p.wait_for_timeout(300)  # que termine de repintar antes de escribir en el campo siguiente
-        assert api.llamadas_a("admin_avisos_guardar")[-1] == {"p_clave": clave, "p_valor": valor}, api.llamadas_a("admin_avisos_guardar")
-    expect(p.locator("#panel")).to_contain_text("Solo números, con el código del país.")
+    expect(p.get_by_role("button", name="Guardar", exact=True)).to_have_count(0)
+    expect(_boton_limites(p)).to_have_count(1)
+    expect(_boton_limites(p)).to_be_disabled()
+    expect(p.locator("#panel")).to_contain_text("Entre 1 y 2000.")
+    expect(p.locator("#panel")).to_contain_text("Quien cobra recibe un aviso por cada pago: en un san de 27 personas, hasta 26 en un día.")
+    expect(p.get_by_label("Tope por persona al día")).to_have_attribute("max", "100")
+    assert _boton_limites(p).bounding_box()["height"] >= 44
     c.limpio(); c.cerrar()
 
 
 @prueba
-def whatsapp_dato_invalido_muestra_mensaje(nav, base):
-    api = sim.Api(errores={"admin_avisos_guardar": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+def whatsapp_limites_habilita_y_deshabilita_al_devolver_el_valor(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    for etiqueta, nuevo, original in (("Tope de mensajes al día", "301", "300"), ("Tope por persona al día", "4", "3"),
+                                      ("Número de WhatsApp de MiSan", "18095550999", "18095550123"), ("Gratis para todos hasta", "2027-03-15", "2027-01-31")):
+        p.get_by_label(etiqueta).fill(nuevo)
+        expect(_boton_limites(p)).to_be_enabled()
+        p.get_by_label(etiqueta).fill(original)
+        expect(_boton_limites(p)).to_be_disabled()
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_dos_cambios_una_sola_peticion(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    antes = len(api.llamadas_a("admin_avisos"))
+    p.get_by_label("Tope de mensajes al día").fill("500")
+    p.get_by_label("Gratis para todos hasta").fill("2027-03-15")
+    _boton_limites(p).click()
+    expect(p.locator("#panel .nota")).to_have_text("Límites guardados.")
+    assert api.llamadas_a("admin_avisos_guardar_varios") == [{"p_cambios": {"wa_tope_diario": "500", "wa_gratis_hasta": "2027-03-15"}}], api.llamadas_a("admin_avisos_guardar_varios")
+    assert not api.llamadas_a("admin_avisos_guardar"), "Límites ya no usa admin_avisos_guardar"
+    assert len(api.llamadas_a("admin_avisos")) == antes + 1, "debe recargar la sección"
+    expect(p.get_by_label("Tope de mensajes al día")).to_have_value("500")
+    expect(_boton_limites(p)).to_be_disabled()
+    # quitar el número: se manda como texto vacío
+    p.get_by_label("Número de WhatsApp de MiSan").fill("")
+    _boton_limites(p).click()
+    for _ in range(50):
+        if len(api.llamadas_a("admin_avisos_guardar_varios")) > 1:
+            break
+        p.wait_for_timeout(100)
+    assert api.llamadas_a("admin_avisos_guardar_varios")[-1] == {"p_cambios": {"wa_numero_publico": ""}}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_fuera_de_rango_no_llama_y_marca_el_campo(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    casos = (("Tope de mensajes al día", "2001", "Escribe un número entre 1 y 2000."), ("Tope de mensajes al día", "0", "Escribe un número entre 1 y 2000."),
+             ("Tope por persona al día", "101", "Escribe un número entre 1 y 100."),
+             ("Número de WhatsApp de MiSan", "0123456789", "Solo números, con el código del país. Ejemplo: 18095550100."),
+             ("Número de WhatsApp de MiSan", "1809555", "Solo números, con el código del país. Ejemplo: 18095550100."))
+    original = {"Tope de mensajes al día": "300", "Tope por persona al día": "3", "Número de WhatsApp de MiSan": "18095550123"}
+    for etiqueta, malo, mensaje in casos:
+        campo = p.get_by_label(etiqueta)
+        campo.fill(malo)
+        _boton_limites(p).click()
+        grupo = p.locator(".wa-campo", has=campo)
+        expect(grupo.locator(".error")).to_have_text(mensaje)
+        expect(campo).to_have_attribute("aria-invalid", "true")
+        expect(campo).to_be_focused()
+        assert "-error" in campo.get_attribute("aria-describedby")
+        campo.fill(original[etiqueta])
+    assert not api.llamadas_a("admin_avisos_guardar_varios"), "con datos malos no debe haber petición"
+    # el foco va al primer campo con error
+    p.get_by_label("Tope por persona al día").fill("500"); p.get_by_label("Número de WhatsApp de MiSan").fill("12")
+    _boton_limites(p).click()
+    expect(p.get_by_label("Tope por persona al día")).to_be_focused()
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_fecha_vacia_no_llama_y_pide_fecha(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    campo = p.get_by_label("Gratis para todos hasta")
+    campo.fill("")
+    _boton_limites(p).click()
+    expect(p.locator(".wa-campo", has=campo).locator(".error")).to_have_text("Elige una fecha.")
+    expect(campo).to_have_attribute("aria-invalid", "true")
+    assert not api.llamadas_a("admin_avisos_guardar_varios"), "fecha vacía no debe hacer petición"
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_foco_en_el_primer_campo_con_error(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    p.get_by_label("Tope por persona al día").fill("500")
+    p.get_by_label("Tope de mensajes al día").fill("450")  # deja el foco en el primer campo, que es válido
+    _boton_limites(p).click()
+    expect(p.get_by_label("Tope por persona al día")).to_be_focused()
+    p.get_by_label("Tope de mensajes al día").fill("9999"); p.get_by_label("Tope por persona al día").fill("500")
+    _boton_limites(p).click()
+    expect(p.get_by_label("Tope de mensajes al día")).to_be_focused()
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_limites_fallo_del_servidor_conserva_lo_escrito(nav, base):
+    api = sim.Api(errores={"admin_avisos_guardar_varios": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
     p.get_by_label("Tope por persona al día").fill("99")
-    p.locator(".wa-campo", has_text="Tope por persona al día").get_by_role("button", name="Guardar").click()
+    p.get_by_label("Tope de mensajes al día").fill("450")
+    _boton_limites(p).click()
+    expect(p.locator("#panel .error").first).to_be_visible()
     expect(p.locator("#panel")).to_contain_text("Ese valor no sirve.")
+    expect(p.get_by_label("Tope por persona al día")).to_have_value("99")
+    expect(p.get_by_label("Tope de mensajes al día")).to_have_value("450")
+    expect(_boton_limites(p)).to_be_enabled()
+    expect(_boton_limites(p)).to_have_text("Guardar cambios")
+    assert len(api.llamadas_a("admin_avisos_guardar_varios")) == 1
     c.limpio(); c.cerrar()
 
 
