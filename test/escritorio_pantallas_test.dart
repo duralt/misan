@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/widgets/linea_cobros.dart';
 import 'package:misan/widgets/marco_escritorio.dart';
+import 'package:misan/widgets/selector_secciones.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -243,6 +245,74 @@ void main() {
       expect(find.text('Para ahora'), findsOneWidget);
       expect(find.text('1 pago por confirmar'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
+  group('E6a · un san por dentro como la maqueta', () {
+    testWidgets('a 1280×800: cabecera con acciones, Cobros en línea con leyenda, y Este mes con Miembros a la vez',
+        (WidgetTester tester) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      prepararReal(servidorDeElena());
+      ventana(tester, 1280, 800);
+      await abrir(tester, '/san/s-1');
+      expect(tester.takeException(), isNull);
+      // Acciones que ya existían, ahora a la vista arriba (Elena no organiza: «Mi cuadre»).
+      expect(find.widgetWithText(OutlinedButton, 'Mi cuadre'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Descargar Excel completo del san'), findsOneWidget);
+      expect(find.byTooltip('Más opciones'), findsOneWidget);
+      expect(find.text('En marcha'), findsOneWidget);
+      // Cobros: una línea de lado a lado, un puesto por fecha, con su leyenda.
+      expect(find.byType(LineaDeCobros), findsOneWidget);
+      expect(find.byType(PuestoDeCobroVista), findsNWidgets(4));
+      for (final String l in <String>['Cobrada y confirmada', 'Faltan por pagar', 'Próxima']) {
+        expect(find.text(l), findsOneWidget, reason: l);
+      }
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('TÚ')), findsOneWidget);
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('PRÓXIMA')), findsOneWidget);
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('Marisol R.')), findsOneWidget);
+      // Todo a la vez, sin pestañas.
+      expect(find.byType(SelectorSecciones), findsNothing);
+      for (final String t in <String>['Cobros', 'Este mes', 'Miembros']) {
+        expect(tester.getSemantics(find.text(t)), containsSemantics(isHeader: true), reason: t);
+      }
+      expect(find.textContaining('Cuotas del'), findsOneWidget);
+      expect(find.text('Atrasadas'), findsOneWidget);
+      // Los puestos van en una sola fila, de izquierda a derecha.
+      final List<Rect> puestos = <Rect>[
+        for (int i = 0; i < 4; i++) tester.getRect(find.byType(PuestoDeCobroVista).at(i)),
+      ];
+      for (int i = 1; i < puestos.length; i++) {
+        expect(puestos[i].top, closeTo(puestos[0].top, 1));
+        expect(puestos[i].left, greaterThan(puestos[i - 1].left));
+        expect(puestos[i].height, greaterThanOrEqualTo(44));
+      }
+      // Miembros a la derecha de Este mes.
+      expect(tester.getRect(find.text('Miembros')).left, greaterThan(tester.getRect(find.text('Este mes')).right));
+      // Tocar un puesto abre esa fecha con todo lo de hoy.
+      await tester.tap(find.byType(PuestoDeCobroVista).at(1));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      h.dispose();
+      await cerrar(tester);
+    });
+
+    testWidgets('20 turnos: la línea se parte en dos filas, sin desbordes', (WidgetTester tester) async {
+      prepararReal(servidorDeElena(gente: 20));
+      ventana(tester, 1280, 800);
+      await abrir(tester, '/san/s-1');
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PuestoDeCobroVista), findsNWidgets(20));
+      final double primero = tester.getRect(find.byType(PuestoDeCobroVista).first).top;
+      final double ultimo = tester.getRect(find.byType(PuestoDeCobroVista).last).top;
+      expect(ultimo, greaterThan(primero));
+      final Set<double> filas = <double>{
+        for (int i = 0; i < 20; i++) tester.getRect(find.byType(PuestoDeCobroVista).at(i)).top.roundToDouble(),
+      };
+      expect(filas.length, 2);
       await cerrar(tester);
     });
   });

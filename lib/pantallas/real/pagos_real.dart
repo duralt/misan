@@ -1157,9 +1157,28 @@ class _EstadoCuentaReal extends State<PantallaCuentaReal> {
 /// «Este mes» del san en la versión conectada: cómo va cada quien en la próxima fecha (y lo
 /// atrasado de antes), con las cifras de `estado_cuotas`. Quien solo participa ve lo suyo.
 class CuotasDeFechaReal extends StatelessWidget {
-  const CuotasDeFechaReal({super.key, required this.san});
+  const CuotasDeFechaReal({
+    super.key,
+    required this.san,
+    this.conFecha = true,
+    this.conAtrasadas = true,
+    this.incrustada = false,
+  });
 
   final San san;
+
+  /// En computadora «Cuotas del …» y «Atrasadas» van en columnas distintas, dentro de la página (sin desplazarse
+  /// solas); en teléfono, las dos en la misma lista.
+  final bool conFecha;
+  final bool conAtrasadas;
+  final bool incrustada;
+
+  ListView _lista(List<Widget> hijos, {EdgeInsets? padding}) => ListView(
+        shrinkWrap: incrustada,
+        physics: incrustada ? const NeverScrollableScrollPhysics() : null,
+        padding: padding,
+        children: hijos,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1168,7 +1187,7 @@ class CuotasDeFechaReal extends StatelessWidget {
       listenable: sanesReales,
       builder: (BuildContext context, Widget? _) {
         final Widget? espera = esperaDeCarga();
-        if (espera != null) return ListView(children: <Widget>[espera]);
+        if (espera != null) return conFecha ? _lista(<Widget>[espera]) : const SizedBox.shrink();
         final LibroReal l = sanesReales.libro;
         final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
           for (final Map<String, Object?> f in l.fechas)
@@ -1176,7 +1195,8 @@ class CuotasDeFechaReal extends StatelessWidget {
         ]..sort((Map<String, Object?> a, Map<String, Object?> b) =>
             ((a['n'] as num?) ?? 0).compareTo((b['n'] as num?) ?? 0));
         if (fechas.isEmpty) {
-          return ListView(children: <Widget>[
+          if (!conFecha) return const SizedBox.shrink();
+          return _lista(<Widget>[
             Grupo(hijos: const <Widget>[
               Fila(titulo: 'Todavía no hay fechas', subtitulo: 'Las cuotas salen cuando el san tenga fechas.'),
             ]),
@@ -1231,9 +1251,9 @@ class CuotasDeFechaReal extends StatelessWidget {
                 if (_botonDe(c, organiza, yo, san, context) != null) _botonDe(c, organiza, yo, san, context)!,
               ]) : _botonDe(c, organiza, yo, san, context),
             );
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: <Widget>[
+        if (!conFecha && (!conAtrasadas || atrasadas.isEmpty)) return const SizedBox.shrink();
+        return _lista(padding: const EdgeInsets.only(bottom: 24), <Widget>[
+            if (conFecha)
             Grupo(
                 titulo: 'Cuotas del ${_fecha(l.diaDeFecha(fechaId) ?? hoy)}'
                     '${i < san.cobros.length && san.cobros[i].isNotEmpty ? ' · para ${san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ')}' : ''}',
@@ -1241,10 +1261,9 @@ class CuotasDeFechaReal extends StatelessWidget {
               if (deLaFecha.isEmpty) const Fila(titulo: 'Nadie debe en esta fecha'),
               for (final CuotaReal c in deLaFecha) fila(c),
             ]),
-            if (atrasadas.isNotEmpty)
+            if (conAtrasadas && atrasadas.isNotEmpty)
               Grupo(titulo: 'Atrasadas', hijos: <Widget>[for (final CuotaReal c in atrasadas) fila(c, atrasada: true)]),
-          ],
-        );
+          ]);
       },
     );
   }
