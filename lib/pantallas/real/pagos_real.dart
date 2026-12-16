@@ -45,13 +45,53 @@ String _fecha(DateTime d) => '${fechaCorta(d)} ${d.year}';
 
 bool _anda(String sanId) => sanesReales.estadoDe[sanId] == 'activo';
 
+/// Mis cuotas «para ahora» (las de los sanes que andan). Teléfono y computadora.
+List<CuotaReal> cuotasParaAhoraReal() => sanesReales.libro.misCuotasParaAhora(_anda, hoy).ahora;
+
+/// «Más adelante», en orden de fecha: las cuotas que todavía no toca pagar y, entre ellas, las fechas en que cobro
+/// ([cobro] verdadero: ahí no pago). Teléfono y computadora.
+List<({CuotaReal cuota, bool cobro})> masAdelanteReal() {
+  final DateTime h = hoy;
+  final LibroReal l = sanesReales.libro;
+  return <({CuotaReal cuota, bool cobro})>[
+    for (final CuotaReal c in l.misCuotasParaAhora(_anda, h).masAdelante) (cuota: c, cobro: false),
+    for (final CuotaReal c in l.misCobrosPorVenir(_anda, h)) (cuota: c, cobro: true),
+  ]..sort((({CuotaReal cuota, bool cobro}) a, ({CuotaReal cuota, bool cobro}) b) => a.cuota.fecha.compareTo(b.cuota.fecha));
+}
+
+/// Cómo va una cuota mía: ya enviada y solo falta que la confirmen, o atrasada (su fecha pasó y falta mandar).
+({bool atrasada, bool soloFaltaConfirmar}) estadoDeMiCuota(CuotaReal c, DateTime h) {
+  final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
+  return (atrasada: !soloFaltaConfirmar && c.fecha.isBefore(h), soloFaltaConfirmar: soloFaltaConfirmar);
+}
+
+/// Quién cobra en la fecha [fechaId] de [sanId] («Ramón T.», «Ana R. y Luis P.»); vacío si no se sabe.
+String quienCobraReal(String sanId, String fechaId) {
+  final San? san = sanPorId(sanId);
+  final int i = _indiceDeFecha(sanId, fechaId);
+  if (san == null || i < 0 || i >= san.cobros.length) return '';
+  return san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ');
+}
+
+/// La captura que mandé con mi cuota [c] mientras espera confirmación (o nula).
+String? comprobanteEnviadoReal(CuotaReal c) {
+  for (final PagoReal p in sanesReales.libro.pagos) {
+    if (p.fechaId == c.fechaId && p.de == c.miembroId && p.tipo == 'cuota' && p.estado == 'enviado' &&
+        (p.comprobante ?? '').isNotEmpty) {
+      return p.comprobante;
+    }
+  }
+  return null;
+}
+
 /// «Te toca» y Pagos: lo que me toca pagar, lo que me toca confirmar y las ganancias por pasar.
-/// Todo con las cifras del servidor.
-List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
+/// Todo con las cifras del servidor. Con [sinCuotas] (Pagos en computadora) no van las cuotas ni «por confirmar»:
+/// allí salen en la tabla y en el botón de arriba.
+List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool sinCuotas = false}) {
   final LibroReal l = sanesReales.libro;
   final DateTime h = hoy;
   // Solo lo «para ahora» cuenta como por pagar; lo demás sale en «Más adelante» (en Pagos).
-  final List<CuotaReal> paraAhora = l.misCuotasParaAhora(_anda, h).ahora;
+  final List<CuotaReal> paraAhora = cuotasParaAhoraReal();
   // Lo ya enviado (esperando confirmación) sigue en Pagos, pero no cuenta como «por pagar».
   final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in paraAhora) if (c.porMandar > 0) c];
   final List<PagoReal> confirmar = l.porConfirmar();
@@ -105,9 +145,9 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     return filas;
   }
   for (final CuotaReal c in paraAhora) {
-    filas.add(_filaCuota(context, c, h));
+    if (!sinCuotas) filas.add(_filaCuota(context, c, h));
   }
-  if (confirmar.isNotEmpty) {
+  if (confirmar.isNotEmpty && !sinCuotas) {
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.comprobante),
       titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
@@ -165,8 +205,9 @@ String _faltaQueConfirme(CuotaReal c) {
 /// Una cuota por pagar: el san, su fecha y lo que debo («Atrasada» si ya pasó la fecha).
 Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   final San? s = sanPorId(c.sanId);
-  final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
-  final bool atrasada = !soloFaltaConfirmar && c.fecha.isBefore(h);
+  final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
+  final bool soloFaltaConfirmar = e.soloFaltaConfirmar;
+  final bool atrasada = e.atrasada;
   final List<String> linea = soloFaltaConfirmar
       ? <String>[
           'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
@@ -219,14 +260,10 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
 /// en que cobro (sin botón de pagar: ahí no pago).
 List<Widget> filasMasAdelanteReal(BuildContext context) {
   final DateTime h = hoy;
-  final LibroReal l = sanesReales.libro;
-  final List<CuotaReal> cuotas = l.misCuotasParaAhora(_anda, h).masAdelante;
-  final List<CuotaReal> cobros = l.misCobrosPorVenir(_anda, h);
-  final List<({DateTime fecha, Widget fila})> todas = <({DateTime fecha, Widget fila})>[
-    for (final CuotaReal c in cuotas) (fecha: c.fecha, fila: _filaCuota(context, c, h)),
-    for (final CuotaReal c in cobros) (fecha: c.fecha, fila: _filaCobro(c)),
-  ]..sort((({DateTime fecha, Widget fila}) a, ({DateTime fecha, Widget fila}) b) => a.fecha.compareTo(b.fecha));
-  return <Widget>[for (final ({DateTime fecha, Widget fila}) x in todas) x.fila];
+  return <Widget>[
+    for (final ({CuotaReal cuota, bool cobro}) x in masAdelanteReal())
+      x.cobro ? _filaCobro(x.cuota) : _filaCuota(context, x.cuota, h),
+  ];
 }
 
 /// «San R3 · dom 17 ene 2027: no pagas, cobras. Te llegan RD$5,000.»
@@ -306,9 +343,13 @@ class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
 /// Pagar una cuota en la versión conectada: cuánto debes (del servidor), a quién, su cuenta,
 /// el comprobante y «Ya pagué» (`enviar_pago`). Una cuota atrasada se paga en SU fecha.
 class PantallaPagarReal extends StatefulWidget {
-  const PantallaPagarReal({super.key, required this.args});
+  const PantallaPagarReal({super.key, required this.args, this.enPanel = false});
 
   final ArgumentosPagarReal args;
+
+  /// En computadora (Pagos) lo mismo va en el panel de la derecha: sin barra de arriba ni de abajo, y la acción
+  /// única al final del panel.
+  final bool enPanel;
 
   @override
   State<PantallaPagarReal> createState() => _EstadoPagarReal();
@@ -611,6 +652,25 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             else
               for (final MiPagoDeFecha x in filas) _bloqueDelServidor(t, x, enBarra: x == unico),
           ]);
+        }
+        if (widget.enPanel) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  'PAGAR MI CUOTA',
+                  style: t.textTheme.labelMedium!
+                      .copyWith(fontWeight: FontWeight.w700, letterSpacing: 1, color: context.col.sobreSecundarioClaro),
+                ),
+              ),
+              const SizedBox(height: 6),
+              ...hijos,
+              if (unico != null) ...<Widget>[const SizedBox(height: 16), _accionDePago(t, unico)],
+            ],
+          );
         }
         return Scaffold(
           appBar: AppBar(title: const Text('Pagar mi cuota'), leading: BotonVolver('/pagos')),

@@ -48,6 +48,13 @@ real. El marco solo aplica con `modoReal`.
 - E4 cerrada (verde): `_pagosEscritorio` en `principal_real.dart` («Para ahora» | «Más adelante» + «Ya pagados»).
 - E5 cerrada (verde, 1936 pruebas): pruebas a 1024, 1440 y 1920, nombres largos, san de 20, vacíos. Por debajo de 900 px de contenido
   (ventanas cerca de 1024) Inicio y Pagos apilan sus dos columnas; el san mantiene cada columna ≥ 360.
+- E6a cerrada (verde, 1938 pruebas): un san como `2-san.png`. `LineaDeCobros` (`lib/widgets/linea_cobros.dart`) con
+  leyenda; cada puesto abre la tarjeta de su fecha (`_FilaFecha` de siempre) en un diálogo. Compartido con el teléfono:
+  `estadoDeFecha`, `_lineaPrecio`, `_sinFechas`, `_accesosDelSan`, `_textoParticipantes`, `elegirEnMenuSan`;
+  `CuotasDeFechaReal` y Miembros con `incrustada`. Cuadre y Excel salen como botones (y no se repiten en el menú).
+- E6b: Pagos como `3-pagos.png` (`lib/pantallas/real/pagos_escritorio.dart`): tabla con «Para ahora», «Más adelante»
+  y «Ya pagados» y panel con `PantallaPagarReal(enPanel: true)`. Compartido: `cuotasParaAhoraReal`,
+  `masAdelanteReal`, `estadoDeMiCuota`, `quienCobraReal`, `comprobanteEnviadoReal`; `filasDePagosReal(sinCuotas:)`.
 
 ## Fuera de esta versión
 

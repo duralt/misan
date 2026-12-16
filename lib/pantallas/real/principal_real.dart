@@ -33,6 +33,7 @@ import '../../widgets/marco_escritorio.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
+import 'pagos_escritorio.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
 import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal;
 import '../../widgets/cerrar_hoja.dart';
@@ -751,60 +752,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     ]);
   }
 
-  /// Pagos en computadora: el título grande y, lado a lado, «Para ahora» (lo que hay que hacer) y lo de después
-  /// («Más adelante» y «Ya pagados»). Las mismas filas y acciones del teléfono.
-  Widget _pagosEscritorio(BuildContext context) {
-    final ThemeData t = Theme.of(context);
-    final ColoresMiSan k = context.col;
-    const EdgeInsets margen = EdgeInsets.fromLTRB(16, 0, 16, 0);
-    return _cuerpoAncho(() {
-      final List<Widget> ahora = filasDePagosReal(context);
-      final List<Widget> adelante = filasMasAdelanteReal(context);
-      final String? linea = lineaMasAdelanteReal();
-      return <Widget>[
-        Padding(
-          padding: margen,
-          child: Semantics(header: true, child: Text('Pagos', style: estiloTitulo(52, altura: 1.1, color: k.tinta))),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          child: Text('Tus cuotas y lo que falta confirmar',
-              style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        ),
-        LayoutBuilder(builder: (BuildContext context, BoxConstraints cs) {
-          final Widget paraAhora = Grupo(titulo: 'Para ahora', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
-            if (ahora.isEmpty) _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego) else ...ahora,
-          ]);
-          final Widget despues = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (adelante.isNotEmpty)
-                Grupo(titulo: 'Más adelante', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
-                  if (linea != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Text(linea, style: t.textTheme.bodyMedium),
-                    ),
-                  ...adelante,
-                ]),
-              const SeccionYaPagados(),
-            ],
-          );
-          // Angosto (cerca de 1024): uno debajo del otro; si no, lado a lado.
-          if (cs.maxWidth < 900) {
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[paraAhora, const SizedBox(height: 16), despues]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-            Expanded(flex: 3, child: paraAhora),
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: despues),
-          ]);
-        }),
-      ];
-    });
-  }
+  /// Pagos en computadora: tabla y panel «Pagar mi cuota» (ver [PagosEscritorio]). Lo que no es una cuota (salidas,
+  /// cuotas cubiertas, comisiones) va con sus filas de siempre.
+  Widget _pagosEscritorio(BuildContext context) =>
+      _cuerpoAncho(() => <Widget>[PagosEscritorio(otras: filasDePagosReal(context, sinCuotas: true))]);
 
   Widget _pestanaPagos(BuildContext context) {
     if (esEscritorio(context)) return _pagosEscritorio(context);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/real/pagos_escritorio.dart';
 import 'package:misan/widgets/linea_cobros.dart';
 import 'package:misan/widgets/marco_escritorio.dart';
 import 'package:misan/widgets/selector_secciones.dart';
@@ -217,7 +218,7 @@ void main() {
     });
   });
   group('E4 · Pagos', () {
-    testWidgets('a 1280×800: título grande y «Para ahora» al lado de lo de después, sin desbordes',
+    testWidgets('a 1280×800: tabla con sus tres secciones y el panel «Pagar mi cuota» a la derecha, sin desbordes',
         (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       prepararReal(servidorDeElena());
@@ -227,12 +228,34 @@ void main() {
       expect(pestanaPrincipal.value, 2);
       expect(tester.getSemantics(find.text('Pagos').last), containsSemantics(isHeader: true));
       expect(enColumna(find.text('Para ahora')), findsNothing);
+      // «1 pago por confirmar» arriba, como botón (lleva a confirmar).
+      expect(find.widgetWithText(OutlinedButton, '1 pago por confirmar'), findsOneWidget);
       expect(find.text('1 pago por confirmar'), findsOneWidget);
-      expect(find.textContaining('RD\$2,000'), findsWidgets);
-      final Finder ya = find.text('Ya pagados');
-      if (ya.evaluate().isNotEmpty) {
-        expect(tester.getRect(ya).left, greaterThan(tester.getRect(find.text('Para ahora')).right));
+      // La tabla: encabezados y secciones reales.
+      for (final String c in <String>['FECHA', 'SAN', 'A QUIÉN', 'MONTO', 'ESTADO', 'COMPROBANTE']) {
+        expect(find.text(c), findsOneWidget, reason: c);
       }
+      for (final String t in <String>['Para ahora', 'Ya pagados']) {
+        expect(tester.getSemantics(find.text(t)), containsSemantics(isHeader: true), reason: t);
+      }
+      expect(tester.getRect(find.text('Ya pagados')).top, greaterThan(tester.getRect(find.text('Para ahora')).bottom));
+      expect(find.byType(FilaTablaPago), findsNWidgets(2));
+      expect(find.descendant(of: find.byType(FilaTablaPago).first, matching: find.text('Atrasada')), findsOneWidget);
+      expect(find.descendant(of: find.byType(FilaTablaPago).first, matching: find.text('San de la oficina')),
+          findsOneWidget);
+      expect(find.descendant(of: find.byType(FilaTablaPago).last, matching: find.text('Confirmado')), findsOneWidget);
+      expect(tester.getSize(find.byType(FilaTablaPago).first).height, greaterThanOrEqualTo(44));
+      // Sin elegir: el panel muestra el primer pago de «Para ahora».
+      expect(find.text('PAGAR MI CUOTA'), findsOneWidget);
+      expect(find.textContaining('Te toca pagar'), findsOneWidget);
+      expect(tester.getRect(find.text('PAGAR MI CUOTA')).left, greaterThan(tester.getRect(find.text('COMPROBANTE')).right));
+      expect(tester.getSemantics(find.byType(FilaTablaPago).first), containsSemantics(isSelected: true));
+      // Elegir otra fila la marca.
+      await tester.tap(find.byType(FilaTablaPago).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSemantics(find.byType(FilaTablaPago).last), containsSemantics(isSelected: true));
+      expect(find.text('PAGAR MI CUOTA'), findsOneWidget);
       h.dispose();
       await cerrar(tester);
     });
