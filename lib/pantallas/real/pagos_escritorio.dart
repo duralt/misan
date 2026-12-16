@@ -293,9 +293,11 @@ TextStyle _estiloEncima(BuildContext context) =>
 /// la escala de letra de la persona.
 double anchoDeLaColumnaMonto(BuildContext context, Iterable<String> montos, {bool conEncima = false}) {
   final TextScaler escala = MediaQuery.textScalerOf(context);
+  // Se mide con el mismo estilo que pinta el Text: el heredado (DefaultTextStyle) mezclado con el propio.
+  final TextStyle heredado = DefaultTextStyle.of(context).style;
   double medir(String t, TextStyle e) {
     final TextPainter p = TextPainter(
-      text: TextSpan(text: t, style: e),
+      text: TextSpan(text: t, style: heredado.merge(e)),
       textDirection: TextDirection.ltr,
       textScaler: escala,
       maxLines: 1,
@@ -314,7 +316,8 @@ double anchoDeLaColumnaMonto(BuildContext context, Iterable<String> montos, {boo
     final double w = medir('Te llegan', _estiloEncima(context));
     if (w > m) m = w;
   }
-  return m.ceilToDouble() + 2 + _despuesDelMonto;
+  // Un poco de holgura por el redondeo del trazado.
+  return m.ceilToDouble() + 6 + _despuesDelMonto;
 }
 
 TextStyle _rotulo(BuildContext context) => TextStyle(
