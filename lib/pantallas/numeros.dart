@@ -173,7 +173,9 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       ),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints cs) {
-          final double lado = math.max(28, (cs.maxWidth - anchoMaximoTrabajo) / 2);
+          final double lado = math.max(20, (cs.maxWidth - anchoMaximoTrabajo) / 2);
+          // Cada columna mide al menos lo de un teléfono (360): ahí ya se probó que nada se desborda.
+          final double derecha = ((cs.maxWidth - 2 * lado) * 0.4).clamp(360, 440).toDouble();
           return Padding(
             padding: EdgeInsets.fromLTRB(lado, 0, lado, 0),
             child: Column(
@@ -204,7 +206,6 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Expanded(
-                        flex: 3,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
@@ -217,9 +218,9 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        flex: 2,
+                      const SizedBox(width: 16),
+                      SizedBox(
+                        width: derecha,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[

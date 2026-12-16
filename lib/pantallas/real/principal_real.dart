@@ -497,6 +497,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints cs) {
             if (organizar.isEmpty) return _rejilla(tarjetas, cs.maxWidth, cs.maxWidth >= 900 ? 3 : 2);
+            // Angosto (cerca de 1024): «Para organizar» va debajo, a lo ancho.
+            if (cs.maxWidth < 900) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+                _rejilla(tarjetas, cs.maxWidth, 2),
+                const SizedBox(height: 16),
+                _grupoParaOrganizar(context, margen: EdgeInsets.zero),
+              ]);
+            }
             final double der = math.min(400, cs.maxWidth * 0.38);
             final double izq = cs.maxWidth - der - 16;
             return Row(
@@ -763,36 +771,37 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           child: Text('Tus cuotas y lo que falta confirmar',
               style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              flex: 3,
-              child: Grupo(titulo: 'Para ahora', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
-                if (ahora.isEmpty) _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego) else ...ahora,
-              ]),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: Column(
+        LayoutBuilder(builder: (BuildContext context, BoxConstraints cs) {
+          final Widget paraAhora = Grupo(titulo: 'Para ahora', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
+            if (ahora.isEmpty) _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego) else ...ahora,
+          ]);
+          final Widget despues = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (adelante.isNotEmpty)
+                Grupo(titulo: 'Más adelante', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
+                  if (linea != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Text(linea, style: t.textTheme.bodyMedium),
+                    ),
+                  ...adelante,
+                ]),
+              const SeccionYaPagados(),
+            ],
+          );
+          // Angosto (cerca de 1024): uno debajo del otro; si no, lado a lado.
+          if (cs.maxWidth < 900) {
+            return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (adelante.isNotEmpty)
-                    Grupo(titulo: 'Más adelante', sangria: 72, margen: margen, borde: true, hijos: <Widget>[
-                      if (linea != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                          child: Text(linea, style: t.textTheme.bodyMedium),
-                        ),
-                      ...adelante,
-                    ]),
-                  const SeccionYaPagados(),
-                ],
-              ),
-            ),
-          ],
-        ),
+                children: <Widget>[paraAhora, const SizedBox(height: 16), despues]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+            Expanded(flex: 3, child: paraAhora),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: despues),
+          ]);
+        }),
       ];
     });
   }

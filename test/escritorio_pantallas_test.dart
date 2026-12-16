@@ -246,4 +246,59 @@ void main() {
       await cerrar(tester);
     });
   });
+  group('E5 · repaso', () {
+    for (final Size tam in const <Size>[Size(1024, 768), Size(1440, 900), Size(1920, 1080)]) {
+      testWidgets('a ${tam.width.toInt()}×${tam.height.toInt()}: riel, contenido con tope de 1120 y sin desbordes',
+          (WidgetTester tester) async {
+        prepararReal(servidorDeElena());
+        ventana(tester, tam.width, tam.height);
+        await abrir(tester);
+        expect(find.byType(RielEscritorio), findsOneWidget);
+        final Finder seccion = find.ancestor(of: find.text('Tus sanes'), matching: find.byType(DecoratedBox)).first;
+        expect(tester.getRect(seccion).width, lessThanOrEqualTo(anchoMaximoTrabajo));
+        expect(tester.getRect(seccion).left, greaterThanOrEqualTo(anchoRiel));
+        await tester.tap(find.descendant(of: find.byType(RielEscritorio), matching: find.text('Pagos')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.descendant(of: find.byType(RielEscritorio), matching: find.text('Sanes')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await cerrar(tester);
+        await abrir(tester, '/san/s-1');
+        expect(tester.takeException(), isNull);
+        await cerrar(tester);
+      });
+    }
+
+    testWidgets('nombres largos y un san de 20 personas a 1024×768', (WidgetTester tester) async {
+      prepararReal(servidorDeElena(
+        gente: 20,
+        nombreLargo: 'San de diciembre de la familia y los amigos del barrio que se junta cada quincena',
+      ));
+      ventana(tester, 1024, 768);
+      await abrir(tester);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+      await abrir(tester, '/san/s-1');
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Rosa Vidal'), findsWidgets);
+      await cerrar(tester);
+      await abrir(tester, '/san/s-2');
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin sanes, Pagos y Sanes vacíos a 1280×800', (WidgetTester tester) async {
+      prepararReal(servidorConSesion(nombre: 'Julio', apellido: 'Abreu'));
+      ventana(tester, 1280, 800);
+      await abrir(tester, '/pagos');
+      expect(find.text('Nada por ahora'), findsWidgets);
+      await tester.tap(find.descendant(of: find.byType(RielEscritorio), matching: find.text('Sanes')));
+      await tester.pumpAndSettle();
+      expect(find.text('Aquí verás tus sanes'), findsOneWidget);
+      expect(find.descendant(of: find.byType(RielEscritorio), matching: find.text('Julio A.')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
 }

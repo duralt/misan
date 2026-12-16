@@ -45,4 +45,6 @@ real. El marco solo aplica con `modoReal`.
 - E2 cerrada (verde): `_inicioEscritorio` en `principal_real.dart`; pruebas en `test/escritorio_pantallas_test.dart`.
 - E3 cerrada (verde): `_escritorio` y `_cabecera` en `numeros.dart`; `/san/<id>` es ruta ancha; `san_real.dart` deja
   cargando/error/cobro obligatorio en la columna.
-- E4 en curso: `_pagosEscritorio` en `principal_real.dart` («Para ahora» | «Más adelante» + «Ya pagados»).
+- E4 cerrada (verde): `_pagosEscritorio` en `principal_real.dart` («Para ahora» | «Más adelante» + «Ya pagados»).
+- E5 en curso: pruebas a 1024, 1440 y 1920, nombres largos, san de 20, vacíos. Por debajo de 900 px de contenido
+  (ventanas cerca de 1024) Inicio y Pagos apilan sus dos columnas; el san mantiene cada columna ≥ 360.
