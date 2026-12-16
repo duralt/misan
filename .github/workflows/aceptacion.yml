@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        solo: ${{ fromJSON(inputs.grupos && '["^(R1|R2|R3|R4|R5|R6|R7|R8|R9|R10|R11)$","^(R12|R13|R14|R15|R16)$","^(R17|R17b|R18|R19|R20|R21)$"]' || format('[{0}]', toJSON(inputs.solo))) }}
+        solo: ${{ fromJSON(inputs.grupos && '["^(R1|R2|R3|R4|R5|R6|R7|R8|R9|R10|R11)$","^(R12|R13|R14|R15|R16)$","^(R17|R17b|R18|R19|R20|R21|R22)$"]' || format('[{0}]', toJSON(inputs.solo))) }}
     env:
       SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
     steps:
@@ -110,3 +110,11 @@ jobs:
           echo "::notice::ACEPTACION PASAN: $({ grep -oE '^ACEPTACION R[0-9]+b? PASA' aceptacion.log || true; } | sed 's/ACEPTACION //;s/ PASA//' | tr '\n' ' ')"
           echo "::notice::$({ grep -E '^ACEPTACION RESUMEN' aceptacion.log || echo 'ACEPTACION RESUMEN: sin resultado'; } | tail -n 1)"
           exit 0
+      # Capturas del recorrido de escritorio (R22). Solo llevan datos inventados del robot.
+      - name: Guardar las capturas de escritorio
+        if: ${{ always() && hashFiles('robots/capturas-escritorio/*.png') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-escritorio-${{ strategy.job-index }}
+          path: robots/capturas-escritorio/
+          retention-days: 7
