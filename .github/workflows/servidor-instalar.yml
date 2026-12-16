@@ -74,6 +74,19 @@ jobs:
           VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
           VPS_USER: ${{ inputs.usuario_inicial || 'misan' }}
         run: bash .github/scripts/servidor_conectar.sh
+      # Si no hay secreto WA_PHONE_ID, se averigua con el token (y se suscribe la app a la cuenta). Solo en el entorno real.
+      - name: Averiguar el número de WhatsApp
+        if: ${{ inputs.entorno == 'piloto' && (inputs.whatsapp == 'real' || inputs.whatsapp == 'llaves') }}
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+          WA_APP_ID: '1042367624842698'
+          WA_PHONE_ID_SECRETO: ${{ secrets.WA_PHONE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${WA_PHONE_ID_SECRETO:-}" ]; then echo "::notice::WhatsApp: se usa el secreto WA_PHONE_ID"; exit 0; fi
+          if [ -z "${WA_TOKEN:-}" ]; then echo "::notice::WhatsApp: sin WA_TOKEN no se averigua el número"; exit 0; fi
+          python3 -I servicios/avisos/descubrir_ids.py --github --suscribir
       - name: Instalar y levantar el entorno
         env:
           ENTORNO: ${{ inputs.entorno }}
@@ -96,7 +109,9 @@ jobs:
           WA_TOKEN: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_TOKEN || '' }}
           WA_APP_SECRET: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_APP_SECRET || '' }}
           WA_VERIFY_TOKEN: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_VERIFY_TOKEN || '' }}
-          WA_PHONE_ID: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_PHONE_ID || '' }}
+          WA_PHONE_ID_SECRETO: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_PHONE_ID || '' }}
         run: |
           echo "::notice::SERVIDOR usa infra de $(git -C _infra rev-parse HEAD)"
+          # El número de WhatsApp: el secreto si existe; si no, el que averiguó el paso anterior (viene del entorno del trabajo).
+          export WA_PHONE_ID="${WA_PHONE_ID_SECRETO:-${WA_PHONE_ID:-}}"
           bash .github/scripts/servidor_instalar.sh "$ENTORNO" "$API_HOST"

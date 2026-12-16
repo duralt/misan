@@ -1,5 +1,6 @@
 # Plantillas de WhatsApp en Meta: ver su estado o dar de alta las que falten.
-# Usa servicios/avisos/plantillas.json (fuente única) y los secretos WA_TOKEN y WA_WABA_ID.
+# Usa servicios/avisos/plantillas.json (fuente única) y el secreto WA_TOKEN. La cuenta (WA_WABA_ID) sale del secreto
+# si existe; si no, se averigua con el token.
 # Nunca borra ni edita plantillas en Meta. El registro solo muestra nombre y estado (nada de llaves).
 name: WhatsApp · plantillas
 
@@ -23,15 +24,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      # Si no hay secreto WA_WABA_ID, la cuenta se averigua con el token.
+      - name: Averiguar la cuenta de WhatsApp
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+          WA_APP_ID: '1042367624842698'
+          WA_WABA_ID_SECRETO: ${{ secrets.WA_WABA_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${WA_WABA_ID_SECRETO:-}" ]; then echo "::notice::WhatsApp: se usa el secreto WA_WABA_ID"; exit 0; fi
+          if [ -z "${WA_TOKEN:-}" ]; then echo "::error::Falta el secreto WA_TOKEN en el repositorio"; exit 1; fi
+          python3 -I servicios/avisos/descubrir_ids.py --github
       - name: Plantillas en Meta
         env:
           WA_TOKEN: ${{ secrets.WA_TOKEN }}
-          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+          WA_WABA_ID_SECRETO: ${{ secrets.WA_WABA_ID }}
           ACCION: ${{ inputs.accion }}
         run: |
           set -euo pipefail
+          export WA_WABA_ID="${WA_WABA_ID_SECRETO:-${WA_WABA_ID:-}}"
           if [ -z "${WA_TOKEN:-}" ] || [ -z "${WA_WABA_ID:-}" ]; then
-            echo "::error::Faltan los secretos WA_TOKEN y/o WA_WABA_ID en el repositorio"; exit 1
+            echo "::error::Falta el secreto WA_TOKEN o no se pudo averiguar la cuenta de WhatsApp"; exit 1
           fi
           [[ "$WA_WABA_ID" =~ ^[0-9]{5,25}$ ]] || { echo "::error::WA_WABA_ID debe ser solo números"; exit 1; }
           python3 -I servicios/avisos/alta_plantillas.py "--$ACCION"
