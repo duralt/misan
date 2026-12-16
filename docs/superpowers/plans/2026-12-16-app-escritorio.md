@@ -59,6 +59,10 @@ real. El marco solo aplica con `modoReal`.
   cifra grande, de `resumenDePagosReal()` (el mismo resumen de las filas del teléfono) y `misInvitaciones`; cada ficha
   lleva a donde lleva su fila. Lo demás de «Te toca» (salidas, cubiertas, divisiones, cómo cobrar, borradores) va en
   tarjetas con sus filas de siempre (`_teToca(escritorio: true)`).
+- Revisión (verde, 1945 pruebas): `MarcoApp` y `ColumnaDeTrabajo` mudan su contenido con una `GlobalKey` al cruzar
+  1024 (no se pierde la ruta ni lo escrito); la columna del monto mide la cifra más larga (`anchoDeLaColumnaMonto`);
+  el encabezado del san baja sus tarjetas si al nombre le quedarían menos de 360 px; `CuotaReal.montoAPagar`,
+  `montoQueTeLlega`, `textoPagosPorConfirmar` y `queDePagosPorConfirmar` como única fuente.
 
 ## Fuera de esta versión
 
