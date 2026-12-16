@@ -28,6 +28,7 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 |---|---|
 | `WA_MODO` | `simulado` (por defecto) o `real`. En simulado **no sale ninguna petición hacia Meta**: marca `enviado` con id `simulado-<id>`. El webhook sí se atiende (QA lo firma con su secreto de prueba). |
 | `WA_TOKEN`, `WA_PHONE_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Obligatorias en modo real. Solo en el servidor. |
+| `WA_WABA_ID` | Opcional, solo números. En modo real, con él el servicio consulta a Meta (`GET …/message_templates`) el estado de las plantillas al arrancar y cada 15 min (Meta solo manda el webhook cuando el estado cambia); sin él solo llega por webhook. En simulado no se consulta. |
 | `WA_API_VERSION` | Por defecto `v25.0`. |
 | `AVISOS_DSN` | Conexión a Postgres con el rol `avisos_worker` (solo ejecuta `wa_*`). |
 | `WA_API_BASE` | Solo para pruebas (Meta de mentira en 127.0.0.1); por defecto `https://graph.facebook.com`. |

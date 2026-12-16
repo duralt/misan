@@ -61,6 +61,7 @@ Opcionales (variables de entorno; si no vienen se usan los valores por defecto):
 | `SMTP_SENDER_NAME` | `MiSan` | Nombre que ve quien recibe el código. |
 | `WA_MODO` | `simulado` | `simulado` (no sale nada hacia Meta) o `real`. `real` exige `WA_TOKEN`, `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_VERIFY_TOKEN`, y se rechaza en un entorno con marca `ES_DE_PRUEBA`. |
 | `WA_PHONE_ID`, `WA_API_VERSION` | vacío, `v25.0` | Id del número de WhatsApp Business en Meta (solo números) y versión de la Graph API. |
+| `WA_WABA_ID` | vacío | Id de la cuenta de WhatsApp Business en Meta (solo números, no es secreto, opcional). Con él el servicio le pregunta a Meta el estado de las plantillas al arrancar y cada 15 min; sin él solo llega por webhook. |
 | `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | vacíos (el de verificación se genera) | Secretos de Meta. **Solo** con `--wa-stdin` (líneas `CLAVE=valor`, igual que `--smtp-stdin`). |
 | `PUERTO_AVISOS` | `8090` | Puerto local (127.0.0.1) del servicio de avisos; el frente lo usa para `/wa/webhook`. |
 | `SITE_URL` | `https://duralt.github.io/misan/` | Equivale a `site_url` de `config.toml`. |
