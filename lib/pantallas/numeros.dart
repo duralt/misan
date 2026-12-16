@@ -1263,9 +1263,15 @@ class _PestanaMiembros extends StatelessWidget {
                 inicio: AvatarPersona(gente[i].miembro),
                 titulo: gente[i].miembro.nombre,
                 // En computadora «Cobra este mes» va junto al nombre (como «Tú») y no al final de la línea.
-                marca: gente[i].miembro == yo
-                    ? 'Tú'
-                    : (incrustada && mes(i, gente[i]) == 'Cobra este mes' ? 'Cobra este mes' : null),
+                marca: <String>[
+                  if (gente[i].miembro == yo) 'Tú',
+                  if (incrustada && mes(i, gente[i]) == 'Cobra este mes') 'Cobra este mes',
+                ].join(' · ').isEmpty
+                    ? null
+                    : <String>[
+                        if (gente[i].miembro == yo) 'Tú',
+                        if (incrustada && mes(i, gente[i]) == 'Cobra este mes') 'Cobra este mes',
+                      ].join(' · '),
                 // Quien organiza toca a alguien que ya entró (san en formación): hoja con «Quitar del san».
                 alTocar: modoReal &&
                         organiza &&
@@ -1296,7 +1302,7 @@ class _PestanaMiembros extends StatelessWidget {
                         ],
                       )
                     : null,
-                subtitulo: incrustada && gente[i].miembro != yo && mes(i, gente[i]) == 'Cobra este mes'
+                subtitulo: incrustada && mes(i, gente[i]) == 'Cobra este mes'
                     ? _numerosYCuota(san, gente[i])
                     : '${_numerosYCuota(san, gente[i])}${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
                 pie: accionesSinApp(context, san, gente[i].miembro) ??
