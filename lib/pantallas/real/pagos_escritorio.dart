@@ -248,10 +248,32 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
   }
 }
 
-/// Columnas de la tabla (proporciones de la maqueta).
 /// Columnas de la tabla (proporciones de la maqueta). La del monto (índice 3) no va en proporción: mide lo que mide
 /// el monto más largo, para que una cifra nunca se corte; las demás se reparten el resto.
 const List<int> _columnas = <int>[11, 22, 17, 0, 20, 17];
+
+/// Lo mínimo que conservan las columnas de san y «a quién» (80 px de texto y su hueco); si no alcanza, ceden antes
+/// el comprobante, el estado y la fecha, hasta [_minimoQueCede].
+const double _minimoNombres = 88;
+const double _minimoQueCede = 56;
+
+/// El ancho de cada columna (menos la del monto) cuando quedan [resto] px para ellas.
+List<double> _reparto(double resto) {
+  final int total = _columnas.fold(0, (int a, int b) => a + b);
+  final List<double> w = <double>[for (final int f in _columnas) resto <= 0 ? 0 : resto * f / total];
+  for (final int nombre in const <int>[1, 2]) {
+    for (final int cede in const <int>[5, 4, 0]) {
+      final double falta = _minimoNombres - w[nombre];
+      if (falta <= 0) break;
+      final double puede = w[cede] - _minimoQueCede;
+      if (puede <= 0) continue;
+      final double toma = falta < puede ? falta : puede;
+      w[cede] -= toma;
+      w[nombre] += toma;
+    }
+  }
+  return w;
+}
 
 /// Lo que se deja a la derecha del monto, antes del estado.
 const double _despuesDelMonto = 12;
@@ -314,7 +336,9 @@ class _EncabezadoTabla extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.col.tinta, width: 2))),
-      child: Row(
+      child: LayoutBuilder(builder: (BuildContext context, BoxConstraints cs) {
+        final List<double> w = _reparto(cs.maxWidth - anchoMonto);
+        return Row(
         children: <Widget>[
           for (int i = 0; i < rotulos.length; i++)
             if (i == 3)
@@ -326,8 +350,8 @@ class _EncabezadoTabla extends StatelessWidget {
                 ),
               )
             else
-              Expanded(
-                flex: _columnas[i],
+              SizedBox(
+                width: w[i],
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
@@ -339,7 +363,8 @@ class _EncabezadoTabla extends StatelessWidget {
                 ),
               ),
         ],
-      ),
+      );
+      }),
     );
   }
 }
@@ -443,10 +468,6 @@ class FilaTablaPago extends StatelessWidget {
     final TextStyle base = TextStyle(fontFamily: familiaLetra, fontSize: 15, color: k.tinta);
     final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13, color: k.tintaSuave);
     final TextStyle cifra = _estiloCifra(context);
-    Widget celda(int i, Widget hijo) => Expanded(
-          flex: _columnas[i],
-          child: Padding(padding: const EdgeInsets.only(right: 8), child: hijo),
-        );
     final double wMonto =
         anchoMonto ?? anchoDeLaColumnaMonto(context, <String>[monto], conEncima: encimaDelMonto != null);
     final String dia = fecha == null ? '' : fechaCorta(fecha!).split(' ').first;
@@ -460,7 +481,13 @@ class FilaTablaPago extends StatelessWidget {
             ? Border(left: BorderSide(color: k.primario, width: 3))
             : Border(bottom: BorderSide(color: k.borde)),
       ),
-      child: Row(
+      child: LayoutBuilder(builder: (BuildContext context, BoxConstraints cs) {
+        final List<double> w = _reparto(cs.maxWidth - wMonto);
+        Widget celda(int i, Widget hijo) => SizedBox(
+              width: w[i],
+              child: Padding(padding: const EdgeInsets.only(right: 8), child: hijo),
+            );
+        return Row(
         children: <Widget>[
           celda(
             0,
@@ -502,7 +529,8 @@ class FilaTablaPago extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      );
+      }),
     );
     return Semantics(
       container: true,

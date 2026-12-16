@@ -164,6 +164,9 @@ void main() {
   }
 
   /// Ningún monto de [cifra] sale cortado ni con «…».
+  /// La cifra cabe entera en su caja: su ancho natural (en una línea) no pasa del ancho que le dieron.
+  bool cifraCabe(RenderParagraph p) => p.getMaxIntrinsicWidth(double.infinity) <= p.size.width + 0.5;
+
   void montoEntero(WidgetTester tester, String cifra) {
     final Iterable<RenderParagraph> ps = tester
         .renderObjectList<RenderParagraph>(find.byType(RichText))
@@ -172,6 +175,16 @@ void main() {
     for (final RenderParagraph p in ps) {
       expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
       expect(p.text.toPlainText().contains('…'), isFalse);
+    }
+    // En la tabla la cifra va en una sola línea: tiene que caber entera en su caja (si no, se recortaría en el borde).
+    final Iterable<RenderParagraph> enTabla = tester
+        .renderObjectList<RenderParagraph>(
+            find.descendant(of: find.byType(FilaTablaPago), matching: find.byType(RichText)))
+        .where((RenderParagraph p) => p.text.toPlainText().contains(cifra));
+    expect(enTabla, isNotEmpty, reason: 'la cifra en la tabla');
+    for (final RenderParagraph p in enTabla) {
+      expect(cifraCabe(p), isTrue, reason: '${p.text.toPlainText()} mide ${p.getMaxIntrinsicWidth(double.infinity)} '
+          'y su caja ${p.size.width}');
     }
   }
 
@@ -439,10 +452,32 @@ void main() {
         await cerrar(tester);
       });
 
-      testWidgets('a ${tam.width.toInt()}: una fila con RD\$9,999,999.00 y «Te llegan» no corta el monto',
-          (WidgetTester tester) async {
+    }
+
+    testWidgets('prueba del ayudante: una cifra en una caja más angosta NO cabe', (WidgetTester tester) async {
+      await tester.pumpWidget(const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(width: 40, child: Text('RD\$9,999,999.00', softWrap: false)),
+        ),
+      ));
+      final RenderParagraph p = tester.renderObject<RenderParagraph>(find.byType(RichText));
+      expect(cifraCabe(p), isFalse);
+    });
+
+    for (final ({double ancho, double escala}) caso in const <({double ancho, double escala})>[
+      (ancho: 1024, escala: 1.0),
+      (ancho: 1440, escala: 1.0),
+      (ancho: 1024, escala: 1.3),
+    ]) {
+      testWidgets('a ${caso.ancho.toInt()} con letra ×${caso.escala}: una fila con RD\$9,999,999.00 y «Te llegan» '
+          'no corta el monto y los nombres conservan 80 px', (WidgetTester tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = caso.escala;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         // El ancho de la tabla en esa ventana: 1024 → 688 (panel debajo); 1440 → 732 (panel al lado).
-        final double ancho = tam.width < 1100 ? 688 : 732;
+        final double ancho = caso.ancho < 1100 ? 688 : 732;
+        const String san = 'San de la familia y los amigos del barrio que se junta cada quincena';
+        const String quien = 'Yudelka Peña de los Santos y Carlos Díaz';
         await tester.pumpWidget(MaterialApp(
           theme: construirTema(paletasMiSan.first, Brightness.light),
           home: Scaffold(
@@ -452,8 +487,8 @@ void main() {
                 child: Column(children: <Widget>[
                   FilaTablaPago(
                     fecha: DateTime(2030, 1, 15),
-                    san: 'San de la familia y los amigos del barrio que se junta cada quincena',
-                    aQuien: 'Yudelka Peña de los Santos y Carlos Díaz',
+                    san: san,
+                    aQuien: quien,
                     monto: 'RD\$9,999,999.00',
                     encimaDelMonto: 'Te llegan',
                     estado: EstadoEnTabla.cobras,
@@ -472,6 +507,8 @@ void main() {
         ));
         expect(tester.takeException(), isNull);
         montoEntero(tester, 'RD\$9,999,999.00');
+        expect(tester.getSize(find.text(san)).width, greaterThanOrEqualTo(80));
+        expect(tester.getSize(find.text(quien)).width, greaterThanOrEqualTo(80));
       });
     }
 
