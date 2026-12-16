@@ -158,7 +158,12 @@ String? _rutaPrimeraHoja(Map<String, Uint8List> z) {
 
 /// La primera hoja de un .xlsx como filas de textos, todas del mismo largo. Lanza
 /// [FormatException] si el archivo no se puede leer.
-List<List<String>> leerXlsx(Uint8List bytes) {
+List<List<String>> leerXlsx(Uint8List bytes) => leerXlsxConUniones(bytes).filas;
+
+/// 0.35.4: lo mismo que [leerXlsx] y, además, las celdas combinadas de la hoja (`<mergeCell ref="D2:D4"/>`),
+/// cada una como (fila de arriba, columna de la izquierda, fila de abajo, columna de la derecha), contando
+/// desde 0. Excel guarda el valor de una celda combinada solo en la de arriba a la izquierda.
+({List<List<String>> filas, List<(int, int, int, int)> uniones}) leerXlsxConUniones(Uint8List bytes) {
   final Map<String, Uint8List> z = leerZip(bytes);
   String? ruta = _rutaPrimeraHoja(z);
   if (ruta == null || !z.containsKey(ruta)) ruta = 'xl/worksheets/sheet1.xml';
@@ -166,7 +171,34 @@ List<List<String>> leerXlsx(Uint8List bytes) {
   if (hoja == null) throw const FormatException('No encontré la hoja');
   final Uint8List? compartidas = z['xl/sharedStrings.xml'];
   final List<String> cadenas = compartidas == null ? <String>[] : _cadenasDe(_texto(compartidas));
-  return _filas(_texto(hoja), cadenas);
+  final String xml = _texto(hoja);
+  return (filas: _filas(xml, cadenas), uniones: _uniones(xml));
+}
+
+/// La celda de una referencia («D2») como (fila, columna) desde 0; nulo si no se entiende.
+(int, int)? _celdaDeRef(String ref) {
+  final RegExpMatch? m = RegExp(r'^\$?([A-Za-z]{1,3})\$?(\d{1,7})$').firstMatch(ref.trim());
+  if (m == null) return null;
+  final int fila = int.parse(m.group(2)!) - 1;
+  final int col = _columna(m.group(1)!);
+  if (fila < 0 || col < 0) return null;
+  return (fila, col);
+}
+
+/// Las celdas combinadas (`<mergeCell ref="D2:D4"/>`) de la hoja.
+List<(int, int, int, int)> _uniones(String xml) {
+  final List<(int, int, int, int)> r = <(int, int, int, int)>[];
+  if (!xml.contains('mergeCell')) return r;
+  for (final _Pieza p in _piezas(xml)) {
+    if (p.esTexto || p.esCierre || p.nombre != 'mergeCell') continue;
+    final List<String> partes = (p.atributos['ref'] ?? '').split(':');
+    if (partes.length != 2) continue;
+    final (int, int)? a = _celdaDeRef(partes[0]);
+    final (int, int)? b = _celdaDeRef(partes[1]);
+    if (a == null || b == null || b.$1 < a.$1 || b.$2 < a.$2) continue;
+    r.add((a.$1, a.$2, b.$1, b.$2));
+  }
+  return r;
 }
 
 /// Cada `<si>` es la unión de sus `<t>`, sin los fonéticos (`<rPh>`).

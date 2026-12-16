@@ -4,11 +4,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../archivos/archivos.dart' show descargarBytes;
 import '../ayudas.dart';
 import '../calculadora.dart';
 import '../excel.dart'
-    show DatosExcel, FilaImportada, fechasAMedida, miembroImportado, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
+    show DatosExcel, FilaImportada, fechasAMedida, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
         sanDeImportacion, tamanoDeFecha;
 import 'importar.dart' show verFechasAMedida;
 import '../datos.dart';
@@ -23,7 +22,6 @@ import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
-import '../widgets/iconos.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';

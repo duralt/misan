@@ -38,9 +38,12 @@ int _anio(String s) {
 }
 
 /// Acepta «27/01/2027», «27/01/27», «2027-01-27», «27 ene 2027», «27-ene-27», «27-ene-2027» y pegadas: «27ene2027».
-/// Nulo si no se entiende.
+/// 0.35.4: también la fecha larga de Excel («jueves, 17 de diciembre de 2026», «17 de diciembre de 2026») y «set»
+/// por septiembre («12-set-2027»). Nulo si no se entiende.
 DateTime? leerFecha(String texto) {
-  final String t = _plano(texto);
+  final String t = _plano(texto)
+      .replaceFirst(RegExp(r'^(lunes|martes|miercoles|jueves|viernes|sabado|domingo),?\s+'), '')
+      .replaceAll(' de ', ' ');
   int? dia, mes, anio;
   final RegExpMatch? a = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(t);
   final RegExpMatch? b = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(t);
@@ -55,7 +58,8 @@ DateTime? leerFecha(String texto) {
     dia = int.parse(b.group(3)!);
   } else if (c != null) {
     dia = int.parse(c.group(1)!);
-    final int i = _meses.indexOf(c.group(2)!.substring(0, 3));
+    final String mes3 = c.group(2)!.substring(0, 3);
+    final int i = _meses.indexOf(mes3 == 'set' ? 'sep' : mes3);
     if (i < 0) return null;
     mes = i + 1;
     anio = _anio(c.group(3)!);
@@ -67,6 +71,10 @@ DateTime? leerFecha(String texto) {
   if (f.month != mes || f.day != dia) return null;
   return f;
 }
+
+/// Días de calendario de [a] a [b] (negativo si [b] va antes), sin que el cambio de hora los mueva.
+int _diasEntre(DateTime a, DateTime b) =>
+    DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 /// Las fechas ya leídas, sin los días y meses al revés.
 class FechasReparadas {
@@ -86,6 +94,12 @@ class FechasReparadas {
 /// del archivo: un texto tipo `a/b/aaaa` tiene hasta dos lecturas (día/mes y mes/día) y se elige la
 /// válida más cercana que no quede antes de la fecha anterior ya elegida; si ninguna sirve, la de
 /// día/mes. Si leídas como día/mes ya vienen en orden, no se toca nada.
+/// 0.35.4: lo de «la más cercana que no quede antes» solo vale si el archivo va ordenado por fecha. Las
+/// «fijas» son las que no tienen dos lecturas; si no vienen en orden (el archivo va, por ejemplo, por
+/// nombre), una fecha con dos lecturas pasa a mes/día solo si su día/mes cae LEJOS de lo que va de la
+/// menor fija a la mayor y su mes/día cae dentro; si no, queda día/mes. «Lejos» es más allá del mayor
+/// salto entre dos fijas seguidas (y de 31 días): la primera y la última fecha de un san caen a días de
+/// las fijas, no a meses, y esas no se tocan (san quincenal del 5 y el 20: «5/1/2027» es el 5 de enero).
 FechasReparadas repararFechas(List<String> textos) {
   final List<String> distintos = <String>[];
   for (final String x in textos) {
@@ -115,6 +129,25 @@ FechasReparadas repararFechas(List<String> textos) {
     if (previa != null && d.isBefore(previa)) enOrden = false;
     previa = d;
   }
+  final List<DateTime> fijas = <DateTime>[
+    for (final (String, DateTime?, DateTime?) l in lecturas)
+      if (l.$2 != null && l.$3 == null) l.$2!,
+  ];
+  bool fijasEnOrden = true;
+  for (int i = 1; i < fijas.length; i++) {
+    if (fijas[i].isBefore(fijas[i - 1])) fijasEnOrden = false;
+  }
+  final List<DateTime> fijasOrdenadas = <DateTime>[...fijas]..sort();
+  bool entreFijas(DateTime d) =>
+      fijasOrdenadas.isNotEmpty && !d.isBefore(fijasOrdenadas.first) && !d.isAfter(fijasOrdenadas.last);
+  int margenDias = 31;
+  for (int i = 1; i < fijasOrdenadas.length; i++) {
+    final int salto = _diasEntre(fijasOrdenadas[i - 1], fijasOrdenadas[i]);
+    if (salto > margenDias) margenDias = salto;
+  }
+  bool lejosDeFijas(DateTime d) =>
+      fijasOrdenadas.isNotEmpty &&
+      (_diasEntre(d, fijasOrdenadas.first) > margenDias || _diasEntre(fijasOrdenadas.last, d) > margenDias);
   final List<DateTime> fechas = <DateTime>[];
   final Map<String, DateTime> porTexto = <String, DateTime>{};
   int corregidas = 0;
@@ -123,7 +156,10 @@ FechasReparadas repararFechas(List<String> textos) {
     final DateTime? dm = l.$2;
     final DateTime? md = l.$3;
     DateTime? elegida = dm ?? md;
-    if (!enOrden && dm != null && md != null && anterior != null) {
+    if (!enOrden && !fijasEnOrden && dm != null && md != null) {
+      // El archivo no va por fecha: solo se cambia la que cae lejos de las fijas y al revés cae dentro.
+      elegida = lejosDeFijas(dm) && entreFijas(md) ? md : dm;
+    } else if (!enOrden && dm != null && md != null && anterior != null) {
       final List<DateTime> buenas = <DateTime>[
         if (!dm.isBefore(anterior)) dm,
         if (!md.isBefore(anterior)) md,
@@ -328,14 +364,9 @@ bool _esColumnaDeFechas(List<List<String>> filas, int i) {
   return false;
 }
 
-TablaLeida _leerTabla(String texto) {
-  final List<String> lineas = texto
-      .replaceAll(_bom, '')
-      .split(RegExp(r'\r?\n'))
-      .where((String l) => l.trim().isNotEmpty)
-      .toList();
-  if (lineas.isEmpty) return const TablaLeida(<FilaImportada>[], false);
-  int cuenta(String c) => c.allMatches(lineas.first).length;
+/// El separador de una línea: el que más aparece (tabulador, punto y coma o coma).
+String _separadorDe(String linea) {
+  int cuenta(String c) => c.allMatches(linea).length;
   String sep = '\t';
   int mejor = cuenta('\t');
   if (cuenta(';') > mejor) {
@@ -345,6 +376,69 @@ TablaLeida _leerTabla(String texto) {
   if (cuenta(',') > mejor) {
     sep = ',';
   }
+  return sep;
+}
+
+/// 0.35.4: si una fila tiene pinta de títulos: al menos dos celdas con texto, una de nombre (los mismos títulos
+/// de nombre que reconoce [leerTabla]) y ningún dígito.
+bool _esFilaDeTitulos(List<String> celdas) {
+  final List<String> p = <String>[for (final String c in celdas) _plano(c)];
+  if (p.where((String c) => c.isNotEmpty).length < 2) return false;
+  if (p.any((String c) => RegExp(r'\d').hasMatch(c))) return false;
+  return p.any((String c) =>
+      c.contains('nombre') ||
+      c.contains('participante') ||
+      c.contains('integrante') ||
+      c.contains('persona') ||
+      c.contains('miembro'));
+}
+
+/// 0.35.4: la fila de títulos cuando encima hay un título («San Navideño 2026»): entre las primeras 5 filas no
+/// vacías, la primera con pinta de títulos, y solo si todas las de arriba tienen como mucho una celda con texto.
+/// 0 si no hay ninguna así (todo sigue como siempre).
+int _filaDeTitulos(List<List<String>> filas) {
+  int vistas = 0;
+  for (int i = 0; i < filas.length; i++) {
+    final int llenas = filas[i].where((String c) => c.trim().isNotEmpty).length;
+    if (llenas == 0) continue;
+    if (vistas >= 5) return 0;
+    vistas++;
+    if (_esFilaDeTitulos(filas[i])) return i;
+    if (llenas > 1) return 0;
+  }
+  return 0;
+}
+
+/// Los rótulos de la fila de sumas (sin tildes, en minúsculas y sin «:» al final).
+const Set<String> _rotulosDeSumas = <String>{
+  'total',
+  'totales',
+  'total general',
+  'subtotal',
+  'subtotales',
+  'suma',
+  'sumas',
+};
+
+TablaLeida _leerTabla(String texto) {
+  final List<String> todas = texto
+      .replaceAll(_bom, '')
+      .split(RegExp(r'\r?\n'))
+      .where((String l) => l.trim().isNotEmpty)
+      .toList();
+  if (todas.isEmpty) return const TablaLeida(<FilaImportada>[], false);
+  // 0.35.4: lo que hay encima de la fila de títulos (un título como «San Navideño 2026») se descarta. Cada
+  // candidata se parte con su propio separador.
+  int titulos = 0;
+  for (int i = 1; i < todas.length && i < 5; i++) {
+    final String s = _separadorDe(todas[i]);
+    if (_filaDeTitulos(<List<String>>[for (final String l in todas.take(i + 1)) _celdas(l, s)]) == i) {
+      titulos = i;
+      break;
+    }
+  }
+  final List<String> lineas = todas.sublist(titulos);
+  final String sep = _separadorDe(lineas.first);
   final List<List<String>> filas = <List<String>>[for (final String l in lineas) _celdas(l, sep)];
 
   // Columnas por título.
@@ -417,8 +511,8 @@ TablaLeida _leerTabla(String texto) {
     if (f.every((String c) => c.trim().isEmpty)) continue;
     final String nombre = celda(f, 'nombre');
     final String plano = _plano(nombre);
-    // La fila de abajo con las sumas.
-    if (plano == 'total' || plano == 'totales') continue;
+    // La fila de abajo con las sumas. 0.35.4: también «Total general», «TOTAL:», «Subtotal», «Suma»…
+    if (_rotulosDeSumas.contains(plano.replaceAll(RegExp(r'[\s:.]+$'), ''))) continue;
     final CantidadLeida cant = leerCantidad(celda(f, 'numeros'));
     r.add(FilaImportada(
       nombre: nombre,
@@ -699,13 +793,31 @@ Uint8List modeloXlsx() => escribirXlsx(filasDelModelo(), hoja: 'San');
 /// título es de fecha, un número entre 20000 y 80000 es una fecha de Excel y sale como `d/m/aaaa`
 /// (así las fechas al revés pasan después por [repararFechas]). Lanza [FormatException] si el
 /// archivo no se puede leer.
+/// 0.35.4: una columna con «monto» o «total» en el título nunca es de fechas («Monto de entrega»); si encima
+/// de los títulos hay un título («San Navideño 2026»), las columnas se miran en la fila de títulos; y en una
+/// columna de fechas, una celda combinada en vertical («D2:D4») lleva su fecha a las celdas vacías de abajo.
 String tablaDeXlsx(Uint8List bytes) {
-  final List<List<String>> filas = leerXlsx(bytes);
+  final ({List<List<String>> filas, List<(int, int, int, int)> uniones}) leido = leerXlsxConUniones(bytes);
+  final List<List<String>> filas = leido.filas;
+  final int titulos = _filaDeTitulos(filas);
   final Set<int> columnasDeFecha = <int>{};
   if (filas.isNotEmpty) {
-    for (int c = 0; c < filas.first.length; c++) {
-      final String h = _plano(filas.first[c]);
-      if (h.contains('fecha') || h.contains('entrega')) columnasDeFecha.add(c);
+    for (int c = 0; c < filas[titulos].length; c++) {
+      final String h = _plano(filas[titulos][c]);
+      if ((h.contains('fecha') || h.contains('entrega')) && !h.contains('monto') && !h.contains('total')) {
+        columnasDeFecha.add(c);
+      }
+    }
+  }
+  // Las fechas combinadas en vertical (una sola columna): la de arriba va a las vacías de abajo.
+  for (final (int, int, int, int) u in leido.uniones) {
+    final (int arriba, int col, int abajo, int col2) = u;
+    if (col != col2 || !columnasDeFecha.contains(col) || arriba <= titulos || arriba >= filas.length) continue;
+    if (col >= filas[arriba].length) continue;
+    final String v = filas[arriba][col];
+    if (v.trim().isEmpty) continue;
+    for (int r = arriba + 1; r <= abajo && r < filas.length; r++) {
+      if (col < filas[r].length && filas[r][col].trim().isEmpty) filas[r][col] = v;
     }
   }
   String limpia(String s) => s.replaceAll(RegExp(r'[\t\r\n]+'), ' ');
@@ -714,7 +826,7 @@ String tablaDeXlsx(Uint8List bytes) {
     final List<String> celdas = <String>[];
     for (int c = 0; c < filas[i].length; c++) {
       String v = filas[i][c];
-      if (i > 0 && columnasDeFecha.contains(c) && RegExp(r'^\d{5}$').hasMatch(v.trim())) {
+      if (i > titulos && columnasDeFecha.contains(c) && RegExp(r'^\d{5}$').hasMatch(v.trim())) {
         final int n = int.parse(v.trim());
         if (n >= 20000 && n <= 80000) {
           final DateTime d = DateTime.utc(1899, 12, 30).add(Duration(days: n));

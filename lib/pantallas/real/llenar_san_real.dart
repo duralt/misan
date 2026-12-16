@@ -203,7 +203,7 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
                 ),
               ),
             ] else if (!_listo)
-              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(semanticsLabel: 'Cargando')))
             else ...<Widget>[
               Text('El código del san', style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 4),

@@ -99,7 +99,7 @@ class _EstadoHojaOpinion extends State<HojaOpinion> {
             FilledButton(
               onPressed: _enviando || _nota == null ? null : _enviar,
               child: _enviando
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                   : const Text('Enviar mi opinión'),
             ),
             if (_nota == null)

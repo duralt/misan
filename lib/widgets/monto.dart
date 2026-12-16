@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -25,6 +26,7 @@ class MontoRD extends StatelessWidget {
           fontWeight: peso,
           color: tinta,
           height: 1.15,
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
         ),
         children: <InlineSpan>[
           TextSpan(

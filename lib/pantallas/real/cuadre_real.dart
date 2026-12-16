@@ -137,7 +137,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
               ? Center(
                   child: sanesReales.cargado
                       ? const Text('Ese san no está en tu lista.')
-                      : const CircularProgressIndicator(),
+                      : const CircularProgressIndicator(semanticsLabel: 'Cargando'),
                 )
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -154,7 +154,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                     if (filas == null && _error == null)
                       const Padding(
                         padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
                       ),
                     if (_error != null)
                       Padding(

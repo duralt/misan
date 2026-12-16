@@ -262,6 +262,9 @@ void main() {
     await abrir(tester, '/u/$codigo');
     await tester.tap(find.text('No voy'));
     await tester.pumpAndSettle();
+    // 0.35.4: «No voy» pide confirmar antes de llamar al servidor.
+    await tester.tap(find.text('Sí, no voy'));
+    await tester.pumpAndSettle();
     expect(veces(f, 'rechazar_invitacion'), 1);
     expect(datosDe(f, 'rechazar_invitacion'), <String, Object?>{'p_codigo': codigo});
     await cerrar(tester);

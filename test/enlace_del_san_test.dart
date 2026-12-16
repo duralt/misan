@@ -78,7 +78,7 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Invitar'));
     await tester.pumpAndSettle();
-    expect(find.text('Mándalo a quien quieras invitar. Con él entra sola al san.'), findsOneWidget);
+    expect(find.text('Mándalo a quien quieras invitar. Con ese código entra directo al san.'), findsOneWidget);
     await tester.tap(find.text('Copiar el mensaje'));
     await tester.pumpAndSettle();
     // Esperar al servidor gasta el toque (Safari bloquea copiar después): se enciende y se copia con otro toque.

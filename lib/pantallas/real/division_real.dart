@@ -222,10 +222,13 @@ class _EstadoHojaDividirReal extends State<_HojaDividirReal> {
   }
 }
 
+/// La clave de [unaVez] de cada acción de la división (la misma apaga el botón mientras envía).
+String _claveDeDivision(String clave, DivisionReal d) => 'division-$clave-${d.id}';
+
 /// Una acción de la división: una llamada a la vez, con el mensaje del servidor tal cual si dice que no.
 Future<void> _accionDeDivision(BuildContext context, String clave, DivisionReal d, Future<void> Function() hacer,
     {String? listo}) async {
-  await unaVez('division-$clave-${d.id}', () async {
+  await unaVez(_claveDeDivision(clave, d), () async {
     try {
       await hacer();
       if (context.mounted && listo != null) avisar(context, listo);
@@ -239,20 +242,35 @@ Future<void> _accionDeDivision(BuildContext context, String clave, DivisionReal 
 List<Widget> botonesDeDivision(BuildContext context, DivisionReal d) {
   return <Widget>[
     if (d.puedoAprobar) ...<Widget>[
-      FilledButton.tonal(
-        onPressed: () => _accionDeDivision(context, 'aprueba', d, () => responderDivisionReal(d, true),
-            listo: 'Listo: aprobaste la división.'),
-        child: const Text('Aprobar'),
+      MientrasUnaVez(
+        clave: _claveDeDivision('aprueba', d),
+        builder: (BuildContext _, bool ocupado) => FilledButton.tonal(
+          onPressed: ocupado
+              ? null
+              : () => _accionDeDivision(context, 'aprueba', d, () => responderDivisionReal(d, true),
+                  listo: 'Listo: aprobaste la división.'),
+          child: const Text('Aprobar'),
+        ),
       ),
-      TextButton(
-        onPressed: () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
-        child: const Text('No aprobar'),
+      MientrasUnaVez(
+        clave: _claveDeDivision('noaprueba', d),
+        builder: (BuildContext _, bool ocupado) => TextButton(
+          onPressed: ocupado
+              ? null
+              : () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
+          child: const Text('No aprobar'),
+        ),
       ),
     ] else if (d.miPapel == 'organizo' && d.estado == 'por_devolver')
       // Con el san andando y el pago por venir, quien organiza solo puede no aprobarla.
-      TextButton(
-        onPressed: () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
-        child: const Text('No aprobar'),
+      MientrasUnaVez(
+        clave: _claveDeDivision('noaprueba', d),
+        builder: (BuildContext _, bool ocupado) => TextButton(
+          onPressed: ocupado
+              ? null
+              : () => _accionDeDivision(context, 'noaprueba', d, () => responderDivisionReal(d, false)),
+          child: const Text('No aprobar'),
+        ),
       ),
     if (d.puedoCancelar)
       TextButton(
@@ -467,7 +485,7 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
         if (d == null) {
           cuerpo.add(_leida
               ? Text('Esa división no está en tu lista.', style: t.textTheme.bodyLarge)
-              : const Center(child: CircularProgressIndicator()));
+              : const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
         } else {
           final String b = d.paraNombre.isEmpty ? 'La otra persona' : _corto(d.paraNombre);
           cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
@@ -591,7 +609,7 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
         child: const Text('Entrar'),
       ));
     } else if (_cargando) {
-      cuerpo.add(const Center(child: CircularProgressIndicator()));
+      cuerpo.add(const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
     } else if (d == null) {
       cuerpo.add(ErrorConIcono(_error ?? 'Ese enlace de división no existe o ya no sirve.'));
     } else {

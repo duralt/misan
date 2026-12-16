@@ -11,7 +11,6 @@ import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
-import '../widgets/formatos.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
 import '../widgets/avatar.dart';

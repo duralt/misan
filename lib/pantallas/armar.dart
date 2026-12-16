@@ -503,7 +503,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       final BuildContext? c = k.currentContext;
       if (c == null || !mounted) return;
       Scrollable.ensureVisible(c,
-          alignment: 0.1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+          alignment: 0.1,
+          duration: MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 300),
+          curve: Curves.easeOut);
     });
   }
 
@@ -1218,9 +1220,16 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             hint: 'Copia la clave',
             child: InkWell(
               onTap: () => copiarClaveDeSorteo(context, k),
-              child: Text(
-                'Los que no pidieron turno se sortearon · clave $k',
-                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: Text(
+                    'Los que no pidieron turno se sortearon · clave $k',
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
               ),
             ),
           ),

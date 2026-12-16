@@ -95,7 +95,7 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
             style: FilledButton.styleFrom(backgroundColor: t.colorScheme.error, foregroundColor: t.colorScheme.onError),
             onPressed: _borrando ? null : _borrar,
             child: _borrando
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                 : const Text('Borrar mi cuenta para siempre'),
           ),
         ],
@@ -218,7 +218,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
           FilledButton(
             onPressed: _puede ? _enviar : null,
             child: _enviando
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
                 : Text(widget.fallo != null ? 'Enviar reporte' : 'Enviar'),
           ),
         ],

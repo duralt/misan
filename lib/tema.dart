@@ -854,6 +854,10 @@ ThemeData construirTema(PaletaMiSan p, Brightness b) {
     labelLarge: _estilo(15, FontWeight.w600, k.tinta),
     labelMedium: _estilo(12, FontWeight.w500, k.tinta),
     labelSmall: _estilo(12, FontWeight.w500, k.tinta),
+    // Leyenda (12/500), subtítulo pequeño y cifras grandes: en Plex, dentro de la escala de DESIGN.
+    bodySmall: _estilo(12, FontWeight.w500, k.tinta, altura: 1.35),
+    titleSmall: _estilo(14, FontWeight.w600, k.tinta, altura: 1.3),
+    headlineMedium: _estilo(28, FontWeight.w600, k.tinta, altura: 1.2),
   );
 
   final RoundedRectangleBorder forma12 =

@@ -124,13 +124,13 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
         _url!,
         fit: BoxFit.contain,
         loadingBuilder: (BuildContext _, Widget hijo, ImageChunkEvent? p) =>
-            p == null ? hijo : const Center(child: CircularProgressIndicator()),
+            p == null ? hijo : const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
         errorBuilder: (BuildContext _, Object __, StackTrace? ___) => _falla(),
       );
     } else if (_fallo) {
       return _falla();
     } else {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
     }
     return InteractiveViewer(minScale: 1, maxScale: 5, child: Center(child: foto));
   }

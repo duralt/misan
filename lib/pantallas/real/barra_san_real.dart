@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -231,13 +233,20 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: verQuienes && noEmpezar == noSortear
-                      ? InkWell(
-                          onTap: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Text(
-                              noEmpezar,
-                              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.primary),
+                      ? Semantics(
+                          button: true,
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: 1,
+                                child: Text(
+                                  noEmpezar,
+                                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.primary),
+                                ),
+                              ),
                             ),
                           ),
                         )
@@ -430,7 +439,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
           // 1. El enlace del san: el camino principal para invitar.
           Grupo(titulo: 'Enlace del san', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
             Fila(
-              titulo: 'Mándalo a quien quieras invitar. Con él entra sola al san.',
+              titulo: 'Mándalo a quien quieras invitar. Con ese código entra directo al san.',
               pie: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -439,7 +448,10 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                     child: SelectableText(
                       clave,
                       textAlign: TextAlign.center,
-                      style: t.textTheme.headlineMedium!.copyWith(letterSpacing: 2, fontWeight: FontWeight.w600),
+                      style: t.textTheme.headlineMedium!.copyWith(
+                          letterSpacing: 2,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -509,7 +521,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
           if (_codigos == null && _error == null)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
             ),
           Grupo(titulo: 'Personas que agregaste tú', margen: const EdgeInsets.only(top: 20), hijos: <Widget>[
             if (gente.isEmpty && san.seRifa)
@@ -611,7 +623,7 @@ Future<void> _quitarInvitacion(BuildContext context, San san, Miembro m, String 
   if (si != true) return;
   try {
     await retirarInvitacionReal(san.id, fila);
-    if (context.mounted) avisar(context, 'Quitamos a ${m.corto}');
+    if (context.mounted) avisar(context, conPunto('Quitamos a ${m.corto}'));
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
