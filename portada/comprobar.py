@@ -26,6 +26,8 @@ exige("https://app.misan.do/" in h, "falta: https://app.misan.do/")
 for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"', "Pruébalo aquí mismo", 'id="pruebalo"', "#pruebalo"):
     exige(t not in h, "no debe estar: " + t)
 exige("Otro monto" in h, "falta: Otro monto")
+exige("Ver la historia animada" not in h, "no debe estar: Ver la historia animada (la película arranca sola)")
+exige("Detener la animación" in h, "falta: Detener la animación")
 exige("Mira cómo funciona" in texto, "falta: Mira cómo funciona")
 ids = re.findall(r'\sid="([^"]+)"', vis)
 repetidos = sorted(set(i for i in ids if ids.count(i) > 1))
