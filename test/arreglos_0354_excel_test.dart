@@ -104,6 +104,30 @@ void main() {
     });
   });
 
+  group('X2b · lista por nombre: la primera y la última fecha del san no se voltean', () {
+    test('san quincenal del 5 y el 20, de enero a julio, sin orden de fecha: nada corregido', () {
+      final FechasReparadas r = repararFechas(<String>[
+        '20/3/2027', '5/1/2027', '20/6/2027', '5/7/2027', '20/1/2027', '5/4/2027', '20/5/2027',
+        '5/2/2027', '20/2/2027', '5/6/2027', '20/4/2027', '5/3/2027', '5/5/2027',
+      ]);
+      expect(r.porTexto['5/1/2027'], DateTime(2027, 1, 5));
+      expect(r.porTexto['5/7/2027'], DateTime(2027, 7, 5));
+      expect(r.porTexto['5/6/2027'], DateTime(2027, 6, 5));
+      expect(r.corregidas, 0);
+    });
+
+    test('san semanal sin orden de fecha: la última, a una semana de las fijas, queda día/mes', () {
+      final FechasReparadas r = repararFechas(<String>[
+        '28/1/2027', '17/12/2026', '4/3/2027', '7/1/2027', '25/2/2027', '24/12/2026', '11/3/2027',
+        '14/1/2027', '18/2/2027', '31/12/2026', '4/2/2027', '21/1/2027', '11/2/2027',
+      ]);
+      expect(r.porTexto['4/3/2027'], DateTime(2027, 3, 4));
+      expect(r.porTexto['11/3/2027'], DateTime(2027, 3, 11));
+      expect(r.porTexto['7/1/2027'], DateTime(2027, 1, 7));
+      expect(r.corregidas, 0);
+    });
+  });
+
   group('X6 · «Monto de entrega» no es columna de fechas', () {
     test('el monto 50000 queda como monto y la fecha sale de la columna «Fecha»', () {
       final Uint8List x = escribirXlsx(<List<String>>[

@@ -72,6 +72,10 @@ DateTime? leerFecha(String texto) {
   return f;
 }
 
+/// Días de calendario de [a] a [b] (negativo si [b] va antes), sin que el cambio de hora los mueva.
+int _diasEntre(DateTime a, DateTime b) =>
+    DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
 /// Las fechas ya leídas, sin los días y meses al revés.
 class FechasReparadas {
   const FechasReparadas(this.fechas, this.porTexto, this.corregidas);
@@ -92,8 +96,10 @@ class FechasReparadas {
 /// día/mes. Si leídas como día/mes ya vienen en orden, no se toca nada.
 /// 0.35.4: lo de «la más cercana que no quede antes» solo vale si el archivo va ordenado por fecha. Las
 /// «fijas» son las que no tienen dos lecturas; si no vienen en orden (el archivo va, por ejemplo, por
-/// nombre), una fecha con dos lecturas pasa a mes/día solo si su día/mes cae fuera de lo que va de la
-/// menor fija a la mayor y su mes/día cae dentro; si no, queda día/mes.
+/// nombre), una fecha con dos lecturas pasa a mes/día solo si su día/mes cae LEJOS de lo que va de la
+/// menor fija a la mayor y su mes/día cae dentro; si no, queda día/mes. «Lejos» es más allá del mayor
+/// salto entre dos fijas seguidas (y de 31 días): la primera y la última fecha de un san caen a días de
+/// las fijas, no a meses, y esas no se tocan (san quincenal del 5 y el 20: «5/1/2027» es el 5 de enero).
 FechasReparadas repararFechas(List<String> textos) {
   final List<String> distintos = <String>[];
   for (final String x in textos) {
@@ -134,6 +140,14 @@ FechasReparadas repararFechas(List<String> textos) {
   final List<DateTime> fijasOrdenadas = <DateTime>[...fijas]..sort();
   bool entreFijas(DateTime d) =>
       fijasOrdenadas.isNotEmpty && !d.isBefore(fijasOrdenadas.first) && !d.isAfter(fijasOrdenadas.last);
+  int margenDias = 31;
+  for (int i = 1; i < fijasOrdenadas.length; i++) {
+    final int salto = _diasEntre(fijasOrdenadas[i - 1], fijasOrdenadas[i]);
+    if (salto > margenDias) margenDias = salto;
+  }
+  bool lejosDeFijas(DateTime d) =>
+      fijasOrdenadas.isNotEmpty &&
+      (_diasEntre(d, fijasOrdenadas.first) > margenDias || _diasEntre(fijasOrdenadas.last, d) > margenDias);
   final List<DateTime> fechas = <DateTime>[];
   final Map<String, DateTime> porTexto = <String, DateTime>{};
   int corregidas = 0;
@@ -143,8 +157,8 @@ FechasReparadas repararFechas(List<String> textos) {
     final DateTime? md = l.$3;
     DateTime? elegida = dm ?? md;
     if (!enOrden && !fijasEnOrden && dm != null && md != null) {
-      // El archivo no va por fecha: solo se cambia la que cae fuera de las fijas y al revés cae dentro.
-      elegida = !entreFijas(dm) && entreFijas(md) ? md : dm;
+      // El archivo no va por fecha: solo se cambia la que cae lejos de las fijas y al revés cae dentro.
+      elegida = lejosDeFijas(dm) && entreFijas(md) ? md : dm;
     } else if (!enOrden && dm != null && md != null && anterior != null) {
       final List<DateTime> buenas = <DateTime>[
         if (!dm.isBefore(anterior)) dm,
