@@ -127,11 +127,12 @@ if [ "$WA_PEDIDO" != igual ]; then
   forma WA_APP_SECRET "${WA_APP_SECRET:-}" '^[A-Za-z0-9]{16,128}$'
   forma WA_VERIFY_TOKEN "${WA_VERIFY_TOKEN:-}" '^[A-Za-z0-9_-]{16,128}$'
   forma WA_PHONE_ID "${WA_PHONE_ID:-}" '^[0-9]{5,25}$'
+  forma WA_WABA_ID "${WA_WABA_ID:-}" '^[0-9]{5,25}$'
   lineas=""; puestas=""
-  for k in WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN WA_PHONE_ID; do
+  for k in WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN WA_PHONE_ID WA_WABA_ID; do
     if [ -n "${!k:-}" ]; then lineas="${lineas}${k}=${!k}"$'\n'; puestas="$puestas $k"; fi
   done
-  if [ "$WA_PEDIDO" = llaves ] && [ -z "$lineas" ]; then echo "::error::No hay ninguna llave de WhatsApp en los secretos del repositorio (WA_VERIFY_TOKEN, WA_APP_SECRET, WA_TOKEN, WA_PHONE_ID)"; exit 1; fi
+  if [ "$WA_PEDIDO" = llaves ] && [ -z "$lineas" ]; then echo "::error::No hay ninguna llave de WhatsApp en los secretos del repositorio (WA_VERIFY_TOKEN, WA_APP_SECRET, WA_TOKEN, WA_PHONE_ID, WA_WABA_ID)"; exit 1; fi
   [ "$WA_PEDIDO" = llaves ] || lineas="${lineas}WA_MODO=${WA_PEDIDO}"$'\n'
   NL=$'\n'
   ENTRADA="${ENTRADA:+$ENTRADA$NL}${lineas%"$NL"}"

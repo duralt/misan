@@ -97,6 +97,7 @@ jobs:
           WA_APP_SECRET: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_APP_SECRET || '' }}
           WA_VERIFY_TOKEN: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_VERIFY_TOKEN || '' }}
           WA_PHONE_ID: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_PHONE_ID || '' }}
+          WA_WABA_ID: ${{ inputs.entorno == 'piloto' && inputs.whatsapp != 'igual' && secrets.WA_WABA_ID || '' }}
         run: |
           echo "::notice::SERVIDOR usa infra de $(git -C _infra rev-parse HEAD)"
           bash .github/scripts/servidor_instalar.sh "$ENTORNO" "$API_HOST"
