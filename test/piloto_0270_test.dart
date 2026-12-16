@@ -36,7 +36,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.35.2+134');
+    expect(versionCompilada, '0.35.3+135');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------

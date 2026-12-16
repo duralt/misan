@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/real/invitacion_real.dart' show esYaEstasEnElSan;
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/sesion_real.dart';
 import 'package:misan/servidor/servidor.dart';
@@ -149,6 +150,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'unirse_con_clave'), 1);
     await cerrar(tester);
+  });
+
+  // Error reportado en el piloto (0.34.6): «Ya estás en este san» al aceptar después de escoger los números.
+  testWidgets('quien ya está en el san abre otra vez el enlace general: ve «Ya estás» y «Ver el san», sin «Aceptar»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[filaInvitacion(modalidad: 'por_numeros', libres: 2)];
+    f.tablas['sanes']!.add(filaSan(
+        id: 's-7', nombre: 'San del colmado', modalidad: 'por_numeros', cupo: 6, numerosPorFecha: 1, tope: null,
+        medios: false, estado: 'formando', clave: 'ABCD-EFGH'));
+    f.tablas['miembros'] = <Map<String, Object?>>[
+      filaMiembro('m-1', 's-7', 'p-2', 'Berta Luna', 1, rol: 'organizadora'),
+      filaMiembro('m-5', 's-7', 'p-1', 'Ana Pérez', 2),
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/ABCDEFGH');
+    expect(find.text('Ya estás en San del colmado'), findsOneWidget);
+    expect(find.text('Aceptar invitación'), findsNothing);
+    expect(find.text('Ver el san'), findsOneWidget);
+    await tester.tap(find.text('Ver el san'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'unirse_con_clave'), 0);
+    expect(find.text('Invitación'), findsNothing);
+    expect(find.text('San del colmado'), findsWidgets);
+    expect(invitacionGuardada, isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('si el servidor dice «Ya estás en este san» (un toque anterior sí llegó), se abre el san y no hay error',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[filaInvitacion(modalidad: 'por_numeros', libres: 2)];
+    f.alLlamar = (String funcion, Map<String, Object?> datos) {
+      if (funcion != 'unirse_con_clave') return;
+      // El servidor ya lo tenía dentro (la primera vez sí entró) y responde con el error.
+      f.tablas['sanes']!.add(filaSan(
+          id: 's-7', nombre: 'San del colmado', modalidad: 'por_numeros', cupo: 6, numerosPorFecha: 1, tope: null,
+          medios: false, estado: 'formando', clave: 'ABCD-EFGH'));
+      f.tablas['miembros'] = <Map<String, Object?>>[
+        filaMiembro('m-1', 's-7', 'p-2', 'Berta Luna', 1, rol: 'organizadora'),
+        filaMiembro('m-5', 's-7', 'p-1', 'Ana Pérez', 2),
+      ];
+      throw ErrorDeServidor('Ya estás en este san');
+    };
+    prepararReal(f);
+    telefonoReal(tester);
+    await abrir(tester, '/u/ABCDEFGH');
+    await tester.tap(find.text('Aceptar invitación'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Uno más'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
+    await tester.tap(find.text('Sí, entrar'));
+    await tester.pumpAndSettle();
+    expect(veces(f, 'unirse_con_clave'), 1);
+    expect(find.text('Ya estás en este san'), findsNothing);
+    expect(find.text('Volver a Inicio'), findsNothing);
+    expect(find.text('Invitación'), findsNothing);
+    expect(find.text('Ya estabas en San del colmado.'), findsOneWidget);
+    expect(find.text('San del colmado'), findsWidgets);
+    await cerrar(tester);
+  });
+
+  test('«Ya estás en este san» se reconoce con o sin punto, y no otros errores', () {
+    expect(esYaEstasEnElSan('Ya estás en este san'), isTrue);
+    expect(esYaEstasEnElSan('Ya estás en este san.'), isTrue);
+    expect(esYaEstasEnElSan('Solo quedan 2 números'), isFalse);
   });
 
   testWidgets('un san que ya empezó lo dice distinto a un código que no existe', (WidgetTester tester) async {

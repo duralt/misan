@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/personas_san.dart' show textoVanEnInvitacion;
-import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesReales;
+import '../../real/sanes_reales.dart' show YaEstoyEnElSan, frecuenciaDe, personaCargada, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -61,6 +61,9 @@ bool nombresCoinciden(String? invitado, String? cuenta) {
   return a.isEmpty || b.isEmpty || a == b;
 }
 
+/// El servidor dice que la cuenta ya está en el san («Ya estás en este san», con o sin punto).
+bool esYaEstasEnElSan(String mensaje) => mensaje.trim().startsWith('Ya estás en este san');
+
 /// La página del enlace de invitación (/u/<clave>) en el modo real. Se ve sin sesión (con
 /// `ver_invitacion`); para unirse hay que entrar, y después de entrar se vuelve aquí.
 class PantallaInvitacionReal extends StatefulWidget {
@@ -78,6 +81,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String? _error;
   InvitacionReal? _inv;
   int _unidades = 1;
+
+  /// El id del san si la cuenta ya está dentro (abrió el enlace general otra vez): no se ofrece «Aceptar».
+  String? _yaDentro;
 
   /// Con sesión, después de «Aceptar invitación»: «¿Estás de acuerdo?» (y cuántos números).
   bool _confirmando = false;
@@ -105,15 +111,21 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     });
     try {
       final InvitacionReal? inv = await verInvitacionReal(widget.clave);
+      final String? dentro = inv == null || inv.personal ? null : await _sanDondeYaEstoy(inv.clave);
       if (!mounted) return;
       setState(() {
         _inv = inv;
+        _yaDentro = dentro;
         if (inv != null) _unidades = inv.escala;
         _cargando = false;
       });
       // Una invitación abierta y sin terminar se recuerda (solo su código) para «Tienes una
-      // invitación pendiente» en Inicio.
-      if (inv != null && !_cerrado(inv) && inv.libres > 0) guardarInvitacion(widget.clave);
+      // invitación pendiente» en Inicio. Si ya estás en el san, ya no queda pendiente.
+      if (dentro != null) {
+        guardarInvitacion(null);
+      } else if (inv != null && !_cerrado(inv) && inv.libres > 0) {
+        guardarInvitacion(widget.clave);
+      }
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       setState(() {
@@ -121,6 +133,27 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         _cargando = false;
       });
     }
+  }
+
+  /// Con sesión: el id del san de [clave] si la cuenta ya está dentro. Si los sanes aún no se leyeron (enlace abierto
+  /// en frío), se leen primero; si eso falla o tarda, nulo (se sigue como antes y el servidor decide).
+  Future<String?> _sanDondeYaEstoy(String clave) async {
+    if (sesionReal.actual == null) return null;
+    try {
+      if (!sanesReales.cargado) await sanesReales.cargar().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      return null;
+    }
+    return sanesReales.sanActivoConClave(claveNormal(clave));
+  }
+
+  /// Ir al san donde ya está la cuenta (desde Inicio, para que «atrás» vuelva a Inicio).
+  void _irAlSan(String? sanId, String aviso) {
+    final NavigatorState nav = Navigator.of(context);
+    guardarInvitacion(null);
+    nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
+    if (sanId != null) nav.pushNamed('/san/$sanId');
+    avisar(context, aviso);
   }
 
   Future<void> _unirme() async {
@@ -161,6 +194,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       avisar(context, 'Ya estás en ${inv.nombre}.');
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
+      // «Ya estás en este san»: la cuenta ya entró (un toque anterior que sí llegó, o ya estaba). No es un error:
+      // se abre el san.
+      if (esYaEstasEnElSan(e.mensaje)) {
+        try {
+          await sanesReales.cargar().timeout(const Duration(seconds: 10));
+        } catch (_) {}
+        if (!mounted) return;
+        _irAlSan(sanesReales.sanActivoConClave(claveNormal(inv.clave)), 'Ya estabas en ${inv.nombre}.');
+        return;
+      }
       setState(() {
         _uniendo = false;
         _error = e.sesionVencida ? null : e.mensaje;
@@ -699,6 +742,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ]);
     } else if (inv == null) {
       hijos.add(Text('Ese enlace o código no existe. Revisa que esté completo.', style: Theme.of(context).textTheme.bodyLarge));
+    } else if (_yaDentro != null) {
+      // Abrió otra vez el enlace general de un san donde ya está: no se ofrece entrar de nuevo.
+      hijos.addAll(<Widget>[
+        Semantics(
+          header: true,
+          child: Text('Ya estás en ${inv.nombre}', style: Theme.of(context).textTheme.titleLarge),
+        ),
+        const SizedBox(height: 8),
+        Text('Ya entraste a este san. Tus números y tu fecha están en el san.',
+            style: Theme.of(context).textTheme.bodyLarge),
+      ]);
     } else if (inv.yaEmpezo) {
       hijos.add(Text(
           inv.estado == 'activo' || inv.estado == 'formando'
@@ -727,7 +781,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return Scaffold(
       appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
-      bottomNavigationBar: inv == null || inv.yaEmpezo || (!personal && _cerrado(inv))
+      bottomNavigationBar: inv != null && _yaDentro != null
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton(
+                  onPressed: () => _irAlSan(_yaDentro, 'Ya estás en ${inv.nombre}.'),
+                  child: const Text('Ver el san'),
+                ),
+              ),
+            )
+          : inv == null || inv.yaEmpezo || (!personal && _cerrado(inv))
           ? null
           : SafeArea(
               child: Padding(

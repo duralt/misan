@@ -576,3 +576,19 @@ extension TelefonoDeFila on SanesReales {
     return '';
   }
 }
+
+extension YaEstoyEnElSan on SanesReales {
+  /// El id del san con la clave [clave] («ABCD-EFGH» o «ABCD-EFGH-JKLM», ya normalizada) donde la cuenta ya está
+  /// dentro (su fila está «activo»). Nulo si no está, si es otra clave o si los sanes aún no se leyeron.
+  String? sanActivoConClave(String clave) {
+    final String? yo = persona?.id;
+    if (yo == null || clave.isEmpty) return null;
+    for (final MapEntry<String, String> e in claveDe.entries) {
+      if (e.value != clave) continue;
+      for (final Map<String, Object?> m in _filas['miembros'] ?? const <Map<String, Object?>>[]) {
+        if ('${m['san_id']}' == e.key && m['persona_id'] == yo && m['estado'] == 'activo') return e.key;
+      }
+    }
+    return null;
+  }
+}
