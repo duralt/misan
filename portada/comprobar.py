@@ -23,8 +23,15 @@ exige("http://" not in h, "hay un http://")
 for t in ("¡Chin a chin, todos llegan!", "¿Te vuelves", "Pasa tu san desde Excel."):
     exige(t in texto, "falta: " + t)
 exige("https://app.misan.do/" in h, "falta: https://app.misan.do/")
-for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"'):
+for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"', "Pruébalo aquí mismo", 'id="pruebalo"', "#pruebalo"):
     exige(t not in h, "no debe estar: " + t)
+exige("Otro monto" in h, "falta: Otro monto")
+exige("Mira cómo funciona" in texto, "falta: Mira cómo funciona")
+ids = re.findall(r'\sid="([^"]+)"', vis)
+repetidos = sorted(set(i for i in ids if ids.count(i) > 1))
+exige(not repetidos, "ids repetidos en la página: " + ", ".join(repetidos))
+for ancla in set(re.findall(r'href="#([\w-]+)"', vis)):
+    exige(('id="%s"' % ancla) in vis, "enlace interno roto: #" + ancla)
 exige(len(h.encode("utf-8")) < 600 * 1024, "pesa 600 KB o más")
 
 # Páginas legales (privacidad y términos): existen, están al día con el .dart y no tienen relleno.
