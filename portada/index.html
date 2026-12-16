@@ -1493,7 +1493,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <button type="button" class="tap" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}" aria-label="Turno {%t.k%}, {%t.nombre%}" style="height: 44px; border-radius: 12px; border: 1.5px solid {%t.bd%}; background: {%t.bg%}; color: {%t.fg%}; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">{%t.num%}</button>
 </sc-for>
 </div>
-<p class="c-antes" style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5">Toca un número. Antes que tú cobran: {%antes%}.</p>
+<p class="c-antes" style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5">Toca un número. Antes que tú cobran: {%antes%}</p>
 <div class="c-res" aria-live="polite" style="border-top: 1px solid rgba(247,242,238,0.18); padding-top: 14px; display: flex; flex-direction: column; gap: 4px">
 <span class="c-rl" style="font-size: 14px; color: #E9DCD5">Te toca cobrar el</span>
 <span class="c-fecha" style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #F2B33D">{%fechaCobro%}</span>
@@ -2068,7 +2068,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       turnoCols: p <= 15 ? p : Math.ceil(p / 2),
       falta: falta,
       turnos: turnos,
-      antes: antes,
+      antes: antes + (/\.$/.test(antes) ? '' : '.'),
       inicio: inicio,
       cambiaFecha: function (ev) { setState({ inicio: ev && ev.target ? ev.target.value : '' }); },
       fechaCobro: fecha(sumar(k - 1)),
