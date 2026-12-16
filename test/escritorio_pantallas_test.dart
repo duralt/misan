@@ -99,6 +99,20 @@ void main() {
         'cubierta_id': null,
         'salida_id': null,
       },
+      // Una cuota que Elena ya pagó y Marisol confirmó.
+      <String, Object?>{
+        'id': 'g-2',
+        'fecha_id': 'f-1',
+        'de_miembro_id': 'm-2',
+        'para_miembro_id': 'm-1',
+        'tipo': 'cuota',
+        'monto': 2000,
+        'estado': 'confirmado',
+        'captura_path': null,
+        'enviado': '2020-01-14T10:00:00Z',
+        'cubierta_id': null,
+        'salida_id': null,
+      },
     ];
     return f;
   }
@@ -196,6 +210,38 @@ void main() {
         expect(find.text(n), findsWidgets, reason: n);
       }
       expect(tester.getSize(find.byType(Scaffold).first).width, 390);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
+  group('E4 · Pagos', () {
+    testWidgets('a 1280×800: título grande y «Para ahora» al lado de lo de después, sin desbordes',
+        (WidgetTester tester) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      prepararReal(servidorDeElena());
+      ventana(tester, 1280, 800);
+      await abrir(tester, '/pagos');
+      expect(tester.takeException(), isNull);
+      expect(pestanaPrincipal.value, 2);
+      expect(tester.getSemantics(find.text('Pagos').last), containsSemantics(isHeader: true));
+      expect(enColumna(find.text('Para ahora')), findsNothing);
+      expect(find.text('1 pago por confirmar'), findsOneWidget);
+      expect(find.textContaining('RD\$2,000'), findsWidgets);
+      final Finder ya = find.text('Ya pagados');
+      if (ya.evaluate().isNotEmpty) {
+        expect(tester.getRect(ya).left, greaterThan(tester.getRect(find.text('Para ahora')).right));
+      }
+      h.dispose();
+      await cerrar(tester);
+    });
+
+    testWidgets('a 390×844 Pagos sigue en una columna con la barra de abajo', (WidgetTester tester) async {
+      prepararReal(servidorDeElena());
+      ventana(tester, 390, 844);
+      await abrir(tester, '/pagos');
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Para ahora'), findsOneWidget);
+      expect(find.text('1 pago por confirmar'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

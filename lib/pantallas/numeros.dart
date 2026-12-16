@@ -169,7 +169,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
     return Scaffold(
       appBar: AppBar(
         actions: <Widget>[MenuSan(san: san)],
-        leading: BotonVolver('/sanes'),
+        leading: const BotonVolver('/sanes'),
       ),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints cs) {

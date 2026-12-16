@@ -43,5 +43,6 @@ real. El marco solo aplica con `modoReal`.
 - E1 cerrada (verde). Nota: la barrera de cada ruta (BlockSemantics) tapaba el riel para el lector de pantalla;
   el área de trabajo es ahora su propio contenedor de semántica.
 - E2 cerrada (verde): `_inicioEscritorio` en `principal_real.dart`; pruebas en `test/escritorio_pantallas_test.dart`.
-- E3 en curso: `_escritorio` y `_cabecera` en `numeros.dart`; `/san/<id>` es ruta ancha; `san_real.dart` deja
+- E3 cerrada (verde): `_escritorio` y `_cabecera` en `numeros.dart`; `/san/<id>` es ruta ancha; `san_real.dart` deja
   cargando/error/cobro obligatorio en la columna.
+- E4 en curso: `_pagosEscritorio` en `principal_real.dart` («Para ahora» | «Más adelante» + «Ya pagados»).
