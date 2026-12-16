@@ -60,16 +60,28 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         : (ahora.isEmpty ? null : claveCuota(ahora.first));
     final ArgumentosPagarReal? args = elegida == null ? null : elegibles[elegida];
 
+    final double anchoMonto = anchoDeLaColumnaMonto(
+      context,
+      <String>[
+        for (final CuotaReal c in ahora) rd(c.montoAPagar),
+        for (final ({CuotaReal cuota, bool cobro}) x in adelante)
+          x.cobro ? (montoQueTeLlega(x.cuota.neto) ?? '') : rd(x.cuota.debe),
+        for (final PagoReal p in pagados.take(_limite)) rd(p.monto),
+      ],
+      conEncima: adelante.any((({CuotaReal cuota, bool cobro}) x) => x.cobro && montoQueTeLlega(x.cuota.neto) != null),
+    );
+
     Widget filaCuota(CuotaReal c) {
       final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
       final String? rutaEnviada = e.soloFaltaConfirmar ? comprobanteEnviadoReal(c) : null;
       final String quien = quienCobraReal(c.sanId, c.fechaId);
       return FilaTablaPago(
+        anchoMonto: anchoMonto,
         key: ValueKey<String>(claveCuota(c)),
         fecha: c.fecha,
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: quien,
-        monto: rd(c.porMandar > 0 ? c.porMandar : c.debe),
+        monto: rd(c.montoAPagar),
         estado: e.atrasada
             ? EstadoEnTabla.atrasada
             : (e.soloFaltaConfirmar ? EstadoEnTabla.porConfirmar : EstadoEnTabla.pendiente),
@@ -88,6 +100,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
       if (!x.cobro) {
         final CuotaReal c = x.cuota;
         return FilaTablaPago(
+          anchoMonto: anchoMonto,
           key: ValueKey<String>(claveCuota(c)),
           fecha: c.fecha,
           san: sanPorId(c.sanId)?.nombre ?? '',
@@ -99,12 +112,13 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
       }
       final CuotaReal c = x.cuota;
       return FilaTablaPago(
+        anchoMonto: anchoMonto,
         key: ValueKey<String>('cobro:${c.fechaId}'),
         fecha: c.fecha,
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: '',
-        monto: c.neto > 0 ? rd(c.neto) : '',
-        encimaDelMonto: c.neto > 0 ? 'Te llegan' : null,
+        monto: montoQueTeLlega(c.neto) ?? '',
+        encimaDelMonto: montoQueTeLlega(c.neto) == null ? null : 'Te llegan',
         estado: EstadoEnTabla.cobras,
       );
     }
@@ -113,6 +127,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
       final DateTime? dia = l.diaDeFecha(p.fechaId);
       final String? sanId = l.sanDeFecha(p.fechaId);
       return FilaTablaPago(
+        anchoMonto: anchoMonto,
         key: ValueKey<String>(clavePago(p)),
         fecha: dia,
         san: sanId == null ? '' : (sanPorId(sanId)?.nombre ?? ''),
@@ -128,7 +143,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
     final Widget tabla = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _EncabezadoTabla(),
+        _EncabezadoTabla(anchoMonto: anchoMonto),
         _Seccion(titulo: 'Para ahora'),
         if (ahora.isEmpty && widget.otras.isEmpty)
           Padding(
@@ -203,7 +218,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pushNamed('/validar'),
                 icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                label: Text(confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar'),
+                label: Text(textoPagosPorConfirmar(confirmar.length)),
               ),
           ],
         ),
@@ -234,7 +249,51 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
 }
 
 /// Columnas de la tabla (proporciones de la maqueta).
-const List<int> _columnas = <int>[11, 22, 17, 14, 20, 17];
+/// Columnas de la tabla (proporciones de la maqueta). La del monto (índice 3) no va en proporción: mide lo que mide
+/// el monto más largo, para que una cifra nunca se corte; las demás se reparten el resto.
+const List<int> _columnas = <int>[11, 22, 17, 0, 20, 17];
+
+/// Lo que se deja a la derecha del monto, antes del estado.
+const double _despuesDelMonto = 12;
+
+TextStyle _estiloCifra(BuildContext context) => TextStyle(
+      fontFamily: familiaLetra,
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      color: context.col.tinta,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    );
+
+TextStyle _estiloEncima(BuildContext context) =>
+    TextStyle(fontFamily: familiaLetra, fontSize: 13, color: context.col.tintaSuave);
+
+/// El ancho de la columna del monto: lo que mide el más largo de [montos] (y «Te llegan», y el rótulo «MONTO»), con
+/// la escala de letra de la persona.
+double anchoDeLaColumnaMonto(BuildContext context, Iterable<String> montos, {bool conEncima = false}) {
+  final TextScaler escala = MediaQuery.textScalerOf(context);
+  double medir(String t, TextStyle e) {
+    final TextPainter p = TextPainter(
+      text: TextSpan(text: t, style: e),
+      textDirection: TextDirection.ltr,
+      textScaler: escala,
+      maxLines: 1,
+    )..layout();
+    final double w = p.width;
+    p.dispose();
+    return w;
+  }
+
+  double m = medir('MONTO', _rotulo(context));
+  for (final String t in montos) {
+    final double w = medir(t, _estiloCifra(context));
+    if (w > m) m = w;
+  }
+  if (conEncima) {
+    final double w = medir('Te llegan', _estiloEncima(context));
+    if (w > m) m = w;
+  }
+  return m.ceilToDouble() + 2 + _despuesDelMonto;
+}
 
 TextStyle _rotulo(BuildContext context) => TextStyle(
       fontFamily: familiaLetra,
@@ -245,7 +304,9 @@ TextStyle _rotulo(BuildContext context) => TextStyle(
     );
 
 class _EncabezadoTabla extends StatelessWidget {
-  const _EncabezadoTabla();
+  const _EncabezadoTabla({required this.anchoMonto});
+
+  final double anchoMonto;
 
   @override
   Widget build(BuildContext context) {
@@ -256,19 +317,27 @@ class _EncabezadoTabla extends StatelessWidget {
       child: Row(
         children: <Widget>[
           for (int i = 0; i < rotulos.length; i++)
-            Expanded(
-              flex: _columnas[i],
-              child: Padding(
-                padding: EdgeInsets.only(right: i == 3 ? 12 : 8),
-                child: Text(
-                  rotulos[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: i == 3 ? TextAlign.end : TextAlign.start,
-                  style: _rotulo(context),
+            if (i == 3)
+              SizedBox(
+                width: anchoMonto,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: _despuesDelMonto),
+                  child: Text(rotulos[i], softWrap: false, textAlign: TextAlign.end, style: _rotulo(context)),
+                ),
+              )
+            else
+              Expanded(
+                flex: _columnas[i],
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    rotulos[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _rotulo(context),
+                  ),
                 ),
               ),
-            ),
         ],
       ),
     );
@@ -319,7 +388,12 @@ class FilaTablaPago extends StatelessWidget {
     this.comprobante,
     this.elegida = false,
     this.alElegir,
+    this.anchoMonto,
   });
+
+  /// El ancho de la columna del monto, el mismo en toda la tabla (ver [anchoDeLaColumnaMonto]). Sin él, la fila
+  /// mide su propio monto.
+  final double? anchoMonto;
 
   final DateTime? fecha;
   final String san;
@@ -368,14 +442,13 @@ class FilaTablaPago extends StatelessWidget {
     final ColoresMiSan k = context.col;
     final TextStyle base = TextStyle(fontFamily: familiaLetra, fontSize: 15, color: k.tinta);
     final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13, color: k.tintaSuave);
-    final TextStyle cifra = base.copyWith(
-      fontWeight: FontWeight.w600,
-      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-    );
+    final TextStyle cifra = _estiloCifra(context);
     Widget celda(int i, Widget hijo) => Expanded(
           flex: _columnas[i],
-          child: Padding(padding: EdgeInsets.only(right: i == 3 ? 12 : 8), child: hijo),
+          child: Padding(padding: const EdgeInsets.only(right: 8), child: hijo),
         );
+    final double wMonto =
+        anchoMonto ?? anchoDeLaColumnaMonto(context, <String>[monto], conEncima: encimaDelMonto != null);
     final String dia = fecha == null ? '' : fechaCorta(fecha!).split(' ').first;
     final Widget fila = Container(
       constraints: const BoxConstraints(minHeight: 58),
@@ -406,14 +479,18 @@ class FilaTablaPago extends StatelessWidget {
                 ? ExcludeSemantics(child: Text('—', style: suave))
                 : Text(aQuien, maxLines: 2, overflow: TextOverflow.ellipsis, style: base),
           ),
-          celda(
-            3,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                if (encimaDelMonto != null) Text(encimaDelMonto!, style: suave),
-                Text(monto, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: cifra),
-              ],
+          // Un monto nunca se corta: su columna mide lo que mide la cifra más larga.
+          SizedBox(
+            width: wMonto,
+            child: Padding(
+              padding: const EdgeInsets.only(right: _despuesDelMonto),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (encimaDelMonto != null) Text(encimaDelMonto!, softWrap: false, style: _estiloEncima(context)),
+                  Text(monto, softWrap: false, textAlign: TextAlign.end, style: cifra),
+                ],
+              ),
             ),
           ),
           celda(4, _estado(context)),

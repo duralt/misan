@@ -37,7 +37,7 @@ import 'opinion_real.dart';
 import 'pagos_escritorio.dart';
 import '../../widgets/ficha_te_toca.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal, resumenDePagosReal;
+import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal, queDePagosPorConfirmar, resumenDePagosReal;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
@@ -724,7 +724,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         FichaTeToca(
           icono: IconoMiSan.comprobante,
           cifra: r.confirmar.length,
-          que: r.confirmar.length == 1 ? 'pago por confirmar' : 'pagos por confirmar',
+          que: queDePagosPorConfirmar(r.confirmar.length),
           linea: 'Revisa si te llegó el dinero.',
           alTocar: () => Navigator.of(context).pushNamed('/validar'),
         ),

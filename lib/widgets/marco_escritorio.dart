@@ -74,14 +74,26 @@ bool rielVisible(String? ruta) =>
 /// Envuelve el navegador de la app. Por debajo de [anchoEscritorio], o en la maqueta, es la [ColumnaCentrada] de
 /// siempre. Desde ahí, en la versión conectada: riel a la izquierda y el área de trabajo a la derecha, donde
 /// `MediaQuery` dice el ancho del área (no el de la ventana).
-class MarcoApp extends StatelessWidget {
+///
+/// Al cruzar 1024 px (una tableta que se gira) el contenido se MUDA de un marco al otro, no se vuelve a crear: va en
+/// un [KeyedSubtree] con una [GlobalKey] propia en las dos ramas, así la banda, la franja, el navegador, las rutas
+/// abiertas y lo escrito en los campos siguen siendo los mismos.
+class MarcoApp extends StatefulWidget {
   const MarcoApp({super.key, required this.child});
 
   final Widget child;
 
   @override
+  State<MarcoApp> createState() => _EstadoMarcoApp();
+}
+
+class _EstadoMarcoApp extends State<MarcoApp> {
+  final GlobalKey _contenido = GlobalKey(debugLabel: 'contenido del marco');
+
+  @override
   Widget build(BuildContext context) {
     final MediaQueryData mq = MediaQuery.of(context);
+    final Widget child = KeyedSubtree(key: _contenido, child: widget.child);
     if (!modoReal || !ventanaDeEscritorio(mq.size)) return ColumnaCentrada(child: child);
     return _Escritorio(
       child: ListenableBuilder(

@@ -149,7 +149,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     if (confirmar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
-        titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
+        titulo: textoPagosPorConfirmar(confirmar.length),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ));
@@ -162,7 +162,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
   if (confirmar.isNotEmpty && !sinCuotas) {
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.comprobante),
-      titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
+      titulo: textoPagosPorConfirmar(confirmar.length),
       subtitulo: 'Revisa si te llegó el dinero.',
       flecha: true,
       alTocar: () => Navigator.of(context).pushNamed('/validar'),
@@ -252,7 +252,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
                 ),
                 Flexible(
                   child: Text(
-                    ' · ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}',
+                    ' · ${rd(c.montoAPagar)}',
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium!
@@ -285,7 +285,16 @@ Widget _filaCobro(CuotaReal c) => Fila(
     );
 
 String textoFilaCobro(String san, DateTime fecha, int neto) =>
-    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${neto > 0 ? ' Te llegan ${rd(neto)}.' : ''}';
+    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${montoQueTeLlega(neto) == null ? '' : ' Te llegan ${montoQueTeLlega(neto)}.'}';
+
+/// En una fecha en que cobro: lo que me llega («RD\$5,000»), o nulo si el servidor no da cifra (no se dice «Te llegan»).
+String? montoQueTeLlega(int neto) => neto > 0 ? rd(neto) : null;
+
+/// «pago por confirmar» / «pagos por confirmar» (sin la cifra: las fichas la ponen grande).
+String queDePagosPorConfirmar(int n) => n == 1 ? 'pago por confirmar' : 'pagos por confirmar';
+
+/// «1 pago por confirmar», «3 pagos por confirmar».
+String textoPagosPorConfirmar(int n) => '$n ${queDePagosPorConfirmar(n)}';
 
 /// Encima de «Más adelante»: «5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas.» (una por san donde cobro).
 /// Nulo si no cobro en ninguna fecha futura.
@@ -629,7 +638,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                   ? 'Cuota pagada · ${rd(c.debe)}'
                   : (c.porMandar == 0 && c.enviado > 0
                       ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
-                      : 'Te toca pagar ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}'),
+                      : 'Te toca pagar ${rd(c.montoAPagar)}'),
               style: t.textTheme.headlineSmall,
             ),
             if ((c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0))
@@ -1449,7 +1458,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
       context: context,
       builder: (BuildContext d) => AlertDialog(
         title: Text('¿Cubres la cuota de ${c.nombre}?'),
-        content: Text('Le pagas tú ${rd(c.porMandar > 0 ? c.porMandar : c.debe)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        content: Text('Le pagas tú ${rd(c.montoAPagar)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, la cubro yo')),

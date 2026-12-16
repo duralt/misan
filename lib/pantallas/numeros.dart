@@ -290,39 +290,48 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         ),
       ],
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final Widget datos = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(
+        izquierda,
+        // Las personas, WhatsApp, invitaciones y la salida: lo mismo que en el teléfono (sin la ronda: aquí
+        // la línea de Cobros la reemplaza). Su sangría de teléfono se quita para alinear con el nombre.
+        Transform.translate(
+          offset: const Offset(-16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              izquierda,
-              // Las personas, WhatsApp, invitaciones y la salida: lo mismo que en el teléfono (sin la ronda: aquí
-              // la línea de Cobros la reemplaza). Su sangría de teléfono se quita para alinear con el nombre.
-              Transform.translate(
-                offset: const Offset(-16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _cabecera(context, san, escritorio: true),
-                ),
-              ),
-            ],
+            children: _cabecera(context, san, escritorio: true),
           ),
         ),
-        if (modoReal)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 452),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                TarjetaCambiosDeTurno(san: san, margen: const EdgeInsets.only(left: 24)),
-                TarjetaDivisiones(san: san, margen: const EdgeInsets.only(left: 24, top: 8)),
-              ],
-            ),
-          ),
       ],
+    );
+    if (!modoReal) return datos;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints cs) {
+        // Las tarjetas (cambios de turno y divisiones) van al lado si al nombre le quedan al menos 360 px; si no,
+        // debajo del encabezado, a lo ancho.
+        const double tarjetas = 452, hueco = 24;
+        final bool alLado = cs.maxWidth - tarjetas - hueco >= 360;
+        final Widget lado = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TarjetaCambiosDeTurno(san: san, margen: alLado ? const EdgeInsets.only(left: hueco) : const EdgeInsets.only(top: 12)),
+            TarjetaDivisiones(
+                san: san, margen: alLado ? const EdgeInsets.only(left: hueco, top: 8) : const EdgeInsets.only(top: 8)),
+          ],
+        );
+        if (!alLado) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[datos, lado]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(child: datos),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: tarjetas + hueco), child: lado),
+          ],
+        );
+      },
     );
   }
 
