@@ -27,6 +27,7 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/iniciales.dart';
 import '../../widgets/marca.dart';
+import '../../widgets/marco_escritorio.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
@@ -98,7 +99,20 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     adminReal.addListener(_repintar);
     opiniones.addListener(_quizaOpinar);
     rutaVisible.addListener(_quizaOpinar);
+    pestanaPrincipal.addListener(_alElegirEnRiel);
+    // El riel de computadora marca la pestaña con la que abrió esta pantalla.
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) pestanaPrincipal.value = _actual;
+    });
     _cargar();
+  }
+
+  /// El riel (o la barra) cambió de pestaña.
+  void _alElegirEnRiel() {
+    final int i = pestanaPrincipal.value.clamp(0, 3).toInt();
+    if (!mounted || i == _actual) return;
+    ocultarAviso();
+    setState(() => _actual = i);
   }
 
   @override
@@ -112,6 +126,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     adminReal.removeListener(_repintar);
     opiniones.removeListener(_quizaOpinar);
     rutaVisible.removeListener(_quizaOpinar);
+    pestanaPrincipal.removeListener(_alElegirEnRiel);
     super.dispose();
   }
 
@@ -834,20 +849,25 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       body: IndexedStack(
         index: _actual,
         children: <Widget>[
-          _inicio(context),
-          _pestanaSanes(context),
-          _pestanaPagos(context),
-          _pestanaPerfil(context),
+          // En computadora cada pestaña decide su ancho: las que no se rediseñaron van en la columna de 640.
+          ColumnaDeTrabajo(child: _inicio(context)),
+          ColumnaDeTrabajo(child: _pestanaSanes(context)),
+          ColumnaDeTrabajo(child: _pestanaPagos(context)),
+          ColumnaDeTrabajo(child: _pestanaPerfil(context)),
         ],
       ),
-      bottomNavigationBar: BarraPestanas(
-        seleccionada: _actual,
-        puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
-        alElegir: (int i) {
-          ocultarAviso();
-          setState(() => _actual = i);
-        },
-      ),
+      // En computadora se navega con el riel de la izquierda: no hay barra de abajo.
+      bottomNavigationBar: esEscritorio(context)
+          ? null
+          : BarraPestanas(
+              seleccionada: _actual,
+              puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
+              alElegir: (int i) {
+                ocultarAviso();
+                setState(() => _actual = i);
+                pestanaPrincipal.value = i;
+              },
+            ),
     );
   }
 }

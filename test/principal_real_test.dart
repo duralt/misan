@@ -6,6 +6,7 @@ import 'package:misan/pantallas/nuevo.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
+import 'package:misan/widgets/marco_escritorio.dart';
 import 'package:misan/version/version.dart';
 
 import 'real_ayuda.dart';
@@ -22,8 +23,10 @@ void main() {
     await tester.pump();
   }
 
+  // En computadora (desde 1024 px) se navega con el riel: no hay barra de abajo.
   Future<void> pestana(WidgetTester tester, String nombre) async {
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(nombre)));
+    final Finder barra = find.byWidgetPredicate((Widget w) => w is NavigationBar || w is RielEscritorio);
+    await tester.tap(find.descendant(of: barra, matching: find.text(nombre)));
     await tester.pumpAndSettle();
   }
 
