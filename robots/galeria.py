@@ -1414,7 +1414,7 @@ def pasos(G):
             for loc in u._candidatos(p, re.compile(clave)):
                 try:
                     if loc.count() > 0:
-                        caja = loc.first.bounding_box()
+                        caja = u.caja_quieta(loc.first)
                         if caja:
                             break
                 except Exception:

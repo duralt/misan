@@ -243,13 +243,34 @@ def _a_la_vista(pagina, el):
         pagina.wait_for_timeout(350)
 
 
+def caja_quieta(loc, maximo=3.0, tolerancia=1.0, pausa_ms=150):
+    """Espera a que la caja del nodo esté QUIETA: dos lecturas de bounding_box() separadas `pausa_ms` ms que coincidan
+    dentro de `tolerancia` px. Si no coinciden repite hasta `maximo` segundos y devuelve la última caja (o None si no hay).
+    Se usa justo antes de pulsar por coordenadas: si el contenido se está moviendo (un resumen que aparece y empuja
+    todo hacia abajo), el toque caería en otro sitio."""
+    fin = time.time() + maximo
+    antes = None
+    while True:
+        try:
+            ahora = loc.bounding_box()
+        except Exception:
+            ahora = None
+        if antes and ahora and all(abs(antes[k] - ahora[k]) <= tolerancia for k in ("x", "y", "width", "height")):
+            return ahora
+        if time.time() >= fin:
+            return ahora or antes
+        antes = ahora
+        loc.page.wait_for_timeout(pausa_ms)
+
+
 def pulsar(el, doble=False):
     """El único lugar donde se toca un nodo: con pantalla táctil (perfil de iPhone) es tap, si no, clic."""
     for fuerza in (False, True):
         try:
+            caja_quieta(el)   # no se pulsa mientras la pantalla se mueve
             if TACTIL[0] and doble:
                 # dos toques seguidos en el mismo punto (sin volver a buscar el nodo: su nombre cambia con el primero)
-                caja = el.bounding_box()
+                caja = caja_quieta(el)
                 x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
                 el.page.touchscreen.tap(x, y)
                 el.page.wait_for_timeout(150)   # a 0 ms WebKit lo toma como gesto de doble toque y no como clics

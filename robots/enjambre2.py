@@ -984,7 +984,7 @@ def ronda_webkit(nav, creadas):
             if t in ("cruda", "lento", "lento600"):
                 el = p.get_by_role("button", name=re.compile(r"^Agregar$")).first
                 el.scroll_into_view_if_needed()
-                caja = el.bounding_box()
+                caja = u.caja_quieta(el)
                 x, y = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
                 for _ in range(1 if t == "cruda" else 2):
                     p.touchscreen.tap(x, y) if u.TACTIL[0] else p.mouse.click(x, y)
