@@ -45,13 +45,77 @@ String _fecha(DateTime d) => '${fechaCorta(d)} ${d.year}';
 
 bool _anda(String sanId) => sanesReales.estadoDe[sanId] == 'activo';
 
+/// Mis cuotas «para ahora» (las de los sanes que andan). Teléfono y computadora.
+List<CuotaReal> cuotasParaAhoraReal() => sanesReales.libro.misCuotasParaAhora(_anda, hoy).ahora;
+
+/// «Más adelante», en orden de fecha: las cuotas que todavía no toca pagar y, entre ellas, las fechas en que cobro
+/// ([cobro] verdadero: ahí no pago). Teléfono y computadora.
+List<({CuotaReal cuota, bool cobro})> masAdelanteReal() {
+  final DateTime h = hoy;
+  final LibroReal l = sanesReales.libro;
+  return <({CuotaReal cuota, bool cobro})>[
+    for (final CuotaReal c in l.misCuotasParaAhora(_anda, h).masAdelante) (cuota: c, cobro: false),
+    for (final CuotaReal c in l.misCobrosPorVenir(_anda, h)) (cuota: c, cobro: true),
+  ]..sort((({CuotaReal cuota, bool cobro}) a, ({CuotaReal cuota, bool cobro}) b) => a.cuota.fecha.compareTo(b.cuota.fecha));
+}
+
+/// Cómo va una cuota mía: ya enviada y solo falta que la confirmen, o atrasada (su fecha pasó y falta mandar).
+({bool atrasada, bool soloFaltaConfirmar}) estadoDeMiCuota(CuotaReal c, DateTime h) {
+  final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
+  return (atrasada: !soloFaltaConfirmar && c.fecha.isBefore(h), soloFaltaConfirmar: soloFaltaConfirmar);
+}
+
+/// Quién cobra en la fecha [fechaId] de [sanId] («Ramón T.», «Ana R. y Luis P.»); vacío si no se sabe.
+String quienCobraReal(String sanId, String fechaId) {
+  final San? san = sanPorId(sanId);
+  final int i = _indiceDeFecha(sanId, fechaId);
+  if (san == null || i < 0 || i >= san.cobros.length) return '';
+  return san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ');
+}
+
+/// La captura que mandé con mi cuota [c] mientras espera confirmación (o nula).
+String? comprobanteEnviadoReal(CuotaReal c) {
+  for (final PagoReal p in sanesReales.libro.pagos) {
+    if (p.fechaId == c.fechaId && p.de == c.miembroId && p.tipo == 'cuota' && p.estado == 'enviado' &&
+        (p.comprobante ?? '').isNotEmpty) {
+      return p.comprobante;
+    }
+  }
+  return null;
+}
+
+/// Lo que resume «Te toca»: las cuotas por pagar (lo ya enviado no cuenta) con su total, cuáles están atrasadas
+/// («1 atrasada: San de la oficina», o nulo) y los pagos que me toca confirmar. Filas del teléfono y fichas de la
+/// computadora.
+({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
+  final DateTime h = hoy;
+  final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in cuotasParaAhoraReal()) if (c.porMandar > 0) c];
+  // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas y de qué sanes.
+  final List<CuotaReal> atrasadas = <CuotaReal>[for (final CuotaReal c in pagar) if (c.fecha.isBefore(h)) c];
+  final List<String> sanesAtrasados = <String>[];
+  for (final CuotaReal c in atrasadas) {
+    final String n = sanPorId(c.sanId)?.nombre ?? '';
+    if (n.isNotEmpty && !sanesAtrasados.contains(n)) sanesAtrasados.add(n);
+  }
+  return (
+    pagar: pagar,
+    total: pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar),
+    atrasadas: atrasadas.isEmpty
+        ? null
+        : '${atrasadas.length == 1 ? '1 atrasada' : '${atrasadas.length} atrasadas'}'
+            '${sanesAtrasados.isEmpty ? '' : ': ${_listaY(sanesAtrasados)}'}',
+    confirmar: sanesReales.libro.porConfirmar(),
+  );
+}
+
 /// «Te toca» y Pagos: lo que me toca pagar, lo que me toca confirmar y las ganancias por pasar.
-/// Todo con las cifras del servidor.
-List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
+/// Todo con las cifras del servidor. Con [sinCuotas] (Pagos en computadora) no van las cuotas ni «por confirmar»:
+/// allí salen en la tabla y en el botón de arriba.
+List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool sinCuotas = false}) {
   final LibroReal l = sanesReales.libro;
   final DateTime h = hoy;
   // Solo lo «para ahora» cuenta como por pagar; lo demás sale en «Más adelante» (en Pagos).
-  final List<CuotaReal> paraAhora = l.misCuotasParaAhora(_anda, h).ahora;
+  final List<CuotaReal> paraAhora = cuotasParaAhoraReal();
   // Lo ya enviado (esperando confirmación) sigue en Pagos, pero no cuenta como «por pagar».
   final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in paraAhora) if (c.porMandar > 0) c];
   final List<PagoReal> confirmar = l.porConfirmar();
@@ -72,32 +136,20 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     ));
   }
   if (resumen) {
-    if (pagar.isNotEmpty) {
-      // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas y de qué sanes.
-      final List<CuotaReal> atrasadas = <CuotaReal>[for (final CuotaReal c in pagar) if (c.fecha.isBefore(h)) c];
-      final List<String> sanesAtrasados = <String>[];
-      for (final CuotaReal c in atrasadas) {
-        final String n = sanPorId(c.sanId)?.nombre ?? '';
-        if (n.isNotEmpty && !sanesAtrasados.contains(n)) sanesAtrasados.add(n);
-      }
-      final int total = pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar);
+    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    if (pagar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(total)}',
-        pie: atrasadas.isEmpty
-            ? null
-            : ErrorConIcono(
-                '${atrasadas.length == 1 ? '1 atrasada' : '${atrasadas.length} atrasadas'}'
-                '${sanesAtrasados.isEmpty ? '' : ': ${_listaY(sanesAtrasados)}'}',
-              ),
+        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(r.total)}',
+        pie: r.atrasadas == null ? null : ErrorConIcono(r.atrasadas!),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/pagos'),
       ));
     }
-    if (confirmar.isNotEmpty) {
+    if (confirmar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
-        titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
+        titulo: textoPagosPorConfirmar(confirmar.length),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ));
@@ -105,12 +157,12 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false}) {
     return filas;
   }
   for (final CuotaReal c in paraAhora) {
-    filas.add(_filaCuota(context, c, h));
+    if (!sinCuotas) filas.add(_filaCuota(context, c, h));
   }
-  if (confirmar.isNotEmpty) {
+  if (confirmar.isNotEmpty && !sinCuotas) {
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.comprobante),
-      titulo: confirmar.length == 1 ? '1 pago por confirmar' : '${confirmar.length} pagos por confirmar',
+      titulo: textoPagosPorConfirmar(confirmar.length),
       subtitulo: 'Revisa si te llegó el dinero.',
       flecha: true,
       alTocar: () => Navigator.of(context).pushNamed('/validar'),
@@ -165,8 +217,9 @@ String _faltaQueConfirme(CuotaReal c) {
 /// Una cuota por pagar: el san, su fecha y lo que debo («Atrasada» si ya pasó la fecha).
 Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   final San? s = sanPorId(c.sanId);
-  final bool soloFaltaConfirmar = c.porMandar == 0 && c.enviado > 0;
-  final bool atrasada = !soloFaltaConfirmar && c.fecha.isBefore(h);
+  final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
+  final bool soloFaltaConfirmar = e.soloFaltaConfirmar;
+  final bool atrasada = e.atrasada;
   final List<String> linea = soloFaltaConfirmar
       ? <String>[
           'Cuota del ${_fecha(c.fecha)}: ${rd(c.debe)}',
@@ -199,7 +252,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
                 ),
                 Flexible(
                   child: Text(
-                    ' · ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}',
+                    ' · ${rd(c.montoAPagar)}',
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium!
@@ -219,14 +272,10 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
 /// en que cobro (sin botón de pagar: ahí no pago).
 List<Widget> filasMasAdelanteReal(BuildContext context) {
   final DateTime h = hoy;
-  final LibroReal l = sanesReales.libro;
-  final List<CuotaReal> cuotas = l.misCuotasParaAhora(_anda, h).masAdelante;
-  final List<CuotaReal> cobros = l.misCobrosPorVenir(_anda, h);
-  final List<({DateTime fecha, Widget fila})> todas = <({DateTime fecha, Widget fila})>[
-    for (final CuotaReal c in cuotas) (fecha: c.fecha, fila: _filaCuota(context, c, h)),
-    for (final CuotaReal c in cobros) (fecha: c.fecha, fila: _filaCobro(c)),
-  ]..sort((({DateTime fecha, Widget fila}) a, ({DateTime fecha, Widget fila}) b) => a.fecha.compareTo(b.fecha));
-  return <Widget>[for (final ({DateTime fecha, Widget fila}) x in todas) x.fila];
+  return <Widget>[
+    for (final ({CuotaReal cuota, bool cobro}) x in masAdelanteReal())
+      x.cobro ? _filaCobro(x.cuota) : _filaCuota(context, x.cuota, h),
+  ];
 }
 
 /// «San R3 · dom 17 ene 2027: no pagas, cobras. Te llegan RD$5,000.»
@@ -236,7 +285,16 @@ Widget _filaCobro(CuotaReal c) => Fila(
     );
 
 String textoFilaCobro(String san, DateTime fecha, int neto) =>
-    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${neto > 0 ? ' Te llegan ${rd(neto)}.' : ''}';
+    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${montoQueTeLlega(neto) == null ? '' : ' Te llegan ${montoQueTeLlega(neto)}.'}';
+
+/// En una fecha en que cobro: lo que me llega («RD\$5,000»), o nulo si el servidor no da cifra (no se dice «Te llegan»).
+String? montoQueTeLlega(int neto) => neto > 0 ? rd(neto) : null;
+
+/// «pago por confirmar» / «pagos por confirmar» (sin la cifra: las fichas la ponen grande).
+String queDePagosPorConfirmar(int n) => n == 1 ? 'pago por confirmar' : 'pagos por confirmar';
+
+/// «1 pago por confirmar», «3 pagos por confirmar».
+String textoPagosPorConfirmar(int n) => '$n ${queDePagosPorConfirmar(n)}';
 
 /// Encima de «Más adelante»: «5 cuotas de RD$2,000 · en tus 2 fechas de cobro no pagas.» (una por san donde cobro).
 /// Nulo si no cobro en ninguna fecha futura.
@@ -306,9 +364,13 @@ class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
 /// Pagar una cuota en la versión conectada: cuánto debes (del servidor), a quién, su cuenta,
 /// el comprobante y «Ya pagué» (`enviar_pago`). Una cuota atrasada se paga en SU fecha.
 class PantallaPagarReal extends StatefulWidget {
-  const PantallaPagarReal({super.key, required this.args});
+  const PantallaPagarReal({super.key, required this.args, this.enPanel = false});
 
   final ArgumentosPagarReal args;
+
+  /// En computadora (Pagos) lo mismo va en el panel de la derecha: sin barra de arriba ni de abajo, y la acción
+  /// única al final del panel.
+  final bool enPanel;
 
   @override
   State<PantallaPagarReal> createState() => _EstadoPagarReal();
@@ -576,7 +638,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                   ? 'Cuota pagada · ${rd(c.debe)}'
                   : (c.porMandar == 0 && c.enviado > 0
                       ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
-                      : 'Te toca pagar ${rd(c.porMandar > 0 ? c.porMandar : c.debe)}'),
+                      : 'Te toca pagar ${rd(c.montoAPagar)}'),
               style: t.textTheme.headlineSmall,
             ),
             if ((c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0))
@@ -611,6 +673,25 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             else
               for (final MiPagoDeFecha x in filas) _bloqueDelServidor(t, x, enBarra: x == unico),
           ]);
+        }
+        if (widget.enPanel) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  'PAGAR MI CUOTA',
+                  style: t.textTheme.labelMedium!
+                      .copyWith(fontWeight: FontWeight.w700, letterSpacing: 1, color: context.col.sobreSecundarioClaro),
+                ),
+              ),
+              const SizedBox(height: 6),
+              ...hijos,
+              if (unico != null) ...<Widget>[const SizedBox(height: 16), _accionDePago(t, unico)],
+            ],
+          );
         }
         return Scaffold(
           appBar: AppBar(title: const Text('Pagar mi cuota'), leading: BotonVolver('/pagos')),
@@ -1157,9 +1238,28 @@ class _EstadoCuentaReal extends State<PantallaCuentaReal> {
 /// «Este mes» del san en la versión conectada: cómo va cada quien en la próxima fecha (y lo
 /// atrasado de antes), con las cifras de `estado_cuotas`. Quien solo participa ve lo suyo.
 class CuotasDeFechaReal extends StatelessWidget {
-  const CuotasDeFechaReal({super.key, required this.san});
+  const CuotasDeFechaReal({
+    super.key,
+    required this.san,
+    this.conFecha = true,
+    this.conAtrasadas = true,
+    this.incrustada = false,
+  });
 
   final San san;
+
+  /// En computadora «Cuotas del …» y «Atrasadas» van en columnas distintas, dentro de la página (sin desplazarse
+  /// solas); en teléfono, las dos en la misma lista.
+  final bool conFecha;
+  final bool conAtrasadas;
+  final bool incrustada;
+
+  ListView _lista(List<Widget> hijos, {EdgeInsets? padding}) => ListView(
+        shrinkWrap: incrustada,
+        physics: incrustada ? const NeverScrollableScrollPhysics() : null,
+        padding: padding,
+        children: hijos,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1168,7 +1268,7 @@ class CuotasDeFechaReal extends StatelessWidget {
       listenable: sanesReales,
       builder: (BuildContext context, Widget? _) {
         final Widget? espera = esperaDeCarga();
-        if (espera != null) return ListView(children: <Widget>[espera]);
+        if (espera != null) return conFecha ? _lista(<Widget>[espera]) : const SizedBox.shrink();
         final LibroReal l = sanesReales.libro;
         final List<Map<String, Object?>> fechas = <Map<String, Object?>>[
           for (final Map<String, Object?> f in l.fechas)
@@ -1176,7 +1276,8 @@ class CuotasDeFechaReal extends StatelessWidget {
         ]..sort((Map<String, Object?> a, Map<String, Object?> b) =>
             ((a['n'] as num?) ?? 0).compareTo((b['n'] as num?) ?? 0));
         if (fechas.isEmpty) {
-          return ListView(children: <Widget>[
+          if (!conFecha) return const SizedBox.shrink();
+          return _lista(<Widget>[
             Grupo(hijos: const <Widget>[
               Fila(titulo: 'Todavía no hay fechas', subtitulo: 'Las cuotas salen cuando el san tenga fechas.'),
             ]),
@@ -1231,9 +1332,9 @@ class CuotasDeFechaReal extends StatelessWidget {
                 if (_botonDe(c, organiza, yo, san, context) != null) _botonDe(c, organiza, yo, san, context)!,
               ]) : _botonDe(c, organiza, yo, san, context),
             );
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: <Widget>[
+        if (!conFecha && (!conAtrasadas || atrasadas.isEmpty)) return const SizedBox.shrink();
+        return _lista(padding: const EdgeInsets.only(bottom: 24), <Widget>[
+            if (conFecha)
             Grupo(
                 titulo: 'Cuotas del ${_fecha(l.diaDeFecha(fechaId) ?? hoy)}'
                     '${i < san.cobros.length && san.cobros[i].isNotEmpty ? ' · para ${san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ')}' : ''}',
@@ -1241,10 +1342,9 @@ class CuotasDeFechaReal extends StatelessWidget {
               if (deLaFecha.isEmpty) const Fila(titulo: 'Nadie debe en esta fecha'),
               for (final CuotaReal c in deLaFecha) fila(c),
             ]),
-            if (atrasadas.isNotEmpty)
+            if (conAtrasadas && atrasadas.isNotEmpty)
               Grupo(titulo: 'Atrasadas', hijos: <Widget>[for (final CuotaReal c in atrasadas) fila(c, atrasada: true)]),
-          ],
-        );
+          ]);
       },
     );
   }
@@ -1358,7 +1458,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
       context: context,
       builder: (BuildContext d) => AlertDialog(
         title: Text('¿Cubres la cuota de ${c.nombre}?'),
-        content: Text('Le pagas tú ${rd(c.porMandar > 0 ? c.porMandar : c.debe)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        content: Text('Le pagas tú ${rd(c.montoAPagar)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, la cubro yo')),

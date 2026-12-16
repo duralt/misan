@@ -271,9 +271,12 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
 
 /// «Cambios de turno» en la pantalla del san: una fila por cambio, con los botones que el servidor permite.
 class TarjetaCambiosDeTurno extends StatelessWidget {
-  const TarjetaCambiosDeTurno({super.key, required this.san});
+  const TarjetaCambiosDeTurno({super.key, required this.san, this.margen = const EdgeInsets.fromLTRB(16, 16, 16, 0)});
 
   final San san;
+
+  /// En computadora va arriba a la derecha, sin el margen del teléfono.
+  final EdgeInsets margen;
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +285,7 @@ class TarjetaCambiosDeTurno extends StatelessWidget {
       builder: (BuildContext context, Widget? _) {
         final List<CambioReal> lista = cambiosReales.de(san.id);
         if (cambiosReales.disponible != true || lista.isEmpty) return const SizedBox.shrink();
-        return Grupo(titulo: 'Cambios de turno', hijos: <Widget>[
+        return Grupo(titulo: 'Cambios de turno', margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
           for (final CambioReal c in lista) _FilaCambio(key: ValueKey<String>('cambio-${c.id}'), cambio: c),
         ]);
       },

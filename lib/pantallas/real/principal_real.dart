@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show San, fechaLarga, puedeOrganizar, sanesDelServidor;
+import '../../datos.dart' show San, fechaLarga, puedeOrganizar, rd, sanesDelServidor;
+import '../../real/pagos_reales.dart' show CuotaReal, PagoReal;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
 import '../../real/avisos_reales.dart';
@@ -12,7 +15,7 @@ import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
 import '../../paises.dart' show celularBonito;
-import '../../main.dart' show rutaVisible;
+import '../../main.dart' show ColumnaCentrada, rutaVisible;
 import '../../real/fallos.dart';
 import '../../real/opiniones.dart';
 import '../../real/persona_real.dart';
@@ -27,11 +30,14 @@ import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/iniciales.dart';
 import '../../widgets/marca.dart';
+import '../../widgets/marco_escritorio.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
 import 'opinion_real.dart';
+import 'pagos_escritorio.dart';
+import '../../widgets/ficha_te_toca.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal;
+import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal, queDePagosPorConfirmar, resumenDePagosReal;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
@@ -98,7 +104,20 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     adminReal.addListener(_repintar);
     opiniones.addListener(_quizaOpinar);
     rutaVisible.addListener(_quizaOpinar);
+    pestanaPrincipal.addListener(_alElegirEnRiel);
+    // El riel de computadora marca la pestaña con la que abrió esta pantalla.
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) pestanaPrincipal.value = _actual;
+    });
     _cargar();
+  }
+
+  /// El riel (o la barra) cambió de pestaña.
+  void _alElegirEnRiel() {
+    final int i = pestanaPrincipal.value.clamp(0, 3).toInt();
+    if (!mounted || i == _actual) return;
+    ocultarAviso();
+    setState(() => _actual = i);
   }
 
   @override
@@ -112,6 +131,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     adminReal.removeListener(_repintar);
     opiniones.removeListener(_quizaOpinar);
     rutaVisible.removeListener(_quizaOpinar);
+    pestanaPrincipal.removeListener(_alElegirEnRiel);
     super.dispose();
   }
 
@@ -325,44 +345,50 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           tooltip: 'Calculadora',
           onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
         ),
-        Semantics(
-          label: avisosReales.sinLeer > 0 ? 'Avisos, ${avisosReales.sinLeer} sin leer' : 'Avisos',
-          button: true,
-          excludeSemantics: true,
-          child: Tooltip(
-            message: 'Avisos',
-            child: InkWell(
-              // Al volver de los avisos se repinta (el punto ya no está).
-              onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) {
-                _repintar();
-                avisosReales.cargar();
-              }),
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    IconoMS(IconoMiSan.campana, tam: 24, color: k.sobreBanda),
-                    // Punto de «hay avisos sin leer», sin número.
-                    if (avisosReales.sinLeer > 0)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(color: k.acento, shape: BoxShape.circle),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+        _botonAvisos(context, k.sobreBanda),
+      ],
+    );
+  }
+
+  /// La campana de avisos (con su punto si hay sin leer), en el [color] de donde va.
+  Widget _botonAvisos(BuildContext context, Color color) {
+    final ColoresMiSan k = context.col;
+    return Semantics(
+      label: avisosReales.sinLeer > 0 ? 'Avisos, ${avisosReales.sinLeer} sin leer' : 'Avisos',
+      button: true,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Avisos',
+        child: InkWell(
+          // Al volver de los avisos se repinta (el punto ya no está).
+          onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) {
+            _repintar();
+            avisosReales.cargar();
+          }),
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                IconoMS(IconoMiSan.campana, tam: 24, color: color),
+                // Punto de «hay avisos sin leer», sin número.
+                if (avisosReales.sinLeer > 0)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: k.acento, shape: BoxShape.circle),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -375,7 +401,171 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     );
   }
 
+  /// En computadora: lo mismo que [_cuerpo], a lo ancho (con tope [anchoMaximoTrabajo]). Cargando o con error,
+  /// en la columna de siempre.
+  Widget _cuerpoAncho(List<Widget> Function() hijos) {
+    if (_cargando || _error != null) return ColumnaCentrada(child: _cuerpo(hijos));
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints cs) {
+        final double lado = math.max(44, (cs.maxWidth - anchoMaximoTrabajo) / 2);
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(lado, 40, lado, 48),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos()),
+        );
+      },
+    );
+  }
+
+  /// Encabezado de sección en computadora: título en Fraunces con raya de tinta debajo (y su acción a la derecha).
+  Widget _tituloSeccion(BuildContext context, String texto, {Widget? accion, double arriba = 36}) {
+    final ColoresMiSan k = context.col;
+    return Padding(
+      padding: EdgeInsets.only(top: arriba, bottom: 16),
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.tinta, width: 2))),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(
+                child: Semantics(header: true, child: Text(texto, style: estiloTitulo(26, color: k.tinta))),
+              ),
+              if (accion != null) accion,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Rejilla de [columnas] del mismo ancho; cada fila de la rejilla toma el alto de lo suyo.
+  static Widget _rejilla(List<Widget> hijos, double ancho, int columnas) {
+    const double hueco = 16;
+    final double w = ((ancho - hueco * (columnas - 1)) / columnas).floorToDouble();
+    return Wrap(
+      spacing: hueco,
+      runSpacing: hueco,
+      children: <Widget>[for (final Widget h in hijos) SizedBox(width: w, child: h)],
+    );
+  }
+
+  /// Inicio en computadora: el saludo con Calculadora y avisos; «Te toca» en tarjetas con «Para organizar» al
+  /// lado; «Tus sanes» en rejilla. Los mismos datos, filas y acciones del teléfono.
+  Widget _inicioEscritorio(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan k = context.col;
+    return _cuerpoAncho(() {
+      final List<Widget> organizar = _paraOrganizar(context);
+      final List<Widget> fichas = _fichasTeToca(context);
+      final List<Widget> otras = _teToca(context, escritorio: true);
+      final List<Widget> tarjetas = <Widget>[
+        ...fichas,
+        for (final Widget f in otras) Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[f]),
+        if (fichas.isEmpty && otras.isEmpty)
+          Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[
+            _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+          ]),
+      ];
+      return <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(fechaLarga(DateTime.now()),
+                      style: t.textTheme.titleSmall!.copyWith(color: k.secundario, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Semantics(
+                    header: true,
+                    child: Text('Hola, ${_persona?.nombre ?? ''}',
+                        style: estiloTitulo(52, altura: 1.1, color: k.tinta)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+              icon: const Icon(Icons.calculate_outlined),
+              label: const Text('Calculadora'),
+            ),
+            const SizedBox(width: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: k.tarjeta,
+                border: Border.all(color: k.borde),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: _botonAvisos(context, k.tinta),
+            ),
+          ],
+        ),
+        _tituloSeccion(context, 'Te toca'),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints cs) {
+            if (organizar.isEmpty) return _rejilla(tarjetas, cs.maxWidth, cs.maxWidth >= 900 ? 3 : 2);
+            // Angosto (cerca de 1024): «Para organizar» va debajo, a lo ancho.
+            if (cs.maxWidth < 900) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+                _rejilla(tarjetas, cs.maxWidth, 2),
+                const SizedBox(height: 16),
+                _grupoParaOrganizar(context, margen: EdgeInsets.zero),
+              ]);
+            }
+            final double der = (cs.maxWidth * 0.3).clamp(300, 340).toDouble();
+            final double izq = cs.maxWidth - der - 16;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(width: izq, child: _rejilla(tarjetas, izq, izq >= 700 ? 3 : (izq >= 440 ? 2 : 1))),
+                const SizedBox(width: 16),
+                SizedBox(width: der, child: _grupoParaOrganizar(context, margen: EdgeInsets.zero)),
+              ],
+            );
+          },
+        ),
+        _tituloSeccion(
+          context,
+          'Tus sanes',
+          accion: _sanes.isEmpty
+              ? null
+              : TextButton.icon(
+                  onPressed: () => irAPestana(1),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  label: const Text('Sanes'),
+                ),
+        ),
+        if (_sanes.isEmpty) ...<Widget>[
+          Grupo(margen: EdgeInsets.zero, borde: true, sangria: 72, hijos: <Widget>[
+            _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.', 'Crea uno o entra con una invitación.'),
+          ]),
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerLeft, child: _botonUnirme(context)),
+        ] else
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints cs) => _rejilla(
+              <Widget>[
+                for (final San s in _sanes)
+                  ResumenSanNumeros(
+                    san: s,
+                    margen: EdgeInsets.zero,
+                    estadoTexto: textoDeEstadoEnLinea(sanesReales.estadoDe[s.id] ?? ''),
+                  ),
+              ],
+              cs.maxWidth,
+              cs.maxWidth >= 900 ? 3 : 2,
+            ),
+          ),
+      ];
+    });
+  }
+
   Widget _inicio(BuildContext context) {
+    if (esEscritorio(context)) return _inicioEscritorio(context);
     final TextTheme tt = Theme.of(context).textTheme;
     return Column(
       children: <Widget>[
@@ -471,11 +661,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
 
   /// «Te toca» con lo que SÍ se sabe: invitaciones por responder, sanes míos por empezar y sanes
   /// sin terminar. Los pagos todavía no se leen: no se afirma nada de ellos.
-  List<Widget> _teToca(BuildContext context) {
+  /// Las filas de «Te toca». En computadora ([escritorio]) sin las cuotas por pagar, los pagos por confirmar ni las
+  /// invitaciones (van en fichas con la cifra grande) y sin la fila de vacío.
+  List<Widget> _teToca(BuildContext context, {bool escritorio = false}) {
     final List<Widget> filas = <Widget>[
       // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
       if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
-      ...filasDePagosReal(context, resumen: true),
+      ...filasDePagosReal(context, resumen: true, sinCuotas: escritorio),
       ...filasDeDivisionesReal(context),
       if (formasDeCobro.disponible == true)
         for (final FormaDeCobroReal f in formasDeCobro.lista)
@@ -486,7 +678,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
             ),
-      if (sanesReales.misInvitaciones.isNotEmpty)
+      if (sanesReales.misInvitaciones.isNotEmpty && !escritorio)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
           titulo: sanesReales.misInvitaciones.length == 1
@@ -506,9 +698,43 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
           alTocar: () => seguirBorradorReal(context, b),
         ),
     ];
-    if (filas.isNotEmpty) return filas;
+    if (filas.isNotEmpty || escritorio) return filas;
     return <Widget>[
       _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+    ];
+  }
+
+  /// «Te toca» en computadora: fichas con la cifra grande (cuotas por pagar con su total, pagos por confirmar e
+  /// invitaciones sin responder), de los mismos datos que las filas del teléfono; cada una lleva a donde lleva su fila.
+  List<Widget> _fichasTeToca(BuildContext context) {
+    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final int invitaciones = sanesReales.misInvitaciones.length;
+    return <Widget>[
+      if (r.pagar.isNotEmpty)
+        FichaTeToca(
+          icono: IconoMiSan.cuota,
+          cifra: r.pagar.length,
+          que: r.pagar.length == 1 ? 'cuota por pagar' : 'cuotas por pagar',
+          linea: rd(r.total),
+          alerta: r.atrasadas,
+          oscura: true,
+          alTocar: () => Navigator.of(context).pushNamed('/pagos'),
+        ),
+      if (r.confirmar.isNotEmpty)
+        FichaTeToca(
+          icono: IconoMiSan.comprobante,
+          cifra: r.confirmar.length,
+          que: queDePagosPorConfirmar(r.confirmar.length),
+          linea: 'Revisa si te llegó el dinero.',
+          alTocar: () => Navigator.of(context).pushNamed('/validar'),
+        ),
+      if (invitaciones > 0)
+        FichaTeToca(
+          icono: IconoMiSan.invitacion,
+          cifra: invitaciones,
+          que: invitaciones == 1 ? 'invitación sin responder' : 'invitaciones sin responder',
+          alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
+        ),
     ];
   }
 
@@ -536,11 +762,11 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     ];
   }
 
-  Widget _grupoParaOrganizar(BuildContext context) {
+  Widget _grupoParaOrganizar(BuildContext context, {EdgeInsets margen = const EdgeInsets.fromLTRB(16, 16, 16, 0)}) {
     final List<Widget> todas = _paraOrganizar(context);
     if (todas.isEmpty) return const SizedBox.shrink();
     final bool recortar = todas.length > 3 && !_verMasOrganizar;
-    return Grupo(titulo: 'Para organizar (${todas.length})', sangria: 72, hijos: <Widget>[
+    return Grupo(titulo: 'Para organizar (${todas.length})', sangria: 72, margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
       ...(recortar ? todas.take(3) : todas),
       if (recortar)
         Fila(
@@ -571,7 +797,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     ]);
   }
 
+  /// Pagos en computadora: tabla y panel «Pagar mi cuota» (ver [PagosEscritorio]). Lo que no es una cuota (salidas,
+  /// cuotas cubiertas, comisiones) va con sus filas de siempre.
+  Widget _pagosEscritorio(BuildContext context) =>
+      _cuerpoAncho(() => <Widget>[PagosEscritorio(otras: filasDePagosReal(context, sinCuotas: true))]);
+
   Widget _pestanaPagos(BuildContext context) {
+    if (esEscritorio(context)) return _pagosEscritorio(context);
     return Column(
       children: <Widget>[
         const BandaPestana(titulo: 'Pagos', subtitulo: 'Tus cuotas y lo que falta confirmar'),
@@ -834,20 +1066,26 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       body: IndexedStack(
         index: _actual,
         children: <Widget>[
+          // En computadora cada pestaña decide su ancho: las que no se rediseñaron van en la columna de 640.
+          // Inicio se compone a lo ancho (ver [_inicioEscritorio]).
           _inicio(context),
-          _pestanaSanes(context),
+          ColumnaDeTrabajo(child: _pestanaSanes(context)),
           _pestanaPagos(context),
-          _pestanaPerfil(context),
+          ColumnaDeTrabajo(child: _pestanaPerfil(context)),
         ],
       ),
-      bottomNavigationBar: BarraPestanas(
-        seleccionada: _actual,
-        puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
-        alElegir: (int i) {
-          ocultarAviso();
-          setState(() => _actual = i);
-        },
-      ),
+      // En computadora se navega con el riel de la izquierda: no hay barra de abajo.
+      bottomNavigationBar: esEscritorio(context)
+          ? null
+          : BarraPestanas(
+              seleccionada: _actual,
+              puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
+              alElegir: (int i) {
+                ocultarAviso();
+                setState(() => _actual = i);
+                pestanaPrincipal.value = i;
+              },
+            ),
     );
   }
 }

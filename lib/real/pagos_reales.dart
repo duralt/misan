@@ -88,6 +88,9 @@ class CuotaReal {
     final int f = debe - enviado - confirmado;
     return f < 0 ? 0 : f;
   }
+
+  /// El monto que se enseña de esta cuota: lo que falta por mandar o, si ya se mandó todo, la cuota entera.
+  int get montoAPagar => porMandar > 0 ? porMandar : debe;
 }
 
 /// Una fila de `pagos`.

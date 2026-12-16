@@ -55,6 +55,7 @@ import 'tema.dart';
 import 'version/aviso_version.dart';
 import 'widgets/boton_demo.dart' show rastroDeRutas;
 import 'widgets/franja_fallo.dart';
+import 'widgets/marco_escritorio.dart';
 import 'real/fallos.dart';
 import 'real/caja_negra.dart';
 
@@ -232,6 +233,12 @@ class MisanApp extends StatelessWidget {
       nombre.startsWith('/u/') ||
       nombre.startsWith('/d/');
 
+  /// Si [nombre] es de las pantallas que siempre se ven en la marca (el riel de computadora no sale en ellas).
+  static bool esRutaDeMarca(String nombre) => _esDeMarca(nombre);
+
+  /// En computadora, las rutas que se componen a lo ancho; las demás van en la columna de 640.
+  static bool _esAncha(String nombre) => rutasDePestana.contains(nombre) || nombre.startsWith('/san/');
+
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);
     // Modo real: pantallas propias (la maqueta no pasa por aquí).
@@ -240,7 +247,8 @@ class MisanApp extends StatelessWidget {
           pantallaDelModoReal(ruta, settings.arguments, rutasConNombre);
       // Lo que aún no está conectado abre la hoja «Esto llega en la próxima entrega».
       if (real.hoja) return rutaProximaEntrega(RouteSettings(name: real.nombre));
-      final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: real.pantalla) : real.pantalla;
+      final Widget pantallaReal = AreaDeRuta(ancha: _esAncha(real.nombre), child: real.pantalla);
+      final Widget vista = _esDeMarca(real.nombre) ? TemaMarca(child: pantallaReal) : pantallaReal;
       return MaterialPageRoute<void>(
         settings: RouteSettings(name: real.nombre),
         builder: (BuildContext context) => vista,
@@ -554,7 +562,8 @@ class MisanApp extends StatelessWidget {
                 systemNavigationBarContrastEnforced: false,
               ),
               child: _PintorFondo(
-                child: ColumnaCentrada(
+                // En teléfono, la columna de siempre; desde 1024 px (versión conectada), el riel y el área de trabajo.
+                child: MarcoApp(
                   child: ConBandaDeVersion(child: ConFranjaDeFallo(child: hijo ?? const SizedBox.shrink())),
                 ),
               ),

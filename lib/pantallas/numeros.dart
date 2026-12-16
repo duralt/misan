@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,10 @@ import '../widgets/iconos.dart';
 import '../widgets/ronda.dart';
 import '../widgets/menu_san.dart';
 import '../widgets/selector_secciones.dart';
+import '../widgets/marco_escritorio.dart';
+import '../widgets/linea_cobros.dart';
+import '../widgets/cerrar_hoja.dart';
+import 'real/principal_real.dart' show textoDeEstadoEnLinea;
 
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
 /// Este mes y Miembros.
@@ -65,7 +70,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   @override
   Widget build(BuildContext context) {
     final San san = widget.san ?? contabilidad;
-    final ThemeData t = Theme.of(context);
+    if (esEscritorio(context)) return _escritorio(context, san);
     final Widget cuerpo;
     switch (_vista) {
       case 0:
@@ -87,51 +92,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(
-              // En el modo real no se enseña una cuenta de la app («cada número cobra»).
-              san.aMedida
-                  ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
-                  : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
-              '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}',
-              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          if (modoReal && textoPersonasDelSan(san) != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(textoPersonasDelSan(san)!,
-                  style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            ),
-          if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
-          if (modoReal && puedeOrganizar(san))
-            Builder(builder: (BuildContext context) {
-              final int sinAceptar = sanesReales
-                  .genteDe(san.id)
-                  .where((({String fila, String nombre, String estado}) g) =>
-                      g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
-                  .length;
-              if (sinAceptar == 0) return const SizedBox.shrink();
-              return Grupo(
-                margen: const EdgeInsets.fromLTRB(0, 12, 0, 0),
-                hijos: <Widget>[
-                  Fila(
-                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Invitaciones · $sinAceptar sin aceptar',
-                    flecha: true,
-                    alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
-                  ),
-                ],
-              );
-            }),
-          // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
-          if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Ronda.deFechas(san: san),
-            ),
-          BandaSalida(san: san),
+          ..._cabecera(context, san),
           SelectorSecciones(
             etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
             actual: _vista,
@@ -146,7 +107,414 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
     );
   }
+
+  /// Lo de arriba del san (precio y fechas, personas, WhatsApp, invitaciones, la ronda y la salida). Lo usan el
+  /// teléfono y la computadora (allí sin la ronda ni el precio: van en la línea de Cobros y en el encabezado).
+  List<Widget> _cabecera(BuildContext context, San san, {bool escritorio = false}) {
+    final ThemeData t = Theme.of(context);
+    return <Widget>[
+      if (!escritorio)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Text(
+          _lineaPrecio(san),
+          style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+        ),
+      ),
+      if (modoReal && textoPersonasDelSan(san) != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+          child: Text(textoPersonasDelSan(san)!,
+              style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
+      if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
+      if (modoReal && puedeOrganizar(san))
+        Builder(builder: (BuildContext context) {
+          final int sinAceptar = sanesReales
+              .genteDe(san.id)
+              .where((({String fila, String nombre, String estado}) g) =>
+                  g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
+              .length;
+          if (sinAceptar == 0) return const SizedBox.shrink();
+          return Grupo(
+            margen: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+            hijos: <Widget>[
+              Fila(
+                inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                titulo: 'Invitaciones · $sinAceptar sin aceptar',
+                flecha: true,
+                alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+              ),
+            ],
+          );
+        }),
+      // La firma «la ronda» arriba del san: un puesto por fecha, el próximo en coral y «Tú» marcado.
+      if (modoReal && !escritorio && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Ronda.deFechas(san: san),
+        ),
+      BandaSalida(san: san),
+    ];
+  }
+
+  /// Un san por dentro en computadora, como la maqueta aprobada: arriba volver, el cuadre, el Excel y el menú; el
+  /// estado, el nombre y los datos del san (con los cambios de turno a la derecha); Cobros como una línea de lado a
+  /// lado; y debajo, a la vez, «Este mes» (cuotas de la fecha, atrasadas y accesos) y «Miembros». Las mismas
+  /// piezas del teléfono; cada fecha de la línea abre su tarjeta de siempre.
+  Widget _escritorio(BuildContext context, San san) {
+    return Scaffold(
+      body: ListenableBuilder(
+        listenable: Listenable.merge(<Listenable>[estado, sinTerminar]),
+        builder: (BuildContext context, Widget? _) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints cs) {
+            final double lado = math.max(44, (cs.maxWidth - anchoMaximoTrabajo) / 2);
+            final double ancho = cs.maxWidth - 2 * lado;
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(lado, 18, lado, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _barraEscritorio(context, san),
+                  const SizedBox(height: 18),
+                  _encabezadoEscritorio(context, san),
+                  const SizedBox(height: 18),
+                  _cobrosEscritorio(context, san),
+                  const SizedBox(height: 28),
+                  _abajoEscritorio(context, san, ancho),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
+    );
+  }
+
+  /// «‹ Sanes» a la izquierda; a la derecha el cuadre, el Excel y el menú ⋮ (las mismas acciones del menú).
+  Widget _barraEscritorio(BuildContext context, San san) {
+    final bool admin = puedeOrganizar(san);
+    return Row(
+      children: <Widget>[
+        TextButton.icon(
+          onPressed: () => volver(context, '/sanes'),
+          icon: const Icon(Icons.chevron_left_rounded),
+          label: const Text('Sanes'),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: <Widget>[
+              if (menuSanConCuadre(san))
+                OutlinedButton.icon(
+                  onPressed: () => elegirEnMenuSan(context, san, 'cuadre'),
+                  icon: const Icon(Icons.table_chart_outlined, size: 18),
+                  label: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+                ),
+              if (menuSanConExcel(san))
+                OutlinedButton.icon(
+                  onPressed: () => elegirEnMenuSan(context, san, 'excel'),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text('Descargar Excel completo del san'),
+                ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.col.tarjeta,
+                  border: Border.all(color: context.col.borde, width: 1.5),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: MenuSan(san: san, sinAtajos: true),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// El estado y el rol, el nombre grande, el precio y las personas; a la derecha, si hay, los cambios de turno y
+  /// las divisiones pendientes.
+  Widget _encabezadoEscritorio(BuildContext context, San san) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan k = context.col;
+    final String estadoSan = modoReal ? textoDeEstadoEnLinea(sanesReales.estadoDe[san.id] ?? '') : '';
+    final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
+    final Widget izquierda = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            if (estadoSan.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: k.secundarioClaro, borderRadius: BorderRadius.circular(7)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: k.acento, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${estadoSan[0].toUpperCase()}${estadoSan.substring(1)}',
+                      style: t.textTheme.labelLarge!.copyWith(fontSize: 13, color: k.sobreSecundarioClaro),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              san.porNumeros ? 'Por números · $rol' : '${rol[0].toUpperCase()}${rol.substring(1)}',
+              style: t.textTheme.titleSmall!.copyWith(color: k.tintaSuave),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          header: true,
+          child: Text(san.nombre, style: estiloTitulo(46, peso: FontWeight.w700, altura: 1.05, color: k.tinta)),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _lineaPrecio(san),
+          style: _cifras(t.textTheme.bodyLarge!, peso: FontWeight.w600, color: k.tinta),
+        ),
+      ],
+    );
+    final Widget datos = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        izquierda,
+        // Las personas, WhatsApp, invitaciones y la salida: lo mismo que en el teléfono (sin la ronda: aquí
+        // la línea de Cobros la reemplaza). Su sangría de teléfono se quita para alinear con el nombre.
+        Transform.translate(
+          offset: const Offset(-16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _cabecera(context, san, escritorio: true),
+          ),
+        ),
+      ],
+    );
+    if (!modoReal) return datos;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints cs) {
+        // Las tarjetas (cambios de turno y divisiones) van al lado si al nombre le quedan al menos 360 px; si no,
+        // debajo del encabezado, a lo ancho.
+        const double tarjetas = 452, hueco = 24;
+        final bool alLado = cs.maxWidth - tarjetas - hueco >= 360;
+        final Widget lado = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TarjetaCambiosDeTurno(san: san, margen: alLado ? const EdgeInsets.only(left: hueco) : const EdgeInsets.only(top: 12)),
+            TarjetaDivisiones(
+                san: san, margen: alLado ? const EdgeInsets.only(left: hueco, top: 8) : const EdgeInsets.only(top: 8)),
+          ],
+        );
+        if (!alLado) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[datos, lado]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(child: datos),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: tarjetas + hueco), child: lado),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Encabezado de sección en computadora: título en Fraunces con raya de tinta debajo y algo a la derecha.
+  Widget _tituloEscritorio(BuildContext context, String texto, {Widget? derecha}) {
+    final ColoresMiSan k = context.col;
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.tinta, width: 2))),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Semantics(header: true, child: Text(texto, style: estiloTitulo(24, color: k.tinta))),
+            const SizedBox(width: 16),
+            if (derecha != null) Expanded(child: Align(alignment: Alignment.centerRight, child: derecha)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Cobros: la línea de fechas con su leyenda; cada fecha abre su tarjeta de siempre (la del teléfono).
+  Widget _cobrosEscritorio(BuildContext context, San san) {
+    final List<DateTime> fechas = san.fechasCobro;
+    final List<List<Cobro>> cobros = san.cobros;
+    final int prox = san.proximaFecha;
+    final int n = math.min(fechas.length, cobros.length);
+    final List<PuestoDeCobro> puestos = <PuestoDeCobro>[
+      for (int i = 0; i < n; i++) _puestoDe(san, i, fechas[i], cobros[i], prox),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _tituloEscritorio(context, 'Cobros', derecha: fechas.isEmpty ? null : const LeyendaDeCobros()),
+        if (fechas.isEmpty)
+          _sinFechas(san, margen: const EdgeInsets.only(top: 12))
+        else
+          LineaDeCobros(
+            puestos: puestos,
+            alTocar: (int i) => _abrirFecha(context, san, i),
+          ),
+      ],
+    );
+  }
+
+  PuestoDeCobro _puestoDe(San san, int i, DateTime fecha, List<Cobro> cobran, int prox) {
+    final ({String etiqueta, int? faltanPagar, AvanceDeCobro? avance}) e =
+        estadoDeFecha(san, i, fecha, cobran, proxima: i == prox);
+    final EstadoPuesto estadoPuesto;
+    if (i == prox) {
+      estadoPuesto = EstadoPuesto.proxima;
+    } else if ((e.faltanPagar ?? 0) > 0) {
+      estadoPuesto = EstadoPuesto.faltan;
+    } else if (e.etiqueta == 'Cobrada y confirmada' || e.etiqueta == 'Entregada') {
+      estadoPuesto = EstadoPuesto.cobrada;
+    } else if (i < prox) {
+      estadoPuesto = EstadoPuesto.pasada;
+    } else {
+      estadoPuesto = EstadoPuesto.porVenir;
+    }
+    return PuestoDeCobro(
+      numero: i + 1,
+      nombre: cobran.isEmpty ? 'Sin turno todavía' : cobran.map((Cobro x) => x.miembro.corto).join(' y '),
+      fecha: fechaSinDia(fecha),
+      estado: estadoPuesto,
+      mio: cobran.any((Cobro x) => x.miembro == yo),
+      faltan: e.faltanPagar ?? 0,
+    );
+  }
+
+  /// La tarjeta de la fecha [i] (la misma de Cobros en el teléfono), en un diálogo.
+  void _abrirFecha(BuildContext context, San san, int i) {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: ListenableBuilder(
+            listenable: Listenable.merge(<Listenable>[estado, sinTerminar, sanesReales]),
+            builder: (BuildContext ctx, Widget? _) => SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      tooltip: 'Cerrar',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => cerrarUnaVez(ctx),
+                    ),
+                  ),
+                  if (i < san.fechasCobro.length && i < san.cobros.length)
+                    _FilaFecha(
+                      san: san,
+                      indice: i,
+                      fecha: san.fechasCobro[i],
+                      cobran: san.cobros[i],
+                      proxima: i == san.proximaFecha,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// «Este mes» (cuotas de la fecha | atrasadas y accesos) y, a la derecha, «Miembros». Angosto: uno debajo del otro.
+  Widget _abajoEscritorio(BuildContext context, San san, double ancho) {
+    final ThemeData t = Theme.of(context);
+    final Widget miembros = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _tituloEscritorio(
+          context,
+          'Miembros',
+          derecha: Text(
+            _textoParticipantes(san),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
+          ),
+        ),
+        _PestanaMiembros(san: san, incrustada: true, conConteo: false, conAccesos: false),
+      ],
+    );
+    final List<Widget> deFecha = <Widget>[
+      if (modoReal)
+        CuotasDeFechaReal(san: san, conAtrasadas: false, incrustada: true)
+      else
+        SizedBox(height: 480, child: _PestanaMes(san: san)),
+    ];
+    final List<Widget> atrasadasYAccesos = <Widget>[
+      if (modoReal) CuotasDeFechaReal(san: san, conFecha: false, incrustada: true),
+      ..._accesosDelSan(san),
+    ];
+    Widget columna(List<Widget> hijos) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos);
+    Widget esteMes(double w) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _tituloEscritorio(context, 'Este mes'),
+            if (w >= 640)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(flex: 4, child: columna(deFecha)),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 3, child: columna(atrasadasYAccesos)),
+                ],
+              )
+            else ...<Widget>[...deFecha, ...atrasadasYAccesos],
+          ],
+        );
+    // Cada columna mide al menos lo de un teléfono (320): ahí ya se probó que nada se desborda.
+    if (ancho < 760) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[esteMes(ancho), const SizedBox(height: 28), miembros],
+      );
+    }
+    final double der = (ancho * 0.31).clamp(320, 360).toDouble();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(child: esteMes(ancho - der - 36)),
+        const SizedBox(width: 36),
+        SizedBox(width: der, child: miembros),
+      ],
+    );
+  }
 }
+
+/// «RD\$2,000 el número · quincenal · 10 fechas» (en el modo real no se enseña una cuenta de la app, «cada número
+/// cobra»). Teléfono y computadora.
+String _lineaPrecio(San san) => san.aMedida
+    ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
+    : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
+        '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}';
 
 TextStyle _cifras(TextStyle base, {FontWeight? peso, Color? color}) => base.copyWith(
       fontFamily: familiaLetra,
@@ -185,26 +553,74 @@ class _PestanaCobros extends StatelessWidget {
         children: <Widget>[
           if (modoReal) TarjetaCambiosDeTurno(san: san),
           if (modoReal) TarjetaDivisiones(san: san),
-          if (fechas.isEmpty)
-            Grupo(hijos: <Widget>[
-              Fila(
-                inicio: const CuadritoIcono(IconoMiSan.programado),
-                titulo: 'Todavía no hay fechas',
-                subtitulo: modoReal
-                    ? (puedeOrganizar(san)
-                        ? (san.seRifa
-                            ? 'Invita a la gente con «Invitar». Cada fecha se rifa entre los que faltan.'
-                            : 'Toca «Agregar personas» para poner la gente y las fechas.')
-                        : 'Quien organiza pone la gente y las fechas.')
-                    : 'Las fechas y quién cobra en cada una se ponen al armar el san.',
-              ),
-            ]),
+          if (fechas.isEmpty) _sinFechas(san),
           for (int i = 0; i < fechas.length && i < cobros.length; i++)
             _FilaFecha(san: san, indice: i, fecha: fechas[i], cobran: cobros[i], proxima: i == prox),
         ],
       ),
     );
   }
+}
+
+/// «Todavía no hay fechas» (Cobros en teléfono y en computadora).
+Widget _sinFechas(San san, {EdgeInsets margen = const EdgeInsets.fromLTRB(16, 16, 16, 0)}) => Grupo(margen: margen, hijos: <Widget>[
+      Fila(
+        inicio: const CuadritoIcono(IconoMiSan.programado),
+        titulo: 'Todavía no hay fechas',
+        subtitulo: modoReal
+            ? (puedeOrganizar(san)
+                ? (san.seRifa
+                    ? 'Invita a la gente con «Invitar». Cada fecha se rifa entre los que faltan.'
+                    : 'Toca «Agregar personas» para poner la gente y las fechas.')
+                : 'Quien organiza pone la gente y las fechas.')
+            : 'Las fechas y quién cobra en cada una se ponen al armar el san.',
+      ),
+    ]);
+
+/// Cómo va la fecha de índice [indice]: su etiqueta («Cobrada y confirmada», «Faltan 2 por pagar», «Próxima»…),
+/// cuántas cuotas faltan (solo quien organiza y con la fecha pasada) y el avance de la maqueta. La usan la tarjeta
+/// de la fecha (teléfono) y la línea de Cobros (computadora).
+({String etiqueta, int? faltanPagar, AvanceDeCobro? avance}) estadoDeFecha(
+    San san, int indice, DateTime fecha, List<Cobro> cobran, {required bool proxima}) {
+  // La etiqueta sale de lo confirmado, no solo de la fecha, también en fechas pasadas: las
+  // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
+  // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
+  // que te llega lo está.
+  final AvanceDeCobro? avance = proxima && !modoReal ? estado.avanceDe(san) : null;
+  final DateTime hoy = sinTerminar.hoy;
+  final bool paso = !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
+  final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
+  final String etiqueta;
+  final List<bool>? entregadas = san.entregadas;
+  // F43: en una fecha que ya pasó, quien organiza ve si se cobró del todo o cuántas cuotas faltan.
+  int? faltanPagar;
+  if (modoReal && paso && puedeOrganizar(san)) {
+    final String? fechaId = fechaIdReal(san.id, indice);
+    final List<CuotaReal> deEsta = fechaId == null
+        ? const <CuotaReal>[]
+        : <CuotaReal>[for (final CuotaReal q in sanesReales.libro.cuotas) if (q.fechaId == fechaId) q];
+    if (deEsta.isNotEmpty) faltanPagar = deEsta.where((CuotaReal q) => !q.alDia).length;
+  }
+  if (modoReal) {
+    // Modo real: solo lo que dice el servidor (los pagos llegan en la próxima entrega).
+    etiqueta = entregadas != null && indice < entregadas.length && entregadas[indice]
+        ? 'Entregada'
+        : (faltanPagar != null
+            ? (faltanPagar == 0 ? 'Cobrada y confirmada' : 'Faltan $faltanPagar por pagar')
+            : (proxima ? 'Próxima' : ''));
+  } else if (indice < san.proximaFecha) {
+    etiqueta = 'Cobrada y confirmada';
+  } else if (!paso) {
+    etiqueta = proxima ? 'Próxima' : '';
+  } else if (proxima) {
+    etiqueta = avance == null
+        ? 'Cobrada'
+        : (avance.completo ? 'Cobrada y confirmada' : 'Cobrada · falta confirmar');
+  } else {
+    // Fechas que el reloj de la app ya pasó y de las que todavía no hay nada confirmado.
+    etiqueta = yoCobro ? 'Cobrada · falta confirmar' : 'Cobrada';
+  }
+  return (etiqueta: etiqueta, faltanPagar: faltanPagar, avance: avance);
 }
 
 class _FilaFecha extends StatelessWidget {
@@ -233,44 +649,12 @@ class _FilaFecha extends StatelessWidget {
     final int? total = modoReal
         ? (brutos.contains(null) ? null : brutos.fold<int>(0, (int a, int? b) => a + b!))
         : cobran.fold<int>(0, (int a, Cobro x) => a + san.cobroDeUnidades(x.numeros));
-    // La etiqueta sale de lo confirmado, no solo de la fecha, también en fechas pasadas: las
-    // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
-    // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
-    // que te llega lo está.
-    final AvanceDeCobro? avance = proxima && !modoReal ? estado.avanceDe(san) : null;
-    final DateTime hoy = sinTerminar.hoy;
-    final bool paso = !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
+    final ({String etiqueta, int? faltanPagar, AvanceDeCobro? avance}) e =
+        estadoDeFecha(san, indice, fecha, cobran, proxima: proxima);
+    final String etiqueta = e.etiqueta;
+    final int? faltanPagar = e.faltanPagar;
+    final AvanceDeCobro? avance = e.avance;
     final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
-    final String etiqueta;
-    final List<bool>? entregadas = san.entregadas;
-    // F43: en una fecha que ya pasó, quien organiza ve si se cobró del todo o cuántas cuotas faltan.
-    int? faltanPagar;
-    if (modoReal && paso && puedeOrganizar(san)) {
-      final String? fechaId = fechaIdReal(san.id, indice);
-      final List<CuotaReal> deEsta = fechaId == null
-          ? const <CuotaReal>[]
-          : <CuotaReal>[for (final CuotaReal q in sanesReales.libro.cuotas) if (q.fechaId == fechaId) q];
-      if (deEsta.isNotEmpty) faltanPagar = deEsta.where((CuotaReal q) => !q.alDia).length;
-    }
-    if (modoReal) {
-      // Modo real: solo lo que dice el servidor (los pagos llegan en la próxima entrega).
-      etiqueta = entregadas != null && indice < entregadas.length && entregadas[indice]
-          ? 'Entregada'
-          : (faltanPagar != null
-              ? (faltanPagar == 0 ? 'Cobrada y confirmada' : 'Faltan $faltanPagar por pagar')
-              : (proxima ? 'Próxima' : ''));
-    } else if (indice < san.proximaFecha) {
-      etiqueta = 'Cobrada y confirmada';
-    } else if (!paso) {
-      etiqueta = proxima ? 'Próxima' : '';
-    } else if (proxima) {
-      etiqueta = avance == null
-          ? 'Cobrada'
-          : (avance.completo ? 'Cobrada y confirmada' : 'Cobrada · falta confirmar');
-    } else {
-      // Fechas que el reloj de la app ya pasó y de las que todavía no hay nada confirmado.
-      etiqueta = yoCobro ? 'Cobrada · falta confirmar' : 'Cobrada';
-    }
     final bool cobrada = etiqueta == 'Cobrada y confirmada';
     // Lo que pasa por quien organiza en esa fecha (para «Por ti pasan …»).
     final int pasan = avance != null && puedeOrganizar(san)
@@ -769,9 +1153,15 @@ Widget _notaViaConAyuda(ThemeData t, BuildContext context, {required bool primer
 }
 
 class _PestanaMiembros extends StatelessWidget {
-  const _PestanaMiembros({required this.san});
+  const _PestanaMiembros({required this.san, this.incrustada = false, this.conConteo = true, this.conAccesos = true});
 
   final San san;
+
+  /// En computadora la lista va dentro de la página (no se desplaza sola), sin el conteo (va en el encabezado)
+  /// ni los accesos del san (van debajo de «Atrasadas»).
+  final bool incrustada;
+  final bool conConteo;
+  final bool conAccesos;
 
   /// Se vuelve a pintar cuando cambia el estado (un pago anotado, alguien que pasa a la app).
   @override
@@ -822,6 +1212,8 @@ class _PestanaMiembros extends StatelessWidget {
     }
 
     return ListView(
+      shrinkWrap: incrustada,
+      physics: incrustada ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
         // Conectado, tras un sorteo del servidor: «Se sorteó en la app.» con «Cómo se comprueba».
@@ -847,15 +1239,11 @@ class _PestanaMiembros extends StatelessWidget {
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
+        if (conConteo)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
-            modoReal && san.numeros > san.totalNumeros && sanesReales.estadoDe[san.id] == 'formando'
-                // Faltan personas para el cupo del servidor: «2 de 3 participantes» / «2 de 3 números».
-                ? (san.porNumeros
-                    ? '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadSola(san.totalNumeros, san.escala)} de ${cantidadTexto(san.numeros, san.escala)}'
-                    : '${san.participaciones.length} de ${cantidadSola(san.numeros, san.escala)} participantes')
-                : '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}',
+            _textoParticipantes(san),
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
         ),
@@ -942,8 +1330,26 @@ class _PestanaMiembros extends StatelessWidget {
               ),
           ],
         ),
-        if (_clavePara(san) != null) _filaSorteo(san),
-        if (organiza)
+        if (conAccesos) ..._accesosDelSan(san),
+      ],
+    );
+  }
+}
+
+/// «8 participantes · 10 números» (o, si faltan personas para el cupo, «2 de 3 participantes»).
+String _textoParticipantes(San san) =>
+    modoReal && san.numeros > san.totalNumeros && sanesReales.estadoDe[san.id] == 'formando'
+        // Faltan personas para el cupo del servidor: «2 de 3 participantes» / «2 de 3 números».
+        ? (san.porNumeros
+            ? '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadSola(san.totalNumeros, san.escala)} de ${cantidadTexto(san.numeros, san.escala)}'
+            : '${san.participaciones.length} de ${cantidadSola(san.numeros, san.escala)} participantes')
+        : '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}';
+
+/// Los accesos del san: «Sorteo de las fechas» y «Cómo cobras en este san». En teléfono van al final de Miembros;
+/// en computadora, debajo de «Atrasadas».
+List<Widget> _accesosDelSan(San san) => <Widget>[
+      if (_clavePara(san) != null) _filaSorteo(san),
+      if (puedeOrganizar(san))
         Grupo(
           titulo: 'Cómo cobras en este san',
           hijos: <Widget>[
@@ -954,10 +1360,7 @@ class _PestanaMiembros extends StatelessWidget {
             ),
           ],
         ),
-      ],
-    );
-  }
-}
+    ];
 
 /// La clave del sorteo en corto: los primeros 8 caracteres en grupos de cuatro («7e1d 3bb7…»); la entera se ve en
 /// «Cómo se comprueba». Una clave corta (de la maqueta) se deja como está.

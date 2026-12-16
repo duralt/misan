@@ -283,9 +283,12 @@ List<Widget> botonesDeDivision(BuildContext context, DivisionReal d) {
 
 /// «Divisiones» en la pantalla del san: una fila por división, con sus botones.
 class TarjetaDivisiones extends StatelessWidget {
-  const TarjetaDivisiones({super.key, required this.san});
+  const TarjetaDivisiones({super.key, required this.san, this.margen = const EdgeInsets.fromLTRB(16, 16, 16, 0)});
 
   final San san;
+
+  /// En computadora va arriba a la derecha, sin el margen del teléfono.
+  final EdgeInsets margen;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +297,7 @@ class TarjetaDivisiones extends StatelessWidget {
       builder: (BuildContext context, Widget? _) {
         final List<DivisionReal> lista = divisionesReales.de(san.id);
         if (divisionesReales.disponible != true || lista.isEmpty) return const SizedBox.shrink();
-        return Grupo(titulo: 'Divisiones', hijos: <Widget>[
+        return Grupo(titulo: 'Divisiones', margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
           for (final DivisionReal d in lista) _FilaDivision(key: ValueKey<String>('division-${d.id}'), division: d),
         ]);
       },

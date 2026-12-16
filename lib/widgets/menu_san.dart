@@ -82,20 +82,15 @@ void exportarSan(BuildContext context, San san) {
   descargarConAviso(context, nombre, exportarXlsx(san));
 }
 
-/// El menú ⋮ «Más opciones» de los detalles de san. Quien administra ve las cuatro entradas;
-/// quien participa, solo el estado de cuenta.
-class MenuSan extends StatelessWidget {
-  const MenuSan({super.key, required this.san});
+/// El menú trae «Cuadre del san» / «Mi cuadre» (en el modo real, solo con el san andando).
+bool menuSanConCuadre(San san) => !modoReal || sanesReales.estadoDe[san.id] != 'formando';
 
-  final San san;
+/// El menú trae «Descargar Excel completo del san» (modo real).
+bool menuSanConExcel(San san) => modoReal && entradaVisible('menuExportarExcel');
 
-  @override
-  Widget build(BuildContext context) {
-    final bool admin = puedeOrganizar(san);
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert_rounded),
-      tooltip: 'Más opciones',
-      onSelected: (String v) {
+/// Lo que hace cada entrada del menú del san ([v] es su valor). La usan el menú y, en computadora, los botones
+/// «Cuadre del san» y «Descargar Excel completo del san» de arriba.
+void elegirEnMenuSan(BuildContext context, San san, String v) {
         // En el modo real solo el cuadre y pedir salir están conectados; lo demás abre la hoja.
         if (modoReal) {
           if (v == 'cuadre') {
@@ -158,7 +153,25 @@ class MenuSan extends StatelessWidget {
             Navigator.of(context).pushNamed('/proximo', arguments: san);
             break;
         }
-      },
+}
+
+/// El menú ⋮ «Más opciones» de los detalles de san. Quien administra ve las cuatro entradas;
+/// quien participa, solo el estado de cuenta.
+class MenuSan extends StatelessWidget {
+  const MenuSan({super.key, required this.san, this.sinAtajos = false});
+
+  final San san;
+
+  /// En computadora el cuadre y el Excel ya están a la vista como botones: no se repiten en el menú.
+  final bool sinAtajos;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool admin = puedeOrganizar(san);
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert_rounded),
+      tooltip: 'Más opciones',
+      onSelected: (String v) => elegirEnMenuSan(context, san, v),
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         if (_tieneEstado(san))
           const PopupMenuItem<String>(
@@ -166,7 +179,7 @@ class MenuSan extends StatelessWidget {
             child: Text('Estado de cuenta (PDF)'),
           ),
         // En el modo real, el cuadre solo con el san andando (antes no hay nada que cuadrar).
-        if (!modoReal || sanesReales.estadoDe[san.id] != 'formando')
+        if (menuSanConCuadre(san) && !sinAtajos)
           PopupMenuItem<String>(
             value: 'cuadre',
             child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
@@ -184,7 +197,7 @@ class MenuSan extends StatelessWidget {
         if (modoReal && ofreceDividirReal(san))
           PopupMenuItem<String>(value: 'dividir', child: Text(etiquetaDeDividirReal(san))),
         // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
-        if (modoReal && entradaVisible('menuExportarExcel'))
+        if (menuSanConExcel(san) && !sinAtajos)
           const PopupMenuItem<String>(value: 'excel', child: Text('Descargar Excel completo del san')),
         if (modoReal && formasDeCobro.disponible == true && (formasDeCobro.de(san.id)?.puedoCambiar ?? false))
           const PopupMenuItem<String>(value: 'formaCobro', child: Text('Cómo cobro en este san')),
