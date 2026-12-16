@@ -96,9 +96,15 @@ class MarcoApp extends StatelessWidget {
               children: <Widget>[
                 SizedBox(width: riel ? anchoRiel : 0, child: riel ? const RielEscritorio() : null),
                 Expanded(
-                  child: MediaQuery(
-                    data: mq.copyWith(size: Size(ancho, mq.size.height)),
-                    child: child,
+                  // Contenedor propio: la barrera de cada ruta (BlockSemantics) tapa lo de debajo dentro del área,
+                  // no el riel; sin esto el lector de pantalla no veía el riel.
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: MediaQuery(
+                      data: mq.copyWith(size: Size(ancho, mq.size.height)),
+                      child: child,
+                    ),
                   ),
                 ),
               ],

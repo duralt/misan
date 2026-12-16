@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/main.dart';
+import 'package:misan/widgets/marco_escritorio.dart';
+
+import 'real_ayuda.dart';
+import 'servidor_falso.dart';
+
+/// E2–E5 · Las pantallas rediseñadas para computadora (Inicio, un san por dentro y Pagos), a 1280×800 y otros
+/// anchos; y a 390×844 siguen como hoy. Datos inventados.
+void main() {
+  Future<void> abrir(WidgetTester tester, [String ruta = '/']) async {
+    await tester.pumpWidget(MisanApp(rutaInicial: ruta));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> cerrar(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
+  }
+
+  void ventana(WidgetTester tester, double ancho, double alto) {
+    tester.view.physicalSize = Size(ancho, alto);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+  }
+
+  Map<String, Object?> cuota(String fecha, String fechaId, int n, String miembro, String nombre, int debe,
+          {int enviado = 0, int confirmado = 0}) =>
+      <String, Object?>{
+        'san_id': 's-1',
+        'fecha_id': fechaId,
+        'n': n,
+        'fecha': fecha,
+        'miembro_id': miembro,
+        'nombre': nombre,
+        'debe': debe,
+        'enviado': enviado,
+        'confirmado': confirmado,
+        'al_dia': confirmado >= debe,
+        'bruto': 0,
+        'cuota_propia': 0,
+        'ganancia': 0,
+        'neto': 0,
+        'cubierto': 0,
+        'debe_a_quien_cubrio': 0,
+      };
+
+  /// Elena M. está en dos sanes: «San de la oficina» (organiza Marisol R.; Elena debe la cuota de una fecha ya
+  /// pasada y le toca confirmar un pago de Yudelka P.) y uno que ella organiza y se está armando. [gente] cambia
+  /// cuántas personas tiene el de la oficina (una fecha por persona).
+  ServidorFalso servidorDeElena({int gente = 4, String nombreLargo = 'San de diciembre'}) {
+    final ServidorFalso f = servidorConSesion(nombre: 'Elena', apellido: 'Marte');
+    const List<String> nombres = <String>[
+      'Marisol Reyes', 'Elena Marte', 'Ramón Tejada', 'Yudelka Peña', 'Carlos Díaz', 'Nelly Cruz', 'Julio Abreu',
+      'Rosa Vidal',
+    ];
+    f.tablas['sanes']!.add(filaSan(nombre: 'San de la oficina', cupo: gente, numerosPorFecha: 1, tope: 1, cuota: 2000));
+    f.tablas['sanes']!.add(filaSan(id: 's-2', nombre: nombreLargo, estado: 'formando', organizadoraId: 'p-1', cupo: 10));
+    f.tablas['miembros'] = <Map<String, Object?>>[
+      for (int i = 0; i < gente; i++)
+        filaMiembro('m-${i + 1}', 's-1', i == 1 ? 'p-1' : 'p-${i + 10}', '${nombres[i % 8]}${i >= 8 ? ' ${i ~/ 8 + 1}' : ''}',
+            1,
+            rol: i == 0 ? 'organizadora' : 'miembro'),
+      filaMiembro('m-90', 's-2', 'p-1', 'Elena Marte', 1, rol: 'organizadora'),
+    ];
+    f.tablas['fechas'] = <Map<String, Object?>>[
+      filaFecha('f-1', 's-1', 1, '2020-01-15', entregada: true),
+      for (int i = 1; i < gente; i++) filaFecha('f-${i + 1}', 's-1', i + 1, '${2030 + i ~/ 12}-${(i % 12 + 1).toString().padLeft(2, '0')}-15'),
+    ];
+    f.tablas['cobros'] = <Map<String, Object?>>[
+      for (int i = 0; i < gente; i++) filaCobro('c-${i + 1}', 'f-${i + 1}', 'm-${i + 1}', 1),
+    ];
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      cuota('2020-01-15', 'f-1', 1, 'm-2', 'Elena Marte', 2000),
+      cuota('2020-01-15', 'f-1', 1, 'm-3', 'Ramón Tejada', 2000, enviado: 2000),
+    ];
+    f.respuestasRpc['mis_pagos_de_fecha'] = <Object?>[
+      <String, Object?>{
+        'para_miembro_id': 'm-1',
+        'para_nombre': 'Marisol Reyes',
+        'monto': 2000,
+        'estado': 'pendiente',
+        'via': 'directo',
+        'cubierta_por': null,
+      },
+    ];
+    f.tablas['pagos'] = <Map<String, Object?>>[
+      <String, Object?>{
+        'id': 'g-1',
+        'fecha_id': 'f-2',
+        'de_miembro_id': 'm-4',
+        'para_miembro_id': 'm-2',
+        'tipo': 'cuota',
+        'monto': 2000,
+        'estado': 'enviado',
+        'captura_path': null,
+        'enviado': '2030-02-14T10:00:00Z',
+        'cubierta_id': null,
+        'salida_id': null,
+      },
+    ];
+    return f;
+  }
+
+  Finder enColumna(Finder f) => find.ancestor(of: f, matching: find.byType(ColumnaCentrada));
+
+  group('E2 · Inicio', () {
+    testWidgets('a 1280×800: saludo, «Te toca» en tarjetas, «Para organizar» y la rejilla de sanes, sin desbordes',
+        (WidgetTester tester) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      prepararReal(servidorDeElena());
+      ventana(tester, 1280, 800);
+      await abrir(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Hola, Elena'), findsOneWidget);
+      // Inicio va a lo ancho, no en la columna de 640.
+      expect(enColumna(find.text('Hola, Elena')), findsNothing);
+      expect(tester.getSize(find.text('Tus sanes')).width, greaterThan(0));
+      for (final String titulo in <String>['Hola, Elena', 'Te toca', 'Tus sanes']) {
+        expect(tester.getSemantics(find.text(titulo)), containsSemantics(isHeader: true), reason: titulo);
+      }
+      expect(find.textContaining('1 cuota por pagar'), findsOneWidget);
+      expect(find.text('1 pago por confirmar'), findsOneWidget);
+      expect(find.text('Para organizar (1)'), findsOneWidget);
+      expect(find.text('San de la oficina'), findsWidgets);
+      expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
+      expect(find.bySemanticsLabel('Avisos'), findsOneWidget);
+      // Las dos tarjetas de sanes van lado a lado.
+      final Finder oficina = find.text('San de la oficina').last;
+      final Finder diciembre = find.text('San de diciembre').last;
+      expect(tester.getTopLeft(oficina).dy, closeTo(tester.getTopLeft(diciembre).dy, 1));
+      // «Sanes» lleva a la pestaña de los sanes.
+      await tester.tap(find.widgetWithText(TextButton, 'Sanes'));
+      await tester.pumpAndSettle();
+      expect(pestanaPrincipal.value, 1);
+      h.dispose();
+      await cerrar(tester);
+    });
+
+    testWidgets('a 390×844 Inicio sigue como hoy: banda, barra de abajo y una sola columna',
+        (WidgetTester tester) async {
+      prepararReal(servidorDeElena());
+      ventana(tester, 390, 844);
+      await abrir(tester);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(RielEscritorio), findsNothing);
+      expect(tester.getSize(find.byType(Scaffold).first).width, 390);
+      expect(find.text('Hola, Elena'), findsOneWidget);
+      expect(find.textContaining('1 cuota por pagar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin sanes: el vacío y «Unirme con un código» a lo ancho', (WidgetTester tester) async {
+      prepararReal(servidorConSesion(nombre: 'Rosa', apellido: 'Vidal'));
+      ventana(tester, 1280, 800);
+      await abrir(tester);
+      expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+      expect(find.text('Nada por ahora'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
+}
