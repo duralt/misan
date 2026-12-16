@@ -29,7 +29,10 @@ void main() {
 
   Future<void> abrirHoja(WidgetTester tester, {required String? nombre}) async {
     telefonoReal(tester);
-    final ServidorFalso f = nombre == null ? servidorConSesion(nombre: '', apellido: '') : servidorConSesion();
+    // 0.35.3: la invitación lee los sanes de la cuenta al abrir; la cuenta del servidor falso lleva el mismo nombre.
+    final ServidorFalso f = nombre == null
+        ? servidorConSesion(nombre: '', apellido: '')
+        : servidorConSesion(nombre: nombre.split(' ').first, apellido: nombre.split(' ').skip(1).join(' '));
     f.respuestasRpc['mi_celular'] = <Object?>[];
     f.respuestasRpc['ver_invitacion'] = <Object?>[invitacionGeneral()];
     prepararReal(f);
