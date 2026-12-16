@@ -3327,11 +3327,13 @@ def r22():
             print("      R22 aviso: no se encontró el botón «Unirme con un código» por rol+nombre (no se exige)", flush=True)
         exige(forma_de_navegacion(p) != "barra", "a 1440 px NO debe verse la barra de abajo del celular", p)
         p.screenshot(path=os.path.join(CAPTURAS_ESCRITORIO, "1-inicio.png"))
+        volcar_png("r22-1-inicio", p)   # también al registro: los artefactos no siempre se pueden bajar
         # Pagos desde el riel
         tocar_en_riel(p, "Pagos", "debe poder tocarse «Pagos» en el riel")
         veo(p, r"Tus cuotas y lo que falta confirmar|Para ahora|Más adelante", "al tocar «Pagos» en el riel debe verse la pantalla de Pagos", espera=20)
         p.wait_for_timeout(1500)
         p.screenshot(path=os.path.join(CAPTURAS_ESCRITORIO, "3-pagos.png"))
+        volcar_png("r22-3-pagos", p)   # también al registro: los artefactos no siempre se pueden bajar
         # Sanes → el san
         tocar_en_riel(p, "Sanes", "debe poder tocarse «Sanes» en el riel")
         p.wait_for_timeout(1500)
@@ -3343,6 +3345,7 @@ def r22():
         exige(hay(p, re.escape(nombre)), f"dentro del san debe verse su nombre «{nombre}»", p)
         p.wait_for_timeout(1500)
         p.screenshot(path=os.path.join(CAPTURAS_ESCRITORIO, "2-san.png"))
+        volcar_png("r22-2-san", p)   # también al registro: los artefactos no siempre se pueden bajar
         exige(forma_de_navegacion(p) != "barra", "dentro del san, a 1440 px, tampoco debe verse la barra de abajo", p)
     finally:
         u.TACTIL[0] = tactil_antes
