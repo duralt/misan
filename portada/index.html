@@ -286,6 +286,12 @@ html.cubierta #carga{opacity:1;visibility:visible;transition:none}
 /* la escena de celular se queda en la columna, centrada */
 svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 .cab{display:contents}
+/* calculadora */
+.c-ctrls{display:contents}
+#otro-msg:empty{margin-top:-10px!important}
+#otro-monto::placeholder{color:#6E5148;opacity:1}
+#otro-monto:focus-visible{outline:none}
+.c-otro:focus-within{outline:3px solid #241612;outline-offset:3px}
 /*CSS-NUEVO*/
 </style>
 <script>if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){document.documentElement.className+=" espera cubierta";}</script>
@@ -365,115 +371,119 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <p class="tx" style="margin: 0; font-size: 16px; line-height: 1.55; color: #E9DCD5">Escoge tu turno y mira qué día te toca cobrar.</p>
 </div>
 <div class="claro" style="margin-top: 10px; background: #FFFCFA; color: #241612; border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 22px">
-<p style="margin: 0; padding: 10px 14px; border-radius: 14px; background: #FCEBC2; color: #8E2A1B; font-size: 13px; line-height: 1.4; font-weight: 600">Ejemplo: en MiSan tú pones tus propios números y fechas</p>
+<p style="margin: 0; padding: 10px 14px; border-radius: 14px; background: #FCEBC2; color: #8E2A1B; font-size: 13px; line-height: 1.4; font-weight: 600" class="c-ej">Ejemplo: en MiSan tú pones tus propios números y fechas</p>
 
-<div class="oscuro" style="background: #241612; color: #F7F2EE; border-radius: 22px; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
-<div style="display: flex; flex-direction: column; gap: 2px">
+<div class="oscuro c-turno" style="background: #241612; color: #F7F2EE; border-radius: 22px; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px" class="c-tcab">
+<div style="display: flex; flex-direction: column; gap: 2px" class="c-tnom">
 <span id="lbl-turno" style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 24px; line-height: 1.1; font-weight: 700; color: #F7F2EE">Tu turno</span>
 <span style="font-size: 13px; color: #E9DCD5">Cuándo cobras tú</span>
 </div>
-<div role="group" aria-labelledby="lbl-turno" style="display: flex; align-items: center; gap: 4px">
-<button type="button" class="tap" data-h="10" aria-label="Turno anterior" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #6E5148; background: #33221D; color: #F7F2EE; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
+<div role="group" aria-labelledby="lbl-turno" style="display: flex; align-items: center; gap: 4px" class="c-paso">
+<button type="button" class="tap" data-h="8" aria-label="Turno anterior" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #6E5148; background: #33221D; color: #F7F2EE; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
 <span style="min-width: 44px; text-align: center; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 36px; font-weight: 800; line-height: 1; color: #F2B33D">07</span>
-<button type="button" class="tap" data-h="11" aria-label="Turno siguiente" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #F7F2EE; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"></path></svg></button>
+<button type="button" class="tap" data-h="9" aria-label="Turno siguiente" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #F7F2EE; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"></path></svg></button>
 </div>
 </div>
-<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+<div style="--cols: 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px" class="c-turnos">
 
-<button type="button" class="tap" data-h="12" aria-pressed="false" aria-label="Turno 1, Elena M." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">01</button>
+<button type="button" class="tap" data-h="10" aria-pressed="false" aria-label="Turno 1, Elena M." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">01</button>
 
-<button type="button" class="tap" data-h="13" aria-pressed="false" aria-label="Turno 2, Ramón T." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">02</button>
+<button type="button" class="tap" data-h="11" aria-pressed="false" aria-label="Turno 2, Ramón T." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">02</button>
 
-<button type="button" class="tap" data-h="14" aria-pressed="false" aria-label="Turno 3, Yudelka P." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">03</button>
+<button type="button" class="tap" data-h="12" aria-pressed="false" aria-label="Turno 3, Yudelka P." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">03</button>
 
-<button type="button" class="tap" data-h="15" aria-pressed="false" aria-label="Turno 4, Carlos D." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">04</button>
+<button type="button" class="tap" data-h="13" aria-pressed="false" aria-label="Turno 4, Carlos D." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">04</button>
 
-<button type="button" class="tap" data-h="16" aria-pressed="false" aria-label="Turno 5, Marisol R." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">05</button>
+<button type="button" class="tap" data-h="14" aria-pressed="false" aria-label="Turno 5, Marisol R." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">05</button>
 
-<button type="button" class="tap" data-h="17" aria-pressed="false" aria-label="Turno 6, Luis F." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">06</button>
+<button type="button" class="tap" data-h="15" aria-pressed="false" aria-label="Turno 6, Luis F." style="height: 44px; border-radius: 12px; border: 1.5px solid #4A3630; background: #4A3630; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">06</button>
 
-<button type="button" class="tap" data-h="18" aria-pressed="true" aria-label="Turno 7, tu turno" style="height: 44px; border-radius: 12px; border: 1.5px solid #F2B33D; background: #F2B33D; color: #241612; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">07</button>
+<button type="button" class="tap" data-h="16" aria-pressed="true" aria-label="Turno 7, tu turno" style="height: 44px; border-radius: 12px; border: 1.5px solid #F2B33D; background: #F2B33D; color: #241612; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">07</button>
 
-<button type="button" class="tap" data-h="19" aria-pressed="false" aria-label="Turno 8, Pedro S." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">08</button>
+<button type="button" class="tap" data-h="17" aria-pressed="false" aria-label="Turno 8, Pedro S." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">08</button>
 
-<button type="button" class="tap" data-h="20" aria-pressed="false" aria-label="Turno 9, Rosa V." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">09</button>
+<button type="button" class="tap" data-h="18" aria-pressed="false" aria-label="Turno 9, Rosa V." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">09</button>
 
-<button type="button" class="tap" data-h="21" aria-pressed="false" aria-label="Turno 10, Miguel A." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">10</button>
+<button type="button" class="tap" data-h="19" aria-pressed="false" aria-label="Turno 10, Miguel A." style="height: 44px; border-radius: 12px; border: 1.5px solid #6E5148; background: #241612; color: #F7F2EE; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">10</button>
 
 </div>
-<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5">Toca un número. Antes que tú cobran: Elena M., Ramón T. y 4 más.</p>
-<div aria-live="polite" style="border-top: 1px solid rgba(247,242,238,0.18); padding-top: 14px; display: flex; flex-direction: column; gap: 4px">
-<span style="font-size: 14px; color: #E9DCD5">Te toca cobrar el</span>
-<span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #F2B33D">14 de marzo de 2027</span>
-<span style="font-size: 14px; line-height: 1.45; color: #E9DCD5">Te toca en unas 6 quincenas (unos 3 meses) desde que empieza el san.</span>
+<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5" class="c-antes">Toca un número. Antes que tú cobran: Elena M., Ramón T. y 4 más.</p>
+<div aria-live="polite" style="border-top: 1px solid rgba(247,242,238,0.18); padding-top: 14px; display: flex; flex-direction: column; gap: 4px" class="c-res">
+<span style="font-size: 14px; color: #E9DCD5" class="c-rl">Te toca cobrar el</span>
+<span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #F2B33D" class="c-fecha">16 de marzo de 2027</span>
+<span style="font-size: 14px; line-height: 1.45; color: #E9DCD5" class="c-falta">Te toca en unas 6 quincenas (unos 3 meses) desde que empieza el san.</span>
 </div>
 </div>
 
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
+<div class="c-ctrls">
+<div class="c-per" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
 <span id="lbl-personas" style="font-size: 15px; font-weight: 600">Personas</span>
 <div role="group" aria-labelledby="lbl-personas" style="display: flex; align-items: center; gap: 6px">
-<button type="button" class="tap" data-h="22" aria-label="Quitar una persona" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
+<button type="button" class="tap" data-h="20" aria-label="Quitar una persona" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
 <span style="min-width: 44px; text-align: center; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 28px; font-weight: 700; line-height: 1">10</span>
-<button type="button" class="tap" data-h="23" aria-label="Agregar una persona" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"></path></svg></button>
+<button type="button" class="tap" data-h="21" aria-label="Agregar una persona" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"></path></svg></button>
 </div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px" class="c-cuo">
 <span id="lbl-cuota" style="font-size: 15px; font-weight: 600">Cuota por número</span>
-<div role="group" aria-labelledby="lbl-cuota" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px">
+<div class="c-atajos" role="group" aria-labelledby="lbl-cuota" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px">
 
-<button type="button" class="tap" data-h="24" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$500</button>
+<button type="button" class="tap" data-h="22" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$500</button>
 
-<button type="button" class="tap" data-h="25" aria-pressed="true" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600; padding: 0 4px">RD$1,000</button>
+<button type="button" class="tap" data-h="23" aria-pressed="true" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600; padding: 0 4px">RD$1,000</button>
 
-<button type="button" class="tap" data-h="26" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$2,000</button>
+<button type="button" class="tap" data-h="24" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$2,000</button>
 
-<button type="button" class="tap" data-h="27" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$5,000</button>
+<button type="button" class="tap" data-h="25" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 4px">RD$5,000</button>
 
+<label class="c-otro" data-estado="vacio" style="grid-column: 1 / -1; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; box-sizing: border-box; cursor: text"><span aria-hidden="true" style="font-size: 15px; font-weight: 600; color: #8E2A1B">RD$</span><input id="otro-monto" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Otro monto" aria-label="Otro monto, en pesos" aria-describedby="otro-msg" aria-invalid="false" value="" data-hc="26" style="flex: 1 1 auto; min-width: 0; width: 100%; height: 44px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; font-weight: 600; padding: 0"></label>
 </div>
+<p id="otro-msg" class="c-msg" aria-live="polite" style="margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; color: #A8341F"></p>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div class="c-fre" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
 <span id="lbl-freq" style="font-size: 15px; font-weight: 600">Cada cuánto</span>
 <div role="group" aria-labelledby="lbl-freq" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
 
-<button type="button" class="tap" data-h="28" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 2px">Semanal</button>
+<button type="button" class="tap" data-h="27" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 2px">Semanal</button>
 
-<button type="button" class="tap" data-h="29" aria-pressed="true" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600; padding: 0 2px">Quincenal</button>
+<button type="button" class="tap" data-h="28" aria-pressed="true" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600; padding: 0 2px">Quincenal</button>
 
-<button type="button" class="tap" data-h="30" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 2px">Mensual</button>
+<button type="button" class="tap" data-h="29" aria-pressed="false" style="min-height: 48px; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600; padding: 0 2px">Mensual</button>
 
 </div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div class="c-fec" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
 <label for="fecha-inicio" style="font-size: 15px; font-weight: 600">Fecha de inicio</label>
-<input id="fecha-inicio" type="date" value="2026-12-14" data-hc="31" style="min-height: 48px; box-sizing: border-box; width: 100%; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; font: inherit; font-size: 16px; padding: 0 14px">
+<input id="fecha-inicio" type="date" value="2026-12-16" data-hc="30" style="min-height: 48px; box-sizing: border-box; width: 100%; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; font: inherit; font-size: 16px; padding: 0 14px">
+</div>
 </div>
 
-<div style="background: #F7F2EE; border-radius: 20px; padding: 4px 16px">
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0">
-<span style="font-size: 14px; color: #6E5148">Cuando te toque recibes</span>
-<span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #8E2A1B">RD$10,000</span>
-<span style="font-size: 13px; color: #6E5148">10 personas × RD$1,000</span>
+<div style="background: #F7F2EE; border-radius: 20px; padding: 4px 16px" class="c-recibes">
+<div class="c-rec" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0; container-type: inline-size">
+<span class="c-recl" style="font-size: 14px; color: #6E5148">Cuando te toque recibes</span>
+<span class="c-cifra" style="--n: 9; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; font-size: min(32px, calc(100cqi * 1.55 / var(--n))); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #8E2A1B; white-space: nowrap">RD$10,000</span>
+<span class="c-form" style="font-size: 13px; color: #6E5148">10 personas × RD$1,000</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF" class="c-dato">
 <span style="font-size: 14px; color: #6E5148">Vuelta</span>
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 700">7 de 10</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+<div class="c-dato" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
 <span style="font-size: 14px; color: #6E5148">En todo el san aportas</span>
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 700; text-align: right">RD$10,000</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+<div class="c-dato" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
 <span style="font-size: 14px; color: #6E5148">El san termina el</span>
-<span style="font-size: 15px; font-weight: 600; text-align: right">28 de abril de 2027</span>
+<span style="font-size: 15px; font-weight: 600; text-align: right">30 de abril de 2027</span>
 </div>
 </div>
-<p style="margin: -6px 4px 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: #241612">En un san recibes lo mismo que pones. Lo que cambia es cuándo te toca.</p>
+<p class="c-frase" style="margin: -6px 4px 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: #241612">En un san recibes lo mismo que pones. <span class="c-oro">Lo que cambia es cuándo te toca.</span></p>
 </div>
-<a href="https://app.misan.do/" class="tap" style="margin-top: 10px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; background: #A8341F; color: #FFFCFA; font-size: 17px; font-weight: 600; text-decoration: none">Armar este san en MiSan<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"></path></svg></a>
+<a href="https://app.misan.do/" class="tap c-cta" style="margin-top: 10px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; background: #A8341F; color: #FFFCFA; font-size: 17px; font-weight: 600; text-decoration: none">Armar este san en MiSan<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"></path></svg></a>
 </div>
 </section>
 
@@ -483,17 +493,17 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <h2 class="t2" style="margin: 0; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.035em">Cómo funciona</h2>
 <div style="display: flex; flex-direction: column; gap: 8px">
 
-<button type="button" class="tap" data-h="32" aria-pressed="true" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
+<button type="button" class="tap" data-h="31" aria-pressed="true" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 800; color: #F2B33D">01</span>
 <span style="font-size: 16px; font-weight: 600">Arma el san</span>
 </button>
 
-<button type="button" class="tap" data-h="33" aria-pressed="false" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
+<button type="button" class="tap" data-h="32" aria-pressed="false" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 800; color: #A8341F">02</span>
 <span style="font-size: 16px; font-weight: 600">Invita por WhatsApp</span>
 </button>
 
-<button type="button" class="tap" data-h="34" aria-pressed="false" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
+<button type="button" class="tap" data-h="33" aria-pressed="false" style="min-height: 58px; border-radius: 18px; border: 1.5px solid #EAD9CF; background: #FFFCFA; color: #241612; display: flex; align-items: center; gap: 14px; padding: 0 18px; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 800; color: #A8341F">03</span>
 <span style="font-size: 16px; font-weight: 600">Todos ven lo mismo</span>
 </button>
@@ -621,7 +631,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <div style="display: flex; flex-direction: column; gap: 10px">
 
 <div style="border-radius: 20px; border: 1.5px solid #241612; background: #241612; overflow: hidden">
-<button type="button" class="tap" data-h="35" aria-expanded="true" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #F7F2EE; text-align: left">
+<button type="button" class="tap" data-h="34" aria-expanded="true" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #F7F2EE; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 21px; line-height: 1.2; font-weight: 700">Organizas un san</span>
 <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #F2B33D; display: flex; align-items: center; justify-content: center; transform: rotate(180deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5l4 4 4-4"></path></svg></span>
 </button>
@@ -631,7 +641,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-radius: 20px; border: 1.5px solid #EAD9CF; background: #FFFCFA; overflow: hidden">
-<button type="button" class="tap" data-h="36" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" class="tap" data-h="35" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 21px; line-height: 1.2; font-weight: 700">Te invitaron a un san</span>
 <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #F7F2EE; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5l4 4 4-4"></path></svg></span>
 </button>
@@ -639,7 +649,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-radius: 20px; border: 1.5px solid #EAD9CF; background: #FFFCFA; overflow: hidden">
-<button type="button" class="tap" data-h="37" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" class="tap" data-h="36" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 21px; line-height: 1.2; font-weight: 700">Tu gente está lejos</span>
 <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #F7F2EE; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5l4 4 4-4"></path></svg></span>
 </button>
@@ -698,17 +708,17 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <h2 class="t2" style="margin: 0; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.035em">Preguntas</h2>
 <div role="group" aria-label="Temas de las preguntas" style="display: flex; flex-wrap: wrap; gap: 8px">
 
-<button type="button" class="tap" data-h="38" aria-pressed="true" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600">El dinero</button>
+<button type="button" class="tap" data-h="37" aria-pressed="true" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #241612; background: #241612; color: #F7F2EE; font-size: 15px; font-weight: 600">El dinero</button>
 
-<button type="button" class="tap" data-h="39" aria-pressed="false" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #D9C4B8; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600">El san</button>
+<button type="button" class="tap" data-h="38" aria-pressed="false" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #D9C4B8; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600">El san</button>
 
-<button type="button" class="tap" data-h="40" aria-pressed="false" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #D9C4B8; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600">Tu cuenta</button>
+<button type="button" class="tap" data-h="39" aria-pressed="false" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #D9C4B8; background: #FFFCFA; color: #241612; font-size: 15px; font-weight: 600">Tu cuenta</button>
 
 </div>
 <div style="border-top: 1.5px solid #241612">
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="41" aria-expanded="true" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="40" aria-expanded="true" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿MiSan guarda o mueve el dinero?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #241612; display: flex; align-items: center; justify-content: center; transform: rotate(45deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#F7F2EE" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -718,7 +728,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="42" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="41" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿MiSan es un banco, una cooperativa o una financiera?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EAD9CF; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -726,7 +736,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="43" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="42" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿Cómo se paga entonces?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EAD9CF; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -734,7 +744,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="44" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="43" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿Y si alguien no paga?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EAD9CF; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -742,7 +752,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="45" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="44" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿El comprobante prueba que el dinero llegó?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EAD9CF; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -750,7 +760,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 
 <div style="border-bottom: 1.5px solid #241612">
-<button type="button" data-h="46" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
+<button type="button" data-h="45" aria-expanded="false" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; background: transparent; color: #241612; text-align: left">
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 19px; line-height: 1.25; font-weight: 600">¿Cuánto cuesta?</span>
 <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EAD9CF; display: flex; align-items: center; justify-content: center; transform: rotate(0deg); transition: transform 250ms cubic-bezier(.2,.7,.3,1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#241612" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M8 3v10"></path></svg></span>
 </button>
@@ -851,34 +861,35 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <p class="tx" style="margin: 0; font-size: 16px; line-height: 1.55; color: #E9DCD5">Escoge tu turno y mira qué día te toca cobrar.</p>
 </div>
 <div class="claro" style="margin-top: 10px; background: #FFFCFA; color: #241612; border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 22px">
-<p style="margin: 0; padding: 10px 14px; border-radius: 14px; background: #FCEBC2; color: #8E2A1B; font-size: 13px; line-height: 1.4; font-weight: 600">Ejemplo: en MiSan tú pones tus propios números y fechas</p>
+<p class="c-ej" style="margin: 0; padding: 10px 14px; border-radius: 14px; background: #FCEBC2; color: #8E2A1B; font-size: 13px; line-height: 1.4; font-weight: 600">Ejemplo: en MiSan tú pones tus propios números y fechas</p>
 
-<div class="oscuro" style="background: #241612; color: #F7F2EE; border-radius: 22px; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
-<div style="display: flex; flex-direction: column; gap: 2px">
+<div class="oscuro c-turno" style="background: #241612; color: #F7F2EE; border-radius: 22px; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div class="c-tcab" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+<div class="c-tnom" style="display: flex; flex-direction: column; gap: 2px">
 <span id="lbl-turno" style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 24px; line-height: 1.1; font-weight: 700; color: #F7F2EE">Tu turno</span>
 <span style="font-size: 13px; color: #E9DCD5">Cuándo cobras tú</span>
 </div>
-<div role="group" aria-labelledby="lbl-turno" style="display: flex; align-items: center; gap: 4px">
+<div class="c-paso" role="group" aria-labelledby="lbl-turno" style="display: flex; align-items: center; gap: 4px">
 <button type="button" class="tap" onClick="{%turnoMenos%}" disabled="{%turnoMenosOff%}" aria-label="Turno anterior" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #6E5148; background: #33221D; color: #F7F2EE; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
 <span style="min-width: 44px; text-align: center; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 36px; font-weight: 800; line-height: 1; color: #F2B33D">{%miTurnoNum%}</span>
 <button type="button" class="tap" onClick="{%turnoMas%}" disabled="{%turnoMasOff%}" aria-label="Turno siguiente" style="width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid #F7F2EE; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"></path></svg></button>
 </div>
 </div>
-<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+<div class="c-turnos" style="--cols: {%turnoCols%}; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
 <sc-for list="{%turnos%}" as="t" hint-placeholder-count="10">
 <button type="button" class="tap" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}" aria-label="Turno {%t.k%}, {%t.nombre%}" style="height: 44px; border-radius: 12px; border: 1.5px solid {%t.bd%}; background: {%t.bg%}; color: {%t.fg%}; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 16px; font-weight: 700; padding: 0">{%t.num%}</button>
 </sc-for>
 </div>
-<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5">Toca un número. Antes que tú cobran: {%antes%}.</p>
-<div aria-live="polite" style="border-top: 1px solid rgba(247,242,238,0.18); padding-top: 14px; display: flex; flex-direction: column; gap: 4px">
-<span style="font-size: 14px; color: #E9DCD5">Te toca cobrar el</span>
-<span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #F2B33D">{%fechaCobro%}</span>
-<span style="font-size: 14px; line-height: 1.45; color: #E9DCD5">{%falta%}</span>
+<p class="c-antes" style="margin: 0; font-size: 13px; line-height: 1.45; color: #E9DCD5">Toca un número. Antes que tú cobran: {%antes%}.</p>
+<div class="c-res" aria-live="polite" style="border-top: 1px solid rgba(247,242,238,0.18); padding-top: 14px; display: flex; flex-direction: column; gap: 4px">
+<span class="c-rl" style="font-size: 14px; color: #E9DCD5">Te toca cobrar el</span>
+<span class="c-fecha" style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #F2B33D">{%fechaCobro%}</span>
+<span class="c-falta" style="font-size: 14px; line-height: 1.45; color: #E9DCD5">{%falta%}</span>
 </div>
 </div>
 
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
+<div class="c-ctrls">
+<div class="c-per" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
 <span id="lbl-personas" style="font-size: 15px; font-weight: 600">Personas</span>
 <div role="group" aria-labelledby="lbl-personas" style="display: flex; align-items: center; gap: 6px">
 <button type="button" class="tap" onClick="{%menos%}" disabled="{%menosOff%}" aria-label="Quitar una persona" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"></path></svg></button>
@@ -887,16 +898,18 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div class="c-cuo" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
 <span id="lbl-cuota" style="font-size: 15px; font-weight: 600">Cuota por número</span>
-<div role="group" aria-labelledby="lbl-cuota" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px">
+<div class="c-atajos" role="group" aria-labelledby="lbl-cuota" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px">
 <sc-for list="{%cuotas%}" as="c" hint-placeholder-count="4">
 <button type="button" class="tap" onClick="{%c.pick%}" aria-pressed="{%c.pressed%}" style="min-height: 48px; border-radius: 14px; border: 1.5px solid {%c.bd%}; background: {%c.bg%}; color: {%c.fg%}; font-size: 15px; font-weight: 600; padding: 0 4px">{%c.label%}</button>
 </sc-for>
+<label class="c-otro" data-estado="{%otroEstado%}" style="grid-column: 1 / -1; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 14px; border: 1.5px solid {%otroBd%}; background: #FFFCFA; color: #241612; box-sizing: border-box; cursor: text"><span aria-hidden="true" style="font-size: 15px; font-weight: 600; color: #8E2A1B">RD$</span><input id="otro-monto" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Otro monto" aria-label="Otro monto, en pesos" aria-describedby="otro-msg" aria-invalid="{%otroMal%}" value="{%otroTxt%}" onChange="{%cambiaOtro%}" style="flex: 1 1 auto; min-width: 0; width: 100%; height: 44px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; font-weight: 600; padding: 0"></label>
 </div>
+<p id="otro-msg" class="c-msg" aria-live="polite" style="margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; color: #A8341F">{%otroMsg%}</p>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div class="c-fre" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
 <span id="lbl-freq" style="font-size: 15px; font-weight: 600">Cada cuánto</span>
 <div role="group" aria-labelledby="lbl-freq" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
 <sc-for list="{%freqs%}" as="q" hint-placeholder-count="3">
@@ -905,33 +918,34 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
+<div class="c-fec" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px">
 <label for="fecha-inicio" style="font-size: 15px; font-weight: 600">Fecha de inicio</label>
 <input id="fecha-inicio" type="date" value="{%inicio%}" onChange="{%cambiaFecha%}" style="min-height: 48px; box-sizing: border-box; width: 100%; border-radius: 14px; border: 1.5px solid #EAD9CF; background: #F7F2EE; color: #241612; font: inherit; font-size: 16px; padding: 0 14px">
 </div>
-
-<div style="background: #F7F2EE; border-radius: 20px; padding: 4px 16px">
-<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0">
-<span style="font-size: 14px; color: #6E5148">Cuando te toque recibes</span>
-<span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #8E2A1B">{%recibes%}</span>
-<span style="font-size: 13px; color: #6E5148">{%formula%}</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+
+<div class="c-recibes" style="background: #F7F2EE; border-radius: 20px; padding: 4px 16px">
+<div class="c-rec" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0; container-type: inline-size">
+<span class="c-recl" style="font-size: 14px; color: #6E5148">Cuando te toque recibes</span>
+<span class="c-cifra" style="--n: {%recN%}; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 32px; font-size: min(32px, calc(100cqi * 1.55 / var(--n))); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #8E2A1B; white-space: nowrap">{%recibes%}</span>
+<span class="c-form" style="font-size: 13px; color: #6E5148">{%formula%}</span>
+</div>
+<div class="c-dato" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
 <span style="font-size: 14px; color: #6E5148">Vuelta</span>
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 700">{%miTurno%} de {%personas%}</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+<div class="c-dato" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
 <span style="font-size: 14px; color: #6E5148">En todo el san aportas</span>
 <span style="font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 20px; font-weight: 700; text-align: right">{%aportas%}</span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
+<div class="c-dato" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 0; border-top: 1px solid #EAD9CF">
 <span style="font-size: 14px; color: #6E5148">El san termina el</span>
 <span style="font-size: 15px; font-weight: 600; text-align: right">{%fechaFin%}</span>
 </div>
 </div>
-<p style="margin: -6px 4px 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: #241612">En un san recibes lo mismo que pones. Lo que cambia es cuándo te toca.</p>
+<p class="c-frase" style="margin: -6px 4px 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: #241612">En un san recibes lo mismo que pones. <span class="c-oro">Lo que cambia es cuándo te toca.</span></p>
 </div>
-<a href="https://app.misan.do/" class="tap" style="margin-top: 10px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; background: #A8341F; color: #FFFCFA; font-size: 17px; font-weight: 600; text-decoration: none">Armar este san en MiSan<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"></path></svg></a>
+<a href="https://app.misan.do/" class="tap c-cta" style="margin-top: 10px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; background: #A8341F; color: #FFFCFA; font-size: 17px; font-weight: 600; text-decoration: none">Armar este san en MiSan<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"></path></svg></a>
 </div>
 </section>
 
@@ -1216,7 +1230,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 
   /* ---------- estado ---------- */
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var state = { meta: 0, vuelta: 0, quien: 0, grupo: 0, personas: 10, cuota: 1000, freq: 'quincenal', miTurno: 7, inicio: '', paso: 0, abierta: 0, vista: false };
+  var state = { meta: 0, vuelta: 0, quien: 0, grupo: 0, personas: 10, cuota: 1000, modo: 'atajo', otro: '', freq: 'quincenal', miTurno: 7, inicio: '', paso: 0, abierta: 0, vista: false };
   function setState(p) { for (var k in p) { state[k] = p[k]; } render(); }
 
   /* ---------- valores (porte de renderVals) ---------- */
@@ -1227,7 +1241,14 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
     var dos = function (n) { return (n < 10 ? '0' : '') + n; };
     var cartel = REDUCE && !s.vista;
 
-    var p = s.personas, c = s.cuota, k = Math.min(s.miTurno, p);
+    var p = s.personas, k = Math.min(s.miTurno, p);
+    /* cuota: un atajo, o «Otro monto» (entero de 1 a 9,999,999; se aceptan comas y espacios) */
+    var enOtro = s.modo === 'otro';
+    var otroLimpio = String(s.otro || '').replace(/^\s*RD\$?/i, '').replace(/[,\s]/g, '');
+    var otroN = /^\d+$/.test(otroLimpio) && +otroLimpio >= 1 && +otroLimpio <= 9999999 ? +otroLimpio : null;
+    var c = enOtro ? otroN : s.cuota;
+    var okC = c !== null;
+    var nombreDe = function (i) { return NOMBRES[i] || ('Persona ' + (i + 1)); };
     var FREQ = {
       semanal: { label: 'Semanal', uno: 'una semana', muchos: 'semanas', art: 'unas', porMes: 4 },
       quincenal: { label: 'Quincenal', uno: 'una quincena', muchos: 'quincenas', art: 'unas', porMes: 2 },
@@ -1253,17 +1274,17 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       falta += ' desde que empieza el san.';
     }
     var cuotas = [500, 1000, 2000, 5000].map(function (v) {
-      var on = c === v;
+      var on = !enOtro && c === v;
       return { label: rd(v), pressed: String(on), bg: on ? '#241612' : '#FFFCFA', fg: on ? '#F7F2EE' : '#241612', bd: on ? '#241612' : '#EAD9CF',
-        pick: function () { setState({ cuota: v }); } };
+        pick: function () { setState({ cuota: v, modo: 'atajo', otro: '' }); } };
     });
     var freqs = ['semanal', 'quincenal', 'mensual'].map(function (f) {
       var on = s.freq === f;
       return { label: FREQ[f].label, pressed: String(on), bg: on ? '#241612' : '#FFFCFA', fg: on ? '#F7F2EE' : '#241612', bd: on ? '#241612' : '#EAD9CF',
         pick: function () { setState({ freq: f }); } };
     });
-    var turnos = NOMBRES.slice(0, p).map(function (n, i) {
-      var num = i + 1, mio = num === k, antes = num < k;
+    var turnos = Array.apply(null, Array(p)).map(function (_, i) {
+      var n = nombreDe(i), num = i + 1, mio = num === k, antes = num < k;
       return { num: dos(num), nombre: mio ? 'tu turno' : n, k: num, pressed: String(mio),
         bg: mio ? '#F2B33D' : (antes ? '#4A3630' : '#241612'),
         bd: mio ? '#F2B33D' : (antes ? '#4A3630' : '#6E5148'),
@@ -1285,7 +1306,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       return new Date(y, m, d + n * (s.freq === 'semanal' ? 7 : 15));
     };
     var fecha = function (d) { return d.getDate() + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear(); };
-    var antesN = NOMBRES.slice(0, k - 1);
+    var antesN = Array.apply(null, Array(k - 1)).map(function (_, i) { return nombreDe(i); });
     var antes = antesN.length === 0 ? 'nadie, vas de primero' : (antesN.length <= 3 ? antesN.join(', ') : (antesN.slice(0, 2).join(', ') + ' y ' + (antesN.length - 2) + ' más'));
     var TITULOS = ['Arma el san', 'Invita por WhatsApp', 'Todos ven lo mismo'];
     var pasos = TITULOS.map(function (titulo, i) {
@@ -1376,9 +1397,9 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       }),
       personas: p,
       menosOff: p <= 4,
-      masOff: p >= 20,
+      masOff: p >= 30,
       menos: function () { var np = Math.max(4, p - 1); setState({ personas: np, miTurno: Math.min(s.miTurno, np) }); },
-      mas: function () { setState({ personas: Math.min(20, p + 1) }); },
+      mas: function () { setState({ personas: Math.min(30, p + 1) }); },
       miTurno: k,
       miTurnoNum: dos(k),
       turnoMenosOff: k <= 1,
@@ -1387,9 +1408,17 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       turnoMas: function () { setState({ miTurno: Math.min(p, k + 1) }); },
       cuotas: cuotas,
       freqs: freqs,
-      recibes: rd(p * c),
-      formula: p + ' personas × ' + rd(c),
-      aportas: rd(c * p),
+      recibes: okC ? rd(p * c) : '—',
+      recN: okC ? rd(p * c).length : 3,
+      formula: p + ' personas × ' + (okC ? rd(c) : '—'),
+      aportas: okC ? rd(c * p) : '—',
+      otroTxt: otroN !== null ? otroN.toLocaleString('en-US') : String(s.otro || ''),
+      otroEstado: !enOtro ? 'vacio' : (okC ? 'ok' : 'mal'),
+      otroBd: !enOtro ? '#EAD9CF' : (okC ? '#241612' : '#A8341F'),
+      otroMal: String(enOtro && !okC),
+      otroMsg: enOtro && !okC ? 'Pon la cuota por número, en pesos.' : '',
+      cambiaOtro: function (ev) { setState({ otro: ev && ev.target ? ev.target.value : '', modo: 'otro' }); },
+      turnoCols: p <= 15 ? p : Math.ceil(p / 2),
       falta: falta,
       turnos: turnos,
       antes: antes,
@@ -1497,6 +1526,9 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
   app.addEventListener('input', function (ev) {
     var el = ev.target.closest ? ev.target.closest('[data-hc]') : null;
     if (el) { var h = handlers[+el.getAttribute('data-hc')]; if (h) h(ev); }
+  });
+  app.addEventListener('focusout', function (ev) {
+    if (ev.target && ev.target.id === 'otro-monto') { setTimeout(render, 0); }
   });
   render();
 })();
