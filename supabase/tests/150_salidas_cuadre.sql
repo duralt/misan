@@ -349,7 +349,7 @@ select results_eq($$ select nombre, saldo from public.mi_cuadre(current_setting(
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select throws_ok($$ select * from public.mi_cuadre(current_setting('t.s8')::uuid) $$, 'P0001', 'No eres miembro de este san', 'Quien no es del san no ve ningún cuadre');
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select ok(not exists (select 1 from public.cuadre_san(current_setting('t.s8')::uuid) c where to_jsonb(c)::text ~ '809|\+1'), 'El cuadre no trae teléfonos');
+select ok(not exists (select 1 from public.cuadre_san(current_setting('t.s8')::uuid) c where regexp_replace(to_jsonb(c)::text, '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '', 'g') ~ '809|\+1'), 'El cuadre no trae teléfonos');  -- sin los uuid: un «809» al azar dentro de un id daba falso fallo
 
 -- =====================================================================
 -- 8 · Permisos
