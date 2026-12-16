@@ -1,6 +1,7 @@
 -- 16 dic: entrar a un san donde ya estás activo no es un error: devuelve tu fila y no repite el aviso.
 -- Causa: reporte del piloto (P0001 «Ya estás en este san» al abrir el enlace general del san ya siendo miembro).
-create or replace function public.unirse_con_clave(p_clave text, p_numeros numeric DEFAULT 1)
+-- Parte de la versión vigente (20261210170000_varias_fechas); solo cambia la línea marcada.
+CREATE OR REPLACE FUNCTION public.unirse_con_clave(p_clave text, p_numeros numeric DEFAULT 1)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -30,24 +31,25 @@ begin
   end if;
   if v_m.id is not null then
     if v_m.estado = 'activo' then return v_m.id; end if;  -- ya estás: no es error
+    if v_m.estado in ('rechazo', 'salio') then perform public.revisar_tope_personas(s.id); end if;
     if v_m.estado in ('rechazo', 'salio')
        and v_m.numeros > s.cupo - public.numeros_ocupados(s.id) then
       raise exception 'Solo quedan % números', public.num_txt(s.cupo - public.numeros_ocupados(s.id));
     end if;
     update public.miembros set persona_id = v_yo, estado = 'activo', unido = now() where id = v_m.id;
     if s.organizadora_id <> v_yo then
-      perform public.aviso(s.organizadora_id, 'se_unio', format('%s se unió a %s', v_nombre, s.nombre),
-                           jsonb_build_object('san_id', s.id, 'miembro_id', v_m.id));
+      perform public.aviso(s.organizadora_id, 'se_unio', format('%s se unió a %s', public.nombre_corto(v_nombre), s.nombre), jsonb_build_object('san_id', s.id, 'miembro_id', v_m.id));
     end if;
     return v_m.id;
   end if;
   if not s.entran_solos then
     raise exception 'Este san es por invitación: pídele tu enlace a quien organiza.';
   end if;
-  perform public.revisar_numeros(s.medios, p_numeros, s.numeros_por_fecha);
+  perform public.revisar_numeros(s.medios, p_numeros);
   if s.tope_por_persona is not null and p_numeros > s.tope_por_persona then
     raise exception 'Pasa el tope de % por persona', public.num_txt(s.tope_por_persona);
   end if;
+  perform public.revisar_tope_personas(s.id);
   if p_numeros > s.cupo - public.numeros_ocupados(s.id) then
     raise exception 'Solo quedan % números', public.num_txt(s.cupo - public.numeros_ocupados(s.id));
   end if;
@@ -58,8 +60,7 @@ begin
     insert into public.miembros_contacto (miembro_id, telefono) values (v_id, v_tel);
   end if;
   if s.organizadora_id <> v_yo then
-    perform public.aviso(s.organizadora_id, 'se_unio', format('%s se unió a %s', v_nombre, s.nombre),
-                         jsonb_build_object('san_id', s.id, 'miembro_id', v_id));
+    perform public.aviso(s.organizadora_id, 'se_unio', format('%s se unió a %s', public.nombre_corto(v_nombre), s.nombre), jsonb_build_object('san_id', s.id, 'miembro_id', v_id));
   end if;
   return v_id;
 end;
