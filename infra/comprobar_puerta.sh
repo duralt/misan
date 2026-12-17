@@ -49,8 +49,8 @@ PUERTO=$(leer_env "$ENVF" PUERTO_KONG)
 HOST=$(leer_env "$ENVF" API_HOST)
 ANON=$(leer_env "$ENVF" ANON_KEY)
 LIMITE=$(leer_env "$ENVF" LIMITE_IP_MINUTO || true)
-LIMITE="${LIMITE:-1200}"
-[[ "$LIMITE" =~ ^[0-9]+$ ]] || { falla "puerta: LIMITE_IP_MINUTO del .env no es un número"; LIMITE=1200; }
+LIMITE="${LIMITE:-3000}"
+[[ "$LIMITE" =~ ^[0-9]+$ ]] || { falla "puerta: LIMITE_IP_MINUTO del .env no es un número"; LIMITE=3000; }
 
 echo "== Puerta de «$ENTORNO»: clave del visitante y límite por minuto ($LIMITE) =="
 

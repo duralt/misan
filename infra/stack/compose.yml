@@ -97,7 +97,7 @@ services:
       KONG_NGINX_HTTP_LOG_FORMAT: "misan '$$remote_addr - $$remote_user [$$time_local] \"$$request\" $$status $$body_bytes_sent \"ip=$$http_x_misan_ip\" kong_request_id: \"$$kong_request_id\"'"
       KONG_PROXY_ACCESS_LOG: /dev/stdout misan
       # Límite por visitante y por minuto (plugin rate-limiting de kong.yml). Lo pone crear_entorno.sh (LIMITE_IP_MINUTO).
-      LIMITE_IP_MINUTO: ${LIMITE_IP_MINUTO:-1200}
+      LIMITE_IP_MINUTO: ${LIMITE_IP_MINUTO:-3000}
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
       SUPABASE_PUBLISHABLE_KEY: ""

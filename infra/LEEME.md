@@ -71,7 +71,7 @@ Opcionales (variables de entorno; si no vienen se usan los valores por defecto):
 | `ADDITIONAL_REDIRECT_URLS` | `https://duralt.github.io/misan/**` | Lista de redirecciones permitidas. |
 | `CORS_ORIGINS` | `https://duralt.github.io` | Orígenes permitidos por Caddy, separados por comas, sin barra final. |
 | `DISABLE_SIGNUP` | `false` | `config.toml` tiene `enable_signup = true`. |
-| `LIMITE_IP_MINUTO` | `1200` (`12000` en el entorno `pruebas`) | Peticiones por minuto que Kong deja pasar a cada visitante en toda la API (mínimo 60). Ver «Qué protege cada capa». |
+| `LIMITE_IP_MINUTO` | `3000` (`12000` en el entorno `pruebas`) | Peticiones por minuto que Kong deja pasar a cada visitante en toda la API (mínimo 60). Ver «Qué protege cada capa». |
 | `PUERTO_PG`, `PUERTO_KONG` | `5432`, `8000` | Puertos locales (127.0.0.1). |
 
 Segunda corrida con el `.env` ya hecho: **no cambia ningún secreto**; solo aplica las variables que vengan
@@ -144,7 +144,7 @@ Lo que NO cubre: `/wa/webhook` (WhatsApp) va directo a `avisos` sin pasar por Ko
 
 - **256KB para `/rest/v1` y `/auth/v1`.** La llamada legítima más grande es `guardar_borrador`, que la base ya limita a 204800 bytes de datos (`supabase/migrations/20261205150000_medios_borradores.sql:879`). `armar_san` (el san con su lista de gente) pesa unos 25KB con 100 personas y unos 235KB en una estimación exagerada de 1000 personas con 3 cobros cada una. Los cuerpos de `/auth/v1` (correo y código) son de unos pocos cientos de bytes.
 - **512KB para `/storage/v1`.** Los comprobantes son JPEG de hasta 300 KB (307200 bytes: `file_size_limit` del almacén en `supabase/migrations/20261204120300_almacen.sql:8` y `_maximoComprobante` en `lib/archivos/archivos_web.dart:179`, donde la app comprime hasta caber). 512KB deja ~65% de margen para el envoltorio de la subida. El tope de Storage de 50 MB (`FILE_SIZE_LIMIT`) queda como segunda barrera.
-- **`LIMITE_IP_MINUTO` = 1200 por minuto** (20 por segundo de media) por dirección: una oficina de 27 personas detrás de la misma red abre la app a la vez y no se acerca. En `pruebas` es **12000** porque los robots de aceptación llegan todos desde una sola dirección de GitHub.
+- **`LIMITE_IP_MINUTO` = 3000 por minuto** (50 por segundo de media) por dirección: una oficina de 27 personas detrás de la misma red abre la app a la vez y no se acerca. En `pruebas` es **12000** porque los robots de aceptación llegan todos desde una sola dirección de GitHub.
 
 ### Cómo funciona el límite de Kong (y qué puede sorprender)
 

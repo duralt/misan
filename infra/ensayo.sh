@@ -125,7 +125,7 @@ fase_levantar() {
   # HTTPS público; el límite por visitante de Kong (127.0.0.1) sí se prueba con el Kong real.
   export PUERTA_SIN_PUBLICO=1
   # En el ensayo TODO llega desde una sola dirección (los robots de carga y las pruebas de la nube hablan directo con
-  # Kong, sin Caddy): con el límite de verdad (1200 por minuto por visitante) se frenarían entre ellos. Se sube solo
+  # Kong, sin Caddy): con el límite de verdad (3000 por minuto por visitante) se frenarían entre ellos. Se sube solo
   # aquí; la prueba del límite sigue corriendo con el Kong real (manda límite+15 y exige los 429).
   export LIMITE_IP_MINUTO=30000
   # La app web servida por Caddy en su propio nombre (*.localhost: la prueba apunta con --resolve)

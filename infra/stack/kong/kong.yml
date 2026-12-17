@@ -235,7 +235,7 @@ services:
 ###
 ### Límite por visitante (global: un solo cupo por visitante en toda la API)
 ###
-### - minute: tope por minuto (crear_entorno.sh lo escribe en LIMITE_IP_MINUTO; 1200 en el piloto, 12000 en pruebas).
+### - minute: tope por minuto (crear_entorno.sh lo escribe en LIMITE_IP_MINUTO; 3000 en el piloto, 12000 en pruebas).
 ### - Sin límite por segundo a propósito: una oficina entera detrás de una sola dirección abre la app a la vez.
 ### - policy local: contadores en memoria de este Kong (Kong sin base de datos solo admite local o redis).
 ### - limit_by header + header_name: cuenta por X-Misan-Ip. Si una petición llega SIN la cabecera (servicios

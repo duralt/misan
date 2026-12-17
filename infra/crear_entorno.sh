@@ -26,7 +26,7 @@
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
 #   LIMITE_IP_MINUTO  peticiones por minuto que Kong deja pasar a CADA visitante en toda la API (plugin rate-limiting,
-#             cuenta por X-Misan-Ip). Por defecto 1200 y, en el entorno «pruebas», 12000 (los robots de aceptación llegan
+#             cuenta por X-Misan-Ip). Por defecto 3000 (varias personas de una misma oficina salen por una sola dirección) y, en el entorno «pruebas», 12000 (los robots de aceptación llegan
 #             todos desde una sola dirección). Mínimo 60. Cambiarlo: LIMITE_IP_MINUTO=2000 bash crear_entorno.sh <entorno> <API_HOST>
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG  PUERTO_AVISOS
 #   WA_MODO (simulado|real)  WA_PHONE_ID  WA_WABA_ID  WA_API_VERSION   (no son secretos; WA_WABA_ID es opcional: con él el
@@ -215,7 +215,7 @@ poner_env_si_falta "$ENVF" RATE_LIMIT_VERIFY "150"                  # verificar 
 poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "150"                     # pedir código: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_TOKEN_REFRESH "1500"          # refrescar sesión: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "120"              # correos por hora (26 personas entrando juntas)
-poner_env_si_falta "$ENVF" LIMITE_IP_MINUTO "$([[ "$ENTORNO" == "pruebas" ]] && echo 12000 || echo 1200)"  # Kong: peticiones por minuto por visitante en toda la API (los robots de «pruebas» llegan todos desde una dirección)
+poner_env_si_falta "$ENVF" LIMITE_IP_MINUTO "$([[ "$ENTORNO" == "pruebas" ]] && echo 12000 || echo 3000)"  # Kong: peticiones por minuto por visitante en toda la API (los robots de «pruebas» llegan todos desde una dirección)
 poner_env_si_falta "$ENVF" ASUNTO_CODIGO "Tu código de MiSan: {{ .Token }}"
 poner_env_si_falta "$ENVF" PGRST_DB_SCHEMAS "public,graphql_public" # [api] schemas
 poner_env_si_falta "$ENVF" PGRST_DB_EXTRA_SEARCH_PATH "public,extensions"

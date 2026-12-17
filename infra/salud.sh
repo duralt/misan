@@ -154,7 +154,7 @@ entrada_24h
 puerta_24h() {
   local salida tipo texto limite
   limite=$(leer_env "$ENVF" LIMITE_IP_MINUTO || true)
-  [[ "$limite" =~ ^[0-9]+$ ]] || limite=1200
+  [[ "$limite" =~ ^[0-9]+$ ]] || limite=3000
   salida=$( ( export -f compose; export DIR
       timeout 60 bash -c 'compose "$@"' _ logs --since 24h --no-color --no-log-prefix kong 2>/dev/null || true ) \
     | python3 -I "$AQUI/lib/leer_puerta.py" registro "$limite" 2>/dev/null || true)
