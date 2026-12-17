@@ -73,6 +73,24 @@ jobs:
           else:
               print("META número: " + " · ".join("%s=%s" % (k, limpio(d.get(k))) for k in (
                   "status", "platform_type", "account_mode", "code_verification_status", "name_status", "quality_rating", "messaging_limit_tier")))
+          # 2b) Salud que da Meta para mandar mensajes (número, cuenta, empresa y aplicación) y desvíos del webhook.
+          def salud(nodo, rotulo):
+              d, er = pide(nodo, fields="health_status")
+              if er: print("META salud de %s: NO se pudo leer · %s" % (rotulo, er)); return
+              hs = d.get("health_status") or {}
+              print("META salud de %s: en conjunto=%s" % (rotulo, hs.get("can_send_message")))
+              for e in hs.get("entities", []):
+                  errs = "; ".join("%s: %s" % (x.get("error_code"), limpio(x.get("error_description"))) for x in e.get("errors", []))
+                  print("META   · %s → %s%s" % (e.get("entity_type"), e.get("can_send_message"), (" · " + errs) if errs else ""))
+          salud(TEL, "el número")
+          d, er = pide(TEL, fields="webhook_configuration")
+          if er: print("META desvío del webhook en el número: NO se pudo leer ·", er)
+          else:
+              wc = d.get("webhook_configuration") or {}
+              print("META webhook que aplica al número: " + (", ".join("%s=%s%s" % (k, urllib.parse.urlsplit(v).netloc, urllib.parse.urlsplit(v).path) for k, v in wc.items() if isinstance(v, str)) or "sin datos"))
+          d, er = pide(WABA, fields="account_review_status,business_verification_status,ownership_type,status")
+          if er: print("META cuenta de WhatsApp: NO se pudo leer ·", er)
+          else: print("META cuenta de WhatsApp: " + " · ".join("%s=%s" % (k, limpio(v)) for k, v in d.items() if k != "id"))
           # 3) ¿La cuenta de WhatsApp tiene suscrita la aplicación? Sin esto Meta NO manda los mensajes entrantes al webhook.
           d, er = pide(WABA + "/subscribed_apps")
           if er: print("META aplicaciones suscritas a la cuenta: NO se pudo leer ·", er)
@@ -112,7 +130,9 @@ jobs:
           c() { docker compose --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.yml" "$@"; }
           sql() { printf '%s\n' "$1" | c exec -T db psql -U postgres -h localhost -d postgres -At 2>&1 | head -n 20; }
           echo "SERVIDOR registro del servicio «avisos», últimas ${HORAS} h (líneas: $(c logs --since "${HORAS}h" --no-log-prefix avisos 2>/dev/null | wc -l)):"
-          c logs --since "${HORAS}h" --no-log-prefix avisos 2>&1 | grep -v ' ciclo ' | tail -n 60
+          c logs --since "${HORAS}h" --no-log-prefix avisos 2>&1 | grep -v ' ciclo \| origen=consulta' | tail -n 60
+          echo "SERVIDOR avisos por tipo de línea: $(c logs --since "${HORAS}h" --no-log-prefix avisos 2>/dev/null | awk '{print $4, $5}' | sed -E 's/(id|de|a|nombre|wamid)=[^ ]*/\1=…/g' | sort | uniq -c | sort -rn | head -n 12 | tr '\n' ';')"
+          echo "SERVIDOR el servicio lleva arriba desde: $(docker inspect -f '{{.State.StartedAt}}' "$(c ps -q avisos)" 2>/dev/null | cut -c1-19)"
           echo "SERVIDOR avisos por nivel: $(c logs --since "${HORAS}h" --no-log-prefix avisos 2>/dev/null | awk '{print $3}' | sort | uniq -c | tr '\n' ' ')"
           echo "BASE mensajes entrantes últimas ${HORAS} h, por resultado: $(sql "select coalesce(string_agg(accion || '=' || n, ' '), 'ninguno') from (select accion, count(*) n from public.wa_entrantes where recibido > now() - interval '${HORAS} hours' group by 1) x")"
           echo "BASE códigos de conexión vivos: $(sql "select count(*) from public.wa_codigos where vence > now()") · esperando el SÍ: $(sql "select count(*) from public.wa_codigos where confirma_tel is not null and confirma_vence > now()")"
