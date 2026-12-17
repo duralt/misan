@@ -4,6 +4,7 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/pagos_real.dart' show PantallaPagarReal;
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
+import 'package:misan/widgets/marca.dart';
 import 'package:misan/widgets/piezas_telefono.dart';
 import 'package:misan/widgets/tarjeta_san.dart';
 
@@ -388,4 +389,53 @@ void main() {
       });
     }
   }
+
+  testWidgets('Inicio lleva la marca a la izquierda del saludo, decorativa y con gorrito en Navidad', (WidgetTester tester) async {
+    prepararReal(servidorConSesion(nombre: 'Maximiliana Esperanza del Carmen'));
+    telefono(tester, 320, ThemeMode.light);
+    await abrir(tester, '/');
+    sinDesbordes(tester);
+    final Finder marca = find.byType(MarcaMiSan);
+    expect(marca, findsOneWidget);
+    expect(tester.widget<MarcaMiSan>(marca).tam, 40);
+    expect(tester.widget<MarcaMiSan>(marca).navidad, esTemporadaNavidad(DateTime.now()));
+    expect(tester.getCenter(marca).dx, lessThan(tester.getTopLeft(find.text('Hola,')).dx));
+    expect(find.descendant(of: find.byType(ExcludeSemantics), matching: marca), findsOneWidget);
+    // El nombre largo va en un renglón con puntos suspensivos.
+    final Text nombre = tester.widget<Text>(find.text('Maximiliana Esperanza del Carmen'));
+    expect(nombre.maxLines, 1);
+    expect(nombre.overflow, TextOverflow.ellipsis);
+    await cerrar(tester);
+  });
+
+  test('la marca lleva gorrito en temporada de Navidad y no fuera de ella', () {
+    expect(esTemporadaNavidad(DateTime(2026, 12, 17)), isTrue);
+    expect(esTemporadaNavidad(DateTime(2026, 7, 17)), isFalse);
+  });
+
+  testWidgets('San que se arma: abajo no se repite lo del bloque; lo que el bloque no dice, sí', (WidgetTester tester) async {
+    final ServidorFalso f = servidorCompleto();
+    // San de los Primos: Ana organiza con Dora invitada (falta que acepte) y cupo lleno.
+    f.tablas['miembros']!.add(filaMiembro('m-10', 's-2', 'p-4', 'Dora Sosa', 3, estado: 'invitado'));
+    prepararReal(f);
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/san/s-2');
+    sinDesbordes(tester);
+    expect(find.textContaining('Para empezar'), findsOneWidget);
+    expect(find.textContaining('Aceptaron '), findsOneWidget);
+    expect(find.textContaining('Falta que acepten'), findsNothing);
+    expect(find.textContaining(': hay '), findsNothing);
+    await cerrar(tester);
+
+    // Solo quien organiza: la razón «Agrega al menos otra persona.» no la dice el bloque, así que sale abajo.
+    final ServidorFalso g = servidorConSesion();
+    g.tablas['sanes']!.add(filaSan(id: 's-2', nombre: 'San de los Primos', estado: 'formando', organizadoraId: 'p-1'));
+    g.tablas['miembros'] = <Map<String, Object?>>[filaMiembro('m-9', 's-2', 'p-1', 'Ana Pérez', 1, rol: 'organizadora')];
+    prepararReal(g);
+    await abrir(tester, '/san/s-2');
+    sinDesbordes(tester);
+    expect(find.text('Agrega al menos otra persona.'), findsOneWidget);
+    expect(find.byTooltip('Agrega al menos otra persona.'), findsOneWidget);
+    await cerrar(tester);
+  });
 }

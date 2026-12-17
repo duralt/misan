@@ -11,8 +11,13 @@ los robots en el árbol de accesibilidad).
 - Ningún recorrido busca en Inicio un san terminado o cancelado (revisado): Inicio ahora solo lista sanes vivos.
 - Siguen igual para los robots: «Hola, » (el lector dice «Hola, {nombre}»), la cuota de Pagos (el lector sigue
   diciendo «{san}. Cuota del jue 17 dic 2026: RD$…»), «Pagar mi cuota», «Adjuntar comprobante», «Ya pagué»,
-  «Agregar personas» / «Personas y fechas», «Empezar el san», «Falta que acepten N de M. Ver quiénes ›»,
-  «Tus cuotas y lo que falta confirmar», «Para ahora», «Más adelante» (en el lector).
+  «Agregar personas» / «Personas y fechas», «Empezar el san», «Tus cuotas y lo que falta confirmar», «Para ahora»,
+  «Más adelante» (en el lector).
+- **San que se arma (teléfono, líneas 2135 y 2328):** abajo ya no sale «Falta que acepten N de M. Ver quiénes ›» ni
+  «Falta(n) …: hay … y el san es de …» cuando el bloque de arriba lo dice. Buscar «Para empezar faltan N» /
+  «Para empezar falta(n) {N números|N personas}», «Aceptaron X de Y» y «Ver quiénes faltan» (abre «Invitaciones»).
+  Esa razón sigue en el tooltip de «Empezar el san». Las demás razones («Agrega al menos otra persona.», «Falta poner
+  quién cobra en cada fecha.», cambios sin guardar) siguen abajo.
 
 ## Etiquetas de sección (todas las pantallas)
 
@@ -24,7 +29,7 @@ los robots en el árbol de accesibilidad).
 
 | Antes | Ahora |
 |---|---|
-| Banda «Inicio» con la fecha larga y la marca (con gorrito en Navidad) | Quitadas: cabecera «Hola,» y el nombre en dos renglones (lector «Hola, {nombre}») |
+| Banda «Inicio» con la fecha larga y la marca (con gorrito en Navidad) | Cabecera sobre el papel: la marca pequeña (con gorrito en Navidad, decorativa) a la izquierda, «Hola,» y el nombre en dos renglones (lector «Hola, {nombre}»); la fecha larga ya no sale |
 | Título «Te toca» | Ficha roja «TE TOCA» / «TE TOCA HOY» (lector «Te toca» / «Te toca hoy») |
 | «1 cuota por pagar · RD$X» | Monto grande «RD$X», «Cuota del {jueves 17 dic} · {san}» y botón «Pagar mi cuota» (abre esa cuota) |
 | «N cuotas por pagar · RD$X» | Monto grande, «N cuotas por pagar · {sanes}» y botón «Ver mis cuotas» (nuevo; lleva a Pagos) |
@@ -64,7 +69,8 @@ los robots en el árbol de accesibilidad).
 | — | Nuevo bloque: «Para empezar faltan N» (o «Faltan …: hay … y el san es de …», o «Ya aceptaron todos»), «Aceptaron X de Y», «Invitar» y «Ver quiénes faltan» |
 | Fila «Invitaciones · N sin aceptar» | No sale mientras está el bloque (mismo destino que «Ver quiénes faltan») |
 | La ronda | «FECHAS» con un cuadrito por fecha, «La K es hoy, {jueves 17 dic}» / «Próxima: la K, …», leyenda «Hoy» / «Próxima» y «Tú cobras en la K» |
-| Barra de abajo: «Agregar personas», «Invitar», «Personas y fechas», «Sortear», «Empezar el san» | Una fila: «Agregar personas» (si falta gente) o «Personas y fechas», «Sortear» (si se sortea en la app) y «Empezar el san» (con candado si no se puede). «Invitar» pasó al bloque de arriba |
+| Barra de abajo: «Agregar personas», «Invitar», «Personas y fechas», «Sortear», «Empezar el san» | Una fila: «Agregar personas» (si no hay nadie más) o «Personas y fechas», «Sortear» (si se sortea en la app) y «Empezar el san» (con candado si no se puede, y el porqué en su tooltip). «Invitar» pasó al bloque de arriba |
+| «Falta que acepten N de M. Ver quiénes ›» / «Falta(n) …: hay … y el san es de …» bajo los botones | No salen si el bloque de arriba ya lo dice (siguen en el tooltip de «Empezar el san»); las demás razones y «Dejarlo en N» siguen abajo |
 
 ## Sanes y Perfil
 

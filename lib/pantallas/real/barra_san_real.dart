@@ -23,9 +23,12 @@ import 'invitar_whatsapp.dart';
 /// Modo real: lo que hace quien organiza con un san que se está armando, debajo de la pantalla
 /// del san: «Armar» (por números), «Sortear» (si se sortea en la app) y «Empezar el san».
 /// Cada botón es UNA llamada al servidor; si se niega, se enseña su mensaje. Nulo si no toca.
-Widget? barraDeSanReal(San san) {
+///
+/// Con [conBloque] (teléfono: arriba está «Para empezar…»), la barra no repite la razón que el bloque ya dice (falta
+/// gente o falta que acepten); las demás siguen saliendo, y «Empezar el san» la dice siempre en su tooltip.
+Widget? barraDeSanReal(San san, {bool conBloque = false}) {
   if (!puedeInvitarReal(san)) return null;
-  return _BarraSanReal(san: san);
+  return _BarraSanReal(san: san, conBloque: conBloque);
 }
 
 /// Si se puede invitar a [san]: la misma condición de siempre del botón «Invitar» (quien organiza y el san se está
@@ -156,9 +159,10 @@ String textoFaltaGente(San san) {
 }
 
 class _BarraSanReal extends StatefulWidget {
-  const _BarraSanReal({required this.san});
+  const _BarraSanReal({required this.san, this.conBloque = false});
 
   final San san;
+  final bool conBloque;
 
   @override
   State<_BarraSanReal> createState() => _EstadoBarraSanReal();
@@ -228,6 +232,10 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
       return 'Listo: el san quedó en $que.';
     });
   }
+
+  /// El botón con su porqué en un tooltip (al tocarlo apagado, con el puntero y para el lector), si lo hay.
+  Widget _conPorque(String? porque, Widget boton) =>
+      porque == null ? boton : Tooltip(message: porque, triggerMode: TooltipTriggerMode.tap, child: boton);
 
   /// Abre «Personas y fechas» (`/armar`); si quedó un armado a medias en el servidor, sigue desde ahí.
   void _armar() => _hacer(() async {
@@ -326,11 +334,15 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                   ],
                   Expanded(
                     flex: 5,
-                    child: FilledButton.icon(
-                      style: estiloRelleno(context, alto: 48, radio: 14),
-                      onPressed: _ocupado || noEmpezar != null ? null : _empezar,
-                      icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
-                      label: const Text('Empezar el san', textAlign: TextAlign.center),
+                    // Apagado, dice por qué al tocarlo, al pasar el puntero y al lector.
+                    child: _conPorque(
+                      noEmpezar,
+                      FilledButton.icon(
+                        style: estiloRelleno(context, alto: 48, radio: 14),
+                        onPressed: _ocupado || noEmpezar != null ? null : _empezar,
+                        icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
+                        label: const Text('Empezar el san', textAlign: TextAlign.center),
+                      ),
                     ),
                   ),
                 ],
@@ -340,7 +352,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                   padding: const EdgeInsets.only(top: 6),
                   child: ErrorConIcono(_error!),
                 ),
-              if (noEmpezar != null)
+              if (noEmpezar != null && !(widget.conBloque && noEmpezar == noSortear && !solo))
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: verQuienes && noEmpezar == noSortear

@@ -141,7 +141,10 @@ void main() {
       final ServidorFalso f = sanDeTresConDos();
       prepararReal(f);
       await abrir(tester, '/san/s-1');
-      expect(find.text('Falta 1 persona: hay 2 y el san es de 3.'), findsOneWidget);
+      // 0.37.0 (teléfono): lo dice el bloque de arriba; abajo no se repite y va en el tooltip de «Empezar el san».
+      expect(find.text('Para empezar falta 1 persona'), findsOneWidget);
+      expect(find.text('Falta 1 persona: hay 2 y el san es de 3.'), findsNothing);
+      expect(find.byTooltip('Falta 1 persona: hay 2 y el san es de 3.'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Sortear')).onPressed, isNull);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Empezar el san')).onPressed, isNull);
       expect(find.bySemanticsLabel(RegExp(r'· 3 turnos')), findsOneWidget);

@@ -72,7 +72,11 @@ class CabeceraPestana extends StatelessWidget {
     this.linea,
     this.saludo = false,
     this.accion,
+    this.marca,
   });
+
+  /// Lo de la izquierda del saludo (la marca de MiSan en Inicio): decorativo, sin nodo para el lector.
+  final Widget? marca;
 
   final String titulo;
   final String? linea;
@@ -96,7 +100,10 @@ class CabeceraPestana extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text('Hola,', style: apoyo),
-                Text(titulo, style: estiloTitulo(27, altura: 1.15, color: k.tinta)),
+                Text(titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: estiloTitulo(27, altura: 1.15, color: k.tinta)),
               ],
             ),
           )
@@ -120,6 +127,7 @@ class CabeceraPestana extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
+              if (marca != null) ...<Widget>[ExcludeSemantics(child: marca!), const SizedBox(width: 12)],
               Expanded(child: textos),
               if (accion != null) ...<Widget>[const SizedBox(width: 12), accion!],
             ],

@@ -116,7 +116,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             ),
           ],
         ),
-        bottomNavigationBar: barraDeSanReal(san),
+        bottomNavigationBar: barraDeSanReal(san, conBloque: true),
       );
     }
     return Scaffold(

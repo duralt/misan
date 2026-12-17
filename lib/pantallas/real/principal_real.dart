@@ -29,6 +29,7 @@ import '../../widgets/barra_pestanas.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/iniciales.dart';
+import '../../widgets/marca.dart';
 import '../../widgets/marco_escritorio.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/resumen_san.dart';
@@ -558,6 +559,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
         CabeceraPestana(
           titulo: _persona?.nombre ?? '',
           saludo: true,
+          marca: MarcaMiSan(tam: 40, navidad: temporadaNavidad),
           accion: CuadroAccion(child: _botonAvisos(context, context.col.tinta)),
         ),
         Expanded(child: _cuerpo(() => _inicioTelefono(context))),
