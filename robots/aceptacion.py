@@ -92,10 +92,53 @@ def toco(p, patron, paso, espera=8, base="", **kw):
         raise Falla(paso, leido(p), base)
 
 
+def abrir_nuevo_san(p, espera=12):
+    """Abre «Nuevo san» y termina en «¿Qué quieres hacer?», venga de donde venga (0.37.0).
+    - Si «Nuevo san» ya está a la vista (computadora; el teléfono de una cuenta SIN sanes en Inicio) lo toca. En el teléfono
+      sale una hoja con «Crear un san» (y «Unirme con un código»): se toca para llegar a la pantalla.
+    - Si no está (el teléfono de una cuenta CON sanes: Inicio ya no lo trae), pasa a la pestaña «Sanes» (baja hasta verlo)
+      y lo toca: desde ahí abre «¿Qué quieres hacer?» directo, sin la hoja.
+    Lanza AssertionError (como tocar/esperar) si algo no sale."""
+    tocado = False
+    if hay(p, r"^Nuevo san$"):
+        try:
+            tocar(p, r"^Nuevo san$", espera=3)
+            tocado = True
+        except AssertionError:   # Inicio acababa de cargar los sanes y lo quitó: se sigue por «Sanes»
+            pass
+    if not tocado:
+        tocar(p, r"^Sanes$", espera=8)
+        p.wait_for_timeout(1200)
+        for _ in range(14):
+            if hay(p, r"^Nuevo san$"):
+                break
+            g.rodar(p, 450)
+            p.wait_for_timeout(500)
+        tocar(p, r"^Nuevo san$", espera=8)
+    fin = time.time() + espera
+    toco_hoja = False
+    while True:
+        textos = u.leidos(p)
+        if any(re.search(r"¿Qué quieres hacer\?", x) for x in textos):
+            return
+        if not toco_hoja and any(re.match(r"Crear un san", x) for x in textos):
+            tocar(p, r"Crear un san", espera=5)   # la hoja de Inicio
+            toco_hoja = True
+        if time.time() > fin:
+            raise AssertionError(f"no salió «¿Qué quieres hacer?» tras «Nuevo san». Se lee: {u.volcado(p)}")
+        p.wait_for_timeout(400)
+
+
+def toco_nuevo_san(p, paso="debe poder abrirse «Nuevo san» (en Inicio, o en «Sanes» si ya hay sanes) y salir «¿Qué quieres hacer?»"):
+    """abrir_nuevo_san con el aviso de los recorridos (Falla con lo que se lee)."""
+    try:
+        abrir_nuevo_san(p)
+    except AssertionError:
+        raise Falla(paso, leido(p), "")
+
+
 def iniciar_nuevo(p):
-    tocar(p, r"^Nuevo san$")
-    tocar(p, r"Crear un san")
-    esperar(p, r"¿Qué quieres hacer\?", espera=12)
+    abrir_nuevo_san(p)
     tocar(p, r"Crear un san")
     p.wait_for_timeout(2000)
 
@@ -240,6 +283,32 @@ def r2(doble=False, sfx=""):
 # ------------------------------------------------------------------ R4: agregar persona con su enlace
 def miembros_de(s):
     return g.sdb(f"miembros?san_id=eq.{s}&select=id,nombre,estado,numeros,persona_id,rol")
+
+
+def cifras_para_empezar(s):
+    """Las cifras del bloque de la pantalla del san (0.37.0, `BloqueParaEmpezar`), deducidas de la BASE como las calcula la app:
+    la gente = miembros que no son quien organiza y están «activo» o «invitado»; faltan = los «invitado»;
+    «Aceptaron X de Y» con Y = gente + 1 (quien organiza) y X = Y − faltan. Devuelve (faltan, aceptaron, de)."""
+    gente = [m for m in miembros_de(s) if m.get("rol") != "organizadora" and m.get("estado") in ("activo", "invitado")]
+    faltan = sum(1 for m in gente if m["estado"] == "invitado")
+    de = len(gente) + 1
+    return faltan, de - faltan, de
+
+
+def falta_bloque_para_empezar(texto, s):
+    """Comprueba en `texto` (lo que se lee en la pantalla del san) «Para empezar faltan N» (o «Ya aceptaron todos» si N = 0) y
+    «Aceptaron X de Y» con las cifras exactas de la base. Devuelve la lista de faltas (vacía si todo coincide)."""
+    faltan, aceptaron, de = cifras_para_empezar(s)
+    texto = re.sub(r"\s+", " ", texto)
+    malas = []
+    titulo = rf"Para empezar faltan {faltan}(?!\d)" if faltan else r"Ya aceptaron todos"
+    if not re.search(titulo, texto):
+        visto = re.search(r"Para empezar[^|]{0,40}|Ya aceptaron todos|Falta que acept[^|]{0,40}", texto)
+        malas.append(f"el bloque del san debe decir «{'Para empezar faltan ' + str(faltan) if faltan else 'Ya aceptaron todos'}» (se lee: {visto.group(0).strip() if visto else 'nada'})")
+    if not re.search(rf"Aceptaron {aceptaron} de {de}(?!\d)", texto):
+        visto = re.search(r"Aceptaron [^|]{0,24}", texto)
+        malas.append(f"el bloque del san debe decir «Aceptaron {aceptaron} de {de}» (se lee: {visto.group(0).strip() if visto else 'nada'})")
+    return malas
 
 
 def codigos_de(s):
@@ -432,9 +501,7 @@ def r9():
     esperar(p, r"Hola, ", espera=25)
     p.wait_for_timeout(1200)
     # plantilla desde Excel
-    tocar(p, r"^Nuevo san$")
-    tocar(p, r"Crear un san")
-    esperar(p, r"¿Qué quieres hacer\?", espera=12)
+    abrir_nuevo_san(p)
     tocar(p, r"Traerlo de Excel", espera=12)
     esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
     bajar(p, "modelo", lambda: tocar(p, r"Todavía no: descargar (el modelo|la plantilla)", espera=8), "«Todavía no: descargar la plantilla»")
@@ -663,11 +730,22 @@ def r7(doble=False, sfx=""):
     d1 = date.fromisoformat(str(fch[0]["fecha"])[:10])
     comp = comprobante(D)
     p = g.abrir(P)
+    # capturas del teléfono 0.37.0 (nunca fallan el recorrido): Inicio con una cuota por pagar, claro y oscuro
+    captura_t37(p, "inicio", "claro")
+    captura_t37(p, "inicio", "oscuro")
+    try:
+        tocar(p, r"^Sanes$", espera=6)
+        p.wait_for_timeout(2000)
+        captura_t37(p, "sanes", "claro")
+    except Exception as ex:
+        print(f"DIAG captura t37-sanes-claro NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
     toco(p, r"^Pagos$", "pestaña Pagos")
     p.wait_for_timeout(2500)
+    captura_t37(p, "pagos", "claro")
     toco(p, re.escape("San R7") + rf".*Cuota del \S+ {d1.day} {MESES[d1.month - 1]}", "la cuota de la primera fecha debe salir en Pagos", espera=12)
     veo(p, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
     p.wait_for_timeout(1500)
+    captura_t37(p, "pagar-mi-cuota", "claro")
     with p.expect_file_chooser(timeout=15000) as fc:
         toco(p, r"Adjuntar comprobante", "debe haber «Adjuntar comprobante»")
     fc.value.set_files(comp)
@@ -680,7 +758,7 @@ def r7(doble=False, sfx=""):
     g.foto(p, "r7-pagado", "R7: tras «Ya pagué»", "Pagos → cuota → Adjuntar comprobante → Ya pagué", abajo=False)
     pago = filas[0]["id"]
     # quien cobra lo ve en «Pendiente» de Avisos
-    pd = g.abrir(D)
+    pd = captura_pagos_te_enviaron(D)   # captura 0.37.0 de «Te enviaron»; devuelve una página limpia en Inicio
     toco(pd, r"^Avisos", "campana «Avisos»", espera=10)
     pd.wait_for_timeout(3000)
     av = [a for a in mis_avisos(D) if a.get("tipo") == "pago_enviado" and a.get("pendiente")]
@@ -704,6 +782,7 @@ def r7(doble=False, sfx=""):
     exige(not quedan and not hay(pd, clave), "al confirmar, el aviso se quita solo", pd, f"el aviso {'sigue' if quedan else 'ya no está'} en la base")
     # recibo
     q = g.a_san(D, "San R7")
+    captura_t37(q, "san-en-marcha", "claro")   # el san en marcha, visto por quien organiza (0.37.0)
     toco(q, r"^Cobros$", "pestaña Cobros")
     q.wait_for_timeout(1000)
     toco(q, r"Tu cobro", "«Tu cobro»", espera=10)
@@ -829,6 +908,11 @@ def r12():
 def r11():
     R = g.cuenta("r11", "Rosa", "Once", creadas=g.CREADAS)
     p = g.abrir(R)
+    for _ in range(6):   # 0.37.0 (teléfono): «Calculadora» es un botón abajo en Inicio (antes, un icono arriba): se baja hasta verlo
+        if hay(p, r"^Calculadora"):
+            break
+        g.rodar(p, 450)
+        p.wait_for_timeout(500)
     toco(p, r"^Calculadora", "«Calculadora» en Inicio", espera=10)
     veo(p, r"Calculadora de san", "debe abrir la calculadora")
     g.escribir_libre(p, r"Cuántos números", "8")
@@ -885,9 +969,7 @@ def flujo_excel(R, ganchos=None):
     """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
     p = g.abrir(R)
-    toco(p, r"^Nuevo san$", "Nuevo san")
-    toco(p, r"Crear un san", "Crear un san")
-    veo(p, r"¿Qué quieres hacer\?", "debe salir «¿Qué quieres hacer?»", espera=12)
+    toco_nuevo_san(p)
     toco(p, r"Traerlo de Excel", "Traerlo de Excel", espera=12)
     veo(p, r"¿Ya tienes tu lista en Excel", "debe preguntar si ya tiene la lista", espera=12)
     toco(p, r"Sí, la subo ahora", "Sí, la subo ahora")
@@ -1061,6 +1143,53 @@ def volcar_png(nombre, pagina):
         emitir(f"IMG|{nombre}|{k // 3000}|{b[k:k + 3000]}")
         _t.sleep(0.03)
     emitir(f"IMG|{nombre}|FIN|{len(b)}")
+
+
+def captura_t37(p, pantalla, tema="claro"):
+    """Captura para la revisión visual de las pantallas del teléfono de la 0.37.0: `t37-<pantalla>-<claro|oscuro>`, a 360×800 y
+    sin escala (con `volcar_png`, al registro). Cambia el tamaño de la página (y, en «oscuro», la apariencia del navegador) y
+    LO DEVUELVE todo a como estaba. Una captura que falla NUNCA hace fallar el recorrido: avisa en el registro y sigue."""
+    nombre = f"t37-{pantalla}-{tema}"
+    tam = claro_antes = None
+    try:
+        tam = p.viewport_size
+        claro_antes = not p.evaluate("() => window.matchMedia('(prefers-color-scheme: dark)').matches")
+    except Exception:
+        pass
+    try:
+        p.set_viewport_size({"width": 360, "height": 800})
+        if tema == "oscuro":
+            p.emulate_media(color_scheme="dark")
+        p.wait_for_timeout(1500)
+        g.estable(p, 4)
+        volcar_png(nombre, p)
+        print(f"DIAG captura {nombre}", flush=True)
+    except Exception as ex:
+        print(f"DIAG captura {nombre} NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
+    finally:
+        try:
+            if tema == "oscuro":
+                p.emulate_media(color_scheme="light" if claro_antes in (None, True) else "dark")
+            p.set_viewport_size(tam or {"width": 390, "height": 844})
+            p.wait_for_timeout(800)
+        except Exception as ex:
+            print(f"DIAG captura {nombre}: no se pudo devolver el tamaño o el tema ({u.limpio(ex)[:80]})", flush=True)
+
+
+def captura_pagos_te_enviaron(cuenta):
+    """Pagos de quien cobra con un pago por revisar («Te enviaron» + «Revisar»), en una página aparte que se cierra al final.
+    Nunca falla el recorrido. Devuelve la página nueva de `cuenta` (la de antes se cierra al abrirla), en Inicio."""
+    try:
+        pq = g.abrir(cuenta)
+        tocar(pq, r"^Pagos$", espera=8)
+        pq.wait_for_timeout(2500)
+        if hay(pq, r"Revisar el pago de"):
+            captura_t37(pq, "pagos-te-enviaron", "claro")
+        else:
+            print("DIAG captura t37-pagos-te-enviaron-claro NO salió: Pagos no muestra «Revisar el pago de …»: " + pant(pq, 240), flush=True)
+    except Exception as ex:
+        print(f"DIAG captura t37-pagos-te-enviaron-claro NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
+    return g.abrir(cuenta)   # página limpia en Inicio, como la deja el recorrido
 
 
 def r13():
@@ -1906,9 +2035,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         return re.sub(r"\s+", " ", t)
 
     p = g.abrir(R)
-    toco(p, r"^Nuevo san$", "Nuevo san")
-    toco(p, r"Crear un san", "Crear un san")
-    veo(p, r"¿Qué quieres hacer\?", "debe salir «¿Qué quieres hacer?»", espera=12)
+    toco_nuevo_san(p)
     toco(p, r"Traerlo de Excel", "Traerlo de Excel", espera=12)
     veo(p, r"¿Ya tienes tu lista en Excel", "debe preguntar si ya tiene la lista", espera=12)
     toco(p, r"Sí, la subo ahora", "Sí, la subo ahora")
@@ -2132,7 +2259,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     foto17(q, "pantalla-del-san")
     textos_todos.append(cab)
     if "RD$1,000 el número · 10 fechas a la medida" not in cab: faltas.append("la cabecera del san debe decir «RD$1,000 el número · 10 fechas a la medida»")
-    if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab): faltas.append("la pantalla del san debe decir «Falta que acepten n de 27. Ver quiénes ›» (dice: " + (re.search(r"(Falta que acept[^|]{0,60}|Invitaciones ·[^|]{0,40})", cab).group(0) if re.search(r"Falta que acept|Invitaciones ·", cab) else "nada") + ")")
+    faltas.extend(falta_bloque_para_empezar(cab, sid))   # «Para empezar faltan N» y «Aceptaron X de Y», con las cifras de la base
     for _ in range(14):
         g.rodar(q, 450)
         q.wait_for_timeout(300)
@@ -2162,7 +2289,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     if not re.search(r"Miércoles 28 abr 2027", ta) and not re.search(r"miércoles 28 abr 2027", ta): faltas.append("Armar debe tener la cabecera «Miércoles 28 abr 2027»")
     # Invitaciones: tras volver a entrar sigue «Enviada»; el buscador con «luis»
     q2 = g.a_san(R, "San Abril")
-    if g.opt(q2, r"^Invitaciones|Ver quiénes", 5):
+    if g.opt(q2, r"^Ver quiénes faltan$|^Invitaciones", 5):
         q2.wait_for_timeout(2500)
         inv3 = norm(" | ".join(todo_el_texto(q2, 20)))
         st3 = re.search(r"Ignacio Bravo.*?(Por enviar|Enviada · falta que acepte|Aceptó|Sin aceptar)", inv3)
@@ -2325,9 +2452,13 @@ def r18():
         pg[0] = qi
         cab_i = re.sub(r"\s+", " ", " | ".join(u.leidos(qi)))
         print("DIAG R18 6 san con 4 aceptadas: " + cab_i, flush=True)
-        if not re.search(r"Falta que acepten 2\d de 27\. Ver quiénes", cab_i): faltas.append("el san con 4 aceptadas debe decir «Falta que acepten 22 de 27. Ver quiénes ›» (se lee: " + cab_i[-300:] + ")")
+        # 4 aceptaron por pantalla: 22 invitadas sin aceptar de 26 → «Para empezar faltan 22» y «Aceptaron 5 de 27» (4 + quien organiza)
+        if cifras_para_empezar(sid) != (22, 5, 27): faltas.append(f"preparación: en la base deben faltar 22 por aceptar y aceptar 5 de 27 (con quien organiza); hay {cifras_para_empezar(sid)}")
+        faltas.extend(falta_bloque_para_empezar(cab_i, sid))
         volcar_png("r18-san-falta-que-acepten", qi)
-        g.opt(qi, r"^Invitaciones|Ver quiénes", 5)
+        captura_t37(qi, "san-armando", "claro")    # el san armándose, visto por quien organiza (0.37.0)
+        captura_t37(qi, "san-armando", "oscuro")
+        g.opt(qi, r"^Ver quiénes faltan$|^Invitaciones", 5)
         qi.wait_for_timeout(2500)
         tocar(qi, r"^Copiar su mensaje", espera=6, indice=0)
         qi.wait_for_timeout(1500)
@@ -2590,7 +2721,7 @@ def r19():
     exige(len(ms) == 1 and ms[0]["id"] in cods, "preparación: una invitada con enlace personal", q, f"{len(ms)} filas, {len(cods)} códigos")
     cod = cods[ms[0]["id"]]
     pn = g.a_san(D, "San R19")
-    toco(pn, r"^Invitaciones|Ver quiénes", "Invitaciones", espera=8)
+    toco(pn, r"^Ver quiénes faltan$|^Invitaciones", "«Ver quiénes faltan» (o «Invitaciones»)", espera=8)
     pn.wait_for_timeout(2500)
     g.capturado(pn)
     try:
