@@ -186,7 +186,7 @@ void main() {
     await abrir(tester, '/entrar');
     await tester.tap(find.text('Seguir con mi correo'));
     await tester.pumpAndSettle();
-    expect(find.text('Entra con tu correo'), findsOneWidget);
+    expect(find.text('Tu correo'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
     await tester.pump();
     await tester.tap(find.text('Enviarme el código'));

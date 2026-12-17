@@ -129,6 +129,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await abrir(tester);
     await tester.enterText(find.byType(TextField), 'ana@ejemplo.com');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Enviarme el código'));
+    await tester.pump();
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Escribe el código de 6 cifras'), findsOneWidget);

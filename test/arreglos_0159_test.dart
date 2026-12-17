@@ -307,7 +307,7 @@ void main() {
       expect(nav.canPop(), isTrue);
       nav.pop();
       await tester.pumpAndSettle();
-      expect(find.text('Entra con tu correo'), findsOneWidget);
+      expect(find.text('Tu correo'), findsOneWidget);
       await cerrar(tester);
     });
 
