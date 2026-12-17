@@ -1,0 +1,121 @@
+# Diagnóstico de los avisos de WhatsApp en real: mira cada tramo del camino (Meta → webhook → servicio → base)
+# y dice en cuál se corta. SOLO LEE. El registro es público: imprime estados, cuentas y códigos; nunca teléfonos,
+# textos de mensajes, llaves ni tokens (todo número largo sale como #).
+name: WhatsApp · diagnóstico
+
+on:
+  workflow_dispatch:
+    inputs:
+      horas:
+        description: 'Cuántas horas atrás mirar en el servidor'
+        type: choice
+        options: ['1', '3', '12', '24']
+        default: '3'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Lado de Meta (número, aplicación suscrita y webhook)
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json, os, re, urllib.request, urllib.parse, urllib.error
+          TOK = os.environ.get("WA_TOKEN", ""); WABA = os.environ.get("WA_WABA_ID", ""); TEL = os.environ.get("WA_PHONE_ID", "")
+          SEC = os.environ.get("WA_APP_SECRET", "")
+          for n, v in (("WA_TOKEN", TOK), ("WA_WABA_ID", WABA), ("WA_PHONE_ID", TEL), ("WA_APP_SECRET", SEC)):
+              print("META secreto %s: %s" % (n, "puesto" if v else "FALTA"))
+          def limpio(x):
+              # Nada de números largos ni cadenas largas en el registro público.
+              t = re.sub(r"[A-Za-z0-9_-]{24,}", "<…>", str(x)); t = re.sub(r"\d{6,}", "#", t)
+              return t[:160]
+          def pide(camino, token=None, **q):
+              q["access_token"] = token or TOK
+              url = "https://graph.facebook.com/v25.0/" + camino + "?" + urllib.parse.urlencode(q)
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as r:
+                      return json.load(r), None
+              except urllib.error.HTTPError as e:
+                  try:
+                      d = json.load(e)
+                      er = d.get("error", {})
+                      return None, "HTTP %s · código %s/%s · %s" % (e.code, er.get("code"), er.get("error_subcode"), limpio(er.get("message")))
+                  except Exception:
+                      return None, "HTTP %s" % e.code
+              except Exception as e:
+                  return None, "sin respuesta (%s)" % type(e).__name__
+          if not (TOK and WABA and TEL):
+              raise SystemExit(0)
+          # 1) El token: ¿vale?, ¿de qué aplicación?, ¿qué permisos?
+          d, er = pide("debug_token", input_token=TOK)
+          app = None
+          if er: print("META token: NO se pudo revisar ·", er)
+          else:
+              x = d.get("data", {}); app = x.get("app_id")
+              print("META token: válido=%s · tipo=%s · caduca=%s · permisos=%s" % (
+                  x.get("is_valid"), x.get("type"), "nunca" if not x.get("expires_at") else "sí, con fecha",
+                  ",".join(sorted(s for s in x.get("scopes", []) if "whatsapp" in s or "business" in s))))
+          # 2) El número de MiSan en la Cloud API.
+          d, er = pide(TEL, fields="verified_name,code_verification_status,quality_rating,platform_type,status,name_status,account_mode,messaging_limit_tier")
+          if er: print("META número: NO se pudo leer ·", er)
+          else:
+              print("META número: " + " · ".join("%s=%s" % (k, limpio(d.get(k))) for k in (
+                  "status", "platform_type", "account_mode", "code_verification_status", "name_status", "quality_rating", "messaging_limit_tier")))
+          # 3) ¿La cuenta de WhatsApp tiene suscrita la aplicación? Sin esto Meta NO manda los mensajes entrantes al webhook.
+          d, er = pide(WABA + "/subscribed_apps")
+          if er: print("META aplicaciones suscritas a la cuenta: NO se pudo leer ·", er)
+          else:
+              apps = d.get("data", [])
+              nombres = [limpio((a.get("whatsapp_business_api_data") or {}).get("name")) for a in apps]
+              ids = [str((a.get("whatsapp_business_api_data") or {}).get("id")) for a in apps]
+              print("META aplicaciones suscritas a la cuenta: %d %s" % (len(apps), nombres))
+              if app: print("META la aplicación del token está suscrita: %s" % ("sí" if str(app) in ids else "NO"))
+          # 4) El webhook de la aplicación: dirección y campos.
+          if app and SEC:
+              d, er = pide("%s/subscriptions" % app, token="%s|%s" % (app, SEC))
+              if er: print("META webhook de la aplicación: NO se pudo leer ·", er)
+              else:
+                  subs = d.get("data", [])
+                  if not subs: print("META webhook de la aplicación: NINGUNA suscripción configurada")
+                  for s in subs:
+                      u = urllib.parse.urlsplit(s.get("callback_url") or "")
+                      print("META webhook: objeto=%s · activo=%s · destino=%s%s · campos=%s" % (
+                          s.get("object"), s.get("active"), u.netloc, u.path, ",".join(sorted(f.get("name", "?") for f in s.get("fields", [])))))
+          PY
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Lado del servidor (servicio y base de real)
+        env:
+          HORAS: ${{ inputs.horas }}
+        run: |
+          set -euo pipefail
+          [[ "$HORAS" =~ ^(1|3|12|24)$ ]] || exit 1
+          ssh servidor "HORAS=$HORAS bash -s" <<'REMOTO' | sed -E 's/[0-9]{6,}/#/g; s/[A-Za-z0-9_-]{24,}/<…>/g' | cut -c1-240
+          set -uo pipefail
+          DIR=/opt/misan/piloto
+          c() { docker compose --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.yml" "$@"; }
+          sql() { printf '%s\n' "$1" | c exec -T db psql -U postgres -h localhost -d postgres -At 2>&1 | head -n 20; }
+          echo "SERVIDOR registro del servicio «avisos», últimas ${HORAS} h (líneas: $(c logs --since "${HORAS}h" --no-log-prefix avisos 2>/dev/null | wc -l)):"
+          c logs --since "${HORAS}h" --no-log-prefix avisos 2>&1 | grep -v ' ciclo ' | tail -n 60
+          echo "SERVIDOR avisos por nivel: $(c logs --since "${HORAS}h" --no-log-prefix avisos 2>/dev/null | awk '{print $3}' | sort | uniq -c | tr '\n' ' ')"
+          echo "BASE mensajes entrantes últimas ${HORAS} h, por resultado: $(sql "select coalesce(string_agg(accion || '=' || n, ' '), 'ninguno') from (select accion, count(*) n from public.wa_entrantes where recibido > now() - interval '${HORAS} hours' group by 1) x")"
+          echo "BASE códigos de conexión vivos: $(sql "select count(*) from public.wa_codigos where vence > now()") · esperando el SÍ: $(sql "select count(*) from public.wa_codigos where confirma_tel is not null and confirma_vence > now()")"
+          echo "BASE número de MiSan puesto: $(sql "select case when public.wa_numero_publico() is null then 'no' else 'sí' end") · en pausa: $(sql "select public.wa_pausado()")"
+          echo "BASE cola de WhatsApp por estado: $(sql "select coalesce(string_agg(estado || '=' || n, ' '), 'vacía') from (select estado, count(*) n from public.mensajes where canal = 'whatsapp' group by 1) x")"
+          REMOTO
