@@ -8,6 +8,10 @@ const String misanAnon = String.fromEnvironment('MISAN_ANON');
 /// Dirección pública de esta versión de la app, sin barra final. Cada versión publicada lleva la suya.
 const String misanApp = String.fromEnvironment('MISAN_APP', defaultValue: 'https://duralt.github.io/misan/beta');
 
+/// Dirección de un JSON con la última APK de Android (`{"version","compilacion","url","peso_mb"}`). Vacía por defecto:
+/// sin ella, en la web o fuera de Android, el aviso de «versión nueva» de la APK no existe (ver version/aviso_apk.dart).
+const String misanApkAviso = String.fromEnvironment('MISAN_APK_AVISO');
+
 bool? _modoForzado;
 
 /// Solo para pruebas: fuerza el modo sin depender de `--dart-define` (null lo deja como estaba).
