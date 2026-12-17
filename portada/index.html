@@ -499,6 +499,26 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 @keyframes pznr4_b{0%,80%{opacity:0;transform:translateY(8px)}81.21%,100%{opacity:1;transform:none}}
 /* == fin película panorámica == */
 /* ===== escritorio (desde 1024 px): la maqueta aprobada; por debajo, el diseño de celular ===== */
+/* == vídeos de «Cómo funciona» == */
+.vd{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"cab" "esc" "lis";gap:14px}
+.vd-cab{grid-area:cab}.vd-escena{grid-area:esc}.vd-lista{grid-area:lis}
+.vd-t{margin:0;font-family:Fraunces,Georgia,serif;font-variation-settings:'opsz' 36,'SOFT' 50;font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-0.01em}
+.vd-p{margin:6px 0 0;font-size:16px;line-height:1.45;color:#4A3630}
+.vd-escena{position:relative;display:flex;justify-content:center;background:#241612;border-radius:20px;overflow:hidden}
+.vd-escena video{display:block;aspect-ratio:9/16;height:min(72vh,calc((100vw - 40px)*16/9),1067px);max-width:100%;background:#241612}
+.vd-play{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;border:0;background:#F2B33D;color:#241612;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer}
+.vd-play svg{width:36px;height:36px;margin-left:4px}
+.vd-play[hidden]{display:none}
+.vd-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vd-item{width:100%;min-height:76px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:8px 16px 8px 8px;border-radius:18px;border:1.5px solid #EAD9CF;background:#FFFCFA;color:#241612;text-align:left;font:inherit;cursor:pointer}
+.vd-item[aria-pressed=true]{border-color:#241612;background:#241612;color:#F7F2EE}
+.vd-item img{width:34px;height:60px;flex:none;border-radius:7px;object-fit:cover;background:#A8341F}
+.vd-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vd-n{font-size:16px;font-weight:600;line-height:1.25}
+.vd-s{font-size:14px;line-height:1.3;color:#6E5148}
+.vd-item[aria-pressed=true] .vd-s{color:rgba(247,242,238,.74)}
+.vd-d{flex:none;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+/* == fin vídeos == */
 @media (max-width:1023.98px){.solo-pc{display:none!important}}
 @media (min-width:1024px){
  .solo-cel{display:none!important}
@@ -598,7 +618,11 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
  #como-funciona{background:#FCEBC2!important}
  #como-funciona .w{gap:0!important;padding-top:96px!important}
  #como-funciona h2.t2{text-align:center}
- #como-funciona .c-video{width:100%;max-width:960px;margin:44px auto 0!important}
+ #como-funciona .vd{grid-template-columns:minmax(0,1fr) clamp(320px,31%,392px);grid-template-rows:auto 1fr;grid-template-areas:"esc cab" "esc lis";column-gap:40px;row-gap:18px;align-items:start;margin-top:48px}
+ #como-funciona .vd-escena{aspect-ratio:16/9;border-radius:24px}
+ #como-funciona .vd-escena video{height:100%;width:auto;max-width:100%}
+ #como-funciona .vd-escena video.vd-h{width:100%;aspect-ratio:16/9}
+ #como-funciona .vd-t{font-size:30px}
  #como-funciona [data-fijo=pasos-pc]>div[aria-hidden]{right:calc((100% - 80px) / 3 - 14px)!important}
 
  /* Lo que MiSan hace por tu san: libro mayor de 4 × 2 */
@@ -1061,6 +1085,17 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <section id="como-funciona" style="background: #F7F2EE">
 <div class="w" style="max-width: 640px; margin: 0 auto; box-sizing: border-box; padding: 64px 20px; display: flex; flex-direction: column; gap: 18px">
 <h2 class="t2" style="margin: 0; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.035em">Cómo funciona</h2>
+<div class="vd" data-fijo="videos">
+<div class="vd-cab"><h3 class="vd-t">Míralo en vídeo</h3><p class="vd-p">Cuatro vídeos cortos, con voz y con letras. Empieza por el primero.</p></div>
+<div class="vd-escena"><video id="vd-video" controls playsinline preload="none" poster="videos/como-funciona-v.0d628b9b.jpg" src="videos/como-funciona-v.9ac8f73b.mp4" aria-label="Vídeo: Cómo funciona MiSan"></video>
+<button type="button" id="vd-play" class="vd-play tap" aria-label="Reproducir: Cómo funciona MiSan"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.9.9 0 0 0 1.37.77l10.9-6.8a.9.9 0 0 0 0-1.54L9.37 4.43A.9.9 0 0 0 8 5.2z" fill="currentColor"/></svg></button></div>
+<ul class="vd-lista">
+<li><button type="button" class="vd-item tap" aria-pressed="true" data-t="Cómo funciona MiSan" data-v="videos/como-funciona-v.9ac8f73b.mp4" data-pv="videos/como-funciona-v.0d628b9b.jpg" data-h="videos/como-funciona-h.f9ccda65.mp4" data-ph="videos/como-funciona-h.fa5cb04a.jpg"><img src="videos/como-funciona-v-mini.eeb5a740.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">Cómo funciona MiSan</span><span class="vd-s">Todo, paso a paso</span></span><span class="vd-d">5:27</span></button></li>
+<li><button type="button" class="vd-item tap" aria-pressed="false" data-t="Cómo crear un san" data-v="videos/crear-un-san-v.74c68071.mp4" data-pv="videos/crear-un-san-v.6bba85c4.jpg"><img src="videos/crear-un-san-v-mini.cac93ac8.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">Cómo crear un san</span><span class="vd-s">Paso a paso o con tu lista de Excel</span></span><span class="vd-d">1:03</span></button></li>
+<li><button type="button" class="vd-item tap" aria-pressed="false" data-t="Cómo pagar tu cuota y avisar" data-v="videos/pagar-y-avisar-v.dce21123.mp4" data-pv="videos/pagar-y-avisar-v.deb1fc60.jpg"><img src="videos/pagar-y-avisar-v-mini.539db31e.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">Cómo pagar tu cuota y avisar</span><span class="vd-s">Con comprobante, y cómo te confirman</span></span><span class="vd-d">0:55</span></button></li>
+<li><button type="button" class="vd-item tap" aria-pressed="false" data-t="Cómo guardar MiSan en tu celular" data-v="videos/guardar-en-pantalla-v.c52f7890.mp4" data-pv="videos/guardar-en-pantalla-v.5e24bf24.jpg"><img src="videos/guardar-en-pantalla-v-mini.c438fe6c.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">Cómo guardar MiSan en tu celular</span><span class="vd-s">En Android y en iPhone</span></span><span class="vd-d">1:08</span></button></li>
+</ul>
+</div>
 
 <div class="solo-cel" style="display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; flex-direction: column; gap: 8px">
@@ -1601,12 +1636,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <section id="como-funciona" style="background: #F7F2EE">
 <div class="w" style="max-width: 640px; margin: 0 auto; box-sizing: border-box; padding: 64px 20px; display: flex; flex-direction: column; gap: 18px">
 <h2 class="t2" style="margin: 0; font-family: Fraunces, Georgia, serif; font-variation-settings: 'opsz' 144, 'SOFT' 50; font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.035em">Cómo funciona</h2>
-<sc-if value="{%hayVideo%}" hint-placeholder-val="{% false %}">
-<figure class="c-video" style="margin: 0; display: flex; flex-direction: column; gap: 10px">
-<video controls preload="none" playsinline src="{%videoUrl%}" style="display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 24px; background: #241612"></video>
-<figcaption style="font-size: 15px; font-weight: 600; color: #4A3630">Video: cómo se usa MiSan</figcaption>
-</figure>
-</sc-if>
+<div class="vd" data-fijo="videos"></div>
 <div class="solo-cel" style="display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; flex-direction: column; gap: 8px">
 <sc-for list="{%pasos%}" as="p" hint-placeholder-count="3">
@@ -1907,8 +1937,6 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
   'use strict';
   var app = document.getElementById('app');
   var TPL = document.getElementById('tpl').textContent;
-  /* Video instructivo de «Cómo funciona». Vacío = no se muestra reproductor. Solo https. */
-  var VIDEO_URL = '';
 
   /* ---------- estado ---------- */
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -2115,8 +2143,6 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
       fechaCobro: fecha(sumar(k - 1)),
       fechaFin: fecha(sumar(p - 1)),
       pasos: pasos,
-      hayVideo: /^https:\/\//.test(VIDEO_URL),
-      videoUrl: VIDEO_URL,
       paso0: s.paso === 0,
       paso1: s.paso === 1,
       paso2: s.paso === 2,
@@ -2265,6 +2291,40 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(marcar, marcar); } else { window.addEventListener('load', marcar); }
   setTimeout(arrancar, 4200);
   requestAnimationFrame(paso);
+})();
+</script>
+<script>
+/* Vídeos de «Cómo funciona»: en computadora sale el horizontal si lo hay; en celular, el vertical. Nada se descarga hasta tocar. */
+(function () {
+  'use strict';
+  var v = document.getElementById('vd-video'), b = document.getElementById('vd-play');
+  if (!v || !b) return;
+  var escena = v.parentNode;
+  var items = [].slice.call(document.querySelectorAll('.vd-item'));
+  var pc = window.matchMedia ? matchMedia('(min-width:1024px)') : { matches: false };
+  var quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  v.controls = false; /* con JS, la carátula sale limpia: los controles aparecen al reproducir */
+  function tocar() { v.controls = true; var p = v.play(); if (p && p.catch) p.catch(function () { b.hidden = false; }); }
+  function pon(it, reproducir) {
+    var h = pc.matches ? it.getAttribute('data-h') : null;
+    var src = h || it.getAttribute('data-v');
+    var caratula = h ? it.getAttribute('data-ph') : it.getAttribute('data-pv');
+    var t = it.getAttribute('data-t');
+    items.forEach(function (x) { x.setAttribute('aria-pressed', x === it ? 'true' : 'false'); });
+    v.classList.toggle('vd-h', !!h);
+    if (v.getAttribute('src') !== src) { v.pause(); v.setAttribute('poster', caratula); v.setAttribute('src', src); v.load(); b.hidden = false; }
+    v.setAttribute('aria-label', 'Vídeo: ' + t);
+    b.setAttribute('aria-label', 'Reproducir: ' + t);
+    if (reproducir) {
+      if (!pc.matches && escena.scrollIntoView) escena.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' });
+      tocar();
+    }
+  }
+  items.forEach(function (it) { it.addEventListener('click', function () { pon(it, true); }); });
+  b.addEventListener('click', tocar);
+  v.addEventListener('play', function () { b.hidden = true; });
+  v.addEventListener('ended', function () { b.hidden = false; });
+  if (items.length) pon(items[0], false);
 })();
 </script>
 </body>

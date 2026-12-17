@@ -28,8 +28,14 @@ No usa frameworks, compilación, analítica ni cookies. Lo único externo es Goo
   cuadro final quieto, clase `detenida` en `<html>`) y luego vuelve a «Ver de nuevo». El resto de la página sí
   respeta el movimiento reducido.
 - Calculadora: atajos RD$500 a RD$5,000 y «Otro monto» (entero de 1 a 9,999,999), de 4 a 20 personas.
-- «Cómo funciona» muestra un reproductor solo si la constante `VIDEO_URL` del script tiene un enlace `https://`
-  (hoy está vacía: no se publica un botón de reproducir muerto).
+- «Cómo funciona» abre con los vídeos (`data-fijo="videos"`, clases `vd-…`): un reproductor y la lista. Los archivos están en
+  `portada/videos/` y se sirven desde el mismo dominio (nada de terceros). Cada botón de la lista lleva `data-v` (vídeo vertical),
+  `data-pv` (su carátula) y, si existe, `data-h`/`data-ph` (horizontal): en computadora (≥1024 px) se usa el horizontal si lo hay;
+  en celular, siempre el vertical. Nada se descarga hasta tocar (`preload="none"`). Los nombres llevan una huella de 8 cifras
+  (`nombre.3fa9c2b1.mp4`) para que el servidor los guarde en caché un año: si cambias un archivo, cambia su nombre.
+  Las carátulas son propias (título arriba, centro libre para el botón); se generan con un guion aparte y no salen del vídeo.
+  Para añadir un vídeo: archivo `.mp4` (H.264 + AAC, `+faststart`), su carátula `.jpg` (720×1280), su miniatura (180×320) y un
+  `<li>` más en la lista de `#app`.
 - Se comprueba con `python3 portada/comprobar.py` (un solo h1, sin corchetes ni huecos,
   textos obligatorios y prohibidos, ids sin repetir, enlaces internos que existen, enlace a la app,
   peso menor de 600 KB).
