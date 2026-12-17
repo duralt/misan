@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
 import '../../widgets/registro.dart';
+import 'marco_entrar.dart';
 
 /// «Tu correo»: el primer paso del modo real. Sin Google ni Apple hasta la fase C5.
 class PantallaEntrarReal extends StatefulWidget {
@@ -42,11 +43,9 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
       listenable: sesionReal,
       builder: (BuildContext context, Widget? _) {
         final String? error = sesionReal.error;
-        return PasoRegistro(
-          paso: 1,
-          progreso: false,
-          conVolver: false,
-          titulo: 'Tu correo',
+        return MarcoEntrar(
+          aviso: sesionReal.aviso,
+          titulo: 'Entra con tu correo',
           detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
           boton: 'Enviarme el código',
           alBoton: sesionReal.cargando ? null : _enviar,
@@ -56,7 +55,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               controller: _correo,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const <String>[AutofillHints.email],
-              decoration: campoRegistro(context, 'Correo', error: error != null),
+              decoration: campoEntrar(context, 'Correo', error: error != null),
               textInputAction: TextInputAction.done,
               onSubmitted: (String _) {
                 if (!sesionReal.cargando) _enviar();
@@ -64,7 +63,6 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               onChanged: (String _) => sesionReal.olvidarError(),
             ),
             if (error != null) ErrorConIcono(error),
-            if (sesionReal.aviso != null) ErrorConIcono(sesionReal.aviso!),
           ],
         );
       },
@@ -143,9 +141,8 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
       builder: (BuildContext context, Widget? _) {
         final String? error = sesionReal.error;
         final String correo = sesionReal.correoPedido ?? '';
-        return PasoRegistro(
-          paso: 1,
-          progreso: false,
+        return MarcoEntrar(
+          conVolver: true,
           titulo: 'Escribe el código de 6 cifras que te mandamos a $correo',
           boton: 'Entrar',
           alBoton: _completo && !sesionReal.cargando ? _entrar : null,
@@ -158,7 +155,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
               keyboardType: TextInputType.number,
               autofillHints: const <String>[AutofillHints.oneTimeCode],
               inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-              decoration: campoRegistro(context, 'Código de 6 cifras', error: error != null)
+              decoration: campoEntrar(context, 'Código de 6 cifras', error: error != null)
                   .copyWith(counterText: ''),
               textInputAction: TextInputAction.done,
               onSubmitted: (String _) {
@@ -170,6 +167,8 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
               },
             ),
             if (error != null) ErrorConIcono(error),
+          ],
+          despues: <Widget>[
             const SizedBox(height: 24),
             if (_segundos > 0)
               Text(

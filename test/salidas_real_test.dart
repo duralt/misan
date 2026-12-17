@@ -308,7 +308,7 @@ void main() {
     f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
     await tester.tap(find.text('Lo tomo yo'));
     await tester.pumpAndSettle();
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     await cerrar(tester);
   });
 }

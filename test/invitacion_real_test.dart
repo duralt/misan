@@ -80,7 +80,7 @@ void main() {
     expect(datosDe(f, 'ver_invitacion'), <String, Object?>{'p_clave': 'ABCD-EFGH'});
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(invitacionPendiente, 'ABCDEFGH');
     await tester.enterText(find.byType(TextField), correo);
     await tester.tap(find.text('Enviarme el código'));

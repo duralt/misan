@@ -26,10 +26,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('sin sesión, cualquier ruta lleva a «Tu correo»', (WidgetTester tester) async {
+  testWidgets('sin sesión, cualquier ruta lleva a «Entra con tu correo»', (WidgetTester tester) async {
     prepararReal(ServidorFalso());
     await abrir(tester);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(find.textContaining('Google'), findsNothing);
     expect(find.textContaining('Apple'), findsNothing);
     await cerrar(tester);
@@ -85,7 +85,7 @@ void main() {
     f.fallarCon(ErrorDeServidor('Sin conexión. Inténtalo otra vez.', sinRed: true));
     await pedirCorreo(tester, 'ana@ejemplo.com');
     expect(find.text('Sin conexión. Inténtalo otra vez.'), findsOneWidget);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Escribe el código de 6 cifras'), findsOneWidget);
@@ -150,7 +150,7 @@ void main() {
       telefonoReal(tester);
       await tester.pumpWidget(MisanApp(rutaInicial: ruta));
       await tester.pumpAndSettle();
-      expect(find.text('Tu correo'), findsOneWidget);
+      expect(find.text('Entra con tu correo'), findsOneWidget);
       expect(find.textContaining('San de la oficina'), findsNothing);
       expect(find.textContaining('invitación'), findsNothing);
       await cerrar(tester);

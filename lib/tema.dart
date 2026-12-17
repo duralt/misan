@@ -1057,3 +1057,21 @@ void avisar(BuildContext context, String texto, {String? accion, VoidCallback? a
     }
   });
 }
+
+/// Colores de la pantalla «Entrar» con la marca (maqueta aprobada: docs/maquetas/entrar/maqueta.html). Son de la
+/// marca y no cambian con la apariencia: la pantalla siempre es roja.
+const Color entrarRojoArriba = Color(0xFFB23A22);
+const Color entrarRojoMedio = Color(0xFF8E2B19);
+const Color entrarRojoAbajo = Color(0xFF7A2416);
+const Color entrarCrema = Color(0xFFF7F2EE);
+const Color entrarDorado = Color(0xFFF2B33D);
+const Color entrarPapel = Color(0xFFFFFCFA);
+const Color entrarTinta = Color(0xFF241612);
+const Color entrarTintaSuave = Color(0xFF6E5148);
+const Color entrarContornoCampo = Color(0xFFD9C4B8);
+const Color entrarAvisoFondo = Color(0xFFFCEBC2);
+const Color entrarAvisoTexto = Color(0xFF6B4A00);
+const Color entrarFrase = Color(0xFFF3DCD2);
+const Color entrarPie = Color(0xFFE9C9BC);
+const Color entrarMarcaRojo = Color(0xFFA8341F);
+const Color entrarSombra = Color(0x733C0E06);

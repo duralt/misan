@@ -200,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar así'));
     await tester.pumpAndSettle();
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     await cerrar(tester);
   });
 

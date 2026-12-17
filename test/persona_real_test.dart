@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cerrar sesión')));
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNull);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(f.llamadas, contains('salir'));
     await cerrar(tester);
   });
@@ -140,7 +140,7 @@ void main() {
     await tester.pump();
     f.vencerSesion();
     await tester.pumpAndSettle();
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     // Entra otra vez.
     await tester.enterText(find.byType(TextField), 'ana@ejemplo.com');
     await tester.pump();
@@ -166,7 +166,7 @@ void main() {
     f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNull);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
     expect(find.textContaining('Hola'), findsNothing);
     await cerrar(tester);
@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(sesionReal.actual, isNull);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(find.text('Tu sesión venció. Entra otra vez.'), findsOneWidget);
     expect(f.tablas['personas']!.first['nombre'], '');
     // Vuelve a entrar y lo escrito sigue ahí.

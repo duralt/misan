@@ -242,7 +242,7 @@ void main() {
     await abrir(tester);
     f.fallarCon(ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true));
     await ir(tester, '/cuadre', 's-1');
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     await cerrar(tester);
   });
 

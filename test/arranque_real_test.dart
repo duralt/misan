@@ -28,7 +28,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(intentos, 2);
     expect(find.text('No pudimos conectar. Revisa tu conexión.'), findsNothing);
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

@@ -237,7 +237,7 @@ class MisanApp extends StatelessWidget {
   static bool esRutaDeMarca(String nombre) => _esDeMarca(nombre);
 
   /// En computadora, las rutas que se componen a lo ancho; las demás van en la columna de 640.
-  static bool _esAncha(String nombre) => rutasDePestana.contains(nombre) || nombre.startsWith('/san/');
+  static bool _esAncha(String nombre) => rutasDePestana.contains(nombre) || nombre.startsWith('/san/') || nombre == '/entrar' || nombre == '/entrar/codigo';
 
   static Route<dynamic> _generar(RouteSettings settings) {
     final String ruta = _normalizar(settings.name);
@@ -714,7 +714,10 @@ class _EstadoPintorFondo extends State<_PintorFondo> {
     final bool deMarca = ruta == null || MisanApp._esDeMarca(ruta);
     // Las pantallas de marca se ven siempre en Flamboyán claro; el resto, en el tema activo.
     final ColoresMiSan k = deMarca ? paletaMarca.claro! : context.col;
-    if (conBanda) {
+    if (ruta != null && ruta.startsWith('/entrar')) {
+      // «Entrar» es rojo de arriba abajo: la barra del navegador (theme-color) también.
+      pintarFondoNavegador(entrarRojoArriba, entrarRojoAbajo);
+    } else if (conBanda) {
       // Arriba, el primer color del degradado de la banda; abajo, el fondo de la barra de
       // pestañas (en la bienvenida y el splash, el último color del degradado).
       pintarFondoNavegador(k.bandaDe, deMarca ? k.bandaA : k.tarjeta);

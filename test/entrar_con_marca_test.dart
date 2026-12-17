@@ -185,7 +185,7 @@ void main() {
     prepararReal(ServidorFalso());
     ventana(tester, 390, 844);
     await abrir(tester);
-    final SemanticsNode titulo = tester.getSemantics(find.text('Entra con tu correo'));
+    final titulo = tester.getSemantics(find.text('Entra con tu correo'));
     expect(titulo, containsSemantics(isHeader: true, label: 'Entra con tu correo'));
     // Ningún nodo de lectura sale de los pintores de adorno.
     final Finder adorno = find.byWidgetPredicate(

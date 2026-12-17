@@ -73,7 +73,7 @@ void main() {
     expect(d['p_detalle'], contains('función: mi_funcion'));
     expect(d['p_detalle'], contains('mensaje: Se rompió'));
     // No navegó: sigue en «Entrar» con lo escrito.
-    expect(find.text('Tu correo'), findsOneWidget);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
     expect(campo(tester), correo);
     expect(find.text(textoEnviado), findsOneWidget);
     expect(find.text(textoSin), findsNothing);
