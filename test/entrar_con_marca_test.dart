@@ -167,7 +167,8 @@ void main() {
     // Nada pintado fuera del marco: el adorno está dentro de un recorte.
     final Finder adorno = find.byWidgetPredicate(
         (Widget w) => w is CustomPaint && w.painter.runtimeType.toString() == '_PintorAdorno');
-    expect(find.ancestor(of: adorno, matching: find.byType(ClipRect)), findsOneWidget);
+    final Finder recortes = find.ancestor(of: adorno, matching: find.byType(ClipRect));
+    expect(tester.widget<ClipRect>(recortes.first).child, tester.widget(adorno));
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
