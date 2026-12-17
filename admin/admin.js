@@ -1029,7 +1029,7 @@
           var fila = h('button', { type: 'button', class: 'fila reporte', 'aria-pressed': 'false', on: { click: function () { elegir(r, fila); } } },
             diaYHora(r.creado),
             quienReporta(r, 'reporte-persona'),
-            h('span', { class: 'reporte-texto', text: r.texto || '' }),
+            h('span', { class: 'reporte-texto', text: loQueDice(r) }),
             h('span', { class: 'reporte-estado' }, pildoraReporte(r.estado)));
           porId[r.id] = fila;
           return fila;
@@ -1054,6 +1054,16 @@
   function sinSesion(r) { return !r.persona || (!r.persona.id && !r.persona.nombre); }
   var ORIGENES = { error: 'Error de la app', persona: 'Lo escribió la persona' };
   function origenDe(r) { return ORIGENES[r.origen] ? h('span', { class: 'origen origen-' + r.origen, text: ORIGENES[r.origen] }) : null; }
+  /* Lo que se lee de un reporte: lo que escribió la persona. Si lo mandó la app sola (sin texto propio), la línea
+     «mensaje:» de su detalle, o la primera, que es la que dice qué falló. */
+  function loQueDice(r) {
+    var t = r.texto || '';
+    if (r.origen !== 'error' || (t && t !== '(antes de entrar)')) { return t; }
+    var lineas = String(r.detalle || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    var m = lineas.filter(function (x) { return /^mensaje:/i.test(x); })[0];
+    var d = (m ? m.replace(/^mensaje:\s*/i, '') : lineas[0]) || t;
+    return d.length > 140 ? d.slice(0, 139) + '…' : d;
+  }
   function quienReporta(r, clase) {
     if (sinSesion(r)) {
       return h('span', { class: clase + ' sin-sesion' }, h('span', { class: 'sin-sesion-nombre', text: 'Sin sesión' }),
@@ -1081,7 +1091,7 @@
         h('div', { class: 'ficha-cab-texto' }, h('p', { class: 'reporte-nombre' }, nombre),
           h('p', { class: 'reporte-cuando' }, anonimo ? 'antes de entrar · ' : '', fecha(r.creado, true), r.de_prueba ? ' · de prueba' : ''))),
       origenDe(r) ? h('p', { class: 'reporte-origen' }, origenDe(r)) : null,
-      h('p', { class: 'reporte-texto', text: r.texto || '' }),
+      h('p', { class: 'reporte-texto', text: loQueDice(r) }),
       detalleTecnico(r.detalle),
       h('p', { class: 'reporte-donde', text: 'Pantalla: ' + (r.pantalla ? bonito(r.pantalla) : '—') + ' · Versión ' + (r.version || '—') }));
     if (!editar) {

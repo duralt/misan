@@ -836,8 +836,12 @@ def reportes_sin_sesion_no_revienta_ni_ofrece_ficha(nav, base):
     c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
     fila = p.locator("#panel .reporte", has_text="Sin sesión")
     expect(fila).to_contain_text("antes de entrar")
+    # lo que mandó la app sola se lee por lo que falló, no por el relleno «(antes de entrar)»
+    expect(fila.locator(".reporte-texto")).to_contain_text("TypeError: no se pudo leer")
+    expect(fila.locator(".reporte-texto")).not_to_contain_text("(antes de entrar)")
     fila.click()
     ficha = p.locator("#panel .reporte-ficha")
+    expect(ficha.locator("p.reporte-texto")).to_contain_text("TypeError: no se pudo leer")
     expect(ficha.locator(".reporte-nombre")).to_have_text("Sin sesión")
     expect(ficha).to_contain_text("antes de entrar")
     expect(ficha.locator(".avatar svg")).to_have_count(1)
