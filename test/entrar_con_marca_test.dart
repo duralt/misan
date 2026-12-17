@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/sesion_real.dart';
@@ -188,8 +186,7 @@ void main() {
     ventana(tester, 390, 844);
     await abrir(tester);
     final SemanticsNode titulo = tester.getSemantics(find.text('Entra con tu correo'));
-    expect(titulo.getSemanticsData().flagsCollection.isHeader, isTrue);
-    expect(titulo.label, 'Entra con tu correo');
+    expect(titulo, containsSemantics(isHeader: true, label: 'Entra con tu correo'));
     // Ningún nodo de lectura sale de los pintores de adorno.
     final Finder adorno = find.byWidgetPredicate(
         (Widget w) => w is CustomPaint && w.painter.runtimeType.toString() == '_PintorAdorno');
