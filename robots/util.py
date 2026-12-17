@@ -167,11 +167,13 @@ def leidos(pagina):
     try:
         v = pagina.evaluate("""() => {
           const fuera = [];
-          for (const e of document.querySelectorAll('flt-semantics')) {
+          // Los títulos de grupo son encabezados de verdad (<h2 id="flt-semantic-node-N">), no <flt-semantics>: se leen también.
+          const esNodo = (n) => n.tagName.toLowerCase() === 'flt-semantics' || (n.id || '').startsWith('flt-semantic-node-');
+          for (const e of document.querySelectorAll('flt-semantics, [id^="flt-semantic-node-"]')) {
             let t = e.getAttribute('aria-label') || '';
             if (!t) for (const n of e.childNodes) {
               if (n.nodeType === 3) t += n.textContent;
-              else if (n.nodeType === 1 && n.tagName.toLowerCase() !== 'flt-semantics') t += n.textContent;
+              else if (n.nodeType === 1 && !esNodo(n)) t += n.textContent;
             }
             t = t.trim();
             if (t) fuera.push(t);

@@ -1198,7 +1198,7 @@ def pasos(G):
                 break
             rodar(p, 500)
             p.wait_for_timeout(500)
-        opt(p, r"Dividir mi número|Divisiones", 6)
+        opt(p, r"Dividir mi número|Esperando que .* abra el enlace", 6)
         p.wait_for_timeout(2500)
         con_enlace = hay(p, r"enlace|/d/")
         nota("Pantalla de la división vista por quien la pidió (Josué): " + ("menciona el enlace" if con_enlace else "NO menciona un enlace") + "; se lee: " + u.volcado(p, 200))

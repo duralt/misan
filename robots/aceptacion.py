@@ -607,7 +607,8 @@ def r6(doble=False, sfx=""):
             break
         g.rodar(q, 500)
         q.wait_for_timeout(500)
-    g.opt(q, r"Dividir mi número|Divisiones", 6)
+    # la fila de la división (no el título «Divisiones», que es un encabezado y no se toca)
+    g.opt(q, r"Dividir mi número|Esperando que .* abra el enlace", 6)
     q.wait_for_timeout(2500)
     g.foto(q, "r6-division", "R6: lo que ve quien pidió dividir", "Cobros → Divisiones", abajo=False)
     g.capturado(q)
