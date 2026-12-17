@@ -53,8 +53,10 @@ class Grupo extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Expanded(
+                  // Con nodo propio (container): si no, el lector lo funde con una única fila tocable del grupo.
                   child: Semantics(
                     header: true,
+                    container: true,
                     child: Text(titulo!, style: t.textTheme.titleMedium),
                   ),
                 ),
