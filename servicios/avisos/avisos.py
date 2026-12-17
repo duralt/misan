@@ -72,6 +72,12 @@ def sanear(valor, largo):
     return re.sub(r"[^a-z_]", "", valor.lower())[:largo] or "?"
 
 
+def corto(ident):
+    """Resumen de un id de mensaje de Meta para el registro: un wamid lleva el teléfono dentro (base64), así que nunca va en claro.
+    El mismo id da siempre el mismo resumen (sirve para casar un envío con su estado)."""
+    return "h:" + hashlib.sha256(str(ident).encode("utf-8", "replace")).hexdigest()[:10]
+
+
 def enmascarar(telefono):
     t = "".join(c for c in str(telefono or "") if c.isdigit())
     return "•••" + t[-4:] if len(t) >= 6 else "•••"
@@ -326,7 +332,7 @@ class Servicio:
             ok, wamid, error = False, None, "error_interno"
         self._guardar_resultado(id_, ok, wamid, error)
         log.info("envio id=%s plantilla=%s a=%s ok=%s wamid=%s error=%s modo=%s", id_, f.get("plantilla"),
-                 enmascarar(f.get("destino")), ok, wamid or "-", error or "-", self.cfg.modo)
+                 enmascarar(f.get("destino")), ok, corto(wamid) if wamid else "-", error or "-", self.cfg.modo)
 
     def ciclo(self):
         """Vacía la cola: toma lotes hasta que llegue uno incompleto. Nunca lanza."""
@@ -505,7 +511,7 @@ class Servicio:
 
     def _ignorado(self, motivo, mid=None):
         if mid and RE_ID_SEGURO.match(mid):
-            log.info("entrante_ignorado motivo=%s id=%s", motivo, mid)
+            log.info("entrante_ignorado motivo=%s id=%s", motivo, corto(mid))
         else:
             log.info("entrante_ignorado motivo=%s", motivo)
 
@@ -570,14 +576,14 @@ class Servicio:
                 continue
             if self._frenado(wa):
                 self._marcar(("m", mid))
-                log.warning("entrante_frenado id=%s de=%s", mid, enmascarar(wa))
+                log.warning("entrante_frenado id=%s de=%s", corto(mid), enmascarar(wa))
                 continue
             r = {}
 
             def uno(wa=wa, mid=mid, texto=texto):
                 r.update(self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid) or {})
 
-            resultado = self._aislar("mensaje", mid, estado, uno)
+            resultado = self._aislar("mensaje", corto(mid), estado, uno)
             if resultado is False:
                 continue                      # transitorio: sin marcar, Meta lo reintenta
             self._marcar(("m", mid))
@@ -586,7 +592,7 @@ class Servicio:
             accion = r.get("accion")
             accion = accion if isinstance(accion, str) and RE_ACCION.fullmatch(accion) else "?"
             responder = r.get("responder")
-            log.info("entrante id=%s de=%s accion=%s responde=%s", mid, enmascarar(wa), accion, bool(responder))
+            log.info("entrante id=%s de=%s accion=%s responde=%s", corto(mid), enmascarar(wa), accion, bool(responder))
             if accion == "codigo_invalido":
                 self._anotar_malo(wa)
             if isinstance(responder, str) and responder:
@@ -607,12 +613,12 @@ class Servicio:
             def dos(wamid=wamid, est=est, error=error):
                 self.base.entrega(wamid, est, error)
 
-            resultado = self._aislar("estado", wamid, estado, dos)
+            resultado = self._aislar("estado", corto(wamid), estado, dos)
             if resultado is False:
                 continue
             self._marcar(("s", wamid, est))
             if resultado:
-                log.info("estado id=%s estado=%s error=%s", wamid, est, error or "-")
+                log.info("estado id=%s estado=%s error=%s", corto(wamid), est, error or "-")
 
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")
@@ -700,7 +706,7 @@ class Servicio:
                     servicio.rechazo("cuerpo_grande")
                     return self._responder(413, b"cuerpo demasiado grande")
                 if not self.headers.get("X-Hub-Signature-256"):    # sin firma no se lee ni un byte del cuerpo
-                    log.warning("webhook rechazado motivo=sin_firma")
+                    servicio.rechazo("sin_firma")
                     return self._responder(401, b"sin firma")
                 if not servicio.puerta_post.acquire(blocking=False):
                     servicio.rechazo("ocupado")
@@ -737,10 +743,10 @@ class Servicio:
                     return
                 cab = self.headers.get("X-Hub-Signature-256")
                 if not cab:
-                    log.warning("webhook rechazado motivo=sin_firma")
+                    servicio.rechazo("sin_firma")
                     return self._responder(401, b"sin firma")
                 if not servicio.firma_valida(cuerpo, cab):
-                    log.warning("webhook rechazado motivo=firma_invalida")
+                    servicio.rechazo("firma_invalida")
                     return self._responder(403, b"firma no valida")
                 try:
                     datos = json.loads(cuerpo)

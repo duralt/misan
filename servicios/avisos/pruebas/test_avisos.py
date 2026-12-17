@@ -826,14 +826,14 @@ class PruebasRegistroWebhook(Base):
 
     def test_tipo_distinto_de_texto(self):
         self.assertEqual(self.post(payload_texto(msg_id="wamid.IMG1", tipo="image"))[0], 200)
-        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=tipo_image id=wamid.IMG1"])
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=tipo_image id=" + avisos.corto("wamid.IMG1")])
         self.assertEqual(self.base.llamadas, [])
 
     def test_tipo_raro_se_sanea(self):
         d = payload_texto(msg_id="wamid.X1", tipo="Sticker/../%0aFAKE " + "q" * 50)
         self.post(d)
         linea = self.lineas("entrante_ignorado")[0]
-        self.assertRegex(linea, r"^entrante_ignorado motivo=tipo_[a-z_]{1,20} id=wamid\.X1$")
+        self.assertRegex(linea, r"^entrante_ignorado motivo=tipo_[a-z_]{1,20} id=h:[0-9a-f]{10}$")
         self.assertNotIn("\n", linea)
 
     def test_forma_invalida(self):
@@ -848,9 +848,9 @@ class PruebasRegistroWebhook(Base):
         self.post(d)
         self.assertEqual(self.lineas("entrante_ignorado"), [
             "entrante_ignorado motivo=forma_invalida",
-            "entrante_ignorado motivo=forma_invalida id=wamid.F2",
-            "entrante_ignorado motivo=forma_invalida id=wamid.F3",
-            "entrante_ignorado motivo=forma_invalida id=wamid.F4",
+            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F2"),
+            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F3"),
+            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F4"),
             "entrante_ignorado motivo=forma_invalida",
             "entrante_ignorado motivo=forma_invalida",
         ])
@@ -861,7 +861,7 @@ class PruebasRegistroWebhook(Base):
         self.post(payload_texto(msg_id="wamid.R1"))
         self.assertEqual(self.lineas("entrante_ignorado"), [])
         self.post(payload_texto(msg_id="wamid.R1", texto=self.TEXTO))
-        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=repetido id=wamid.R1"])
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=repetido id=" + avisos.corto("wamid.R1")])
         self.assertEqual(len(self.base.de("recibir")), 1)
         self.sin_datos_personales()
 
@@ -917,6 +917,49 @@ class PruebasRegistroWebhook(Base):
         self.srv.rechazo("cuerpo_grande")
         self.assertEqual(self.lineas("webhook rechazado")[-1], "webhook rechazado motivo=cuerpo_grande")
         self.assertEqual(len(self.lineas("webhook rechazado")), 3)
+
+    def test_ningun_id_de_meta_ni_telefono_en_claro(self):
+        self.post(payload_texto(msg_id="wamid.IN1"))
+        self.post(payload_texto(msg_id="wamid.IN1"))                       # repetido
+        self.post(payload_texto(msg_id="wamid.IMG9", tipo="image"))
+        self.post(payload_estado("wamid.OUT1", "failed", codigo=131026))
+        self.base.negocio.add("wamid.NEG1")
+        self.post(payload_texto(msg_id="wamid.NEG1"))                      # evento_descartado
+        self.base.fallos["recibir"] = 1
+        self.post(payload_texto(msg_id="wamid.PEN1"))                      # evento_pendiente
+        self.base.fallos["entrega"] = 1
+        self.post(payload_estado("wamid.PEN2"))
+        for i in range(6):                                                 # entrante_frenado
+            self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": None}
+            self.post(payload_texto(msg_id="wamid.MAL%d" % i))
+        self.base.cola = [fila(7)]
+        self.srv.ciclo()                                                   # envio wamid=
+        sal = self.salida()
+        self.assertIn("envio id=7", sal)
+        self.assertIn("wamid=" + avisos.corto(self.base.de("resultado")[-1][3]), sal)
+        self.assertIn("estado id=" + avisos.corto("wamid.OUT1"), sal)
+        self.assertIn("entrante_frenado", sal)
+        self.assertIn("evento_descartado", sal)
+        self.assertIn("evento_pendiente", sal)
+        self.assertNotIn("wamid.", sal)
+        self.assertNotIn(TEL, sal)
+        self.assertNotIn("0142\n", sal.replace("•••0142", ""))
+
+    def test_corto_es_estable_y_no_revela_el_id(self):
+        self.assertEqual(avisos.corto("wamid.A"), avisos.corto("wamid.A"))
+        self.assertNotEqual(avisos.corto("wamid.A"), avisos.corto("wamid.B"))
+        self.assertRegex(avisos.corto("wamid.A"), r"^h:[0-9a-f]{10}$")
+
+    def test_sin_firma_y_firma_invalida_van_limitadas(self):
+        t = [50.0]
+        self.srv.reloj = lambda: t[0]
+        for _ in range(5):
+            self.assertEqual(self.post(payload_texto(), firma=False)[0], 401)
+        self.assertEqual(self.lineas("webhook rechazado"), ["webhook rechazado motivo=sin_firma"])
+        t[0] += 2
+        self.assertEqual(self.post(payload_texto(), cabecera="sha256=00")[0], 403)
+        self.assertEqual(self.lineas("webhook rechazado")[-1], "webhook rechazado motivo=firma_invalida omitidas=4")
+        self.assertEqual(self.base.llamadas, [])
 
     def test_el_comportamiento_no_cambia(self):
         st, _ = self.post(payload_texto(msg_id="wamid.C1"))
