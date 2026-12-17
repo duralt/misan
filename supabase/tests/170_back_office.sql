@@ -271,7 +271,7 @@ select is((public.admin_reportes()->>'total')::int, 2, 'admin_reportes: por defe
 select is((public.admin_reportes('resuelto')->>'total')::int, 1, 'admin_reportes: filtra por estado');
 select is((public.admin_reportes(null)->>'total')::int, 3, 'admin_reportes: sin estado, todos');
 select is(pg_temp.err($$ select public.admin_reportes('inventado') $$), 'dato_invalido', 'admin_reportes: estado que no existe');
-select is(pg_temp.llaves(public.admin_reportes()->'filas'->0), 'creado,de_prueba,estado,id,nota_interna,pantalla,persona,texto,version', 'admin_reportes: llaves de cada fila');
+select is(pg_temp.llaves(public.admin_reportes()->'filas'->0), 'creado,de_prueba,detalle,estado,id,nota_interna,origen,pantalla,persona,texto,version', 'admin_reportes: llaves de cada fila');
 select is(public.admin_reportes()->'filas'->0->'persona', jsonb_build_object('id', pg_temp.p(7), 'nombre', 'Lucía Ejemplo'), 'admin_reportes: quién reportó');
 select is((select r->>'texto' from jsonb_array_elements(public.admin_reportes()->'filas') r where r->>'id' = 'e7000000-0000-4000-8000-000000000001'),
   '<script>alert(1)</script> <b>negrita</b> ' || repeat('x', 900), 'El texto con HTML sale tal cual (la página lo pinta como texto)');
