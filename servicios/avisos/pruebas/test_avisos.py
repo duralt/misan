@@ -749,6 +749,188 @@ class PruebasEndurecimiento(Base):
         self.assertEqual(self.meta.peticiones[0]["cuerpo"]["text"]["body"], "Responde SI para confirmar.")
 
 
+class PruebasRegistroWebhook(Base):
+    """Ningún POST a /wa/webhook pasa sin dejar rastro, y el rastro no lleva datos personales."""
+    OTRO = "PHONE999OTRO"
+    WABA = "WABA777"
+    TEXTO = "texto-secreto-del-mensaje-inventado"
+
+    def lineas(self, prefijo):
+        return [l for l in self.registro.lineas if prefijo in l]
+
+    def sin_datos_personales(self):
+        sal = self.salida()
+        for prohibido in (TEL, self.TEXTO, self.OTRO, self.WABA, "PHONE123", "18095550100", "Persona Inventada"):
+            self.assertNotIn(prohibido, sal)
+
+    def crudo_http(self, cabeceras, cuerpo=b""):
+        s = socket.create_connection(("127.0.0.1", self.puerto), timeout=10)
+        s.sendall(b"POST /wa/webhook HTTP/1.1\r\nHost: x\r\n" + cabeceras + b"\r\n" + cuerpo)
+        s.settimeout(5)
+        resp = b""
+        try:
+            while b"\r\n" not in resp:
+                trozo = s.recv(100)
+                if not trozo:
+                    break
+                resp += trozo
+        finally:
+            s.close()
+        return int(resp.split(b" ")[1])
+
+    # --- resumen
+    def test_resumen_de_cada_post_valido(self):
+        d = payload_texto(texto=self.TEXTO)
+        d["entry"][0]["id"] = self.WABA
+        d["entry"][0]["changes"].append(payload_plantilla()["entry"][0]["changes"][0])
+        self.assertEqual(self.post(d)[0], 200)
+        self.assertEqual(self.lineas("webhook recibido"), [
+            "webhook recibido objeto=whatsapp_business_account cambios=2 campos=message_template_status_update,messages mensajes=1 estados=0"])
+        self.assertEqual(self.post(payload_estado())[0], 200)
+        self.assertIn("campos=messages mensajes=0 estados=1", self.lineas("webhook recibido")[-1])
+        self.assertEqual(self.post({})[0], 200)
+        self.assertIn("objeto=? cambios=0 campos=- mensajes=0 estados=0", self.lineas("webhook recibido")[-1])
+        self.sin_datos_personales()
+
+    def test_campo_y_objeto_raros_se_sanean_y_acotan(self):
+        d = {"object": "Raro<script>" + "x" * 100, "entry": [{"changes": [
+            {"field": "A/B;" + TEL + "z" * 100, "value": {}}, {"field": 5, "value": 7}, "no-es-dict"]}]}
+        self.assertEqual(self.post(d)[0], 200)
+        linea = self.lineas("webhook recibido")[0]
+        self.assertLess(len(linea), 200)
+        self.assertNotIn(TEL, linea)
+        self.assertRegex(linea, r"^webhook recibido objeto=[a-z_?]{1,40} cambios=2 campos=[a-z_?,.]+ mensajes=0 estados=0$")
+
+    def test_muchos_campos_distintos_se_acotan(self):
+        d = {"object": "x", "entry": [{"changes": [{"field": "c" + "abcdefghijklmnopqrstuvwxyz"[i], "value": {}} for i in range(20)]}]}
+        self.post(d)
+        self.assertIn("...", self.lineas("webhook recibido")[0])
+        self.assertLess(len(self.lineas("webhook recibido")[0]), 250)
+
+    # --- entrantes ignorados
+    def test_otro_numero_sin_ningun_identificador(self):
+        d = payload_texto(msg_id="wamid.OTRO1", phone_id=self.OTRO, texto=self.TEXTO)
+        d["entry"][0]["id"] = self.WABA
+        self.assertEqual(self.post(d)[0], 200)
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=otro_numero"])
+        self.assertEqual(self.base.llamadas, [])
+        self.sin_datos_personales()
+
+    def test_otro_numero_una_linea_por_mensaje(self):
+        self.post(payload_varios("wamid.A1", "wamid.A2", "wamid.A3"))
+        self.assertEqual(len(self.lineas("entrante_ignorado")), 0)          # numero propio: se procesan
+        d = payload_varios("wamid.B1", "wamid.B2", "wamid.B3")
+        d["entry"][0]["changes"][0]["value"]["metadata"]["phone_number_id"] = self.OTRO
+        self.post(d)
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=otro_numero"] * 3)
+
+    def test_tipo_distinto_de_texto(self):
+        self.assertEqual(self.post(payload_texto(msg_id="wamid.IMG1", tipo="image"))[0], 200)
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=tipo_image id=wamid.IMG1"])
+        self.assertEqual(self.base.llamadas, [])
+
+    def test_tipo_raro_se_sanea(self):
+        d = payload_texto(msg_id="wamid.X1", tipo="Sticker/../%0aFAKE " + "q" * 50)
+        self.post(d)
+        linea = self.lineas("entrante_ignorado")[0]
+        self.assertRegex(linea, r"^entrante_ignorado motivo=tipo_[a-z_]{1,20} id=wamid\.X1$")
+        self.assertNotIn("\n", linea)
+
+    def test_forma_invalida(self):
+        d = payload_texto(msg_id="wamid.F1")
+        msgs = d["entry"][0]["changes"][0]["value"]["messages"]
+        msgs.append("texto-suelto")                                       # no es objeto
+        msgs.append({"type": 5, "id": "wamid.F2"})                        # tipo no texto
+        msgs.append({"type": "text", "id": "wamid.F3", "from": "no-es-telefono", "text": {"body": self.TEXTO}})
+        msgs.append({"type": "text", "id": "wamid.F4", "from": TEL})      # sin text.body
+        msgs.append({"type": "text", "from": TEL, "text": {"body": self.TEXTO}})   # sin id
+        msgs.append({"type": "text", "id": "id con espacios/\n" + TEL, "from": "x", "text": {"body": "a"}})
+        self.post(d)
+        self.assertEqual(self.lineas("entrante_ignorado"), [
+            "entrante_ignorado motivo=forma_invalida",
+            "entrante_ignorado motivo=forma_invalida id=wamid.F2",
+            "entrante_ignorado motivo=forma_invalida id=wamid.F3",
+            "entrante_ignorado motivo=forma_invalida id=wamid.F4",
+            "entrante_ignorado motivo=forma_invalida",
+            "entrante_ignorado motivo=forma_invalida",
+        ])
+        self.assertEqual(len(self.base.de("recibir")), 1)
+        self.sin_datos_personales()
+
+    def test_repetido(self):
+        self.post(payload_texto(msg_id="wamid.R1"))
+        self.assertEqual(self.lineas("entrante_ignorado"), [])
+        self.post(payload_texto(msg_id="wamid.R1", texto=self.TEXTO))
+        self.assertEqual(self.lineas("entrante_ignorado"), ["entrante_ignorado motivo=repetido id=wamid.R1"])
+        self.assertEqual(len(self.base.de("recibir")), 1)
+        self.sin_datos_personales()
+
+    # --- rechazos
+    def test_rechazos_de_cabeceras_y_tamano(self):
+        for i, (cab, codigo, motivo) in enumerate([
+                (b"X-Hub-Signature-256: sha256=00\r\n", 411, "sin_longitud"),
+                (b"Content-Length: 12abc\r\nX-Hub-Signature-256: sha256=00\r\n", 400, "longitud_invalida"),
+                (b"Content-Length: 99999999\r\nX-Hub-Signature-256: sha256=00\r\n", 413, "cuerpo_grande")]):
+            self.srv.reloj = lambda i=i: i * 10.0                          # cada uno en su segundo
+            self.assertEqual(self.crudo_http(cab), codigo)
+            self.assertEqual(self.lineas("webhook rechazado motivo=" + motivo), ["webhook rechazado motivo=" + motivo])
+        self.assertEqual(self.base.llamadas, [])
+
+    def test_rechazo_por_cola_llena(self):
+        abiertos = []
+        try:
+            for _ in range(12):
+                s = socket.create_connection(("127.0.0.1", self.puerto), timeout=10)
+                s.sendall(b"POST /wa/webhook HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\nX-Hub-Signature-256: sha256=00\r\n\r\n")
+                abiertos.append(s)
+            threading.Event().wait(0.4)
+            self.assertEqual(self.post(payload_texto())[0], 503)
+            self.assertEqual(self.lineas("webhook rechazado motivo=ocupado"), ["webhook rechazado motivo=ocupado"])
+            self.assertEqual(self.base.llamadas, [])
+        finally:
+            for a in abiertos:
+                a.close()
+
+    def test_json_invalido(self):
+        t = [0.0]
+        self.srv.reloj = lambda: t[0]
+        for malo in (b"{no es json", b"[1, 2]"):
+            t[0] += 10
+            self.assertEqual(self.post(malo)[0], 400)
+        self.assertEqual(self.lineas("webhook rechazado motivo=json_invalido"), ["webhook rechazado motivo=json_invalido"] * 2)
+        self.assertEqual(self.lineas("webhook recibido"), [])
+        self.assertEqual(self.base.llamadas, [])
+
+    def test_limite_de_lineas_de_rechazo(self):
+        t = [100.0]
+        self.srv.reloj = lambda: t[0]
+        for _ in range(50):
+            self.srv.rechazo("ocupado")
+        self.assertEqual(self.lineas("webhook rechazado"), ["webhook rechazado motivo=ocupado"])
+        t[0] += 0.5
+        self.srv.rechazo("ocupado")
+        self.assertEqual(len(self.lineas("webhook rechazado")), 1)
+        t[0] += 1.0
+        self.srv.rechazo("cuerpo_grande")
+        self.assertEqual(self.lineas("webhook rechazado")[-1], "webhook rechazado motivo=cuerpo_grande omitidas=50")
+        t[0] += 1.0
+        self.srv.rechazo("cuerpo_grande")
+        self.assertEqual(self.lineas("webhook rechazado")[-1], "webhook rechazado motivo=cuerpo_grande")
+        self.assertEqual(len(self.lineas("webhook rechazado")), 3)
+
+    def test_el_comportamiento_no_cambia(self):
+        st, _ = self.post(payload_texto(msg_id="wamid.C1"))
+        self.assertEqual(st, 200)
+        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.C1")])
+        self.assertEqual(self.post(payload_estado("wamid.S1"))[0], 200)
+        self.assertEqual(self.base.de("entrega"), [("entrega", "wamid.S1", "delivered", None)])
+        self.assertEqual(self.post(payload_plantilla())[0], 200)
+        self.assertEqual(self.base.de("plantilla"), [("plantilla", "recordatorio_pago", "approved")])
+        self.assertEqual(self.post(payload_texto(msg_id="wamid.C2"), firma=False)[0], 401)
+        self.assertEqual(self.post(payload_texto(msg_id="wamid.C3"), cabecera="sha256=00")[0], 403)
+        self.assertEqual(len(self.base.llamadas), 3)
+
+
 class PruebasConfig(unittest.TestCase):
     def entorno(self, **kw):
         e = {"WA_MODO": "simulado", "AVISOS_DSN": "postgresql://u:p@db/postgres"}
