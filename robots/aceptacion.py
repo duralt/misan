@@ -3518,7 +3518,7 @@ def r24():
         p.goto(u.APP_URL, wait_until="load", timeout=60000)
         u.listo(p)
         esperar(p, r"Enviarme el código", espera=30)
-        u.escribir(p, r"Tu correo", correo)
+        u.escribir(p, r"^Correo", correo)   # el campo se llama «Correo»; «Tu correo» es el título
         tocar(p, r"^Enviarme el código$")
         try:
             esperar(p, r"¿Nos mandas el error\?", espera=25)
