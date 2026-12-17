@@ -228,7 +228,8 @@ void main() {
     expect(veces(f, 'cambiar_cupo'), 0);
     expect(veces(f, 'armar_san'), 1);
     expect(datosDe(f, 'armar_san')['p_cupo'], 4);
-    expect(find.textContaining('· 4 turnos'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'· 4 turnos')), findsOneWidget);
+    expect(find.text('4 turnos'), findsOneWidget);
     expect(find.text('Personas y fechas'), findsOneWidget);
     await cerrar(tester);
   });
