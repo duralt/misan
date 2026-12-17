@@ -477,3 +477,8 @@ select.oculto-visual:focus-visible+.segmento{outline:3px solid var(--tinta);outl
 /* Una tabla debajo de un título de bloque no repite la raya de tinta */
 .titulo+.tabla{margin-top:0}
 .titulo+.tabla .tabla-cab{padding-top:12px;border-bottom:1px solid var(--borde)}
+@media (max-width:1023px){
+  .en-linea li{flex-wrap:wrap;column-gap:10px;row-gap:0;padding:9px 0}
+  .pieza{width:auto}
+  .pieza-cuando{flex-basis:100%;margin-left:0;text-align:left}
+}

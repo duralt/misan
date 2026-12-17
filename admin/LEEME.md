@@ -12,10 +12,18 @@ Página estática, sin framework ni compilación. Solo habla con el servidor por
 - `comprobar.py`: revisa la política de contenido (`python3 admin/comprobar.py`).
 - `pruebas/`: `python3 admin/pruebas/probar.py` (Playwright + chromium, API simulada con datos inventados;
   el servidor de pruebas pone la misma política de contenido que el real).
-  `python3 admin/pruebas/probar.py --capturas CARPETA` guarda capturas a 390 y 1280 px.
+  `python3 admin/pruebas/probar.py --capturas CARPETA` guarda capturas a 390, 1280 y 1440 px.
 
 ## Política de contenido con la que debe servirse
 `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+
+## Aspecto
+- Sigue la maqueta aprobada de `docs/maquetas/back-office/` (lenguaje de la app en computadora): menú lateral de tinta
+  desde 1024 px; por debajo, barra de tinta arriba con el menú en una fila que se desliza.
+- Iconos y logo: trazos copiados de `maqueta.html`, construidos por el script (`icono(nombre, tamaño)`, `logoMarca()`,
+  `logoPalabra()`). Sin archivos de imagen ni SVG en el HTML.
+- El contador rojo de Reportes del menú y los números de las píldoras salen de `admin_reportes` con `p_limite: 1` por
+  estado; «Todos» pide `admin_reportes` con `p_estado: null`.
 
 ## Notas
 - Estados de reporte que ofrece la página: `abierto`, `en_revision`, `resuelto`, `descartado` (el contrato no los lista; ajustar en `ESTADOS_REPORTE` de `admin.js` si la base usa otros).
