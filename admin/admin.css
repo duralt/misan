@@ -482,3 +482,10 @@ select.oculto-visual:focus-visible+.segmento{outline:3px solid var(--tinta);outl
   .pieza{width:auto}
   .pieza-cuando{flex-basis:100%;margin-left:0;text-align:left}
 }
+/* A todo lo ancho, las tres fichas de canal se reparten como en la maqueta (flex con base 0) */
+@media (min-width:1360px){
+  .canales{display:flex}
+  .canal{flex:1 1 0}
+  .canal-whatsapp{flex-grow:1.45}
+  .canal-notificacion,.canal-push{flex-grow:1.25}
+}
