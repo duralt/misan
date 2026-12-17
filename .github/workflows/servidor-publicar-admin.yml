@@ -102,6 +102,17 @@ jobs:
           entorno, ruta_anon, salida = sys.argv[1:4]
           json.dump({"entorno": entorno, "anon": open(ruta_anon).read().strip()}, open(salida, "w"))
           PY
+          # Sello de versión en los archivos que carga la página: index.html no se guarda en caché, pero admin.css y
+          # admin.js sí; sin el sello, un navegador que ya entró sigue pintando el panel con los estilos viejos.
+          python3 -I - "$pkg/index.html" "$sha" <<'PY'
+          import re, sys
+          ruta, sha = sys.argv[1:3]
+          html = open(ruta, encoding="utf-8").read()
+          html, n = re.subn(r'(href|src)="((?:vendor/)?[A-Za-z0-9_.-]+\.(?:css|js))"', lambda m: f'{m.group(1)}="{m.group(2)}?v={sha}"', html)
+          if n < 2: sys.exit("no encontré admin.css y admin.js para sellar")
+          open(ruta, "w", encoding="utf-8").write(html)
+          print(f"sellados {n} archivos con v={sha}")
+          PY
           printf '{"version":"admin-%s","sha":"%s"}\n' "$fecha" "$sha" > "$pkg/ahora.json"
           paquete="$RUNNER_TEMP/admin.tar.gz"
           tar -czf "$paquete" -C "$pkg" .
@@ -124,6 +135,9 @@ jobs:
             echo "intento $intento: todavía no; espero 10 s"; sleep 10
           done
           if [ "$ok" != 1 ]; then echo "::error::$URL/admin/ahora.json no muestra la versión publicada"; exit 1; fi
+          if [ -n "$esperado" ]; then
+            curl -fsS --max-time 15 "$URL/admin/?t=$RANDOM" | grep -q "admin.css?v=$esperado" || { echo "::error::La página del back office no carga sus estilos con el sello de esta versión"; exit 1; }
+          fi
           csp="$(curl -fsSI --max-time 15 "$URL/admin/" | tr -d '\r' | grep -i '^content-security-policy:' || true)"
           case "$csp" in *"default-src 'none'"*) ;; *) echo "::error::El back office salió sin su política de contenido"; exit 1;; esac
           echo "::notice::BACK OFFICE de «$ENTORNO» en línea en $URL/admin/ · $cuerpo"
