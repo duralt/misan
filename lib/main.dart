@@ -58,6 +58,7 @@ import 'widgets/franja_fallo.dart';
 import 'widgets/marco_escritorio.dart';
 import 'real/fallos.dart';
 import 'real/caja_negra.dart';
+import 'version/aviso_apk.dart' show avisoApk;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,6 +87,8 @@ void main() {
   instalarRedDeSeguridad();
   // Avisa si se publicó otra versión (lee ahora.json al arrancar, cada 5 minutos y al volver).
   avisoDeVersion.empezar();
+  // En la APK de Android (solo si se compiló con MISAN_APK_AVISO) avisa si hay una APK más nueva; si no, no hace nada.
+  avisoApk.empezar();
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {

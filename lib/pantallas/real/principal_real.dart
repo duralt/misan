@@ -23,6 +23,7 @@ import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../version/aviso_apk.dart' show AvisoApkEnInicio;
 import '../../version/version.dart';
 import '../../widgets/banda.dart';
 import '../../widgets/barra_pestanas.dart';
@@ -576,6 +577,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     final List<Widget> filas = _teTocaTelefono(context, r.confirmar.length);
     final List<Widget> organizar = _paraOrganizar(context);
     return <Widget>[
+      // Solo en la APK de Android con una versión nueva publicada; si no, no ocupa nada.
+      const AvisoApkEnInicio(),
       if (r.pagar.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 16), child: _fichaTeToca(context, r.pagar, r.total, r.atrasadas)),
       if (filas.isNotEmpty)
