@@ -28,7 +28,7 @@ class ServidorSupabase implements Servidor {
     try {
       return await accion();
     } catch (e) {
-      final ErrorDeServidor r = traducirError(e);
+      final ErrorDeServidor r = traducirError(e, haySesion: _cliente.auth.currentSession != null);
       r.funcion ??= funcion;
       throw r;
     }
@@ -60,6 +60,29 @@ class ServidorSupabase implements Servidor {
 
   @override
   Future<void> salir() => _proteger<void>(() => _cliente.auth.signOut());
+
+  @override
+  Future<bool> cuentaSigueViva() async {
+    try {
+      await _cliente.auth.getUser();
+      return true;
+    } on AuthException catch (e) {
+      final bool muerta = e.statusCode == '403' ||
+          e.statusCode == '404' ||
+          e.code == 'user_not_found' ||
+          e.code == 'session_not_found' ||
+          e.code == 'bad_jwt';
+      if (!muerta) return true;
+      // Solo en este aparato, y sin que un fallo de este cierre moleste.
+      try {
+        await _cliente.auth.signOut(scope: SignOutScope.local);
+      } catch (_) {}
+      return false;
+    } catch (_) {
+      // Sin red o algo raro: todo queda como estaba.
+      return true;
+    }
+  }
 
   @override
   Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]) =>
@@ -135,9 +158,13 @@ const String textoSinConexion = 'No hay conexión a internet. Revisa tu señal e
 const String _sinConexion = textoSinConexion;
 const String _falloDelServidor = 'No pudimos enviar el código. Inténtalo en un momento.';
 
+ErrorDeServidor _frenado() =>
+    ErrorDeServidor('Vas muy rápido. Espera un momento e inténtalo otra vez.', frenado: true);
+
 /// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
 /// Los códigos son los de Supabase Auth (gotrue `ErrorCode`) y los de PostgREST.
-ErrorDeServidor traducirError(Object e) {
+/// [haySesion]: si en ese momento hay una sesión abierta; sin ella, un «sin permiso» es sesión terminada.
+ErrorDeServidor traducirError(Object e, {bool haySesion = true}) {
   if (e is ErrorDeServidor) return e;
   if (e is AuthRetryableFetchException) {
     // Sin código de estado no hubo respuesta del servidor: es falta de red. Con código (502, 503...)
@@ -172,6 +199,12 @@ ErrorDeServidor traducirError(Object e) {
     return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false, codigo: codigo);
   }
   if (e is PostgrestException) {
+    // 429: la puerta del servidor frenó por pedir demasiado seguido.
+    if (e.code == '429') return _frenado();
+    // Sin sesión, «sin permiso» (42501) es que la sesión terminó, no un fallo.
+    if (!haySesion && e.code == '42501') {
+      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+    }
     // PGRST301 y PGRST303: JWT vencido o inválido; 401: la base no reconoce la sesión.
     if (e.code == 'PGRST301' || e.code == 'PGRST303' || e.code == '401') {
       return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
@@ -185,6 +218,10 @@ ErrorDeServidor traducirError(Object e) {
   }
   if (e is StorageException) {
     final String estado = e.statusCode ?? '';
+    if (estado == '429') return _frenado();
+    if (!haySesion && (estado == '401' || estado == '403')) {
+      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+    }
     if (estado == '401' || estado == '403') {
       return ErrorDeServidor('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.', esRegla: false, codigo: estado);
     }

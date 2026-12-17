@@ -31,13 +31,19 @@ class FalloApp {
     return d.length <= 2000 ? d : d.substring(0, 2000);
   }
 
+  /// El detalle para quien todavía no entró: igual que [detalle], pero sin ningún correo ni código de entrada
+  /// que el mensaje haya podido arrastrar (la persona los estaba escribiendo en «Entrar»).
+  String detalleSinSesion(String version) => detalle(version)
+      .replaceAll(RegExp(r'\S*(@|%40)\S*', caseSensitive: false), '[correo]')
+      .replaceAll(RegExp(r'(?<!\d)\d{6,}(?!\d)'), '[código]');
+
   /// Dos fallos son «el mismo» si fallan en la misma función con el mismo mensaje.
   String get clave => '${funcion ?? (deLaApp ? 'app' : 'servidor')}|$mensaje';
 }
 
 /// Verdadero si un error del servidor cuenta como fallo que se ofrece reportar: no es de red, ni sesión
 /// vencida, ni función que no existe, y no es una regla del san.
-bool esFalloDelServidor(ErrorDeServidor e) => !e.sinRed && !e.sesionVencida && !e.funcionNoExiste && !e.esRegla;
+bool esFalloDelServidor(ErrorDeServidor e) => !e.sinRed && !e.sesionVencida && !e.funcionNoExiste && !e.frenado && !e.esRegla;
 
 /// Recibe los fallos (del servidor y de la app), decide si se le pregunta a la persona y guarda el último.
 /// Una franja discreta, como máximo una por minuto y nunca dos a la vez.
@@ -66,9 +72,22 @@ class Fallos extends ChangeNotifier {
   /// Cuánto se queda la franja si nadie la toca.
   static const Duration duraFranja = Duration(seconds: 12);
 
+  /// Verdadero mientras se manda un reporte sin sesión: lo que falle ahí no abre otra franja (sería un bucle).
+  bool _enviandoReporte = false;
+
+  /// Corre [envio] (el reporte de un fallo) sin que sus propios fallos se registren ni se ofrezcan.
+  Future<T> sinRegistrar<T>(Future<T> Function() envio) async {
+    _enviandoReporte = true;
+    try {
+      return await envio();
+    } finally {
+      _enviandoReporte = false;
+    }
+  }
+
   /// Un error del servidor llegó a la app.
   void alErrorDelServidor(ErrorDeServidor e) {
-    if (!activo || e.sinRed || e.sesionVencida || e.funcionNoExiste) return;
+    if (!activo || _enviandoReporte || e.sinRed || e.frenado || e.sesionVencida || e.funcionNoExiste) return;
     final FalloApp f = FalloApp(
       mensaje: _cortar(e.mensaje),
       pantalla: pantalla(),
@@ -84,7 +103,7 @@ class Fallos extends ChangeNotifier {
 
   /// Una excepción que nadie atrapó.
   void alExcepcion(Object error) {
-    if (!activo) return;
+    if (!activo || _enviandoReporte) return;
     final FalloApp f = FalloApp(mensaje: _cortar('$error'), pantalla: pantalla(), deLaApp: true);
     _claveAnterior = f.clave;
     ultimo = f;

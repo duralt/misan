@@ -635,6 +635,15 @@ Future<void> reportarProblemaReal(String texto, String pantalla, String version,
   }
 }
 
+/// `reportar_fallo_sin_sesion`: el fallo de quien todavía no ha entrado (pantalla «Entrar»). Se abre a todo el
+/// mundo, así que no hay sesión que vigilar: no pasa por `vigilarSesion`.
+/// Devuelve falso si el servidor puso tope («tope»); cualquier otra respuesta (o ninguna) cuenta como recibido.
+Future<bool> reportarFalloSinSesionReal(String detalle, String pantalla, String version) async {
+  final Object? r = await servidor.rpc('reportar_fallo_sin_sesion',
+      <String, Object?>{'p_detalle': detalle, 'p_pantalla': pantalla, 'p_version': version});
+  return r != 'tope';
+}
+
 // ---------- Invitar por WhatsApp ----------
 
 /// Por san, el código del enlace personal de cada persona que no ha aceptado (por nombre): se manda en

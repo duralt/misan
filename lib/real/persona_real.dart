@@ -65,7 +65,15 @@ Future<PersonaReal> miPersona() async {
   final String id = _personaId();
   final List<Map<String, Object?>> filas =
       await vigilarSesion(() => servidor.leer('personas', iguales: <String, Object?>{'id': id}));
-  if (filas.isEmpty) throw ErrorDeServidor('No encontramos tu perfil. Inténtalo otra vez.');
+  if (filas.isEmpty) {
+    // Con sesión pero sin perfil: si la cuenta ya no existe (se borró desde otro aparato), la sesión guardada
+    // no sirve; se cierra aquí y la app cae en «Entrar» con el aviso tranquilo.
+    if (!await servidor.cuentaSigueViva()) {
+      sesionReal.vencida();
+      throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+    }
+    throw ErrorDeServidor('No encontramos tu perfil. Inténtalo otra vez.');
+  }
   final Map<String, Object?> f = filas.first;
   return PersonaReal(
     id: id,
