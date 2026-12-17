@@ -73,6 +73,17 @@ jobs:
           else:
               print("META número: " + " · ".join("%s=%s" % (k, limpio(d.get(k))) for k in (
                   "status", "platform_type", "account_mode", "code_verification_status", "name_status", "quality_rating", "messaging_limit_tier")))
+          # 2a) El número tal como lo tiene Meta se guarda aparte (NO se imprime) para compararlo luego con el del panel.
+          d, er = pide(TEL, fields="display_phone_number")
+          cifras = re.sub(r"\D", "", (d or {}).get("display_phone_number", "")) if not er else ""
+          ruta = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "numero_meta")
+          with open(os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: f.write(cifras)
+          d, er = pide(WABA + "/phone_numbers", fields="id,status,platform_type")
+          if er: print("META números en la cuenta: NO se pudo leer ·", er)
+          else:
+              ns = d.get("data", [])
+              print("META números en la cuenta: %d · el configurado en el servidor está entre ellos: %s · estados: %s" % (
+                  len(ns), "sí" if any(str(n.get("id")) == TEL for n in ns) else "NO", [n.get("status") for n in ns]))
           # 2b) Salud que da Meta para mandar mensajes (número, cuenta, empresa y aplicación) y desvíos del webhook.
           def salud(nodo, rotulo):
               d, er = pide(nodo, fields="health_status")
@@ -124,6 +135,14 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$HORAS" =~ ^(1|3|12|24)$ ]] || exit 1
+          # ¿El número que abre la app (el del panel) es el mismo que Meta tiene conectado? Se comparan sin imprimirlos.
+          panel="$(ssh servidor "printf '%s\n' 'select public.wa_numero_publico()' | docker compose --project-directory /opt/misan/piloto --env-file /opt/misan/piloto/.env -f /opt/misan/piloto/compose.yml exec -T db psql -U postgres -h localhost -d postgres -At" 2>/dev/null | tr -cd '0-9')"
+          meta="$(tr -cd '0-9' < "$RUNNER_TEMP/numero_meta" 2>/dev/null || true)"; rm -f "$RUNNER_TEMP/numero_meta"
+          [ -n "$panel" ] && echo "::add-mask::$panel"; [ -n "$meta" ] && echo "::add-mask::$meta"
+          if [ -z "$panel" ] || [ -z "$meta" ]; then echo "NUMERO no se pudo comparar (panel: ${#panel} cifras · Meta: ${#meta} cifras)"
+          elif [ "$panel" = "$meta" ]; then echo "NUMERO el del panel y el de Meta COINCIDEN (${#panel} cifras)"
+          elif [ "${panel: -10}" = "${meta: -10}" ]; then echo "NUMERO coinciden las últimas 10 cifras pero no el prefijo (panel: ${#panel} cifras · Meta: ${#meta} cifras)"
+          else echo "NUMERO el del panel y el de Meta son DISTINTOS (panel: ${#panel} cifras · Meta: ${#meta} cifras): la app abre un chat con otro número"; fi
           ssh servidor "HORAS=$HORAS bash -s" <<'REMOTO' | sed -E 's/[0-9]{6,}/#/g; s/[A-Za-z0-9_-]{24,}/<…>/g' | cut -c1-240
           set -uo pipefail
           DIR=/opt/misan/piloto
