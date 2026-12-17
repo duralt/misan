@@ -233,6 +233,92 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     });
   }
 
+  /// Relleno a cada lado del texto de los botones de abajo (el alto táctil sigue en 48).
+  static const double _relleno = 8;
+
+  static const TextStyle _letraBoton = TextStyle(fontFamily: familiaLetra, fontSize: 14, fontWeight: FontWeight.w600);
+
+  /// Lo que ocupa [texto] en un renglón, con la letra del sistema, más el relleno (y el candado, si lo lleva).
+  double _anchoDe(BuildContext context, String texto, {bool icono = false}) {
+    final TextPainter p = TextPainter(
+      text: TextSpan(text: texto, style: _letraBoton),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double ancho = p.width + 2 * _relleno + (icono ? 16 + 8 : 0) + 2;
+    p.dispose();
+    return ancho;
+  }
+
+  ButtonStyle _ajuste(ButtonStyle base) => base.copyWith(
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: _relleno)),
+        textStyle: const WidgetStatePropertyAll<TextStyle>(_letraBoton),
+      );
+
+  /// La fila de abajo del san: cada botón con su texto en UN renglón. Caben todos: una fila, repartida según lo que
+  /// pide cada texto. Si no, los de contorno arriba y «Empezar el san» abajo a lo ancho; si tampoco, uno sobre otro.
+  Widget _filaDeBotones(
+    BuildContext context, {
+    required ({String texto, VoidCallback? alTocar})? armar,
+    required ({String texto, VoidCallback? alTocar})? sortear,
+    required String? noEmpezar,
+  }) {
+    final List<({String texto, VoidCallback? alTocar})> otros = <({String texto, VoidCallback? alTocar})>[
+      if (armar != null) armar,
+      if (sortear != null) sortear,
+    ];
+    Widget contorno(({String texto, VoidCallback? alTocar}) b) => OutlinedButton(
+          style: _ajuste(estiloContorno(context, alto: 48, radio: 14)),
+          onPressed: b.alTocar,
+          child: Text(b.texto, textAlign: TextAlign.center),
+        );
+    final Widget empezar = _conPorque(
+      noEmpezar,
+      FilledButton.icon(
+        style: _ajuste(estiloRelleno(context, alto: 48, radio: 14)),
+        onPressed: _ocupado || noEmpezar != null ? null : _empezar,
+        icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
+        label: const Text('Empezar el san', textAlign: TextAlign.center),
+      ),
+    );
+    // El ancho de la barra: la pantalla menos su relleno de 16 a cada lado (dentro de la barra no se puede usar
+    // LayoutBuilder: la barra mide su alto con IntrinsicHeight).
+    final double disponible = MediaQuery.sizeOf(context).width - 32;
+    {
+        const double hueco = 8;
+        final List<double> anchos = <double>[for (final ({String texto, VoidCallback? alTocar}) b in otros) _anchoDe(context, b.texto)];
+        final double anchoEmpezar = _anchoDe(context, 'Empezar el san', icono: noEmpezar != null);
+        final double otrosJuntos = anchos.fold(0.0, (double a, double b) => a + b) + hueco * (otros.length - 1);
+        Widget fila(List<Widget> hijos, List<double> pesos) => Row(
+              children: <Widget>[
+                for (int i = 0; i < hijos.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: hueco),
+                  Expanded(flex: (pesos[i] * 10).round().clamp(1, 100000), child: hijos[i]),
+                ],
+              ],
+            );
+        if (otros.isEmpty) return empezar;
+        if (otrosJuntos + hueco + anchoEmpezar <= disponible) {
+          return fila(<Widget>[for (final ({String texto, VoidCallback? alTocar}) b in otros) contorno(b), empezar],
+              <double>[...anchos, anchoEmpezar]);
+        }
+        final List<Widget> arriba = otrosJuntos <= disponible
+            ? <Widget>[fila(<Widget>[for (final ({String texto, VoidCallback? alTocar}) b in otros) contorno(b)], anchos)]
+            : <Widget>[
+                for (int i = 0; i < otros.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: hueco),
+                  contorno(otros[i]),
+                ],
+              ];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[...arriba, const SizedBox(height: hueco), empezar],
+        );
+    }
+  }
+
   /// El botón con su porqué en un tooltip (al tocarlo apagado, con el puntero y para el lector), si lo hay.
   Widget _conPorque(String? porque, Widget boton) =>
       porque == null ? boton : Tooltip(message: porque, triggerMode: TooltipTriggerMode.tap, child: boton);
@@ -299,53 +385,28 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Una sola fila (maqueta `san-claro.png`): «Personas y fechas» (o «Agregar personas» si faltan), «Sortear»
-              // si se sortea en la app, y «Empezar el san». «Invitar» está arriba, en «Para empezar…».
-              Row(
-                children: <Widget>[
-                  if (armar) ...<Widget>[
-                    Expanded(
-                      flex: 4,
-                      child: OutlinedButton(
-                        style: estiloContorno(context, alto: 48, radio: 14),
-                        onPressed: _ocupado ? null : _armar,
-                        child: Text(solo ? 'Agregar personas' : 'Personas y fechas',
-                            textAlign: TextAlign.center),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (sortear) ...<Widget>[
-                    Expanded(
-                      flex: 4,
-                      child: OutlinedButton(
-                        style: estiloContorno(context, alto: 48, radio: 14),
-                        onPressed: _ocupado || noSortear != null
+              // Una sola fila (maqueta `san-claro.png`): «Personas y fechas» (o «Agregar personas»), «Sortear» si se
+              // sortea en la app, y «Empezar el san». «Invitar» está arriba, en «Para empezar…». Cada botón dice su
+              // texto en un renglón: si no caben todos, «Empezar el san» baja a su propio renglón, y si ni así, uno
+              // sobre otro.
+              _filaDeBotones(
+                context,
+                armar: armar
+                    ? (texto: solo ? 'Agregar personas' : 'Personas y fechas', alTocar: _ocupado ? null : _armar)
+                    : null,
+                sortear: sortear
+                    ? (
+                        texto: 'Sortear',
+                        alTocar: _ocupado || noSortear != null
                             ? null
                             : () => _hacer(() async {
                                   await sortearReal(san.id);
                                   if (mounted) await mostrarResultadoSorteoReal(context, san.id);
                                   return null;
                                 }),
-                        child: const Text('Sortear', textAlign: TextAlign.center),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    flex: 5,
-                    // Apagado, dice por qué al tocarlo, al pasar el puntero y al lector.
-                    child: _conPorque(
-                      noEmpezar,
-                      FilledButton.icon(
-                        style: estiloRelleno(context, alto: 48, radio: 14),
-                        onPressed: _ocupado || noEmpezar != null ? null : _empezar,
-                        icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
-                        label: const Text('Empezar el san', textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ),
-                ],
+                      )
+                    : null,
+                noEmpezar: noEmpezar,
               ),
               if (_error != null)
                 Padding(

@@ -188,11 +188,17 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       for (int i = 0; i < n; i++)
         if (san.cobros[i].any((Cobro c) => c.miembro == yo)) i,
     };
-    int? miProxima;
-    for (final int i in mias) {
-      if (i >= prox && (miProxima == null || i < miProxima)) miProxima = i;
-    }
     final DateTime h = hoy;
+    final DateTime dia = DateTime(h.year, h.month, h.day);
+    // La leyenda explica siempre el borde de «mío»: la próxima fecha en que cobro (hoy incluido) o, si ya pasaron
+    // todas, la última en que cobré.
+    int? miProxima;
+    int? miPasada;
+    for (final int i in mias) {
+      final bool paso = DateTime(fechas[i].year, fechas[i].month, fechas[i].day).isBefore(dia);
+      if (!paso && (miProxima == null || i < miProxima)) miProxima = i;
+      if (paso && (miPasada == null || i > miPasada)) miPasada = i;
+    }
     final bool proxEsHoy = n > 0 && prox < n && fechas[prox].year == h.year && fechas[prox].month == h.month && fechas[prox].day == h.day;
     final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave);
     return <Widget>[
@@ -298,7 +304,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                   const SizedBox(width: 6),
                   Flexible(child: Text(proxEsHoy ? 'Hoy' : 'Siguiente', style: suave)),
                 ]),
-              if (miProxima != null)
+              if (miProxima != null || miPasada != null)
                 Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                   ExcludeSemantics(
                     child: Container(
@@ -311,7 +317,12 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Flexible(child: Text('Tú cobras en la ${miProxima + 1}', style: suave)),
+                  Flexible(
+                    child: Text(
+                      miProxima != null ? 'Tú cobras en la ${miProxima + 1}' : 'Tú cobraste en la ${miPasada! + 1}',
+                      style: suave,
+                    ),
+                  ),
                 ]),
             ],
           ),
