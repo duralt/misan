@@ -13,7 +13,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 |---|---|
 | `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
 | `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
-| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias. Sale con 1 si algo falla. |
+| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias, y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
@@ -25,6 +25,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `lib/comun.sh` | Funciones comunes (lee y escribe el `.env` sin ejecutarlo). |
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
 | `frente/` | El Caddy ÚNICO de la máquina (80/443, `network_mode: host`): `compose.yml`, `Caddyfile` (solo importa `sitios/*.caddy`) y las plantillas `api`, `app` y `portada` con las que `crear_entorno.sh` escribe `sitios/<entorno>.caddy`. |
+| `lib/leer_entrada.py` | Lector del registro de `auth` para `salud.sh`: cuentas por camino y clase de respuesta y errores saneados (sin correos, IP, números ni tokens). Prueba: `bash infra/pruebas/probar_lector_entrada.sh`. |
 | `lib/frente.sh` | Validar y recargar el frente sin corte, migrar el Caddy del diseño viejo, quitar los sitios de un entorno. |
 | `desplegar_portada.sh` | Igual que `desplegar_app.sh`, para la portada. |
 | `desplegar_admin.sh` | Igual, para el back office (admin). |

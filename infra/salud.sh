@@ -130,6 +130,23 @@ esperar 200 "$c" "rest /rest/v1/"
 c=$(codigo_simple "http://127.0.0.1:${PUERTO}/storage/v1/status")
 esperar 200 "$c" "storage /storage/v1/status"
 
+# 2b) Qué respondió el servicio de entrada (GoTrue) en las últimas 24 h: SOLO cuentas, sin datos personales
+# (la salida de este script es pública). Nunca falla: como mucho, un AVISO. Lector: lib/leer_entrada.py.
+entrada_24h() {
+  local salida tipo texto
+  salida=$( ( export -f compose; export DIR
+      timeout 60 bash -c 'compose "$@"' _ logs --since 24h --no-color --no-log-prefix auth 2>/dev/null || true ) \
+    | python3 -I "$AQUI/lib/leer_entrada.py" 2>/dev/null || true)
+  if [[ -z "$salida" ]]; then aviso "entrada (24 h): no se pudo leer el registro del servicio"; return 0; fi
+  while IFS='|' read -r tipo texto; do
+    case "$tipo" in
+      ok) ok "$texto" ;;
+      aviso) aviso "$texto" ;;
+    esac
+  done <<< "$salida"
+}
+entrada_24h
+
 # 3) Postgres
 if compose exec -T db pg_isready -U postgres -h localhost >/dev/null 2>&1; then
   ok "postgres acepta conexiones"
