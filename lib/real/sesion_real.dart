@@ -63,6 +63,8 @@ class EstadoSesion extends ChangeNotifier {
       return true;
     } on ErrorDeServidor catch (e) {
       _poner(cargandoNuevo: false, errorNuevo: e.mensaje);
+      // Solo un fallo de verdad se le ofrece a la persona; un código malo, la falta de red o el freno no.
+      if (esFalloDelServidor(e)) fallos.alErrorDelServidor(e);
       return false;
     }
   }
@@ -83,6 +85,8 @@ class EstadoSesion extends ChangeNotifier {
       return true;
     } on ErrorDeServidor catch (e) {
       _poner(cargandoNuevo: false, errorNuevo: e.mensaje);
+      // Solo un fallo de verdad se le ofrece a la persona; un código malo, la falta de red o el freno no.
+      if (esFalloDelServidor(e)) fallos.alErrorDelServidor(e);
       return false;
     }
   }

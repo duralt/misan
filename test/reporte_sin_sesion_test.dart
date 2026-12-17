@@ -276,4 +276,78 @@ void main() {
       expect(fallos.pendiente, isNull);
     });
   });
+
+  group('fallos al pedir o verificar el código en «Entrar»', () {
+    const String textoFallo500 = 'No pudimos enviar el código. Inténtalo en un momento.';
+
+    Future<void> pedirCodigo(WidgetTester tester) async {
+      await tester.tap(find.text('Enviarme el código'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> verificar(WidgetTester tester, String codigo) async {
+      await tester.enterText(find.byType(TextField).first, codigo);
+      await tester.pump();
+      await tester.tap(find.text('Entrar').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('un fallo de verdad al pedir el código ofrece mandar el error, sin el correo', (tester) async {
+      final ServidorFalso f = await sinSesion(tester);
+      f.fallarCon(ErrorDeServidor(textoFallo500, esRegla: false, codigo: 'unexpected_failure'));
+      await pedirCodigo(tester);
+      expect(find.text(textoFallo500), findsOneWidget);
+      expect(find.text(textoSin), findsOneWidget);
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'reportar_fallo_sin_sesion'), 1);
+      final String detalle = '${datosDe(f, 'reportar_fallo_sin_sesion')['p_detalle']}';
+      expect(detalle, contains(textoFallo500));
+      expect(detalle, isNot(contains(correo)));
+      await tester.pump(const Duration(seconds: 5));
+      await cerrar(tester);
+    });
+
+    testWidgets('un fallo de verdad al verificar el código ofrece mandar el error', (tester) async {
+      final ServidorFalso f = await sinSesion(tester);
+      await pedirCodigo(tester);
+      expect(find.textContaining('Escribe el código'), findsOneWidget);
+      f.fallarCon(ErrorDeServidor(textoFallo500, esRegla: false, codigo: 'unexpected_failure'));
+      await verificar(tester, '123456');
+      expect(find.text(textoSin), findsOneWidget);
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'reportar_fallo_sin_sesion'), 1);
+      expect('${datosDe(f, 'reportar_fallo_sin_sesion')['p_detalle']}', isNot(contains(correo)));
+      await tester.pump(const Duration(seconds: 5));
+      await cerrar(tester);
+    });
+
+    testWidgets('código equivocado dos veces seguidas: sin franja', (tester) async {
+      await sinSesion(tester);
+      await pedirCodigo(tester);
+      await verificar(tester, '000000');
+      await verificar(tester, '000000');
+      expect(find.text('Código incorrecto o vencido.'), findsOneWidget);
+      expect(find.text(textoSin), findsNothing);
+      expect(fallos.pendiente, isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin red o frenado (429), también repetido: sin franja', (tester) async {
+      final ServidorFalso f = await sinSesion(tester);
+      for (int i = 0; i < 2; i++) {
+        f.fallarCon(ErrorDeServidor(textoSinConexion, sinRed: true));
+        await pedirCodigo(tester);
+        expect(find.text(textoSin), findsNothing);
+      }
+      for (int i = 0; i < 2; i++) {
+        f.fallarCon(ErrorDeServidor('Vas muy rápido. Espera un momento e inténtalo otra vez.', frenado: true));
+        await pedirCodigo(tester);
+        expect(find.text(textoSin), findsNothing);
+      }
+      expect(fallos.pendiente, isNull);
+      await cerrar(tester);
+    });
+  });
 }
