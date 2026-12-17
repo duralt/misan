@@ -364,4 +364,28 @@ void main() {
     expect(find.text('Invitar a San de los Primos'), findsOneWidget);
     await cerrar(tester);
   });
+
+  for (final double ancho in <double>[320, 360, 412]) {
+    for (final ThemeMode modo in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('«Pagar mi cuota» a $ancho px en ${modo.name}, letra 1.3×: el monto al centro, los dos pasos y «Ya pagué»',
+          (WidgetTester tester) async {
+        prepararReal(servidorCompleto());
+        telefono(tester, ancho, modo);
+        await abrir(tester, '/pagos');
+        await tester.tap(find.widgetWithText(FilledButton, 'Pagar'));
+        await tester.pumpAndSettle();
+        sinDesbordes(tester);
+        expect(find.byType(PantallaPagarReal), findsOneWidget);
+        expect(find.bySemanticsLabel('Cuota del miércoles 15 ene'), findsOneWidget);
+        expect(find.text('Te toca pagar RD\$1,000'), findsOneWidget);
+        expect(find.text('Copiar el monto'), findsOneWidget);
+        expect(find.bySemanticsLabel('1 · Envíaselo a Berta Luna'), findsOneWidget);
+        expect(find.text('Para Berta Luna'), findsOneWidget);
+        expect(find.bySemanticsLabel('2 · Adjunta el comprobante'), findsOneWidget);
+        expect(find.text('Adjuntar comprobante'), findsOneWidget);
+        expect(find.text('Ya pagué'), findsOneWidget);
+        await cerrar(tester);
+      });
+    }
+  }
 }
