@@ -22,6 +22,23 @@ __API_HOST__ {
 			Access-Control-Expose-Headers "Content-Range, Content-Location, Content-Encoding, Preference-Applied, X-Total-Count"
 		}
 
+		# Tamaño máximo del cuerpo (lo que pase de aquí recibe 413 sin llegar a Kong). Los números salen de lo que la app
+		# manda de verdad (ver infra/LEEME.md, «Qué protege cada capa»): «KB» de Caddy son 1000 bytes.
+		#  - /rest/v1 y /auth/v1: 256KB (256000 B). La llamada más grande es guardar_borrador, que la base ya limita a
+		#    204800 B de datos (supabase/migrations/20261205150000_medios_borradores.sql:879); armar un san con su lista
+		#    (hasta 100 personas) pesa unas decenas de KB.
+		#  - /storage/v1: 512KB (512000 B). Los comprobantes son JPEG de hasta 300 KB (307200 B: file_size_limit del
+		#    almacén en supabase/migrations/20261204120300_almacen.sql:8 y la app comprime a ese tope en
+		#    lib/archivos/archivos_web.dart:179); el margen cubre el envoltorio de la subida.
+		@cuerpo_chico path /rest/v1/* /auth/v1/*
+		request_body @cuerpo_chico {
+			max_size 256KB
+		}
+		@cuerpo_storage path /storage/v1/*
+		request_body @cuerpo_storage {
+			max_size 512KB
+		}
+
 		# Las peticiones de comprobación previa (preflight) las contesta Caddy.
 		handle @preflight {
 			header {

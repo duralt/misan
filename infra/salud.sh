@@ -4,7 +4,7 @@
 #   salud.sh <entorno>
 #
 # Revisa: contenedores arriba y sanos (incluye «avisos», el servicio de WhatsApp, si el entorno lo lleva), auth (/auth/v1/health), rest (/rest/v1/),
-# storage (/storage/v1/status), HTTPS público, disco, memoria y copias (AVISO si no hay llave
+# storage (/storage/v1/status), la puerta de Kong en 24 h (peticiones frenadas y pico por visitante: solo cuentas), HTTPS público, disco, memoria y copias (AVISO si no hay llave
 # pública de age; FALLA si hay llave de más de 26 h y la copia más nueva tiene más de 26 h).
 # No imprime secretos: las llaves se leen del .env y viajan a curl por la entrada estándar.
 # SALUD_SIN_PUBLICO=1 salta la prueba por HTTPS público (por ejemplo, antes de tener el certificado).
@@ -146,6 +146,27 @@ entrada_24h() {
   done <<< "$salida"
 }
 entrada_24h
+
+# 2c) La puerta (Kong) en las últimas 24 h: SOLO cuentas (la salida de este script es pública y no lleva ninguna
+# dirección). Peticiones frenadas por ritmo (429) y el pico de un mismo visitante en un minuto frente al límite.
+# No cuenta lo de la prueba de instalación (direcciones de documentación 198.51.100.0/24). Nunca falla: como mucho
+# un AVISO. Lector: lib/leer_puerta.py (formato de registro «misan», stack/compose.yml).
+puerta_24h() {
+  local salida tipo texto limite
+  limite=$(leer_env "$ENVF" LIMITE_IP_MINUTO || true)
+  [[ "$limite" =~ ^[0-9]+$ ]] || limite=1200
+  salida=$( ( export -f compose; export DIR
+      timeout 60 bash -c 'compose "$@"' _ logs --since 24h --no-color --no-log-prefix kong 2>/dev/null || true ) \
+    | python3 -I "$AQUI/lib/leer_puerta.py" registro "$limite" 2>/dev/null || true)
+  if [[ -z "$salida" ]]; then aviso "puerta (24 h): no se pudo leer el registro de Kong"; return 0; fi
+  while IFS='|' read -r tipo texto; do
+    case "$tipo" in
+      ok) ok "$texto" ;;
+      aviso) aviso "$texto" ;;
+    esac
+  done <<< "$salida"
+}
+puerta_24h
 
 # 3) Postgres
 if compose exec -T db pg_isready -U postgres -h localhost >/dev/null 2>&1; then
