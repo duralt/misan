@@ -112,9 +112,12 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 cuota por pagar · RD\$1,000'), findsOneWidget);
+    // La ficha «Te toca» con el monto y su cuota; los pagos por confirmar, con su cifra en el cuadrito.
+    expect(find.text('RD\$1,000'), findsOneWidget);
+    expect(find.text('Cuota del miércoles 15 ene · San de ejemplo'), findsOneWidget);
     expect(find.text('1 atrasada: San de ejemplo'), findsOneWidget);
-    expect(find.text('1 pago por confirmar'), findsOneWidget);
+    expect(find.text('Pago por confirmar'), findsOneWidget);
+    expect(find.text('Revisa si te llegó el dinero.'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.textContaining('RD\$1,000'), findsOneWidget);

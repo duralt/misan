@@ -44,6 +44,9 @@ String textoNoLlego(String nombre) => '$nombre dice que no le llegó: revisa y v
 
 String _fecha(DateTime d) => '${fechaCorta(d)} ${d.year}';
 
+/// «jueves 17 dic»: el día de la semana entero y la fecha corta (ficha «Te toca», Pagos y «Pagar mi cuota»).
+String diaYFecha(DateTime d) => '${nombreDiaSemana(d.weekday)} ${fechaSinDia(d)}';
+
 bool _anda(String sanId) => sanesReales.estadoDe[sanId] == 'activo';
 
 /// Mis cuotas «para ahora» (las de los sanes que andan). Teléfono y computadora.

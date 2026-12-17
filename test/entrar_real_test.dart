@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(sesionReal.actual?.correo, 'ana@ejemplo.com');
-    expect(find.text('Tus sanes'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
     expect(f.llamadas.where((String l) => l.startsWith('entrarConCodigo')).length, 1);
     await cerrar(tester);
   });
@@ -163,7 +163,7 @@ void main() {
       telefonoReal(tester);
       await tester.pumpWidget(MisanApp(rutaInicial: ruta));
       await tester.pumpAndSettle();
-      expect(find.text('Tus sanes'), findsOneWidget);
+      expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
       expect(find.textContaining('San de la oficina'), findsNothing);
       await cerrar(tester);
     });

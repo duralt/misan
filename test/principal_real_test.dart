@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:misan/datos.dart' show fechaLarga;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/nuevo.dart';
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
 import 'package:misan/widgets/marco_escritorio.dart';
+import 'package:misan/widgets/piezas_telefono.dart';
+import 'package:misan/widgets/tarjeta_san.dart';
 import 'package:misan/version/version.dart';
 
 import 'real_ayuda.dart';
@@ -32,7 +33,7 @@ void main() {
 
   tearDown(() => apariencia.elegirModo(ThemeMode.system));
 
-  testWidgets('Inicio real: banda con «Inicio» y la fecha de hoy, barra de 4 pestañas y sus vacíos',
+  testWidgets('Inicio real: cabecera «Hola, Ana» sobre el papel, barra de 4 pestañas y sus vacíos',
       (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
@@ -41,14 +42,19 @@ void main() {
     for (final String n in <String>['Inicio', 'Sanes', 'Pagos', 'Perfil']) {
       expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(n)), findsOneWidget, reason: n);
     }
-    expect(find.descendant(of: find.byType(BandaPestana), matching: find.text('Inicio')), findsOneWidget);
-    expect(find.text(fechaLarga(DateTime.now())), findsOneWidget);
-    expect(find.text('Hola, Ana'), findsOneWidget);
-    expect(find.text('Te toca'), findsOneWidget);
+    // 0.37.0: sin banda; «Hola,» y el nombre en la cabecera, que el lector dice de una vez como encabezado.
+    expect(find.byType(BandaPestana), findsNothing);
+    expect(find.byType(CabeceraPestana), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel('Hola, Ana')), containsSemantics(isHeader: true));
     expect(find.text('Nada por ahora'), findsOneWidget);
     expect(find.text('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.'), findsOneWidget);
-    expect(find.text('Tus sanes'), findsOneWidget);
+    expect(find.text('TUS SANES'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    expect(find.text('Unirme con un código'), findsOneWidget);
+    expect(find.text('Calculadora'), findsOneWidget);
     expect(find.text('Crea uno o entra con una invitación.'), findsOneWidget);
     expect(find.byType(Fila), findsWidgets);
     await cerrar(tester);
@@ -61,18 +67,18 @@ void main() {
     telefonoReal(tester);
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);
-    expect(find.textContaining('en marcha'), findsOneWidget);
-    expect(find.text('En marcha'), findsNothing);
+    // 0.37.0: el estado va en una píldora junto al nombre, dentro de la tarjeta del san.
+    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('«+» ofrece «Crear un san» y «Unirme con un código»; la campana, la pantalla de Avisos',
+  testWidgets('«Nuevo san» ofrece «Crear un san» y «Unirme con un código»; la campana, la pantalla de Avisos',
       (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefonoReal(tester);
     await abrir(tester);
-    await tester.tap(find.byTooltip('Nuevo san'));
+    await tester.tap(find.text('Nuevo san'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
     await tester.tap(find.text('Crear un san'));

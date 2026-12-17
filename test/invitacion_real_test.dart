@@ -181,8 +181,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 invitación sin responder'), findsOneWidget);
-    await tester.tap(find.text('1 invitación sin responder'));
+    expect(find.text('Invitación sin responder'), findsOneWidget);
+    await tester.tap(find.text('Invitación sin responder'));
     await tester.pumpAndSettle();
     expect(find.text('San de ejemplo'), findsOneWidget);
     await tester.tap(find.text('Aceptar'));
