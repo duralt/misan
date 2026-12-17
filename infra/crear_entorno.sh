@@ -136,9 +136,9 @@ if [[ -d "$DIR/app" && ! -L "$DIR/app" && ! -e "$FRENTE_WEB/$ENTORNO/app" ]]; th
   mv "$DIR/app" "$FRENTE_WEB/$ENTORNO/app"
   dec "  la app publicada se movió a web/$ENTORNO/app (sus versiones siguen igual)"
 fi
-mkdir -p "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada/versiones" "$FRENTE_WEB/$ENTORNO/admin/versiones"
+mkdir -p "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada/versiones" "$FRENTE_WEB/$ENTORNO/admin/versiones" "$FRENTE_WEB/$ENTORNO/android"
 chmod 755 "$FRENTE_WEB/$ENTORNO" "$FRENTE_WEB/$ENTORNO/app" "$FRENTE_WEB/$ENTORNO/app/versiones" "$FRENTE_WEB/$ENTORNO/portada" "$FRENTE_WEB/$ENTORNO/portada/versiones" \
-  "$FRENTE_WEB/$ENTORNO/admin" "$FRENTE_WEB/$ENTORNO/admin/versiones"
+  "$FRENTE_WEB/$ENTORNO/admin" "$FRENTE_WEB/$ENTORNO/admin/versiones" "$FRENTE_WEB/$ENTORNO/android"
 
 # --- .env: se crea vacío con permisos 600 y se llena SOLO lo que falte ---
 ENV_ERA_NUEVO=0
@@ -536,6 +536,7 @@ if [[ -n "$APP_HOST_FINAL" ]]; then
 fi
 if [[ -n "$PORTADA_HOST_FINAL" ]]; then
   dec "  Portada:  https://${PORTADA_HOST_FINAL}   (publica con: bash $AQUI/desplegar_portada.sh $ENTORNO <archivo.tar.gz>; mientras tanto redirige a la app)"
+  dec "  Android:  https://${PORTADA_HOST_FINAL}/android/ultima.json   (publica con: bash $AQUI/publicar_apk.sh $ENTORNO <archivo.apk> <version> <compilacion>; funciona haya o no portada)"
 fi
 dec "  Panel:    por túnel SSH a 127.0.0.1:$(leer_env "$ENVF" PUERTO_KONG); usuario $(leer_env "$ENVF" DASHBOARD_USERNAME), contraseña en $ENVF (clave DASHBOARD_PASSWORD, no se imprime)"
 dec "  Postgres: 127.0.0.1:$(leer_env "$ENVF" PUERTO_PG) (solo por túnel SSH)"

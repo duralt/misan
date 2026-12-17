@@ -7,6 +7,7 @@
 # storage (/storage/v1/status), la puerta de Kong en 24 h (peticiones frenadas y pico por visitante: solo cuentas), HTTPS público, disco, memoria y copias (AVISO si no hay llave
 # pública de age; FALLA si hay llave de más de 26 h y la copia más nueva tiene más de 26 h).
 # No imprime secretos: las llaves se leen del .env y viajan a curl por la entrada estándar.
+# Informa (sin contar como aviso) «firma android: lista|no creada» y «apk: <version>+<compilacion>|sin publicar».
 # SALUD_SIN_PUBLICO=1 salta la prueba por HTTPS público (por ejemplo, antes de tener el certificado).
 
 set -euo pipefail
@@ -226,6 +227,22 @@ if [[ -n "$PORTADA_S" ]]; then
     else falla "portada https://${PORTADA_S}/ahora.json -> ${c:-000} (se esperaba 200 con «version»)"; fi
   fi
 fi
+
+# 4d) Android: la firma (una sola para todos los entornos) y el APK publicado en este entorno. Solo informa
+# (líneas «INFO»; no cuentan como aviso ni como falla) y no imprime nada secreto (la huella no sale aquí).
+if [[ -f "$AQUI/firma_android.sh" ]]; then
+  if estado_firma=$(bash "$AQUI/firma_android.sh" --estado 2>/dev/null); then
+    case "$estado_firma" in
+      "FIRMA lista"*) echo "INFO   firma android: lista" ;;
+      *) echo "INFO   firma android: no creada" ;;
+    esac
+  else
+    aviso "firma android: estado inconsistente o no abre (corre firma_android.sh --estado; no se toca nada solo)"
+  fi
+fi
+info_apk=$(apk_publicado "$ENTORNO")
+if [[ -n "$info_apk" ]]; then read -r v_apk c_apk _ <<< "$info_apk"; echo "INFO   apk: ${v_apk}+${c_apk}"
+else echo "INFO   apk: sin publicar"; fi
 
 # 5) Disco (la carpeta del entorno y la de Docker) y memoria
 uso_disco() { df --output=pcent "$1" 2>/dev/null | tail -1 | tr -dc '0-9'; }
