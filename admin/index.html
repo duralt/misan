@@ -11,11 +11,12 @@
 </head>
 <body>
 <header class="barra">
-  <div class="marca"><span class="marca-nombre">MiSan</span><span class="marca-sub">Back office</span></div>
-  <span id="entorno" class="entorno" hidden></span>
-  <div class="barra-der">
+  <div class="marca"><span class="marca-logo" aria-hidden="true"></span><span class="marca-nombre">MiSan</span></div>
+  <p class="marca-sub"><span>Back office</span><span id="entorno" class="entorno" hidden></span></p>
+  <nav id="menu" class="menu" aria-label="Secciones"></nav>
+  <div class="barra-pie">
     <span id="quien" class="quien" hidden></span>
-    <button id="salir" class="btn btn-texto" type="button" hidden>Salir</button>
+    <button id="salir" class="salir" type="button" hidden><span class="salir-texto">Salir</span></button>
   </div>
 </header>
 
@@ -83,7 +84,6 @@
   </section>
 
   <div id="v-app" class="vista vista-app" hidden>
-    <nav id="menu" class="menu" aria-label="Secciones"></nav>
     <section id="panel" class="panel" tabindex="-1"></section>
   </div>
 </main>

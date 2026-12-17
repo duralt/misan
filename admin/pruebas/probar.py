@@ -372,6 +372,9 @@ def sesion_en_sessionstorage_y_no_en_localstorage(nav, base):
 @prueba
 def marca_de_actividad_vencida_cierra_la_sesion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    # que termine de cargar lo que pide al entrar (resumen y contador de reportes) antes de contar
+    expect(p.locator("#panel .vistazo")).to_be_visible()
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
     antes = len(api.llamadas)
     p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
     p.reload()
@@ -698,6 +701,7 @@ def resumen_sin_nada_pendiente_lo_dice_en_una_linea(nav, base):
 @prueba
 def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
     c = Ctx(nav, base, sim.Api(), 1280, 800); p = c.entrar()
+    expect(p.locator("#panel .vistazo .cifra")).to_have_count(5)
     cifras = p.evaluate("[...document.querySelectorAll('#panel .vistazo .cifra')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
     assert cifras == ["128 Personas 9 nuevas en 7 días", "22 Sanes 14 en marcha", "41 Pagos confirmados en 7 días",
                       "163 Pagos confirmados en 30 días", "52 Avisos enviados en 24 h · 6 en cola"], cifras
@@ -741,7 +745,7 @@ def reportes_elegir_uno_y_control_de_estado(nav, base):
     p.locator("#panel .reporte", has_text="Falta mi número").click()
     expect(ficha).to_contain_text("Luis Mota Prueba")
     expect(ficha.locator(".reporte-texto")).to_have_text("Falta mi número en el san.")
-    expect(ficha).to_contain_text("Pantalla: san · Versión 1.8.1")
+    expect(ficha).to_contain_text("Pantalla: San · Versión 1.8.1")
     sel = p.locator("#panel select[aria-label='Nuevo estado']")
     expect(sel).to_have_value("abierto")
     ficha.locator(".segmento button", has_text="Visto").click()
@@ -799,7 +803,9 @@ DESBORDE = """() => {
     if (e.closest('#menu') || !e.getClientRects().length) { return; }
     const r = e.getBoundingClientRect();
     if (r.right > ancho + 0.5) { malos.push((e.className || e.tagName) + ' ' + Math.round(r.right)); }
-    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'hidden' && !/elipsis|recorta/.test(e.className)) { malos.push('cortado ' + (e.className || e.tagName)); }
+    const cs = getComputedStyle(e);
+    const aposta = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none' || r.width <= 1;  // recorte con «…» o texto solo para lectores
+    if (e.scrollWidth > e.clientWidth + 1 && cs.overflowX === 'hidden' && !aposta) { malos.push('cortado ' + (e.className || e.tagName)); }
   });
   document.querySelectorAll('#panel .btn, #panel .filtros button, #panel .segmento button').forEach(b => {
     if (b.getClientRects().length && b.getBoundingClientRect().height > 52) { malos.push('botón en dos líneas: ' + b.textContent); }
