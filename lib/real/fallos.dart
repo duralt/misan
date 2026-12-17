@@ -43,7 +43,7 @@ class FalloApp {
 
 /// Verdadero si un error del servidor cuenta como fallo que se ofrece reportar: no es de red, ni sesión
 /// vencida, ni función que no existe, y no es una regla del san.
-bool esFalloDelServidor(ErrorDeServidor e) => !e.sinRed && !e.sesionVencida && !e.funcionNoExiste && !e.esRegla;
+bool esFalloDelServidor(ErrorDeServidor e) => !e.sinRed && !e.sesionVencida && !e.funcionNoExiste && !e.frenado && !e.esRegla;
 
 /// Recibe los fallos (del servidor y de la app), decide si se le pregunta a la persona y guarda el último.
 /// Una franja discreta, como máximo una por minuto y nunca dos a la vez.
@@ -87,7 +87,7 @@ class Fallos extends ChangeNotifier {
 
   /// Un error del servidor llegó a la app.
   void alErrorDelServidor(ErrorDeServidor e) {
-    if (!activo || _enviandoReporte || e.sinRed || e.sesionVencida || e.funcionNoExiste) return;
+    if (!activo || _enviandoReporte || e.sinRed || e.frenado || e.sesionVencida || e.funcionNoExiste) return;
     final FalloApp f = FalloApp(
       mensaje: _cortar(e.mensaje),
       pantalla: pantalla(),

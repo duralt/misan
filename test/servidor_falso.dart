@@ -172,6 +172,16 @@ class ServidorFalso implements Servidor {
     }
   }
 
+  /// Lo que contesta el servidor sobre si la cuenta de la sesión sigue viva (falso: la cuenta ya no existe).
+  bool cuentaViva = true;
+
+  @override
+  Future<bool> cuentaSigueViva() async {
+    llamadas.add('cuentaSigueViva');
+    if (!cuentaViva) vencerSesion();
+    return cuentaViva;
+  }
+
   @override
   SesionReal? get sesion => _sesion;
 

@@ -20,7 +20,7 @@ class ArgumentosReportar {
 }
 
 /// En qué va el envío del fallo de quien todavía no ha entrado.
-enum _Envio { ninguno, enviando, enviado, fallo }
+enum _Envio { ninguno, enviando, enviado, fallo, tope }
 
 /// Pone abajo, sin tapar nada, la franja «Parece que algo falló…» cuando hay un fallo.
 /// Con sesión: «¿Quieres reportarlo?» y abre «/reportar». Sin sesión (pantalla «Entrar»): «¿Nos mandas el
@@ -52,15 +52,16 @@ class _EstadoConFranja extends State<ConFranjaDeFallo> {
     final FalloApp? f = fallos.tomar();
     if (f == null) return;
     setState(() => _envio = _Envio.enviando);
-    bool bien = true;
+    _Envio resultado = _Envio.enviado;
     try {
-      await fallos.sinRegistrar(
+      final bool recibido = await fallos.sinRegistrar(
           () => reportarFalloSinSesionReal(f.detalleSinSesion(versionCompilada), f.pantalla, versionCompilada));
+      if (!recibido) resultado = _Envio.tope;
     } catch (_) {
-      bien = false;
+      resultado = _Envio.fallo;
     }
     if (!mounted) return;
-    setState(() => _envio = bien ? _Envio.enviado : _Envio.fallo);
+    setState(() => _envio = resultado);
     _reloj?.cancel();
     _reloj = Timer(duraResultado, () {
       if (mounted) setState(() => _envio = _Envio.ninguno);
@@ -201,6 +202,8 @@ class _FranjaEnvio extends StatelessWidget {
         return const _Marco(texto: 'Enviado. Gracias por avisar.', botones: <Widget>[SizedBox(height: 44)]);
       case _Envio.fallo:
         return const _Marco(texto: 'No se pudo enviar. Prueba más tarde.', botones: <Widget>[SizedBox(height: 44)]);
+      case _Envio.tope:
+        return const _Marco(texto: 'No se pudo enviar ahora. Inténtalo más tarde.', botones: <Widget>[SizedBox(height: 44)]);
       case _Envio.enviando:
       case _Envio.ninguno:
         return _Marco(

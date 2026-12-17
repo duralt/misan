@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/real/persona_real.dart';
+import 'package:misan/real/sesion_real.dart';
+import 'package:misan/servidor/servidor_supabase.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException, StorageException;
 import 'package:misan/real/fallos.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/version/version.dart';
@@ -148,5 +152,128 @@ void main() {
     expect(find.text('Reportar un problema'), findsOneWidget);
     expect(veces(f, 'reportar_fallo_sin_sesion'), 0);
     await cerrar(tester);
+  });
+
+  testWidgets('sin sesión y el servidor contesta «tope»: dice que no se pudo ahora, sin «Enviado» ni otra franja', (tester) async {
+    final ServidorFalso f = await sinSesion(tester);
+    f.respuestasRpc['reportar_fallo_sin_sesion'] = 'tope';
+    fallos.alErrorDelServidor(ErrorDeServidor('Se rompió', esRegla: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo enviar ahora. Inténtalo más tarde.'), findsOneWidget);
+    expect(find.text(textoEnviado), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('No se pudo enviar ahora. Inténtalo más tarde.'), findsNothing);
+    expect(fallos.pendiente, isNull);
+    expect(veces(f, 'reportar_fallo_sin_sesion'), 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('sin sesión y el servidor contesta «recibido» o nada: cuenta como enviado', (tester) async {
+    final ServidorFalso f = await sinSesion(tester);
+    f.respuestasRpc['reportar_fallo_sin_sesion'] = 'recibido';
+    fallos.alErrorDelServidor(ErrorDeServidor('Se rompió', esRegla: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar'));
+    await tester.pumpAndSettle();
+    expect(find.text(textoEnviado), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await cerrar(tester);
+  });
+
+  group('sesión que el servidor ya no reconoce', () {
+    test('sin sesión, «sin permiso» (42501) y los 401/403 del almacén son sesión terminada', () {
+      final ErrorDeServidor a = traducirError(PostgrestException(message: 'permission denied for table personas', code: '42501'), haySesion: false);
+      expect(a.sesionVencida, isTrue);
+      expect(a.mensaje, 'Tu sesión venció. Entra otra vez.');
+      expect(traducirError(StorageException('x', statusCode: '401'), haySesion: false).sesionVencida, isTrue);
+      expect(traducirError(StorageException('x', statusCode: '403'), haySesion: false).sesionVencida, isTrue);
+    });
+
+    test('con sesión, 42501 sigue siendo un fallo', () {
+      final ErrorDeServidor a = traducirError(PostgrestException(message: 'permission denied', code: '42501'));
+      expect(a.sesionVencida, isFalse);
+      expect(esFalloDelServidor(a), isTrue);
+      expect(traducirError(StorageException('x', statusCode: '401')).sesionVencida, isFalse);
+    });
+
+    testWidgets('en «Entrar», un error de «sin permiso» que llega tarde no abre franja', (tester) async {
+      await sinSesion(tester);
+      try {
+        await vigilarSesion<void>(() async => throw traducirError(
+            PostgrestException(message: 'permission denied for table personas', code: '42501'),
+            haySesion: false));
+      } on ErrorDeServidor {
+        // esperado
+      }
+      await tester.pumpAndSettle();
+      expect(fallos.pendiente, isNull);
+      expect(find.text(textoSin), findsNothing);
+      expect(find.text(textoCon), findsNothing);
+      await cerrar(tester);
+    });
+  });
+
+  group('cuenta borrada desde otro aparato', () {
+    testWidgets('sin perfil y el servidor dice que la cuenta no existe: se cierra la sesión, sin franja', (tester) async {
+      final ServidorFalso f = servidorConSesion();
+      f.tablas['personas']!.clear();
+      f.cuentaViva = false;
+      prepararReal(f);
+      fallos.activo = true;
+      Object? error;
+      try {
+        await miPersona();
+      } catch (e) {
+        error = e;
+      }
+      expect(error, isA<ErrorDeServidor>());
+      expect((error! as ErrorDeServidor).sesionVencida, isTrue);
+      expect(sesionReal.actual, isNull);
+      expect(sesionReal.aviso, 'Tu sesión venció. Entra otra vez.');
+      expect(fallos.pendiente, isNull);
+    });
+
+    testWidgets('sin perfil pero la cuenta sigue viva: todo queda como hoy', (tester) async {
+      final ServidorFalso f = servidorConSesion();
+      f.tablas['personas']!.clear();
+      prepararReal(f);
+      Object? error;
+      try {
+        await miPersona();
+      } catch (e) {
+        error = e;
+      }
+      expect((error! as ErrorDeServidor).mensaje, 'No encontramos tu perfil. Inténtalo otra vez.');
+      expect(sesionReal.actual, isNotNull);
+    });
+  });
+
+  group('frenado (429)', () {
+    test('Postgrest y Storage 429 se traducen a «Vas muy rápido» y marcados como frenado', () {
+      for (final ErrorDeServidor e in <ErrorDeServidor>[
+        traducirError(PostgrestException(message: 'Too Many Requests', code: '429')),
+        traducirError(StorageException('Too Many Requests', statusCode: '429')),
+      ]) {
+        expect(e.mensaje, 'Vas muy rápido. Espera un momento e inténtalo otra vez.');
+        expect(e.frenado, isTrue);
+        expect(esFalloDelServidor(e), isFalse);
+      }
+    });
+
+    test('nunca abre la franja, ni repetido', () {
+      fallos.limpiar();
+      fallos.activo = true;
+      addTearDown(() {
+        fallos.limpiar();
+        fallos.activo = false;
+      });
+      final ErrorDeServidor e = traducirError(PostgrestException(message: 'Too Many Requests', code: '429'));
+      fallos.alErrorDelServidor(e);
+      fallos.alErrorDelServidor(e);
+      fallos.alErrorDelServidor(e);
+      expect(fallos.pendiente, isNull);
+    });
   });
 }

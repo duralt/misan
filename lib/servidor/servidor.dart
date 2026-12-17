@@ -10,6 +10,7 @@ class ErrorDeServidor implements Exception {
       this.sesionVencida = false,
       this.funcionNoExiste = false,
       this.esRegla = true,
+      this.frenado = false,
       this.funcion,
       this.codigo});
 
@@ -27,6 +28,10 @@ class ErrorDeServidor implements Exception {
   /// Verdadero si es una regla del san (los `raise exception` del servidor, código P0001) o un aviso que la
   /// persona puede arreglar; falso si es un fallo (5xx, permisos, tipos, respuestas raras).
   final bool esRegla;
+
+  /// Verdadero cuando la puerta del servidor frenó por pedir demasiado seguido (HTTP 429): nunca es un fallo
+  /// que se ofrezca reportar, ni repetido.
+  final bool frenado;
 
   /// Qué función del servidor falló y con qué código, si se sabe (para reportar el fallo).
   String? funcion;
@@ -58,6 +63,10 @@ abstract class Servidor {
   Future<SesionReal> entrarConCodigo(String correo, String codigo);
 
   Future<void> salir();
+
+  /// ¿La cuenta de la sesión guardada sigue viva en el servidor? Falso solo si el servidor dice que ya no existe
+  /// o que la sesión no vale (y entonces cierra la sesión SOLO en este aparato). Sin red o con dudas: verdadero.
+  Future<bool> cuentaSigueViva();
 
   /// Llama a una función de la base.
   Future<Object?> rpc(String funcion, [Map<String, Object?> datos = const <String, Object?>{}]);
