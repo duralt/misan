@@ -124,6 +124,10 @@ fase_levantar() {
   # La puerta: crear_entorno.sh corre comprobar_puerta.sh. En el ensayo no hay dominio ni certificado: se salta solo la parte por
   # HTTPS público; el límite por visitante de Kong (127.0.0.1) sí se prueba con el Kong real.
   export PUERTA_SIN_PUBLICO=1
+  # En el ensayo TODO llega desde una sola dirección (los robots de carga y las pruebas de la nube hablan directo con
+  # Kong, sin Caddy): con el límite de verdad (1200 por minuto por visitante) se frenarían entre ellos. Se sube solo
+  # aquí; la prueba del límite sigue corriendo con el Kong real (manda límite+15 y exige los 429).
+  export LIMITE_IP_MINUTO=30000
   # La app web servida por Caddy en su propio nombre (*.localhost: la prueba apunta con --resolve)
   export APP_HOST="$APP_HOST_ENSAYO" APP_ALIAS="$APP_ALIAS_ENSAYO"
   # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales
