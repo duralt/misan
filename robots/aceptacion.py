@@ -3487,9 +3487,83 @@ def r23():
     exige(not problemas, " ;; ".join(problemas)[:800], ultima)
 
 
+# ------------------------------------------------------------------ R24: el error de quien todavía no ha entrado llega, y tiene tope
+def _r24_borrar_restos():
+    """Solo en PRUEBAS: quita los reportes sin persona y el ritmo de envíos, para que el recorrido empiece de cero."""
+    u.http("DELETE", "/rest/v1/reportes?persona_id=is.null&origen=eq.error", llave=u.SERVICIO)
+    st, _ = u.http("DELETE", "/rest/v1/reportes_ritmo?huella=neq.-", llave=u.SERVICIO)
+    return st
+
+
+def r24():
+    """Quien todavía no ha entrado y ve un fallo lo manda sin salir de «Entrar». Llega sin correo; de la dirección del
+    visitante solo queda una huella; y el servidor frena al que manda muchos seguidos."""
+    import hashlib
+    X = g.cuenta("r24x", "Elsa", "Entrando", creadas=g.CREADAS)   # solo presta su navegador: no llega a entrar
+    exige(_r24_borrar_restos() < 300, "preparación del robot: empezar con el ritmo de envíos en cero", None)
+    inicio = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 5))
+    correo = f"prueba-{u.CORRIDA}-r24z{u.DOMINIO}"   # DOMINIO ya trae la arroba
+    origen = u.APP_URL.split("//")[0] + "//" + u.APP_URL.split("//")[1].split("/")[0]
+    try:
+        p = g.contexto(X, sesion=False)
+
+        def falla_al_pedir_codigo(ruta):
+            if ruta.request.method == "OPTIONS":
+                ruta.continue_()
+                return
+            ruta.fulfill(status=500, headers={"access-control-allow-origin": origen, "vary": "Origin", "content-type": "application/json"},
+                         body=json.dumps({"code": 500, "error_code": "unexpected_failure", "msg": "fallo de prueba del robot"}))
+
+        p.route(re.compile(r"/auth/v1/otp"), falla_al_pedir_codigo)
+        p.goto(u.APP_URL, wait_until="load", timeout=60000)
+        u.listo(p)
+        esperar(p, r"Enviarme el código", espera=30)
+        u.escribir(p, r"Tu correo", correo)
+        tocar(p, r"^Enviarme el código$")
+        try:
+            esperar(p, r"¿Nos mandas el error\?", espera=25)
+        except AssertionError:
+            raise Falla("si pedir el código falla antes de entrar, debe salir la franja «¿Nos mandas el error?»", leido(p, 300))
+        tocar(p, r"^Enviar$")
+        try:
+            esperar(p, r"Enviado\. Gracias por avisar\.", espera=25)
+        except AssertionError:
+            raise Falla("al tocar «Enviar» sin haber entrado debe leerse «Enviado. Gracias por avisar.»", leido(p, 300))
+        exige(hay(p, r"Enviarme el código"), "después de mandar el error la persona sigue en «Entrar»", p)
+
+        filas = g.sdb(f"reportes?persona_id=is.null&origen=eq.error&creado=gte.{inicio}&select=id,detalle,pantalla,version")
+        exige(len(filas) == 1, "el error mandado antes de entrar debe quedar guardado una sola vez", p, f"filas: {len(filas)}")
+        det = filas[0].get("detalle") or ""
+        exige(len(det) > 10, "el reporte guarda el detalle técnico del fallo", p, f"largo: {len(det)}")
+        exige("@" not in det and "%40" not in det.lower() and correo.split("@")[0] not in det,
+              "el detalle del reporte NO lleva el correo que la persona estaba escribiendo", p)
+
+        ritmo = g.sdb("reportes_ritmo?select=huella")
+        sal = (g.sdb("reportes_sal?select=sal") or [{}])[0].get("sal") or ""
+        exige(len(ritmo) == 1 and len(ritmo[0].get("huella") or "") == 64 and sal,
+              "del visitante solo queda una huella de 64 letras", p, f"filas de ritmo: {len(ritmo)}")
+        sin_direccion = hashlib.sha256((sal + "|sin-direccion").encode()).hexdigest()
+        exige(ritmo[0]["huella"] != sin_direccion,
+              "la dirección del visitante debe llegar a la base: si no llega, todos comparten un solo cupo", p)
+
+        # ---- el servidor frena al que manda muchos seguidos (3 en 10 minutos por visitante)
+        vistos = []
+        for i in range(4):
+            st, r = u.http("POST", "/rest/v1/rpc/reportar_fallo_sin_sesion",
+                           {"p_detalle": f"robot R24 {u.CORRIDA} envio {i + 1}", "p_pantalla": "/entrar", "p_version": "robot"}, llave=u.ANON)
+            vistos.append(r if st < 300 and isinstance(r, str) else f"HTTP {st}")
+        exige(vistos[0] == "recibido" and vistos[-1] == "tope", "mandando cuatro seguidos, el primero entra y el último se frena",
+              p, " · ".join(vistos))
+        despues = g.sdb(f"reportes?persona_id=is.null&origen=eq.error&creado=gte.{inicio}&select=id")
+        exige(len(despues) == 1 + vistos.count("recibido"), "lo frenado no se guarda", p, f"guardados: {len(despues)} · respuestas: {' · '.join(vistos)}")
+        print(f"      R24 respuestas a cuatro envíos seguidos: {' · '.join(vistos)}", flush=True)
+    finally:
+        _r24_borrar_restos()
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24)]
 PENDIENTES = {}
 
 
