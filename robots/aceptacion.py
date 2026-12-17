@@ -3452,18 +3452,25 @@ def _r23_mirar(robot, ruta, caso, espera=40, quieto=8):
 def r23():
     """Una sesión guardada que el servidor ya no reconoce: la app manda a «Entrar» sin enseñar la franja de fallo.
     A) lleva rato sin abrir y su permiso de renovar ya no existe (en Inicio y en Pagos);
-    B) borró su cuenta desde otro aparato y este todavía guarda la sesión."""
+    B) borró su cuenta desde otro aparato y este todavía guarda la sesión.
+    Mira los tres casos antes de dar el resultado, para que una sola corrida diga todo lo que falla."""
+    problemas, ultima = [], None
+
+    def juzgar(caso, que, entra, fallo_visto, red):
+        if fallo_visto is not None:
+            problemas.append(f"{caso}: con {que} NO debe salir la franja ni el aviso de fallo (se leyó «{fallo_visto[:110]}»; respuestas: {' · '.join(red[:3])})")
+        if not entra:
+            problemas.append(f"{caso}: con {que} la app debe quedar en «Entrar» (respuestas: {' · '.join(red[:3])})")
+
     V = g.cuenta("r23v", "Vera", "Vencida", creadas=g.CREADAS)
     buena = V.sesion
     try:
         for caso, ruta in (("A-inicio", ""), ("A-pagos", "#/pagos")):
             V.sesion = _r23_sesion_vencida(buena)
-            entra, fallo_visto, red, _, p = _r23_mirar(V, ruta, caso)
+            entra, fallo_visto, red, _, ultima = _r23_mirar(V, ruta, caso)
             exige(any("grant_type=refresh_token 400" in x for x in red),
-                  f"preparación del robot ({caso}): el servidor debe rechazar la renovación con 400", p, " · ".join(red[:4]))
-            exige(fallo_visto is None, f"{caso}: con la sesión vencida NO debe salir la franja ni el aviso de fallo", p,
-                  f"se leyó «{fallo_visto}» · respuestas: {' · '.join(red[:4])}")
-            exige(entra, f"{caso}: con la sesión vencida la app debe quedar en «Entrar»", p, " · ".join(red[:4]))
+                  f"preparación del robot ({caso}): el servidor debe rechazar la renovación con 400", ultima, " · ".join(red[:4]))
+            juzgar(caso, "la sesión vencida", entra, fallo_visto, red)
     finally:
         V.sesion = buena
 
@@ -3474,10 +3481,10 @@ def r23():
     exige(st < 300, "preparación del robot (B): borrar la cuenta desde otro aparato", None, f"HTTP {st} «{u.msg(x)[:120]}»")
     if B in g.CREADAS:
         g.CREADAS.remove(B)   # ya no existe: la limpieza no tiene que borrarla
-    entra, fallo_visto, red, _, p = _r23_mirar(B, "", "B-borrada", espera=45)
-    exige(fallo_visto is None, "B: con la cuenta borrada en otro aparato NO debe salir la franja ni el aviso de fallo", p,
-          f"se leyó «{fallo_visto}» · respuestas: {' · '.join(red[:5])}")
-    exige(entra, "B: con la cuenta borrada en otro aparato la app debe quedar en «Entrar»", p, " · ".join(red[:5]))
+    entra, fallo_visto, red, _, ultima = _r23_mirar(B, "", "B-borrada", espera=45)
+    juzgar("B-borrada", "la cuenta borrada en otro aparato", entra, fallo_visto, red)
+
+    exige(not problemas, " ;; ".join(problemas)[:800], ultima)
 
 
 # ------------------------------------------------------------------ la suite
