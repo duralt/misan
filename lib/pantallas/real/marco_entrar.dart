@@ -10,6 +10,9 @@ import '../../widgets/boton_volver.dart';
 /// Ancho máximo de la tarjeta (en computadora y en tabletas).
 const double anchoMaximoTarjetaEntrar = 420;
 
+/// Desde este ancho el bloque de marca y tarjeta se centra en vertical.
+const double anchoParaCentrar = 700;
+
 /// El marco de los dos pasos de entrada: fondo rojo a pantalla completa con la marca arriba, una tarjeta de papel
 /// con el aviso tranquilo, el título, el detalle, el campo y el botón principal JUSTO debajo, y el pie.
 class MarcoEntrar extends StatefulWidget {
@@ -88,11 +91,14 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                       Positioned.fill(
                         child: ExcludeSemantics(
                           child: IgnorePointer(
-                            child: CustomPaint(
-                              key: _claveAdorno,
-                              painter: _PintorAdorno(
-                                claveAdorno: _claveAdorno,
-                                protegidos: <GlobalKey>[_claveMarca, _claveLema, _claveFrase, _clavePie],
+                            // Recortado: el adorno nunca se pinta fuera de su marco.
+                            child: ClipRect(
+                              child: CustomPaint(
+                                key: _claveAdorno,
+                                painter: _PintorAdorno(
+                                  claveAdorno: _claveAdorno,
+                                  protegidos: <GlobalKey>[_claveMarca, _claveLema, _claveFrase, _clavePie],
+                                ),
                               ),
                             ),
                           ),
@@ -101,9 +107,11 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                       Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(24, mq.padding.top + 56, 24, 0),
-                            child: Center(
+                          _ubicar(
+                            mq.size.width >= anchoParaCentrar,
+                            caja.maxHeight - (62 + mq.padding.bottom + mq.textScaler.scale(18)),
+                            mq.padding.top,
+                            Center(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: anchoMaximoTarjetaEntrar),
                                 child: Column(
@@ -173,6 +181,20 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
         ),
       ),
     );
+  }
+
+  /// Desde [anchoParaCentrar] el bloque se centra en vertical en el espacio sobre el pie (56 como mínimo arriba y
+  /// abajo); en teléfono se queda arriba, para que el teclado no lo tape.
+  static Widget _ubicar(bool centrado, double altoMinimo, double arriba, Widget bloque) {
+    if (centrado) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: altoMinimo < 0 ? 0 : altoMinimo),
+        child: Center(
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56), child: bloque),
+        ),
+      );
+    }
+    return Padding(padding: EdgeInsets.fromLTRB(24, arriba + 56, 24, 0), child: bloque);
   }
 
   Widget _tarjeta(BuildContext context, ThemeData t) {
