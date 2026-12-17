@@ -14,6 +14,9 @@ import 'version.dart';
 /// Cada cuánto, como mucho, se pregunta si hay una APK más nueva.
 const Duration cadaCuantoAvisoApk = Duration(hours: 6);
 
+/// Si un intento falla, cuánto se espera para volver a intentar.
+const Duration reintentoAvisoApk = Duration(minutes: 15);
+
 /// Cuánto se espera la respuesta antes de dejarlo.
 const Duration esperaAvisoApk = Duration(seconds: 8);
 
@@ -37,7 +40,10 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   DateTime Function() _ahora = DateTime.now;
   Future<bool> Function(Uri direccion) _abrir = abrirEnlaceExterno;
 
-  DateTime? _ultimaConsulta;
+  DateTime? _ultimaBuena;
+  DateTime? _ultimoIntento;
+  bool _ultimoFallo = false;
+  bool _enCurso = false;
   bool _observando = false;
   Uri? _url;
   bool _hayNueva = false;
@@ -74,7 +80,10 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     _leer = leer ?? (Uri _) async => null;
     _ahora = ahora ?? DateTime.now;
     _abrir = abrir ?? (Uri _) async => false;
-    _ultimaConsulta = null;
+    _ultimaBuena = null;
+    _ultimoIntento = null;
+    _ultimoFallo = false;
+    _enCurso = false;
     _url = null;
     _hayNueva = false;
     _oculta = false;
@@ -105,40 +114,55 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     if (estado == AppLifecycleState.resumed) revisar();
   }
 
-  /// Lee el JSON una vez, si ya pasaron 6 horas desde la última vez.
+  /// Lee el JSON una vez, si ya pasaron 6 horas desde la última lectura buena. Si el último intento falló, reintenta
+  /// pasados 15 minutos.
   Future<void> revisar() async {
-    if (!activo) return;
+    if (!activo || _enCurso) return;
     final DateTime ahora = _ahora();
-    final DateTime? ultima = _ultimaConsulta;
-    if (ultima != null && ahora.difference(ultima) < cadaCuantoAvisoApk) return;
-    _ultimaConsulta = ahora;
+    final DateTime? buena = _ultimaBuena;
+    if (buena != null && ahora.difference(buena) < cadaCuantoAvisoApk) return;
+    final DateTime? intento = _ultimoIntento;
+    if (_ultimoFallo && intento != null && ahora.difference(intento) < reintentoAvisoApk) return;
+    _ultimoIntento = ahora;
+    _enCurso = true;
+    bool buenaLectura = false;
     try {
-      final Uri? base = Uri.tryParse(_direccion);
-      if (base == null || !base.hasScheme) return;
-      final Uri pedido = base.replace(queryParameters: <String, String>{
-        ...base.queryParameters,
-        't': '${ahora.millisecondsSinceEpoch}',
-      });
-      final String? texto = await _leer(pedido);
-      if (texto == null) return;
-      final Object? datos = jsonDecode(texto);
-      if (datos is! Map) return;
-      final Object? version = datos['version'];
-      final Object? compilacion = datos['compilacion'];
-      final Object? direccionApk = datos['url'];
-      if (version is! String || version.trim().isEmpty) return;
-      if (compilacion is! int) return;
-      if (direccionApk is! String || !direccionApk.startsWith('https://')) return;
-      final Uri? url = Uri.tryParse(direccionApk);
-      if (url == null || url.host.isEmpty) return;
-      final bool nueva = compilacion > _compilacion;
-      if (nueva == _hayNueva && url == _url) return;
-      _hayNueva = nueva;
-      _url = url;
-      notifyListeners();
+      buenaLectura = await _leerYAplicar(ahora);
     } catch (_) {
       // Sin red, JSON raro, tiempo agotado: en silencio.
+    } finally {
+      _enCurso = false;
+      _ultimoFallo = !buenaLectura;
+      if (buenaLectura) _ultimaBuena = ahora;
     }
+  }
+
+  /// Devuelve true si la respuesta fue válida (haya o no versión nueva).
+  Future<bool> _leerYAplicar(DateTime ahora) async {
+    final Uri? base = Uri.tryParse(_direccion);
+    if (base == null || !base.hasScheme) return false;
+    final Uri pedido = base.replace(queryParameters: <String, String>{
+      ...base.queryParameters,
+      't': '${ahora.millisecondsSinceEpoch}',
+    });
+    final String? texto = await _leer(pedido);
+    if (texto == null) return false;
+    final Object? datos = jsonDecode(texto);
+    if (datos is! Map) return false;
+    final Object? version = datos['version'];
+    final Object? compilacion = datos['compilacion'];
+    final Object? direccionApk = datos['url'];
+    if (version is! String || version.trim().isEmpty) return false;
+    if (compilacion is! int) return false;
+    if (direccionApk is! String || !direccionApk.startsWith('https://')) return false;
+    final Uri? url = Uri.tryParse(direccionApk);
+    if (url == null || url.host.isEmpty) return false;
+    final bool nueva = compilacion > _compilacion;
+    if (nueva == _hayNueva && url == _url) return true;
+    _hayNueva = nueva;
+    _url = url;
+    notifyListeners();
+    return true;
   }
 
   /// «Ahora no»: la esconde hasta el próximo arranque (solo en memoria).

@@ -195,6 +195,56 @@ void main() {
     });
   });
 
+  group('reintento tras un fallo', () {
+    test('tras un fallo no reintenta antes de 15 min y sí a los 15', () async {
+      final AvisoApk a = crear(texto: () => 'FALLA');
+      await a.revisar();
+      expect(pedidos, hasLength(1));
+      reloj = reloj.add(const Duration(minutes: 14, seconds: 59));
+      await a.revisar();
+      expect(pedidos, hasLength(1));
+      reloj = reloj.add(const Duration(seconds: 1));
+      await a.revisar();
+      expect(pedidos, hasLength(2));
+    });
+
+    test('una respuesta que no es 200 (null) también reintenta a los 15 min, no a las 6 h', () async {
+      final AvisoApk a = crear(texto: () => null);
+      await a.revisar();
+      reloj = reloj.add(const Duration(minutes: 15));
+      await a.revisar();
+      expect(pedidos, hasLength(2));
+    });
+
+    test('tras una lectura buena no vuelve a pedir antes de 6 h (ni a los 15 min) y sí a las 6 h', () async {
+      final AvisoApk a = crear(texto: () => json(compilacion: 142));
+      await a.revisar();
+      reloj = reloj.add(const Duration(minutes: 15));
+      await a.revisar();
+      expect(pedidos, hasLength(1));
+      reloj = reloj.add(const Duration(hours: 5, minutes: 44, seconds: 59));
+      await a.revisar();
+      expect(pedidos, hasLength(1));
+      reloj = reloj.add(const Duration(seconds: 1));
+      await a.revisar();
+      expect(pedidos, hasLength(2));
+    });
+
+    test('tras el fallo, una lectura buena activa las 6 horas', () async {
+      bool falla = true;
+      final AvisoApk a = crear(texto: () => falla ? 'esto no es json' : json());
+      await a.revisar();
+      falla = false;
+      reloj = reloj.add(const Duration(minutes: 15));
+      await a.revisar();
+      expect(pedidos, hasLength(2));
+      expect(a.visible, isTrue);
+      reloj = reloj.add(const Duration(minutes: 15));
+      await a.revisar();
+      expect(pedidos, hasLength(2));
+    });
+  });
+
   group('«Ahora no» y «Descargar»', () {
     test('«Ahora no» la esconde, y no vuelve con otra lectura', () async {
       final AvisoApk a = crear();
