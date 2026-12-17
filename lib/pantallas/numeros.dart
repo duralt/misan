@@ -206,7 +206,11 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             runSpacing: 6,
             children: <Widget>[
               DatoPildora(fuerte: rd(san.valorNumero), resto: san.porNumeros ? ' el número' : ' por persona'),
-              if (nFechas > 0) DatoPildora(fuerte: '$nFechas', resto: nFechas == 1 ? ' fecha' : ' fechas'),
+              if (nFechas > 0)
+                DatoPildora(
+                  fuerte: '$nFechas',
+                  resto: san.porNumeros ? (nFechas == 1 ? ' fecha' : ' fechas') : (nFechas == 1 ? ' turno' : ' turnos'),
+                ),
               if (personas != null) DatoPildora(fuerte: personas),
             ],
           ),
@@ -292,7 +296,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(proxEsHoy ? 'Hoy' : 'Próxima', style: suave),
+                  Flexible(child: Text(proxEsHoy ? 'Hoy' : 'Siguiente', style: suave)),
                 ]),
               if (miProxima != null)
                 Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
@@ -307,7 +311,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text('Tú cobras en la ${miProxima + 1}', style: suave),
+                  Flexible(child: Text('Tú cobras en la ${miProxima + 1}', style: suave)),
                 ]),
             ],
           ),

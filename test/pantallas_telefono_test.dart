@@ -70,6 +70,12 @@ ServidorFalso servidorCompleto() {
   return f;
 }
 
+/// Sin desbordes ni otras excepciones; si hay, dice cuál (con el widget que lo causó).
+void sinDesbordes(WidgetTester tester) {
+  final Object? e = tester.takeException();
+  expect(e, isNull, reason: e is FlutterError ? e.toStringDeep() : '$e');
+}
+
 void main() {
   tearDown(() => apariencia.elegirModo(ThemeMode.system));
 
@@ -100,7 +106,7 @@ void main() {
         prepararReal(servidorCompleto());
         telefono(tester, ancho, modo);
         await abrir(tester, '/');
-        expect(tester.takeException(), isNull);
+        sinDesbordes(tester);
         expect(find.byType(BandaPestana), findsNothing);
         expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp(r'^Avisos')), findsOneWidget);
@@ -201,7 +207,7 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Nuevo san'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    sinDesbordes(tester);
     await cerrar(tester);
   });
 
@@ -209,7 +215,7 @@ void main() {
     prepararReal(servidorCompleto());
     telefono(tester, 320, ThemeMode.dark);
     await abrir(tester, '/sanes');
-    expect(tester.takeException(), isNull);
+    sinDesbordes(tester);
     expect(find.byType(TarjetaSan), findsNWidgets(2));
     expect(find.bySemanticsLabel('Terminados'), findsNothing);
     await cerrar(tester);
@@ -248,7 +254,7 @@ void main() {
     prepararReal(servidorConSesion());
     telefono(tester, 320, ThemeMode.dark);
     await abrir(tester, '/');
-    expect(tester.takeException(), isNull);
+    sinDesbordes(tester);
     expect(find.text('Nada por ahora'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
     expect(find.text('TE TOCA'), findsNothing);
@@ -265,7 +271,7 @@ void main() {
         prepararReal(servidorCompleto());
         telefono(tester, ancho, modo);
         await abrir(tester, '/pagos');
-        expect(tester.takeException(), isNull);
+        sinDesbordes(tester);
         expect(find.byType(BandaPestana), findsNothing);
         expect(find.text('Tus cuotas y lo que falta confirmar'), findsOneWidget);
         expect(find.bySemanticsLabel('Por pagar ahora: RD\$1,000, 1 cuota'), findsOneWidget);
@@ -306,7 +312,7 @@ void main() {
     prepararReal(servidorConSesion());
     telefono(tester, 320, ThemeMode.dark);
     await abrir(tester, '/pagos');
-    expect(tester.takeException(), isNull);
+    sinDesbordes(tester);
     expect(find.text('Nada por ahora'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Por pagar ahora')), findsNothing);
     await cerrar(tester);
@@ -319,7 +325,7 @@ void main() {
         prepararReal(servidorCompleto());
         telefono(tester, ancho, modo);
         await abrir(tester, '/san/s-2');
-        expect(tester.takeException(), isNull);
+        sinDesbordes(tester);
         expect(find.text('San de los Primos'), findsOneWidget);
         expect(tester.getSemantics(find.text('San de los Primos')), containsSemantics(isHeader: true));
         expect(find.byTooltip('Compartir invitación'), findsOneWidget);
@@ -337,7 +343,7 @@ void main() {
         prepararReal(servidorCompleto());
         telefono(tester, ancho, modo);
         await abrir(tester, '/san/s-1');
-        expect(tester.takeException(), isNull);
+        sinDesbordes(tester);
         expect(find.text('San de la Oficina del Centro'), findsOneWidget);
         expect(find.byTooltip('Compartir invitación'), findsNothing);
         expect(find.widgetWithText(FilledButton, 'Invitar'), findsNothing);

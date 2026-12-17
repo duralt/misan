@@ -42,7 +42,7 @@ class BotonCompartirInvitacion extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
         tooltip: 'Compartir invitación',
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: Icon(Icons.share_rounded, color: context.col.enlace),
+        icon: Icon(Icons.share_rounded, color: context.col.enlace, semanticLabel: 'Compartir invitación'),
         onPressed: () => mostrarEnlaceReal(context, san),
       );
 }
@@ -68,8 +68,10 @@ class BloqueParaEmpezar extends StatelessWidget {
     final int sinAceptar = gente.where((({String fila, String nombre, String estado}) g) => g.estado == 'invitado').length;
     final int aceptaron = total - sinAceptar;
     final bool faltaGente = san.numeros - san.totalNumeros > 0;
+    final int faltan = san.numeros - san.totalNumeros;
+    final String lugares = san.porNumeros ? cantidadTexto(faltan, san.escala) : contar(faltan ~/ san.escala, 'persona', 'personas');
     final String titulo = faltaGente
-        ? textoFaltaGente(san)
+        ? 'Para empezar ${faltan == san.escala ? 'falta' : 'faltan'} $lugares'
         : (sinAceptar == 0 ? 'Ya aceptaron todos' : 'Para empezar faltan $sinAceptar');
     final double avance = total <= 0 ? 0 : (aceptaron / total).clamp(0, 1).toDouble();
     return Padding(
@@ -299,7 +301,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                       child: OutlinedButton(
                         style: estiloContorno(context, alto: 48, radio: 14),
                         onPressed: _ocupado ? null : _armar,
-                        child: Text(solo || faltaGente ? 'Agregar personas' : 'Personas y fechas',
+                        child: Text(solo ? 'Agregar personas' : 'Personas y fechas',
                             textAlign: TextAlign.center),
                       ),
                     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/widgets/tarjeta_san.dart' show TarjetaSan;
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/conectado.dart';
@@ -138,9 +139,10 @@ void main() {
       await abrir(tester);
       await pestana(tester, 'Sanes');
       expect(find.text('San de ejemplo'), findsOneWidget);
-      expect(find.text('Por números · participas · en marcha'), findsOneWidget);
-      expect(find.text('En marcha'), findsNothing);
-      expect(find.textContaining('cobra Berta L.'), findsOneWidget);
+      // 0.37.0: la tarjeta del teléfono: el estado en su píldora, el rol y la gente, y en qué fecha cobro yo.
+      expect(find.textContaining('Por números · participas'), findsOneWidget);
+      expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+      expect(find.text('Tú cobras en la 2'), findsOneWidget);
       sinMuestra();
       await tester.tap(find.text('San de ejemplo'));
       await tester.pumpAndSettle();
@@ -177,9 +179,9 @@ void main() {
       prepararReal(f);
       telefonoReal(tester);
       await abrir(tester, '/sanes');
-      expect(find.textContaining('todavía sin fechas'), findsOneWidget);
-      expect(find.textContaining('se está armando'), findsOneWidget);
-      expect(find.text('Armándose'), findsNothing);
+      // Sin fechas: la tarjeta no lleva las rayas ni «Fecha i de n»; el estado va en la píldora.
+      expect(find.textContaining('Fecha '), findsNothing);
+      expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsOneWidget);
       await tester.tap(find.text('San de ejemplo'));
       await tester.pumpAndSettle();
       expect(find.text('Todavía no hay fechas'), findsOneWidget);

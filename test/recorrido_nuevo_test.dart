@@ -218,7 +218,7 @@ void main() {
     expect(find.text('Agrega al menos otra persona.'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Empezar el san')).onPressed, isNull);
     expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Sortear')).onPressed, isNull);
-    expect(find.textContaining('· 1 turno'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'· 1 turno')), findsOneWidget);
     await seguir(tester, 'Agregar personas', paso: 'barra');
     expect(find.byType(PantallaArmar), findsOneWidget);
     await agregar(tester, 'Elsa Mora', sinApp: true);

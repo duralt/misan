@@ -90,8 +90,10 @@ class TarjetaSan extends StatelessWidget {
       final DateTime f = fechas[prox];
       final bool esHoy = f.year == h.year && f.month == h.month && f.day == h.day;
       izquierda = 'Fecha ${prox + 1} de $n · ${esHoy ? 'hoy' : fechaCorta(f)}';
-      if (miProxima != null) {
-        derecha = miProxima == prox ? 'Hoy cobras tú' : 'Tú cobras en la ${miProxima + 1}';
+      if (miProxima != null && miProxima == prox) {
+        derecha = esHoy ? 'Hoy cobras tú' : 'Cobras tú';
+      } else if (miProxima != null) {
+        derecha = 'Tú cobras en la ${miProxima + 1}';
       } else {
         final List<Cobro> cobran = san.cobros[prox];
         if (cobran.isNotEmpty) {

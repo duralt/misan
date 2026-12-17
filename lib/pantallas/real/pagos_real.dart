@@ -443,7 +443,8 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h) {
                       if (e.atrasada)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Row(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: <Widget>[
                               Icon(Icons.schedule_rounded, size: 16, color: k.error),
                               const SizedBox(width: 4),
@@ -454,14 +455,12 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h) {
                                     .bodyMedium!
                                     .copyWith(color: k.error, fontWeight: FontWeight.w600),
                               ),
-                              Flexible(
-                                child: Text(
-                                  ' · ${rd(c.montoAPagar)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium!
-                                      .copyWith(color: k.tinta, fontWeight: FontWeight.w600, fontFeatures: cifrasTabulares),
-                                ),
+                              Text(
+                                ' · ${rd(c.montoAPagar)}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium!
+                                    .copyWith(color: k.tinta, fontWeight: FontWeight.w600, fontFeatures: cifrasTabulares),
                               ),
                             ],
                           ),

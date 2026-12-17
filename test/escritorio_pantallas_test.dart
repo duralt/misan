@@ -367,8 +367,10 @@ void main() {
       ventana(tester, 390, 844);
       await abrir(tester, '/pagos');
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.text('Para ahora'), findsOneWidget);
-      expect(find.text('1 pago por confirmar'), findsOneWidget);
+      expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
+      // El pago por confirmar sale en «Te enviaron», con su «Revisar».
+      expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Revisar'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

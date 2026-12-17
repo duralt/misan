@@ -29,7 +29,7 @@ void main() {
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).length;
 
   testWidgets('la versión es la 0.28.1', (tester) async {
-    expect(versionCompilada, '0.36.2+140');
+    expect(versionCompilada, '0.37.0+141');
   });
 
   // ---------- F41: el día de la frase sale de las fechas reales ----------
@@ -78,8 +78,9 @@ void main() {
       await tester.pumpAndSettle();
       claveNavegador.currentState!.pushNamed('/san/s-1');
       await tester.pumpAndSettle();
-      expect(find.textContaining('semanal (los martes)'), findsOneWidget);
-      expect(find.textContaining('los lunes'), findsNothing);
+      // En el teléfono la línea del precio va en píldoras; el lector la dice entera.
+      expect(find.bySemanticsLabel(RegExp(r'semanal \(los martes\)')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'los lunes')), findsNothing);
       await cerrar(tester);
     });
   });
