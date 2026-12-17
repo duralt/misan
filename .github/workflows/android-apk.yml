@@ -143,10 +143,13 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-release.apk
           firmador="$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
           [ -x "$firmador" ] || { echo "::error::No encuentro apksigner para comprobar la firma"; exit 1; }
-          # Según la versión de apksigner la línea empieza por «Signer #1» o por «Signer (minSdkVersion=…)».
+          # Según la versión de apksigner la línea empieza por «Signer #1», «V2 Signer:» o «Signer (minSdkVersion=…)».
           "$firmador" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" 2>&1 || { head -n 20 "$RUNNER_TEMP/certs.txt"; echo "::error::apksigner no dio por buena la firma del APK"; exit 1; }
           grep -E 'certificate (DN|SHA-256 digest)' "$RUNNER_TEMP/certs.txt" | head -n 6
-          tiene="$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | head -n 1 | tr -d ' :' | tr 'A-F' 'a-f')"
+          tiene="$(sed -n 's/^.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | head -n 1 | tr -d ' :' | tr 'A-F' 'a-f')"
+          # Un solo firmante: si hubiera otra huella distinta en el APK, no se publica.
+          otras="$(sed -n 's/^.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | tr -d ' :' | tr 'A-F' 'a-f' | sort -u | wc -l)"
+          [ "$otras" = 1 ] || { echo "::error::El APK trae más de una firma distinta: no se publica"; exit 1; }
           if [ "$tiene" != "$HUELLA" ]; then
             echo "::error::El APK NO salió con la firma fija (tiene ${tiene:0:16}…): no se publica"
             exit 1
