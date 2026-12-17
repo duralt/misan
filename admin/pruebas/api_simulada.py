@@ -85,6 +85,8 @@ def datos_base():
              "estado": "abierto", "nota_interna": None, "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
             {"id": 40, "creado": "2026-12-12T11:00:00Z", "texto": "Falta mi número en el san.", "pantalla": "san", "version": "1.8.1",
              "estado": "abierto", "nota_interna": "Revisar con la organizadora.", "persona": {"id": "p2", "nombre": "Luis Mota Prueba"}, "de_prueba": True},
+            {"id": 39, "creado": "2026-12-10T15:20:00Z", "texto": "No me llegó el código al correo.", "pantalla": "entrada", "version": "1.8.1",
+             "estado": "resuelto", "nota_interna": "Se reenvió.", "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
         ]},
         "admin_reporte_marcar": None,
         "admin_avisos": {"por_canal": [
@@ -224,7 +226,13 @@ class Api:
                 elif k == "wa_gratis_hasta":
                     wa["gratis_hasta"] = v or None
             return ruta.fulfill(status=204, body="")
-        if fn in ("admin_personas", "admin_sanes", "admin_reportes", "admin_bitacora"):
+        if fn == "admin_reportes":
+            # como la base: sin p_estado vale «abierto»; con p_estado nulo, todos
+            estado = cuerpo.get("p_estado", "abierto")
+            filas = [f for f in self.datos[fn]["filas"] if estado is None or f["estado"] == estado]
+            desde, limite = cuerpo.get("p_desde", 0), cuerpo.get("p_limite", 50)
+            return self._json(ruta, {"total": len(filas), "filas": filas[desde:desde + limite]})
+        if fn in ("admin_personas", "admin_sanes", "admin_bitacora"):
             d = self.datos[fn]
             desde = cuerpo.get("p_desde", 0)
             return self._json(ruta, {"total": d["total"], "filas": d["filas"][desde:]})
