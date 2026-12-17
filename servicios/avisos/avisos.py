@@ -47,6 +47,8 @@ MAX_LOTES_POR_CICLO = 50
 CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
 RE_WABA = re.compile(r"^[0-9]{5,25}$")
 MAX_TEXTO_ENTRANTE = 500
+RE_ID_SEGURO = re.compile(r"^[A-Za-z0-9._=+-]{1,200}$")
+MAX_CAMPOS_REGISTRADOS = 10
 
 
 class ErrorConfig(Exception):
@@ -61,6 +63,19 @@ class ErrorBase(Exception):
     def __init__(self, msg="", transitorio=True):
         super().__init__(msg)
         self.transitorio = transitorio
+
+
+def sanear(valor, largo):
+    """Para registrar algo que viene del cuerpo: solo [a-z_] y acotado. Vacío o no texto: «?»."""
+    if not isinstance(valor, str):
+        return "?"
+    return re.sub(r"[^a-z_]", "", valor.lower())[:largo] or "?"
+
+
+def corto(ident):
+    """Resumen de un id de mensaje de Meta para el registro: un wamid lleva el teléfono dentro (base64), así que nunca va en claro.
+    El mismo id da siempre el mismo resumen (sirve para casar un envío con su estado)."""
+    return "h:" + hashlib.sha256(str(ident).encode("utf-8", "replace")).hexdigest()[:10]
 
 
 def enmascarar(telefono):
@@ -195,6 +210,21 @@ class Servicio:
         self.intentos_malos = collections.OrderedDict()   # hash del remitente -> instantes de codigo_invalido
         self.max_frenos = 10000
         self.sal = os.urandom(16)
+        self.ultimo_rechazo = None                    # límite de líneas «webhook rechazado»: 1 por segundo
+        self.rechazos_omitidos = 0
+
+    def rechazo(self, motivo):
+        """WARNING «webhook rechazado», como mucho una por segundo; las demás se cuentan y se anotan en la siguiente."""
+        ahora = self.reloj()
+        with self.candado:
+            if self.ultimo_rechazo is not None and 0 <= ahora - self.ultimo_rechazo < 1.0:
+                self.rechazos_omitidos += 1
+                return
+            omitidas, self.rechazos_omitidos, self.ultimo_rechazo = self.rechazos_omitidos, 0, ahora
+        if omitidas:
+            log.warning("webhook rechazado motivo=%s omitidas=%d", motivo, omitidas)
+        else:
+            log.warning("webhook rechazado motivo=%s", motivo)
 
     # ----- Meta
     def _post_meta(self, cuerpo):
@@ -302,7 +332,7 @@ class Servicio:
             ok, wamid, error = False, None, "error_interno"
         self._guardar_resultado(id_, ok, wamid, error)
         log.info("envio id=%s plantilla=%s a=%s ok=%s wamid=%s error=%s modo=%s", id_, f.get("plantilla"),
-                 enmascarar(f.get("destino")), ok, wamid or "-", error or "-", self.cfg.modo)
+                 enmascarar(f.get("destino")), ok, corto(wamid) if wamid else "-", error or "-", self.cfg.modo)
 
     def ciclo(self):
         """Vacía la cola: toma lotes hasta que llegue uno incompleto. Nunca lanza."""
@@ -447,6 +477,7 @@ class Servicio:
         """Pasa a la base lo que trae un webhook, evento por evento y aislados.
         Devuelve (respuestas libres por mandar [(wa, texto)], hubo_fallo_transitorio)."""
         respuestas, estado = [], {"transitorio": False}
+        self._resumen(datos)
         for entrada in _lista(datos.get("entry")):
             for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
                 if not isinstance(cambio, dict):
@@ -458,6 +489,31 @@ class Servicio:
                 elif campo == "message_template_status_update":
                     self._aislar("plantilla", valor.get("message_template_name"), estado, self._plantilla, valor)
         return respuestas, estado["transitorio"]
+
+    def _resumen(self, datos):
+        """Una línea INFO por webhook válido: solo conteos y nombres de campo saneados (nada de ids ni teléfonos)."""
+        cambios = mensajes = estados = 0
+        campos = set()
+        for entrada in _lista(datos.get("entry")):
+            for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
+                if not isinstance(cambio, dict):
+                    continue
+                cambios += 1
+                campos.add(sanear(cambio.get("field"), 40))
+                valor = cambio.get("value")
+                if isinstance(valor, dict):
+                    mensajes += len(_lista(valor.get("messages")))
+                    estados += len(_lista(valor.get("statuses")))
+        lista = sorted(campos)
+        lista = lista[:MAX_CAMPOS_REGISTRADOS] + (["..."] if len(lista) > MAX_CAMPOS_REGISTRADOS else [])
+        log.info("webhook recibido objeto=%s cambios=%d campos=%s mensajes=%d estados=%d",
+                 sanear(datos.get("object"), 40), cambios, ",".join(lista) or "-", mensajes, estados)
+
+    def _ignorado(self, motivo, mid=None):
+        if mid and RE_ID_SEGURO.match(mid):
+            log.info("entrante_ignorado motivo=%s id=%s", motivo, corto(mid))
+        else:
+            log.info("entrante_ignorado motivo=%s", motivo)
 
     def _aislar(self, tipo, ident, estado, f, *args):
         """Corre un evento; un fallo de la base no frena a los demás. Devuelve True si salió bien.
@@ -499,26 +555,35 @@ class Servicio:
     def _mensajes(self, valor, respuestas, estado):
         pid = (valor.get("metadata") or {}).get("phone_number_id") if isinstance(valor.get("metadata"), dict) else None
         if self.cfg.phone_id and pid and str(pid) != self.cfg.phone_id:
+            for _ in _lista(valor.get("messages")):
+                self._ignorado("otro_numero")             # sin ningún identificador
             return
         for m in _lista(valor.get("messages")):
-            if not isinstance(m, dict) or m.get("type") != "text":
+            if not isinstance(m, dict):
+                self._ignorado("forma_invalida")
+                continue
+            if m.get("type") != "text":
+                tipo = sanear(m.get("type"), 20)
+                self._ignorado("forma_invalida" if tipo == "?" else "tipo_" + tipo, str(m.get("id") or "")[:200])
                 continue
             wa, mid = str(m.get("from") or ""), str(m.get("id") or "")[:200]
             texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
             if not RE_TELEFONO.match(wa) or not mid or not isinstance(texto, str):
+                self._ignorado("forma_invalida", mid)
                 continue
             if self._visto(("m", mid)):
+                self._ignorado("repetido", mid)
                 continue
             if self._frenado(wa):
                 self._marcar(("m", mid))
-                log.warning("entrante_frenado id=%s de=%s", mid, enmascarar(wa))
+                log.warning("entrante_frenado id=%s de=%s", corto(mid), enmascarar(wa))
                 continue
             r = {}
 
             def uno(wa=wa, mid=mid, texto=texto):
                 r.update(self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid) or {})
 
-            resultado = self._aislar("mensaje", mid, estado, uno)
+            resultado = self._aislar("mensaje", corto(mid), estado, uno)
             if resultado is False:
                 continue                      # transitorio: sin marcar, Meta lo reintenta
             self._marcar(("m", mid))
@@ -527,7 +592,7 @@ class Servicio:
             accion = r.get("accion")
             accion = accion if isinstance(accion, str) and RE_ACCION.fullmatch(accion) else "?"
             responder = r.get("responder")
-            log.info("entrante id=%s de=%s accion=%s responde=%s", mid, enmascarar(wa), accion, bool(responder))
+            log.info("entrante id=%s de=%s accion=%s responde=%s", corto(mid), enmascarar(wa), accion, bool(responder))
             if accion == "codigo_invalido":
                 self._anotar_malo(wa)
             if isinstance(responder, str) and responder:
@@ -548,12 +613,12 @@ class Servicio:
             def dos(wamid=wamid, est=est, error=error):
                 self.base.entrega(wamid, est, error)
 
-            resultado = self._aislar("estado", wamid, estado, dos)
+            resultado = self._aislar("estado", corto(wamid), estado, dos)
             if resultado is False:
                 continue
             self._marcar(("s", wamid, est))
             if resultado:
-                log.info("estado id=%s estado=%s error=%s", wamid, est, error or "-")
+                log.info("estado id=%s estado=%s error=%s", corto(wamid), est, error or "-")
 
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")
@@ -632,15 +697,19 @@ class Servicio:
                     return self._responder(404, b"no encontrado")
                 largo = self.headers.get("Content-Length")
                 if largo is None:
+                    servicio.rechazo("sin_longitud")
                     return self._responder(411, b"falta Content-Length")
                 if not RE_LARGO.fullmatch(largo):          # solo dígitos ASCII (isdigit() acepta «²»)
+                    servicio.rechazo("longitud_invalida")
                     return self._responder(400, b"largo no valido")
                 if int(largo) > servicio.cfg.max_cuerpo:
+                    servicio.rechazo("cuerpo_grande")
                     return self._responder(413, b"cuerpo demasiado grande")
                 if not self.headers.get("X-Hub-Signature-256"):    # sin firma no se lee ni un byte del cuerpo
-                    log.warning("webhook rechazado motivo=sin_firma")
+                    servicio.rechazo("sin_firma")
                     return self._responder(401, b"sin firma")
                 if not servicio.puerta_post.acquire(blocking=False):
+                    servicio.rechazo("ocupado")
                     return self._responder(503, b"ocupado")      # sin leer el cuerpo
                 try:
                     self._post(int(largo))
@@ -674,16 +743,17 @@ class Servicio:
                     return
                 cab = self.headers.get("X-Hub-Signature-256")
                 if not cab:
-                    log.warning("webhook rechazado motivo=sin_firma")
+                    servicio.rechazo("sin_firma")
                     return self._responder(401, b"sin firma")
                 if not servicio.firma_valida(cuerpo, cab):
-                    log.warning("webhook rechazado motivo=firma_invalida")
+                    servicio.rechazo("firma_invalida")
                     return self._responder(403, b"firma no valida")
                 try:
                     datos = json.loads(cuerpo)
                     if not isinstance(datos, dict):
                         raise ValueError
                 except ValueError:
+                    servicio.rechazo("json_invalido")
                     return self._responder(400, b"json no valido")
                 respuestas, transitorio = servicio.procesar(datos)
                 if transitorio:

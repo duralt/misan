@@ -36,6 +36,17 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 ## Registros
 Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), textos de mensajes, llaves ni la cadena de conexión.
 
+Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
+- INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n>`.
+- INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido>`, con ` id=h:…` si
+  trae id (nunca en `otro_numero`: ahí no sale ningún identificador, ni de número ni de cuenta).
+- Ids de mensajes de Meta (`wamid`, que lleva el teléfono dentro en base64): nunca en claro; se registran como `h:` + 10 primeros hex de
+  SHA-256 (`corto()`). El mismo id da siempre el mismo resumen, así se casa un `envio … wamid=h:…` con su `estado id=h:…`. Los ids de la cola
+  (`envio id=<id de mensajes>`) no cambian.
+- WARNING por rechazos: `webhook rechazado motivo=<sin_longitud|longitud_invalida|cuerpo_grande|ocupado|json_invalido>` (más `sin_firma` y
+  `firma_invalida`). Todos salen como mucho 1 por segundo; las demás se cuentan y la siguiente
+  lleva ` omitidas=<n>`, así no se puede llenar el disco.
+
 ## Pruebas
 `python3 -I servicios/avisos/pruebas/test_avisos.py` — biblioteca estándar, un Meta de mentira local y un doble de la base; no tocan internet.
 
