@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/main.dart';
 import 'package:misan/widgets/grupo.dart';
+
+import 'real_ayuda.dart';
+import 'servidor_falso.dart';
 
 /// 0.36.1: en el árbol de lectura el título de un grupo no se funde con su única fila.
 void main() {
@@ -41,5 +45,32 @@ void main() {
     expect(tester.getSemantics(find.text('Para ahora')).label, 'Para ahora');
     expect(tester.getSemantics(find.text('Uno')).label, isNot(contains('Para ahora')));
     h.dispose();
+  });
+
+  testWidgets('pestaña Pagos real: una cuota de hoy sola en «Para ahora» no se funde con el título', (tester) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    final DateTime hoy = DateTime.now();
+    final String fecha =
+        '${hoy.year.toString().padLeft(4, '0')}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}';
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      <String, Object?>{
+        'san_id': 's-1', 'fecha_id': 'f-1', 'n': 1, 'fecha': fecha, 'miembro_id': 'm-2', 'nombre': 'Ana Pérez',
+        'debe': 1000, 'enviado': 0, 'confirmado': 0, 'al_dia': false, 'bruto': 0, 'cuota_propia': 0,
+        'ganancia': 0, 'neto': 0, 'cubierto': 0, 'debe_a_quien_cubrio': 0,
+      },
+    ];
+    prepararReal(f);
+    telefonoReal(tester);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
+    await tester.pumpAndSettle();
+    final SemanticsNode cabeza = tester.getSemantics(find.text('Para ahora'));
+    expect(cabeza.label, 'Para ahora');
+    h.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
   });
 }
