@@ -1004,6 +1004,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Semantics(
+            container: true,
             label: 'Cuota del ${diaYFecha(c.fecha)}',
             excludeSemantics: true,
             child: Text(
