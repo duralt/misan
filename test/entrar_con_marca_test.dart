@@ -155,6 +155,47 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('a 800×1000 el fondo ocupa todo el ancho, la tarjeta mide ≤420 y está centrada, y el adorno va recortado',
+      (WidgetTester tester) async {
+    prepararReal(ServidorFalso());
+    ventana(tester, 800, 1000);
+    await abrir(tester);
+    expect(tester.getSize(find.byType(Scaffold).first).width, 800);
+    final Rect tarj = tester.getRect(tarjeta());
+    expect(tarj.width, lessThanOrEqualTo(420));
+    expect(tarj.center.dx, closeTo(400, 1));
+    // Nada pintado fuera del marco: el adorno está dentro de un recorte.
+    final Finder adorno = find.byWidgetPredicate(
+        (Widget w) => w is CustomPaint && w.painter.runtimeType.toString() == '_PintorAdorno');
+    expect(find.ancestor(of: adorno, matching: find.byType(ClipRect)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  for (final Size tam in const <Size>[Size(1440, 900), Size(800, 1000)]) {
+    testWidgets('a ${tam.width.toInt()}×${tam.height.toInt()} el bloque queda centrado en vertical sobre el pie',
+        (WidgetTester tester) async {
+      prepararReal(ServidorFalso());
+      ventana(tester, tam.width, tam.height);
+      await abrir(tester);
+      final double arriba = tester.getRect(find.text('MiSan')).top;
+      final double abajo = tester.getRect(find.text('Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.')).bottom;
+      final double pie = tester.getRect(find.textContaining('misan.do')).top;
+      expect((arriba + abajo) / 2, closeTo(pie / 2, 40));
+      expect(arriba, greaterThanOrEqualTo(56));
+      expect(tester.getRect(find.textContaining('misan.do')).bottom, greaterThan(tam.height - 80));
+      await cerrar(tester);
+    });
+  }
+
+  testWidgets('a 390×844 la marca sigue arriba', (WidgetTester tester) async {
+    prepararReal(ServidorFalso());
+    ventana(tester, 390, 844);
+    await abrir(tester);
+    expect(tester.getRect(find.text('MiSan')).top, lessThan(140));
+    await cerrar(tester);
+  });
+
   testWidgets('el paso del código conserva volver, correo, botón, «Pedir otro código» y el error',
       (WidgetTester tester) async {
     prepararReal(ServidorFalso());
