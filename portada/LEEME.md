@@ -31,7 +31,7 @@ No usa frameworks, compilación, analítica ni cookies. Lo único externo es Goo
 - «Cómo funciona» abre con los vídeos (`data-fijo="videos"`, clases `vd-…`): un reproductor y la lista. Los archivos están en
   `portada/videos/` y se sirven desde el mismo dominio (nada de terceros). Cada botón de la lista lleva `data-v` (vídeo vertical),
   `data-pv` (su carátula) y, si existe, `data-h`/`data-ph` (horizontal): en computadora (≥1024 px) se usa el horizontal si lo hay;
-  en celular, siempre el vertical. Nada se descarga hasta tocar (`preload="none"`). Los nombres llevan una huella de 8 cifras
+  en celular, siempre el vertical. Ningún vídeo se descarga hasta tocar (`preload="none"`); las carátulas y miniaturas (JPG pequeños) sí. Los nombres llevan una huella de 8 cifras
   (`nombre.3fa9c2b1.mp4`) para que el servidor los guarde en caché un año: si cambias un archivo, cambia su nombre.
   Las carátulas son propias (título arriba, centro libre para el botón); se generan con un guion aparte y no salen del vídeo.
   Para añadir un vídeo: archivo `.mp4` (H.264 + AAC, `+faststart`), su carátula `.jpg` (720×1280), su miniatura (180×320) y un
