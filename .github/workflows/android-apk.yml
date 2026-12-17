@@ -143,7 +143,10 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-release.apk
           firmador="$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
           [ -x "$firmador" ] || { echo "::error::No encuentro apksigner para comprobar la firma"; exit 1; }
-          tiene="$("$firmador" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ' :' | tr 'A-F' 'a-f')"
+          # Según la versión de apksigner la línea empieza por «Signer #1» o por «Signer (minSdkVersion=…)».
+          "$firmador" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" 2>&1 || { head -n 20 "$RUNNER_TEMP/certs.txt"; echo "::error::apksigner no dio por buena la firma del APK"; exit 1; }
+          grep -E 'certificate (DN|SHA-256 digest)' "$RUNNER_TEMP/certs.txt" | head -n 6
+          tiene="$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | head -n 1 | tr -d ' :' | tr 'A-F' 'a-f')"
           if [ "$tiene" != "$HUELLA" ]; then
             echo "::error::El APK NO salió con la firma fija (tiene ${tiene:0:16}…): no se publica"
             exit 1
