@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/widgets/piezas_telefono.dart' show CabeceraPestana;
 import 'package:misan/main.dart';
 import 'package:misan/version/aviso_version.dart' show ConBandaDeVersion;
 import 'package:misan/widgets/franja_fallo.dart' show ConFranjaDeFallo, claveNavegador;
@@ -61,7 +62,9 @@ void main() {
       await abrir(tester);
       expect(find.byType(RielEscritorio), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(esEscritorio(tester.element(find.text('Hola, Elena'))), isFalse);
+      // En el teléfono (y hasta 1023 px) Inicio lleva la cabecera sobre el papel con «Hola,» y el nombre.
+      expect(find.bySemanticsLabel('Hola, Elena'), findsOneWidget);
+      expect(esEscritorio(tester.element(find.byType(CabeceraPestana))), isFalse);
       await cerrar(tester);
     });
   }

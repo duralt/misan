@@ -59,7 +59,7 @@ void main() {
       ];
 
   testWidgets('la versión es la 0.25.0', (tester) async {
-    expect(versionCompilada, '0.36.2+140');
+    expect(versionCompilada, '0.37.0+141');
   });
 
   test('crear_san lleva tope_personas solo si se puso (y solo por números)', () {
@@ -124,7 +124,7 @@ void main() {
   group('conteo de personas', () {
     testWidgets('por números con tope: «3 de 8 personas · 8 números» en la tarjeta y en la cabecera', (tester) async {
       await abrir(tester, conSan(), '/sanes');
-      expect(find.text('3 de 3 personas · 8 números'), findsOneWidget);
+      expect(find.textContaining('3 de 3 personas · 8 números'), findsOneWidget);
       await cerrar(tester);
     });
 

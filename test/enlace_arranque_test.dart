@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     // Ya conectada: la invitación, no Inicio.
     expect(find.byType(PantallaInvitacionReal), findsOneWidget);
-    expect(find.text('Hola, Ana'), findsNothing);
+    expect(find.bySemanticsLabel('Hola, Ana'), findsNothing);
     expect(f.datosRpc.any(((String, Map<String, Object?>) d) => d.$1 == 'ver_invitacion'), isTrue);
     await cerrar(tester);
   });

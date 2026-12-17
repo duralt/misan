@@ -181,8 +181,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 invitación sin responder'), findsOneWidget);
-    await tester.tap(find.text('1 invitación sin responder'));
+    expect(find.text('Invitación sin responder'), findsOneWidget);
+    await tester.tap(find.text('Invitación sin responder'));
     await tester.pumpAndSettle();
     expect(find.text('San de ejemplo'), findsOneWidget);
     await tester.tap(find.text('Aceptar'));
@@ -214,7 +214,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'retirar_invitacion'), 1);
     expect(datosDe(f, 'retirar_invitacion'), <String, Object?>{'p_san': 's-1', 'p_miembro': 'm-3'});
-    await tester.tap(find.text('Invitar'));
+    // 0.37.0: «Invitar» está en «Para empezar…», arriba; desde aquí, el icono «Compartir invitación» abre la misma hoja.
+    await tester.tap(find.byTooltip('Compartir invitación'));
     await tester.pumpAndSettle();
     // 0.20.5: el enlace del san va primero aunque esté apagado; compartirlo lo enciende.
     expect(find.text('Enlace del san'), findsOneWidget);

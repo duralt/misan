@@ -7,6 +7,7 @@ import 'package:misan/real/pagos_reales.dart' show CuotaReal, separarParaAhora;
 import 'package:misan/tema.dart';
 import 'package:misan/version/version.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
+import 'package:misan/widgets/tarjeta_san.dart' show TarjetaSan;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -28,7 +29,7 @@ void main() {
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).length;
 
   testWidgets('la versión es la 0.28.1', (tester) async {
-    expect(versionCompilada, '0.36.2+140');
+    expect(versionCompilada, '0.37.0+141');
   });
 
   // ---------- F41: el día de la frase sale de las fechas reales ----------
@@ -77,8 +78,9 @@ void main() {
       await tester.pumpAndSettle();
       claveNavegador.currentState!.pushNamed('/san/s-1');
       await tester.pumpAndSettle();
-      expect(find.textContaining('semanal (los martes)'), findsOneWidget);
-      expect(find.textContaining('los lunes'), findsNothing);
+      // En el teléfono la línea del precio va en píldoras; el lector la dice entera.
+      expect(find.bySemanticsLabel(RegExp(r'semanal \(los martes\)')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'los lunes')), findsNothing);
       await cerrar(tester);
     });
   });
@@ -106,7 +108,7 @@ void main() {
   Map<String, Object?> sanArmandose(String id, String nombre) =>
       filaSan(id: id, nombre: nombre, estado: 'formando', organizadoraId: 'p-1', medios: false);
 
-  testWidgets('F1 y F3: «Te toca» no lleva sanes por armar; «Para organizar (4)» muestra 3 y «Ver 1 más»; el estado va en el rol',
+  testWidgets('F1 y F3: lo que me toca no lleva sanes por armar; «Para organizar (4)» muestra 3 y «Ver 1 más»; el estado va en la píldora de la tarjeta',
       (tester) async {
     telefono(tester);
     final ServidorFalso f = servidorConSesion();
@@ -119,18 +121,20 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
-    expect(find.text('Para organizar (4)'), findsOneWidget);
-    // «Te toca» sale antes y no lleva las tareas de organizar.
-    expect(tester.getTopLeft(find.text('Te toca')).dy, lessThan(tester.getTopLeft(find.text('Para organizar (4)')).dy));
+    expect(find.bySemanticsLabel('Para organizar (4)'), findsOneWidget);
+    expect(find.text('PARA ORGANIZAR (4)'), findsOneWidget);
+    // Lo que me toca (aquí, «Nada por ahora») sale antes y no lleva las tareas de organizar.
+    expect(tester.getTopLeft(find.text('Nada por ahora')).dy,
+        lessThan(tester.getTopLeft(find.text('PARA ORGANIZAR (4)')).dy));
     expect(find.text('Se está armando: falta empezarlo'), findsNWidgets(3));
     expect(find.text('Ver 1 más'), findsOneWidget);
     await tester.tap(find.text('Ver 1 más'));
     await tester.pumpAndSettle();
     expect(find.text('Se está armando: falta empezarlo'), findsNWidgets(4));
     expect(find.text('Ver 1 más'), findsNothing);
-    // F3: el estado va dentro de la tarjeta, en la línea del rol; no hay una etiqueta suelta «Armándose».
-    expect(find.text('Armándose'), findsNothing);
-    expect(find.textContaining('administras · se está armando'), findsWidgets);
+    // F3 (0.37.0): el estado va dentro de la tarjeta de cada san, en su píldora; nunca suelto entre tarjetas.
+    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsNWidgets(4));
+    expect(find.text('Armándose'), findsNWidgets(4));
     await cerrar(tester);
   });
 
@@ -151,7 +155,10 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
     await tester.pumpAndSettle();
-    expect(find.text('2 cuotas por pagar · RD\$2,000'), findsOneWidget);
+    // La ficha «Te toca»: el total grande, cuántas cuotas y de qué san, y «Ver mis cuotas» (son varias).
+    expect(find.text('RD\$2,000'), findsOneWidget);
+    expect(find.text('2 cuotas por pagar · San de ejemplo'), findsOneWidget);
+    expect(find.text('Ver mis cuotas'), findsOneWidget);
     expect(find.text('2 atrasadas: San de ejemplo'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../ayudas.dart';
 import '../servidor/modo.dart';
@@ -21,7 +22,7 @@ import '../real/cambios_reales.dart' show cambiosReales;
 import '../real/divisiones_reales.dart' show divisionesReales;
 import 'real/division_real.dart' show TarjetaDivisiones, dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
 import '../real/personas_san.dart';
-import 'real/pagos_real.dart' show CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show diaYFecha, CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'real/gestion_san_real.dart' show hojaQuitarDelSanReal;
@@ -39,6 +40,7 @@ import '../widgets/marco_escritorio.dart';
 import '../widgets/linea_cobros.dart';
 import '../widgets/cerrar_hoja.dart';
 import 'real/principal_real.dart' show textoDeEstadoEnLinea;
+import '../widgets/piezas_telefono.dart';
 
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
 /// Este mes y Miembros.
@@ -83,6 +85,40 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       default:
         cuerpo = _PestanaMiembros(san: san);
     }
+    // Modo real (0.37.0, maqueta `san-claro.png`): la cabecera sobre el papel con el nombre en Fraunces, los datos en
+    // píldoras, «Para empezar faltan…» con «Invitar», las fechas en cuadritos y, abajo, una sola fila de botones.
+    if (modoReal) {
+      return Scaffold(
+        backgroundColor: context.col.superficie,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _cabezaTelefono(context, san),
+            Expanded(
+              child: NestedScrollView(
+                headerSliverBuilder: (BuildContext context, bool _) => <Widget>[
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        ..._cabeceraTelefono(context, san),
+                        SelectorSecciones(
+                          etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
+                          actual: _vista,
+                          alElegir: (int v) => setState(() => _vista = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                body: cuerpo,
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: barraDeSanReal(san, conBloque: true),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(san.nombre),
@@ -106,6 +142,183 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       // Modo real: armar, sortear y empezar (solo quien organiza, mientras se arma).
       bottomNavigationBar: modoReal ? barraDeSanReal(san) : null,
     );
+  }
+
+  /// La cabecera del san en el teléfono: volver, el nombre (hasta dos renglones, Fraunces 23), «Compartir invitación»
+  /// si se puede invitar y el menú del san.
+  Widget _cabezaTelefono(BuildContext context, San san) {
+    final ColoresMiSan k = context.col;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: iconosSobrePapel(Theme.of(context).brightness),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top + 6, 4, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            BotonVolver('/sanes'),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, left: 2),
+                child: Semantics(
+                  header: true,
+                  child: Text(san.nombre, style: estiloTitulo(23, altura: 1.12, color: k.tinta)),
+                ),
+              ),
+            ),
+            if (puedeInvitarReal(san)) BotonCompartirInvitacion(san: san),
+            MenuSan(san: san),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Lo de arriba del san en el teléfono: los datos en píldoras (el lector los dice en una línea), «Para empezar
+  /// faltan…» con «Invitar» y «Ver quiénes faltan» (quien organiza, mientras se arma), WhatsApp, las invitaciones
+  /// sin aceptar, las fechas en cuadritos y la salida.
+  List<Widget> _cabeceraTelefono(BuildContext context, San san) {
+    final ColoresMiSan k = context.col;
+    final String? personas = textoPersonasDelSan(san);
+    final int nFechas = san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.fechasCobro.length;
+    final bool bloqueInvitar = puedeInvitarReal(san);
+    final List<DateTime> fechas = san.fechasCobro;
+    final int n = fechas.length < san.cobros.length ? fechas.length : san.cobros.length;
+    final int prox = san.proximaFecha;
+    final Set<int> mias = <int>{
+      for (int i = 0; i < n; i++)
+        if (san.cobros[i].any((Cobro c) => c.miembro == yo)) i,
+    };
+    int? miProxima;
+    for (final int i in mias) {
+      if (i >= prox && (miProxima == null || i < miProxima)) miProxima = i;
+    }
+    final DateTime h = hoy;
+    final bool proxEsHoy = n > 0 && prox < n && fechas[prox].year == h.year && fechas[prox].month == h.month && fechas[prox].day == h.day;
+    final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave);
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(52, 8, 16, 0),
+        child: Semantics(
+          label: <String>[_lineaPrecio(san), if (personas != null) personas].join('. '),
+          excludeSemantics: true,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              DatoPildora(fuerte: rd(san.valorNumero), resto: san.porNumeros ? ' el número' : ' por persona'),
+              if (nFechas > 0)
+                DatoPildora(
+                  fuerte: '$nFechas',
+                  resto: san.porNumeros ? (nFechas == 1 ? ' fecha' : ' fechas') : (nFechas == 1 ? ' turno' : ' turnos'),
+                ),
+              if (personas != null) DatoPildora(fuerte: personas),
+            ],
+          ),
+        ),
+      ),
+      if (bloqueInvitar) BloqueParaEmpezar(san: san),
+      if (puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
+      if (puedeOrganizar(san) && !bloqueInvitar)
+        Builder(builder: (BuildContext context) {
+          final int sinAceptar = sanesReales
+              .genteDe(san.id)
+              .where((({String fila, String nombre, String estado}) g) =>
+                  g.estado == 'invitado' && !sanesReales.libro.esSinAppFila(g.fila))
+              .length;
+          if (sinAceptar == 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Tarjeta(hijos: <Widget>[
+              Fila(
+                inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                titulo: 'Invitaciones · $sinAceptar sin aceptar',
+                flecha: true,
+                alTocar: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+              ),
+            ]),
+          );
+        }),
+      if (n > 0) ...<Widget>[
+        EtiquetaSeccion(
+          'Fechas',
+          derecha: prox < n
+              ? (proxEsHoy ? 'La ${prox + 1} es hoy, ${diaYFecha(fechas[prox])}' : 'Próxima: la ${prox + 1}, ${diaYFecha(fechas[prox])}')
+              : null,
+        ),
+        ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (int i = 0; i < n; i++)
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == prox ? k.secundarioClaro : null,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: i == prox ? k.avance : (mias.contains(i) ? k.error : k.borde),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        fontFamily: familiaLetra,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: cifrasTabulares,
+                        color: i == prox ? k.sobreSecundarioClaro : (mias.contains(i) ? k.tinta : k.tintaSuave),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: <Widget>[
+              if (prox < n)
+                Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(color: k.avance, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(proxEsHoy ? 'Hoy' : 'Siguiente', style: suave)),
+                ]),
+              if (miProxima != null)
+                Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: k.error, width: 1.5),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text('Tú cobras en la ${miProxima + 1}', style: suave)),
+                ]),
+            ],
+          ),
+        ),
+      ],
+      BandaSalida(san: san),
+    ];
   }
 
   /// Lo de arriba del san (precio y fechas, personas, WhatsApp, invitaciones, la ronda y la salida). Lo usan el

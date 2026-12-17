@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show San, fechaLarga, puedeOrganizar, rd, sanesDelServidor;
+import '../../datos.dart' show San, fechaLarga, hoy, puedeOrganizar, rd, sanPorId, sanesDelServidor;
 import '../../real/pagos_reales.dart' show CuotaReal, PagoReal;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
@@ -37,27 +37,14 @@ import 'opinion_real.dart';
 import 'pagos_escritorio.dart';
 import '../../widgets/ficha_te_toca.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
-import 'pagos_real.dart' show SeccionYaPagados, filasDePagosReal, filasMasAdelanteReal, lineaMasAdelanteReal, queDePagosPorConfirmar, resumenDePagosReal;
+import 'pagos_real.dart'
+    show ArgumentosPagarReal, diaYFecha, filasDePagosReal, hijosDePagosTelefono, queDePagosPorConfirmar, resumenDePagosReal;
+import '../../widgets/piezas_telefono.dart';
+import '../../widgets/tarjeta_san.dart' show TarjetaSan, sanVivo, textoDeEstadoSan;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
 const String textoPagosLuego = 'Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.';
-
-/// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
-String textoDeEstadoSan(String estado) {
-  switch (estado) {
-    case 'formando':
-      return 'Armándose';
-    case 'activo':
-      return 'En marcha';
-    case 'terminado':
-      return 'Terminado';
-    case 'cancelado':
-      return 'Cancelado';
-    default:
-      return estado;
-  }
-}
 
 /// El estado para la línea del rol: «se está armando», «en marcha»…
 String textoDeEstadoEnLinea(String estado) {
@@ -567,76 +554,311 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
 
   Widget _inicio(BuildContext context) {
     if (esEscritorio(context)) return _inicioEscritorio(context);
-    final TextTheme tt = Theme.of(context).textTheme;
     return Column(
       children: <Widget>[
-        BandaPestana(
-          titulo: 'Inicio',
-          subtitulo: fechaLarga(DateTime.now()),
-          inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
-          acciones: <Widget>[_acciones(context)],
+        CabeceraPestana(
+          titulo: _persona?.nombre ?? '',
+          saludo: true,
+          marca: MarcaMiSan(tam: 40, navidad: temporadaNavidad),
+          accion: CuadroAccion(child: _botonAvisos(context, context.col.tinta)),
         ),
-        Expanded(
-          child: _cuerpo(() => <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                  child: Semantics(
-                    header: true,
-                    child: Text('Hola, ${_persona?.nombre ?? ''}', style: tt.titleLarge),
-                  ),
-                ),
-                Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
-                _grupoParaOrganizar(context),
-                if (_sanes.isEmpty)
-                  Grupo(titulo: 'Tus sanes', sangria: 72, hijos: <Widget>[
-                    _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.',
-                        'Crea uno o entra con una invitación.'),
-                  ]),
-                if (_sanes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: _botonUnirme(context),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
-                    icon: const Icon(Icons.calculate_outlined),
-                    label: const Text('Calculadora'),
-                  ),
-                ),
-                if (_sanes.isNotEmpty) ...<Widget>[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                    child: Semantics(
-                      header: true,
-                      child: Text('Tus sanes', style: tt.titleMedium),
-                    ),
-                  ),
-                  for (final San s in _sanes) _tarjetaSan(context, s),
-                ],
-              ]),
-        ),
+        Expanded(child: _cuerpo(() => _inicioTelefono(context))),
       ],
     );
   }
 
+  /// Inicio en el teléfono (maqueta `inicio-claro.png`): la ficha roja «Te toca» con el monto y «Pagar mi cuota»;
+  /// debajo, en una tarjeta, lo demás que me toca (pagos por confirmar, invitaciones, salidas, cubiertas, divisiones,
+  /// «Di cómo vas a cobrar», sanes sin terminar); «Para organizar»; «Tus sanes» con «Nuevo san»; y «Unirme con un
+  /// código» y «Calculadora».
+  List<Widget> _inicioTelefono(BuildContext context) {
+    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final List<Widget> filas = _teTocaTelefono(context, r.confirmar.length);
+    final List<Widget> organizar = _paraOrganizar(context);
+    return <Widget>[
+      if (r.pagar.isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 16), child: _fichaTeToca(context, r.pagar, r.total, r.atrasadas)),
+      if (filas.isNotEmpty)
+        Padding(padding: EdgeInsets.only(top: r.pagar.isEmpty ? 16 : 10), child: Tarjeta(hijos: filas))
+      else if (r.pagar.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Tarjeta(hijos: <Widget>[_filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego)]),
+        ),
+      if (organizar.isNotEmpty) ...<Widget>[
+        EtiquetaSeccion('Para organizar (${organizar.length})'),
+        Tarjeta(hijos: <Widget>[
+          ...(organizar.length > 3 && !_verMasOrganizar ? organizar.take(3) : organizar),
+          if (organizar.length > 3 && !_verMasOrganizar)
+            Fila(
+              titulo: 'Ver ${organizar.length - 3} más',
+              flecha: true,
+              alTocar: () => setState(() => _verMasOrganizar = true),
+            ),
+        ]),
+      ],
+      // Con sanes, «Ver todos» lleva a la pestaña Sanes (ahí está «Nuevo san»: junto a «Ver todos» no cabe a 320 px con
+      // letra 1.3×). Sin sanes, «Nuevo san» se queda aquí.
+      EtiquetaSeccion('Tus sanes', accion: _sanes.isEmpty ? _botonNuevoSan(context) : _botonVerTodos(context)),
+      if (_sanes.isEmpty)
+        Tarjeta(hijos: <Widget>[
+          _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.', 'Crea uno o entra con una invitación.'),
+        ])
+      else if (_sanesVivos.isEmpty)
+        Tarjeta(hijos: <Widget>[
+          _filaVacia(IconoMiSan.ronda, 'Ningún san en marcha', 'Los terminados están en Sanes.'),
+        ])
+      else
+        for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, _sanes.isEmpty ? 12 : 4, 16, 0),
+        child: _botonesDeAbajo(context),
+      ),
+    ];
+  }
+
+  /// Los sanes que siguen vivos (armándose o en marcha): los únicos de Inicio en el teléfono.
+  List<San> get _sanesVivos => <San>[for (final San s in _sanes) if (sanVivo(sanesReales.estadoDe[s.id] ?? '')) s];
+
+  /// Los terminados y cancelados (en Sanes, aparte y al final).
+  List<San> get _sanesTerminados => <San>[for (final San s in _sanes) if (!sanVivo(sanesReales.estadoDe[s.id] ?? '')) s];
+
+  /// «Ver todos» junto a «Tus sanes» en Inicio: la pestaña Sanes, con la lista completa.
+  Widget _botonVerTodos(BuildContext context) => TextButton(
+        style: estiloEnlace(context),
+        onPressed: () => irAPestana(1),
+        child: const Text('Ver todos', semanticsLabel: 'Ver todos los sanes'),
+      );
+
+  /// «+ Nuevo san» junto a «Tus sanes»: abre la hoja de crear un san o unirme con un código.
+  Widget _botonNuevoSan(BuildContext context) => TextButton.icon(
+        style: estiloEnlace(context),
+        onPressed: () => _hojaNuevo(context),
+        icon: const Icon(Icons.add_rounded, size: 20),
+        label: const Text('Nuevo san'),
+      );
+
+  /// «Unirme con un código» y «Calculadora», uno al lado del otro (uno sobre otro si no caben).
+  Widget _botonesDeAbajo(BuildContext context) {
+    final Widget unirme = OutlinedButton(
+      style: estiloContorno(context),
+      onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+      child: const Text('Unirme con un código', textAlign: TextAlign.center),
+    );
+    final Widget calculadora = OutlinedButton(
+      style: estiloContorno(context),
+      onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
+      child: const Text('Calculadora', textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints cs) {
+        final bool angosto = cs.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 300;
+        if (angosto) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[unirme, const SizedBox(height: 8), calculadora],
+          );
+        }
+        return Row(
+          children: <Widget>[
+            Expanded(flex: 10, child: unirme),
+            const SizedBox(width: 8),
+            Expanded(flex: 7, child: calculadora),
+          ],
+        );
+      },
+    );
+  }
+
+  /// La ficha roja «Te toca»: lo que debo ahora (la cifra grande), de qué cuota y san, las atrasadas y el botón. Con
+  /// una sola cuota, «Pagar mi cuota» abre esa cuota; con varias, «Ver mis cuotas» lleva a Pagos.
+  Widget _fichaTeToca(BuildContext context, List<CuotaReal> pagar, int total, String? atrasadas) {
+    final ColoresMiSan k = context.col;
+    final DateTime h = hoy;
+    final CuotaReal? una = pagar.length == 1 ? pagar.first : null;
+    final bool todasHoy = pagar.every((CuotaReal c) => c.fecha.year == h.year && c.fecha.month == h.month && c.fecha.day == h.day);
+    final List<String> sanes = <String>[];
+    for (final CuotaReal c in pagar) {
+      final String n = sanPorId(c.sanId)?.nombre ?? '';
+      if (n.isNotEmpty && !sanes.contains(n)) sanes.add(n);
+    }
+    final String linea = una != null
+        ? <String>['Cuota del ${diaYFecha(una.fecha)}', if (sanes.isNotEmpty) sanes.first].join(' · ')
+        : '${pagar.length} cuotas por pagar${sanes.isEmpty ? '' : ' · ${sanes.join(', ')}'}';
+    final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13.5, height: 1.35, color: k.sobreFichaSuave);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[k.fichaDe, k.fichaA],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                label: todasHoy ? 'Te toca hoy' : 'Te toca',
+                excludeSemantics: true,
+                child: Text(
+                  todasHoy ? 'TE TOCA HOY' : 'TE TOCA',
+                  style: TextStyle(
+                    fontFamily: familiaLetra,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.0,
+                    color: k.sobreFichaSuave,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                rd(total),
+                style: estiloTitulo(36, altura: 1.1, color: k.sobreBanda)
+                    .copyWith(fontFeatures: cifrasTabulares),
+              ),
+              const SizedBox(height: 2),
+              Text(linea, style: suave),
+              if (atrasadas != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(Icons.schedule_rounded, size: 16, color: k.sobreBanda),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          atrasadas,
+                          style: TextStyle(
+                            fontFamily: familiaLetra,
+                            fontSize: 13.5,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: k.sobreBanda,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: k.sobreBanda,
+                  foregroundColor: k.fichaA,
+                  minimumSize: const Size(64, 48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  textStyle: const TextStyle(fontFamily: familiaLetra, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                onPressed: () => una != null
+                    ? Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(una.sanId, una.fechaId))
+                    : Navigator.of(context).pushNamed('/pagos'),
+                child: Text(una != null ? 'Pagar mi cuota' : 'Ver mis cuotas', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Lo demás que me toca, en la tarjeta de debajo de la ficha: las mismas filas de siempre, con los pagos por
+  /// confirmar y las invitaciones con su cifra en un cuadrito. Sin cuotas por pagar (van en la ficha).
+  List<Widget> _teTocaTelefono(BuildContext context, int porConfirmar) {
+    final int invitaciones = sanesReales.misInvitaciones.length;
+    final List<String> sanesInvitado = <String>[
+      for (final String id in sanesReales.misInvitaciones.keys)
+        if ((sanPorId(id)?.nombre ?? '').isNotEmpty) sanPorId(id)!.nombre,
+    ];
+    return <Widget>[
+      if (porConfirmar > 0)
+        Fila(
+          inicio: CuadritoCifra(porConfirmar, destacado: true),
+          titulo: porConfirmar == 1 ? 'Pago por confirmar' : 'Pagos por confirmar',
+          subtitulo: 'Revisa si te llegó el dinero.',
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/validar'),
+        ),
+      if (invitaciones > 0)
+        Fila(
+          inicio: CuadritoCifra(invitaciones),
+          titulo: invitaciones == 1 ? 'Invitación sin responder' : 'Invitaciones sin responder',
+          subtitulo: sanesInvitado.isEmpty ? null : sanesInvitado.join(', '),
+          flecha: true,
+          alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
+        ),
+      // Una invitación abierta con el enlace y sin terminar (se recuerda solo su código).
+      if (invitacionGuardada != null) TarjetaInvitacionPendiente(codigo: invitacionGuardada!),
+      ...filasDePagosReal(context, resumen: true, sinCuotas: true),
+      ...filasDeDivisionesReal(context),
+      if (formasDeCobro.disponible == true)
+        for (final FormaDeCobroReal f in formasDeCobro.lista)
+          if (f.forma == null)
+            Fila(
+              inicio: const CuadritoIcono(IconoMiSan.cuota),
+              titulo: 'Di cómo vas a cobrar en ${f.sanNombre}',
+              flecha: true,
+              alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
+            ),
+      // Un borrador de un san que ya está en la lista no sale aparte (ya sale abajo).
+      for (final BorradorReal b in sanesReales.borradores)
+        if (b.sanId == null || !_sanes.any((San s) => s.id == b.sanId))
+          Fila(
+            inicio: const CuadritoIcono(IconoMiSan.libreta),
+            titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
+            subtitulo: <String>['Sin terminar', if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
+            flecha: true,
+            alTocar: () => seguirBorradorReal(context, b),
+          ),
+    ];
+  }
+
   Widget _pestanaSanes(BuildContext context) {
+    final bool telefono = !esEscritorio(context);
     return Column(
       children: <Widget>[
-        BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
+        if (telefono)
+          CabeceraPestana(titulo: 'Sanes', linea: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes)
+        else
+          BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 if (_sanes.isEmpty)
-                  Grupo(sangria: 72, hijos: <Widget>[
-                    _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
-                  ])
-                else
+                  telefono
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Tarjeta(hijos: <Widget>[
+                            _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                          ]),
+                        )
+                      : Grupo(sangria: 72, hijos: <Widget>[
+                          _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                        ])
+                else if (telefono) ...<Widget>[
+                  const SizedBox(height: 16),
+                  // Todos: primero los vivos; los terminados y cancelados, aparte y al final.
+                  for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+                  if (_sanesTerminados.isNotEmpty) ...<Widget>[
+                    const EtiquetaSeccion('Terminados', margen: EdgeInsets.fromLTRB(20, 10, 16, 8)),
+                    for (final San s in _sanesTerminados) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+                  ],
+                ] else
                   for (final San s in _sanes) _tarjetaSan(context, s),
                 _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: OutlinedButton.icon(
+                    style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Nuevo san'),
@@ -645,6 +867,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: OutlinedButton.icon(
+                    style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
                     icon: const Icon(Icons.calculate_outlined),
                     label: const Text('Calculadora'),
@@ -652,7 +875,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _botonUnirme(context),
+                  child: telefono
+                      ? OutlinedButton.icon(
+                          style: estiloContorno(context),
+                          onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+                          icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.tinta),
+                          label: const Text('Unirme con un código'),
+                        )
+                      : _botonUnirme(context),
                 ),
               ]),
         ),
@@ -781,7 +1011,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   /// «Sin terminar» en Sanes: los borradores del servidor, con «Seguir» y «Borrar».
   Widget _sinTerminar(BuildContext context) {
     if (sanesReales.borradores.isEmpty) return const SizedBox.shrink();
-    return Grupo(titulo: 'Sin terminar', hijos: <Widget>[
+    if (!esEscritorio(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+        const EtiquetaSeccion('Sin terminar'),
+        Tarjeta(hijos: _filasSinTerminar(context)),
+      ]);
+    }
+    return Grupo(titulo: 'Sin terminar', hijos: _filasSinTerminar(context));
+  }
+
+  List<Widget> _filasSinTerminar(BuildContext context) {
+    return <Widget>[
       for (final BorradorReal b in sanesReales.borradores)
         Fila(
           titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
@@ -795,7 +1035,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             ],
           ),
         ),
-    ]);
+    ];
   }
 
   /// Pagos en computadora: tabla y panel «Pagar mi cuota» (ver [PagosEscritorio]). Lo que no es una cuota (salidas,
@@ -807,31 +1047,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     if (esEscritorio(context)) return _pagosEscritorio(context);
     return Column(
       children: <Widget>[
-        const BandaPestana(titulo: 'Pagos', subtitulo: 'Tus cuotas y lo que falta confirmar'),
-        Expanded(
-          child: _cuerpo(() => <Widget>[
-                Grupo(titulo: 'Para ahora', sangria: 72, hijos: <Widget>[
-                  if (filasDePagosReal(context).isEmpty)
-                    _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego)
-                  else
-                    ...filasDePagosReal(context),
-                ]),
-                if (filasMasAdelanteReal(context).isNotEmpty)
-                  Grupo(
-                    titulo: 'Más adelante',
-                    sangria: 72,
-                    hijos: <Widget>[
-                      if (lineaMasAdelanteReal() != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Text(lineaMasAdelanteReal()!, style: Theme.of(context).textTheme.bodyMedium),
-                        ),
-                      ...filasMasAdelanteReal(context),
-                    ],
-                  ),
-                const SeccionYaPagados(),
-              ]),
-        ),
+        const CabeceraPestana(titulo: 'Pagos', linea: 'Tus cuotas y lo que falta confirmar'),
+        Expanded(child: _cuerpo(() => hijosDePagosTelefono(context, textoVacio: textoPagosLuego))),
       ],
     );
   }
@@ -884,7 +1101,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     final String correo = sesionReal.actual?.correo ?? '';
     return Column(
       children: <Widget>[
-        BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
+        if (esEscritorio(context))
+          BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes)
+        else
+          CabeceraPestana(titulo: 'Perfil', linea: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Padding(

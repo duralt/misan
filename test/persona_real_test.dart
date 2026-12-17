@@ -42,7 +42,7 @@ void main() {
     expect(f.llamadas.where((String l) => l.startsWith('cambiar')).length, 1);
     expect(f.tablas['personas']!.first['nombre'], 'Ana');
     expect(f.tablas['personas']!.first['apellido'], 'Pérez');
-    expect(find.text('Hola, Ana'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -72,7 +72,7 @@ void main() {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester);
-    expect(find.text('Hola, Ana'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
     expect(find.text('Versión de prueba'), findsNothing);
     expect(find.text('Dividir un número llega después.'), findsNothing);
@@ -98,7 +98,7 @@ void main() {
     expect(find.text('Reintentar'), findsOneWidget);
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text('Hola, Ana'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
     await cerrar(tester);
   });
 

@@ -183,7 +183,12 @@ void main() {
     expect(find.text('Aceptó'), findsNothing);
     await seguir(tester, 'Copiar su código', paso: 'código de Elsa');
     // Mientras Elsa no acepte no se sortea, y se dice por qué.
-    expect(find.text('Falta que acepten 1 de 3. Ver quiénes ›'), findsOneWidget);
+    // 0.37.0 (teléfono): lo dice el bloque «Para empezar…» de arriba; abajo no se repite, y «Empezar el san» lo
+    // lleva en su tooltip.
+    expect(find.text('Para empezar faltan 1'), findsOneWidget);
+    expect(find.text('Aceptaron 2 de 3'), findsOneWidget);
+    expect(find.text('Falta que acepten 1 de 3. Ver quiénes ›'), findsNothing);
+    expect(find.byTooltip('Falta que acepten 1 de 3. Ver quiénes ›'), findsOneWidget);
     // Elsa acepta (en el servidor) y la app vuelve a leer.
     f.tablas['miembros'] = <Map<String, Object?>>[
       for (final Map<String, Object?> m in f.tablas['miembros']!)
@@ -218,7 +223,7 @@ void main() {
     expect(find.text('Agrega al menos otra persona.'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Empezar el san')).onPressed, isNull);
     expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Sortear')).onPressed, isNull);
-    expect(find.textContaining('· 1 turno'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'· 1 turno')), findsOneWidget);
     await seguir(tester, 'Agregar personas', paso: 'barra');
     expect(find.byType(PantallaArmar), findsOneWidget);
     await agregar(tester, 'Elsa Mora', sinApp: true);
@@ -228,7 +233,8 @@ void main() {
     expect(veces(f, 'cambiar_cupo'), 0);
     expect(veces(f, 'armar_san'), 1);
     expect(datosDe(f, 'armar_san')['p_cupo'], 4);
-    expect(find.textContaining('· 4 turnos'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'· 4 turnos')), findsOneWidget);
+    expect(find.text('4 turnos'), findsOneWidget);
     expect(find.text('Personas y fechas'), findsOneWidget);
     await cerrar(tester);
   });

@@ -36,7 +36,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.36.2+140');
+    expect(versionCompilada, '0.37.0+141');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------
@@ -135,7 +135,7 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
     await tester.pumpAndSettle();
-    expect(find.text('Ya pagados'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ya pagados'), findsOneWidget);
     expect(
         find.text('San de ejemplo · Cuota del ${fechaCorta(DateTime(2030, 1, 15))}: RD\$1,000 · '
             'Confirmado el ${fechaCorta(DateTime(2030, 1, 10))}'),
@@ -155,7 +155,8 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
     await tester.pumpAndSettle();
-    expect(find.text('Ya pagados'), findsNothing);
+    expect(find.bySemanticsLabel('Ya pagados'), findsNothing);
+    expect(find.text('YA PAGADOS'), findsNothing);
     await cerrar(tester);
   });
 

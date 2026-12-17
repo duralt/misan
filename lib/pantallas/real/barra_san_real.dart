@@ -15,6 +15,7 @@ import '../../tema.dart';
 import '../../widgets/barra.dart';
 import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
+import '../../widgets/piezas_telefono.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../comprobar.dart';
 import 'invitar_whatsapp.dart';
@@ -22,9 +23,127 @@ import 'invitar_whatsapp.dart';
 /// Modo real: lo que hace quien organiza con un san que se está armando, debajo de la pantalla
 /// del san: «Armar» (por números), «Sortear» (si se sortea en la app) y «Empezar el san».
 /// Cada botón es UNA llamada al servidor; si se niega, se enseña su mensaje. Nulo si no toca.
-Widget? barraDeSanReal(San san) {
-  if (!puedeOrganizar(san) || sanesReales.estadoDe[san.id] != 'formando') return null;
-  return _BarraSanReal(san: san);
+///
+/// Con [conBloque] (teléfono: arriba está «Para empezar…»), la barra no repite la razón que el bloque ya dice (falta
+/// gente o falta que acepten); las demás siguen saliendo, y «Empezar el san» la dice siempre en su tooltip.
+Widget? barraDeSanReal(San san, {bool conBloque = false}) {
+  if (!puedeInvitarReal(san)) return null;
+  return _BarraSanReal(san: san, conBloque: conBloque);
+}
+
+/// Si se puede invitar a [san]: la misma condición de siempre del botón «Invitar» (quien organiza y el san se está
+/// armando). La usan la barra del san, el bloque «Para empezar…» y el icono «Compartir invitación».
+bool puedeInvitarReal(San san) => puedeOrganizar(san) && sanesReales.estadoDe[san.id] == 'formando';
+
+/// Icono «Compartir invitación» (tarjeta del san y cabecera del san): abre la MISMA hoja «Invitar» de siempre.
+class BotonCompartirInvitacion extends StatelessWidget {
+  const BotonCompartirInvitacion({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Compartir invitación',
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        icon: Icon(Icons.share_rounded, color: context.col.enlace, semanticLabel: 'Compartir invitación'),
+        onPressed: () => mostrarEnlaceReal(context, san),
+      );
+}
+
+/// La gente del san que cuenta para empezar (activa o invitada), sin quien organiza.
+List<({String fila, String nombre, String estado})> _genteDelSan(San san) => <({String fila, String nombre, String estado})>[
+      for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(san.id))
+        if (g.estado == 'activo' || g.estado == 'invitado') g,
+    ];
+
+/// «Para empezar faltan 18 · Aceptaron 9 de 27», con su raya de avance, «Invitar» y «Ver quiénes faltan» (maqueta
+/// `san-claro.png`). Solo quien organiza, mientras el san se arma. Si todavía faltan lugares por llenar, lo dice.
+class BloqueParaEmpezar extends StatelessWidget {
+  const BloqueParaEmpezar({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    final List<({String fila, String nombre, String estado})> gente = _genteDelSan(san);
+    final int total = gente.length + 1;
+    final int sinAceptar = gente.where((({String fila, String nombre, String estado}) g) => g.estado == 'invitado').length;
+    final int aceptaron = total - sinAceptar;
+    final bool faltaGente = san.numeros - san.totalNumeros > 0;
+    final int faltan = san.numeros - san.totalNumeros;
+    final String lugares = san.porNumeros ? cantidadTexto(faltan, san.escala) : contar(faltan ~/ san.escala, 'persona', 'personas');
+    final String titulo = faltaGente
+        ? 'Para empezar ${faltan == san.escala ? 'falta' : 'faltan'} $lugares'
+        : (sinAceptar == 0 ? 'Ya aceptaron todos' : 'Para empezar faltan $sinAceptar');
+    final double avance = total <= 0 ? 0 : (aceptaron / total).clamp(0, 1).toDouble();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Material(
+        color: k.tarjeta,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radioTarjeta),
+          side: BorderSide(color: k.borde),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 2,
+                children: <Widget>[
+                  Text(titulo,
+                      style: TextStyle(
+                          fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w600, color: k.tinta)),
+                  Text('Aceptaron $aceptaron de $total',
+                      style: TextStyle(
+                          fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave, fontFeatures: cifrasTabulares)),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 12),
+                child: ExcludeSemantics(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: avance, minHeight: 6, color: k.avance, backgroundColor: k.elevado),
+                  ),
+                ),
+              ),
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints cs) {
+                  final Widget invitar = FilledButton(
+                    style: estiloRelleno(context),
+                    onPressed: () => mostrarEnlaceReal(context, san),
+                    child: const Text('Invitar', textAlign: TextAlign.center),
+                  );
+                  final Widget quienes = OutlinedButton(
+                    style: estiloContorno(context),
+                    onPressed: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
+                    child: const Text('Ver quiénes faltan', textAlign: TextAlign.center),
+                  );
+                  if (cs.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 250) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[invitar, const SizedBox(height: 8), quienes],
+                    );
+                  }
+                  return Row(children: <Widget>[
+                    Expanded(child: invitar),
+                    const SizedBox(width: 8),
+                    Expanded(child: quienes),
+                  ]);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// «Falta 1 persona: hay 2 y el san es de 3.» (por números: «Faltan 2 números: …»).
@@ -40,9 +159,10 @@ String textoFaltaGente(San san) {
 }
 
 class _BarraSanReal extends StatefulWidget {
-  const _BarraSanReal({required this.san});
+  const _BarraSanReal({required this.san, this.conBloque = false});
 
   final San san;
+  final bool conBloque;
 
   @override
   State<_BarraSanReal> createState() => _EstadoBarraSanReal();
@@ -113,6 +233,10 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     });
   }
 
+  /// El botón con su porqué en un tooltip (al tocarlo apagado, con el puntero y para el lector), si lo hay.
+  Widget _conPorque(String? porque, Widget boton) =>
+      porque == null ? boton : Tooltip(message: porque, triggerMode: TooltipTriggerMode.tap, child: boton);
+
   /// Abre «Personas y fechas» (`/armar`); si quedó un armado a medias en el servidor, sigue desde ahí.
   void _armar() => _hacer(() async {
         await buscarBorradorArmar(widget.san);
@@ -175,35 +299,27 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (armar && (solo || faltaGente))
-                FilledButton.icon(
-                  onPressed: _ocupado ? null : _armar,
-                  icon: const Icon(Icons.person_add_alt_1_rounded),
-                  label: const Text('Agregar personas'),
-                ),
+              // Una sola fila (maqueta `san-claro.png`): «Personas y fechas» (o «Agregar personas» si faltan), «Sortear»
+              // si se sortea en la app, y «Empezar el san». «Invitar» está arriba, en «Para empezar…».
               Row(
                 children: <Widget>[
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () => mostrarEnlaceReal(context, san),
-                      icon: const Icon(Icons.link_rounded),
-                      label: const Text('Invitar'),
-                    ),
-                  ),
-                  if (armar && !solo)
+                  if (armar) ...<Widget>[
                     Expanded(
-                      child: TextButton(
+                      flex: 4,
+                      child: OutlinedButton(
+                        style: estiloContorno(context, alto: 48, radio: 14),
                         onPressed: _ocupado ? null : _armar,
-                        child: const Text('Personas y fechas'),
+                        child: Text(solo ? 'Agregar personas' : 'Personas y fechas',
+                            textAlign: TextAlign.center),
                       ),
                     ),
-                ],
-              ),
-              Row(
-                children: <Widget>[
+                    const SizedBox(width: 8),
+                  ],
                   if (sortear) ...<Widget>[
                     Expanded(
+                      flex: 4,
                       child: OutlinedButton(
+                        style: estiloContorno(context, alto: 48, radio: 14),
                         onPressed: _ocupado || noSortear != null
                             ? null
                             : () => _hacer(() async {
@@ -211,15 +327,22 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                                   if (mounted) await mostrarResultadoSorteoReal(context, san.id);
                                   return null;
                                 }),
-                        child: const Text('Sortear'),
+                        child: const Text('Sortear', textAlign: TextAlign.center),
                       ),
                     ),
                     const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: FilledButton(
-                      onPressed: _ocupado || noEmpezar != null ? null : _empezar,
-                      child: const Text('Empezar el san'),
+                    flex: 5,
+                    // Apagado, dice por qué al tocarlo, al pasar el puntero y al lector.
+                    child: _conPorque(
+                      noEmpezar,
+                      FilledButton.icon(
+                        style: estiloRelleno(context, alto: 48, radio: 14),
+                        onPressed: _ocupado || noEmpezar != null ? null : _empezar,
+                        icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
+                        label: const Text('Empezar el san', textAlign: TextAlign.center),
+                      ),
                     ),
                   ),
                 ],
@@ -229,7 +352,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                   padding: const EdgeInsets.only(top: 6),
                   child: ErrorConIcono(_error!),
                 ),
-              if (noEmpezar != null)
+              if (noEmpezar != null && !(widget.conBloque && noEmpezar == noSortear && !solo))
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: verQuienes && noEmpezar == noSortear

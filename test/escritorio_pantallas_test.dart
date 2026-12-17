@@ -256,7 +256,7 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('a 390×844 Inicio sigue como hoy: banda, barra de abajo y una sola columna',
+    testWidgets('a 390×844 Inicio es el del teléfono: cabecera, ficha «Te toca», barra de abajo y una sola columna',
         (WidgetTester tester) async {
       prepararReal(servidorDeElena());
       ventana(tester, 390, 844);
@@ -264,8 +264,9 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(RielEscritorio), findsNothing);
       expect(tester.getSize(find.byType(Scaffold).first).width, 390);
-      expect(find.text('Hola, Elena'), findsOneWidget);
-      expect(find.textContaining('1 cuota por pagar'), findsOneWidget);
+      expect(find.bySemanticsLabel('Hola, Elena'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Pagar mi cuota'), findsOneWidget);
+      expect(find.text('RD\$2,000'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });
@@ -366,8 +367,10 @@ void main() {
       ventana(tester, 390, 844);
       await abrir(tester, '/pagos');
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.text('Para ahora'), findsOneWidget);
-      expect(find.text('1 pago por confirmar'), findsOneWidget);
+      expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
+      // El pago por confirmar sale en «Te enviaron», con su «Revisar».
+      expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Revisar'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

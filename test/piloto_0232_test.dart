@@ -52,11 +52,13 @@ void main() {
     }
   }
 
-  testWidgets('en la barra de Inicio hay un ícono «Calculadora» junto al «+»', (tester) async {
+  testWidgets('en Inicio hay «Calculadora» junto a «Unirme con un código», y «Ver todos» junto a «Tus sanes»', (tester) async {
     await abrir(tester, conSanes(), '/inicio');
-    expect(find.byTooltip('Nuevo san'), findsOneWidget);
-    expect(find.byTooltip('Calculadora'), findsOneWidget);
-    await tester.tap(find.byTooltip('Calculadora'));
+    expect(find.widgetWithText(TextButton, 'Ver todos'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Calculadora'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Calculadora'));
     await tester.pumpAndSettle();
     expect(find.byType(PantallaCalculadora), findsOneWidget);
     await cerrar(tester);
