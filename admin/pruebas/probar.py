@@ -142,7 +142,7 @@ def resumen(nav, base):
     expect(pan).to_contain_text("128")
     expect(pan).to_contain_text("Sanes por estado")
     expect(pan).to_contain_text("a1b2c3d")
-    expect(pan.locator(".etiqueta", has_text="Bien")).to_be_visible()
+    expect(pan.locator(".salud")).to_contain_text("Servidor bien")
     c.limpio(); c.cerrar()
 
 
@@ -207,11 +207,12 @@ def reportes_cambiar_estado_y_nota(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Reportes")
     expect(p.locator("#panel")).to_contain_text("No me deja subir el comprobante")
-    expect(p.locator(".reporte textarea").nth(1)).to_have_value("Revisar con la organizadora.")
-    art = p.locator(".reporte").first
-    art.locator("select").select_option("resuelto")
-    art.locator("textarea").fill("Se arregló en la 1.8.3")
-    art.get_by_role("button", name="Guardar").click()
+    p.locator("#panel .reporte", has_text="Falta mi número").click()
+    expect(p.locator("#panel textarea")).to_have_value("Revisar con la organizadora.")
+    p.locator("#panel .reporte", has_text="No me deja subir").click()
+    p.locator("#panel select[aria-label='Nuevo estado']").select_option("resuelto")
+    p.locator("#panel textarea").fill("Se arregló en la 1.8.3")
+    p.get_by_role("button", name="Guardar", exact=True).click()
     expect(p.locator("#aviso")).to_contain_text("Reporte actualizado")
     assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 41, "p_estado": "resuelto", "p_nota": "Se arregló en la 1.8.3"}]
     c.limpio(); c.cerrar()
@@ -293,9 +294,10 @@ def nivel_uno_sin_botones_de_cambio(nav, base):
         expect(p.get_by_role("button", name=t)).to_have_count(0)
     c.seccion("Reportes")
     expect(p.locator("#panel")).to_contain_text("No me deja subir")
-    expect(p.locator("#panel")).to_contain_text("Nota interna: Revisar con la organizadora.")
+    p.locator("#panel .reporte", has_text="Falta mi número").click()
+    expect(p.locator("#panel .reporte-ficha")).to_contain_text("Revisar con la organizadora.")
     expect(p.get_by_role("button", name="Guardar")).to_have_count(0)
-    expect(p.locator(".reporte textarea")).to_have_count(0)
+    expect(p.locator("#panel textarea, #panel form, #panel select[aria-label='Nuevo estado']")).to_have_count(0)
     c.limpio(); c.cerrar()
 
 
@@ -317,7 +319,8 @@ def texto_con_script_en_reporte_no_se_ejecuta(nav, base):
     c.seccion("Reportes")
     expect(p.locator(".reporte-texto").first).to_contain_text("<script>window.__pwn=1</script>")
     assert p.evaluate("window.__pwn") is None, "se ejecutó código del reporte"
-    assert p.locator(".reporte img, .reporte script, .reporte b").count() == 0, "se creó HTML a partir de un dato"
+    expect(p.locator(".reporte-ficha .reporte-texto")).to_contain_text("<script>window.__pwn=1</script>")
+    assert p.locator(".reporte img, .reporte script, .reporte b, .reporte-ficha img, .reporte-ficha script, .reporte-ficha b").count() == 0, "se creó HTML a partir de un dato"
     c.limpio(); c.cerrar()
 
 
@@ -369,6 +372,9 @@ def sesion_en_sessionstorage_y_no_en_localstorage(nav, base):
 @prueba
 def marca_de_actividad_vencida_cierra_la_sesion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    # que termine de cargar lo que pide al entrar (resumen y contador de reportes) antes de contar
+    expect(p.locator("#panel .vistazo")).to_be_visible()
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
     antes = len(api.llamadas)
     p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
     p.reload()
@@ -439,6 +445,10 @@ def editor_a_medida_no_ofrece_control_en_accesos(nav, base):
     c.limpio(); c.cerrar()
 
 
+def metricas(p, sel):
+    return p.evaluate("s => [...document.querySelectorAll(s + ' .metrica')].map(m => [m.querySelector('.metrica-cifra').textContent, m.querySelector('.metrica-rotulo').textContent])", sel)
+
+
 def wa_datos(**cambios):
     d = sim.datos_base()["admin_avisos"]
     wa = d["ajustes"]["whatsapp"]
@@ -454,11 +464,11 @@ def whatsapp_etiquetas_de_estado(nav, base):
         c.seccion("Avisos")
         expect(p.locator("#panel .etiqueta", has_text=texto).first).to_be_visible()
         if texto == "Encendido":
-            expect(p.locator("#panel")).to_contain_text("41 enviados · 3 en cola · 2 omitidos · 1 fallido")
-            expect(p.locator("#panel")).to_contain_text("12 personas tienen WhatsApp conectado")
+            assert metricas(p, ".canal-whatsapp") == [["41", "enviados"], ["3", "en cola"], ["2", "omitidos"], ["1", "fallido"]], metricas(p, ".canal-whatsapp")
+            expect(p.locator(".canal-whatsapp")).to_contain_text("Hoy · 12 personas conectadas")
         c.limpio(); c.cerrar()
     c = Ctx(nav, base, sim.Api(datos=wa_datos(vinculados=1))); p = c.entrar(); c.seccion("Avisos")
-    expect(p.locator("#panel")).to_contain_text("1 persona tiene WhatsApp conectado")
+    expect(p.locator(".canal-whatsapp")).to_contain_text("Hoy · 1 persona conectada")
     c.limpio(); c.cerrar()
 
 
@@ -521,7 +531,8 @@ def whatsapp_limites_un_solo_boton_deshabilitado_al_inicio(nav, base):
     expect(_boton_limites(p)).to_have_count(1)
     expect(_boton_limites(p)).to_be_disabled()
     expect(p.locator("#panel")).to_contain_text("Entre 1 y 2000.")
-    expect(p.locator("#panel")).to_contain_text("Quien cobra recibe un aviso por cada pago: en un san de 27 personas, hasta 26 en un día.")
+    expect(p.locator("#panel")).to_contain_text("Entre 1 y 100.")
+    expect(p.locator("#panel")).to_contain_text("En un san de 27 personas, quien cobra recibe hasta 26 avisos en un día: el tope por persona tiene que cubrirlo.")
     expect(p.get_by_label("Tope por persona al día")).to_have_attribute("max", "100")
     assert _boton_limites(p).bounding_box()["height"] >= 44
     c.limpio(); c.cerrar()
@@ -632,11 +643,270 @@ def whatsapp_limites_fallo_del_servidor_conserva_lo_escrito(nav, base):
     assert len(api.llamadas_a("admin_avisos_guardar_varios")) == 1
     c.limpio(); c.cerrar()
 
+# ---------- Lo nuevo: Resumen ----------
+def resumen_con(**cambios):
+    d = sim.datos_base()["admin_resumen"]
+    for k, v in cambios.items():
+        d[k] = v
+    return {"admin_resumen": d}
+
+
+@prueba
+def resumen_fichas_de_atencion_llevan_a_su_seccion(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1280, 800); p = c.entrar()
+    fichas = p.locator("#panel .atencion")
+    expect(fichas).to_have_count(3)
+    expect(fichas.nth(0)).to_contain_text("reportes abiertos")
+    expect(fichas.nth(0)).to_contain_text("Sin responder.")
+    expect(fichas.nth(1)).to_contain_text("Esperan que quien cobra los confirme.")
+    expect(fichas.nth(2)).to_contain_text("En las últimas 24 horas.")
+    expect(fichas.nth(0)).to_have_class(con_clase("atencion-oscura"))
+    expect(p.locator("#panel .atencion-oscura")).to_have_count(1)
+    fichas.nth(0).click()
+    expect(p.locator("#panel h2").first).to_have_text("Reportes")
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("aria-current", "page")
+    c.seccion("Resumen")
+    p.locator("#panel .atencion", has_text="avisos fallidos").click()
+    expect(p.locator("#panel h2").first).to_have_text("Avisos")
+    c.limpio(); c.cerrar()
+
+
+def con_clase(nombre):
+    import re
+    return re.compile(r"(^|\s)" + nombre + r"(\s|$)")
+
+
+@prueba
+def resumen_la_oscura_es_la_primera_con_cifra_y_el_cero_es_tranquilo(nav, base):
+    d = resumen_con(reportes={"abiertos": 0}, avisos={"pendientes": 6, "enviados_24h": 52, "fallidos_24h": 2})
+    c = Ctx(nav, base, sim.Api(datos=d), 1280, 800); p = c.entrar()
+    fichas = p.locator("#panel .atencion")
+    expect(fichas.nth(0)).to_have_class(con_clase("atencion-cero"))
+    expect(fichas.nth(0).locator(".atencion-cifra")).to_have_text("0")
+    expect(fichas.nth(1)).to_have_class(con_clase("atencion-oscura"))
+    expect(p.locator("#panel .atencion-oscura")).to_have_count(1)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def resumen_sin_nada_pendiente_lo_dice_en_una_linea(nav, base):
+    d = resumen_con(reportes={"abiertos": 0}, pagos={"confirmados_7d": 1, "confirmados_30d": 2, "esperando_revision": 0},
+                    avisos={"pendientes": 0, "enviados_24h": 5, "fallidos_24h": 0})
+    c = Ctx(nav, base, sim.Api(datos=d), 1280, 800); p = c.entrar()
+    expect(p.locator("#panel")).to_contain_text("Nada pide tu atención ahora.")
+    expect(p.locator("#panel .atencion")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1280, 800); p = c.entrar()
+    expect(p.locator("#panel .vistazo .cifra")).to_have_count(5)
+    cifras = p.evaluate("[...document.querySelectorAll('#panel .vistazo .cifra')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+    assert cifras == ["128 Personas 9 nuevas en 7 días", "22 Sanes 14 en marcha", "41 Pagos confirmados en 7 días",
+                      "163 Pagos confirmados en 30 días", "52 Avisos enviados en 24 h · 6 en cola"], cifras
+    expect(p.locator("#panel .barra-sanes span")).to_have_count(3)
+    expect(p.locator("#panel .estados-sanes")).to_contain_text("En marcha")
+    c.limpio(); c.cerrar()
+
+
+# ---------- Lo nuevo: Reportes ----------
+@prueba
+def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
+    assert [x.strip() for x in p.locator("#menu button").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
+    c.seccion("Reportes")
+    filtros = p.locator("#panel .filtros button")
+    expect(filtros).to_have_count(4)
+    expect(filtros.nth(0)).to_have_text("Abiertos3")
+    expect(filtros.nth(1)).to_have_text("Vistos0")
+    expect(filtros.nth(2)).to_have_text("Resueltos1")
+    expect(filtros.nth(3)).to_have_text("Todos")
+    expect(filtros.nth(0)).to_have_attribute("aria-pressed", "true")
+    cuentas = [a for a in api.llamadas_a("admin_reportes") if a.get("p_limite") == 1]
+    assert {a["p_estado"] for a in cuentas} == {"abierto", "visto", "resuelto"}, cuentas
+    filtros.nth(3).click()
+    expect(p.locator("#panel .reporte")).to_have_count(4)
+    assert api.llamadas_a("admin_reportes")[-1]["p_estado"] is None
+    filtros.nth(1).click()
+    expect(p.locator("#panel .vacio-grande")).to_contain_text("No hay reportes vistos.")
+    expect(p.locator("#panel .tabla-cab")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_elegir_uno_y_control_de_estado(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    c.seccion("Reportes")
+    ficha = p.locator("#panel .reporte-ficha")
+    expect(ficha).to_contain_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .reporte").first).to_have_attribute("aria-pressed", "true")
+    p.locator("#panel .reporte", has_text="Falta mi número").click()
+    expect(ficha).to_contain_text("Luis Mota Prueba")
+    expect(ficha.locator(".reporte-texto")).to_have_text("Falta mi número en el san.")
+    expect(ficha).to_contain_text("Pantalla: San · Versión 1.8.1")
+    sel = p.locator("#panel select[aria-label='Nuevo estado']")
+    expect(sel).to_have_value("abierto")
+    ficha.locator(".segmento button", has_text="Visto").click()
+    expect(sel).to_have_value("visto")
+    expect(ficha.locator(".segmento button", has_text="Visto")).to_have_attribute("aria-pressed", "true")
+    sel.focus(); p.keyboard.press("ArrowDown")
+    expect(sel).to_have_value("resuelto")
+    expect(ficha.locator(".segmento button", has_text="Resuelto")).to_have_attribute("aria-pressed", "true")
+    p.get_by_role("button", name="Guardar", exact=True).click()
+    expect(p.locator("#aviso")).to_contain_text("Reporte actualizado")
+    assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 40, "p_estado": "resuelto", "p_nota": "Revisar con la organizadora."}]
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_ver_su_ficha(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    c.seccion("Reportes")
+    p.get_by_role("button", name="Ver su ficha").click()
+    expect(p.locator(".ficha-cab h2")).to_have_text("Carmen Peña Ejemplo")
+    assert api.llamadas_a("admin_persona")[-1] == {"p_id": "p1"}
+    p.get_by_role("button", name="Volver a Reportes").click()
+    expect(p.locator("#panel .reporte-ficha")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_en_telefono_la_ficha_va_debajo_de_su_fila(nav, base):
+    c = Ctx(nav, base, sim.Api()); p = c.entrar()
+    c.seccion("Reportes")
+    p.locator("#panel .reporte", has_text="Falta mi número").click()
+    orden = p.evaluate("""() => { const f = document.querySelector('#panel .reporte-ficha');
+        const prev = f.previousElementSibling; return prev ? prev.textContent : ''; }""")
+    assert "Falta mi número" in orden, orden
+    c.limpio(); c.cerrar()
+
+
+# ---------- Lo nuevo: teléfono y desbordes ----------
+@prueba
+def menu_de_telefono_a_la_vista(nav, base):
+    c = Ctx(nav, base, sim.Api(), 390, 844); p = c.entrar()
+    for b in p.locator("#menu button").all():
+        expect(b).to_be_visible()
+    expect(p.locator("#salir")).to_be_visible()
+    expect(p.locator("#entorno")).to_be_visible()
+    caja = p.locator("#menu").bounding_box()
+    assert caja["y"] < 160, caja
+    c.limpio(); c.cerrar()
+
+
+DESBORDE = """() => {
+  const ancho = document.documentElement.clientWidth; const malos = [];
+  if (document.documentElement.scrollWidth > ancho) { malos.push('página ' + document.documentElement.scrollWidth); }
+  document.querySelectorAll('#panel *, .barra *').forEach(e => {
+    if (e.closest('#menu') || !e.getClientRects().length) { return; }
+    const r = e.getBoundingClientRect();
+    if (r.right > ancho + 0.5) { malos.push((e.className || e.tagName) + ' ' + Math.round(r.right)); }
+    const cs = getComputedStyle(e);
+    const aposta = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none' || r.width <= 1;  // recorte con «…» o texto solo para lectores
+    if (e.scrollWidth > e.clientWidth + 1 && cs.overflowX === 'hidden' && !aposta) { malos.push('cortado ' + (e.className || e.tagName)); }
+  });
+  document.querySelectorAll('#panel .btn, #panel .filtros button, #panel .segmento button').forEach(b => {
+    if (b.getClientRects().length && b.getBoundingClientRect().height > 52) { malos.push('botón en dos líneas: ' + b.textContent); }
+  });
+  return malos.slice(0, 8);
+}"""
+
+
+@prueba
+def sin_desbordes_a_360_390_1024_y_1440(nav, base):
+    for ancho, alto in ((360, 740), (390, 844), (1024, 768), (1440, 900)):
+        c = Ctx(nav, base, sim.Api(), ancho, alto); p = c.entrar()
+        for t in ("Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"):
+            c.seccion(t); p.wait_for_timeout(250)
+            malos = p.evaluate(DESBORDE)
+            assert not malos, f"{ancho}px, {t}: {malos}"
+        c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
+        p.locator(".fila", has_text="San de los vecinos").click()
+        expect(p.locator(".ficha-cab h2")).to_be_visible()
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"{ancho}px, ficha de san: {malos}"
+        c.limpio(); c.cerrar()
+
+
+# ---------- Reportes: sin sesión, origen y detalle técnico ----------
+@prueba
+def reportes_sin_sesion_no_revienta_ni_ofrece_ficha(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    fila = p.locator("#panel .reporte", has_text="Sin sesión")
+    expect(fila).to_contain_text("antes de entrar")
+    # lo que mandó la app sola se lee por lo que falló, no por el relleno «(antes de entrar)»
+    expect(fila.locator(".reporte-texto")).to_contain_text("TypeError: no se pudo leer")
+    expect(fila.locator(".reporte-texto")).not_to_contain_text("(antes de entrar)")
+    fila.click()
+    ficha = p.locator("#panel .reporte-ficha")
+    expect(ficha.locator("p.reporte-texto")).to_contain_text("TypeError: no se pudo leer")
+    expect(ficha.locator(".reporte-nombre")).to_have_text("Sin sesión")
+    expect(ficha).to_contain_text("antes de entrar")
+    expect(ficha.locator(".avatar svg")).to_have_count(1)
+    expect(p.get_by_role("button", name="Ver su ficha")).to_have_count(0)
+    p.locator("#panel .filtros button", has_text="Todos").click()
+    expect(p.locator("#panel .reporte")).to_have_count(4)
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Sin sesión")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_sin_sesion_para_quien_solo_mira(nav, base):
+    c = Ctx(nav, base, sim.Api(rol="vista"), 390, 844); p = c.entrar(); c.seccion("Reportes")
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Sin sesión")
+    expect(p.get_by_role("button", name="Ver su ficha")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_origen_en_tabla_y_ficha(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    expect(p.locator("#panel .reporte", has_text="Sin sesión").locator(".origen")).to_have_text("Error de la app")
+    expect(p.locator("#panel .reporte", has_text="Falta mi número").locator(".origen")).to_have_text("Lo escribió la persona")
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .origen")).to_have_text("Error de la app")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_detalle_tecnico_como_texto_y_sin_desborde(nav, base):
+    for ancho, alto in ((1440, 900), (360, 740)):
+        c = Ctx(nav, base, sim.Api(), ancho, alto); p = c.entrar(); c.seccion("Reportes")
+        p.locator("#panel .reporte", has_text="Sin sesión").click()
+        det = p.locator("#panel .reporte-ficha .reporte-detalle")
+        expect(det.locator("summary")).to_contain_text("Detalle técnico")
+        det.locator("summary").click() if det.get_attribute("open") is None else None
+        pre = det.locator("pre")
+        expect(pre).to_be_visible()
+        texto = pre.text_content()
+        assert "en pedirCodigo (entrada.js:41)\n    en enviar" in texto, texto
+        assert "<b>sin negrita</b>" in texto
+        assert p.locator(".reporte-ficha b").count() == 0, "el detalle no debe volverse HTML"
+        assert pre.evaluate("e => getComputedStyle(e).whiteSpace") in ("pre", "pre-wrap")
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"{ancho}px: {malos}"
+        c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_sin_campos_nuevos_se_ven_como_antes(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .reporte-ficha .origen")).to_have_count(0)
+    expect(p.locator("#panel .reporte-ficha .reporte-detalle")).to_have_count(0)
+    expect(p.locator("#panel .reporte", has_text="No me deja subir").locator(".origen")).to_have_count(0)
+    expect(p.locator("#panel .cab-sub")).to_have_text("Lo que la gente escribe desde «Reportar un problema» y los errores que manda la app.")
+    c.limpio(); c.cerrar()
+
 
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
-    for ancho, alto, tag in ((390, 844, "390"), (1280, 800, "1280")):
+    for ancho, alto, tag in ((390, 844, "390"), (1280, 800, "1280"), (1440, 900, "1440")):
         c = Ctx(nav, base, sim.Api(factores="ninguno"), ancho, alto); p = c.ir()
         expect(p.locator("#v-correo")).to_be_visible(); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-01-entrada.png"))
@@ -650,6 +920,22 @@ def capturas(nav, base, carpeta):
         for t, f in nombres:
             c.seccion(t); p.wait_for_timeout(350)
             p.screenshot(path=str(carpeta / f"{tag}-{f}.png"), full_page=True)
+        c.seccion("Personas y sanes"); p.locator(".fila", has_text="Carmen").click()
+        expect(p.locator(".ficha-cab h2")).to_be_visible(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-09-ficha-persona.png"), full_page=True)
+        p.locator(".fila", has_text="San de los vecinos").click()
+        expect(p.locator(".ficha-cab h2")).to_have_text("San de los vecinos"); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-10-ficha-san.png"), full_page=True)
+        c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-11-sanes.png"), full_page=True)
+        c.seccion("Avisos"); p.get_by_role("button", name="Pausar los envíos").click(); p.wait_for_timeout(200)
+        p.screenshot(path=str(carpeta / f"{tag}-12-avisos-confirmar-pausa.png"))
+        c.seccion("Quién entra"); p.get_by_role("button", name="Quitar acceso").nth(1).click(); p.wait_for_timeout(200)
+        p.screenshot(path=str(carpeta / f"{tag}-13-dialogo.png"))
+        p.click("#dlg-no")
+        c.seccion("Reportes"); p.locator("#panel .reporte", has_text="Sin sesión").click()
+        p.locator("#panel .reporte-detalle summary").click(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-14-reporte-sin-sesion.png"), full_page=True)
         c.cerrar()
 
 
