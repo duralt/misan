@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Fraunces;font-weight:600;src:url(../../../admin/fuentes/Fraunces-SemiBold.ttf)}
+@font-face{font-family:Fraunces;font-weight:500;src:url(../../../admin/fuentes/Fraunces-Medium.ttf)}
+@font-face{font-family:Plex;font-weight:400;src:url(../../../admin/fuentes/IBMPlexSans-Regular.ttf)}
+@font-face{font-family:Plex;font-weight:500;src:url(../../../admin/fuentes/IBMPlexSans-Medium.ttf)}
+@font-face{font-family:Plex;font-weight:600;src:url(../../../admin/fuentes/IBMPlexSans-SemiBold.ttf)}
+*{box-sizing:border-box;margin:0}
+body{width:360px;height:800px;overflow:hidden;background:#F7F2EE;color:#241612;font-family:Plex,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px}
+.hora{height:34px;padding:10px 22px 0;font-weight:600;font-size:13px;color:#241612}
+.cab{display:flex;align-items:flex-start;gap:10px;padding:6px 16px 0}
+.cab .v{width:36px;height:36px;display:grid;place-items:center;color:#241612}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:23px;line-height:1.12;letter-spacing:-.01em;flex:1;padding-top:4px}
+.meta{padding:8px 20px 0 62px;display:flex;flex-wrap:wrap;gap:6px}
+.dato{font-size:12.5px;color:#6E5148;background:#F3E9E2;border-radius:999px;padding:5px 10px;font-weight:500}
+.dato b{color:#241612;font-weight:600}
+.falta{margin:14px 16px 0;background:#FFFCFA;border:1px solid #EAD9CF;border-radius:18px;padding:14px 14px 12px}
+.falta .t{display:flex;justify-content:space-between;align-items:baseline}
+.falta .t b{font-size:15.5px;font-weight:600} .falta .t span{font-size:12.5px;color:#6E5148}
+.bar{height:6px;border-radius:3px;background:#F3E9E2;margin:10px 0 12px;overflow:hidden} .bar i{display:block;height:100%;width:33.3%;background:#B77A00;border-radius:3px}
+.acc{display:flex;gap:8px} .acc div{flex:1;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px}
+.acc .a{background:#A8341F;color:#FFFCFA} .acc .b{border:1.5px solid #EAD9CF;color:#241612}
+.tit{display:flex;justify-content:space-between;align-items:baseline;padding:18px 20px 8px} .tit b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9A8176;font-weight:600} .tit span{font-size:12.5px;color:#6E5148}
+.fechas{display:flex;gap:6px;padding:0 16px}
+.f{flex:1;height:34px;border-radius:10px;border:1.5px solid #EAD9CF;display:grid;place-items:center;font-weight:600;font-size:13px;color:#6E5148}
+.f.hoy{background:#FCEBC2;border-color:#B77A00;color:#B77A00} .f.yo{border-color:#8C1D18;color:#241612}
+.ley{display:flex;gap:14px;padding:8px 20px 0;font-size:12.5px;color:#6E5148} .ley i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tabs{margin:16px 16px 0;display:flex;background:#F3E9E2;border-radius:12px;padding:3px} .tabs div{flex:1;height:36px;border-radius:9px;display:grid;place-items:center;font-weight:600;font-size:13.5px;color:#6E5148} .tabs .on{background:#FFFCFA;color:#241612;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.carta{margin:12px 16px 0;background:#FFFCFA;border:1px solid #EAD9CF;border-radius:18px;padding:14px 14px 4px}
+.carta .t{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px} .carta .t b{font-family:Fraunces,serif;font-weight:600;font-size:17px}
+.pil{font-size:12px;font-weight:600;color:#8C1D18;background:#FBE3D6;border-radius:999px;padding:4px 9px}
+.fila{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EAD9CF} .fila:first-of-type{border-top:0}
+.av{width:32px;height:32px;border-radius:50%;background:#F3E9E2;display:grid;place-items:center;font-size:11.5px;font-weight:600;color:#6E5148}
+.n{flex:1;line-height:1.25} .n b{display:block;font-weight:500;font-size:14.5px} .n span{font-size:12px;color:#6E5148}
+.m{font-weight:600;font-size:14.5px;font-variant-numeric:tabular-nums}
+.tot{display:flex;justify-content:space-between;padding:10px 0 10px;border-top:1px solid #EAD9CF;font-size:13px;color:#6E5148} .tot b{color:#241612;font-weight:600;font-size:14.5px}
+.pie{position:absolute;left:0;right:0;bottom:0;background:#FFFCFA;border-top:1px solid #EAD9CF;padding:10px 16px 14px;display:flex;gap:8px}
+.pie div{height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14.5px}
+.pie .s{flex:1;border:1.5px solid #EAD9CF;color:#241612} .pie .p{flex:1.25;background:#EFE6E0;color:#A8968C;gap:7px}
+</style>
+<div class="hora">10:18</div>
+<div class="cab"><div class="v"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></div><h1>San de la Oficina del Centro</h1><div class="v"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></div></div>
+<div class="meta"><div class="dato"><b>RD$1,000</b> el número</div><div class="dato"><b>10</b> fechas</div><div class="dato"><b>27</b> personas · <b>100</b> números</div></div>
+<div class="falta"><div class="t"><b>Para empezar faltan 18</b><span>Aceptaron 9 de 27</span></div><div class="bar"><i></i></div><div class="acc"><div class="a">Invitar</div><div class="b">Ver quiénes faltan</div></div></div>
+<div class="tit"><b>Fechas</b><span>La 1 es hoy, jueves 17 dic</span></div>
+<div class="fechas"><div class="f hoy">1</div><div class="f ">2</div><div class="f yo">3</div><div class="f ">4</div><div class="f ">5</div><div class="f ">6</div><div class="f ">7</div><div class="f ">8</div><div class="f ">9</div><div class="f ">10</div></div>
+<div class="ley"><span><i style="background:#B77A00"></i>Hoy</span><span><i style="border:1.5px solid #8C1D18"></i>Tú cobras en la 3</span></div>
+<div class="tabs"><div class="on">Cobros</div><div>Este mes</div><div>Miembros</div></div>
+<div class="carta"><div class="t"><b>Jueves 17 dic</b><span class="pil">Faltan 8 por pagar</span></div>
+<div class="fila"><div class="av">MR</div><div class="n"><b>Marcos R.</b><span>2 números</span></div><div class="m">RD$20,000</div></div><div class="fila"><div class="av">LP</div><div class="n"><b>Lucía P.</b><span>3 números</span></div><div class="m">RD$30,000</div></div><div class="fila"><div class="av">DV</div><div class="n"><b>Dario V.</b><span>5 números</span></div><div class="m">RD$50,000</div></div>
+<div class="tot"><span>Se entrega en esta fecha</span><b>RD$100,000</b></div></div>
+<div class="pie"><div class="s">Personas y fechas</div><div class="p"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Empezar el san</div></div>
