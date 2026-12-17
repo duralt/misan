@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart' show sanesDelServidor;
-import '../main.dart' show ColumnaCentrada, MisanApp, rutaVisible;
+import '../main.dart' show ColumnaCentrada, MisanApp, anchoMaximoApp, rutaVisible;
 import '../real/sanes_reales.dart';
 import '../real/persona_real.dart';
 import '../real/sesion_real.dart';
@@ -94,7 +94,16 @@ class _EstadoMarcoApp extends State<MarcoApp> {
   Widget build(BuildContext context) {
     final MediaQueryData mq = MediaQuery.of(context);
     final Widget child = KeyedSubtree(key: _contenido, child: widget.child);
-    if (!modoReal || !ventanaDeEscritorio(mq.size)) return ColumnaCentrada(child: child);
+    if (!modoReal) return ColumnaCentrada(child: child);
+    if (!ventanaDeEscritorio(mq.size)) {
+      if (mq.size.width <= anchoMaximoApp) return ColumnaCentrada(child: child);
+      // Tableta: «Entrar» ocupa todo el ancho (fondo rojo de borde a borde); lo demás, en la columna de siempre.
+      return ValueListenableBuilder<String?>(
+        valueListenable: rutaVisible,
+        builder: (BuildContext context, String? ruta, Widget? _) =>
+            ruta == '/entrar' || ruta == '/entrar/codigo' ? child : ColumnaCentrada(child: child),
+      );
+    }
     return _Escritorio(
       child: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[rutaVisible, sesionReal]),
