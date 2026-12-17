@@ -3485,6 +3485,18 @@ def r23():
     entra, fallo_visto, red, _, ultima = _r23_mirar(B, "", "B-borrada", espera=45)
     juzgar("B-borrada", "la cuenta borrada en otro aparato", entra, fallo_visto, red)
 
+    # ---- cómo se ve «Entrar» (con la marca) en teléfono, tableta y computadora: capturas al registro, sin datos de nadie
+    try:
+        for nombre, ancho, alto in (("telefono", 390, 844), ("tableta", 800, 1000), ("escritorio", 1440, 900)):
+            ctx = g.GLOBAL["nav"].new_context(viewport={"width": ancho, "height": alto}, locale="es-DO")
+            pag = ctx.new_page()
+            pag.goto(u.APP_URL, wait_until="load", timeout=60000)
+            pag.wait_for_timeout(7000)
+            volcar_png(f"r23-entrar-{nombre}", pag)
+            ctx.close()
+    except Exception as e:   # la captura es para mirar; no decide el recorrido
+        print(f"      R23 captura de «Entrar»: no se pudo ({type(e).__name__})", flush=True)
+
     exige(not problemas, " ;; ".join(problemas)[:800], ultima)
 
 
