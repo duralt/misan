@@ -8,7 +8,7 @@ plugins {
 // (ver infra/firma_android.sh). Llega por variables de entorno; sin ellas se firma con la llave de pruebas.
 val firmaAlmacen: String? = System.getenv("MISAN_FIRMA_ALMACEN")?.takeIf { it.isNotBlank() }
 val firmaClave: String? = System.getenv("MISAN_FIRMA_CLAVE_ARCHIVO")?.takeIf { it.isNotBlank() }
-    ?.let { java.io.File(it).readText().trim() }
+    ?.let { file(it).readText().trim() }
 
 android {
     namespace = "com.misanrd.misan"
@@ -38,7 +38,7 @@ android {
     signingConfigs {
         if (firmaAlmacen != null && firmaClave != null) {
             create("misan") {
-                storeFile = java.io.File(firmaAlmacen)
+                storeFile = file(firmaAlmacen)
                 storeType = "pkcs12"
                 storePassword = firmaClave
                 keyAlias = System.getenv("MISAN_FIRMA_ALIAS")?.takeIf { it.isNotBlank() } ?: "misan"
