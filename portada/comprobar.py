@@ -53,6 +53,38 @@ exige('preload="none"' in vis, 'el reproductor debe llevar preload="none" (nada 
 exige("VIDEO_URL" not in h, "no debe estar: VIDEO_URL")
 exige("Míralo en vídeo" in texto, "falta: Míralo en vídeo")
 
+# Vista previa al compartir el enlace (WhatsApp, Facebook…): imagen con huella, que existe, ligera y de 1200×630.
+COMP = os.path.join(os.path.dirname(RUTA), "compartir")
+ims = re.findall(r'<meta property="og:image" content="https://misan\.do/compartir/([a-z0-9.-]+\.jpg)">', h)
+exige(len(ims) == 1, "debe haber exactamente un og:image en https://misan.do/compartir/")
+for im in ims:
+    exige(re.search(r"\.[0-9a-f]{8}\.jpg$", im), "sin huella de 8 cifras en el nombre: compartir/" + im)
+    ruta_im = os.path.join(COMP, im)
+    if not os.path.isfile(ruta_im):
+        fallos.append("la página nombra compartir/%s y ese archivo no existe" % im)
+        continue
+    datos = open(ruta_im, "rb").read()
+    exige(len(datos) < 300 * 1024, "la imagen de compartir pesa 300 KB o más (WhatsApp la descarta)")
+    # Tamaño del JPEG: se lee del primer marcador SOF.
+    i, tam = 2, None
+    while i + 9 < len(datos) and datos[i] == 0xFF:
+        m, largo = datos[i + 1], int.from_bytes(datos[i + 2:i + 4], "big")
+        if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+            tam = (int.from_bytes(datos[i + 7:i + 9], "big"), int.from_bytes(datos[i + 5:i + 7], "big"))
+            break
+        i += 2 + largo
+    exige(tam == (1200, 630), "la imagen de compartir debe medir 1200×630 (mide %s)" % (tam,))
+    exige(('<meta name="twitter:image" content="https://misan.do/compartir/%s">' % im) in h, "twitter:image debe ser la misma imagen")
+for sobra in sorted(set(os.listdir(COMP)) - set(ims)) if os.path.isdir(COMP) else []:
+    fallos.append("sobra en portada/compartir: %s (la página no lo usa)" % sobra)
+for t in ('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+          '<meta name="twitter:card" content="summary_large_image">'):
+    exige(t in h, "falta: " + t)
+og_t = re.search(r'<meta property="og:title" content="([^"]+)">', h)
+og_d = re.search(r'<meta property="og:description" content="([^"]+)">', h)
+exige(og_t and len(og_t.group(1)) <= 60, "og:title: falta o pasa de 60 letras (se corta al compartir)")
+exige(og_d and len(og_d.group(1)) <= 90, "og:description: falta o pasa de 90 letras (se corta al compartir)")
+
 # Páginas legales (privacidad y términos): existen, están al día con el .dart y no tienen relleno.
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for nombre in ("privacidad", "terminos"):
