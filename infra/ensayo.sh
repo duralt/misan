@@ -823,6 +823,52 @@ fase_dos() {
   if bash "$AQUI/desplegar_app.sh" "$E2" "$TMP/por1.tgz" >/dev/null 2>&1; then mal "desplegar_app.sh aceptó un paquete sin flutter_bootstrap.js"
   else bien "desplegar_app.sh exige flutter_bootstrap.js (un paquete de portada no vale como app)"; fi
 
+  # 5b) Android: la firma fija y el APK en /android/ del dominio de la portada (aún SIN portada publicada)
+  local fa="$AQUI/firma_android.sh" pa="$AQUI/publicar_apk.sh" H1 H2 apk_url
+  sal=$(bash "$fa" --asegurar 2>&1)
+  if [[ "$sal" =~ ^FIRMA\ lista\ sha256=([0-9a-f]{64})\ creada=(si|no)$ ]]; then H1="${BASH_REMATCH[1]}"; bien "firma android: --asegurar dejó la firma lista ($sal)"
+  else H1=""; mal "firma android: --asegurar dio «${sal:0:120}»"; fi
+  sal=$(bash "$fa" --asegurar 2>&1); H2="${sal#*sha256=}"; H2="${H2%% *}"
+  [[ "$sal" == *"creada=no" && "$H2" == "$H1" ]] && bien "firma android: la segunda vez dice creada=no con la misma huella" || mal "firma android: la segunda corrida dio «${sal:0:120}»"
+  local FR="$RAIZ_MISAN/firma/android"
+  if [[ "$(stat -c %a "$RAIZ_MISAN/firma" "$FR" | sort -u)" == "700" && "$(stat -c %a "$FR/misan.p12" "$FR/misan.clave" | sort -u)" == "600" ]]; then bien "firma android: permisos 700 (carpetas) y 600 (almacén y contraseña)"
+  else mal "firma android: permisos distintos de 700/600"; fi
+  if openssl pkcs12 -info -noout -passin "file:$FR/misan.clave" -in "$FR/misan.p12" >/dev/null 2>&1; then bien "firma android: el almacén abre con su contraseña (openssl)"
+  else mal "firma android: el almacén NO abre con su contraseña"; fi
+  if command -v keytool >/dev/null 2>&1; then
+    if keytool -list -storetype PKCS12 -keystore "$FR/misan.p12" -storepass:file "$FR/misan.clave" 2>/dev/null | grep -q '^misan,'; then bien "firma android: keytool lista el alias misan"
+    else mal "firma android: keytool no abre el almacén"; fi
+  fi
+  [[ ! -e "$FRENTE_WEB/$E2/android/ultima.json" ]] && bien "android: sin APK publicado todavía" || mal "android: ya hay un ultima.json antes de publicar"
+  [[ "$(bash "$pa" "$E2" --estado 2>&1)" == "APK sin publicar" ]] && bien "android: publicar_apk.sh --estado dice «APK sin publicar»" || mal "android: --estado inicial inesperado"
+  mkdir -p "$TMP/apk"; echo '<manifest/>' > "$TMP/apk/AndroidManifest.xml"; echo uno > "$TMP/apk/classes.dex"
+  ( cd "$TMP/apk" && python3 -I -c 'import zipfile; z = zipfile.ZipFile("../falso.apk", "w"); z.write("AndroidManifest.xml"); z.write("classes.dex"); z.close()' )
+  echo 'no es apk' > "$TMP/noapk.apk"
+  bash "$pa" "$E2" "$TMP/noapk.apk" 1.0.0 1 >/dev/null 2>&1 && mal "publicar_apk.sh aceptó un archivo que no es APK" || bien "publicar_apk.sh rechaza un archivo que no es APK"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0 1 >/dev/null 2>&1 && mal "publicar_apk.sh aceptó la versión 1.0" || bien "publicar_apk.sh rechaza una versión mal escrita"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.0 5 >/dev/null 2>&1 && bien "publicar_apk.sh publicó un APK falso mínimo (1.0.0+5)" || mal "publicar_apk.sh no pudo publicar el APK falso"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.1 4 >/dev/null 2>&1 && mal "publicar_apk.sh aceptó una compilación menor" || bien "publicar_apk.sh rechaza una compilación menor que la publicada"
+  apk_url="https://${POR2}/android/MiSan-1.0.0-5.apk"
+  comprobar_android() { # etiqueta (para los mensajes)
+    "${rcurl[@]}" -o "$TMP/u.json" -D "$TMP/u.txt" "https://${POR2}/android/ultima.json" 2>/dev/null
+    c=$(head -n1 "$TMP/u.txt" | tr -d '\r' | awk '{print $2}')
+    if [[ "$c" == "200" && "$(cabecera_de Cache-Control "$TMP/u.txt")" == "no-store" && "$(cabecera_de Content-Type "$TMP/u.txt" | sed 's/;.*//')" == "application/json" \
+          && "$(jq -r '.url' "$TMP/u.json" 2>/dev/null)" == "$apk_url" ]]; then bien "android ($1): /android/ultima.json 200, no-store, application/json y apunta al APK"
+    else mal "android ($1): ultima.json dio «${c:-?}» / Cache-Control «$(cabecera_de Cache-Control "$TMP/u.txt")» / Content-Type «$(cabecera_de Content-Type "$TMP/u.txt")»"; fi
+    "${rcurl[@]}" -o "$TMP/g.apk" -D "$TMP/g.txt" "$apk_url" 2>/dev/null
+    c=$(head -n1 "$TMP/g.txt" | tr -d '\r' | awk '{print $2}')
+    if [[ "$c" == "200" && "$(cabecera_de Content-Type "$TMP/g.txt")" == "application/vnd.android.package-archive" && "$(cabecera_de Content-Disposition "$TMP/g.txt")" == "attachment" \
+          && "$(cabecera_de Cache-Control "$TMP/g.txt")" == "public, max-age=31536000, immutable" ]] && cmp -s "$TMP/g.apk" "$TMP/falso.apk"; then
+      bien "android ($1): el .apk baja idéntico con Content-Type de APK, attachment y un año immutable"
+    else mal "android ($1): el .apk dio «${c:-?}» / Content-Type «$(cabecera_de Content-Type "$TMP/g.txt")» / Content-Disposition «$(cabecera_de Content-Disposition "$TMP/g.txt")» / Cache-Control «$(cabecera_de Cache-Control "$TMP/g.txt")»"; fi
+    for ruta in /android/MiSan-9.9.9-9.apk /android/ /android /android/.candado; do
+      c=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}${ruta}" 2>/dev/null || true)
+      [[ "$c" == "404" ]] && bien "android ($1): $ruta da 404" || mal "android ($1): $ruta dio $c (se esperaba 404)"
+    done
+  }
+  comprobar_android "sin portada publicada"
+  c=$(bash "$pa" "$E2" --estado 2>&1); [[ "$c" == "APK publicado: 1.0.0+5 $apk_url" ]] && bien "android: --estado dice «$c»" || mal "android: --estado dio «$c»"
+
   # 6) Portada
   "${rcurl[@]}" -o /dev/null -D "$TMP/p0.txt" "https://${POR2}/u/abc?x=1" 2>/dev/null
   c=$(head -n1 "$TMP/p0.txt" | tr -d '\r' | awk '{print $2}'); obtenido=$(cabecera_de Location "$TMP/p0.txt")
@@ -856,9 +902,12 @@ fase_dos() {
   [[ "$(ver_portada)" == "p2222222" ]] && bien "portada: la versión 2 quedó en línea" || mal "portada: tras publicar la 2, ahora.json no trae p2222222"
   bash "$AQUI/desplegar_portada.sh" "$E2" --volver >/dev/null 2>&1 || mal "portada: --volver falló"
   [[ "$(ver_portada)" == "p1111111" ]] && bien "portada: --volver regresó a la versión 1" || mal "portada: tras --volver, ahora.json no trae p1111111"
+  comprobar_android "con portada publicada"
 
   # 7) salud por entorno (con el otro presente) y el frente
   sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
+  if grep -q '^INFO   firma android: lista$' <<< "$sal" && grep -q '^INFO   apk: 1.0.0+5$' <<< "$sal"; then bien "salud.sh informa «firma android: lista» y «apk: 1.0.0+5»"
+  else mal "salud.sh no informó la firma y el APK como se esperaba"; fi
   if (( rc == 0 )) && grep -q 'frente: el Caddy de la máquina está en marcha' <<< "$sal"; then bien "salud.sh del segundo entorno pasa y comprueba el frente"
   else mal "salud.sh del segundo entorno salió con $rc: $(grep -E '^FALLA' <<< "$sal" | head -n 3 | tr '\n' ' ')"; fi
 
@@ -927,6 +976,7 @@ fase_apagar() {
     [[ "$FRENTE" == */misan/frente ]] && rm -rf -- "${FRENTE:?}"
     [[ "$FRENTE_WEB" == */misan/web ]] && rm -rf -- "${FRENTE_WEB:?}"
   fi
+  [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/firma"   # la firma de ENSAYO (en el servidor real vive en /opt/misan/firma y nadie la borra)
   rmdir "$RAIZ_MISAN/infra/lib" "$RAIZ_MISAN/infra" 2>/dev/null
   [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/infra"
   rmdir "$RAIZ_MISAN" "$MISAN_COPIAS" 2>/dev/null

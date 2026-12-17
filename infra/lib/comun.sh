@@ -102,3 +102,20 @@ anotar_salud() { # <bien|aviso|falla> <json>
   sql_en_base "select public.anotar_salud(:'estado', :'detalle');" "estado=$1" "detalle=$2" || true
   return 0
 }
+
+# APK de Android publicado en un entorno (lo escribe publicar_apk.sh en web/<entorno>/android/ultima.json).
+# Imprime «<version> <compilacion> <url>» o nada si no hay (o el archivo no es válido). Solo lee; sin secretos.
+# Uso: info=$(apk_publicado <entorno>)
+apk_publicado() {
+  python3 -I -c '
+import json, re, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+    v, c, u = d["version"], d["compilacion"], d["url"]
+    if (isinstance(v, str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v) and type(c) is int and c > 0
+            and isinstance(u, str) and u.startswith("https://") and " " not in u):
+        print(v, c, u)
+except Exception:
+    pass
+' "${RAIZ_MISAN}/web/$1/android/ultima.json" 2>/dev/null || true
+}
