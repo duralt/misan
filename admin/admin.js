@@ -24,7 +24,7 @@
   var SUBTITULOS = {
     personas: 'Quién usa MiSan y en qué sanes está.',
     avisos: 'Lo que MiSan le manda a la gente, canal por canal.',
-    reportes: 'Lo que la gente escribe desde «Reportar un problema».',
+    reportes: 'Lo que la gente escribe desde «Reportar un problema» y los errores que manda la app.',
     bitacora: 'Quién hizo qué en este panel, y qué está publicado.',
     accesos: 'Quién puede entrar a este panel y qué puede hacer en cada sección.'
   };
@@ -1028,7 +1028,7 @@
         fila: function (r) {
           var fila = h('button', { type: 'button', class: 'fila reporte', 'aria-pressed': 'false', on: { click: function () { elegir(r, fila); } } },
             diaYHora(r.creado),
-            h('span', { class: 'reporte-persona' }, (r.persona && r.persona.nombre) || 'Sin nombre'),
+            quienReporta(r, 'reporte-persona'),
             h('span', { class: 'reporte-texto', text: r.texto || '' }),
             h('span', { class: 'reporte-estado' }, pildoraReporte(r.estado)));
           porId[r.id] = fila;
@@ -1050,16 +1050,39 @@
   };
   function nombreEstadoReporte(e) { return (ESTADOS_REPORTE.filter(function (x) { return x[0] === e; })[0] || [0, bonito(e)])[1]; }
   function pildoraReporte(e) { return etiqueta(nombreEstadoReporte(e), e === 'abierto' ? 'rojo' : (e === 'resuelto' ? 'verde' : 'oro')); }
+  /* Reportes de alguien que todavía no había entrado: persona.id y persona.nombre vienen nulos. */
+  function sinSesion(r) { return !r.persona || (!r.persona.id && !r.persona.nombre); }
+  var ORIGENES = { error: 'Error de la app', persona: 'Lo escribió la persona' };
+  function origenDe(r) { return ORIGENES[r.origen] ? h('span', { class: 'origen origen-' + r.origen, text: ORIGENES[r.origen] }) : null; }
+  function quienReporta(r, clase) {
+    if (sinSesion(r)) {
+      return h('span', { class: clase + ' sin-sesion' }, h('span', { class: 'sin-sesion-nombre', text: 'Sin sesión' }),
+        h('span', { class: 'sin-sesion-linea', text: 'antes de entrar' }), origenDe(r));
+    }
+    return h('span', { class: clase }, h('span', { class: 'reporte-persona-nombre', text: r.persona.nombre || 'Sin nombre' }), origenDe(r));
+  }
+  /* Detalle técnico: letra fija, respeta los saltos de línea, siempre como texto. Abierto si es corto. */
+  function detalleTecnico(d) {
+    var t = d === null || d === undefined ? '' : String(d);
+    if (!t.trim()) { return null; }
+    var corto = t.length <= 400 && t.split('\n').length <= 6;
+    return h('details', { class: 'reporte-detalle', open: corto }, h('summary', { text: 'Detalle técnico' }), h('pre', { text: t }));
+  }
   function fichaReporte(r, editar, recargar, verFicha) {
-    var nombre = (r.persona && r.persona.nombre) || 'Sin nombre';
-    var puedeVer = r.persona && r.persona.id && nivelDe('personas') >= 1;
+    var anonimo = sinSesion(r);
+    var nombre = anonimo ? 'Sin sesión' : (r.persona.nombre || 'Sin nombre');
+    var puedeVer = !anonimo && r.persona.id && nivelDe('personas') >= 1;
     var botonFicha = puedeVer ? h('button', { type: 'button', class: 'btn btn-secundario btn-alto', on: { click: verFicha } }, icono('persona', 18), 'Ver su ficha') : null;
     var art = h('article', { class: 'ficha ficha-sombra reporte-ficha', 'aria-label': 'Reporte elegido' },
       h('p', { class: 'kicker', text: 'Reporte' }),
-      h('div', { class: 'reporte-quien' }, h('span', { class: 'avatar avatar-oro', 'aria-hidden': 'true', text: iniciales(nombre) }),
+      h('div', { class: 'reporte-quien' },
+        anonimo ? h('span', { class: 'avatar avatar-neutro', 'aria-hidden': 'true' }, icono('persona', 22))
+          : h('span', { class: 'avatar avatar-oro', 'aria-hidden': 'true', text: iniciales(nombre) }),
         h('div', { class: 'ficha-cab-texto' }, h('p', { class: 'reporte-nombre' }, nombre),
-          h('p', { class: 'reporte-cuando' }, fecha(r.creado, true), r.de_prueba ? ' · de prueba' : ''))),
+          h('p', { class: 'reporte-cuando' }, anonimo ? 'antes de entrar · ' : '', fecha(r.creado, true), r.de_prueba ? ' · de prueba' : ''))),
+      origenDe(r) ? h('p', { class: 'reporte-origen' }, origenDe(r)) : null,
       h('p', { class: 'reporte-texto', text: r.texto || '' }),
+      detalleTecnico(r.detalle),
       h('p', { class: 'reporte-donde', text: 'Pantalla: ' + (r.pantalla ? bonito(r.pantalla) : '—') + ' · Versión ' + (r.version || '—') }));
     if (!editar) {
       art.appendChild(h('p', { class: 'rotulo', text: 'Estado' }));

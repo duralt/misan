@@ -374,7 +374,7 @@ def marca_de_actividad_vencida_cierra_la_sesion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     # que termine de cargar lo que pide al entrar (resumen y contador de reportes) antes de contar
     expect(p.locator("#panel .vistazo")).to_be_visible()
-    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
     antes = len(api.llamadas)
     p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
     p.reload()
@@ -714,12 +714,12 @@ def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
 @prueba
 def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
-    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
     assert [x.strip() for x in p.locator("#menu button").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
     c.seccion("Reportes")
     filtros = p.locator("#panel .filtros button")
     expect(filtros).to_have_count(4)
-    expect(filtros.nth(0)).to_have_text("Abiertos2")
+    expect(filtros.nth(0)).to_have_text("Abiertos3")
     expect(filtros.nth(1)).to_have_text("Vistos0")
     expect(filtros.nth(2)).to_have_text("Resueltos1")
     expect(filtros.nth(3)).to_have_text("Todos")
@@ -727,7 +727,7 @@ def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
     cuentas = [a for a in api.llamadas_a("admin_reportes") if a.get("p_limite") == 1]
     assert {a["p_estado"] for a in cuentas} == {"abierto", "visto", "resuelto"}, cuentas
     filtros.nth(3).click()
-    expect(p.locator("#panel .reporte")).to_have_count(3)
+    expect(p.locator("#panel .reporte")).to_have_count(4)
     assert api.llamadas_a("admin_reportes")[-1]["p_estado"] is None
     filtros.nth(1).click()
     expect(p.locator("#panel .vacio-grande")).to_contain_text("No hay reportes vistos.")
@@ -830,6 +830,75 @@ def sin_desbordes_a_360_390_1024_y_1440(nav, base):
         c.limpio(); c.cerrar()
 
 
+# ---------- Reportes: sin sesión, origen y detalle técnico ----------
+@prueba
+def reportes_sin_sesion_no_revienta_ni_ofrece_ficha(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    fila = p.locator("#panel .reporte", has_text="Sin sesión")
+    expect(fila).to_contain_text("antes de entrar")
+    fila.click()
+    ficha = p.locator("#panel .reporte-ficha")
+    expect(ficha.locator(".reporte-nombre")).to_have_text("Sin sesión")
+    expect(ficha).to_contain_text("antes de entrar")
+    expect(ficha.locator(".avatar svg")).to_have_count(1)
+    expect(p.get_by_role("button", name="Ver su ficha")).to_have_count(0)
+    p.locator("#panel .filtros button", has_text="Todos").click()
+    expect(p.locator("#panel .reporte")).to_have_count(4)
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Sin sesión")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_sin_sesion_para_quien_solo_mira(nav, base):
+    c = Ctx(nav, base, sim.Api(rol="vista"), 390, 844); p = c.entrar(); c.seccion("Reportes")
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Sin sesión")
+    expect(p.get_by_role("button", name="Ver su ficha")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_origen_en_tabla_y_ficha(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    expect(p.locator("#panel .reporte", has_text="Sin sesión").locator(".origen")).to_have_text("Error de la app")
+    expect(p.locator("#panel .reporte", has_text="Falta mi número").locator(".origen")).to_have_text("Lo escribió la persona")
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    expect(p.locator("#panel .reporte-ficha .origen")).to_have_text("Error de la app")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_detalle_tecnico_como_texto_y_sin_desborde(nav, base):
+    for ancho, alto in ((1440, 900), (360, 740)):
+        c = Ctx(nav, base, sim.Api(), ancho, alto); p = c.entrar(); c.seccion("Reportes")
+        p.locator("#panel .reporte", has_text="Sin sesión").click()
+        det = p.locator("#panel .reporte-ficha .reporte-detalle")
+        expect(det.locator("summary")).to_contain_text("Detalle técnico")
+        det.locator("summary").click() if det.get_attribute("open") is None else None
+        pre = det.locator("pre")
+        expect(pre).to_be_visible()
+        texto = pre.text_content()
+        assert "en pedirCodigo (entrada.js:41)\n    en enviar" in texto, texto
+        assert "<b>sin negrita</b>" in texto
+        assert p.locator(".reporte-ficha b").count() == 0, "el detalle no debe volverse HTML"
+        assert pre.evaluate("e => getComputedStyle(e).whiteSpace") in ("pre", "pre-wrap")
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"{ancho}px: {malos}"
+        c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_sin_campos_nuevos_se_ven_como_antes(nav, base):
+    c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .reporte-ficha .origen")).to_have_count(0)
+    expect(p.locator("#panel .reporte-ficha .reporte-detalle")).to_have_count(0)
+    expect(p.locator("#panel .reporte", has_text="No me deja subir").locator(".origen")).to_have_count(0)
+    expect(p.locator("#panel .cab-sub")).to_have_text("Lo que la gente escribe desde «Reportar un problema» y los errores que manda la app.")
+    c.limpio(); c.cerrar()
+
+
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
@@ -859,6 +928,10 @@ def capturas(nav, base, carpeta):
         p.screenshot(path=str(carpeta / f"{tag}-12-avisos-confirmar-pausa.png"))
         c.seccion("Quién entra"); p.get_by_role("button", name="Quitar acceso").nth(1).click(); p.wait_for_timeout(200)
         p.screenshot(path=str(carpeta / f"{tag}-13-dialogo.png"))
+        p.click("#dlg-no")
+        c.seccion("Reportes"); p.locator("#panel .reporte", has_text="Sin sesión").click()
+        p.locator("#panel .reporte-detalle summary").click(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-14-reporte-sin-sesion.png"), full_page=True)
         c.cerrar()
 
 

@@ -489,3 +489,16 @@ select.oculto-visual:focus-visible+.segmento{outline:3px solid var(--tinta);outl
   .canal-whatsapp{flex-grow:1.45}
   .canal-notificacion,.canal-push{flex-grow:1.25}
 }
+
+/* Reportes: sin sesión, origen y detalle técnico */
+.reporte-persona{display:flex;flex-direction:column;gap:3px;min-width:0;white-space:normal}
+.reporte-persona-nombre,.sin-sesion-nombre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sin-sesion-nombre{font-style:italic;color:var(--cafe)}
+.sin-sesion-linea{font-size:13px;font-weight:400;color:var(--suave)}
+.origen{align-self:flex-start;display:inline-block;padding:1px 7px;border-radius:6px;border:1px solid var(--borde-campo);font-size:12px;font-weight:600;line-height:1.5;color:var(--cafe-claro);white-space:nowrap}
+.origen-error{border-color:#E3B9AC;color:var(--vino)}
+.avatar-neutro{width:44px;height:44px;background:var(--neutro);color:var(--cafe-claro)}
+.reporte-origen{margin-top:12px}
+.reporte-detalle{margin-top:12px;border:1px solid var(--borde);border-radius:12px;background:#fff;min-width:0}
+.reporte-detalle summary{cursor:pointer;padding:10px 14px;font-size:13px;font-weight:600;color:var(--cafe)}
+.reporte-detalle pre{margin:0;padding:0 14px 12px;max-height:16rem;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--tinta)}
