@@ -1,0 +1,108 @@
+# Compila la app para Android conectada a un entorno del servidor y deja el APK como descarga en GitHub
+# (una «prerelease»). Es un APK DE PRUEBA: va firmado con una llave de pruebas que cambia en cada compilación,
+# así que para instalar uno nuevo hay que desinstalar el anterior. No es el que se sube a Google Play.
+name: Android · APK de prueba
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'A qué servidor se conecta el APK: piloto = el de verdad · pruebas = el de los robots'
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+      commit:
+        description: 'Commit de main que se compila (40 letras). Vacío = el último'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Revisar lo pedido
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ -n "$COMMIT" ] && ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::El commit va completo: 40 letras y números"; exit 1; fi
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || 'main' }}
+          path: _app
+          fetch-depth: 0
+      - name: Comprobar que el commit es de main
+        working-directory: _app
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::Ese commit no está en main"; exit 1; }
+          echo "::notice::APK a compilar: $(git rev-parse --short=8 HEAD) · $(grep -m1 '^version:' pubspec.yaml)"
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: misan
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Leer del servidor a dónde va la app
+        id: destino
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+          if ! [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then echo "::error::El entorno «$ENTORNO» no tiene nombre para la app"; exit 1; fi
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - name: Compilar el APK
+        working-directory: _app
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          APP_HOST: ${{ steps.destino.outputs.host }}
+        run: |
+          set -euo pipefail
+          bash ../.github/scripts/servidor_llaves.sh "$ENTORNO" app "$RUNNER_TEMP/ll"
+          url="$(cat "$RUNNER_TEMP/ll/url")"
+          flutter pub get > pub.log 2>&1 || { tail -n 30 pub.log; echo "::error::No se pudieron bajar las dependencias"; exit 1; }
+          if ! flutter build apk --release \
+              --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll/anon")" \
+              --dart-define=MISAN_APP="https://$APP_HOST" > build.log 2>&1; then
+            echo "::error::ANDROID no compiló: $(grep -vE '^\s*$' build.log | grep -iE 'error|exception|what went wrong|failed|could not' | head -12 | cut -c1-220 | tr '\n' '|')"
+            tail -n 80 build.log
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ll"
+          ls -la build/app/outputs/flutter-apk/
+      - name: Dejar el APK para descargar
+        working-directory: _app
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          sha="$(git rev-parse --short=8 HEAD)"
+          etiqueta="apk-$ver-$sha-$ENTORNO"
+          nombre="MiSan-$ver-$ENTORNO.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/$nombre"
+          gh release delete "$etiqueta" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag > /dev/null 2>&1 || true
+          gh release create "$etiqueta" "$RUNNER_TEMP/$nombre" -R "$GITHUB_REPOSITORY" --prerelease --target "$(git rev-parse HEAD)" \
+            --title "MiSan $ver para Android · APK de prueba ($ENTORNO)" \
+            --notes "APK de prueba, conectado al servidor «$ENTORNO». No es la versión de Google Play. Para instalar uno más nuevo hay que desinstalar este primero."
+          echo "::notice::APK listo ($(du -h "$RUNNER_TEMP/$nombre" | cut -f1)): https://github.com/$GITHUB_REPOSITORY/releases/download/$etiqueta/$nombre"

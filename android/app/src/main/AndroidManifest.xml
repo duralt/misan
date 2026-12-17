@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sin esto la app compilada para publicar no puede hablar con el servidor. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="misan"
+        android:label="MiSan"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
