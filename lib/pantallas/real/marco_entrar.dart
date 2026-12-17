@@ -78,10 +78,10 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
             const Positioned.fill(
               child: ExcludeSemantics(child: IgnorePointer(child: CustomPaint(painter: _PintorFondoEntrar()))),
             ),
-            CustomScrollView(
-              slivers: <Widget>[
-                SliverFillRemaining(
-                  hasScrollBody: false,
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints caja) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: caja.maxHeight),
                   child: Stack(
                     fit: StackFit.passthrough,
                     children: <Widget>[
@@ -167,7 +167,7 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ],
         ),
