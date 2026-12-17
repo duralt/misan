@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/pantallas/real/principal_real.dart' show PantallaPrincipalReal;
 import 'package:misan/main.dart';
 import 'package:misan/real/sesion_real.dart';
 import 'package:misan/servidor/servidor.dart';
@@ -163,7 +164,9 @@ void main() {
       telefonoReal(tester);
       await tester.pumpWidget(MisanApp(rutaInicial: ruta));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
+      // Llega a las pestañas del modo real (Inicio o Sanes), con su barra de abajo.
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(PantallaPrincipalReal), findsOneWidget);
       expect(find.textContaining('San de la oficina'), findsNothing);
       await cerrar(tester);
     });
