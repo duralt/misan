@@ -37,6 +37,13 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
     required this.marcaAcento,
     required this.gorroCuerpo,
     required this.gorroBorde,
+    this.elevadoDado,
+    this.enlaceDado,
+    this.rellenoDado,
+    this.sobreRellenoDado,
+    this.fichaDeDado,
+    this.fichaADado,
+    this.sobreFichaSuaveDado,
   });
 
   /// Degradado de la banda: extremo de arriba a la izquierda.
@@ -123,6 +130,54 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
   /// Gorrito: borde y pompón.
   final Color gorroBorde;
 
+  // ---------- 0.37.0: pantallas del teléfono por capas ----------
+  // Los que una paleta no da se sacan de los suyos (ver los «get» de abajo).
+
+  /// Capa elevada (píldoras de datos, avatares, pestañas de segmento), si la paleta la da.
+  final Color? elevadoDado;
+
+  /// Enlaces y acentos de texto, si la paleta los da.
+  final Color? enlaceDado;
+
+  /// Botones llenos, si la paleta los da.
+  final Color? rellenoDado;
+
+  /// Texto sobre el botón lleno, si la paleta lo da.
+  final Color? sobreRellenoDado;
+
+  /// La ficha grande «Te toca»: degradado, si la paleta lo da.
+  final Color? fichaDeDado;
+  final Color? fichaADado;
+
+  /// Texto secundario sobre la ficha «Te toca», si la paleta lo da.
+  final Color? sobreFichaSuaveDado;
+
+  /// Si la paleta es oscura (por su tarjeta).
+  bool get esOscura => tarjeta.computeLuminance() < 0.2;
+
+  /// Capa elevada sobre la tarjeta: píldoras de datos, avatares, fondo de las pestañas de segmento.
+  Color get elevado => elevadoDado ?? Color.lerp(tarjeta, borde, 0.5)!;
+
+  /// Enlaces y acentos de texto («Nuevo san», «Copiar»): siempre con contraste AA sobre el papel.
+  Color get enlace => enlaceDado ?? primario;
+
+  /// Botones llenos («Pagar», «Invitar», «Ya se la envié»).
+  Color get relleno => rellenoDado ?? primario;
+
+  /// Texto sobre [relleno].
+  Color get sobreRelleno => sobreRellenoDado ?? sobrePrimario;
+
+  /// Ficha grande «Te toca»: degradado de [fichaDe] a [fichaA], con [sobreBanda] encima.
+  Color get fichaDe => fichaDeDado ?? bandaA;
+  Color get fichaA => fichaADado ?? bandaDe;
+
+  /// Texto secundario sobre la ficha «Te toca».
+  Color get sobreFichaSuave => sobreFichaSuaveDado ?? sobreBandaSuave;
+
+  /// Píldora de «todo bien» («En marcha», «Cobras RD\$…»): texto y fondo.
+  Color get exito => esOscura ? const Color(0xFF8FD0AA) : const Color(0xFF1F5134);
+  Color get exitoFondo => esOscura ? const Color(0xFF173324) : const Color(0xFFD7E9DF);
+
   @override
   ColoresMiSan copyWith({
     Color? bandaDe,
@@ -153,6 +208,13 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
     Color? marcaAcento,
     Color? gorroCuerpo,
     Color? gorroBorde,
+    Color? elevadoDado,
+    Color? enlaceDado,
+    Color? rellenoDado,
+    Color? sobreRellenoDado,
+    Color? fichaDeDado,
+    Color? fichaADado,
+    Color? sobreFichaSuaveDado,
   }) {
     return ColoresMiSan(
       bandaDe: bandaDe ?? this.bandaDe,
@@ -183,6 +245,13 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
       marcaAcento: marcaAcento ?? this.marcaAcento,
       gorroCuerpo: gorroCuerpo ?? this.gorroCuerpo,
       gorroBorde: gorroBorde ?? this.gorroBorde,
+      elevadoDado: elevadoDado ?? this.elevadoDado,
+      enlaceDado: enlaceDado ?? this.enlaceDado,
+      rellenoDado: rellenoDado ?? this.rellenoDado,
+      sobreRellenoDado: sobreRellenoDado ?? this.sobreRellenoDado,
+      fichaDeDado: fichaDeDado ?? this.fichaDeDado,
+      fichaADado: fichaADado ?? this.fichaADado,
+      sobreFichaSuaveDado: sobreFichaSuaveDado ?? this.sobreFichaSuaveDado,
     );
   }
 
@@ -218,6 +287,13 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
       marcaAcento: Color.lerp(marcaAcento, other.marcaAcento, t)!,
       gorroCuerpo: Color.lerp(gorroCuerpo, other.gorroCuerpo, t)!,
       gorroBorde: Color.lerp(gorroBorde, other.gorroBorde, t)!,
+      elevadoDado: Color.lerp(elevadoDado, other.elevadoDado, t),
+      enlaceDado: Color.lerp(enlaceDado, other.enlaceDado, t),
+      rellenoDado: Color.lerp(rellenoDado, other.rellenoDado, t),
+      sobreRellenoDado: Color.lerp(sobreRellenoDado, other.sobreRellenoDado, t),
+      fichaDeDado: Color.lerp(fichaDeDado, other.fichaDeDado, t),
+      fichaADado: Color.lerp(fichaADado, other.fichaADado, t),
+      sobreFichaSuaveDado: Color.lerp(sobreFichaSuaveDado, other.sobreFichaSuaveDado, t),
     );
   }
 }
@@ -297,8 +373,13 @@ const ColoresMiSan _flamboyanClaro = ColoresMiSan(
   marcaAcento: Color(0xFFF2B33D),
   gorroCuerpo: Color(0xFFE5483A),
   gorroBorde: Color(0xFFFFFFFF),
+  elevadoDado: Color(0xFFF3E9E2),
+  fichaDeDado: Color(0xFFA8341F),
+  fichaADado: Color(0xFF8E2B19),
 );
 
+/// Flamboyán oscuro «por capas» (0.37.0): fondo, tarjeta y capa elevada cada vez más claros, con su borde; botones
+/// llenos en rojo y enlaces en ámbar (el rojo como texto sobre el fondo oscuro no llega a AA).
 const ColoresMiSan _flamboyanOscuro = ColoresMiSan(
   bandaDe: Color(0xFF4A140C),
   bandaA: Color(0xFF7A2416),
@@ -312,12 +393,12 @@ const ColoresMiSan _flamboyanOscuro = ColoresMiSan(
   secundarioClaro: Color(0xFF3A2A10),
   sobreSecundarioClaro: Color(0xFFFCEBC2),
   acento: Color(0xFFF2B33D),
-  superficie: Color(0xFF141110),
-  tarjeta: Color(0xFF1E1A18),
-  borde: Color(0xFF3A322E),
-  contorno: Color(0xFF7D706A),
-  tinta: Color(0xFFF1E9E4),
-  tintaSuave: Color(0xFFC2B4AC),
+  superficie: Color(0xFF17100E),
+  tarjeta: Color(0xFF221714),
+  borde: Color(0xFF3A2A25),
+  contorno: Color(0xFF8C776D),
+  tinta: Color(0xFFF5ECE6),
+  tintaSuave: Color(0xFFBBA79D),
   error: Color(0xFFF2B8B5),
   errorFondo: Color(0xFF601410),
   pendiente: Color(0xFFF2D38A),
@@ -328,6 +409,13 @@ const ColoresMiSan _flamboyanOscuro = ColoresMiSan(
   marcaAcento: Color(0xFFF2B33D),
   gorroCuerpo: Color(0xFFE5483A),
   gorroBorde: Color(0xFFFFFFFF),
+  elevadoDado: Color(0xFF2D1F1B),
+  enlaceDado: Color(0xFFF2B33D),
+  rellenoDado: Color(0xFFC2452D),
+  sobreRellenoDado: Color(0xFFFFF7F2),
+  fichaDeDado: Color(0xFFC2452D),
+  fichaADado: Color(0xFF8E2B19),
+  sobreFichaSuaveDado: Color(0xFFFFF7F2),
 );
 
 const ColoresMiSan _larimarClaro = ColoresMiSan(

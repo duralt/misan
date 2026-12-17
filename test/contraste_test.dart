@@ -65,6 +65,19 @@ void main() {
           ('sobreBandaSuave/bandaA', k.sobreBandaSuave, k.bandaA, 4.5),
           ('primario (texto)/superficie', k.primario, k.superficie, 4.5),
           ('secundario (ícono)/superficie', k.secundario, k.superficie, 3.0),
+          // 0.37.0: pantallas del teléfono por capas.
+          ('tinta/elevado', k.tinta, k.elevado, 4.5),
+          ('tintaSuave/elevado', k.tintaSuave, k.elevado, 4.5),
+          ('enlace/superficie', k.enlace, k.superficie, 4.5),
+          ('enlace/tarjeta', k.enlace, k.tarjeta, 4.5),
+          ('sobreRelleno/relleno', k.sobreRelleno, k.relleno, 4.5),
+          ('exito/exitoFondo', k.exito, k.exitoFondo, 4.5),
+          ('sobreBanda/fichaDe', k.sobreBanda, k.fichaDe, 4.5),
+          ('sobreBanda/fichaA', k.sobreBanda, k.fichaA, 4.5),
+          ('sobreFichaSuave/fichaDe', k.sobreFichaSuave, k.fichaDe, 4.5),
+          ('sobreFichaSuave/fichaA', k.sobreFichaSuave, k.fichaA, 4.5),
+          ('fichaA (botón de la ficha)/sobreBanda', k.fichaA, k.sobreBanda, 4.5),
+          ('sobrePrimarioClaro/primarioClaro (píldora de alerta)', k.sobrePrimarioClaro, k.primarioClaro, 4.5),
         ];
         for (final (String, Color, Color, double) par in pares) {
           expect(_contraste(par.$2, par.$3), greaterThanOrEqualTo(par.$4),
@@ -73,6 +86,23 @@ void main() {
       });
     }
   }
+
+  test('Flamboyán oscuro va por capas: fondo, tarjeta, elevado y borde de la maqueta; rojo lleno y enlaces ámbar', () {
+    final ColoresMiSan k = paletasMiSan.first.oscuro;
+    expect(k.superficie, const Color(0xFF17100E));
+    expect(k.tarjeta, const Color(0xFF221714));
+    expect(k.elevado, const Color(0xFF2D1F1B));
+    expect(k.borde, const Color(0xFF3A2A25));
+    expect(k.tinta, const Color(0xFFF5ECE6));
+    expect(k.tintaSuave, const Color(0xFFBBA79D));
+    expect(k.relleno, const Color(0xFFC2452D));
+    expect(k.enlace, const Color(0xFFF2B33D));
+    // El rojo como texto sobre el fondo oscuro no llega a AA: por eso los enlaces van en ámbar.
+    expect(_contraste(k.relleno, k.superficie), lessThan(4.5));
+    // Cada capa es más clara que la de abajo.
+    expect(_luminancia(k.tarjeta), greaterThan(_luminancia(k.superficie)));
+    expect(_luminancia(k.elevado), greaterThan(_luminancia(k.tarjeta)));
+  });
 
   test('son 7 paletas y «Ámbar de noche» es la única solo oscura', () {
     expect(paletasMiSan.length, 7);
