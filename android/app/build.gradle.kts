@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firma fija de MiSan: la guarda el servidor y el flujo «Android · APK» la trae solo para compilar
+// (ver infra/firma_android.sh). Llega por variables de entorno; sin ellas se firma con la llave de pruebas.
+val firmaAlmacen: String? = System.getenv("MISAN_FIRMA_ALMACEN")?.takeIf { it.isNotBlank() }
+val firmaClave: String? = System.getenv("MISAN_FIRMA_CLAVE_ARCHIVO")?.takeIf { it.isNotBlank() }
+    ?.let { java.io.File(it).readText().trim() }
+
 android {
     namespace = "com.misanrd.misan"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +35,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (firmaAlmacen != null && firmaClave != null) {
+            create("misan") {
+                storeFile = java.io.File(firmaAlmacen)
+                storeType = "pkcs12"
+                storePassword = firmaClave
+                keyAlias = System.getenv("MISAN_FIRMA_ALIAS")?.takeIf { it.isNotBlank() } ?: "misan"
+                keyPassword = firmaClave
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Con la firma fija, una APK nueva se instala encima de la anterior. Sin ella (compilar en casa),
+            // la llave de pruebas: sirve para probar, pero obliga a desinstalar antes.
+            signingConfig = signingConfigs.findByName("misan") ?: signingConfigs.getByName("debug")
         }
     }
 }

@@ -1,6 +1,10 @@
-# Compila la app para Android conectada a un entorno del servidor y deja el APK como descarga en GitHub
-# (una «prerelease»). Es un APK DE PRUEBA: va firmado con una llave de pruebas que cambia en cada compilación,
-# así que para instalar uno nuevo hay que desinstalar el anterior. No es el que se sube a Google Play.
+# Compila la app para Android conectada a un entorno del servidor, la firma con la FIRMA FIJA de MiSan y deja
+# el APK como descarga en GitHub (una «prerelease»). Con «avisar», además lo publica en el dominio de la portada
+# (https://<portada>/android/) y quien ya tiene la app instalada ve «Hay una versión nueva de MiSan».
+#
+# La firma fija vive SOLO en el servidor (infra/firma_android.sh la crea la primera vez). Este flujo la trae a
+# una carpeta temporal para compilar, comprueba que el APK salió firmado con ella y la borra. Nunca se imprime.
+# Con la misma firma, un APK nuevo se instala encima del anterior. No es el que se sube a Google Play.
 name: Android · APK de prueba
 
 on:
@@ -15,6 +19,10 @@ on:
         description: 'Commit de main que se compila (40 letras). Vacío = el último'
         type: string
         default: ''
+      avisar:
+        description: 'Publicarlo en el dominio y avisar a quien ya tiene la app instalada (si no, solo queda en GitHub)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -61,6 +69,36 @@ jobs:
           host="$(ssh servidor "grep -m1 '^APP_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
           if ! [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then echo "::error::El entorno «$ENTORNO» no tiene nombre para la app"; exit 1; fi
           echo "host=$host" >> "$GITHUB_OUTPUT"
+          # El dominio de la portada: ahí se publica el APK y ahí lee la app si hay versión nueva.
+          portada="$(ssh servidor "grep -m1 '^PORTADA_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+          if [[ "$portada" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
+            echo "portada=$portada" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::El entorno «$ENTORNO» no tiene portada: el APK sale sin aviso de versión nueva"
+          fi
+      - name: Traer la firma fija del servidor
+        id: firma
+        run: |
+          set -euo pipefail
+          ssh servidor "test -f ~/infra/firma_android.sh && test -f ~/infra/publicar_apk.sh" \
+            || { echo "::error::Al servidor le faltan firma_android.sh / publicar_apk.sh: corre «Servidor · instalar» con la rama nueva"; exit 1; }
+          linea="$(ssh servidor "bash ~/infra/firma_android.sh --asegurar" | tail -n 1)"
+          huella="$(sed -n 's/^FIRMA lista sha256=\([0-9a-f]\{64\}\) creada=\(si\|no\)$/\1/p' <<<"$linea")"
+          [ -n "$huella" ] || { echo "::error::El servidor no devolvió la firma"; exit 1; }
+          grep -q 'creada=si$' <<<"$linea" && echo "::warning::FIRMA de Android creada AHORA en el servidor: los APK anteriores no se actualizan encima (hay que desinstalarlos una vez)"
+          rutas="$(ssh servidor "bash ~/infra/firma_android.sh --rutas")"
+          almacen="$(sed -n 's/^ALMACEN=//p' <<<"$rutas")"; clave="$(sed -n 's/^CLAVE=//p' <<<"$rutas")"
+          for r in "$almacen" "$clave"; do
+            [[ "$r" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "::error::El servidor devolvió una ruta de firma rara"; exit 1; }
+          done
+          umask 077
+          install -d -m 700 "$RUNNER_TEMP/firma"
+          scp -q "servidor:$almacen" "$RUNNER_TEMP/firma/android.p12"
+          scp -q "servidor:$clave" "$RUNNER_TEMP/firma/clave"
+          [ -s "$RUNNER_TEMP/firma/android.p12" ] && [ -s "$RUNNER_TEMP/firma/clave" ] || { echo "::error::La firma llegó vacía"; exit 1; }
+          echo "::add-mask::$(tr -d '\r\n' < "$RUNNER_TEMP/firma/clave")"
+          echo "huella=$huella" >> "$GITHUB_OUTPUT"
+          echo "::notice::FIRMA fija lista (certificado ${huella:0:16}…)"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -75,20 +113,45 @@ jobs:
         env:
           ENTORNO: ${{ inputs.entorno }}
           APP_HOST: ${{ steps.destino.outputs.host }}
+          PORTADA_HOST: ${{ steps.destino.outputs.portada }}
+          MISAN_FIRMA_ALMACEN: ${{ runner.temp }}/firma/android.p12
+          MISAN_FIRMA_CLAVE_ARCHIVO: ${{ runner.temp }}/firma/clave
+          MISAN_FIRMA_ALIAS: misan
         run: |
           set -euo pipefail
           bash ../.github/scripts/servidor_llaves.sh "$ENTORNO" app "$RUNNER_TEMP/ll"
           url="$(cat "$RUNNER_TEMP/ll/url")"
+          aviso=""
+          [ -n "$PORTADA_HOST" ] && aviso="https://$PORTADA_HOST/android/ultima.json"
           flutter pub get > pub.log 2>&1 || { tail -n 30 pub.log; echo "::error::No se pudieron bajar las dependencias"; exit 1; }
-          if ! flutter build apk --release \
+          # Solo teléfonos (ARM de 32 y 64 bits): sin la parte de emuladores el APK pesa un tercio menos.
+          if ! flutter build apk --release --target-platform android-arm,android-arm64 \
               --dart-define=MISAN_URL="$url" --dart-define=MISAN_ANON="$(cat "$RUNNER_TEMP/ll/anon")" \
-              --dart-define=MISAN_APP="https://$APP_HOST" > build.log 2>&1; then
+              --dart-define=MISAN_APP="https://$APP_HOST" --dart-define=MISAN_APK_AVISO="$aviso" > build.log 2>&1; then
             echo "::error::ANDROID no compiló: $(grep -vE '^\s*$' build.log | grep -iE 'error|exception|what went wrong|failed|could not' | head -12 | cut -c1-220 | tr '\n' '|')"
             tail -n 80 build.log
             exit 1
           fi
           rm -rf "$RUNNER_TEMP/ll"
           ls -la build/app/outputs/flutter-apk/
+      - name: Comprobar que el APK lleva la firma fija
+        working-directory: _app
+        env:
+          HUELLA: ${{ steps.firma.outputs.huella }}
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          firmador="$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
+          [ -x "$firmador" ] || { echo "::error::No encuentro apksigner para comprobar la firma"; exit 1; }
+          tiene="$("$firmador" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ' :' | tr 'A-F' 'a-f')"
+          if [ "$tiene" != "$HUELLA" ]; then
+            echo "::error::El APK NO salió con la firma fija (tiene ${tiene:0:16}…): no se publica"
+            exit 1
+          fi
+          echo "::notice::APK firmado con la firma fija (${tiene:0:16}…)"
+      - name: Borrar la firma de esta máquina
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/firma" "$RUNNER_TEMP/ll"
       - name: Dejar el APK para descargar
         working-directory: _app
         env:
@@ -104,5 +167,32 @@ jobs:
           gh release delete "$etiqueta" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag > /dev/null 2>&1 || true
           gh release create "$etiqueta" "$RUNNER_TEMP/$nombre" -R "$GITHUB_REPOSITORY" --prerelease --target "$(git rev-parse HEAD)" \
             --title "MiSan $ver para Android · APK de prueba ($ENTORNO)" \
-            --notes "APK de prueba, conectado al servidor «$ENTORNO». No es la versión de Google Play. Para instalar uno más nuevo hay que desinstalar este primero."
+            --notes "APK de prueba, conectado al servidor «$ENTORNO», con la firma fija de MiSan: se instala encima de uno anterior que también la tenga (desde la 0.38.0). No es la versión de Google Play."
           echo "::notice::APK listo ($(du -h "$RUNNER_TEMP/$nombre" | cut -f1)): https://github.com/$GITHUB_REPOSITORY/releases/download/$etiqueta/$nombre"
+      - name: Publicarlo en el dominio y avisar
+        if: ${{ inputs.avisar && steps.destino.outputs.portada != '' }}
+        working-directory: _app
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          PORTADA_HOST: ${{ steps.destino.outputs.portada }}
+        run: |
+          set -euo pipefail
+          linea="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          ver="${linea%%+*}"; comp="${linea##*+}"
+          [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$comp" =~ ^[0-9]+$ ]] || { echo "::error::No entiendo la versión de pubspec.yaml"; exit 1; }
+          remoto="/tmp/misan-apk-$GITHUB_RUN_ID.apk"
+          scp -q build/app/outputs/flutter-apk/app-release.apk "servidor:$remoto"
+          salida="$(ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO $remoto $ver $comp; rc=\$?; rm -f $remoto; exit \$rc")"
+          echo "$salida" | tail -n 3
+          # Comprobarlo desde fuera, como lo verá un teléfono.
+          json="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/android/ultima.json?t=$GITHUB_RUN_ID")"
+          enlace="$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["compilacion"]==int(sys.argv[1]) and d["version"]==sys.argv[2], d; print(d["url"])' "$comp" "$ver" <<<"$json")" \
+            || { echo "::error::ultima.json en línea no dice $ver+$comp"; exit 1; }
+          [[ "$enlace" == "https://$PORTADA_HOST/android/"*.apk ]] || { echo "::error::ultima.json apunta fuera del dominio"; exit 1; }
+          tipo="$(curl -fsSI --max-time 20 "$enlace" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Tt]ype: //p' | head -n 1)"
+          [ "$tipo" = "application/vnd.android.package-archive" ] || { echo "::error::El APK en línea no sale como APK (tipo: $tipo)"; exit 1; }
+          echo "::notice::APK $ver+$comp EN LÍNEA: $enlace · quien tenga una versión anterior con aviso verá «Hay una versión nueva de MiSan»"
+      - name: Sin aviso
+        if: ${{ !inputs.avisar }}
+        run: |
+          echo "::notice::APK sin publicar en el dominio (avisar=no). Nadie recibe aviso; queda solo en GitHub"
