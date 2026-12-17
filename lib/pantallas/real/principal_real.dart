@@ -37,17 +37,9 @@ import 'pagos_escritorio.dart';
 import '../../widgets/ficha_te_toca.dart';
 import 'barra_san_real.dart' show borrarBorradorConAviso, seguirBorradorReal;
 import 'pagos_real.dart'
-    show
-        ArgumentosPagarReal,
-        SeccionYaPagados,
-        diaYFecha,
-        filasDePagosReal,
-        filasMasAdelanteReal,
-        lineaMasAdelanteReal,
-        queDePagosPorConfirmar,
-        resumenDePagosReal;
+    show ArgumentosPagarReal, diaYFecha, filasDePagosReal, hijosDePagosTelefono, queDePagosPorConfirmar, resumenDePagosReal;
 import '../../widgets/piezas_telefono.dart';
-import '../../widgets/tarjeta_san.dart' show TarjetaSan, textoDeEstadoSan;
+import '../../widgets/tarjeta_san.dart' show TarjetaSan, sanVivo, textoDeEstadoSan;
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
@@ -603,19 +595,38 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             ),
         ]),
       ],
-      EtiquetaSeccion('Tus sanes', accion: _botonNuevoSan(context)),
+      // Con sanes, «Ver todos» lleva a la pestaña Sanes (ahí está «Nuevo san»: junto a «Ver todos» no cabe a 320 px con
+      // letra 1.3×). Sin sanes, «Nuevo san» se queda aquí.
+      EtiquetaSeccion('Tus sanes', accion: _sanes.isEmpty ? _botonNuevoSan(context) : _botonVerTodos(context)),
       if (_sanes.isEmpty)
         Tarjeta(hijos: <Widget>[
           _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.', 'Crea uno o entra con una invitación.'),
         ])
+      else if (_sanesVivos.isEmpty)
+        Tarjeta(hijos: <Widget>[
+          _filaVacia(IconoMiSan.ronda, 'Ningún san en marcha', 'Los terminados están en Sanes.'),
+        ])
       else
-        for (final San s in _sanes) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+        for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
       Padding(
         padding: EdgeInsets.fromLTRB(16, _sanes.isEmpty ? 12 : 4, 16, 0),
         child: _botonesDeAbajo(context),
       ),
     ];
   }
+
+  /// Los sanes que siguen vivos (armándose o en marcha): los únicos de Inicio en el teléfono.
+  List<San> get _sanesVivos => <San>[for (final San s in _sanes) if (sanVivo(sanesReales.estadoDe[s.id] ?? '')) s];
+
+  /// Los terminados y cancelados (en Sanes, aparte y al final).
+  List<San> get _sanesTerminados => <San>[for (final San s in _sanes) if (!sanVivo(sanesReales.estadoDe[s.id] ?? '')) s];
+
+  /// «Ver todos» junto a «Tus sanes» en Inicio: la pestaña Sanes, con la lista completa.
+  Widget _botonVerTodos(BuildContext context) => TextButton(
+        style: estiloEnlace(context),
+        onPressed: () => irAPestana(1),
+        child: const Text('Ver todos', semanticsLabel: 'Ver todos los sanes'),
+      );
 
   /// «+ Nuevo san» junto a «Tus sanes»: abre la hoja de crear un san o unirme con un código.
   Widget _botonNuevoSan(BuildContext context) => TextButton.icon(
@@ -811,21 +822,41 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   }
 
   Widget _pestanaSanes(BuildContext context) {
+    final bool telefono = !esEscritorio(context);
     return Column(
       children: <Widget>[
-        BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
+        if (telefono)
+          CabeceraPestana(titulo: 'Sanes', linea: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes)
+        else
+          BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 if (_sanes.isEmpty)
-                  Grupo(sangria: 72, hijos: <Widget>[
-                    _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
-                  ])
-                else
+                  telefono
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Tarjeta(hijos: <Widget>[
+                            _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                          ]),
+                        )
+                      : Grupo(sangria: 72, hijos: <Widget>[
+                          _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                        ])
+                else if (telefono) ...<Widget>[
+                  const SizedBox(height: 16),
+                  // Todos: primero los vivos; los terminados y cancelados, aparte y al final.
+                  for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+                  if (_sanesTerminados.isNotEmpty) ...<Widget>[
+                    const EtiquetaSeccion('Terminados', margen: EdgeInsets.fromLTRB(20, 10, 16, 8)),
+                    for (final San s in _sanesTerminados) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
+                  ],
+                ] else
                   for (final San s in _sanes) _tarjetaSan(context, s),
                 _sinTerminar(context),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: OutlinedButton.icon(
+                    style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Nuevo san'),
@@ -834,6 +865,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: OutlinedButton.icon(
+                    style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
                     icon: const Icon(Icons.calculate_outlined),
                     label: const Text('Calculadora'),
@@ -841,7 +873,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _botonUnirme(context),
+                  child: telefono
+                      ? OutlinedButton.icon(
+                          style: estiloContorno(context),
+                          onPressed: () => Navigator.of(context).pushNamed('/unirme'),
+                          icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.tinta),
+                          label: const Text('Unirme con un código'),
+                        )
+                      : _botonUnirme(context),
                 ),
               ]),
         ),
@@ -970,7 +1009,17 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
   /// «Sin terminar» en Sanes: los borradores del servidor, con «Seguir» y «Borrar».
   Widget _sinTerminar(BuildContext context) {
     if (sanesReales.borradores.isEmpty) return const SizedBox.shrink();
-    return Grupo(titulo: 'Sin terminar', hijos: <Widget>[
+    if (!esEscritorio(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+        const EtiquetaSeccion('Sin terminar'),
+        Tarjeta(hijos: _filasSinTerminar(context)),
+      ]);
+    }
+    return Grupo(titulo: 'Sin terminar', hijos: _filasSinTerminar(context));
+  }
+
+  List<Widget> _filasSinTerminar(BuildContext context) {
+    return <Widget>[
       for (final BorradorReal b in sanesReales.borradores)
         Fila(
           titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
@@ -984,7 +1033,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
             ],
           ),
         ),
-    ]);
+    ];
   }
 
   /// Pagos en computadora: tabla y panel «Pagar mi cuota» (ver [PagosEscritorio]). Lo que no es una cuota (salidas,
@@ -996,31 +1045,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     if (esEscritorio(context)) return _pagosEscritorio(context);
     return Column(
       children: <Widget>[
-        const BandaPestana(titulo: 'Pagos', subtitulo: 'Tus cuotas y lo que falta confirmar'),
-        Expanded(
-          child: _cuerpo(() => <Widget>[
-                Grupo(titulo: 'Para ahora', sangria: 72, hijos: <Widget>[
-                  if (filasDePagosReal(context).isEmpty)
-                    _filaVacia(IconoMiSan.cuota, 'Nada por ahora', textoPagosLuego)
-                  else
-                    ...filasDePagosReal(context),
-                ]),
-                if (filasMasAdelanteReal(context).isNotEmpty)
-                  Grupo(
-                    titulo: 'Más adelante',
-                    sangria: 72,
-                    hijos: <Widget>[
-                      if (lineaMasAdelanteReal() != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Text(lineaMasAdelanteReal()!, style: Theme.of(context).textTheme.bodyMedium),
-                        ),
-                      ...filasMasAdelanteReal(context),
-                    ],
-                  ),
-                const SeccionYaPagados(),
-              ]),
-        ),
+        const CabeceraPestana(titulo: 'Pagos', linea: 'Tus cuotas y lo que falta confirmar'),
+        Expanded(child: _cuerpo(() => hijosDePagosTelefono(context, textoVacio: textoPagosLuego))),
       ],
     );
   }
@@ -1073,7 +1099,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     final String correo = sesionReal.actual?.correo ?? '';
     return Column(
       children: <Widget>[
-        BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
+        if (esEscritorio(context))
+          BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes)
+        else
+          CabeceraPestana(titulo: 'Perfil', linea: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Padding(

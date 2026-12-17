@@ -117,8 +117,10 @@ void main() {
         expect(find.text('Se está armando: falta empezarlo'), findsOneWidget);
         // Tus sanes: las tarjetas con su píldora, «Nuevo san», «Unirme con un código» y «Calculadora».
         expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
-        expect(find.widgetWithText(TextButton, 'Nuevo san'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Ver todos'), findsOneWidget);
         expect(find.byType(TarjetaSan), findsNWidgets(2));
+        // «Compartir invitación» solo en el san que Ana organiza y se está armando.
+        expect(find.byTooltip('Compartir invitación'), findsOneWidget);
         expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
         expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
@@ -132,7 +134,7 @@ void main() {
     }
   }
 
-  testWidgets('Inicio: «Pagar mi cuota» abre esa cuota; «Pago por confirmar», la revisión; «Nuevo san», la hoja',
+  testWidgets('Inicio: «Pagar mi cuota» abre esa cuota; «Pago por confirmar», la revisión; «Ver todos», la pestaña Sanes',
       (WidgetTester tester) async {
     prepararReal(servidorCompleto());
     telefono(tester, 360, ThemeMode.light);
@@ -147,10 +149,98 @@ void main() {
     expect(find.byType(CabeceraPestana), findsNothing);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Ver todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sanes'), findsWidgets);
+    expect(find.widgetWithText(OutlinedButton, 'Nuevo san'), findsOneWidget);
+    expect(find.text('Tus cuotas y lo que falta confirmar'), findsNothing);
+    expect(find.byType(CabeceraPestana), findsOneWidget);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+    await cerrar(tester);
+  });
+
+  testWidgets('Inicio sin sanes: «Nuevo san» junto a «Tus sanes» abre la hoja de crear o unirme', (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefono(tester, 320, ThemeMode.light);
+    await abrir(tester, '/');
+    expect(find.widgetWithText(TextButton, 'Ver todos'), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Nuevo san'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Crear un san')), findsOneWidget);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  /// Con un san terminado y otro cancelado además de los dos vivos.
+  ServidorFalso conTerminados() {
+    final ServidorFalso f = servidorCompleto();
+    f.tablas['sanes']!.add(filaSan(id: 's-3', nombre: 'San del Verano Pasado', estado: 'terminado'));
+    f.tablas['sanes']!.add(filaSan(id: 's-4', nombre: 'San Que No Fue', estado: 'cancelado'));
+    f.tablas['miembros']!.add(filaMiembro('m-31', 's-3', 'p-1', 'Ana Pérez', 1));
+    f.tablas['miembros']!.add(filaMiembro('m-41', 's-4', 'p-1', 'Ana Pérez', 1));
+    return f;
+  }
+
+  testWidgets('Inicio lista solo los sanes vivos; Sanes, todos (los terminados aparte, al final)', (WidgetTester tester) async {
+    prepararReal(conTerminados());
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/');
+    expect(find.byType(TarjetaSan), findsNWidgets(2));
+    expect(find.text('San del Verano Pasado'), findsNothing);
+    expect(find.text('San Que No Fue'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Ver todos'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TarjetaSan), findsNWidgets(4));
+    expect(find.bySemanticsLabel('Terminados'), findsOneWidget);
+    final double terminados = tester.getTopLeft(find.text('TERMINADOS')).dy;
+    expect(tester.getTopLeft(find.text('San del Verano Pasado')).dy, greaterThan(terminados));
+    expect(tester.getTopLeft(find.text('San Que No Fue')).dy, greaterThan(terminados));
+    expect(tester.getTopLeft(find.text('San de los Primos')).dy, lessThan(terminados));
+    expect(find.text('Terminado'), findsOneWidget);
+    expect(find.text('Cancelado'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Nuevo san'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('Sanes sin terminados: no hay etiqueta «Terminados»', (WidgetTester tester) async {
+    prepararReal(servidorCompleto());
+    telefono(tester, 320, ThemeMode.dark);
+    await abrir(tester, '/sanes');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TarjetaSan), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Terminados'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('«Compartir invitación» en la tarjeta abre la hoja «Invitar» y no abre el san', (WidgetTester tester) async {
+    prepararReal(servidorCompleto());
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/');
+    final Finder boton = find.byTooltip('Compartir invitación');
+    expect(boton, findsOneWidget);
+    // Está en la tarjeta del san que se arma, no en la del que está en marcha.
+    expect(find.descendant(of: find.widgetWithText(TarjetaSan, 'San de los Primos'), matching: boton), findsOneWidget);
+    expect(tester.getSize(boton).height, greaterThanOrEqualTo(44));
+    expect(find.bySemanticsLabel('Compartir invitación'), findsOneWidget);
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+    expect(find.text('Invitar a San de los Primos'), findsOneWidget);
+    // Un solo destino: la pantalla del san no se abrió debajo de la hoja.
+    expect(find.text('Cobros', skipOffstage: false), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('quien no organiza o con el san en marcha no ve «Compartir invitación»', (WidgetTester tester) async {
+    final ServidorFalso f = servidorCompleto();
+    // San de los Primos ya en marcha: ni Ana como organizadora lo puede compartir.
+    f.tablas['sanes']![1]['estado'] = 'activo';
+    prepararReal(f);
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/');
+    expect(find.byTooltip('Compartir invitación'), findsNothing);
     await cerrar(tester);
   });
 
@@ -162,6 +252,110 @@ void main() {
     expect(find.text('Nada por ahora'), findsOneWidget);
     expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
     expect(find.text('TE TOCA'), findsNothing);
+    await cerrar(tester);
+  });
+
+  int veces(ServidorFalso f, String funcion) =>
+      f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
+
+  for (final double ancho in <double>[320, 360, 412]) {
+    for (final ThemeMode modo in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('Pagos a $ancho px en ${modo.name}, letra 1.3×: los dos números, Para ahora, Te enviaron y Más adelante',
+          (WidgetTester tester) async {
+        prepararReal(servidorCompleto());
+        telefono(tester, ancho, modo);
+        await abrir(tester, '/pagos');
+        expect(tester.takeException(), isNull);
+        expect(find.byType(BandaPestana), findsNothing);
+        expect(find.text('Tus cuotas y lo que falta confirmar'), findsOneWidget);
+        expect(find.bySemanticsLabel('Por pagar ahora: RD\$1,000, 1 cuota'), findsOneWidget);
+        expect(find.bySemanticsLabel('Por confirmar: 1, pago que te enviaron'), findsOneWidget);
+        expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
+        expect(find.text('Cuota del miércoles 15 ene'), findsOneWidget);
+        expect(find.text('Atrasada'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Pagar'), findsOneWidget);
+        expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);
+        expect(find.text('Dora Sosa · RD\$500'), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, 'Revisar'), findsOneWidget);
+        // «Te enviaron» no confirma con un toque: no hay «Me llegó» en Pagos.
+        expect(find.text('Me llegó'), findsNothing);
+        await cerrar(tester);
+      });
+    }
+  }
+
+  testWidgets('Pagos: «Revisar» abre la revisión de hoy y no confirma nada; «Pagar» abre «Pagar mi cuota»',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorCompleto();
+    prepararReal(f);
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/pagos');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Revisar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Me llegó'), findsWidgets);
+    expect(veces(f, 'revisar_pago'), 0);
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Pagar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PantallaPagarReal), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('Pagos vacío: «Nada por ahora», sin los números de arriba', (WidgetTester tester) async {
+    prepararReal(servidorConSesion());
+    telefono(tester, 320, ThemeMode.dark);
+    await abrir(tester, '/pagos');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nada por ahora'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Por pagar ahora')), findsNothing);
+    await cerrar(tester);
+  });
+
+  for (final double ancho in <double>[320, 360, 412]) {
+    for (final ThemeMode modo in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('San que se arma a $ancho px en ${modo.name}, letra 1.3×: sin desbordes, «Para empezar…» y la fila de abajo',
+          (WidgetTester tester) async {
+        prepararReal(servidorCompleto());
+        telefono(tester, ancho, modo);
+        await abrir(tester, '/san/s-2');
+        expect(tester.takeException(), isNull);
+        expect(find.text('San de los Primos'), findsOneWidget);
+        expect(tester.getSemantics(find.text('San de los Primos')), containsSemantics(isHeader: true));
+        expect(find.byTooltip('Compartir invitación'), findsOneWidget);
+        expect(find.byTooltip('Volver'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Invitar'), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, 'Ver quiénes faltan'), findsOneWidget);
+        expect(find.textContaining('Aceptaron '), findsOneWidget);
+        expect(find.text('Empezar el san'), findsOneWidget);
+        expect(find.text('Cobros'), findsOneWidget);
+        await cerrar(tester);
+      });
+
+      testWidgets('San en marcha a $ancho px en ${modo.name}, letra 1.3×: datos en píldoras y las fechas, sin compartir',
+          (WidgetTester tester) async {
+        prepararReal(servidorCompleto());
+        telefono(tester, ancho, modo);
+        await abrir(tester, '/san/s-1');
+        expect(tester.takeException(), isNull);
+        expect(find.text('San de la Oficina del Centro'), findsOneWidget);
+        expect(find.byTooltip('Compartir invitación'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Invitar'), findsNothing);
+        expect(find.text('Empezar el san'), findsNothing);
+        expect(find.bySemanticsLabel('Fechas'), findsOneWidget);
+        expect(find.text('Cobros'), findsOneWidget);
+        await cerrar(tester);
+      });
+    }
+  }
+
+  testWidgets('«Compartir invitación» en la cabecera del san abre la misma hoja «Invitar»', (WidgetTester tester) async {
+    prepararReal(servidorCompleto());
+    telefono(tester, 360, ThemeMode.light);
+    await abrir(tester, '/san/s-2');
+    await tester.tap(find.byTooltip('Compartir invitación'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invitar a San de los Primos'), findsOneWidget);
     await cerrar(tester);
   });
 }

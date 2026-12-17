@@ -52,9 +52,9 @@ void main() {
     }
   }
 
-  testWidgets('en Inicio hay «Calculadora» junto a «Unirme con un código», y «Nuevo san» junto a «Tus sanes»', (tester) async {
+  testWidgets('en Inicio hay «Calculadora» junto a «Unirme con un código», y «Ver todos» junto a «Tus sanes»', (tester) async {
     await abrir(tester, conSanes(), '/inicio');
-    expect(find.widgetWithText(TextButton, 'Nuevo san'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Ver todos'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Calculadora'));
     await tester.pumpAndSettle();

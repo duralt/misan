@@ -14,6 +14,7 @@ import '../../widgets/boton_volver.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/iniciales.dart';
+import '../../widgets/piezas_telefono.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../cuenta.dart';
 import '../detalle_cobro.dart' show ArgsDetalleCobro, mostrarDetalleCobro;
@@ -270,6 +271,272 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
     flecha: true,
     alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId)),
   );
+}
+
+// ---------- 0.37.0: Pagos en el teléfono (maqueta `pagos-claro.png`) ----------
+
+/// Pagos en el teléfono: arriba los dos números (lo que debo ahora y cuántos pagos me toca confirmar); «Para ahora»
+/// con cada cuota en su tarjeta y su «Pagar» (y, debajo, las salidas, cubiertas y comisiones de siempre); «Te
+/// enviaron» con quién, cuánto y de qué cuota, y «Revisar» (abre la revisión de hoy: nunca confirma con un toque);
+/// «Más adelante» y «Ya pagados».
+List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVacio}) {
+  final DateTime h = hoy;
+  final List<CuotaReal> paraAhora = cuotasParaAhoraReal();
+  final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+  final List<Widget> otras = filasDePagosReal(context, sinCuotas: true);
+  final List<Widget> masAdelante = filasMasAdelanteReal(context);
+  final String? lineaMas = lineaMasAdelanteReal();
+  return <Widget>[
+    if (r.pagar.isNotEmpty || r.confirmar.isNotEmpty) _resumenPagosTelefono(context, r.pagar.length, r.total, r.confirmar.length),
+    const EtiquetaSeccion('Para ahora'),
+    for (final CuotaReal c in paraAhora) tarjetaCuotaParaAhora(context, c, h),
+    if (otras.isNotEmpty) Tarjeta(hijos: otras),
+    if (paraAhora.isEmpty && otras.isEmpty)
+      Tarjeta(hijos: <Widget>[
+        Fila(inicio: const CuadritoIcono(IconoMiSan.cuota), titulo: 'Nada por ahora', subtitulo: textoVacio),
+      ]),
+    if (r.confirmar.isNotEmpty) ...<Widget>[
+      const EtiquetaSeccion('Te enviaron'),
+      Tarjeta(hijos: <Widget>[for (final PagoReal p in r.confirmar) FilaTeEnviaron(pago: p)]),
+    ],
+    if (masAdelante.isNotEmpty) ...<Widget>[
+      const EtiquetaSeccion('Más adelante'),
+      if (lineaMas != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
+          child: Text(lineaMas, style: TextStyle(fontFamily: familiaLetra, fontSize: 13, height: 1.35, color: context.col.tintaSuave)),
+        ),
+      Tarjeta(hijos: masAdelante),
+    ],
+    const SeccionYaPagados(),
+  ];
+}
+
+/// Los dos números de arriba de Pagos: «Por pagar ahora» (el total y cuántas cuotas) y «Por confirmar» (cuántos
+/// pagos me mandaron).
+Widget _resumenPagosTelefono(BuildContext context, int cuotas, int total, int confirmar) {
+  final ColoresMiSan k = context.col;
+  Widget caja(String etiqueta, String cifra, String linea, int flex) => Expanded(
+        flex: flex,
+        child: Material(
+          color: k.tarjeta,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radioTarjeta),
+            side: BorderSide(color: k.borde),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Semantics(
+              container: true,
+              label: '$etiqueta: $cifra, $linea',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    etiqueta.toUpperCase(),
+                    style: TextStyle(
+                      fontFamily: familiaLetra,
+                      fontSize: 11.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.0,
+                      color: k.tintaSuave,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(cifra, style: estiloTitulo(24, altura: 1.2, color: k.tinta).copyWith(fontFeatures: cifrasTabulares)),
+                  Text(linea, style: TextStyle(fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          caja('Por pagar ahora', rd(total), cuotas == 1 ? '1 cuota' : '$cuotas cuotas', 23),
+          const SizedBox(width: 8),
+          caja('Por confirmar', '$confirmar', confirmar == 1 ? 'pago que te enviaron' : 'pagos que te enviaron', 20),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Una cuota «para ahora» en su tarjeta (borde ámbar si falta mandarla): «Cuota del jueves 17 dic», el san y el
+/// monto, lo enviado o confirmado, «Atrasada» en rojo con su icono, y «Pagar». Toda la tarjeta abre «Pagar mi cuota».
+/// El lector la dice como antes («San · Cuota del jue 17 dic 2026: RD\$1,000»).
+Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h) {
+  final ColoresMiSan k = context.col;
+  final String san = sanPorId(c.sanId)?.nombre ?? '';
+  final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
+  final List<String> estado = e.soloFaltaConfirmar
+      ? <String>['Enviado · ${_faltaQueConfirme(c)}']
+      : <String>[
+          if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
+          if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
+        ];
+  final String lector = <String>[
+    san,
+    <String>['Cuota del ${_fecha(c.fecha)}${e.atrasada ? '' : ': ${rd(c.debe)}'}', ...estado].join(' · '),
+    if (e.atrasada) 'Atrasada · ${rd(c.montoAPagar)}',
+  ].join('. ');
+  final bool porMandar = c.porMandar > 0;
+  void abrir() => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId));
+  final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13, height: 1.35, color: k.tintaSuave);
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Material(
+      color: k.tarjeta,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radioTarjeta),
+        side: porMandar ? BorderSide(color: k.avance, width: 1.5) : BorderSide(color: k.borde),
+      ),
+      child: Semantics(
+        button: true,
+        label: lector,
+        onTap: abrir,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: abrir,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Cuota del ${diaYFecha(c.fecha)}',
+                        style: TextStyle(
+                          fontFamily: familiaLetra,
+                          fontSize: 15,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                          color: k.tinta,
+                          fontFeatures: cifrasTabulares,
+                        ),
+                      ),
+                      Text.rich(
+                        TextSpan(
+                          text: san,
+                          children: <InlineSpan>[
+                            if (!e.atrasada) ...<InlineSpan>[
+                              TextSpan(text: san.isEmpty ? '' : ' · '),
+                              TextSpan(
+                                text: rd(c.debe),
+                                style: TextStyle(fontWeight: FontWeight.w600, color: k.tinta, fontFeatures: cifrasTabulares),
+                              ),
+                            ],
+                          ],
+                        ),
+                        style: suave,
+                      ),
+                      if (estado.isNotEmpty) Text(estado.join(' · '), style: suave),
+                      if (e.atrasada)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.schedule_rounded, size: 16, color: k.error),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Atrasada',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium!
+                                    .copyWith(color: k.error, fontWeight: FontWeight.w600),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  ' · ${rd(c.montoAPagar)}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium!
+                                      .copyWith(color: k.tinta, fontWeight: FontWeight.w600, fontFeatures: cifrasTabulares),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (porMandar)
+                  FilledButton(style: estiloRelleno(context, alto: 44), onPressed: abrir, child: const Text('Pagar'))
+                else
+                  Icon(Icons.chevron_right_rounded, color: k.tintaSuave),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Un pago que me mandaron y falta confirmar: quién, cuánto y de qué cuota, y «Revisar», que abre la revisión de hoy
+/// (con el comprobante, «Me llegó» y «No me llegó»). Confirmar dinero sin ver el comprobante es un riesgo: aquí no se
+/// confirma nada.
+class FilaTeEnviaron extends StatelessWidget {
+  const FilaTeEnviaron({super.key, required this.pago});
+
+  final PagoReal pago;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    final LibroReal l = sanesReales.libro;
+    final String quien = l.nombreDe(pago.de);
+    final DateTime? dia = l.diaDeFecha(pago.fechaId);
+    final String san = sanPorId(l.sanDeFecha(pago.fechaId) ?? '')?.nombre ?? '';
+    final String que = pago.tipo == 'cuota' ? 'Cuota' : (pago.tipo == 'ganancia' ? 'Comisión' : 'Pago');
+    final String linea = <String>[
+      if (dia != null) '$que del ${fechaSinDia(dia)}' else que,
+      if (san.isNotEmpty) san,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text.rich(
+                  TextSpan(
+                    text: quien.isEmpty ? '' : '$quien · ',
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: rd(pago.monto),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: cifrasTabulares),
+                      ),
+                    ],
+                  ),
+                  style: TextStyle(fontFamily: familiaLetra, fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: k.tinta),
+                ),
+                Text(linea, style: TextStyle(fontFamily: familiaLetra, fontSize: 13, height: 1.35, color: k.tintaSuave)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            style: estiloContorno(context, alto: 44),
+            onPressed: () => Navigator.of(context).pushNamed('/validar'),
+            child: Text('Revisar', semanticsLabel: quien.isEmpty ? 'Revisar' : 'Revisar el pago de $quien'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Las cuotas de «Más adelante» (Pagos): las que todavía no toca pagar, y entre ellas, en su orden, las fechas
@@ -540,7 +807,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   Widget _botonCopiar(String texto, String aviso, {required String etiqueta}) => Tooltip(
         message: etiqueta,
         child: TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: context.col.secundario),
+          style: TextButton.styleFrom(foregroundColor: widget.enPanel ? context.col.secundario : context.col.enlace),
           onPressed: () => _copiar(texto, aviso),
           icon: const Icon(Icons.copy_rounded, size: 16),
           label: const Text('Copiar'),
@@ -629,41 +896,29 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           hijos.add(Text('No encontramos esa cuota.', style: t.textTheme.bodyLarge));
         } else {
           hijos.addAll(<Widget>[
-            Text('${san.nombre} · ${_fecha(c.fecha)}',
-                style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            if (!c.alDia && c.fecha.isBefore(hoy) && textoAtraso(c.fecha, hoy).isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: <Widget>[
-                    Icon(Icons.schedule_rounded, size: 16, color: context.col.error),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(textoAtraso(c.fecha, hoy),
-                          style: t.textTheme.bodyMedium!
-                              .copyWith(color: context.col.error, fontWeight: FontWeight.w600)),
-                    ),
-                  ],
+            if (widget.enPanel) ...<Widget>[
+              Text('${san.nombre} · ${_fecha(c.fecha)}',
+                  style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              if (!c.alDia && c.fecha.isBefore(hoy) && textoAtraso(c.fecha, hoy).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(Icons.schedule_rounded, size: 16, color: context.col.error),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(textoAtraso(c.fecha, hoy),
+                            style: t.textTheme.bodyMedium!
+                                .copyWith(color: context.col.error, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              // Ya confirmada: no «te toca»; solo enviada: falta que confirmen.
-              c.alDia
-                  ? 'Cuota pagada · ${rd(c.debe)}'
-                  : (c.porMandar == 0 && c.enviado > 0
-                      ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
-                      : 'Te toca pagar ${rd(c.montoAPagar)}'),
-              style: t.textTheme.headlineSmall,
-            ),
-            if ((c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0))
-              Text(
-                <String>[
-                  if (c.confirmado > 0) 'Confirmado ${rd(c.confirmado)}',
-                  if (c.enviado > 0) 'Enviado ${rd(c.enviado)}',
-                ].join(' · '),
-                style: t.textTheme.bodyMedium,
-              ),
+              const SizedBox(height: 4),
+              Text(_textoEstadoCuota(c), style: t.textTheme.headlineSmall),
+              if (_lineaParcial(c) != null) Text(_lineaParcial(c)!, style: t.textTheme.bodyMedium),
+            ] else
+              _cabezaTelefono(t, san, c),
             if (_error != null) ErrorConIcono(_error!),
             if (_errorFilas != null)
               _reintentar(_errorFilas!)
@@ -714,8 +969,110 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
               ? null
               : BarraInferior(hijos: <Widget>[Expanded(child: _accionDePago(t, unico))]),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
+          backgroundColor: context.col.superficie,
         );
       },
+    );
+  }
+
+  /// «Te toca pagar RD\$1,000», «Cuota pagada · RD\$1,000» o «Enviado RD\$1,000 · falta que confirmen».
+  String _textoEstadoCuota(CuotaReal c) => c.alDia
+      ? 'Cuota pagada · ${rd(c.debe)}'
+      : (c.porMandar == 0 && c.enviado > 0
+          ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
+          : 'Te toca pagar ${rd(c.montoAPagar)}');
+
+  /// «Confirmado RD\$500 · Enviado RD\$500» cuando la cuota va a medias (o nulo).
+  String? _lineaParcial(CuotaReal c) =>
+      (c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0)
+          ? <String>[
+              if (c.confirmado > 0) 'Confirmado ${rd(c.confirmado)}',
+              if (c.enviado > 0) 'Enviado ${rd(c.enviado)}',
+            ].join(' · ')
+          : null;
+
+  /// Arriba de «Pagar mi cuota» en el teléfono (maqueta `pagar-claro.png`): «CUOTA DEL JUEVES 17 DIC», el monto
+  /// grande al centro, el san y la fecha, lo atrasado, cómo va la cuota y «Copiar el monto».
+  Widget _cabezaTelefono(ThemeData t, San san, CuotaReal c) {
+    final ColoresMiSan k = context.col;
+    final int monto = c.alDia ? c.debe : (c.porMandar == 0 && c.enviado > 0 ? c.enviado : c.montoAPagar);
+    final bool porPagar = !c.alDia && c.porMandar > 0;
+    final String atraso = !c.alDia && c.fecha.isBefore(hoy) ? textoAtraso(c.fecha, hoy) : '';
+    final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13.5, height: 1.35, color: k.tintaSuave);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Semantics(
+            label: 'Cuota del ${diaYFecha(c.fecha)}',
+            excludeSemantics: true,
+            child: Text(
+              'Cuota del ${diaYFecha(c.fecha)}'.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: familiaLetra,
+                fontSize: 11.5,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.0,
+                color: k.tintaSuave,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              rd(monto),
+              style: estiloTitulo(44, altura: 1.1, color: k.tinta).copyWith(fontFeatures: cifrasTabulares),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text('${san.nombre} · ${_fecha(c.fecha)}', textAlign: TextAlign.center, style: suave),
+          if (atraso.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.schedule_rounded, size: 16, color: k.error),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(atraso,
+                        style: t.textTheme.bodyMedium!.copyWith(color: k.error, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _textoEstadoCuota(c),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: familiaLetra, fontSize: 15, height: 1.35, fontWeight: FontWeight.w600, color: k.tinta),
+            ),
+          ),
+          if (_lineaParcial(c) != null) Text(_lineaParcial(c)!, textAlign: TextAlign.center, style: suave),
+          if (porPagar)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: k.tinta,
+                  backgroundColor: k.elevado,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontFamily: familiaLetra, fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+                onPressed: () => _copiar('${c.montoAPagar}', 'Monto copiado'),
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                label: const Text('Copiar el monto'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -762,6 +1119,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ),
         FilledButton(
+          style: widget.enPanel ? null : estiloRelleno(context, alto: 50, radio: 15),
           onPressed: _ocupadoCon != null || falta ? null : () => _pagar(x),
           child: _ocupadoCon == x.para
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
@@ -910,15 +1268,91 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         ),
       );
     }
-    return Grupo(margen: const EdgeInsets.only(top: 16), hijos: <Widget>[
-      Fila(
-        alinearArriba: true,
-        inicio: const CuadritoIcono(IconoMiSan.persona),
-        titulo: 'Para ${x.nombre}',
-        subtitulo: linea,
-        pie: pie,
-      ),
-    ]);
+    // En el teléfono (maqueta `pagar-claro.png`): «1 · Envíaselo a …» con la persona y cómo cobra en una tarjeta; el
+    // comprobante va aparte, en «2 · Adjunta el comprobante».
+    final bool pasos = _porMandar(x) && !efectivo;
+    final Widget tarjeta = Tarjeta(
+      margen: EdgeInsets.zero,
+      hijos: <Widget>[
+        Fila(
+          alinearArriba: true,
+          inicio: Iniciales(inicialesDe(x.nombre), tam: 40),
+          titulo: 'Para ${x.nombre}',
+          subtitulo: linea,
+          pie: pasos ? _datosDeCobro(t, x) : pie,
+        ),
+      ],
+    );
+    if (!pasos) return Padding(padding: const EdgeInsets.only(top: 16), child: tarjeta);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        EtiquetaSeccion('1 · Envíaselo a ${x.nombre}', margen: const EdgeInsets.fromLTRB(4, 20, 0, 8)),
+        tarjeta,
+        const EtiquetaSeccion('2 · Adjunta el comprobante', margen: EdgeInsets.fromLTRB(4, 18, 0, 8)),
+        AdjuntoComprobante(
+          nombre: x.nombre,
+          bytes: _comprobantes[x.para],
+          habilitado: _ocupadoCon == null,
+          alCambiar: (Uint8List? b) => setState(() {
+            if (b == null) {
+              _comprobantes.remove(x.para);
+            } else {
+              _comprobantes[x.para] = b;
+            }
+          }),
+        ),
+        if (!enBarra) ...<Widget>[
+          const SizedBox(height: 12),
+          _accionDePago(t, x),
+        ],
+      ],
+    );
+  }
+
+  /// Cómo cobra la persona a la que le pago (teléfono, dentro de su tarjeta): por transferencia con su cuenta,
+  /// sin decir todavía (con «Avisarle por WhatsApp») o «Ver su cuenta». El comprobante y el botón van aparte.
+  Widget _datosDeCobro(ThemeData t, MiPagoDeFecha x) {
+    final Map<String, Object?>? cuenta = _cuentas[x.para];
+    final _InfoCobro? info = _info[x.para];
+    final bool transferencia = info != null && info.sabe && info.forma == 'transferencia';
+    final bool sinDecir = info != null && info.sabe && info.forma == null;
+    final String telefonoDe = sanesReales.telefonoDeFila(x.para);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (transferencia) ...<Widget>[
+          Text('Cobra por transferencia', style: t.textTheme.titleSmall),
+          if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
+        ] else if (sinDecir) ...<Widget>[
+          Text('${x.nombre} todavía no ha dicho cómo va a cobrar.', style: t.textTheme.bodyMedium),
+          if (telefonoDe.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: estiloEnlace(context),
+                onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(telefonoDe,
+                    texto: mensajeFormaDeCobro(
+                        aviso: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
+                            'Dímelo en MiSan para saber cómo pagarte.',
+                        enlace: enlaceDeLaApp('sanes')))),
+                child: const Text('Avisarle por WhatsApp'),
+              ),
+            ),
+          if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
+        ] else if (cuenta != null)
+          _cuenta(t, cuenta, monto: x.monto)
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: estiloEnlace(context),
+              onPressed: () => _verCuenta(x.para),
+              child: const Text('Ver su cuenta'),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -1828,7 +2262,9 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
     final List<PagoReal> todos = misPagosConfirmadosReal();
     if (todos.isEmpty) return const SizedBox.shrink();
     final List<PagoReal> ver = todos.length > _limite ? todos.sublist(0, _limite) : todos;
-    return Grupo(titulo: 'Ya pagados', sangria: 72, hijos: <Widget>[
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+      const EtiquetaSeccion('Ya pagados'),
+      Tarjeta(hijos: <Widget>[
       for (final PagoReal p in ver)
         Fila(
           key: ValueKey<String>('pagado-${p.id}'),
@@ -1842,6 +2278,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
         ),
       if (todos.length > _limite)
         Fila(titulo: 'Ver más', alTocar: () => setState(() => _limite += 20)),
+      ]),
     ]);
   }
 }

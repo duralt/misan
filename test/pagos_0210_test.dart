@@ -388,8 +388,8 @@ void main() {
     expect(find.text('Pagar mi cuota'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
-    expect(find.text('Para ahora'), findsOneWidget);
-    expect(find.text('Más adelante'), findsOneWidget);
+    expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
+    expect(find.bySemanticsLabel('Más adelante'), findsOneWidget);
     expect(find.textContaining('Cuota del'), findsNWidgets(3));
     await cerrar(tester);
   });

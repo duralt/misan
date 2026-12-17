@@ -174,6 +174,10 @@ class ColoresMiSan extends ThemeExtension<ColoresMiSan> {
   /// Texto secundario sobre la ficha «Te toca».
   Color get sobreFichaSuave => sobreFichaSuaveDado ?? sobreBandaSuave;
 
+  /// Avance y «para ahora» (la raya de la fecha de hoy, el borde de la cuota que toca): ámbar con contraste de
+  /// 3:1 sobre la tarjeta.
+  Color get avance => esOscura ? acento : Color.lerp(acento, pendiente, 0.5)!;
+
   /// Píldora de «todo bien» («En marcha», «Cobras RD\$…»): texto y fondo.
   Color get exito => esOscura ? const Color(0xFF8FD0AA) : const Color(0xFF1F5134);
   Color get exitoFondo => esOscura ? const Color(0xFF173324) : const Color(0xFFD7E9DF);

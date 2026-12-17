@@ -67,8 +67,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
-    final SemanticsNode cabeza = tester.getSemantics(find.text('Para ahora'));
+    // 0.37.0: la etiqueta se ve en mayúsculas y se lee «Para ahora», como encabezado aparte de la tarjeta.
+    final SemanticsNode cabeza = tester.getSemantics(find.text('PARA AHORA'));
     expect(cabeza.label, 'Para ahora');
+    expect(cabeza, containsSemantics(isHeader: true));
+    final SemanticsNode tarjeta = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^San de ejemplo\. Cuota del ')));
+    expect(identical(tarjeta, cabeza), isFalse);
+    expect(tarjeta.label, isNot(contains('Para ahora')));
+    expect(tarjeta, containsSemantics(isButton: true, hasTapAction: true));
     h.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 9));

@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../real/personas_san.dart';
+import '../servidor/modo.dart' show modoReal;
 import '../tema.dart';
+import '../pantallas/real/barra_san_real.dart' show BotonCompartirInvitacion, puedeInvitarReal;
 import 'piezas_telefono.dart';
+
+/// Si el san sigue vivo (se arma o está en marcha): los terminados y cancelados no salen en Inicio.
+bool sanVivo(String estado) => estado != 'terminado' && estado != 'cancelado';
 
 /// «Armándose», «En marcha»…: el estado del san como lo ve una persona.
 String textoDeEstadoSan(String estado) {
@@ -94,8 +99,10 @@ class TarjetaSan extends StatelessWidget {
         }
       }
     }
-    final Color avance = k.esOscura ? k.acento : Color.lerp(k.acento, k.pendiente, 0.5)!;
+    final Color avance = k.avance;
     final String estadoTexto = textoDeEstadoSan(estado);
+    // Quien puede invitar tiene «Compartir invitación» en la esquina: fuera del toque de la tarjeta (un solo destino).
+    final bool compartir = modoReal && puedeInvitarReal(san);
     return Padding(
       padding: margen,
       child: Material(
@@ -105,12 +112,14 @@ class TarjetaSan extends StatelessWidget {
           borderRadius: BorderRadius.circular(radioTarjeta),
           side: BorderSide(color: k.borde),
         ),
-        child: Semantics(
+        child: Stack(
+          children: <Widget>[
+            Semantics(
           button: true,
           child: InkWell(
             onTap: () => Navigator.of(context).pushNamed(rutaDeSan(san)),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+              padding: EdgeInsets.fromLTRB(14, 13, compartir ? 52 : 14, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -168,6 +177,10 @@ class TarjetaSan extends StatelessWidget {
               ),
             ),
           ),
+            ),
+            if (compartir)
+              Positioned(top: 2, right: 2, child: BotonCompartirInvitacion(san: san)),
+          ],
         ),
       ),
     );

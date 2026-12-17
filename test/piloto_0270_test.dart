@@ -135,7 +135,7 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
     await tester.pumpAndSettle();
-    expect(find.text('Ya pagados'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ya pagados'), findsOneWidget);
     expect(
         find.text('San de ejemplo · Cuota del ${fechaCorta(DateTime(2030, 1, 15))}: RD\$1,000 · '
             'Confirmado el ${fechaCorta(DateTime(2030, 1, 10))}'),
@@ -155,7 +155,8 @@ void main() {
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
     await tester.pumpAndSettle();
-    expect(find.text('Ya pagados'), findsNothing);
+    expect(find.bySemanticsLabel('Ya pagados'), findsNothing);
+    expect(find.text('YA PAGADOS'), findsNothing);
     await cerrar(tester);
   });
 

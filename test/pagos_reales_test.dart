@@ -120,8 +120,13 @@ void main() {
     expect(find.text('Revisa si te llegó el dinero.'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('RD\$1,000'), findsOneWidget);
-    expect(find.text('1 pago por confirmar'), findsOneWidget);
+    // Arriba, los dos números; en «Para ahora», la cuota atrasada; en «Te enviaron», quién, cuánto y «Revisar».
+    expect(find.bySemanticsLabel('Por pagar ahora: RD\$1,000, 1 cuota'), findsOneWidget);
+    expect(find.bySemanticsLabel('Por confirmar: 1, pago que te enviaron'), findsOneWidget);
+    expect(find.text(' · RD\$1,000'), findsOneWidget);
+    expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);
+    expect(find.text('Dora Sosa · RD\$500'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Revisar'), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -254,7 +259,8 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester);
-    expect(find.text('1 pago por confirmar'), findsNothing);
+    expect(find.text('Pago por confirmar'), findsNothing);
+    expect(find.bySemanticsLabel('Te enviaron'), findsNothing);
     await cerrar(tester);
     await abrir(tester, '/validar');
     expect(find.text('No tienes pagos por confirmar'), findsOneWidget);
