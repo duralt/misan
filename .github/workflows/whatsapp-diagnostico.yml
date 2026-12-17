@@ -132,9 +132,19 @@ jobs:
       - name: Lado del servidor (servicio y base de real)
         env:
           HORAS: ${{ inputs.horas }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
         run: |
           set -euo pipefail
           [[ "$HORAS" =~ ^(1|3|12|24)$ ]] || exit 1
+          # ¿El servicio en el servidor tiene los mismos identificadores que los secretos (los que Meta reconoce)? Sin imprimirlos.
+          for par in "WA_PHONE_ID:$WA_PHONE_ID" "WA_WABA_ID:$WA_WABA_ID"; do
+            n="${par%%:*}"; aqui="${par#*:}"
+            alla="$(ssh servidor "grep -m1 '^$n=' /opt/misan/piloto/.env 2>/dev/null | cut -d= -f2- | tr -cd '0-9'")"
+            dentro="$(ssh servidor "docker compose --project-directory /opt/misan/piloto --env-file /opt/misan/piloto/.env -f /opt/misan/piloto/compose.yml exec -T avisos printenv $n 2>/dev/null | tr -cd '0-9'" || true)"
+            [ -n "$alla" ] && echo "::add-mask::$alla"; [ -n "$dentro" ] && echo "::add-mask::$dentro"
+            echo "IDENT $n · secreto=${#aqui} cifras · .env del servidor: $([ "$alla" = "$aqui" ] && echo IGUAL || echo "DISTINTO (${#alla} cifras)") · dentro del servicio en marcha: $([ "$dentro" = "$aqui" ] && echo IGUAL || echo "DISTINTO (${#dentro} cifras)")"
+          done
           # ¿El número que abre la app (el del panel) es el mismo que Meta tiene conectado? Se comparan sin imprimirlos.
           panel="$(ssh servidor "printf '%s\n' 'select public.wa_numero_publico()' | docker compose --project-directory /opt/misan/piloto --env-file /opt/misan/piloto/.env -f /opt/misan/piloto/compose.yml exec -T db psql -U postgres -h localhost -d postgres -At" 2>/dev/null | tr -cd '0-9')"
           meta="$(tr -cd '0-9' < "$RUNNER_TEMP/numero_meta" 2>/dev/null || true)"; rm -f "$RUNNER_TEMP/numero_meta"
