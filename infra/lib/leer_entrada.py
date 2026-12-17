@@ -17,7 +17,8 @@ RE_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{
 RE_IPV4 = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
 RE_IPV6 = re.compile(r"(?:[0-9a-fA-F]{0,4}:){1,7}:[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{1,4}){0,6}|(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}")
 RE_LARGO = re.compile(r"[A-Za-z0-9]{21,}")
-RE_CIFRA = re.compile(r"\d")
+RE_TEL = re.compile(r"\+?\d[\d\s().-]{6,}\d")   # algo con forma de teléfono
+RE_CIFRA = re.compile(r"\d{4,}")              # códigos y números largos; los de 1 a 3 cifras (535, 429) se dejan: dicen qué pasó
 
 
 def sanear(texto):
@@ -27,6 +28,7 @@ def sanear(texto):
     t = RE_IPV4.sub("<ip>", t)
     t = RE_IPV6.sub("<ip>", t)
     t = RE_LARGO.sub("<…>", t)
+    t = RE_TEL.sub("<número>", t)
     t = RE_CIFRA.sub("#", t)
     return " ".join(t.split())[:70].strip()
 

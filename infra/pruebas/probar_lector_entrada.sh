@@ -39,7 +39,7 @@ chequear "pedir código 2xx=2 429=1 4xx=0 5xx=1" "pedir código 2xx=2 429=1 4xx=
 chequear "verificar 2xx=1 429=0 4xx=1 5xx=1" "verificar código 2xx=1 429=0 4xx=1 5xx=1"
 chequear "sesión 5xx=1" "sesión 5xx=1"
 chequear "aviso de 2 respuestas 5xx" "aviso|entrada: 2 respuestas 5xx al pedir o verificar el código en 24 h"
-chequear "error repetido contado dos veces y saneado" "error ×2: smtp ### para <correo> desde <ip>"
+chequear "error repetido contado dos veces y saneado" "error ×2: smtp 535 para <correo> desde <ip>"
 chequear "error fatal con token tapado" "error ×1: token <…> rechazado"
 if grep -qE 'ejemplo\.test|203\.0\.113|198\.51\.100|aB3dE5' <<< "$SALIDA"; then echo "PRUEBA MAL: aparece un dato personal"; mal=1; else echo "PRUEBA bien: no aparece correo, IP ni token"; fi
 if grep -qF "sin líneas reconocibles en el registro (3 líneas leídas)" <<< "$VACIO"; then echo "PRUEBA bien: registro sin nada reconocible"; else echo "PRUEBA MAL: registro vacío"; mal=1; fi
