@@ -121,6 +121,9 @@ fase_levantar() {
   export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
   # Límites bajos SOLO para el ensayo (los de verdad son 150/150/1500 por IP cada 5 min)
   export RATE_LIMIT_VERIFY=5 RATE_LIMIT_OTP=5
+  # La puerta: crear_entorno.sh corre comprobar_puerta.sh. En el ensayo no hay dominio ni certificado: se salta solo la parte por
+  # HTTPS público; el límite por visitante de Kong (127.0.0.1) sí se prueba con el Kong real.
+  export PUERTA_SIN_PUBLICO=1
   # La app web servida por Caddy en su propio nombre (*.localhost: la prueba apunta con --resolve)
   export APP_HOST="$APP_HOST_ENSAYO" APP_ALIAS="$APP_ALIAS_ENSAYO"
   # 1) Solo preparar archivos y .env (sin Docker) para poder validar el Caddyfile con valores reales

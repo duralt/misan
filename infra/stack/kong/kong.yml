@@ -5,6 +5,12 @@
 # (con usuario y contraseña) y el bloqueo de /api/mcp.
 # Se QUITAN: realtime, functions, graphql, meta (/pg/), OAuth/SSO/callbacks y
 # las rutas de analytics, porque MiSan no las usa (ver LEEME.md).
+# LÍMITE POR VISITANTE: un solo complemento `rate-limiting` GLOBAL (al final de este archivo) pone un tope de
+# LIMITE_IP_MINUTO peticiones por minuto a cada visitante en TODA la API, contando por la cabecera X-Misan-Ip
+# (la dirección real que pone Caddy). Es global a propósito: el contador de Kong incluye el id del servicio o de
+# la ruta si el complemento está puesto en uno, y entonces cada servicio (rest, storage, auth) daría su propio
+# cupo; así hay UN cupo por visitante. Campos confirmados en kong/plugins/rate-limiting/schema.lua de Kong 3.9.5
+# (ver ../../LEEME.md, «Qué protege cada capa»). Un campo que esa versión no conozca TUMBA la API.
 # CORS: se quita el complemento `cors` de Kong; las cabeceras CORS las pone
 # Caddy (ver ../caddy/Caddyfile) para que no salgan duplicadas.
 _format_version: '2.1'
@@ -226,3 +232,24 @@ services:
         config:
           hide_credentials: true
 
+###
+### Límite por visitante (global: un solo cupo por visitante en toda la API)
+###
+### - minute: tope por minuto (crear_entorno.sh lo escribe en LIMITE_IP_MINUTO; 1200 en el piloto, 12000 en pruebas).
+### - Sin límite por segundo a propósito: una oficina entera detrás de una sola dirección abre la app a la vez.
+### - policy local: contadores en memoria de este Kong (Kong sin base de datos solo admite local o redis).
+### - limit_by header + header_name: cuenta por X-Misan-Ip. Si una petición llega SIN la cabecera (servicios
+###   internos como Studio, o curl directo a 127.0.0.1), Kong cuenta por la dirección de quien le habla.
+### - fault_tolerant: si el contador falla, la petición pasa (no se tumba la app por un fallo del contador).
+### - hide_client_headers: sin cabeceras X-RateLimit-* ni Retry-After: el cliente no ve el límite.
+### - El orden de Kong: key-auth (1250) y acl (950) corren ANTES (910): un envío sin llave recibe 401 sin gastar
+###   cupo; el cupo se gasta con las peticiones que traen una llave válida (la de la app es pública) o no la piden.
+plugins:
+  - name: rate-limiting
+    config:
+      minute: $LIMITE_IP_MINUTO
+      policy: local
+      limit_by: header
+      header_name: X-Misan-Ip
+      fault_tolerant: true
+      hide_client_headers: true

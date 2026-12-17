@@ -86,10 +86,18 @@ services:
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_DNS_NOT_FOUND_TTL: "1"
       KONG_DNS_VALID_TTL: "5"
-      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,post-function
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,post-function,rate-limiting
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
-      KONG_PROXY_ACCESS_LOG: /dev/stdout combined
+      # Registro de acceso con la cabecera X-Misan-Ip (la dirección real del visitante, que pone Caddy). Queda solo
+      # en el registro de Kong DENTRO del servidor; sirve para comprobar que el límite cuenta por visitante y para
+      # que salud.sh dé cuentas (nunca direcciones). Formato: nginx `log_format` con nombre «misan» (inyectado por
+      # nginx_http_*) y proxy_access_log «<ruta> <nombre>» (Kong 3.9.5: kong/templates/nginx_kong.lua y
+      # kong/cmd/utils/prefix_handler.lua). Cada «$» va doble porque compose interpreta «$».
+      KONG_NGINX_HTTP_LOG_FORMAT: "misan '$$remote_addr - $$remote_user [$$time_local] \"$$request\" $$status $$body_bytes_sent \"ip=$$http_x_misan_ip\" kong_request_id: \"$$kong_request_id\"'"
+      KONG_PROXY_ACCESS_LOG: /dev/stdout misan
+      # Límite por visitante y por minuto (plugin rate-limiting de kong.yml). Lo pone crear_entorno.sh (LIMITE_IP_MINUTO).
+      LIMITE_IP_MINUTO: ${LIMITE_IP_MINUTO:-1200}
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
       SUPABASE_PUBLISHABLE_KEY: ""

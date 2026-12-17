@@ -26,6 +26,8 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `stack/compose.yml` | El compose del entorno (servicios, límites de memoria, volúmenes con nombre). |
 | `frente/` | El Caddy ÚNICO de la máquina (80/443, `network_mode: host`): `compose.yml`, `Caddyfile` (solo importa `sitios/*.caddy`) y las plantillas `api`, `app` y `portada` con las que `crear_entorno.sh` escribe `sitios/<entorno>.caddy`. |
 | `lib/leer_entrada.py` | Lector del registro de `auth` para `salud.sh`: cuentas por camino y clase de respuesta y errores saneados (sin correos, IP, números ni tokens). Prueba: `bash infra/pruebas/probar_lector_entrada.sh`. |
+| `comprobar_puerta.sh <entorno>` | Lo corre `crear_entorno.sh` al final (y se puede correr a mano): comprueba que la clave del límite sea la dirección real del visitante (3 peticiones por Caddy con marca única, leídas en el registro de Kong) y que el límite por minuto de Kong funcione (límite+15 peticiones directas a `127.0.0.1` con `X-Misan-Ip: 198.51.100.77`; otra dirección sigue pasando). Dice FALLA claro si algo no está bien. |
+| `lib/leer_puerta.py`, `lib/probar_limite.py` | Lectores/pruebas de la puerta: el primero lee el registro de Kong (solo cuentas, nunca direcciones) para `salud.sh` y para la prueba de clave; el segundo hace la prueba del límite. Pruebas locales: `bash infra/pruebas/probar_lector_puerta.sh`, `bash infra/pruebas/probar_limite_simulado.sh` y (con un binario de Caddy) `CADDY_BIN=/ruta/caddy bash infra/pruebas/probar_frente_caddy.sh`. |
 | `lib/frente.sh` | Validar y recargar el frente sin corte, migrar el Caddy del diseño viejo, quitar los sitios de un entorno. |
 | `desplegar_portada.sh` | Igual que `desplegar_app.sh`, para la portada. |
 | `desplegar_admin.sh` | Igual, para el back office (admin). |
@@ -69,6 +71,7 @@ Opcionales (variables de entorno; si no vienen se usan los valores por defecto):
 | `ADDITIONAL_REDIRECT_URLS` | `https://duralt.github.io/misan/**` | Lista de redirecciones permitidas. |
 | `CORS_ORIGINS` | `https://duralt.github.io` | Orígenes permitidos por Caddy, separados por comas, sin barra final. |
 | `DISABLE_SIGNUP` | `false` | `config.toml` tiene `enable_signup = true`. |
+| `LIMITE_IP_MINUTO` | `1200` (`12000` en el entorno `pruebas`) | Peticiones por minuto que Kong deja pasar a cada visitante en toda la API (mínimo 60). Ver «Qué protege cada capa». |
 | `PUERTO_PG`, `PUERTO_KONG` | `5432`, `8000` | Puertos locales (127.0.0.1). |
 
 Segunda corrida con el `.env` ya hecho: **no cambia ningún secreto**; solo aplica las variables que vengan
@@ -122,6 +125,43 @@ Nombres finales: **real** (entorno piloto): app `app.misan.do`, API `api.misan.d
   - **Por qué una llave en el propio servidor**: quien entra al servidor ya puede leer la base entera, así que cifrar las copias locales con una llave que está ahí no quita protección real; sirve para que la copia nocturna y su restauración funcionen siempre. La llave de afuera (la que NO vive en el servidor) es la que protege la copia que sale.
   - **Límite**: la llave del servidor **no sirve si se pierde el servidor** (se pierde con él). La única copia que sobrevive es la de fuera, cifrada también para la llave de afuera; sin copia fuera del servidor, perder el VPS es perder los datos (queda la copia diaria de OVH).
   - `salud.sh`: AVISO «copias sin configurar» solo en entornos viejos sin ninguna llave; FALLA si el archivo de llaves tiene más de 26 h y la copia local más nueva tiene más de 26 h (o no hay ninguna). `borrar_entorno.sh` borra también la llave del servidor.
+
+## Qué protege cada capa (envíos en masa)
+
+Una sola persona (o un programa) que mande muchas peticiones no debe poder tumbar la app. Cada capa frena lo suyo, de afuera hacia adentro:
+
+| Capa | Qué frena | Dónde se configura |
+|---|---|---|
+| **Red** (el proveedor del VPS) | Los ataques de red grandes (DDoS por volumen). Ni Caddy ni Kong pueden con eso: se lo come la red del proveedor antes de llegar al servidor. | Fuera de este repositorio (panel del proveedor). `ufw` y `fail2ban` (instalar.sh) solo cierran puertos y SSH. |
+| **Puerta: Caddy** | **Tamaño del cuerpo** (`request_body max_size`, `frente/api.plantilla`): `/rest/v1` y `/auth/v1` 256KB, `/storage/v1` 512KB, `/wa/webhook` 256KB; si se pasa, 413 sin llegar a Kong. | `frente/api.plantilla`. «KB» de Caddy son 1000 bytes. |
+| **Kong** | **Ritmo por visitante**: `LIMITE_IP_MINUTO` peticiones por minuto a cada dirección real, en toda la API (`/auth`, `/rest`, `/storage`); si se pasa, 429 (sin cabeceras que digan el límite). | `stack/kong/kong.yml` (complemento global `rate-limiting`) y `LIMITE_IP_MINUTO` del `.env`. |
+| **GoTrue** (auth) | **Códigos**: pedir y verificar el código de acceso por IP (`RATE_LIMIT_OTP`, `RATE_LIMIT_VERIFY`, `RATE_LIMIT_TOKEN_REFRESH`), correos por hora y espera entre códigos (ver «Límites de GoTrue por persona»). | `.env` y `stack/compose.yml` |
+| **Base de datos** | **Topes diarios por persona**: 20 reportes, 10 sanes, 60 personas nuevas y 5 cambios de celular al día, y reportes de 1000 letras como máximo (`supabase/migrations/20261207092000_topes_diarios.sql`, `…096000_reportes_terminos.sql`). Frena a quien SÍ tiene una cuenta válida. | Migraciones |
+
+Lo que NO cubre: `/wa/webhook` (WhatsApp) va directo a `avisos` sin pasar por Kong, así que solo lo frena el tamaño; lo protege la firma de Meta (`X-Hub-Signature-256`). Y el DDoS de red grande es del proveedor.
+
+### Los números y de dónde salen
+
+- **256KB para `/rest/v1` y `/auth/v1`.** La llamada legítima más grande es `guardar_borrador`, que la base ya limita a 204800 bytes de datos (`supabase/migrations/20261205150000_medios_borradores.sql:879`). `armar_san` (el san con su lista de gente) pesa unos 25KB con 100 personas y unos 235KB en una estimación exagerada de 1000 personas con 3 cobros cada una. Los cuerpos de `/auth/v1` (correo y código) son de unos pocos cientos de bytes.
+- **512KB para `/storage/v1`.** Los comprobantes son JPEG de hasta 300 KB (307200 bytes: `file_size_limit` del almacén en `supabase/migrations/20261204120300_almacen.sql:8` y `_maximoComprobante` en `lib/archivos/archivos_web.dart:179`, donde la app comprime hasta caber). 512KB deja ~65% de margen para el envoltorio de la subida. El tope de Storage de 50 MB (`FILE_SIZE_LIMIT`) queda como segunda barrera.
+- **`LIMITE_IP_MINUTO` = 1200 por minuto** (20 por segundo de media) por dirección: una oficina de 27 personas detrás de la misma red abre la app a la vez y no se acerca. En `pruebas` es **12000** porque los robots de aceptación llegan todos desde una sola dirección de GitHub.
+
+### Cómo funciona el límite de Kong (y qué puede sorprender)
+
+- Es el complemento `rate-limiting` de Kong **3.9.5**, **global** (un solo cupo por visitante en toda la API; si estuviera en cada servicio, cada uno daría su propio cupo: el contador de Kong incluye el id del servicio/ruta). Campos usados, todos leídos en `kong/plugins/rate-limiting/schema.lua` del tag 3.9.5 (<https://github.com/Kong/kong/blob/3.9.5/kong/plugins/rate-limiting/schema.lua>; referencia: <https://developer.konghq.com/plugins/rate-limiting/reference/>): `minute`, `policy: local` (sin base de datos solo hay `local` o `redis`), `limit_by: header` + `header_name: X-Misan-Ip`, `fault_tolerant: true` y `hide_client_headers: true`. No hay límite por segundo a propósito.
+- **La clave es `X-Misan-Ip`**, que Caddy pone con la dirección real del visitante (`header_up` la reemplaza: un cliente no puede falsificarla ni repartirse en mil «visitantes» para esquivar el límite). Si una petición llega a Kong **sin** la cabecera, Kong cuenta por la dirección de quien le habla (`kong.client.get_forwarded_ip()`, `handler.lua` del 3.9.5). Eso pasa con los servicios internos: **Studio** (`SUPABASE_URL: http://kong:8000`) cuenta por la dirección de su contenedor, el **panel por túnel SSH** por la dirección con que Docker lo presenta a Kong (normalmente la del puente), y los chequeos de `salud.sh` (3 peticiones) igual; cada uno tiene su propio cupo de `LIMITE_IP_MINUTO` y no comparte con los visitantes. El servicio `avisos` no pasa por Kong (habla directo con la base).
+- El orden de Kong: `key-auth` y `acl` corren **antes** que `rate-limiting`. Un envío **sin** llave recibe 401 sin gastar cupo (Kong lo rechaza barato, sin tocar la base); el cupo se gasta con lo que trae una llave válida (la de la app es pública, así que cuenta) o no la pide (`/storage`, `/auth/v1/verify`).
+- El contador `local` vive en la memoria de Kong y se reinicia si Kong se recrea; es por minuto natural del reloj.
+
+### Cómo cambiar el límite
+
+`LIMITE_IP_MINUTO=2000 bash infra/crear_entorno.sh <entorno> <API_HOST>` (mínimo 60). Escribe el valor en el `.env`, recrea Kong con el nuevo número (sin tocar secretos ni datos) y vuelve a correr la prueba de la puerta con ese límite. Para ver cómo va: `salud.sh` imprime «puerta: N peticiones frenadas por ritmo (429) en 24 h» y «puerta: pico de un mismo visitante en un minuto (24 h): N de LÍMITE» (solo números; AVISO si el pico llega al 80% del límite, señal de ataque o de límite corto). El tamaño de Caddy se cambia en `frente/api.plantilla` y se aplica con `crear_entorno.sh` (valida y recarga sin corte).
+
+### La prueba de la puerta (`comprobar_puerta.sh`, al final de `crear_entorno.sh`)
+
+1. **La clave es el visitante real.** Kong escribe en su registro de acceso (formato `misan`, `stack/compose.yml`) la cabecera `X-Misan-Ip` de cada petición; ese registro queda **solo dentro del servidor** (`docker compose logs kong`) y `salud.sh` solo saca cuentas de él. La prueba hace 3 peticiones por Caddy con una marca única: (a) por el nombre público, (b) forzando que Caddy vea llegar la petición desde `127.0.0.1`, (c) mandando una `X-Misan-Ip` falsa. Exige que la cabecera llegue con una dirección válida, que **no** sea la de Caddy/Docker (la que ve Kong como origen), que Caddy haya reemplazado la falsa y que (a) y (b) lleguen con direcciones distintas.
+2. **El límite funciona.** Manda límite+15 peticiones directas a Kong (`127.0.0.1`) con `X-Misan-Ip: 198.51.100.77` (dirección de documentación) a `/api/mcp` (la contesta Kong con `request-termination`, sin tocar la base): las primeras pasan (403), desde la n.º límite+1 todas dan 429, y `198.51.100.78` sigue pasando. Si cruza el cambio de minuto o hay cupo gastado de otra corrida, se repite (hasta 3 veces). Esas peticiones quedan en el registro con direcciones de documentación y `salud.sh` no las cuenta. En `pruebas` son ~12000 peticiones (unos segundos, ~2,5 MB de registro de Kong por instalación).
+3. Si falla algo, `crear_entorno.sh` termina con error **al final** (el entorno queda en marcha) y dice cuál. `MISAN_SIN_PRUEBA_PUERTA=1` la omite; `PUERTA_SIN_PUBLICO=1` omite solo la parte por HTTPS (la primera vez, mientras Caddy aún no tiene el certificado, esa parte da un AVISO en vez de fallar).
 
 ## Límites de GoTrue por persona
 
@@ -228,6 +268,7 @@ por `crear_entorno.sh` (modo en seco), verificación de las firmas y caducidad d
 10. **`instalar.sh`**: no se ejecutó (necesita Ubuntu 24.04 con root). Revisar con atención en la primera corrida: la huella de la llave de Docker, `ufw`, el archivo `sshd_config.d/00-misan.conf` y que `ssh` recargue sin cortar la sesión. En Ubuntu 24.04 `ssh` puede arrancar por socket (`ssh.socket`); se usa `systemctl reload ssh`.
 11. **Docker y `ufw`**: Docker publica puertos saltándose `ufw`. Aquí solo Caddy publica hacia fuera (80/443); Postgres y Kong van a `127.0.0.1`.
 12. **Dos entornos a la vez**: resuelto con el frente único (ver «Dos entornos y la portada»). Por comprobar en el ensayo `dos`: `network_mode: host`, `caddy reload` sin corte, y la migración del Caddy viejo.
+13. **Límite por visitante de Kong** (sin Kong ni Docker aquí): que `KONG_NGINX_HTTP_LOG_FORMAT` + `KONG_PROXY_ACCESS_LOG: /dev/stdout misan` arrancan en Kong 3.9.5 (la lectura del código de `nginx_kong.lua` y `prefix_handler.lua` del tag 3.9.5 dice que sí; los `$` van dobles en el compose), que `kong.yml` con el complemento global `rate-limiting` carga (campos leídos en `schema.lua` del 3.9.5; el YAML se verificó sintácticamente con el mismo `awk` del entrypoint) y que `comprobar_puerta.sh` pasa. Lo prueba la propia instalación de `pruebas`; el ensayo (`ensayo.sh`) también lo corre con el Kong real (sin la parte HTTPS). Sí se probó aquí con un **Caddy 2.11.9 real**: el sitio válido, `X-Misan-Ip` reemplazada y los 413 por tamaño (`infra/pruebas/probar_frente_caddy.sh`).
 
 ## Cosas que conviene saber
 

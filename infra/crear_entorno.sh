@@ -25,6 +25,9 @@
 #   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME  AGE_PUBLICA
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
 #   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
+#   LIMITE_IP_MINUTO  peticiones por minuto que Kong deja pasar a CADA visitante en toda la API (plugin rate-limiting,
+#             cuenta por X-Misan-Ip). Por defecto 1200 y, en el entorno «pruebas», 12000 (los robots de aceptación llegan
+#             todos desde una sola dirección). Mínimo 60. Cambiarlo: LIMITE_IP_MINUTO=2000 bash crear_entorno.sh <entorno> <API_HOST>
 #   DISABLE_SIGNUP (true/false)  PUERTO_PG  PUERTO_KONG  PUERTO_AVISOS
 #   WA_MODO (simulado|real)  WA_PHONE_ID  WA_WABA_ID  WA_API_VERSION   (no son secretos; WA_WABA_ID es opcional: con él el
 #             servicio le pregunta a Meta el estado de las plantillas)
@@ -50,6 +53,10 @@
 # CLAVE=valor (así la contraseña no queda en la lista de procesos ni en el historial).
 # Con --wa-stdin igual para WA_MODO, WA_PHONE_ID, WA_WABA_ID, WA_API_VERSION, WA_TOKEN, WA_APP_SECRET y WA_VERIFY_TOKEN
 # (se pueden dar los dos flags a la vez; las líneas van todas por la misma entrada).
+#
+# Al final corre comprobar_puerta.sh (que la clave del límite sea la dirección real del visitante y que el límite
+# funcione, con 127.0.0.1 y direcciones de documentación; ver ese archivo). Si falla, esto sale con error aunque el
+# entorno quede en marcha. MISAN_SIN_PRUEBA_PUERTA=1 lo omite; PUERTA_SIN_PUBLICO=1 omite solo la parte por HTTPS.
 #
 # Ganchos para pruebas en seco (no para producción):
 #   MISAN_RAIZ=/ruta   cambia /opt/misan      MISAN_SIN_DOCKER=1   no toca Docker ni el crontab
@@ -208,6 +215,7 @@ poner_env_si_falta "$ENVF" RATE_LIMIT_VERIFY "150"                  # verificar 
 poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "150"                     # pedir código: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_TOKEN_REFRESH "1500"          # refrescar sesión: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "120"              # correos por hora (26 personas entrando juntas)
+poner_env_si_falta "$ENVF" LIMITE_IP_MINUTO "$([[ "$ENTORNO" == "pruebas" ]] && echo 12000 || echo 1200)"  # Kong: peticiones por minuto por visitante en toda la API (los robots de «pruebas» llegan todos desde una dirección)
 poner_env_si_falta "$ENVF" ASUNTO_CODIGO "Tu código de MiSan: {{ .Token }}"
 poner_env_si_falta "$ENVF" PGRST_DB_SCHEMAS "public,graphql_public" # [api] schemas
 poner_env_si_falta "$ENVF" PGRST_DB_EXTRA_SEARCH_PATH "public,extensions"
@@ -320,7 +328,11 @@ if [[ "${WA_MODO:-}" == "real" ]] && { [[ -f "$DIR/ES_DE_PRUEBA" ]] || [[ "$DE_P
   fallar "WA_MODO=real no se permite en un entorno de prueba (ES_DE_PRUEBA): ahí los avisos van siempre en simulado"
 fi
 
-for k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_WABA_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
+# El límite pedido se valida ANTES de escribirlo en el .env (que un valor malo no quede guardado).
+if [[ -n "${LIMITE_IP_MINUTO:-}" ]]; then
+  [[ "$LIMITE_IP_MINUTO" =~ ^[0-9]{2,7}$ ]] && (( 10#$LIMITE_IP_MINUTO >= 60 )) || fallar "LIMITE_IP_MINUTO debe ser un número entero de 60 en adelante (peticiones por minuto por visitante)"
+fi
+for k in LIMITE_IP_MINUTO RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_WABA_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
 
@@ -339,6 +351,8 @@ done
 cambio CORS_ORIGINS_RE "$re"
 
 [[ "$(leer_env "$ENVF" DISABLE_SIGNUP)" =~ ^(true|false)$ ]] || fallar "DISABLE_SIGNUP debe ser true o false"
+_lim=$(leer_env "$ENVF" LIMITE_IP_MINUTO)
+[[ "$_lim" =~ ^[0-9]{2,7}$ ]] && (( 10#$_lim >= 60 )) || fallar "LIMITE_IP_MINUTO debe ser un número entero de 60 en adelante (peticiones por minuto por visitante)"
 
 # --- Avisos de WhatsApp: comprobaciones (nunca imprimen un valor) ---
 WA_MODO_FINAL=$(leer_env "$ENVF" WA_MODO)
@@ -504,6 +518,16 @@ fi
   done
 } > "$DIR/imagenes.txt"
 
+# La puerta: que la clave del límite sea la dirección real del visitante y que el límite funcione. Corre con el
+# entorno ya en marcha y el frente aplicado; si falla, se dice claro al final (el entorno queda en marcha).
+PUERTA_RC=0
+if [[ "${MISAN_SIN_PRUEBA_PUERTA:-0}" == "1" ]]; then
+  dec "  AVISO: prueba de la puerta omitida (MISAN_SIN_PRUEBA_PUERTA=1): el límite por visitante NO se comprobó"
+else
+  dec ""
+  bash "$AQUI/comprobar_puerta.sh" "$ENTORNO" >&2 || PUERTA_RC=$?
+fi
+
 dec ""
 dec "Entorno «$ENTORNO» listo."
 dec "  API:      https://$(leer_env "$ENVF" API_HOST)   (el certificado HTTPS se pide la primera vez que alguien entra; puede tardar un minuto)"
@@ -519,3 +543,7 @@ if [[ "$PERFIL_AVISOS" == "1" ]]; then
   dec "  Avisos:   modo $WA_MODO_FINAL; webhook de Meta en https://$(leer_env "$ENVF" API_HOST)/wa/webhook (token de verificación en $ENVF, clave WA_VERIFY_TOKEN, no se imprime)"
 fi
 dec "  Siguiente: bash $AQUI/salud.sh $ENTORNO"
+if (( PUERTA_RC != 0 )); then
+  dec ""
+  fallar "la prueba de la puerta FALLÓ (arriba dice cuál): el entorno está en marcha pero el límite por visitante o la clave del visitante NO están comprobados. Revisa y corre «bash $AQUI/comprobar_puerta.sh $ENTORNO»"
+fi
