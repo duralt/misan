@@ -61,11 +61,10 @@ body{width:390px;background:#F7F2EE;color:#241612}
 <div class="cab"><span style="color:#EDE4DE;display:grid;place-items:center;width:28px">{ic(ATR,24,2)}</span><img src="{ICONO}" alt=""><div><b>MiSan</b><span>Cuenta de negocio</span></div></div>
 <div class="hilo">
 <div class="dia">Hoy</div>
-<div class="b p">Sí<span class="h">10:21</span></div>
-<div class="b m">Listo, Carolina. Desde ahora MiSan te avisa por aquí. Para dejar de recibir avisos escribe BAJA.<span class="h">10:21</span></div>
-<div class="b m nuevo">Falta un paso para validar tu celular en MiSan: toca el botón y comparte tu número. Solo se usa para confirmar que este WhatsApp es tuyo.<span class="h">10:21</span><div class="btn">Compartir mi número</div></div>
-<div class="b p"><div class="tarj"><i class="av" style="font-style:normal">CP</i><div><b>Carolina Peña</b><span>número compartido</span></div></div><span class="h">10:22</span></div>
-<div class="b m">Validado. Tu celular terminado en 0142 quedó confirmado en MiSan.<span class="h">10:22</span></div>
+<div class="b p">Quiero recibir los avisos de MiSan. Mi código es K7M2QP<span class="h">10:21</span></div>
+<div class="b m nuevo">¿Conectar este WhatsApp con la cuenta de MiSan de Carolina Peña (c•••@ejemplo.do)? Toca el botón para compartir tu número y conectar. Si tú no sacaste este código en la app, responde NO.<span class="h">10:21</span><div class="btn">Compartir mi número</div></div>
+<div class="b p"><div class="tarj"><i class="av" style="font-style:normal">CP</i><div><b>Carolina Peña</b><span>número compartido</span></div></div><span class="h">10:21</span></div>
+<div class="b m">Listo, Carolina. Desde ahora MiSan te avisa por aquí y tu celular terminado en 0142 quedó validado. Para dejar de recibir avisos escribe BAJA.<span class="h">10:21</span></div>
 </div>
 <div class="comp"><div class="in">Mensaje</div><div class="bt">{ic(MAS,20)}</div></div>
 </div>
