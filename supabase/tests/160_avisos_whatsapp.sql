@@ -73,9 +73,9 @@ select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c
                    or (c.relkind = 'S' and has_sequence_privilege('avisos_worker', c.oid, 'usage, select, update')))), 0,
   'avisos_worker no tiene permisos sobre ninguna tabla ni secuencia');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('avisos_worker', p.oid, 'execute')
-              and p.proname not in ('wa_recibir', 'wa_tomar', 'wa_resultado', 'wa_entrega', 'wa_plantilla')), 0,
+              and p.proname not in ('wa_recibir', 'wa_tomar', 'wa_resultado', 'wa_entrega', 'wa_plantilla', 'wa_usuario_cambio')), 0,
   'avisos_worker no ejecuta ninguna función de public fuera de las wa_ del servicio');
-select is((select count(*)::int from unnest(array['public.wa_recibir(text,text,text)', 'public.wa_tomar(integer)', 'public.wa_resultado(bigint,boolean,text,text)',
+select is((select count(*)::int from unnest(array['public.wa_recibir(text,text,text,text)', 'public.wa_tomar(integer)', 'public.wa_resultado(bigint,boolean,text,text)',
     'public.wa_entrega(text,text,text)', 'public.wa_plantilla(text,text)']) f
             where has_function_privilege('avisos_worker', f, 'execute') and has_function_privilege('service_role', f, 'execute')
               and not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')), 5,
