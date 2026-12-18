@@ -339,9 +339,56 @@ def cierre_por_inactividad_a_los_30_minutos(nav, base):
 
 
 @prueba
-def etiqueta_real_en_entorno_piloto(nav, base_real):
+def etiqueta_real_oculta_antes_de_entrar_y_visible_dentro(nav, base_real):
     c = Ctx(nav, base_real, sim.Api()); p = c.ir()
+    expect(p.locator("#v-correo")).to_be_visible()
+
+    def sin_rastro(donde):
+        e = p.locator("#entorno")
+        expect(e).to_be_hidden()
+        d = p.evaluate("""() => { const e = document.getElementById('entorno');
+            return { texto: e.textContent, html: e.outerHTML, titulo: document.title, cuerpo: document.body.innerText,
+                     attrs: Array.from(document.querySelectorAll('[title],[aria-label]')).map(x => (x.title || '') + (x.getAttribute('aria-label') || '')).join('|') }; }""")
+        assert d["texto"].strip() == "", (donde, d["texto"])
+        assert "real" not in d["html"].lower(), (donde, d["html"])
+        assert "real" not in (d["titulo"] + d["attrs"]).lower(), (donde, d)
+        assert "REAL" not in d["cuerpo"], (donde, "texto visible")
+
+    sin_rastro("pantalla de acceso")
+    c.pide_codigo()
+    sin_rastro("paso del código")
+    p.fill("#in-codigo", CODIGO)
+    p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-codigo")).to_be_visible()
+    sin_rastro("segundo paso")
+    p.fill("#in-mfa-codigo", CODIGO)
+    p.click("#f-mfa-codigo button[type=submit]")
+    expect(p.locator("#v-app")).to_be_visible()
+    expect(p.locator("#entorno")).to_be_visible()
     expect(p.locator("#entorno")).to_have_text("REAL")
+    p.click("#salir")
+    expect(p.locator("#v-correo")).to_be_visible()
+    sin_rastro("tras salir")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def etiqueta_qa_visible_antes_y_despues_de_entrar(nav, base):
+    c = Ctx(nav, base, sim.Api()); p = c.ir()
+    expect(p.locator("#entorno")).to_have_text("QA")
+    c.pide_codigo()
+    expect(p.locator("#entorno")).to_have_text("QA")
+    p.fill("#in-codigo", CODIGO)
+    p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-codigo")).to_be_visible()
+    expect(p.locator("#entorno")).to_have_text("QA")
+    p.fill("#in-mfa-codigo", CODIGO)
+    p.click("#f-mfa-codigo button[type=submit]")
+    expect(p.locator("#v-app")).to_be_visible()
+    expect(p.locator("#entorno")).to_have_text("QA")
+    p.click("#salir")
+    expect(p.locator("#v-correo")).to_be_visible()
+    expect(p.locator("#entorno")).to_have_text("QA")
     c.limpio(); c.cerrar()
 
 
