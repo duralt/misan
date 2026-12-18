@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/tema.dart';
@@ -11,6 +15,21 @@ import 'servidor_falso.dart';
 /// 0.39.2: «Celular» de Perfil lleva el ícono del celular y «Validado por WhatsApp» queda en una sola línea bajo el
 /// número. Datos inventados.
 void main() {
+  // La letra de verdad: con la de las pruebas cada letra mide lo que su tamaño y nada cabe.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final FontLoader l = FontLoader('IBMPlexSans');
+    for (final String a in <String>[
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans-Medium.ttf',
+      'IBMPlexSans-SemiBold.ttf',
+      'IBMPlexSans-Bold.ttf',
+    ]) {
+      l.addFont(Future<ByteData>.value(ByteData.sublistView(File('assets/fonts/$a').readAsBytesSync())));
+    }
+    await l.load();
+  });
+
   Future<void> cerrar(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 61));
@@ -76,8 +95,9 @@ void main() {
     final Rect valor = tester.getRect(find.text('+1 (809) 555-0123'));
     final Rect sub = tester.getRect(find.text('Validado por WhatsApp'));
     final Rect titulo = tester.getRect(find.text('Celular'));
-    // Una sola línea: la altura de un renglón de bodyMedium con letra 1.3 (no dos).
-    expect(sub.height, lessThan(14 * 1.6 * 1.3 * 1.5));
+    final RenderParagraph p = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text('Validado por WhatsApp'), matching: find.byType(RichText)).first);
+    expect(p.computeLineMetrics().length, 1);
     expect(sub.top, greaterThanOrEqualTo(valor.bottom));
     expect(sub.top, greaterThanOrEqualTo(titulo.bottom));
     expect(sub.left, lessThan(valor.left));
