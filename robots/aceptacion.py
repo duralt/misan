@@ -4185,7 +4185,8 @@ def r25():
         elif t.startswith("¿A quién se le paga"):
             toco(p, r"^A mí, y yo entrego", "R25 paso 4: «A mí, y yo entrego»", espera=8)
         elif t.startswith("¿Cobras comisión"):
-            toco(p, r"^Sí\b", "R25 paso 4: «Sí» a la comisión", espera=8)
+            # \b no sirve tras «í» en el navegador (en JavaScript «í» no es letra de palabra)
+            toco(p, r"^Sí(\s|$)", "R25 paso 4: «Sí» a la comisión", espera=8)
             p.wait_for_timeout(1000)
             veo(p, r"Porcentaje de cada entrega", "R25 paso 4: al decir «Sí» debe salir «Porcentaje de cada entrega»", espera=8)
             toco(p, r"^Seguir$", "R25 paso 4: «Seguir» tras la comisión", espera=8)
