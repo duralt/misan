@@ -118,7 +118,7 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
           // 0.38.1: el título lleva pocas palabras; el san y el turno van en texto normal.
           cuerpo.add(Text(
               d == null
-                  ? 'En ${f.sanNombre}. Los demás necesitan saber cómo pagarte.'
+                  ? 'En ${f.sanNombre}, los demás necesitan saber cómo pagarte.'
                   : 'En ${f.sanNombre}, tu turno es el ${fechaLarga(d)} de ${d.year}. Los demás necesitan saber cómo pagarte.',
               style: t.textTheme.bodyLarge));
           cuerpo.add(const SizedBox(height: 16));
