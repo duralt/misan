@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F2EE">
+<title>MiSan para Android · __VERSION__</title>
+<meta name="description" content="Lo nuevo y lo arreglado en MiSan __VERSION__ para Android.">
+<link rel="icon" href="data:,">
+<style>
+:root{--fondo:#F7F2EE;--carta:#FFFCFA;--alza:#F3E9E2;--linea:#EAD9CF;--tinta:#241612;--suave:#6E5148;--oro:#B77A00;--rojo:#A8341F;--rojo-h:#8E2A1B;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:400 17px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--oro);outline-offset:3px;border-radius:12px}
+.cab{max-width:640px;margin:0 auto;padding:14px 20px 12px;display:flex;align-items:center;justify-content:space-between}
+.marca{display:inline-flex;align-items:center;gap:10px;min-height:48px;text-decoration:none}
+.marca svg{display:block;flex:none}
+.entrar{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1.5px solid var(--tinta);border-radius:999px;font-weight:600;font-size:15px;text-decoration:none}
+main{max-width:640px;margin:0 auto;padding:26px 20px 0}
+h1,h2{font-family:var(--serif);font-weight:700;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(34px,9vw,44px);line-height:1.08}
+h2{font-size:26px;line-height:1.15;margin-top:36px}
+.meta{margin:10px 0 0;font-size:16px;color:var(--suave);font-variant-numeric:tabular-nums}
+ul.lista{list-style:none;padding:0;margin:10px 0 0}
+ul.lista li{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--linea);font-size:17px;line-height:1.45;overflow-wrap:anywhere}
+ul.lista li::before{content:"";flex:none;width:9px;height:9px;border-radius:2px;margin-top:9px;background:var(--oro)}
+ul.arreglado li::before{background:none;border:1.8px solid var(--rojo)}
+.boton{display:flex;align-items:center;justify-content:center;min-height:60px;margin-top:38px;padding:0 20px;border-radius:16px;background:var(--rojo);color:var(--carta);font-weight:600;font-size:19px;text-decoration:none;text-align:center}
+.boton:hover{background:var(--rojo-h)}
+.nota{margin:12px 0 0;text-align:center;font-size:15px;color:var(--suave)}
+details{margin-top:28px;border:1px solid var(--linea);background:var(--carta);border-radius:18px;padding:0 18px}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;font-weight:600;font-size:17px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary svg{flex:none;color:var(--suave);transition:transform .15s}
+details[open] summary svg{transform:rotate(180deg)}
+ol.pasos{list-style:none;counter-reset:p;padding:0;margin:2px 0 0;padding-bottom:18px;display:flex;flex-direction:column;gap:14px}
+ol.pasos li{counter-increment:p;display:flex;gap:14px;align-items:center;font-size:16.5px;line-height:1.4}
+ol.pasos li::before{content:counter(p);flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--rojo);color:var(--rojo);font-weight:600;font-size:15px}
+footer{margin-top:48px;background:#241612;color:#E9DCD5;padding:28px 20px 34px}
+.pie{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.pie p{margin:0}
+.lema{font-family:var(--serif);font-size:19px;font-weight:700;color:#F7F2EE}
+.pie nav{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:2px}
+.pie nav a{display:inline-flex;align-items:center;min-height:44px;color:#F7F2EE}
+.pie .copia{margin-top:6px;color:#CDBBB1}
+@media (prefers-reduced-motion:reduce){summary svg{transition:none}}
+</style>
+</head>
+<body>
+<header class="cab">
+<a class="marca" href="/" aria-label="MiSan, inicio"><svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="0" y="0" width="64" height="64" rx="15" fill="#A8341F"></rect><rect x="27.5" y="8.5" width="9" height="9" rx="2" fill="#F7F2EE"></rect><rect x="40.94" y="14.06" width="9" height="9" rx="2" fill="#F7F2EE"></rect><rect x="47.4" y="28.4" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="41.84" y="41.84" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="28.4" y="47.4" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="14.96" y="41.84" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="9.4" y="28.4" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="14.96" y="14.96" width="7.2" height="7.2" rx="1.6" fill="none" stroke="#F7F2EE" stroke-width="1.8"></rect><rect x="27.5" y="8.5" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="40.94" y="14.06" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="46.5" y="27.5" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="40.94" y="40.94" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="27.5" y="46.5" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="14.06" y="40.94" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="8.5" y="27.5" width="9" height="9" rx="2" fill="#F2B33D"></rect><rect x="14.06" y="14.06" width="9" height="9" rx="2" fill="#F2B33D"></rect></svg><svg width="70" height="32" viewBox="0 0.0 70.0 32.1" aria-hidden="true" focusable="false"><g fill="#241612"><path transform="translate(0.00 25.43) scale(0.01300 -0.01300)" d="M981 336 835 325 1157 1246Q1189 1339 1228.5 1369.5Q1268 1400 1337 1400H1625Q1672 1400 1694.0 1378.0Q1716 1356 1716 1317Q1716 1287 1703.5 1265.5Q1691 1244 1661 1228L1625 1213Q1594 1199 1582.5 1179.5Q1571 1160 1574 1118L1630 268Q1633 231 1643.5 214.0Q1654 197 1676 187L1715 172Q1739 161 1752.5 140.5Q1766 120 1766 87Q1766 49 1744.0 24.5Q1722 0 1675 0H1231Q1184 0 1161.5 22.0Q1139 44 1139 83Q1139 113 1152.5 135.0Q1166 157 1195 172L1235 187Q1259 199 1269.5 215.0Q1280 231 1277 268L1207 1213L1325 1215L953 190Q923 105 893.5 79.5Q864 54 820 54Q790 54 765.0 62.5Q740 71 718.0 102.0Q696 133 672 198L306 1188L415 1203L348 275Q346 242 356.0 222.0Q366 202 401 181L439 162Q458 151 469.0 132.5Q480 114 480 86Q480 46 458.0 23.0Q436 0 388 0H120Q73 0 50.5 22.0Q28 44 28 83Q28 116 43.5 137.0Q59 158 91 175L124 187Q145 196 157.0 214.0Q169 232 172 270L235 1130Q237 1162 228.5 1179.5Q220 1197 190 1212L149 1228Q117 1246 104.5 1266.0Q92 1286 92 1317Q92 1400 184 1400H476Q539 1400 578.5 1370.0Q618 1340 648 1252Z"></path><path transform="translate(22.76 25.43) scale(0.01300 -0.01300)" d="M442 831V234Q442 191 448.5 174.0Q455 157 470 148L488 140Q507 126 517.5 109.5Q528 93 528 68Q528 36 509.0 18.0Q490 0 456 0H113Q79 0 60.0 18.0Q41 36 41 68Q41 93 51.0 109.5Q61 126 81 140L100 148Q114 157 121.0 174.0Q128 191 128 234V592Q128 628 120.0 642.5Q112 657 94 666L70 671Q48 684 38.5 698.0Q29 712 29 733Q29 758 44.0 776.0Q59 794 96 809L259 873Q304 891 329.0 897.5Q354 904 376 904Q408 904 425.0 884.0Q442 864 442 831ZM278 1001Q192 1001 141.5 1048.5Q91 1096 91 1176Q91 1256 141.5 1303.5Q192 1351 278 1351Q365 1351 415.0 1303.5Q465 1256 465 1176Q465 1096 415.0 1048.5Q365 1001 278 1001Z"></path><path transform="translate(29.29 25.43) scale(0.01300 -0.01300)" d="M598 -23Q527 -23 477.0 -10.5Q427 2 393.0 14.0Q359 26 336 26Q317 26 303.5 18.0Q290 10 278.5 0.5Q267 -9 253.0 -17.0Q239 -25 220 -25Q185 -25 166.0 -3.5Q147 18 137 64L82 329Q76 363 91.0 389.0Q106 415 141 425Q177 434 200.5 422.0Q224 410 249 366Q290 291 338.0 243.0Q386 195 445.0 172.0Q504 149 574 149Q658 149 709.0 191.5Q760 234 760 304Q760 351 738.5 389.5Q717 428 649.5 465.5Q582 503 446 548Q299 596 213.5 659.5Q128 723 91.0 807.5Q54 892 54 998Q54 1120 110.0 1215.5Q166 1311 269.0 1366.0Q372 1421 511 1421Q591 1422 644.5 1406.0Q698 1390 735.5 1374.0Q773 1358 801 1358Q827 1358 839.0 1374.5Q851 1391 865.5 1407.5Q880 1424 911 1424Q946 1424 965.5 1399.5Q985 1375 1005 1308L1086 1037Q1099 994 1088.0 966.0Q1077 938 1037 925Q998 913 970.5 927.5Q943 942 924 981Q882 1073 823.0 1132.0Q764 1191 695.5 1219.0Q627 1247 555 1247Q476 1247 428.5 1201.5Q381 1156 381 1086Q381 1040 403.5 1001.5Q426 963 497.0 922.5Q568 882 714 828Q855 776 936.5 713.5Q1018 651 1052.5 572.0Q1087 493 1087 391Q1087 274 1027.5 180.5Q968 87 859.0 32.0Q750 -23 598 -23Z"></path><path transform="translate(43.54 25.43) scale(0.01300 -0.01300)" d="M566 145V172L538 176V684Q538 733 515.0 760.0Q492 787 450 787Q416 787 394.5 771.0Q373 755 373 728V682Q373 612 332.0 575.0Q291 538 213 538Q140 538 106.0 570.5Q72 603 72 660Q72 723 121.0 779.5Q170 836 267.5 871.5Q365 907 509 907Q686 907 769.0 837.0Q852 767 852 644V225Q852 209 859.5 196.0Q867 183 887 183Q898 183 905.0 187.0Q912 191 919 197Q923 201 929.0 204.0Q935 207 943 207Q961 207 970.5 191.0Q980 175 980 153Q980 111 955.0 71.5Q930 32 883.0 6.0Q836 -20 771 -20Q682 -20 624.0 26.5Q566 73 566 145ZM39 204Q39 335 145.5 409.0Q252 483 437 483Q481 483 521.5 477.0Q562 471 589 459L559 360Q536 372 514.5 377.5Q493 383 466 383Q415 383 384.5 351.5Q354 320 354 267Q354 214 382.5 186.0Q411 158 459 158Q495 158 525.0 174.0Q555 190 572 213L594 118Q553 53 473.5 16.5Q394 -20 300 -20Q178 -20 108.5 42.5Q39 105 39 204Z"></path><path transform="translate(55.68 25.43) scale(0.01300 -0.01300)" d="M441 831V234Q441 187 446.5 168.5Q452 150 467 140L487 130Q519 106 519 68Q519 0 454 0H112Q79 0 59.5 18.0Q40 36 40 68Q40 93 50.5 109.5Q61 126 80 140L99 148Q114 157 120.5 173.5Q127 190 127 234V592Q127 628 119.0 642.5Q111 657 94 666L69 671Q47 684 37.5 698.0Q28 712 28 733Q28 758 43.0 776.0Q58 794 96 809L258 873Q303 891 328.0 897.5Q353 904 375 904Q408 904 424.5 884.0Q441 864 441 831ZM412 584 353 656 392 697Q501 813 591.0 860.0Q681 907 763 907Q878 907 942.5 832.0Q1007 757 1007 624V234Q1007 190 1013.5 173.5Q1020 157 1035 148L1054 140Q1073 126 1083.5 109.5Q1094 93 1094 68Q1094 36 1074.5 18.0Q1055 0 1022 0H680Q615 0 615 68Q615 106 647 130L667 140Q682 150 687.5 168.5Q693 187 693 234V544Q693 608 664.5 642.0Q636 676 584 676Q547 676 511.0 661.0Q475 646 442 613Z"></path></g></svg></a>
+__ENTRAR__
+</header>
+<main>
+<h1>MiSan para Android</h1>
+<p class="meta">Versión __VERSION__ · __FECHA__ · __PESO__ MB</p>
+__SECCIONES__
+<a class="boton" href="__APK__" download>Descargar MiSan __VERSION__</a>
+<p class="nota">Se instala encima de la que tienes. No pierdes nada.</p>
+<details>
+<summary>Primera vez: cómo instalar<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+<ol class="pasos">
+<li>Toca Descargar.</li>
+<li>Abre el archivo descargado.</li>
+<li>Si Android lo pide, permite instalar desde el navegador.</li>
+</ol>
+</details>
+</main>
+<footer>
+<div class="pie">
+<p class="lema">MiSan. ¡Chin a chin, todos llegan!</p>
+<p>Hecho en República Dominicana</p>
+<nav aria-label="Enlaces">
+<a href="/terminos/">Términos</a>
+<a href="/privacidad/">Privacidad</a>
+__ENTRAR_PIE__
+</nav>
+<p class="copia">© __ANIO__ MiSan · misan.do</p>
+</div>
+</footer>
+</body>
+</html>

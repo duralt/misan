@@ -2,7 +2,8 @@
 # La portada (sitio estático, sin API ni CORS) se sirve desde /srv/web/__ENTORNO__/portada/actual,
 # un enlace a la versión publicada con desplegar_portada.sh. Mientras no haya versión: 302 a la app.
 # /android/* se sirve SIEMPRE (haya o no portada) desde /srv/web/__ENTORNO__/android (publicar_apk.sh):
-# solo ultima.json y MiSan-N.N.N-N.apk; lo demás da 404 (sin listado de carpeta, sin caer en la portada ni en la app).
+# solo ultima.json, la página de novedades (/android/ = index.html, la escribe publicar_apk.sh con novedades) y
+# MiSan-N.N.N-N.apk; lo demás da 404 (sin listado de carpeta, sin caer en la portada ni en la app).
 
 __PORTADA_HOST__ {
 	encode zstd gzip
@@ -22,10 +23,17 @@ __PORTADA_HOST__ {
 	handle_path /android/* {
 		root * /srv/web/__ENTORNO__/android
 		@ultima path /ultima.json
+		@indice path /
 		@apk path_regexp apk ^/MiSan-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+\.apk$
 		handle @ultima {
 			header Cache-Control "no-store"
 			header Content-Type "application/json"
+			file_server
+		}
+		handle @indice {
+			header Cache-Control "no-cache"
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			rewrite * /index.html
 			file_server
 		}
 		handle @apk {

@@ -922,6 +922,43 @@ fase_dos() {
   if (( rc == 0 )) && grep -q 'frente: el Caddy de la máquina está en marcha' <<< "$sal"; then bien "salud.sh del segundo entorno pasa y comprueba el frente"
   else mal "salud.sh del segundo entorno salió con $rc: $(grep -E '^FALLA' <<< "$sal" | head -n 3 | tr '\n' ' ')"; fi
 
+  # 7b) Android con novedades: la página /android/ (HTML escapado, sin scripts), ultima.json ampliado y los rechazos
+  local nj="$TMP/novedades.json" pag="$TMP/pagina.html" pag_url="https://${POR2}/android/" ult_antes
+  printf '%s' '{"version":"1.0.1","fecha":"2026-12-19","nuevo":["Adjunta el comprobante <script>alert(1)</script> & \"toma\" fotos","Segundo texto"],"arreglado":["Los botones de WhatsApp abren el chat."]}' > "$nj"
+  ult_antes=$(sha256sum "$FRENTE_WEB/$E2/android/ultima.json")
+  printf '%s' '{"version":"1.0.1","fecha":"2026-12-19","nuevo":["a"],' > "$TMP/nov_mal.json"
+  printf '%s' '{"version":"9.9.9","fecha":"2026-12-19","nuevo":["a"],"arreglado":[]}' > "$TMP/nov_ver.json"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.1 6 "$TMP/nov_mal.json" >/dev/null 2>&1 && mal "publicar_apk.sh aceptó un JSON de novedades inválido" || bien "publicar_apk.sh rechaza un JSON de novedades inválido"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.1 6 "$TMP/nov_ver.json" >/dev/null 2>&1 && mal "publicar_apk.sh aceptó novedades de otra versión" || bien "publicar_apk.sh rechaza novedades de otra versión"
+  if [[ "$(sha256sum "$FRENTE_WEB/$E2/android/ultima.json")" == "$ult_antes" && ! -e "$FRENTE_WEB/$E2/android/index.html" && ! -e "$FRENTE_WEB/$E2/android/MiSan-1.0.1-6.apk" ]]; then bien "android: los rechazos de novedades no publicaron nada"
+  else mal "android: un rechazo de novedades dejó algo publicado"; fi
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.1 6 "$nj" >/dev/null 2>&1 && bien "publicar_apk.sh publicó 1.0.1+6 con novedades" || mal "publicar_apk.sh no pudo publicar con novedades"
+  "${rcurl[@]}" -o "$pag" -D "$TMP/pg.txt" "$pag_url" 2>/dev/null
+  c=$(head -n1 "$TMP/pg.txt" | tr -d '\r' | awk '{print $2}')
+  if [[ "$c" == "200" && "$(cabecera_de Content-Type "$TMP/pg.txt" | sed 's/;.*//')" == "text/html" && "$(cabecera_de Cache-Control "$TMP/pg.txt")" == "no-cache" \
+        && "$(cabecera_de Content-Security-Policy "$TMP/pg.txt")" == *"default-src 'none'"* && "$(cabecera_de X-Content-Type-Options "$TMP/pg.txt")" == "nosniff" ]]; then
+    bien "android: /android/ da 200, text/html, no-cache, CSP sin scripts y nosniff"
+  else mal "android: /android/ dio «${c:-?}» / Content-Type «$(cabecera_de Content-Type "$TMP/pg.txt")» / Cache-Control «$(cabecera_de Cache-Control "$TMP/pg.txt")» / CSP «$(cabecera_de Content-Security-Policy "$TMP/pg.txt")»"; fi
+  if grep -q '<title>MiSan para Android · 1.0.1</title>' "$pag" && grep -q 'Versión 1.0.1 · 19 dic 2026' "$pag" && grep -q '<h2>Lo nuevo</h2>' "$pag" && grep -q '<h2>Arreglado</h2>' "$pag" \
+     && grep -q "href=\"https://${POR2}/android/MiSan-1.0.1-6.apk\"" "$pag" && grep -q 'Se instala encima de la que tienes' "$pag" && grep -q 'Primera vez: cómo instalar' "$pag"; then
+    bien "android: la página trae título, versión y fecha en español, las dos secciones, el botón al .apk y las instrucciones"
+  else mal "android: a la página le falta algo (título, versión, secciones, botón o instrucciones)"; fi
+  if grep -q 'Adjunta el comprobante &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;toma&quot; fotos' "$pag" && ! grep -qi '<script' "$pag"; then bien "android: el texto con <script> salió escapado y la página no tiene scripts"
+  else mal "android: el texto de las novedades no salió escapado o hay un <script> en la página"; fi
+  "${rcurl[@]}" -o "$TMP/u2.json" "https://${POR2}/android/ultima.json" 2>/dev/null
+  if [[ "$(jq -r '[.version, .compilacion, .url, .notas, .apk, .fecha, (.peso_mb | type)] | map(tostring) | join("|")' "$TMP/u2.json" 2>/dev/null)" == "1.0.1|6|${pag_url}|${pag_url}|https://${POR2}/android/MiSan-1.0.1-6.apk|2026-12-19|number" \
+        && "$(jq -c '.novedades' "$TMP/u2.json" 2>/dev/null)" == "$(jq -c '{nuevo, arreglado}' "$nj")" ]]; then
+    bien "android: ultima.json trae version, compilacion, url y notas = la página, apk = el .apk, fecha, peso_mb y novedades"
+  else mal "android: ultima.json con novedades inesperado: $(head -c 300 "$TMP/u2.json")"; fi
+  "${rcurl[@]}" -o "$TMP/g2.apk" "$(jq -r '.apk' "$TMP/u2.json")" 2>/dev/null
+  cmp -s "$TMP/g2.apk" "$TMP/falso.apk" && bien "android: el enlace «apk» de ultima.json baja el APK idéntico" || mal "android: el enlace «apk» no bajó el APK"
+  c=$(bash "$pa" "$E2" --estado 2>&1); [[ "$c" == "APK publicado: 1.0.1+6 ${pag_url}" ]] && bien "android: --estado con novedades dice «$c»" || mal "android: --estado con novedades dio «$c»"
+  bash "$pa" "$E2" "$TMP/falso.apk" 1.0.2 7 >/dev/null 2>&1 && bien "publicar_apk.sh publicó 1.0.2+7 sin novedades" || mal "publicar_apk.sh no pudo publicar sin novedades"
+  "${rcurl[@]}" -o "$TMP/u3.json" "https://${POR2}/android/ultima.json" 2>/dev/null
+  [[ "$(jq -r '[.version, .url, .apk] | join("|")' "$TMP/u3.json" 2>/dev/null)" == "1.0.2|https://${POR2}/android/MiSan-1.0.2-7.apk|https://${POR2}/android/MiSan-1.0.2-7.apk" && "$(jq -r 'has("novedades")' "$TMP/u3.json")" == "false" ]] \
+    && bien "android: sin novedades, ultima.json lleva «apk» = url y nada más" || mal "android: sin novedades, ultima.json inesperado: $(head -c 300 "$TMP/u3.json")"
+  "${rcurl[@]}" -o "$TMP/pag2.html" "$pag_url" 2>/dev/null; cmp -s "$pag" "$TMP/pag2.html" && bien "android: publicar sin novedades no tocó la página" || mal "android: publicar sin novedades cambió la página"
+
   # 8) Borrar el de prueba MIENTRAS se piden páginas seguidas al real: ninguna debe fallar
   : > "$TMP/golpes.txt"
   (

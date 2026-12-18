@@ -3,8 +3,9 @@
 #   - firma_android.sh: crea, es idempotente (misma huella, creada=no), el almacén abre con su contraseña
 #     (openssl; y keytool si hay Java), permisos 700/600, y NO toca una firma a medias;
 #   - publicar_apk.sh: rechaza lo que no es APK, una versión mal escrita y una compilación menor; publica un APK falso
-#     mínimo, escribe ultima.json exacto y conserva solo las 2 más recientes;
-#   - Caddy REAL (si hay binario: CADDY_BIN=/ruta/caddy o «caddy» en el PATH): cabeceras de /android/ultima.json y del .apk,
+#     mínimo, escribe ultima.json exacto y conserva solo las 2 más recientes; con novedades (5.º argumento) escribe la
+#     página index.html (texto escapado, sin scripts) y el ultima.json ampliado, y con novedades inválidas no publica nada;
+#   - Caddy REAL (si hay binario: CADDY_BIN=/ruta/caddy o «caddy» en el PATH): cabeceras de /android/ (la página), /android/ultima.json y del .apk,
 #     404 para lo que no existe, y que sirve igual haya o no portada publicada.
 # Sale con 1 si algo falla. No imprime secretos.
 set -uo pipefail
@@ -89,7 +90,7 @@ chequear_rc "apk: rechaza un entorno sin portada" 1 bash "$PUB" solo "$TMP/a.apk
 [[ ! -e "$ANDROID/ultima.json" ]] && echo "PRUEBA bien: apk: los rechazos no publicaron nada" || { echo "PRUEBA MAL: apk: se publicó algo pese a los rechazos"; mal=1; }
 sal=$(bash "$PUB" "$E" "$TMP/a.apk" 1.0.0 5 2>/dev/null)
 chequear "apk: publica y dice la URL" "APK publicado: https://$HOST/android/MiSan-1.0.0-5.apk (0 MB)" "$sal"
-chequear "apk: ultima.json exacto" "{\"version\":\"1.0.0\",\"compilacion\":5,\"url\":\"https://$HOST/android/MiSan-1.0.0-5.apk\",\"peso_mb\":0}" "$(cat "$ANDROID/ultima.json")"
+chequear "apk: sin novedades, ultima.json exacto (con «apk» = url)" "{\"version\":\"1.0.0\",\"compilacion\":5,\"url\":\"https://$HOST/android/MiSan-1.0.0-5.apk\",\"apk\":\"https://$HOST/android/MiSan-1.0.0-5.apk\",\"peso_mb\":0}" "$(cat "$ANDROID/ultima.json")"
 chequear "apk: permisos 644 del APK y de ultima.json" "644" "$(stat -c %a "$ANDROID/MiSan-1.0.0-5.apk" "$ANDROID/ultima.json" | sort -u)"
 cmp -s "$TMP/a.apk" "$ANDROID/MiSan-1.0.0-5.apk" && echo "PRUEBA bien: apk: el archivo publicado es idéntico" || { echo "PRUEBA MAL: apk: el archivo publicado difiere"; mal=1; }
 chequear "apk: --estado" "APK publicado: 1.0.0+5 https://$HOST/android/MiSan-1.0.0-5.apk" "$(bash "$PUB" "$E" --estado 2>/dev/null)"
@@ -103,6 +104,62 @@ chequear "apk: ultima.json apunta a la más nueva" "1.0.2+7" "$(jq -r '"\(.versi
 head -c 160000000 /dev/zero > "$TMP/grande.apk"
 chequear_rc "apk: rechaza más de 150 MB" 1 bash "$PUB" "$E" "$TMP/grande.apk" 1.0.3 8
 rm -f "$TMP/grande.apk"
+
+# ---- Novedades (5.º argumento): la página y el ultima.json ampliado ----
+instantanea() { ( cd "$ANDROID" && find . -type f ! -name '.candado' -exec sha256sum {} + | sort ) ; }
+nov() { printf '%s' "$2" > "$TMP/$1.json"; }
+nov ok '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["Adjunta el comprobante <script>alert(1)</script> & \"toma\" fotos \u0027ya\u0027","Segundo"],"arreglado":["Los botones de WhatsApp abren el chat."]}'
+PRE=$(instantanea)
+nov mal_json '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["a"],'
+nov otra_version '{"version":"1.0.9","fecha":"2026-12-19","nuevo":["a"],"arreglado":[]}'
+nov fecha_mala '{"version":"1.0.3","fecha":"19-12-2026","nuevo":["a"],"arreglado":[]}'
+nov fecha_falsa '{"version":"1.0.3","fecha":"2026-02-30","nuevo":["a"],"arreglado":[]}'
+nov vacio '{"version":"1.0.3","fecha":"2026-12-19","nuevo":[],"arreglado":[]}'
+nov siete '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["1","2","3","4","5","6","7"],"arreglado":[]}'
+nov largo "{\"version\":\"1.0.3\",\"fecha\":\"2026-12-19\",\"nuevo\":[\"$(printf 'x%.0s' $(seq 1 121))\"],\"arreglado\":[]}"
+nov texto_vacio '{"version":"1.0.3","fecha":"2026-12-19","nuevo":[""],"arreglado":[]}'
+nov solo_espacios '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["   "],"arreglado":[]}'
+nov salto '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["a\nb"],"arreglado":[]}'
+nov no_texto '{"version":"1.0.3","fecha":"2026-12-19","nuevo":[1],"arreglado":[]}'
+nov clave_extra '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["a"],"arreglado":[],"otra":1}'
+nov sin_clave '{"version":"1.0.3","fecha":"2026-12-19","nuevo":["a"]}'
+nov no_objeto '["a"]'
+for caso in mal_json otra_version fecha_mala fecha_falsa vacio siete largo texto_vacio solo_espacios salto no_texto clave_extra sin_clave no_objeto; do
+  chequear_rc "novedades inválidas ($caso): no publica" 1 bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/$caso.json"
+done
+chequear_rc "novedades: un archivo que no existe no publica" 1 bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/no_hay.json"
+chequear_rc "novedades: 6.º argumento sobra" 1 bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/ok.json" otro
+chequear "novedades: nada cambió en la carpeta tras todos los rechazos (ni APK, ni index.html, ni ultima.json)" "$PRE" "$(instantanea)"
+[[ ! -e "$ANDROID/index.html" ]] && echo "PRUEBA bien: novedades: sin novedades válidas no hay index.html" || { echo "PRUEBA MAL: novedades: apareció index.html"; mal=1; }
+sal=$(bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/ok.json" 2>&1)
+chequear "novedades: publica y dice la URL del APK" "APK publicado: https://$HOST/android/MiSan-1.0.3-8.apk (0 MB)" "$sal"
+chequear "novedades: permisos 644 de index.html, APK y ultima.json" "644" "$(stat -c %a "$ANDROID/index.html" "$ANDROID/MiSan-1.0.3-8.apk" "$ANDROID/ultima.json" | sort -u)"
+chequear "novedades: ultima.json tiene exactamente los campos esperados" "apk,compilacion,fecha,notas,novedades,peso_mb,url,version" "$(jq -r 'keys | join(",")' "$ANDROID/ultima.json")"
+chequear "novedades: ultima.json: version, compilacion, fecha, peso_mb" "1.0.3|8|2026-12-19|0" "$(jq -r '[.version, .compilacion, .fecha, .peso_mb] | map(tostring) | join("|")' "$ANDROID/ultima.json")"
+chequear "novedades: ultima.json: url y notas son la página; apk es el .apk" "https://$HOST/android/|https://$HOST/android/|https://$HOST/android/MiSan-1.0.3-8.apk" "$(jq -r '[.url, .notas, .apk] | join("|")' "$ANDROID/ultima.json")"
+chequear "novedades: ultima.json: las listas son las del archivo" "$(jq -c '{nuevo, arreglado}' "$TMP/ok.json")" "$(jq -c '.novedades' "$ANDROID/ultima.json")"
+chequear "novedades: --estado sigue igual (versión+compilación y url)" "APK publicado: 1.0.3+8 https://$HOST/android/" "$(bash "$PUB" "$E" --estado 2>/dev/null)"
+PAG="$ANDROID/index.html"
+grep -q '<html lang="es">' "$PAG" && grep -q 'name="viewport"' "$PAG" && grep -q '<title>MiSan para Android · 1.0.3</title>' "$PAG" && echo "PRUEBA bien: página: lang=es, viewport y título con la versión" || { echo "PRUEBA MAL: página: falta lang, viewport o título"; mal=1; }
+grep -q '<h1>MiSan para Android</h1>' "$PAG" && grep -q 'Versión 1.0.3 · 19 dic 2026 · 0 MB' "$PAG" && echo "PRUEBA bien: página: encabezado y línea de versión, fecha en español y peso" || { echo "PRUEBA MAL: página: encabezado o línea de versión"; mal=1; }
+grep -q '<h2>Lo nuevo</h2>' "$PAG" && grep -q '<h2>Arreglado</h2>' "$PAG" && echo "PRUEBA bien: página: salen «Lo nuevo» y «Arreglado»" || { echo "PRUEBA MAL: página: faltan secciones"; mal=1; }
+grep -q "href=\"https://$HOST/android/MiSan-1.0.3-8.apk\"[^>]*>Descargar MiSan 1.0.3</a>" "$PAG" && echo "PRUEBA bien: página: el botón apunta al .apk" || { echo "PRUEBA MAL: página: botón de descarga"; mal=1; }
+grep -q 'Se instala encima de la que tienes. No pierdes nada.' "$PAG" && grep -q '<details>' "$PAG" && grep -q 'Primera vez: cómo instalar' "$PAG" && grep -q 'Si Android lo pide, permite instalar desde el navegador.' "$PAG" && echo "PRUEBA bien: página: nota y bloque plegable de instalación" || { echo "PRUEBA MAL: página: nota o instrucciones"; mal=1; }
+grep -q '© 2026 MiSan · misan.do' "$PAG" && echo "PRUEBA bien: página: pie con el año" || { echo "PRUEBA MAL: página: pie"; mal=1; }
+chequear "página: el texto de las novedades sale ESCAPADO (& < > \" ')" "1" "$(grep -c '<li><span>Adjunta el comprobante &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;toma&quot; fotos &apos;ya&apos;</span></li>' "$PAG")"
+chequear "página: ninguna etiqueta <script> (ni la inyectada ni código propio)" "0" "$(grep -ci '<script' "$PAG")"
+chequear "página: sin recursos de otros dominios (solo enlaces https del propio host)" "0" "$(grep -oE '(src|href)="https?://[^"]*"' "$PAG" | grep -vc "^\(src\|href\)=\"https://${HOST}/")"
+chequear "página: sin url() ni @import en el CSS (fuentes del sistema)" "0" "$(grep -ciE 'url\(|@import|@font-face' "$PAG")"
+# Una lista vacía no sale
+nov solo_arreglado '{"version":"1.0.3","fecha":"2026-01-05","nuevo":[],"arreglado":["Solo esto."]}'
+chequear_rc "novedades: publicar de nuevo lo mismo (APK idéntico) con otras notas vale" 0 bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/solo_arreglado.json"
+if ! grep -q '<h2>Lo nuevo</h2>' "$PAG" && grep -q '<h2>Arreglado</h2>' "$PAG" && grep -q 'Versión 1.0.3 · 5 ene 2026' "$PAG" && [[ "$(jq -c '.novedades' "$ANDROID/ultima.json")" == '{"nuevo":[],"arreglado":["Solo esto."]}' ]]; then echo "PRUEBA bien: página: la sección vacía no sale (y la fecha 5 ene 2026)"; else echo "PRUEBA MAL: página: una sección vacía salió o la fecha no es la esperada"; mal=1; fi
+# Sin novedades NO toca el index.html que haya
+H_ANTES=$(sha256sum "$PAG")
+chequear_rc "sin novedades: publica la 9 (con index.html ya existente)" 0 bash "$PUB" "$E" "$TMP/b.apk" 1.0.4 9
+chequear "sin novedades: no toca index.html" "$H_ANTES" "$(sha256sum "$PAG")"
+chequear "sin novedades: ultima.json con «apk» = url y sin lo demás" "{\"version\":\"1.0.4\",\"compilacion\":9,\"url\":\"https://$HOST/android/MiSan-1.0.4-9.apk\",\"apk\":\"https://$HOST/android/MiSan-1.0.4-9.apk\",\"peso_mb\":0}" "$(cat "$ANDROID/ultima.json")"
+chequear "novedades: siguen solo las 2 APK más recientes (+ index.html y ultima.json)" "MiSan-1.0.3-8.apk MiSan-1.0.4-9.apk index.html ultima.json" "$(find "$ANDROID" -maxdepth 1 -type f ! -name '.candado' -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')"
 
 # ---------- Caddy real ----------
 CADDY="${CADDY_BIN:-$(command -v caddy || true)}"
@@ -133,17 +190,26 @@ chequear "caddy: /android/ultima.json 200 aun sin portada" 200 "$(head -n1 "$TMP
 chequear "caddy: ultima.json Cache-Control no-store" "no-store" "$(cab Cache-Control "$TMP/u.h")"
 chequear "caddy: ultima.json Content-Type application/json" "application/json" "$(cab Content-Type "$TMP/u.h" | sed 's/;.*//')"
 chequear "caddy: ultima.json es el mismo archivo" "$(cat "$ANDROID/ultima.json")" "$(cat "$TMP/u.json")"
-curl -s -o "$TMP/g.apk" -D "$TMP/g.h" "$B/android/MiSan-1.0.2-7.apk"
+curl -s -o "$TMP/g.apk" -D "$TMP/g.h" "$B/android/MiSan-1.0.4-9.apk"
 chequear "caddy: el .apk 200" 200 "$(head -n1 "$TMP/g.h" | awk '{print $2}')"
 chequear "caddy: .apk Content-Type" "application/vnd.android.package-archive" "$(cab Content-Type "$TMP/g.h")"
 chequear "caddy: .apk Content-Disposition attachment" "attachment" "$(cab Content-Disposition "$TMP/g.h")"
 chequear "caddy: .apk Cache-Control un año e immutable" "public, max-age=31536000, immutable" "$(cab Cache-Control "$TMP/g.h")"
-cmp -s "$TMP/g.apk" "$ANDROID/MiSan-1.0.2-7.apk" && echo "PRUEBA bien: caddy: el .apk baja completo e idéntico" || { echo "PRUEBA MAL: caddy: el .apk bajado difiere"; mal=1; }
-chequear "caddy: HEAD del .apk 200" 200 "$(codigo -I "$B/android/MiSan-1.0.2-7.apk")"
-chequear "caddy: Range del .apk 206" 206 "$(codigo -H 'Range: bytes=0-9' "$B/android/MiSan-1.0.2-7.apk")"
+cmp -s "$TMP/g.apk" "$ANDROID/MiSan-1.0.4-9.apk" && echo "PRUEBA bien: caddy: el .apk baja completo e idéntico" || { echo "PRUEBA MAL: caddy: el .apk bajado difiere"; mal=1; }
+chequear "caddy: HEAD del .apk 200" 200 "$(codigo -I "$B/android/MiSan-1.0.4-9.apk")"
+chequear "caddy: Range del .apk 206" 206 "$(codigo -H 'Range: bytes=0-9' "$B/android/MiSan-1.0.4-9.apk")"
 chequear "caddy: nombre que no existe 404" 404 "$(codigo "$B/android/MiSan-9.9.9-9.apk")"
-chequear "caddy: /android/ (sin listado) 404" 404 "$(codigo "$B/android/")"
+chequear "caddy: /android/ con la página de novedades 200" 200 "$(codigo "$B/android/")"
+curl -s -o "$TMP/i.html" -D "$TMP/i.h" "$B/android/"
+chequear "caddy: /android/ Content-Type text/html" "text/html" "$(cab Content-Type "$TMP/i.h" | sed 's/;.*//')"
+chequear "caddy: /android/ Cache-Control no-cache" "no-cache" "$(cab Cache-Control "$TMP/i.h")"
+chequear "caddy: /android/ es el index.html publicado" "$(cat "$ANDROID/index.html")" "$(cat "$TMP/i.html")"
+chequear "caddy: /android/ trae la CSP sin scripts" "1" "$(cab Content-Security-Policy "$TMP/i.h" | grep -c "default-src 'none'")"
+chequear "caddy: /android/index.html (el archivo, no la ruta) 404" 404 "$(codigo "$B/android/index.html")"
 chequear "caddy: /android (sin barra) 404, no la portada ni un 302" 404 "$(codigo "$B/android")"
+mv "$ANDROID/index.html" "$TMP/index.guardado"
+chequear "caddy: sin index.html publicado, /android/ da 404 (sin listado de carpeta)" 404 "$(codigo "$B/android/")"
+mv "$TMP/index.guardado" "$ANDROID/index.html"
 chequear "caddy: archivo oculto del candado 404" 404 "$(codigo "$B/android/.candado")"
 chequear "caddy: ultima.json con otra extensión 404" 404 "$(codigo "$B/android/ultima.json.bak")"
 echo hola > "$ANDROID/otro.txt"
