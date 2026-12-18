@@ -254,9 +254,11 @@ void main() {
       await poner(tester, a, ancho: 360, modo: Brightness.light);
       final SemanticsHandle h = tester.ensureSemantics();
       expect(tester.getSemantics(find.text(textoTituloApk)), containsSemantics(isHeader: true));
-      expect(find.bySemanticsLabel(RegExp('^Lo nuevo en la versión 0.39.1: 3 cosas')), findsOneWidget);
+      Finder con(String etiqueta) =>
+          find.byWidgetPredicate((Widget w) => w is Semantics && (w.properties.label ?? '').startsWith(etiqueta));
+      expect(con('Lo nuevo en la versión 0.39.1: 3 cosas'), findsOneWidget);
       expect(
-        tester.getSemantics(find.bySemanticsLabel(textoVerTodoApk)),
+        tester.getSemantics(con(textoVerTodoApk)),
         containsSemantics(isLink: true, isButton: true, hasTapAction: true),
       );
       h.dispose();
