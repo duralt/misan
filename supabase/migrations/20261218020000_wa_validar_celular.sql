@@ -126,6 +126,12 @@ begin
   return p_comp;
 end $$;
 
+-- El texto «quedó validado» sale por el estado real de la cuenta: el celular p_tel si de verdad está validado en ella.
+create function public.wa_celular_real(p_persona uuid, p_tel text) returns text language sql stable security definer set search_path = '' as $$
+  select pp.telefono from public.personas_privado pp
+   where pp.persona_id = p_persona and pp.telefono = p_tel and pp.telefono_validado_en is not null;
+$$;
+
 -- =====================================================================
 -- 3. wa_recibir (misma firma): botón en la pregunta, «SÍ» por wa_confirmar y «validar»
 -- =====================================================================
@@ -285,6 +291,9 @@ begin
   v_usr := public.wa_usuario_valido(p_usuario);
   if v_tel is null and v_usr is null then return c_nada; end if;
   v_comp := public.normalizar_telefono_cuenta(left(btrim(coalesce(p_telefono, '')), 40));
+  -- Si el remitente trae teléfono, ese teléfono manda: el número compartido no se compara (Meta puede mandarlo con
+  -- otro formato). Solo con BSUID cuenta el número compartido.
+  if v_tel is not null then v_comp := v_tel; end if;
 
   -- 1. Espera viva: el toque del botón confirma la conexión (como el «SÍ»)
   select c.o_estado, c.o_persona into v_estado, v_persona from public.wa_confirmar(v_tel, v_usr) c;
@@ -296,6 +305,7 @@ begin
     select nullif(btrim(pe.nombre), '') into v_nombre from public.personas pe where pe.id = v_persona;
     v_listo := 'Listo' || case when v_nombre is null then '' else ', ' || v_nombre end || '. Desde ahora MiSan te avisa por aquí';
     v_valido := public.wa_validar_compartido(v_persona, v_comp, v_tel);
+    v_valido := public.wa_celular_real(v_persona, coalesce(v_tel, v_valido));
     update public.wa_entrantes set accion = 'vinculado' where mensaje_id = v_id;
     if v_valido is not null then
       return jsonb_build_object('accion', 'vinculado',
@@ -309,6 +319,7 @@ begin
   v_persona := public.wa_conectada(v_tel, v_usr);
   if v_persona is null then return c_nada; end if;   -- 3. desconocido
   v_valido := public.wa_validar_compartido(v_persona, v_comp, v_tel);
+  v_valido := public.wa_celular_real(v_persona, coalesce(v_tel, v_valido));
   if v_valido is not null then
     update public.wa_entrantes set accion = 'numero_validado' where mensaje_id = v_id;
     return jsonb_build_object('accion', 'numero_validado',
@@ -478,7 +489,7 @@ end $$;
 -- 7. Permisos
 -- =====================================================================
 revoke all on function public.wa_tel_remitente(text), public.wa_conectada(text, text), public.wa_confirmar(text, text),
-  public.wa_validar_compartido(uuid, text, text), public.wa_contar_recibido()
+  public.wa_validar_compartido(uuid, text, text), public.wa_celular_real(uuid, text), public.wa_contar_recibido()
   from public, anon, authenticated, service_role;
 revoke all on function public.wa_recibir(text, text, text, text), public.wa_numero_compartido(text, text, text, text),
   public.wa_consumo_guardar(jsonb, jsonb)

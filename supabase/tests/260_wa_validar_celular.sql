@@ -4,7 +4,7 @@
 -- BSUID DO.PRUEBA000N y los demás números: todo inventado.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(150);
+select plan(154);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -120,11 +120,11 @@ select is((select count(*)::int from unnest(array['public.wa_estado()', 'public.
               and not has_function_privilege('avisos_worker', f, 'execute') and not has_function_privilege('service_role', f, 'execute')), 2,
   'wa_estado y admin_wa_consumo: solo authenticated');
 select is((select count(*)::int from unnest(array['public.wa_tel_remitente(text)', 'public.wa_conectada(text,text)', 'public.wa_confirmar(text,text)',
-                                                  'public.wa_validar_compartido(uuid,text,text)', 'public.wa_contar_recibido()']) f,
+                                                  'public.wa_validar_compartido(uuid,text,text)', 'public.wa_celular_real(uuid,text)', 'public.wa_contar_recibido()']) f,
                   unnest(array['anon', 'authenticated', 'service_role', 'avisos_worker']) r
             where has_function_privilege(r, f, 'execute')), 0, 'Las piezas internas nuevas no las ejecuta nadie de fuera');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('wa_tel_remitente', 'wa_conectada', 'wa_confirmar', 'wa_validar_compartido', 'wa_contar_recibido',
+            and p.proname in ('wa_tel_remitente', 'wa_conectada', 'wa_celular_real', 'wa_confirmar', 'wa_validar_compartido', 'wa_contar_recibido',
                               'wa_numero_compartido', 'wa_consumo_guardar', 'admin_wa_consumo', 'wa_recibir', 'wa_estado')
             and (not p.prosecdef or p.proconfig is null or not ('search_path=""' = any (p.proconfig)))), 0,
   'Las funciones nuevas y cambiadas tienen search_path vacío');
@@ -253,10 +253,10 @@ select is(pg_temp.q($$ select count(*) from public.personas_privado where telefo
 -- ===== 9. Botón por teléfono, compartiendo otro número que el del remitente =====
 select pg_temp.codigo(3);
 select pg_temp.llega('18095550003', 'Mi código es ' || current_setting('t.c3'), 'v3-1', null);
-select is(pg_temp.comparte('18095550003', null, '18095550098', 'v3-2') ->> 'responder',
-  'Listo, Junior. Desde ahora MiSan te avisa por aquí. Ojo: este WhatsApp es de otro número que el de tu Perfil; corrígelo en Perfil → Celular. Para dejar de recibir avisos escribe BAJA.',
-  'Si el número compartido no es el del remitente, no se valida');
-select is(pg_temp.fila(3), '+18095550003|true|-|false|true', 'Conectado como con el SÍ (su teléfono de remitente)');
+select is(pg_temp.comparte('18095550003', null, '18095550098', 'v3-2'),
+  '{"accion":"vinculado","responder":"Listo, Junior. Desde ahora MiSan te avisa por aquí y tu celular terminado en 0003 quedó validado. Para dejar de recibir avisos escribe BAJA."}'::jsonb,
+  'Con teléfono del remitente, ese teléfono manda: el número compartido no se compara');
+select is(pg_temp.fila(3), '+18095550003|true|-|false|true', 'Vinculado y validado con su teléfono de remitente');
 select is(pg_temp.q($$ select count(*) from public.personas_privado where telefono = '+18095550098' $$), '0', 'El otro número no se guarda');
 
 -- ===== 10. «validar» y botón con WhatsApp ya conectado =====
@@ -327,6 +327,18 @@ select set_config('t.r', pg_temp.codigo(5), true);
 select pg_temp.llega(null, 'Mi código es ' || current_setting('t.c5'), 'b5-6', 'DO.PRUEBA0005');
 select is(pg_temp.llega(null, 'No', 'b5-7', 'DO.PRUEBA0005'), '{"accion":"cancelado","responder":"Entendido. No conectamos nada."}'::jsonb, 'NO sigue igual');
 select is(pg_temp.comparte(null, 'DO.PRUEBA0005', '18095550055', 'b5-8'), '{"accion":"nada","responder":null}'::jsonb, 'Tras el NO el botón no conecta');
+
+-- ===== 11b. Ya conectada por BSUID, celular sin validar, y escribe con teléfono: el teléfono del remitente manda =====
+-- (Conectada por teléfono implica celular validado: ese estado no existe; el caso real es conectada por BSUID.)
+update public.personas_privado set telefono_validado_en = null where persona_id = pg_temp.p(5);
+select pg_temp.codigo(5);
+select pg_temp.llega(null, 'Mi código es ' || current_setting('t.c5'), 'z5-1', 'DO.PRUEBA0005');
+select is(pg_temp.llega(null, 'SÍ', 'z5-2', 'DO.PRUEBA0005') ->> 'accion', 'vinculado', 'Eddy se conecta solo con BSUID');
+select is(pg_temp.fila(5), '+18095550055|false|DO.PRUEBA0005|true|true', 'Conectado por BSUID con el celular sin validar');
+select is(pg_temp.comparte('18095550055', 'DO.PRUEBA0005', '+1 999 000 1111', 'z5-3'),
+  '{"accion":"numero_validado","responder":"Validado. Tu celular terminado en 0055 quedó confirmado en MiSan."}'::jsonb,
+  'Con teléfono del remitente se valida ese teléfono aunque el compartido traiga otro valor');
+select is(pg_temp.fila(5), '+18095550055|true|DO.PRUEBA0005|true|true', 'Su celular queda validado y sigue por BSUID');
 
 -- ===== 12. boton_numero solo cuando toca =====
 select is((select count(*)::int from (values (pg_temp.llega(null, 'hola', 'k-1', 'DO.PRUEBA0004')),
