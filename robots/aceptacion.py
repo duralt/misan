@@ -4334,7 +4334,12 @@ def r25():
                   f"debía {e['debe']}, pagado antes {suma}, al día {e['al_dia']}")
     # la comisión: nadie la debe de antes
     con_comision = [e for e in ec if e["n"] <= 3 and float(e["ganancia"] or 0) > 0]
-    exige(len(con_comision) >= 1, "R25 base: debe haber comisión en las fechas de antes (si no, la prueba no comprueba nada)", q, resumen_b)
+    # Con «A mí, y yo entrego» quien organiza descuenta la comisión al entregar: no es un pago aparte (ganancia = 0).
+    # Solo con «Directo a quien cobra» cada quien que cobra le manda la comisión, y ahí la migración la escribe.
+    via = ((g.sdb(f"sanes?id=eq.{sid}&select=pago_via") or [{}])[0].get("pago_via") or "")
+    print(f"DIAG R25 9 comisión: pago_via={via}, fechas de antes con comisión aparte={len(con_comision)}", flush=True)
+    if via == "directo":
+        exige(len(con_comision) >= 1, "R25 base: con cobro directo debe haber comisión en las fechas de antes", q, resumen_b)
     for e in con_comision:
         suma = sum(float(x["monto"]) for x in pagos if x["tipo"] == "ganancia" and x["estado"] == "confirmado"
                    and x["fecha_id"] == e["fecha_id"] and x["de_miembro_id"] == e["miembro_id"])
