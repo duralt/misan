@@ -73,6 +73,16 @@ jobs:
           else:
               print("META número: " + " · ".join("%s=%s" % (k, limpio(d.get(k))) for k in (
                   "status", "platform_type", "account_mode", "code_verification_status", "name_status", "quality_rating", "messaging_limit_tier")))
+              # El estado del nombre es una palabra fija de Meta (alguna pasa de 24 letras y «limpio» la tapaba): se imprime tal cual si solo trae mayúsculas y «_».
+              ns = str(d.get("name_status") or "")
+              print("META nombre visible: name_status=%s · hay nombre puesto: %s" % (ns if re.fullmatch(r"[A-Z_]{1,40}", ns) else "<otro>", "sí" if d.get("verified_name") else "no"))
+          # 1b) El perfil del negocio que ve la gente en WhatsApp (foto, descripción, web…): solo si cada dato está puesto o no.
+          d, er = pide(TEL + "/whatsapp_business_profile", fields="about,address,description,email,profile_picture_url,websites,vertical")
+          if er: print("META perfil del negocio: NO se pudo leer ·", er)
+          else:
+              pf = ((d or {}).get("data") or [{}])[0]
+              print("META perfil del negocio: " + " · ".join("%s=%s" % (k, "puesto" if pf.get(k) else "VACÍO") for k in (
+                  "profile_picture_url", "about", "description", "websites", "email", "address", "vertical")))
           # 2a) El número tal como lo tiene Meta se guarda aparte (NO se imprime) para compararlo luego con el del panel.
           d, er = pide(TEL, fields="display_phone_number")
           cifras = re.sub(r"\D", "", (d or {}).get("display_phone_number", "")) if not er else ""
