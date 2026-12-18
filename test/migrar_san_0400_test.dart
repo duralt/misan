@@ -540,9 +540,10 @@ void main() {
       }
       await tocarTexto(tester, 'Migrar san');
       final List<Object?> deben = datosDe(f, 'migrar_san')['p_deben']! as List<Object?>;
-      expect(deben, hasLength(2));
-      expect(deben, contains(<String, Object?>{'miembro_id': 'm-2', 'cuotas': 1}));
-      expect(deben, contains(<String, Object?>{'miembro_id': 'm-3', 'cuotas': 2}));
+      expect(deben, <Object?>[
+        <String, Object?>{'miembro_id': 'm-2', 'cuotas': 1},
+        <String, Object?>{'miembro_id': 'm-3', 'cuotas': 2},
+      ]);
       await cerrar(tester);
     });
 
