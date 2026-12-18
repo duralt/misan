@@ -186,18 +186,30 @@ jobs:
           linea="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
           ver="${linea%%+*}"; comp="${linea##*+}"
           [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$comp" =~ ^[0-9]+$ ]] || { echo "::error::No entiendo la versión de pubspec.yaml"; exit 1; }
+          # Lo que trae esta versión (lo pidió Alexis): sin novedades/<versión>.json no se avisa a nadie.
+          notas="novedades/$ver.json"
+          [ -f "$notas" ] || { echo "::error::Falta $notas: escribe qué trae la $ver (ver novedades/LEEME.md) antes de avisar"; exit 1; }
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["version"]==sys.argv[2]; L=d["nuevo"]+d["arreglado"]; assert 1<=len(L) and len(d["nuevo"])<=6 and len(d["arreglado"])<=6 and all(isinstance(t,str) and 1<=len(t)<=120 for t in L)' "$notas" "$ver" \
+            || { echo "::error::$notas no es válido (ver novedades/LEEME.md)"; exit 1; }
           remoto="/tmp/misan-apk-$GITHUB_RUN_ID.apk"
+          remoto_notas="/tmp/misan-notas-$GITHUB_RUN_ID.json"
           scp -q build/app/outputs/flutter-apk/app-release.apk "servidor:$remoto"
-          salida="$(ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO $remoto $ver $comp; rc=\$?; rm -f $remoto; exit \$rc")"
+          scp -q "$notas" "servidor:$remoto_notas"
+          salida="$(ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO $remoto $ver $comp $remoto_notas; rc=\$?; rm -f $remoto $remoto_notas; exit \$rc")"
           echo "$salida" | tail -n 3
           # Comprobarlo desde fuera, como lo verá un teléfono.
           json="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/android/ultima.json?t=$GITHUB_RUN_ID")"
-          enlace="$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["compilacion"]==int(sys.argv[1]) and d["version"]==sys.argv[2], d; print(d["url"])' "$comp" "$ver" <<<"$json")" \
-            || { echo "::error::ultima.json en línea no dice $ver+$comp"; exit 1; }
-          [[ "$enlace" == "https://$PORTADA_HOST/android/"*.apk ]] || { echo "::error::ultima.json apunta fuera del dominio"; exit 1; }
-          tipo="$(curl -fsSI --max-time 20 "$enlace" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Tt]ype: //p' | head -n 1)"
+          campos="$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["compilacion"]==int(sys.argv[1]) and d["version"]==sys.argv[2], d; n=d["novedades"]; assert n["nuevo"] or n["arreglado"]; print(d["apk"], d["url"], d["notas"])' "$comp" "$ver" <<<"$json")" \
+            || { echo "::error::ultima.json en línea no dice $ver+$comp con sus novedades"; exit 1; }
+          read -r apk pagina notas_url <<<"$campos"
+          [[ "$apk" == "https://$PORTADA_HOST/android/"*.apk ]] || { echo "::error::ultima.json: el APK apunta fuera del dominio"; exit 1; }
+          [[ "$pagina" == "https://$PORTADA_HOST/android/" && "$notas_url" == "$pagina" ]] || { echo "::error::ultima.json: la página de novedades no es https://$PORTADA_HOST/android/"; exit 1; }
+          tipo="$(curl -fsSI --max-time 20 "$apk" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Tt]ype: //p' | head -n 1)"
           [ "$tipo" = "application/vnd.android.package-archive" ] || { echo "::error::El APK en línea no sale como APK (tipo: $tipo)"; exit 1; }
-          echo "::notice::APK $ver+$comp EN LÍNEA: $enlace · quien tenga una versión anterior con aviso verá «Hay una versión nueva de MiSan»"
+          html="$(curl -fsS --max-time 20 "$pagina?t=$GITHUB_RUN_ID")"
+          grep -q "MiSan para Android" <<<"$html" && grep -qF "$(basename "$apk")" <<<"$html" \
+            || { echo "::error::La página $pagina no muestra esta versión"; exit 1; }
+          echo "::notice::APK $ver+$comp EN LÍNEA: $apk · página con lo nuevo: $pagina · quien tenga una versión anterior con aviso verá «Hay una versión nueva de MiSan»"
       - name: Sin aviso
         if: ${{ !inputs.avisar }}
         run: |

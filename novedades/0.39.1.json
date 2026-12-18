@@ -1,0 +1,15 @@
+{
+  "version": "0.39.1",
+  "fecha": "2026-12-18",
+  "nuevo": [
+    "Adjunta el comprobante y toma fotos desde la app.",
+    "Importa tu lista desde Excel y guarda el cuadre en el teléfono.",
+    "La app recuerda tu apariencia y el san que estabas armando.",
+    "Los enlaces de invitación abren la app.",
+    "El aviso de versión nueva te dice qué trae antes de descargar."
+  ],
+  "arreglado": [
+    "Los botones de WhatsApp abren el chat.",
+    "Al guardar un archivo, la app solo dice «Listo» si de verdad se guardó."
+  ]
+}
