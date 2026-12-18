@@ -100,9 +100,10 @@ class FechasReparadas {
 /// menor fija a la mayor y su mes/día cae dentro; si no, queda día/mes. «Lejos» es más allá del mayor
 /// salto entre dos fijas seguidas (y de 31 días): la primera y la última fecha de un san caen a días de
 /// las fijas, no a meses, y esas no se tocan (san quincenal del 5 y el 20: «5/1/2027» es el 5 de enero).
-/// 0.38.1: en un archivo por fecha, la PRIMERA fecha con dos lecturas (no tiene anterior) se decide con la siguiente
-/// fecha que ya se puede saber (la siguiente con una sola lectura): la lectura más cercana que no quede después de
-/// ella; si no hay o ninguna sirve, día/mes como antes.
+/// 0.38.1: en un archivo por fecha, la PRIMERA fecha con dos lecturas (no tiene anterior) se decide con la racha de
+/// fechas dudosas que empieza en ella, recorrida hacia atrás desde la siguiente fecha con una sola lectura: en cada
+/// una, la mayor lectura que no quede después de la que sigue. Si no hay esa fecha o una de la racha no tiene lectura
+/// que sirva, día/mes como antes. Las demás fechas de la racha siguen con la regla hacia delante.
 FechasReparadas repararFechas(List<String> textos) {
   final List<String> distintos = <String>[];
   for (final String x in textos) {
@@ -155,14 +156,35 @@ FechasReparadas repararFechas(List<String> textos) {
   final Map<String, DateTime> porTexto = <String, DateTime>{};
   int corregidas = 0;
   DateTime? anterior;
-  /// La siguiente fecha que ya se puede saber después de la posición [i]: la próxima con una sola lectura.
-  DateTime? siguienteFija(int i) {
-    for (int j = i + 1; j < lecturas.length; j++) {
+  /// La primera fecha con dos lecturas (sin anterior) en [i]: se toma la racha de fechas dudosas que empieza ahí
+  /// hasta la primera con una sola lectura (`luego`) y se recorre HACIA ATRÁS con `tope = luego`: en cada posición
+  /// se queda la mayor de sus lecturas que no quede después del tope, y esa pasa a ser el tope. Nulo (día/mes, como
+  /// antes) si no hay `luego` o alguna posición no tiene lectura que sirva.
+  DateTime? primeraHaciaAtras(int i) {
+    final List<int> racha = <int>[];
+    DateTime? luego;
+    for (int j = i; j < lecturas.length; j++) {
       final DateTime? a = lecturas[j].$2;
       final DateTime? b = lecturas[j].$3;
-      if ((a == null) != (b == null)) return a ?? b;
+      if (a != null && b != null) {
+        racha.add(j);
+      } else if (a != null || b != null) {
+        luego = a ?? b;
+        break;
+      }
     }
-    return null;
+    if (luego == null) return null;
+    DateTime tope = luego;
+    for (final int j in racha.reversed) {
+      final List<DateTime> sirven = <DateTime>[
+        for (final DateTime? d in <DateTime?>[lecturas[j].$2, lecturas[j].$3])
+          if (d != null && !d.isAfter(tope)) d,
+      ];
+      if (sirven.isEmpty) return null;
+      sirven.sort();
+      tope = sirven.last;
+    }
+    return tope;
   }
 
   for (int i = 0; i < lecturas.length; i++) {
@@ -171,19 +193,8 @@ FechasReparadas repararFechas(List<String> textos) {
     final DateTime? md = l.$3;
     DateTime? elegida = dm ?? md;
     if (!enOrden && fijasEnOrden && dm != null && md != null && anterior == null) {
-      // 0.38.1: la primera fecha con dos lecturas no tiene anterior: se mira hacia delante. Entre sus lecturas, la
-      // más cercana que no quede DESPUÉS de la siguiente fecha ya determinable; si ninguna sirve, día/mes.
-      final DateTime? luego = siguienteFija(i);
-      if (luego != null) {
-        final List<DateTime> buenas = <DateTime>[
-          if (!dm.isAfter(luego)) dm,
-          if (!md.isAfter(luego)) md,
-        ];
-        if (buenas.isNotEmpty) {
-          buenas.sort((DateTime x, DateTime y) => luego.difference(x).compareTo(luego.difference(y)));
-          elegida = buenas.first;
-        }
-      }
+      // 0.38.1: la primera fecha con dos lecturas no tiene anterior: se decide hacia atrás desde la siguiente fija.
+      elegida = primeraHaciaAtras(i) ?? dm;
     } else if (!enOrden && !fijasEnOrden && dm != null && md != null) {
       // El archivo no va por fecha: solo se cambia la que cae lejos de las fijas y al revés cae dentro.
       elegida = lejosDeFijas(dm) && entreFijas(md) ? md : dm;

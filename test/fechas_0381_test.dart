@@ -22,6 +22,31 @@ void main() {
       expect(r.corregidas, 2);
     });
 
+    test('varias dudosas seguidas antes de la primera fija (texto mes/día)', () {
+      final FechasReparadas r =
+          repararFechas(<String>['2/3/2027', '2/10/2027', '3/1/2027', '17/3/2027', '4/2/2027', '18/4/2027']);
+      expect(r.fechas, <DateTime>[
+        DateTime(2027, 2, 3), DateTime(2027, 2, 10), DateTime(2027, 3, 1), DateTime(2027, 3, 17),
+        DateTime(2027, 4, 2), DateTime(2027, 4, 18),
+      ]);
+    });
+
+    test('primera y segunda en día/mes, la tercera al revés', () {
+      final FechasReparadas r =
+          repararFechas(<String>['3/2/2027', '10/2/2027', '3/1/2027', '17/3/2027', '4/2/2027', '18/4/2027']);
+      expect(r.fechas, <DateTime>[
+        DateTime(2027, 2, 3), DateTime(2027, 2, 10), DateTime(2027, 3, 1), DateTime(2027, 3, 17),
+        DateTime(2027, 4, 2), DateTime(2027, 4, 18),
+      ]);
+    });
+
+    test('quincenal al revés: 5 ene, 20 ene, 5 feb, 20 feb', () {
+      final FechasReparadas r = repararFechas(<String>['1/5/2027', '20/1/2027', '2/5/2027', '20/2/2027']);
+      expect(r.fechas, <DateTime>[
+        DateTime(2027, 1, 5), DateTime(2027, 1, 20), DateTime(2027, 2, 5), DateTime(2027, 2, 20),
+      ]);
+    });
+
     test('si sus dos lecturas quedan después de la siguiente fija: día/mes como antes', () {
       final FechasReparadas r = repararFechas(<String>['3/4/2027', '20/1/2027', '10/1/2027']);
       expect(r.porTexto['3/4/2027'], DateTime(2027, 4, 3));
