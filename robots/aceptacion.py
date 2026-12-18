@@ -522,8 +522,9 @@ def r9():
             break
         g.rodar(q, 350)
         q.wait_for_timeout(600)
-    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
-    if hay(q, r"¿Cómo vas a cobrar en"):
+    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar\?", espera=25)
+    if hay(q, r"¿Cómo vas a cobrar\?"):
+        esperar(q, r"En San R9[^,]*,", espera=6)   # 0.38.1: el san va en el texto de abajo, no en el título
         tocar(q, r"^En efectivo", espera=6)
         q.wait_for_timeout(2500)
         esperar(q, r"Cobros|Más opciones", espera=20)
@@ -3255,6 +3256,78 @@ def wa_fila(P, paso):
     return filas[0]
 
 
+RE_FALTA_UN_PASO = r"Falta un paso: en WhatsApp, toca el botón para compartir tu número \(o responde S[ÍI]\)"
+
+
+def pregunta_conexion_ok(texto, P):
+    """La pregunta de la 0.38.1 (migración wa_validar_celular): nombre y apellido de la persona y el correo enmascarado (nunca completo)."""
+    rx = (rf"¿Conectar este WhatsApp con la cuenta de MiSan de {re.escape(P.nombre)} {re.escape(P.apellido)} \([^()\s]+@[^()\s]+\)\? "
+          r"Toca el botón para compartir tu número y conectar\. Si no ves el botón, responde SÍ\. Si tú no sacaste este código en la app, responde NO\.")
+    return re.fullmatch(rx, texto or "") is not None and P.correo not in texto
+
+
+def desvalidar_celular(P, paso):
+    """Deja el celular del Perfil puesto pero SIN validar (la cuenta robot nace con el celular validado)."""
+    st, r = u.http("PATCH", f"/rest/v1/personas_privado?persona_id=eq.{P.id}", {"telefono_validado_en": None}, llave=u.SERVICIO)
+    if st >= 300:
+        raise Falla(f"{paso}: no puedo dejar el celular sin validar con la llave de servicio", "", f"HTTP {st} {u.limpio(u.msg(r))[:80]}")
+    f = wa_fila(P, paso)
+    exige(f.get("telefono") and not f.get("telefono_validado_en"), f"{paso}: la cuenta debe quedar con celular puesto y sin validar", None,
+          f"con celular: {bool(f.get('telefono'))}; validado: {bool(f.get('telefono_validado_en'))}")
+    return f
+
+
+def bsuid_nuevo():
+    return "DO.ROBOT" + re.sub(r"[^A-Z0-9]", "", (str(u.CORRIDA) + uuid.uuid4().hex[:10]).upper())
+
+
+def solo_digitos(x):
+    return re.sub(r"\D", "", x or "")
+
+
+def otro_numero(tel):
+    """Un número inventado distinto del dado (cambia el último dígito)."""
+    d = solo_digitos(tel)
+    return d[:-1] + str((int(d[-1]) + 5) % 10)
+
+
+def contacto_entra(tel, usuario, numero, id_mensaje, paso, origen="contact_request"):
+    """Simula el contacto que llega por WhatsApp. El servicio solo pasa a la base un contacto con origin == «contact_request» exacto
+    (avisos.py, _numero_compartido) y entonces llama a wa_numero_compartido; con otro origen (reenviado a mano) NO llama a la base y aquí
+    tampoco: devuelve None. Con el mismo id la base lo ignora (accion nada). Devuelve el JSON {accion, responder}."""
+    if origen != "contact_request":
+        return None
+    cuerpo = {"p_wa": solo_digitos(tel) or None, "p_usuario": usuario, "p_telefono": solo_digitos(numero), "p_mensaje_id": id_mensaje}
+    st, r = u.http("POST", "/rest/v1/rpc/wa_numero_compartido", cuerpo, llave=u.SERVICIO)
+    if st >= 300 or not isinstance(r, dict):
+        raise Falla(f"{paso}: wa_numero_compartido debe responder", "", f"HTTP {st} {u.limpio(u.msg(r))[:80]}")
+    return r
+
+
+def entrante_accion(id_mensaje):
+    filas = g.sdb(f"wa_entrantes?mensaje_id=eq.{id_mensaje}&select=accion")
+    return [x.get("accion") for x in filas]
+
+
+def ir_perfil(p, paso):
+    toco(p, r"^Perfil$", f"{paso}: pestaña Perfil", espera=10)
+    p.wait_for_timeout(1500)
+
+
+def pide_codigo_en_app(P, paso):
+    """Abre la app de P, Perfil → Avisos por WhatsApp → casilla → «Conectar WhatsApp» y devuelve (página, código leído)."""
+    pg = g.abrir(P)
+    P.pagina = pg
+    ir_avisos(pg, paso)
+    toco(pg, r"Quiero recibir los avisos", f"{paso}: marcar la casilla")
+    pg.wait_for_timeout(600)
+    toco(pg, r"^Conectar WhatsApp$", f"{paso}: «Conectar WhatsApp»")
+    veo(pg, r"Tu código: [A-Z2-9]{6}", f"{paso}: debe quedar a la vista «Tu código: …»", espera=20)
+    cod = next((m_.group(1) for m_ in (re.search(r"Tu código: ([A-Z2-9]{6})", t) for t in u.leidos(pg)) if m_), "")
+    exige(len(cod) == 6, f"{paso}: no se pudo leer el código", pg, "")
+    return pg, cod
+
+
 def msgs_destino(P, plantilla):
     return [x.get("destino") for x in (g.sdb(f"mensajes?persona_id=eq.{P.id}&canal=eq.whatsapp&plantilla=eq.{plantilla}&select=destino&order=id.asc") or [])]
 
@@ -3339,8 +3412,11 @@ def r20():
         exige(r3.get("accion") == "por_confirmar", "paso 3: wa_recibir con el código debe dar por_confirmar", None, f"accion: {r3.get('accion')}")
         resp = str(r3.get("responder") or "")
         exige(M.correo not in resp and M.correo.split("@")[0] not in resp, "paso 3: la respuesta no debe traer el correo completo", None, "la respuesta trae el correo")
-        veo(p, r"Falta un paso: responde S[ÍI] en WhatsApp", "paso 3: la app debe decir «Falta un paso: responde SÍ en WhatsApp.»", espera=40)
-        ok_paso20(3, "por_confirmar sin correo completo; la app pide el SÍ")
+        exige(r3.get("boton_numero") is True, "paso 3: la pregunta de conexión debe pedir el botón para compartir el número (boton_numero)", None, f"boton_numero: {r3.get('boton_numero')}")
+        exige(pregunta_conexion_ok(resp, M), "paso 3: la pregunta debe ser «¿Conectar este WhatsApp con la cuenta de MiSan de {nombre} ({correo enmascarado})? Toca el botón… responde SÍ… responde NO.»", None,
+              "el texto de la pregunta no es el esperado")
+        veo(p, RE_FALTA_UN_PASO, "paso 3: la app debe decir «Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).»", espera=40)
+        ok_paso20(3, "por_confirmar con la pregunta y el botón, sin correo completo; la app pide el botón (o el SÍ)")
 
         # ---- 4. SI → vinculado
         r4 = wa_entra(M.telefono, "SI", f"r20-{u.CORRIDA}-2", "paso 4")
@@ -3412,8 +3488,10 @@ def r20():
         resp10 = str(r10.get("responder") or "")
         exige(X.correo not in resp10 and X.correo.split("@")[0] not in resp10 and bsuid not in resp10,
               "paso 10: la respuesta no debe traer el correo completo ni el BSUID", None, "la respuesta trae el correo o el BSUID")
-        veo(px, r"Falta un paso: responde S[ÍI] en WhatsApp", "paso 10: la app de X debe decir «Falta un paso: responde SÍ en WhatsApp.»", espera=40)
-        ok_paso20(10, "solo BSUID: el código pide el SÍ (sin correo ni BSUID en la respuesta)")
+        exige(r10.get("boton_numero") is True and pregunta_conexion_ok(resp10, X), "paso 10: solo con BSUID la pregunta también trae el botón y el texto nuevo", None,
+              f"boton_numero: {r10.get('boton_numero')}")
+        veo(px, RE_FALTA_UN_PASO, "paso 10: la app de X debe decir «Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).»", espera=40)
+        ok_paso20(10, "solo BSUID: el código pide el botón (o el SÍ), sin correo ni BSUID en la respuesta")
 
         # ---- 11. SÍ solo con BSUID → vinculado; el celular de la cuenta no se toca
         r11 = wa_entra_usuario(bsuid, "SI", f"r20-{u.CORRIDA}-b2", "paso 11")
@@ -3489,6 +3567,125 @@ def r20():
         veo(px3, r"Conectar WhatsApp", "paso 17: la app de X debe volver al estado sin conectar")
         exige(not hay(px3, r"Conectado a tu WhatsApp"), "paso 17: la app no debe decir que sigue conectada", px3, "")
         ok_paso20(17, "baja solo con BSUID: la base y la app quedan sin conectar")
+
+        # ---- 18-20. Z: celular puesto y sin validar; se conecta SOLO por BSUID y en vez del «SÍ» comparte su número con el botón
+        Z = g.cuenta("r20z", "Zoraida", "Veinte", creadas=g.CREADAS)
+        bsz = bsuid_nuevo()
+        exige(re.fullmatch(r"[A-Z]{2}\.[A-Za-z0-9]{1,128}", bsz) is not None, "paso 18: el BSUID inventado de Z debe tener la forma de Meta", None, "forma inválida")
+        antes_z = desvalidar_celular(Z, "paso 18")
+        exige(not antes_z.get("wa_usuario") and not antes_z.get("wa_por_usuario") and not antes_z.get("wa_permiso_en"), "paso 18: Z debe empezar sin WhatsApp conectado", None, "Z ya tenía conexión")
+        pz, codigo_z = pide_codigo_en_app(Z, "paso 18")
+        r18 = wa_entra_usuario(bsz, f"Mi código es {codigo_z}", f"r20-{u.CORRIDA}-z1", "paso 18")
+        exige(r18.get("accion") == "por_confirmar", "paso 18: con solo BSUID el código debe dar por_confirmar", None, f"accion: {r18.get('accion')}")
+        resp18 = str(r18.get("responder") or "")
+        exige(r18.get("boton_numero") is True and pregunta_conexion_ok(resp18, Z) and bsz not in resp18, "paso 18: la pregunta debe traer el texto nuevo, el botón y ni el correo completo ni el BSUID", None,
+              f"boton_numero: {r18.get('boton_numero')}")
+        veo(pz, RE_FALTA_UN_PASO, "paso 18: la app de Z debe decir «Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).»", espera=40)
+        ok_paso20(18, "Z (celular sin validar) saca su código; la pregunta trae el botón y la app pide tocarlo")
+
+        ult4_z = solo_digitos(Z.telefono)[-4:]
+        id19 = f"r20-{u.CORRIDA}-z2"
+        r19 = contacto_entra(None, bsz, Z.telefono, id19, "paso 19")
+        exige(r19.get("accion") == "vinculado", "paso 19: el contacto compartido con su número debe dar vinculado", None, f"accion: {r19.get('accion')}")
+        exige(f"terminado en {ult4_z} quedó validado" in str(r19.get("responder") or ""), "paso 19: la respuesta debe decir que el celular terminado en sus últimas 4 cifras quedó validado", None, "texto distinto")
+        d19 = wa_fila(Z, "paso 19")
+        exige(d19.get("wa_por_usuario") is True and d19.get("wa_usuario") == bsz and d19.get("wa_permiso_en"), "paso 19: la base debe guardar a Z como conectada por BSUID", None, "wa_por_usuario/wa_usuario/wa_permiso_en no coinciden")
+        exige(d19.get("telefono_validado_en") and d19.get("telefono") == antes_z.get("telefono"), "paso 19: telefono_validado_en debe quedar con fecha y el celular igual", None,
+              f"validado: {bool(d19.get('telefono_validado_en'))}; teléfono igual: {d19.get('telefono') == antes_z.get('telefono')}")
+        exige(entrante_accion(id19) == ["vinculado"], "paso 19: el entrante debe quedar guardado una vez como vinculado", None, f"acciones: {entrante_accion(id19)}")
+        ok_paso20(19, "contacto compartido = vinculado y celular validado en la base (por BSUID, sin SÍ)")
+
+        pz2 = g.abrir(Z)
+        Z.pagina = pz2
+        ir_avisos(pz2, "paso 20")
+        veo(pz2, r"Conectado a tu WhatsApp\.", "paso 20: el bloque de WhatsApp de Z debe decir «Conectado a tu WhatsApp.»", espera=40)
+        pz3 = g.abrir(Z)
+        Z.pagina = pz3
+        ir_perfil(pz3, "paso 20")
+        veo(pz3, r"Conectado · te avisamos por WhatsApp", "paso 20: Perfil → «Avisos por WhatsApp» debe decir «Conectado · te avisamos por WhatsApp»", espera=40)
+        veo(pz3, r"Validado por WhatsApp", "paso 20: Perfil → Celular debe decir «Validado por WhatsApp»", espera=25)
+        exige(not hay(pz3, r"Sin validar todavía"), "paso 20: Perfil no debe decir «Sin validar todavía»", pz3, "")
+        ok_paso20(20, "la app de Z: bloque «Conectado…», Avisos «Conectado · te avisamos por WhatsApp» y Celular «Validado por WhatsApp»")
+
+        # ---- 21-26. W: celular puesto, sin validar; se conecta por BSUID con «SÍ» (queda conectada sin validar) y luego valida con «validar» + botón
+        W = g.cuenta("r20w", "Wendy", "Veinte", creadas=g.CREADAS)
+        bsw = bsuid_nuevo()
+        antes_w = desvalidar_celular(W, "paso 21")
+        pw, codigo_w = pide_codigo_en_app(W, "paso 21")
+        r21 = wa_entra_usuario(bsw, f"Mi código es {codigo_w}", f"r20-{u.CORRIDA}-w1", "paso 21")
+        exige(r21.get("accion") == "por_confirmar" and r21.get("boton_numero") is True, "paso 21: el código debe dar por_confirmar con el botón", None, f"accion: {r21.get('accion')}")
+        r21b = wa_entra_usuario(bsw, "SI", f"r20-{u.CORRIDA}-w2", "paso 21")
+        exige(r21b.get("accion") == "vinculado", "paso 21: el SÍ debe dar vinculado (respaldo del botón)", None, f"accion: {r21b.get('accion')}")
+        d21 = wa_fila(W, "paso 21")
+        exige(d21.get("wa_por_usuario") is True and d21.get("wa_usuario") == bsw and not d21.get("telefono_validado_en") and d21.get("telefono") == antes_w.get("telefono"),
+              "paso 21: W debe quedar conectada por BSUID, con su celular igual y SIN validar", None,
+              f"por BSUID: {d21.get('wa_por_usuario')}; validado: {bool(d21.get('telefono_validado_en'))}")
+        pw2 = g.abrir(W)
+        W.pagina = pw2
+        ir_perfil(pw2, "paso 21")
+        veo(pw2, r"Sin validar todavía", "paso 21: Perfil → Celular debe decir «Sin validar todavía»", espera=40)
+        exige(not hay(pw2, r"Validado por WhatsApp"), "paso 21: Perfil no debe decir «Validado por WhatsApp»", pw2, "")
+        toco(pw2, r"^Celular", "paso 21: fila «Celular» de Perfil", espera=10)
+        veo(pw2, r"Tu celular", "paso 21: debe abrirse «Tu celular»", espera=15)
+        veo(pw2, r"Tu WhatsApp ya está conectado\. Falta validar este número", "paso 21: «Tu celular» debe decir «Tu WhatsApp ya está conectado. Falta validar este número.»", espera=25)
+        veo(pw2, r"Validar por WhatsApp", "paso 21: debe verse el botón «Validar por WhatsApp»", espera=10)
+        ok_paso20(21, "W conectada por BSUID con SÍ queda sin validar: Perfil «Sin validar todavía» y «Tu celular» con «Validar por WhatsApp»")
+
+        r22 = wa_entra_usuario(bsw, "Quiero validar mi celular", f"r20-{u.CORRIDA}-w3", "paso 22")
+        exige(r22.get("accion") == "pedir_numero" and r22.get("boton_numero") is True, "paso 22: «Quiero validar mi celular» debe dar pedir_numero con el botón", None,
+              f"accion: {r22.get('accion')}; boton_numero: {r22.get('boton_numero')}")
+        exige(r22.get("responder") == "Toca el botón y comparte tu número para validar tu celular en MiSan.", "paso 22: texto de pedir_numero", None, "texto distinto")
+        exige(not wa_fila(W, "paso 22").get("telefono_validado_en"), "paso 22: pedir el botón no valida nada", None, "W quedó validada")
+        ok_paso20(22, "«Quiero validar mi celular» = pedir_numero con el botón; sigue sin validar")
+
+        r23 = contacto_entra(None, bsw, otro_numero(W.telefono), f"r20-{u.CORRIDA}-w4", "paso 23")
+        exige(r23.get("accion") == "numero_distinto", "paso 23: un contacto con OTRO número debe dar numero_distinto", None, f"accion: {r23.get('accion')}")
+        exige(r23.get("responder") == "Este WhatsApp es de otro número que el de tu Perfil. Corrígelo en Perfil → Celular y escribe VALIDAR.", "paso 23: texto de numero_distinto", None, "texto distinto")
+        d23 = wa_fila(W, "paso 23")
+        exige(not d23.get("telefono_validado_en") and d23.get("telefono") == antes_w.get("telefono"), "paso 23: el celular no debe cambiar ni validarse", None, f"validado: {bool(d23.get('telefono_validado_en'))}")
+        pw3 = g.abrir(W)
+        W.pagina = pw3
+        ir_perfil(pw3, "paso 23")
+        veo(pw3, r"Sin validar todavía", "paso 23: la app debe seguir diciendo «Sin validar todavía»", espera=40)
+        ok_paso20(23, "otro número = numero_distinto; la base y la app siguen sin validar")
+
+        id24 = f"r20-{u.CORRIDA}-w5"
+        r24 = contacto_entra(None, bsw, W.telefono, id24, "paso 24", origen="other")
+        exige(r24 is None, "paso 24: un contacto reenviado a mano (origin «other») no debe llegar a la base", None, "llegó a la base")
+        exige(entrante_accion(id24) == [] and not wa_fila(W, "paso 24").get("telefono_validado_en"), "paso 24: la base no debe registrar el contacto ni validar", None,
+              f"entrantes: {entrante_accion(id24)}")
+        pw4 = g.abrir(W)
+        W.pagina = pw4
+        ir_perfil(pw4, "paso 24")
+        veo(pw4, r"Sin validar todavía", "paso 24: tras un contacto reenviado la app debe seguir diciendo «Sin validar todavía»", espera=40)
+        exige(not hay(pw4, r"Validado por WhatsApp"), "paso 24: la app no debe decir «Validado por WhatsApp»", pw4, "")
+        ok_paso20(24, "contacto con origin «other»: no se pasa a la base (como el servicio); nada se valida")
+
+        id25 = f"r20-{u.CORRIDA}-w6"
+        ult4_w = solo_digitos(W.telefono)[-4:]
+        r25 = contacto_entra(None, bsw, W.telefono, id25, "paso 25")
+        exige(r25.get("accion") == "numero_validado", "paso 25: el contacto con el número del Perfil debe dar numero_validado", None, f"accion: {r25.get('accion')}")
+        exige(r25.get("responder") == f"Validado. Tu celular terminado en {ult4_w} quedó confirmado en MiSan.", "paso 25: texto de numero_validado", None, "texto distinto")
+        d25 = wa_fila(W, "paso 25")
+        exige(d25.get("telefono_validado_en") and d25.get("telefono") == antes_w.get("telefono") and d25.get("wa_usuario") == bsw and d25.get("wa_por_usuario") is True,
+              "paso 25: telefono_validado_en con fecha, celular igual y la conexión intacta", None, f"validado: {bool(d25.get('telefono_validado_en'))}")
+        pw5 = g.abrir(W)
+        W.pagina = pw5
+        ir_perfil(pw5, "paso 25")
+        veo(pw5, r"Validado por WhatsApp", "paso 25: Perfil → Celular debe pasar a «Validado por WhatsApp»", espera=40)
+        exige(not hay(pw5, r"Sin validar todavía"), "paso 25: ya no debe decir «Sin validar todavía»", pw5, "")
+        ok_paso20(25, "número del Perfil = numero_validado; la app pasa a «Validado por WhatsApp»")
+
+        # ---- 26. el mismo mensaje de contacto otra vez (mismo id) → nada, sin duplicar ni cambiar
+        nots_antes = len(g.sdb(f"notificaciones?persona_id=eq.{W.id}&tipo=eq.whatsapp_conectado&select=id") or [])
+        r26 = contacto_entra(None, bsw, W.telefono, id25, "paso 26")
+        exige(r26.get("accion") == "nada" and not r26.get("responder"), "paso 26: el mismo id otra vez debe dar nada y no responder", None, f"accion: {r26.get('accion')}")
+        exige(entrante_accion(id25) == ["numero_validado"], "paso 26: el entrante debe seguir una sola vez y como numero_validado", None, f"acciones: {entrante_accion(id25)}")
+        d26 = wa_fila(W, "paso 26")
+        exige(d26.get("telefono_validado_en") == d25.get("telefono_validado_en") and d26.get("wa_usuario") == bsw, "paso 26: la validación no debe cambiar (misma fecha)", None, "cambió")
+        nots_despues = len(g.sdb(f"notificaciones?persona_id=eq.{W.id}&tipo=eq.whatsapp_conectado&select=id") or [])
+        exige(nots_despues == nots_antes, "paso 26: no debe duplicar avisos en la app", None, f"{nots_antes} antes, {nots_despues} después")
+        ok_paso20(26, "mismo mensaje de contacto repetido: nada; sin duplicados ni cambios")
     finally:
         try:
             config_poner("wa_pausado", "no", "limpieza")
@@ -3626,7 +3823,8 @@ def r22():
         p.wait_for_timeout(1500)
         toco(p, re.escape(nombre), f"en «Sanes» debe estar el san «{nombre}»", espera=20)
         veo(p, r"Miembros", "dentro del san debe verse la sección «Miembros»", espera=25)
-        if hay(p, r"¿Cómo vas a cobrar en"):
+        if hay(p, r"¿Cómo vas a cobrar\?"):
+            veo(p, rf"En {re.escape(nombre)},", f"la pantalla «¿Cómo vas a cobrar?» debe decir «En {nombre},»", espera=6)
             toco(p, r"^En efectivo", "elegir cómo cobrar la primera vez", espera=6)
             p.wait_for_timeout(2500)
         exige(hay(p, re.escape(nombre)), f"dentro del san debe verse su nombre «{nombre}»", p)
