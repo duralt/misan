@@ -4360,8 +4360,10 @@ def r25():
     este = _r25_todo_el_texto(q, 10)
     print("DIAG R25 10 «Este mes»: " + este[:900], flush=True)
     exige(re.search(r"Cuotas del", este) is not None, "R25 paso 10: «Este mes» debe mostrar las cuotas de la fecha 4 («Cuotas del …»)", q)
-    exige("Atrasadas" in este and deudora["nombre"].split()[0] in este,
-          f"R25 paso 10: «Atrasadas» debe mostrar a {deudora['nombre'].split()[0]} con su cuota de antes", q, este[:200])
+    # Si quien debe es quien organiza (la cuenta del robot, «Ana Migrada»), la app la llama «Tú».
+    quien = "Tú" if deudora["nombre"].startswith("Ana Migrada") else deudora["nombre"].split()[0]
+    exige("Atrasadas" in este and re.search(rf"{quien}\s+Falta\s+Cuota del .{{3,40}}atrasada", este) is not None,
+          f"R25 paso 10: «Atrasadas» debe mostrar a {quien} con su cuota de antes atrasada", q, este[:200])
     exige(len(re.findall(r"Falta", este)) >= 1, "R25 paso 10: la cuota atrasada debe leerse «Falta»", q)
     try:
         volcar_png("r25-este-mes-con-atraso", q)
