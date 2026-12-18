@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -510,26 +509,42 @@ void main() {
     testWidgets('sin la ruta aparte, la app también abre la invitación de la dirección entera', (WidgetTester tester) async {
       tester.binding.platformDispatcher.defaultRouteNameTestValue = 'https://app.misan.do/#/u/K7M2QX9P';
       addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      final ServidorFalso f = servidorConSesion();
+      f.respuestasRpc['ver_invitacion'] = <Object?>[filaInvitacion()];
+      prepararReal(f);
       telefonoReal(tester);
       await tester.pumpWidget(const MisanApp());
       await tester.pumpAndSettle();
-      expect(find.byType(PantallaInvitacion), findsOneWidget);
+      expect(find.byType(PantallaInvitacionReal), findsOneWidget);
       expect(rutaVisible.value, '/u/K7M2QX9P');
       await cerrar(tester);
     });
 
-    testWidgets('con la app abierta, tocar el enlace abre la invitación encima', (WidgetTester tester) async {
+    testWidgets('en la maqueta, la dirección entera también abre la invitación', (WidgetTester tester) async {
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = 'https://app.misan.do/#/u/K7M2QX9P';
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
       telefonoReal(tester);
-      await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+      await tester.pumpWidget(const MisanApp());
       await tester.pumpAndSettle();
-      expect(find.byType(PantallaInvitacion), findsNothing);
+      expect(find.byType(PantallaInvitacion), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('con la app abierta, tocar el enlace abre la invitación encima', (WidgetTester tester) async {
+      final ServidorFalso f = servidorConSesion();
+      f.respuestasRpc['ver_invitacion'] = <Object?>[filaInvitacion()];
+      prepararReal(f);
+      telefonoReal(tester);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/sanes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PantallaInvitacionReal), findsNothing);
       final ByteData mensaje = const JSONMethodCodec().encodeMethodCall(const MethodCall(
         'pushRouteInformation',
         <String, Object?>{'location': 'https://app.misan.do/#/u/K7M2QX9P', 'state': null},
       ));
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage('flutter/navigation', mensaje, (ByteData? _) {});
       await tester.pumpAndSettle();
-      expect(find.byType(PantallaInvitacion), findsOneWidget);
+      expect(find.byType(PantallaInvitacionReal), findsOneWidget);
       expect(rutaVisible.value, '/u/K7M2QX9P');
       await cerrar(tester);
     });

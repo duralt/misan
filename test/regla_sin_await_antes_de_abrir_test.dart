@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// ya preparado. Esperar a un diálogo o a una hoja cuenta como parte del toque.
 void main() {
   test('ningún abrir enlace ni copiar va después de un await en el mismo manejador', () {
-    final RegExp llamada = RegExp(r'abrirEnlaceUnaVez\(|abrirEnlace\(|Clipboard\.setData\(');
+    // abrirPagina (0.39.0, el panel de administración) también es `window.open` en la web.
+    final RegExp llamada = RegExp(r'abrirEnlaceUnaVez\(|abrirEnlace\(|abrirPagina\(|Clipboard\.setData\(');
     final RegExp esperaPermitida = RegExp(r'showDialog|showModalBottomSheet|showDatePicker|Clipboard\.setData|showMenu');
     final List<String> malos = <String>[];
     for (final FileSystemEntity e in Directory('lib').listSync(recursive: true)) {
