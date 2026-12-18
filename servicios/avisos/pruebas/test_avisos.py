@@ -785,11 +785,11 @@ class PruebasRegistroWebhook(Base):
         d["entry"][0]["changes"].append(payload_plantilla()["entry"][0]["changes"][0])
         self.assertEqual(self.post(d)[0], 200)
         self.assertEqual(self.lineas("webhook recibido"), [
-            "webhook recibido objeto=whatsapp_business_account cambios=2 campos=message_template_status_update,messages mensajes=1 estados=0"])
+            "webhook recibido objeto=whatsapp_business_account cambios=2 campos=message_template_status_update,messages mensajes=1 estados=0 contactos=1"])
         self.assertEqual(self.post(payload_estado())[0], 200)
-        self.assertIn("campos=messages mensajes=0 estados=1", self.lineas("webhook recibido")[-1])
+        self.assertIn("campos=messages mensajes=0 estados=1 contactos=0", self.lineas("webhook recibido")[-1])
         self.assertEqual(self.post({})[0], 200)
-        self.assertIn("objeto=? cambios=0 campos=- mensajes=0 estados=0", self.lineas("webhook recibido")[-1])
+        self.assertIn("objeto=? cambios=0 campos=- mensajes=0 estados=0 contactos=0", self.lineas("webhook recibido")[-1])
         self.sin_datos_personales()
 
     def test_campo_y_objeto_raros_se_sanean_y_acotan(self):
@@ -799,7 +799,7 @@ class PruebasRegistroWebhook(Base):
         linea = self.lineas("webhook recibido")[0]
         self.assertLess(len(linea), 200)
         self.assertNotIn(TEL, linea)
-        self.assertRegex(linea, r"^webhook recibido objeto=[a-z_?]{1,40} cambios=2 campos=[a-z_?,.]+ mensajes=0 estados=0$")
+        self.assertRegex(linea, r"^webhook recibido objeto=[a-z_?]{1,40} cambios=2 campos=[a-z_?,.]+ mensajes=0 estados=0 contactos=0$")
 
     def test_muchos_campos_distintos_se_acotan(self):
         d = {"object": "x", "entry": [{"changes": [{"field": "c" + "abcdefghijklmnopqrstuvwxyz"[i], "value": {}} for i in range(20)]}]}
@@ -836,26 +836,73 @@ class PruebasRegistroWebhook(Base):
         self.assertRegex(linea, r"^entrante_ignorado motivo=tipo_[a-z_]{1,20} id=h:[0-9a-f]{10}$")
         self.assertNotIn("\n", linea)
 
-    def test_forma_invalida(self):
-        d = payload_texto(msg_id="wamid.F1")
-        msgs = d["entry"][0]["changes"][0]["value"]["messages"]
-        msgs.append("texto-suelto")                                       # no es objeto
-        msgs.append({"type": 5, "id": "wamid.F2"})                        # tipo no texto
-        msgs.append({"type": "text", "id": "wamid.F3", "from": "no-es-telefono", "text": {"body": self.TEXTO}})
-        msgs.append({"type": "text", "id": "wamid.F4", "from": TEL})      # sin text.body
-        msgs.append({"type": "text", "from": TEL, "text": {"body": self.TEXTO}})   # sin id
-        msgs.append({"type": "text", "id": "id con espacios/\n" + TEL, "from": "x", "text": {"body": "a"}})
-        self.post(d)
-        self.assertEqual(self.lineas("entrante_ignorado"), [
-            "entrante_ignorado motivo=forma_invalida",
-            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F2"),
-            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F3"),
-            "entrante_ignorado motivo=forma_invalida id=" + avisos.corto("wamid.F4"),
-            "entrante_ignorado motivo=forma_invalida",
-            "entrante_ignorado motivo=forma_invalida",
-        ])
-        self.assertEqual(len(self.base.de("recibir")), 1)
+    BSUID = "US.13491208655302741918"
+
+    def forma(self, msg, **extra):
+        d = payload_texto(msg_id="wamid.OK0")
+        d["entry"][0]["changes"][0]["value"]["messages"] = [msg]
+        d["entry"][0]["changes"][0]["value"]["contacts"] = [{"user_id": self.BSUID}, {"user_id": "US.2"}]
+        self.assertEqual(self.post(d)[0], 200)
+        lineas = self.lineas("entrante_ignorado")
+        self.assertEqual(len(lineas), 1)
+        self.assertEqual(self.base.llamadas, [])
+        self.assertNotIn(self.BSUID, self.salida())
         self.sin_datos_personales()
+        return lineas[0]
+
+    def test_forma_parte_from_con_cada_forma(self):
+        txt = {"body": self.TEXTO}
+        base = {"type": "text", "id": "wamid.P1", "text": txt, "timestamp": "1"}
+        h = " id=" + avisos.corto("wamid.P1")
+        self.assertEqual(self.forma(dict(base, from_user_id=self.BSUID)),
+            "entrante_ignorado motivo=forma_invalida parte=from from=ausente largo_from=0 from_user_id=si claves=from_user_id,id,text,timestamp,type" + h)
+        self.registro.lineas.clear()
+        self.assertEqual(self.forma(dict(base, **{"from": self.BSUID, "from_user_id": self.BSUID})),
+            "entrante_ignorado motivo=forma_invalida parte=from from=bsuid largo_from=%d from_user_id=si claves=from,from_user_id,id,text,timestamp,type" % len(self.BSUID) + h)
+        self.registro.lineas.clear()
+        self.assertEqual(self.forma(dict(base, **{"from": "Persona Rara 1"})),
+            "entrante_ignorado motivo=forma_invalida parte=from from=otro largo_from=14 from_user_id=no claves=from,id,text,timestamp,type" + h)
+        self.registro.lineas.clear()
+        self.assertEqual(self.forma(dict(base, **{"from": ""})).split(" parte=from from=")[1][:7], "ausente")
+
+    def test_forma_from_telefono_con_otra_parte(self):
+        self.registro.lineas.clear()
+        l = self.forma({"type": "text", "from": TEL, "text": {"body": self.TEXTO}})
+        self.assertIn("parte=id from=telefono largo_from=%d from_user_id=no claves=from,text,type" % len(TEL), l)
+        self.assertNotIn(" id=h:", l)
+
+    def test_forma_parte_cuerpo(self):
+        l = self.forma({"type": "text", "id": "wamid.C1", "from": TEL, "text": {"body": 5}})
+        self.assertIn("parte=cuerpo from=telefono", l)
+        self.registro.lineas.clear()
+        l = self.forma({"type": "text", "id": "wamid.C2", "from": TEL, "text": {"cuerpo": self.TEXTO}})
+        self.assertIn("parte=cuerpo", l)
+        self.assertIn("claves=from,id,text,type", l)
+
+    def test_forma_claves_saneadas_y_acotadas(self):
+        msg = {"type": "text", "id": "wamid.K1", "from": "x"}
+        for i in range(30):
+            msg["clave_" + "abcdefghijklmnopqrstuvwxyzabcd"[i] + "-" + TEL] = 1
+        msg["Raro/%0a" + "q" * 40] = 1
+        l = self.forma(msg)
+        claves = l.split("claves=")[1].split(" ")[0].split(",")
+        self.assertLessEqual(len(claves), 15)
+        self.assertTrue(all(__import__("re").fullmatch(r"[a-z_?]{1,20}", c) for c in claves))
+
+    def test_forma_otros_casos_sin_parte_de_mensaje(self):
+        d = payload_texto(msg_id="wamid.F1")
+        d["entry"][0]["changes"][0]["value"]["messages"] = ["texto-suelto", {"type": 5, "id": "wamid.F2"}]
+        self.post(d)
+        a, b = self.lineas("entrante_ignorado")
+        self.assertEqual(a, "entrante_ignorado motivo=forma_invalida parte=mensaje from=ausente largo_from=0 from_user_id=no claves=-")
+        self.assertIn("parte=tipo from=ausente", b)
+        self.assertIn("claves=id,type id=" + avisos.corto("wamid.F2"), b)
+        self.sin_datos_personales()
+
+    def test_id_con_caracteres_raros_no_se_imprime(self):
+        l = self.forma({"type": "text", "id": "id con espacios/\n" + TEL, "from": "x", "text": {"body": "a"}})
+        self.assertNotIn(" id=", l)
+        self.assertNotIn(TEL, l)
 
     def test_repetido(self):
         self.post(payload_texto(msg_id="wamid.R1"))

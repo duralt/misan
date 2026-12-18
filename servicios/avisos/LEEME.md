@@ -37,9 +37,11 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), textos de mensajes, llaves ni la cadena de conexión.
 
 Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
-- INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n>`.
+- INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n> contactos=<n>` (`contactos` = elementos de `value.contacts`, sumados).
 - INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido>`, con ` id=h:…` si
   trae id (nunca en `otro_numero`: ahí no sale ningún identificador, ni de número ni de cuenta).
+- `forma_invalida` dice la parte y la forma, nunca valores: `entrante_ignorado motivo=forma_invalida parte=<from|id|cuerpo|tipo|mensaje> from=<ausente|telefono|bsuid|otro> largo_from=<n> from_user_id=<si|no> claves=<nombres de claves, saneados, máx. 15> id=h:…`.
+  `parte` es la primera comprobación que falla (`from`, `id`, `cuerpo`; `tipo` si falta el `type`; `mensaje` si no es un objeto). Meta ahora puede omitir `from` y mandar `from_user_id` (BSUID); hoy esos mensajes se ignoran (solo se registra).
 - Ids de mensajes de Meta (`wamid`, que lleva el teléfono dentro en base64): nunca en claro; se registran como `h:` + 10 primeros hex de
   SHA-256 (`corto()`). El mismo id da siempre el mismo resumen, así se casa un `envio … wamid=h:…` con su `estado id=h:…`. Los ids de la cola
   (`envio id=<id de mensajes>`) no cambian.
