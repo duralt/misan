@@ -178,13 +178,15 @@ Uint8List exportarSanRealXlsx(San san) => escribirXlsx(filasDeSanReal(san), hoja
 final Map<String, DateTime> _ultima = <String, DateTime>{};
 
 /// Descarga el san y avisa. Un segundo toque seguido no baja otro archivo.
-void exportarSanReal(BuildContext context, San san) {
+Future<void> exportarSanReal(BuildContext context, San san) async {
   final DateTime ahora = DateTime.now();
   final DateTime? antes = _ultima[san.id];
   if (antes != null && ahora.difference(antes) < const Duration(seconds: 2)) return;
   final String nombre = nombreDeArchivoReal(san, hoy);
-  // El candado de 2 s solo se pone si la descarga salió: si falla, el siguiente toque vuelve a intentarlo.
-  if (descargarConAviso(context, nombre, exportarSanRealXlsx(san))) _ultima[san.id] = ahora;
+  // El candado de 2 s se pone antes de descargar (el segundo toque llega mientras tanto) y se quita si la descarga no
+  // salió o la persona cerró el diálogo «Guardar»: el siguiente toque vuelve a intentarlo.
+  _ultima[san.id] = ahora;
+  if (!await descargarConAviso(context, nombre, exportarSanRealXlsx(san))) _ultima.remove(san.id);
 }
 
 /// Para las pruebas: olvida las exportaciones recientes.

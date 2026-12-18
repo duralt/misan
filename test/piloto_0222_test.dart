@@ -285,52 +285,5 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('admin: reporte de la app con «Error de la app» y «Ver detalle»; pestaña Opiniones con resumen',
-      (tester) async {
-    final ServidorFalso f = servidorConSesion();
-    ponerSanDeEjemplo(f);
-    f.respuestasRpc['soy_admin'] = true;
-    f.respuestasRpc['reportes_para_revisar'] = <Object?>[
-      <String, Object?>{
-        'id': 'r-1',
-        'creado': '2030-01-02T10:00:00Z',
-        'texto': 'Se cerró sola la lista',
-        'pantalla': '/inicio',
-        'version': '0.22.2',
-        'estado': 'abierto',
-        'de_nombre': 'Elsa Mora',
-        'detalle': 'pantalla: /inicio\nfunción: mis_sanes',
-        'origen': 'error',
-      },
-    ];
-    f.respuestasRpc['resumen_opiniones'] = <Object?>[
-      <String, Object?>{'cuantas': 2, 'promedio': 4.5, 'con_1': 0, 'con_2': 0, 'con_3': 0, 'con_4': 1, 'con_5': 1},
-    ];
-    f.respuestasRpc['opiniones_para_revisar'] = <Object?>[
-      <String, Object?>{
-        'creado': '2030-01-02T10:00:00Z',
-        'puntaje': 5,
-        'comentario': 'Muy clara',
-        'momento': 'cuota_pagada',
-        'version': '0.22.2',
-        'de_nombre': 'Elsa Mora',
-      },
-    ];
-    prepararReal(f);
-    await abrir(tester, '/inicio');
-    tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed('/admin/reportes');
-    await tester.pumpAndSettle();
-    expect(find.text('Error de la app'), findsOneWidget);
-    expect(find.text('función: mis_sanes'), findsNothing);
-    await tester.tap(find.text('Ver detalle'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('función: mis_sanes'), findsOneWidget);
-    await tester.tap(find.text('Opiniones'));
-    await tester.pumpAndSettle();
-    expect(find.text('Promedio 4.5 de 5 · 2 opiniones'), findsOneWidget);
-    expect(find.text('5 de 5 · Muy bien'), findsOneWidget);
-    expect(find.text('Muy clara'), findsOneWidget);
-    expect(find.textContaining('tras pagar una cuota'), findsOneWidget);
-    await cerrar(tester);
-  });
+  // Desde 0.39.0 los reportes, los errores de la app y las opiniones se ven en el panel completo de administración.
 }

@@ -60,7 +60,7 @@ import 'real/fallos.dart';
 import 'real/caja_negra.dart';
 import 'version/aviso_apk.dart' show avisoApk;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -71,7 +71,9 @@ void main() {
     systemNavigationBarIconBrightness: Brightness.dark,
     systemNavigationBarContrastEnforced: false,
   ));
-  // Lo guardado en el teléfono se lee antes del primer cuadro.
+  // Lo guardado en el teléfono se lee antes del primer cuadro. En Android hay que leerlo primero del teléfono (en la
+  // web, localStorage ya está).
+  if (!kIsWeb) await prepararAlmacen();
   final AlmacenLocal almacen = almacenDelNavegador();
   apariencia.usarAlmacen(almacen);
   // La invitación sin terminar se recuerda también en el modo real (solo su código).
@@ -126,13 +128,27 @@ void main() {
 
 /// La ruta de un enlace con el que se abrió la app, o nulo si se abrió sin enlace («», «/»).
 /// Vale el enlace de invitación («/u/<código>») y las pestañas «/sanes», «/pagos» y «/perfil»: lo demás abre por el camino de siempre.
+/// En Android llega la dirección entera («https://app.misan.do/#/u/<código>»): se lee igual (ver [rutaDeLaDireccion]).
 String? rutaDelEnlace(String? nombre) {
-  final String r = (nombre ?? '').trim();
+  final String r = rutaDeLaDireccion(nombre ?? '');
   if (r.startsWith('/u/') && r.length > 3) return r;
   if (r.startsWith('/d/') && r.length > 3) return r;
   // Recargar la página en una pestaña principal se queda en ella (las demás pantallas piden argumentos).
   if (r == '/sanes' || r == '/pagos' || r == '/perfil') return r;
   return null;
+}
+
+/// La ruta de la app dentro de una dirección. En la web ya llega como ruta («/u/K7M2QX9P») y no cambia. En Android
+/// llega la dirección entera del enlace: «https://app.misan.do/#/u/K7M2QX9P» (como los comparte la app),
+/// «https://app.misan.do/u/K7M2QX9P» o «misan://app/u/K7M2QX9P»; y con la app ya abierta, «/#/u/K7M2QX9P». De todas
+/// sale «/u/K7M2QX9P»: lo que va después de «#» o, si no hay, después del anfitrión.
+String rutaDeLaDireccion(String direccion) {
+  final String d = direccion.trim();
+  final Uri? u = Uri.tryParse(d);
+  if (u == null) return d;
+  if ((u.path.isEmpty || u.path == '/') && u.fragment.startsWith('/')) return u.fragment;
+  if (!u.hasScheme) return d;
+  return u.hasQuery ? '${u.path}?${u.query}' : u.path;
 }
 
 class MisanApp extends StatelessWidget {
@@ -147,8 +163,9 @@ class MisanApp extends StatelessWidget {
   static String _normalizar(String? nombre) {
     String ruta = '/';
     if (nombre != null && nombre.isNotEmpty) {
-      final Uri? u = Uri.tryParse(nombre);
-      ruta = u != null ? u.path : nombre;
+      final String r = rutaDeLaDireccion(nombre);
+      final Uri? u = Uri.tryParse(r);
+      ruta = u != null ? u.path : r;
     }
     if (ruta.isEmpty) ruta = '/';
     if (!ruta.startsWith('/')) ruta = '/$ruta';

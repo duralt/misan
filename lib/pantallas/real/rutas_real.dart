@@ -22,10 +22,8 @@ import 'llenar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'avisos_ti_real.dart';
-import 'admin_real.dart';
 import '../../widgets/franja_fallo.dart' show ArgumentosReportar;
 import 'texto_legal_real.dart';
-import '../../real/admin_real.dart';
 import 'celular_real.dart';
 import 'cuenta_borrar_real.dart';
 import 'cuadre_real.dart';
@@ -114,13 +112,6 @@ import 'vigila_sesion.dart';
             : PantallaReportarReal(pantalla: argumentos is String ? argumentos : '/perfil')),
         nombre: '/reportar'
       );
-    case '/admin':
-    case '/admin/reportes':
-      // Solo quien administra; los demás vuelven a Inicio. «/admin/reportes» es la ruta de antes.
-      if (adminReal.esAdmin == true) {
-        return (pantalla: con(const PantallaReportesAdminReal()), nombre: '/admin');
-      }
-      return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
     case '/como-te-avisamos':
       return (pantalla: con(const PantallaAvisosTiReal()), nombre: '/como-te-avisamos');
     case '/avisos':

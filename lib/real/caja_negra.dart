@@ -200,7 +200,6 @@ String? rutaParaReabrir(String ruta) {
     case '/pagar':
     case '/validar':
       return '/pagos';
-    case '/admin':
     case '/apariencia':
     case '/cuenta':
     case '/reportar':

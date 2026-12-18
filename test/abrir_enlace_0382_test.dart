@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/archivos/archivos_vm.dart';
+import 'package:misan/en_el_telefono.dart';
 import 'package:misan/widgets/abrir_una_vez.dart';
 
 /// 0.38.2: en la APK de Android «Abrir WhatsApp» y todo botón con enlace no hacía nada; ahora `abrirEnlace` lo abre
 /// fuera de la app. Aquí el abridor es falso: nunca se toca la plataforma.
 void main() {
   late List<Uri> abiertos;
-  final bool Function() abrirOriginal = abrirEnElTelefono;
+  final bool Function() abrirOriginal = enElTelefono;
   final Future<bool> Function(Uri) abridorOriginal = abridorDeEnlaces;
 
   setUp(() {
@@ -19,12 +20,12 @@ void main() {
   });
 
   tearDown(() {
-    abrirEnElTelefono = abrirOriginal;
+    enElTelefono = abrirOriginal;
     abridorDeEnlaces = abridorOriginal;
   });
 
   group('en el teléfono', () {
-    setUp(() => abrirEnElTelefono = () => true);
+    setUp(() => enElTelefono = () => true);
 
     test('WhatsApp conserva el texto codificado', () {
       abrirEnlace('https://wa.me/18095550100?text=Hola%20mundo');
@@ -71,7 +72,7 @@ void main() {
   });
 
   test('en modo prueba normal no se llama a la plataforma, pero el enlace se anota', () {
-    expect(abrirEnElTelefono(), isFalse);
+    expect(enElTelefono(), isFalse);
     abrirEnlace('https://wa.me/18095550100?text=Hola%20mundo');
     expect(abiertos, isEmpty);
     expect(enlacesAbiertos.single, 'https://wa.me/18095550100?text=Hola%20mundo');

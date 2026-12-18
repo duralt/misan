@@ -31,4 +31,7 @@ class AlmacenWeb implements AlmacenLocal {
   }
 }
 
+/// En la web no hay nada que preparar: localStorage se lee al instante.
+Future<void> prepararAlmacen() async {}
+
 AlmacenLocal almacenDelNavegador() => const AlmacenWeb();

@@ -184,7 +184,7 @@ void main() {
     await cerrar(tester);
   });
 
-  // ---------- 2. reportes para quien administra ----------
+  // ---------- 2. reportes para quien administra (desde 0.39.0, en el panel completo) ----------
 
   Map<String, Object?> reporte(String id, String texto, {String estado = 'abierto'}) => <String, Object?>{
         'id': id,
@@ -222,38 +222,8 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('quien administra ve «2 sin revisar», la lista y marca un reporte con una llamada', (tester) async {
-    final ServidorFalso f = conAdmin();
-    prepararReal(f);
-    await abrir(tester, '/perfil');
-    expect(find.text('2 reportes de personas · 0 errores de la app · 0 opiniones esta semana'), findsOneWidget);
-    await tester.tap(find.text('Administración de MiSan'));
-    await tester.pumpAndSettle();
-    expect(find.text('Toqué Pagos y se quedó en blanco'), findsOneWidget);
-    expect(find.textContaining('Elsa Mora · hace 2 h · en /pagos · versión 0.22.0'), findsNWidgets(2));
-    await tester.tap(find.text('Marcar como visto').first);
-    await tester.pumpAndSettle();
-    expect(veces(f, 'marcar_reporte'), 1);
-    expect(f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == 'marcar_reporte').$2,
-        <String, Object?>{'p_reporte': 'r-1', 'p_estado': 'visto'});
-    expect(find.text('Toqué Pagos y se quedó en blanco'), findsNothing);
-    await cerrar(tester);
-  });
-
-  testWidgets('sin reportes: «No hay reportes sin revisar.»', (tester) async {
-    final ServidorFalso f = conAdmin();
-    f.respuestasRpc['reportes_para_revisar'] = <Object?>[];
-    f.respuestasRpc['resumen_admin'] = <Object?>[
-      <String, Object?>{'reportes_personas': 0, 'errores_app': 0, 'opiniones_7_dias': 0},
-    ];
-    prepararReal(f);
-    await abrir(tester, '/perfil');
-    expect(find.text('Nada pendiente'), findsOneWidget);
-    await tester.tap(find.text('Administración de MiSan'));
-    await tester.pumpAndSettle();
-    expect(find.text('No hay reportes sin revisar.'), findsOneWidget);
-    await cerrar(tester);
-  });
+  // Desde 0.39.0 la lista de reportes vive en el panel completo de administración, no en la app (ver
+  // apk_completa_0390_test.dart).
 
   testWidgets('un aviso viejo de tipo reporte ya no sale en la campana ni cuenta', (tester) async {
     final ServidorFalso f = conAdmin();

@@ -1202,12 +1202,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                 ]),
                 if (adminReal.esAdmin == true)
                   Grupo(titulo: 'Administración', sangria: 72, hijos: <Widget>[
+                    // Abre el panel completo (en la web, en otra pestaña; en Android, dentro de la app).
                     Fila(
                       inicio: const CuadritoIcono(IconoMiSan.recordatorio),
                       titulo: 'Administración de MiSan',
-                      subtitulo: adminReal.resumen?.texto,
+                      subtitulo: subtituloDelPanel(adminReal.resumen?.reportesPersonas ?? 0),
                       flecha: true,
-                      alTocar: () => Navigator.of(context).pushNamed('/admin'),
+                      alTocar: abrirPanelDeAdministracion,
                     ),
                   ]),
                 Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[

@@ -67,18 +67,20 @@ void _desmontarAlTerminar(_Elemento entrada, Future<Object?> hecho) {
   hecho.then((Object? _) => entrada.remove(), onError: (Object _) => entrada.remove());
 }
 
-/// Descarga [contenido] como un archivo llamado [nombre].
-void descargarTexto(String nombre, String contenido) {
+/// Descarga [contenido] como un archivo llamado [nombre]. El navegador no avisa si se canceló: siempre «bajada».
+Future<Descarga> descargarTexto(String nombre, String contenido) async {
   final _Elemento a = _documento.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,${Uri.encodeComponent(contenido)}';
   a.download = nombre;
   _documento.body.append(a);
   a.click();
   a.remove();
+  return Descarga.bajada;
 }
 
-/// Descarga [bytes] como un archivo llamado [nombre], de tipo [tipo].
-void descargarBytes(String nombre, Uint8List bytes, String tipo) {
+/// Descarga [bytes] como un archivo llamado [nombre], de tipo [tipo]. Si el navegador falla, el error llega en el
+/// `Future`. El navegador no avisa si se canceló: siempre «bajada».
+Future<Descarga> descargarBytes(String nombre, Uint8List bytes, String tipo) async {
   final _Blob blob = _Blob(<JSAny>[bytes.toJS].toJS, _OpcionesBlob(type: tipo));
   final String url = _crearUrl(blob);
   final _Elemento a = _documento.createElement('a');
@@ -89,6 +91,7 @@ void descargarBytes(String nombre, Uint8List bytes, String tipo) {
   a.remove();
   // Safari puede cancelar la descarga si la dirección se libera enseguida: se libera más tarde.
   Timer(const Duration(seconds: 60), () => _liberarUrl(url));
+  return Descarga.bajada;
 }
 
 /// Abre el selector de archivos del navegador (.xlsx y .csv) y devuelve lo que se eligió.
@@ -145,6 +148,9 @@ Future<String?> elegirImagen() {
 /// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje).
 void abrirEnlace(String url) => _abrirVentana(url, '_blank');
 
+/// Abre una página web para verla (el panel de administración) en una pestaña nueva.
+void abrirPagina(String url) => _abrirVentana(url, '_blank');
+
 // ---------- Comprobantes de pago (versión conectada) ----------
 
 @JS('URL.createObjectURL')
@@ -174,9 +180,6 @@ extension type _Contexto._(JSObject _) implements JSObject {
 extension type _BlobLeible._(JSObject _) implements JSObject {
   external JSPromise<JSArrayBuffer> arrayBuffer();
 }
-
-/// El comprobante más grande que acepta el almacén (300 KB).
-const int _maximoComprobante = 300 * 1024;
 
 /// Abre el selector de imágenes (o la cámara) y devuelve la foto como JPEG de 300 KB o menos
 /// (se achica y se comprime en el navegador). Nulo si no eligió nada o no se pudo leer.
@@ -248,7 +251,7 @@ Future<Uint8List?> _comprimir(_Imagen imagen, int lado, double calidad, [int int
   }.toJS, 'image/jpeg', calidad.toJS);
   final Uint8List? bytes = await hecho.future;
   if (bytes == null) return null;
-  if (bytes.length <= _maximoComprobante) return bytes;
+  if (bytes.length <= maximoComprobante) return bytes;
   if (intento >= 5) return null;
   return _comprimir(imagen, (lado * 0.75).round(), calidad > 0.5 ? calidad - 0.1 : calidad, intento + 1);
 }
