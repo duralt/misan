@@ -1,0 +1,60 @@
+# Muestra los últimos ERRORES de Postgres de un entorno (por defecto el de pruebas) para depurar un fallo.
+# SOLO LEE. El registro es público: se imprimen el mensaje de error y la función donde ocurrió, con correos,
+# identificadores y números largos tapados. Nunca la sentencia completa ni sus parámetros.
+name: Servidor · errores de la base
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'Entorno'
+        type: choice
+        options: [pruebas, piloto]
+        default: pruebas
+      horas:
+        description: 'Cuántas horas atrás mirar'
+        type: choice
+        options: ['1', '3', '12']
+        default: '3'
+
+permissions:
+  contents: read
+
+jobs:
+  errores:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Errores recientes de Postgres
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          HORAS: ${{ inputs.horas }}
+        run: |
+          set -euo pipefail
+          [[ "$ENTORNO" =~ ^(pruebas|piloto)$ && "$HORAS" =~ ^(1|3|12)$ ]] || exit 1
+          ssh servidor "ENTORNO=$ENTORNO HORAS=$HORAS bash -s" <<'REMOTO' \
+            | sed -E 's/[^ ]+@[^ ]+/<correo>/g; s/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/<id>/g; s/[0-9]{6,}/#/g; s/[A-Za-z0-9_-]{28,}/<…>/g' \
+            | cut -c1-300
+          set -uo pipefail
+          DIR="/opt/misan/$ENTORNO"
+          c() { docker compose --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.yml" "$@"; }
+          # Solo ERROR y su CONTEXT (qué función y línea). Fuera STATEMENT y DETAIL: pueden llevar datos.
+          c logs --since "${HORAS}h" --no-log-prefix db 2>&1 \
+            | grep -E ' (ERROR|FATAL|PANIC):|^\s*(CONTEXT|HINT):|PL/pgSQL function|SQL function' \
+            | grep -v 'STATEMENT' > /tmp/errores_base.$$ || true
+          echo "BASE «$ENTORNO»: líneas de error en las últimas ${HORAS} h: $(grep -cE ' (ERROR|FATAL|PANIC):' /tmp/errores_base.$$ || true)"
+          echo "BASE errores distintos (los más repetidos):"
+          grep -E ' (ERROR|FATAL|PANIC):' /tmp/errores_base.$$ | sed -E 's/^.*(ERROR|FATAL|PANIC):/\1:/' | sort | uniq -c | sort -rn | head -n 15
+          echo "BASE últimas 40 líneas (error y contexto):"
+          tail -n 40 /tmp/errores_base.$$
+          rm -f /tmp/errores_base.$$
+          REMOTO
