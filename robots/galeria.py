@@ -2038,7 +2038,7 @@ def pasos(G):
             nota(f"[R3 {etq}] {desc}: SE DETUVO: {type(ex).__name__} {u.limpio(ex)[:200]}")
 
     def r3_alexis(ruta=None, letra="xa", yo="si"):
-        ruta = ruta or os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+        ruta = ruta or u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
         R = cuenta(letra, "Rosa", "Alexis", creadas=CREADAS)
         p = abrir(R)
         tocar(p, r"^Nuevo san$")
@@ -2126,7 +2126,7 @@ def pasos(G):
     T("R3a Excel con la plantilla de la app sin tocar", lambda: r3_alexis(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "xp", "si"))
 
     def r3_variantes():
-        origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+        origen = u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
         def editar(destino, f):
             with zipfile.ZipFile(origen) as zi, zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zo:
                 for it in zi.infolist():
@@ -2241,7 +2241,7 @@ def pasos(G):
         nota(f"{T0} textos vistos en pantalla durante 8 s tras «Crear san» (cada 300 ms): " + " | ".join(franjas)[:1500])
         nota(f"{T0} pantalla final: " + " | ".join(x[:60] for x in u.leidos(p))[:400])
         foto(p, f"r3s-{etq}-final", f"R3 trazas {etq}: pantalla final tras «Crear san» ({yo})", "Excel → Crear san", abajo=False)
-    ALEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+    ALEX = u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
     T("R3s trazas plantilla, «Sí»", lambda: r3_trazas(f"/tmp/plantilla-real-{u.NAVEGADOR}.xlsx", "sa", "si", "plantilla"))
     T("R3s trazas Alexis, «Sí»", lambda: r3_trazas(ALEX, "sb", "si", "alexis"))
     T("R3s trazas Alexis, «No»", lambda: r3_trazas(ALEX, "sc", "no", "alexis"))
