@@ -27,7 +27,8 @@ DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   if (a.divisionId != null && (t.startsWith('division_') || t == 'pago_enviado')) {
     return DestinoDeAviso('/division/${a.divisionId}');
   }
-  if (t == 'reporte') return const DestinoDeAviso('/admin');
+  // Los reportes se ven en el panel de administración (y ya no salen como avisos).
+  if (t == 'reporte') return null;
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;
   if (!sanEsMio || a.sanId == null) return null;

@@ -122,7 +122,8 @@ class AvisosReales extends ChangeNotifier {
         for (final Object? f in r) {
           if (f is! Map) continue;
           final AvisoReal? a = AvisoReal.deFila(Map<String, Object?>.from(f));
-          // Los reportes ya no son avisos (viven en /admin): si queda alguno viejo, no se enseña ni cuenta.
+          // Los reportes ya no son avisos (se ven en el panel de administración): si queda alguno viejo, no se enseña ni
+          // cuenta.
           if (a != null && a.tipo != 'reporte') nueva.add(a);
         }
       }

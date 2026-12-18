@@ -1202,12 +1202,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                 ]),
                 if (adminReal.esAdmin == true)
                   Grupo(titulo: 'Administración', sangria: 72, hijos: <Widget>[
-                    Fila(
-                      inicio: const CuadritoIcono(IconoMiSan.recordatorio),
+                    // Abre el panel completo (en la web, en otra pestaña; en Android, dentro de la app).
+                    const Fila(
+                      inicio: CuadritoIcono(IconoMiSan.recordatorio),
                       titulo: 'Administración de MiSan',
-                      subtitulo: adminReal.resumen?.texto,
+                      subtitulo: 'Panel completo. Te pide tu código de verificación.',
                       flecha: true,
-                      alTocar: () => Navigator.of(context).pushNamed('/admin'),
+                      alTocar: abrirPanelDeAdministracion,
                     ),
                   ]),
                 Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[

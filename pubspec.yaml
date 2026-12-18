@@ -1,7 +1,7 @@
 name: misan
 description: MiSan, app de sanes para organizar turnos, cuotas y recordatorios (maqueta).
 publish_to: none
-version: 0.38.2+144
+version: 0.39.0+145
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -10,6 +10,12 @@ dependencies:
   supabase_flutter: ^2.18.0
   http: ^1.2.0
   url_launcher: ^6.3.0
+  # APK de Android: elegir archivos y guardar descargas con los diálogos del sistema, fotos (cámara o galería),
+  # achicar el comprobante como en la web y guardar en el teléfono lo que la web guarda en el navegador.
+  file_picker: ^13.6.3
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  shared_preferences: ^2.5.6
   flutter:
     sdk: flutter
   flutter_localizations:

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../archivos/archivos.dart' show abrirPagina;
+import '../servidor/modo.dart' show misanUrl;
 import '../servidor/servidor.dart';
 import 'sesion_real.dart';
 
@@ -56,23 +58,14 @@ class ReporteReal {
   }
 }
 
-/// `resumen_admin()`: lo pendiente para quien administra (sin cuentas de prueba).
+/// `resumen_admin()`: lo pendiente para quien administra (sin cuentas de prueba). Los reportes de personas sin revisar
+/// encienden el punto de la pestaña Perfil.
 class ResumenAdmin {
   const ResumenAdmin({required this.reportesPersonas, required this.erroresApp, required this.opiniones7Dias});
 
   final int reportesPersonas;
   final int erroresApp;
   final int opiniones7Dias;
-
-  /// «2 reportes de personas · 5 errores de la app · 1 opinión esta semana»; «Nada pendiente» si todo es cero.
-  String get texto {
-    if (reportesPersonas == 0 && erroresApp == 0 && opiniones7Dias == 0) return 'Nada pendiente';
-    return <String>[
-      reportesPersonas == 1 ? '1 reporte de personas' : '$reportesPersonas reportes de personas',
-      erroresApp == 1 ? '1 error de la app' : '$erroresApp errores de la app',
-      opiniones7Dias == 1 ? '1 opinión esta semana' : '$opiniones7Dias opiniones esta semana',
-    ].join(' · ');
-  }
 }
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
@@ -184,8 +177,21 @@ Future<List<ReporteReal>> reportesParaRevisar(String estado, {String? origen, bo
   return todos.where((ReporteReal x) => origen == 'error' ? x.esDeLaApp : !x.esDeLaApp).toList();
 }
 
-/// `marcar_reporte(p_reporte, p_estado)`: `abierto`, `visto` o `resuelto`.
-Future<void> marcarReporteReal(String id, String estado) async {
-  await vigilarSesion(
-      () => servidor.rpc('marcar_reporte', <String, Object?>{'p_reporte': id, 'p_estado': estado}));
+/// La dirección del servidor (`MISAN_URL`) con la que se arma la del panel. Las pruebas la cambian.
+@visibleForTesting
+String servidorDelPanel = misanUrl;
+
+/// La dirección del panel completo de administración: `{MISAN_URL}/admin/` ([enServidor], si se da, en vez de
+/// `MISAN_URL`).
+String direccionDelPanel([String? enServidor]) {
+  String base = (enServidor ?? servidorDelPanel).trim();
+  while (base.endsWith('/')) {
+    base = base.substring(0, base.length - 1);
+  }
+  return '$base/admin/';
 }
+
+/// «Administración de MiSan» abre el panel completo (reportes, errores de la app y opiniones; pide el código de
+/// verificación): en la web, en una pestaña nueva; en Android, dentro de la app con la vista de navegador del sistema
+/// y, si no se puede, en el navegador.
+void abrirPanelDeAdministracion() => abrirPagina(direccionDelPanel());

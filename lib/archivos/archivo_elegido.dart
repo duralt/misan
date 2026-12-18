@@ -20,6 +20,21 @@ class ArchivoElegido {
   bool get esXlsAntiguo => nombre.toLowerCase().endsWith('.xls');
 }
 
+/// El comprobante más grande que acepta el almacén (300 KB): la web y el teléfono lo achican hasta que cabe.
+const int maximoComprobante = 300 * 1024;
+
+/// Cómo terminó una descarga.
+enum Descarga {
+  /// El navegador la bajó a Descargas (en la web; y en las pruebas).
+  bajada,
+
+  /// La persona la guardó en la carpeta que eligió en el diálogo «Guardar» del teléfono.
+  guardada,
+
+  /// La persona cerró el diálogo «Guardar» sin guardar (o ya había uno abierto): no se dice nada.
+  cancelada,
+}
+
 /// La persona eligió una foto pero no se pudo leer o comprimir (distinto de cancelar).
 class NoSePudoLeerArchivo implements Exception {
   const NoSePudoLeerArchivo();

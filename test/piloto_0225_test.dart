@@ -2,25 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/detalle_cobro.dart' show textoComprobacionComision;
-import 'package:misan/real/admin_real.dart';
 import 'package:misan/real/detalle_cobro.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
 
-/// 0.22.5: la administración sale de la campana y vive en /admin.
+/// 0.22.5: la administración sale de la campana y vive en /admin. Desde 0.39.0, «Administración de MiSan» abre el
+/// panel completo (ver apk_completa_0390_test.dart) y la pantalla /admin ya no existe.
 void main() {
-  List<(String, Map<String, Object?>)> llamadas(ServidorFalso f, String fn) =>
-      f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).toList();
-
-  test('textos del resumen con singular y plural', () {
-    expect(const ResumenAdmin(reportesPersonas: 2, erroresApp: 5, opiniones7Dias: 1).texto,
-        '2 reportes de personas · 5 errores de la app · 1 opinión esta semana');
-    expect(const ResumenAdmin(reportesPersonas: 1, erroresApp: 1, opiniones7Dias: 3).texto,
-        '1 reporte de personas · 1 error de la app · 3 opiniones esta semana');
-    expect(const ResumenAdmin(reportesPersonas: 0, erroresApp: 0, opiniones7Dias: 0).texto, 'Nada pendiente');
-  });
-
   ServidorFalso conAdmin({int personas = 2}) {
     final ServidorFalso f = servidorConSesion();
     f.respuestasRpc['soy_admin'] = true;
@@ -53,12 +42,12 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
   }
 
-  testWidgets('Perfil: una fila «Administración de MiSan» con el resumen y punto en la pestaña', (tester) async {
+  testWidgets('Perfil: una fila «Administración de MiSan» que lleva al panel y punto en la pestaña', (tester) async {
     final ServidorFalso f = conAdmin();
     prepararReal(f);
     await abrir(tester, '/perfil');
     expect(find.text('Administración de MiSan'), findsOneWidget);
-    expect(find.text('2 reportes de personas · 5 errores de la app · 1 opinión esta semana'), findsOneWidget);
+    expect(find.text('Panel completo. Te pide tu código de verificación.'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('punto-perfil')), findsOneWidget);
     await cerrar(tester);
   });
@@ -78,31 +67,6 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).first).pushNamed('/admin');
     await tester.pumpAndSettle();
     expect(find.text('Incluir cuentas de prueba'), findsNothing);
-    await cerrar(tester);
-  });
-
-  testWidgets('/admin: cada sección pide lo correcto y el interruptor manda p_con_prueba', (tester) async {
-    final ServidorFalso f = conAdmin();
-    prepararReal(f);
-    await abrir(tester, '/perfil');
-    await tester.tap(find.text('Administración de MiSan'));
-    await tester.pumpAndSettle();
-    expect(find.text('Personas (2)'), findsOneWidget);
-    expect(find.text('Errores de la app (5)'), findsOneWidget);
-    expect(find.text('Opiniones (1)'), findsOneWidget);
-    Map<String, Object?> ultima(String fn) => llamadas(f, fn).last.$2;
-    expect(ultima('reportes_para_revisar'), <String, Object?>{'p_estado': 'abierto', 'p_limite': 100, 'p_origen': 'persona'});
-    expect(find.textContaining('Prueba'), findsWidgets);
-    await tester.tap(find.text('Errores de la app (5)'));
-    await tester.pumpAndSettle();
-    expect(ultima('reportes_para_revisar')['p_origen'], 'error');
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(ultima('reportes_para_revisar')['p_con_prueba'], true);
-    await tester.tap(find.text('Opiniones (1)'));
-    await tester.pumpAndSettle();
-    expect(ultima('opiniones_para_revisar')['p_con_prueba'], true);
-    expect(ultima('resumen_opiniones')['p_con_prueba'], true);
     await cerrar(tester);
   });
 

@@ -33,6 +33,22 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="misan" android:host="app" />
             </intent-filter>
+            <!-- App Links: los enlaces https de la app de este entorno (appHost sale de APP_HOST al compilar) abren la
+                 APK si está instalada. La app los comparte como https://<anfitrión>/#/u/<código>: su ruta es «/» (lo de
+                 después de «#» no cuenta para Android), por eso va «/» además de las rutas que acepta rutaDelEnlace. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appHost}" />
+                <data android:path="/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/d/" />
+                <data android:pathPrefix="/sanes" />
+                <data android:pathPrefix="/pagos" />
+                <data android:pathPrefix="/perfil" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

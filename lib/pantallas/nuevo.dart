@@ -1998,11 +1998,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _avanzar();
   }
 
-  void _descargarModelo() {
+  /// Baja la plantilla; solo si de verdad se descargó (no si falló o se cerró el diálogo «Guardar») se da por bajada.
+  Future<void> _descargarModelo() async {
     final bool listo = modoReal
-        ? descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx)
-        : descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
-    if (listo) setState(() => _modeloBajado = true);
+        ? await descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx)
+        : await descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
+    if (listo && mounted) setState(() => _modeloBajado = true);
   }
 
   /// Semanal · Quincenal · Mensual; al elegir, aparece el control del día.

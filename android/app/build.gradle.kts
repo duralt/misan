@@ -33,6 +33,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Anfitrión de la app de este entorno para los App Links del manifiesto (el flujo de la APK exporta APP_HOST).
+        manifestPlaceholders["appHost"] = System.getenv("APP_HOST")?.takeIf { it.isNotBlank() } ?: "app.misan.do"
     }
 
     signingConfigs {
