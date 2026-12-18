@@ -1,0 +1,109 @@
+# Perfil del negocio de MiSan en WhatsApp (lo que la gente ve al tocar el chat): foto, frase, descripción y web.
+# «ver» solo lee. «perfil» sube la foto (el ícono de la app) y guarda los textos de abajo. «nombre» pide a Meta la
+# revisión del nombre visible. El registro es público: imprime solo «puesto/VACÍO», estados y códigos; nunca
+# llaves, identificadores ni el número.
+name: WhatsApp · perfil del negocio
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'ver = solo leer · perfil = poner foto y textos · nombre = pedir la revisión del nombre visible'
+        type: choice
+        options: [ver, perfil, nombre]
+        default: ver
+
+permissions:
+  contents: read
+
+jobs:
+  perfil:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Perfil del negocio en WhatsApp
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          ACCION: ${{ inputs.accion }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json, os, re, urllib.request, urllib.parse, urllib.error
+          TOK = os.environ.get("WA_TOKEN", ""); TEL = os.environ.get("WA_PHONE_ID", ""); ACCION = os.environ.get("ACCION", "ver")
+          G = "https://graph.facebook.com/v25.0/"
+          FOTO = "web/icons/Icon-maskable-512.png"   # cuadrada y a sangre: WhatsApp la recorta en círculo
+          NOMBRE = "MiSan"
+          TEXTOS = {
+              "about": "Tu san claro, sin libreta ni discusiones.",
+              "description": "MiSan organiza tu san: cada quien ve cuánto pone, cuándo cobra y quién ya pagó. Por aquí te llegan los avisos de tu san.",
+              "websites": ["https://misan.do"],
+          }
+          if not (TOK and TEL):
+              print("::error::PERFIL faltan los secretos WA_TOKEN o WA_PHONE_ID"); raise SystemExit(1)
+          def limpio(x):
+              t = re.sub(r"[A-Za-z0-9_:-]{24,}", "<…>", str(x)); t = re.sub(r"\d{6,}", "#", t)
+              return t[:200]
+          def llama(url, datos=None, cabeceras=None, metodo=None):
+              req = urllib.request.Request(url, data=datos, headers=cabeceras or {}, method=metodo or ("POST" if datos is not None else "GET"))
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as r:
+                      return json.load(r), None
+              except urllib.error.HTTPError as e:
+                  try:
+                      er = json.load(e).get("error", {})
+                      return None, "HTTP %s · código %s/%s · %s" % (e.code, er.get("code"), er.get("error_subcode"), limpio(er.get("message")))
+                  except Exception:
+                      return None, "HTTP %s" % e.code
+              except Exception as e:
+                  return None, "sin respuesta (%s)" % type(e).__name__
+          def lee(camino, **q):
+              q["access_token"] = TOK
+              return llama(G + camino + "?" + urllib.parse.urlencode(q))
+          def ver(titulo):
+              d, er = lee(TEL + "/whatsapp_business_profile", fields="about,address,description,email,profile_picture_url,websites,vertical")
+              if er: print("::error::PERFIL no se pudo leer · " + er); return
+              pf = ((d or {}).get("data") or [{}])[0]
+              print("::notice::PERFIL %s: " % titulo + " · ".join("%s=%s" % (k, "puesto" if pf.get(k) else "VACÍO") for k in (
+                  "profile_picture_url", "about", "description", "websites", "email", "address", "vertical")))
+              for k in ("about", "description"):   # textos públicos del negocio, escritos aquí arriba
+                  if pf.get(k): print("PERFIL %s: %s" % (k, str(pf[k])[:200]))
+              d, er = lee(TEL, fields="verified_name,name_status,new_display_name,new_name_status")
+              if er: print("::error::NOMBRE no se pudo leer · " + er); return
+              pal = lambda v: v if re.fullmatch(r"[A-Z_]{1,40}", str(v or "")) else ("—" if not v else "<otro>")
+              print("::notice::NOMBRE %s: puesto=%s · name_status=%s · nombre en revisión=%s · new_name_status=%s" % (
+                  titulo, "sí" if d.get("verified_name") else "no", pal(d.get("name_status")),
+                  "sí" if d.get("new_display_name") else "no", pal(d.get("new_name_status"))))
+          ver("antes")
+          if ACCION == "perfil":
+              d, er = lee("debug_token", input_token=TOK)
+              app = (d or {}).get("data", {}).get("app_id") if not er else None
+              if not app:
+                  print("::error::PERFIL no se pudo saber la aplicación del token · %s" % er); raise SystemExit(1)
+              foto = open(FOTO, "rb").read()
+              d, er = llama(G + "%s/uploads?" % app + urllib.parse.urlencode({
+                  "file_name": "misan.png", "file_length": len(foto), "file_type": "image/png", "access_token": TOK}), datos=b"")
+              if er or not (d or {}).get("id"):
+                  print("::error::PERFIL no se pudo abrir la subida de la foto · %s" % er); raise SystemExit(1)
+              d, er = llama(G + d["id"], datos=foto, cabeceras={"Authorization": "OAuth " + TOK, "file_offset": "0"})
+              asa = (d or {}).get("h")
+              if er or not asa:
+                  print("::error::PERFIL no se pudo subir la foto · %s" % er); raise SystemExit(1)
+              print("PERFIL foto subida (%d KB)" % (len(foto) // 1024))
+              cuerpo = dict(TEXTOS, messaging_product="whatsapp", profile_picture_handle=asa)
+              d, er = llama(G + TEL + "/whatsapp_business_profile", datos=json.dumps(cuerpo).encode("utf-8"),
+                            cabeceras={"Authorization": "Bearer " + TOK, "Content-Type": "application/json"})
+              if er or not (d or {}).get("success"):
+                  print("::error::PERFIL Meta no guardó el perfil · %s" % er); raise SystemExit(1)
+              print("::notice::PERFIL guardado: foto, frase, descripción y web")
+              ver("después")
+          elif ACCION == "nombre":
+              d, er = llama(G + TEL + "?" + urllib.parse.urlencode({"new_display_name": NOMBRE, "access_token": TOK}), datos=b"")
+              if er or not (d or {}).get("success"):
+                  print("::error::NOMBRE Meta no aceptó el pedido de revisión · %s" % er); raise SystemExit(1)
+              print("::notice::NOMBRE pedido de revisión enviado a Meta")
+              ver("después")
+          PY
