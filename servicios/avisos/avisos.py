@@ -47,6 +47,7 @@ MAX_LOTES_POR_CICLO = 50
 CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
 RE_WABA = re.compile(r"^[0-9]{5,25}$")
 MAX_TEXTO_ENTRANTE = 500
+RE_BSUID = re.compile(r"^[A-Z]{2}\.[A-Za-z0-9]{1,128}$")
 RE_ID_SEGURO = re.compile(r"^[A-Za-z0-9._=+-]{1,200}$")
 MAX_CAMPOS_REGISTRADOS = 10
 
@@ -492,7 +493,7 @@ class Servicio:
 
     def _resumen(self, datos):
         """Una línea INFO por webhook válido: solo conteos y nombres de campo saneados (nada de ids ni teléfonos)."""
-        cambios = mensajes = estados = 0
+        cambios = mensajes = estados = contactos = 0
         campos = set()
         for entrada in _lista(datos.get("entry")):
             for cambio in _lista(entrada.get("changes") if isinstance(entrada, dict) else None):
@@ -504,10 +505,30 @@ class Servicio:
                 if isinstance(valor, dict):
                     mensajes += len(_lista(valor.get("messages")))
                     estados += len(_lista(valor.get("statuses")))
+                    contactos += len(_lista(valor.get("contacts")))
         lista = sorted(campos)
         lista = lista[:MAX_CAMPOS_REGISTRADOS] + (["..."] if len(lista) > MAX_CAMPOS_REGISTRADOS else [])
-        log.info("webhook recibido objeto=%s cambios=%d campos=%s mensajes=%d estados=%d",
-                 sanear(datos.get("object"), 40), cambios, ",".join(lista) or "-", mensajes, estados)
+        log.info("webhook recibido objeto=%s cambios=%d campos=%s mensajes=%d estados=%d contactos=%d",
+                 sanear(datos.get("object"), 40), cambios, ",".join(lista) or "-", mensajes, estados, contactos)
+
+    def _ignorado_forma(self, parte, m):
+        """forma_invalida con la parte que falla y la forma (nunca valores): tipo de «from», su largo y los nombres de las claves."""
+        m = m if isinstance(m, dict) else {}
+        origen = m.get("from")
+        wa = "" if origen is None else str(origen)
+        if not wa:
+            forma = "ausente"
+        elif RE_TELEFONO.match(wa):
+            forma = "telefono"
+        elif RE_BSUID.match(wa):
+            forma = "bsuid"
+        else:
+            forma = "otro"
+        claves = sorted({sanear(k, 20) for k in m if isinstance(k, str)})[:15]
+        mid = str(m.get("id") or "")[:200]
+        extra = " id=" + corto(mid) if mid and RE_ID_SEGURO.match(mid) else ""
+        log.info("entrante_ignorado motivo=forma_invalida parte=%s from=%s largo_from=%d from_user_id=%s claves=%s%s",
+                 parte, forma, min(len(wa), 999), "si" if m.get("from_user_id") else "no", ",".join(claves) or "-", extra)
 
     def _ignorado(self, motivo, mid=None):
         if mid and RE_ID_SEGURO.match(mid):
@@ -560,16 +581,19 @@ class Servicio:
             return
         for m in _lista(valor.get("messages")):
             if not isinstance(m, dict):
-                self._ignorado("forma_invalida")
+                self._ignorado_forma("mensaje", m)
                 continue
             if m.get("type") != "text":
                 tipo = sanear(m.get("type"), 20)
-                self._ignorado("forma_invalida" if tipo == "?" else "tipo_" + tipo, str(m.get("id") or "")[:200])
+                if tipo == "?":
+                    self._ignorado_forma("tipo", m)
+                else:
+                    self._ignorado("tipo_" + tipo, str(m.get("id") or "")[:200])
                 continue
             wa, mid = str(m.get("from") or ""), str(m.get("id") or "")[:200]
             texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
             if not RE_TELEFONO.match(wa) or not mid or not isinstance(texto, str):
-                self._ignorado("forma_invalida", mid)
+                self._ignorado_forma("from" if not RE_TELEFONO.match(wa) else "id" if not mid else "cuerpo", m)
                 continue
             if self._visto(("m", mid)):
                 self._ignorado("repetido", mid)
