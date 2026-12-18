@@ -97,7 +97,7 @@ void main() {
     final Rect titulo = tester.getRect(find.text('Celular'));
     final RenderParagraph p = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text('Validado por WhatsApp'), matching: find.byType(RichText)).first);
-    expect(p.computeLineMetrics().length, 1);
+    expect(p.size.height, closeTo(p.getMaxIntrinsicHeight(double.infinity), 0.5));
     expect(sub.top, greaterThanOrEqualTo(valor.bottom));
     expect(sub.top, greaterThanOrEqualTo(titulo.bottom));
     expect(sub.left, lessThan(valor.left));
