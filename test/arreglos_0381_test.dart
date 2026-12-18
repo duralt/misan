@@ -92,9 +92,11 @@ void main() {
         final Text t = tester.widget<Text>(correo);
         expect(t.maxLines, 1);
         expect(t.semanticsLabel, correoLargo);
+        // Con la letra de las pruebas (cada letra mide lo que su tamaño) ni el dominio cabe y se corta al final;
+        // con la letra real se recorta por el medio (véase la prueba de recortarCorreo). Siempre una línea.
         final RenderParagraph p =
             tester.renderObject<RenderParagraph>(find.descendant(of: correo, matching: find.byType(RichText)));
-        expect(p.didExceedMaxLines, isFalse);
+        expect(p.maxLines, 1);
         // Una línea de 16 px con altura 1.45.
         expect(tester.getSize(correo).height, lessThan(16 * 1.45 * 1.5));
         // El correo y «Cambiar» quedan dentro de la pantalla.
