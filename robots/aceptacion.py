@@ -22,6 +22,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 from datetime import date, timedelta
 
@@ -3202,6 +3203,29 @@ def wa_entra(celular, texto, id_mensaje, paso):
     return r
 
 
+def wa_entra_usuario(usuario, texto, id_mensaje, paso, wa=None):
+    """Como wa_entra, pero sin teléfono: manda p_wa (nulo salvo que se pase `wa`) y, si hay, p_usuario (el BSUID). Devuelve el JSON {accion, responder}."""
+    cuerpo = {"p_wa": wa, "p_texto": texto, "p_mensaje_id": id_mensaje}
+    if usuario is not None:
+        cuerpo["p_usuario"] = usuario
+    st, r = u.http("POST", "/rest/v1/rpc/wa_recibir", cuerpo, llave=u.SERVICIO)
+    if st >= 300 or not isinstance(r, dict):
+        raise Falla(f"{paso}: wa_recibir (sin teléfono) debe responder", "", f"HTTP {st} {u.limpio(u.msg(r))[:80]}")
+    return r
+
+
+def wa_fila(P, paso):
+    """Fila privada de la persona (llave de servicio). NUNCA se imprime: trae teléfono y BSUID."""
+    filas = g.sdb(f"personas_privado?persona_id=eq.{P.id}&select=telefono,telefono_validado_en,wa_usuario,wa_por_usuario,wa_permiso_en")
+    if not filas:
+        raise Falla(f"{paso}: no puedo leer personas_privado con la llave de servicio", "", "sin filas")
+    return filas[0]
+
+
+def msgs_destino(P, plantilla):
+    return [x.get("destino") for x in (g.sdb(f"mensajes?persona_id=eq.{P.id}&canal=eq.whatsapp&plantilla=eq.{plantilla}&select=destino&order=id.asc") or [])]
+
+
 def msgs_wa(P, plantilla=None):
     filtro = f"&plantilla=eq.{plantilla}" if plantilla else ""
     return g.sdb(f"mensajes?persona_id=eq.{P.id}&canal=eq.whatsapp{filtro}&select=id,plantilla,estado,error&order=id.asc") or []
@@ -3334,6 +3358,104 @@ def r20():
         despues = len(msgs_wa(M))
         exige(despues == antes, "paso 9: tras la baja un aviso nuevo para M no debe encolarse por whatsapp", None, f"avisos whatsapp de M: {antes} antes, {despues} después")
         ok_paso20(9, "baja: la app vuelve a sin conectar y no se encola más")
+
+        # ---- 10-17. Persona sin teléfono visible: conecta SOLO por BSUID (X; Y es la segunda persona que intenta el mismo BSUID)
+        bsuid = "DO.ROBOT" + re.sub(r"[^A-Z0-9]", "", (str(u.CORRIDA) + uuid.uuid4().hex[:10]).upper())
+        exige(re.fullmatch(r"[A-Z]{2}\.[A-Za-z0-9]{1,128}", bsuid) is not None, "paso 10: el BSUID inventado debe tener la forma de Meta", None, "forma inválida")
+        antes_x = wa_fila(X, "paso 10")
+        exige(not antes_x.get("wa_usuario") and not antes_x.get("wa_por_usuario") and not antes_x.get("wa_permiso_en"),
+              "paso 10: X debe empezar sin WhatsApp conectado", None, "X ya tenía conexión")
+        px = g.abrir(X)
+        X.pagina = px
+        ir_avisos(px, "paso 10")
+        toco(px, r"Quiero recibir los avisos", "paso 10: X marca la casilla")
+        px.wait_for_timeout(600)
+        toco(px, r"^Conectar WhatsApp$", "paso 10: X toca «Conectar WhatsApp»")
+        veo(px, r"Tu código: [A-Z2-9]{6}", "paso 10: debe quedar a la vista «Tu código: …» para X", espera=20)
+        codigo_x = next((m_.group(1) for m_ in (re.search(r"Tu código: ([A-Z2-9]{6})", t) for t in u.leidos(px)) if m_), "")
+        exige(len(codigo_x) == 6, "paso 10: no se pudo leer el código de X", px, "")
+        r10 = wa_entra_usuario(bsuid, f"Mi código es {codigo_x}", f"r20-{u.CORRIDA}-b1", "paso 10")
+        exige(r10.get("accion") == "por_confirmar", "paso 10: con solo BSUID el código debe dar por_confirmar", None, f"accion: {r10.get('accion')}")
+        resp10 = str(r10.get("responder") or "")
+        exige(X.correo not in resp10 and X.correo.split("@")[0] not in resp10 and bsuid not in resp10,
+              "paso 10: la respuesta no debe traer el correo completo ni el BSUID", None, "la respuesta trae el correo o el BSUID")
+        veo(px, r"Falta un paso: responde S[ÍI] en WhatsApp", "paso 10: la app de X debe decir «Falta un paso: responde SÍ en WhatsApp.»", espera=40)
+        ok_paso20(10, "solo BSUID: el código pide el SÍ (sin correo ni BSUID en la respuesta)")
+
+        # ---- 11. SÍ solo con BSUID → vinculado; el celular de la cuenta no se toca
+        r11 = wa_entra_usuario(bsuid, "SI", f"r20-{u.CORRIDA}-b2", "paso 11")
+        exige(r11.get("accion") == "vinculado", "paso 11: el SÍ solo con BSUID debe dar vinculado", None, f"accion: {r11.get('accion')}")
+        d11 = wa_fila(X, "paso 11")
+        exige(d11.get("wa_por_usuario") is True and d11.get("wa_usuario") == bsuid, "paso 11: la base debe guardar a X como conectada por BSUID", None, "wa_por_usuario/wa_usuario no coinciden")
+        exige(d11.get("telefono") == antes_x.get("telefono") and d11.get("telefono_validado_en") == antes_x.get("telefono_validado_en"),
+              "paso 11: conectar por BSUID no debe cambiar el celular ni su validación", None,
+              f"validado antes: {bool(antes_x.get('telefono_validado_en'))}; después: {bool(d11.get('telefono_validado_en'))}; teléfono igual: {d11.get('telefono') == antes_x.get('telefono')}")
+        ok_paso20(11, "vinculado por BSUID; celular y su validación quedan exactamente como estaban")
+
+        # ---- 12. la app: bloque «Conectado a tu WhatsApp.» sin «termina en»
+        veo(px, r"Conectado a tu WhatsApp\.", "paso 12: el bloque de WhatsApp debe decir «Conectado a tu WhatsApp.»", espera=40)
+        exige(not hay(px, r"termina en"), "paso 12: conectada por BSUID no debe decir «termina en»", px, "")
+        ok_paso20(12, "la app dice «Conectado a tu WhatsApp.» sin «termina en»")
+
+        # ---- 13. pantalla Avisos: «Se conectó un WhatsApp a tu cuenta…»
+        texto_av = "Se conectó un WhatsApp a tu cuenta. Si no fuiste tú, quítalo en Perfil."
+        nots = g.sdb(f"notificaciones?persona_id=eq.{X.id}&tipo=eq.whatsapp_conectado&select=texto") or []
+        exige(len(nots) == 1 and nots[0].get("texto") == texto_av, "paso 13: en la base debe haber UN aviso «whatsapp_conectado» con el texto de siempre", None,
+              f"{len(nots)} avisos")
+        px2 = g.abrir(X)
+        X.pagina = px2
+        toco(px2, r"^Avisos", "paso 13: campana «Avisos» de X", espera=10)
+        veo(px2, re.escape(texto_av), "paso 13: en Avisos debe salir «Se conectó un WhatsApp a tu cuenta. Si no fuiste tú, quítalo en Perfil.»", espera=25)
+        ok_paso20(13, "el aviso de la app sale en Avisos")
+
+        # ---- 14. aviso simulado: el destino es el BSUID (no se imprime)
+        pid_x = g.pagar(X, fechas[1], mid[O.letra])
+        exige(pid_x is not None, "paso 14: X debe poder avisar su pago de la fecha 1", None, "enviar_pago no devolvió el pago")
+        g.confirmar(O, pid_x)
+        esperar_msg(X, "pago_confirmado", "enviado", 90, "paso 14")
+        dests = msgs_destino(X, "pago_confirmado")
+        exige(len(dests) >= 1 and all(d_ == bsuid for d_ in dests), "paso 14: el destino del aviso de X debe ser su BSUID", None,
+              f"{len(dests)} avisos; destinos con la forma de BSUID: {sum(1 for d_ in dests if d_ and re.fullmatch(r'[A-Z]{2}[.][A-Za-z0-9]+', d_))}; son el BSUID de X: {sum(1 for d_ in dests if d_ == bsuid)}")
+        ok_paso20(14, "pago_confirmado enviado y su destino es el BSUID de X")
+
+        # ---- 15. Y intenta el MISMO BSUID con su propio código → no conecta
+        st15, c15 = Y.rpc("wa_pedir_codigo")
+        f15 = u.lista(c15) if st15 < 300 else []
+        codigo_y = (f15[0].get("codigo") if f15 and isinstance(f15[0], dict) else "") or ""
+        exige(len(codigo_y) == 6, "paso 15: Y debe poder sacar su código", None, f"HTTP {st15}")
+        r15 = wa_entra_usuario(bsuid, f"Mi código es {codigo_y}", f"r20-{u.CORRIDA}-b3", "paso 15")
+        exige(r15.get("accion") == "codigo_invalido", "paso 15: el BSUID de otra cuenta debe responder como código inválido", None, f"accion: {r15.get('accion')}")
+        dy = wa_fila(Y, "paso 15")
+        exige(not dy.get("wa_usuario") and not dy.get("wa_por_usuario") and not dy.get("wa_permiso_en"), "paso 15: Y no debe quedar conectada", None, "Y quedó con conexión")
+        dx = wa_fila(X, "paso 15")
+        exige(dx.get("wa_usuario") == bsuid and dx.get("wa_por_usuario") is True, "paso 15: X debe seguir conectada por su BSUID", None, "X perdió su conexión")
+        ok_paso20(15, "el mismo BSUID en otra cuenta no conecta (código inválido); X sigue igual")
+
+        # ---- 16. p_wa con letras y sin p_usuario → no conecta a nadie
+        st16, c16 = Y.rpc("wa_pedir_codigo")
+        f16 = u.lista(c16) if st16 < 300 else []
+        codigo_y2 = (f16[0].get("codigo") if f16 and isinstance(f16[0], dict) else "") or ""
+        exige(len(codigo_y2) == 6, "paso 16: Y debe poder sacar un código nuevo", None, f"HTTP {st16}")
+        r16 = wa_entra_usuario(None, f"Mi código es {codigo_y2}", f"r20-{u.CORRIDA}-b4", "paso 16", wa="DO.1234567890")
+        exige(r16.get("accion") == "nada", "paso 16: un p_wa con letras y sin p_usuario no debe hacer nada", None, f"accion: {r16.get('accion')}")
+        r16b = wa_entra_usuario(None, "SI", f"r20-{u.CORRIDA}-b5", "paso 16", wa="DO.1234567890")
+        exige(r16b.get("accion") == "nada", "paso 16: ni un SÍ con ese p_wa", None, f"accion: {r16b.get('accion')}")
+        dy2 = wa_fila(Y, "paso 16")
+        exige(not dy2.get("wa_usuario") and not dy2.get("wa_por_usuario") and not dy2.get("wa_permiso_en"), "paso 16: Y no debe quedar conectada", None, "Y quedó con conexión")
+        ok_paso20(16, "p_wa con letras y sin p_usuario no conecta a nadie")
+
+        # ---- 17. BAJA solo con BSUID → desconectada (la app y la base)
+        r17 = wa_entra_usuario(bsuid, "BAJA", f"r20-{u.CORRIDA}-b6", "paso 17")
+        exige(r17.get("accion") == "baja", "paso 17: BAJA solo con BSUID debe dar baja", None, f"accion: {r17.get('accion')}")
+        d17 = wa_fila(X, "paso 17")
+        exige(not d17.get("wa_usuario") and not d17.get("wa_por_usuario") and not d17.get("wa_permiso_en"), "paso 17: X debe quedar sin conexión en la base", None, "X sigue conectada")
+        exige(d17.get("telefono_validado_en") == antes_x.get("telefono_validado_en"), "paso 17: la baja no debe tocar la validación del celular", None, "cambió")
+        px3 = g.abrir(X)
+        X.pagina = px3
+        ir_avisos(px3, "paso 17")
+        veo(px3, r"Conectar WhatsApp", "paso 17: la app de X debe volver al estado sin conectar")
+        exige(not hay(px3, r"Conectado a tu WhatsApp"), "paso 17: la app no debe decir que sigue conectada", px3, "")
+        ok_paso20(17, "baja solo con BSUID: la base y la app quedan sin conectar")
     finally:
         try:
             config_poner("wa_pausado", "no", "limpieza")
