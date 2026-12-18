@@ -543,8 +543,8 @@ def objeto_en_almacen(path):
 def e4(nav, ana, beto, caro, est):
     """San armado a mano con dos fechas vencidas (cobra Ana y luego Beto) para probar comprobantes de verdad."""
     nombre = f"Comprobantes {u.CORRIDA[:4]}"
-    f_a, f_b = date.today() - timedelta(days=14), date.today() - timedelta(days=7)
-    f_c = date.today() + timedelta(days=7)
+    f_a, f_b = u.hoy_rd() - timedelta(days=14), u.hoy_rd() - timedelta(days=7)
+    f_c = u.hoy_rd() + timedelta(days=7)
     st, san = ana.rpc("crear_san", p={"nombre": nombre, "modalidad": "por_numeros", "frecuencia": "semanal", "dias": u.dia_de(f_a.isoformat()),
                                        "cuota": 1000, "cupo": 3, "numeros_por_fecha": 1, "tope_por_persona": 1,
                                        "orden": "a_mano", "primer_pago": f_a.isoformat(), "mis_numeros": 1})

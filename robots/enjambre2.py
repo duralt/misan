@@ -53,7 +53,7 @@ def cuenta(creadas, letra, nombre):
 
 def san_api(owner, nombre, **extra):
     p = {"nombre": nombre, "modalidad": "igual", "frecuencia": "semanal", "dias": [1], "cuota": 1000, "cupo": 3,
-         "primer_pago": (date.today() - timedelta(days=14)).isoformat(), "mis_numeros": 1, "entran_solos": True,
+         "primer_pago": (u.hoy_rd() - timedelta(days=14)).isoformat(), "mis_numeros": 1, "entran_solos": True,
          "ganancia_pct": 5}
     p.update(extra)
     if "dias" not in extra:
@@ -204,7 +204,7 @@ def ronda_dueno(nav, creadas):
     # --- si «Listo» no dejó a la gente guardada, se arma por la API para poder seguir (y queda anotado arriba)
     if len(M.sdb(f"miembros?san_id=eq.{san}&select=id")) < 3:
         print("      (Listo no guardó a todos: se arma por la API para seguir con el resto)", flush=True)
-        fechas = [{"n": i + 1, "fecha": (date.today() - timedelta(days=14 - 7 * i)).isoformat()} for i in range(3)]
+        fechas = [{"n": i + 1, "fecha": (u.hoy_rd() - timedelta(days=14 - 7 * i)).isoformat()} for i in range(3)]
         gente = [{"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]},
                  {"nombre": "Quique Robot", "telefono": Q.telefono, "numeros": 1, "cobros": [{"n": 2, "numeros": 1, "pedido": True}]},
                  {"nombre": "Rita Robot", "numeros": 1, "sin_app": True, "cobros": [{"n": 3, "numeros": 1, "pedido": True}]}]
@@ -719,7 +719,7 @@ def ronda_dinero(nav, creadas):
     S = cuenta(creadas, "g", "Gabi")
     T = cuenta(creadas, "h", "Hugo")
     nombre = f"Dinero {u.CORRIDA[:4]}"
-    san = san_api(P, nombre, cupo=4, primer_pago=(date.today() - timedelta(days=21)).isoformat(), ganancia_pct=5)
+    san = san_api(P, nombre, cupo=4, primer_pago=(u.hoy_rd() - timedelta(days=21)).isoformat(), ganancia_pct=5)
     clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
     for r in (Q, S, T):
         st, x = r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)
@@ -1005,7 +1005,7 @@ def ronda_webkit(nav, creadas):
         except Exception as ex:
             print(f"      CONF agregar persona ({t}): falló {type(ex).__name__} {u.limpio(ex)[:140]}", flush=True)
     # 3) armar hasta «Listo»
-    san3 = san_api(W, f"Listo {u.CORRIDA[:4]}", cupo=3, primer_pago=(date.today() - timedelta(days=14)).isoformat())
+    san3 = san_api(W, f"Listo {u.CORRIDA[:4]}", cupo=3, primer_pago=(u.hoy_rd() - timedelta(days=14)).isoformat())
     try:
         armar_hasta_listo(nav, W, san3)
     except Exception as ex:
@@ -1052,7 +1052,7 @@ def ronda_recordar(nav, creadas):
     S = cuenta(creadas, "i", "Irma")
     for gracia, etq in ((0, "sin días de gracia"), (5, "con 5 días de gracia")):
         nombre = f"Recuerda{gracia} {u.CORRIDA[:4]}"
-        pp = (date.today() - timedelta(days=14 if gracia == 0 else 2)).isoformat()
+        pp = (u.hoy_rd() - timedelta(days=14 if gracia == 0 else 2)).isoformat()
         try:
             san = san_api(P, nombre, cupo=3, primer_pago=pp, gracia_dias=gracia, ganancia_pct=0)
         except Exception as ex:
@@ -1258,7 +1258,7 @@ def san_listo(owner, otros, nombre, dias_primero, cupo=None, **extra):
     """Un san por la API, con `otros` dentro, sorteado y activo. Devuelve (san, fechas, cobros, miembros)."""
     cupo = cupo or len(otros) + 1
     extra.setdefault("ganancia_pct", 0)
-    san = san_api(owner, nombre, cupo=cupo, primer_pago=(date.today() + timedelta(days=dias_primero)).isoformat(), **extra)
+    san = san_api(owner, nombre, cupo=cupo, primer_pago=(u.hoy_rd() + timedelta(days=dias_primero)).isoformat(), **extra)
     clave = (M.sdb(f"sanes?id=eq.{san}&select=clave") or [{}])[0].get("clave", "")
     for r in otros:
         st, x = r.rpc("unirse_con_clave", p_clave=clave, p_numeros=1)

@@ -77,7 +77,7 @@ def sdb(ruta):
 
 
 def hoy():
-    return date.today()
+    return u.hoy_rd()
 
 
 def crear_san(dueno, nombre, **extra):
@@ -154,7 +154,7 @@ def contexto(r, oscuro=False, sesion=True, gancho=True):
             pass
     d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
     d.update(viewport={"width": 390, "height": 844}, screen={"width": 390, "height": 844}, device_scale_factor=2)
-    ctx = nav.new_context(**d, locale="es-DO", color_scheme="dark" if oscuro else "light")
+    ctx = nav.new_context(**d, locale="es-DO", color_scheme="dark" if oscuro else "light", timezone_id=u.ZONA)
     ctx.set_default_timeout(15000)
     if sesion and r.sesion:
         ctx.add_init_script(u.script_sesion(r.sesion))
