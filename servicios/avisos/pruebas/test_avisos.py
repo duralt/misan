@@ -98,6 +98,7 @@ class BaseFalsa:
         self.llamadas = []
         self.cola = []                      # lo que devolverá wa_tomar (se va gastando)
         self.respuesta_recibir = {"accion": "vinculado", "responder": "Listo, Persona. Desde ahora MiSan te avisa por aquí. Para dejar de recibirlos escribe BAJA."}
+        self.respuesta_numero = {"accion": "vinculado", "responder": "Listo, Persona. Tu celular terminado en 0142 quedó validado."}
         self.recibir_vistos = {}
         self.fallos = {}                    # nombre -> cuántas veces fallar antes de funcionar (-1 = siempre)
         self.negocio = set()                # ids de mensaje para los que la base lanza una excepción de negocio
@@ -141,6 +142,18 @@ class BaseFalsa:
         self._fallar("usuario_cambio")
         self.llamadas.append(("usuario_cambio", anterior, actual))
 
+    def numero_compartido(self, wa, usuario, telefono, mensaje_id):
+        self._fallar("numero_compartido")
+        self.llamadas.append(("numero_compartido", wa, usuario, telefono, mensaje_id))
+        if mensaje_id in self.recibir_vistos:
+            return {"accion": "nada", "responder": None}
+        self.recibir_vistos[mensaje_id] = True
+        return dict(self.respuesta_numero)
+
+    def consumo_guardar(self, dias, estado):
+        self._fallar("consumo_guardar")
+        self.llamadas.append(("consumo_guardar", dias, estado))
+
     def ping(self):
         self._fallar("tomar")
         return True
@@ -161,18 +174,22 @@ class MetaFalso:
         self.peticiones = []
         self.estado = 200
         self.cuerpo = None
+        self.rechaza_interactivo = None     # (estado, cuerpo) con que se rechazan los mensajes «interactive»
         yo = self
 
         class H(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 n = int(self.headers.get("Content-Length", 0))
                 crudo_ = self.rfile.read(n)
-                yo.peticiones.append({"ruta": self.path, "auth": self.headers.get("Authorization"), "cuerpo": json.loads(crudo_ or b"{}")})
-                cuerpo = yo.cuerpo
+                enviado = json.loads(crudo_ or b"{}")
+                yo.peticiones.append({"ruta": self.path, "auth": self.headers.get("Authorization"), "cuerpo": enviado})
+                cuerpo, estado = yo.cuerpo, yo.estado
+                if yo.rechaza_interactivo and enviado.get("type") == "interactive":
+                    estado, cuerpo = yo.rechaza_interactivo
                 if cuerpo is None:
                     cuerpo = {"messaging_product": "whatsapp", "contacts": [{"wa_id": TEL}], "messages": [{"id": "wamid.OUT%d" % len(yo.peticiones)}]}
                 data = json.dumps(cuerpo).encode()
-                self.send_response(yo.estado)
+                self.send_response(estado)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
