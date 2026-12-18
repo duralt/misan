@@ -594,3 +594,39 @@ def excel_abril(plantilla, hoy=None):
     LISTA_ABRIL.update(fechas=distintas, ruta=ruta, delta=delta)
     print(f"DIAG lista de abril con fechas movidas {delta:+d} días (la 1.ª es hoy en RD, {hoy.isoformat()}): " + ", ".join(f.isoformat() for f in distintas), flush=True)
     return ruta
+
+# ---------------------------------------------------------------- Excel de «Migrar un san» con fechas vivas (R25)
+LISTA_MIGRAR = {}   # lo llena excel_migrar(): las 6 fechas de esta corrida (las 3 primeras ya pasaron) y la gente
+
+
+def excel_migrar(plantilla, hoy=None):
+    """Genera, en una carpeta temporal, la lista de un san de 6 personas (1 número cada una) que YA va por la mitad: fechas cada 14 días,
+    la 1.ª 36 días antes de hoy en RD. Quedan así: 1.ª −36, 2.ª −22, 3.ª −8 (pasadas), 4.ª +6, 5.ª +20, 6.ª +34 (por venir).
+    Cada 14 días no es un calendario semanal, quincenal ni mensual de los que la app sabe hacer: la lista va «a la medida».
+    La fila 1 es quien organiza (cobra la última fecha); las filas 2 a 6 cobran las fechas 1 a 5. Las fechas van como texto «d mmm aaaa»
+    (sin ambigüedad de día y mes). No lleva columna de montos: la app pregunta «¿Cuánto vale cada número?».
+    La plantilla solo presta el contenedor del .xlsx (sus otras partes); la hoja se escribe nueva. Devuelve la ruta;
+    la gente y las fechas quedan en LISTA_MIGRAR."""
+    import datetime as _d
+    import tempfile
+    import zipfile
+    hoy = hoy or hoy_rd()
+    fechas = [hoy + _d.timedelta(days=-36 + 14 * k) for k in range(6)]
+    gente = ["Ana Migrada", "Berta Soto", "Carlos Vega", "Dora Pena", "Esteban Rios", "Fabiola Mena"]
+    fecha_de = [fechas[5], fechas[0], fechas[1], fechas[2], fechas[3], fechas[4]]   # la fila 1 (quien organiza) cobra la 6.ª
+    celda = lambda ref, txt: f'<c r="{ref}" t="inlineStr"><is><t>{txt}</t></is></c>'
+    filas = ['<row r="1">' + celda("A1", "Participantes") + celda("B1", "Numeros") + celda("C1", "Fechas de entrega") + "</row>"]
+    for i, (nombre, f) in enumerate(zip(gente, fecha_de), start=2):
+        filas.append(f'<row r="{i}">' + celda(f"A{i}", nombre) + f'<c r="B{i}" t="n"><v>1</v></c>'
+                     + celda(f"C{i}", f"{f.day} {MESES3[f.month - 1]} {f.year}") + "</row>")
+    hoja = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'<dimension ref="A1:C{len(gente) + 1}"/><sheetData>' + "".join(filas) + "</sheetData></worksheet>")
+    ruta = os.path.join(tempfile.mkdtemp(prefix="lista_viva_"), "lista_migrar.xlsx")
+    with zipfile.ZipFile(plantilla) as zi, zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as zo:
+        for it in zi.infolist():
+            zo.writestr(it, hoja.encode("utf-8") if it.filename == "xl/worksheets/sheet1.xml" else zi.read(it.filename))
+    LISTA_MIGRAR.clear()
+    LISTA_MIGRAR.update(fechas=fechas, gente=gente, fecha_de=fecha_de, ruta=ruta)
+    print(f"DIAG lista de migrar con fechas de hoy ({hoy.isoformat()} en RD): " + ", ".join(f.isoformat() for f in fechas), flush=True)
+    return ruta

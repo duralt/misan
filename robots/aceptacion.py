@@ -4058,9 +4058,329 @@ def r24():
         _r24_borrar_restos()
 
 
+# ------------------------------------------------------------------ R25: «Migrar un san» (0.40.0)
+def _r25_texto(p):
+    return re.sub(r"\s+", " ", " | ".join(u.leidos(p)))
+
+
+def _r25_todo_el_texto(p, pasos=14):
+    """Baja la pantalla entera y junta todo lo que se lee (la lista puede pasar del borde)."""
+    vistos, orden = set(), []
+    for _ in range(pasos):
+        for x in u.leidos(p):
+            if x not in vistos:
+                vistos.add(x)
+                orden.append(x)
+        g.rodar(p, 450)
+        p.wait_for_timeout(400)
+    g.rodar(p, -9000)
+    p.wait_for_timeout(400)
+    return re.sub(r"\s+", " ", " | ".join(orden))
+
+
+def _r25_san(R):
+    s = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
+    return s[0] if s else None
+
+
+def r25():
+    """Un san que ya va por la mitad se pasa a MiSan: por Excel (fechas vivas, las 3 primeras ya pasaron) y con comisión, todas «Las llevo yo»,
+    «Empezar el san» → «¿Hasta dónde va tu san?» (la fecha 3) → «¿Alguien quedó debiendo?» (una persona, 1 cuota) → «Migrar san».
+    Comprueba en pantalla («Ya cobró», «Van 3 de 6», «Debe 1 cuota», «Atrasadas», «Pagado antes de MiSan») y en la base (entregas, pagos de antes,
+    el atraso, la comisión, la fecha 4 normal). Todo con nombres inventados; la cuenta y el san se borran al final como en los demás recorridos."""
+    R = g.cuenta("r25", "Ana", "Migrada", creadas=g.CREADAS)
+    nombre_san = "San Migrado R25"
+    ruta = u.excel_migrar(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_abril_estructura.xlsx"))
+    FE = u.LISTA_MIGRAR["fechas"]
+    hoy = u.hoy_rd()
+    exige(len({d.day for d in FE}) > 2, "R25 preparación: las 6 fechas no deben parecer un calendario quincenal", None, str([d.isoformat() for d in FE]))
+
+    # ---- paso 1: «Nuevo san» → «¿Qué quieres hacer?» con «Migrar un san»
+    p = g.abrir(R)
+    toco_nuevo_san(p)
+    junto = _r25_texto(p)
+    exige("Migrar un san" in junto, "R25 paso 1: «¿Qué quieres hacer?» debe tener la opción «Migrar un san»", p)
+    exige("NUEVO" in junto, "R25 paso 1: «Migrar un san» debe llevar la etiqueta «NUEVO»", p)
+    exige("Uno que ya empezó en libreta, Excel o WhatsApp" in junto, "R25 paso 1: «Migrar un san» debe decir «Uno que ya empezó en libreta, Excel o WhatsApp»", p)
+    toco(p, r"Migrar un san", "R25 paso 1: tocar «Migrar un san»", espera=10)
+
+    # ---- paso 2: «¿Dónde lo llevas hoy?» → «En Excel»
+    veo(p, r"¿Dónde lo llevas hoy\?", "R25 paso 2: debe salir «¿Dónde lo llevas hoy?»", espera=12)
+    junto = _r25_texto(p)
+    exige("En Excel" in junto and "Subes o pegas tu lista" in junto, "R25 paso 2: debe estar «En Excel» con «Subes o pegas tu lista»", p)
+    exige("En libreta o WhatsApp" in junto and "Te pregunto paso a paso" in junto, "R25 paso 2: debe estar «En libreta o WhatsApp» con «Te pregunto paso a paso»", p)
+    toco(p, r"^En Excel", "R25 paso 2: tocar «En Excel»", espera=8)
+
+    # ---- paso 3: subir la lista (la pantalla de subir puede salir directo o tras «¿Ya tienes tu lista en Excel?»)
+    for _ in range(10):
+        if hay(p, r"Elegir (mi )?archivo") or hay(p, r"Sí, la subo ahora"):
+            break
+        p.wait_for_timeout(1000)
+    if hay(p, r"Sí, la subo ahora"):
+        toco(p, r"Sí, la subo ahora", "R25 paso 3: «Sí, la subo ahora»")
+    veo(p, r"Traer desde Excel", "R25 paso 3: debe abrir «Traer desde Excel»", espera=12)
+    with p.expect_file_chooser(timeout=15000) as fc:
+        toco(p, r"^Elegir (mi )?archivo$", "R25 paso 3: tocar «Elegir mi archivo»")
+    fc.value.set_files(ruta)
+    p.wait_for_timeout(4000)
+    veo(p, r"Revisa lo que leímos", "R25 paso 3: tras subir la lista debe salir «Revisa lo que leímos»", espera=25)
+    p.wait_for_timeout(1500)
+    if hay(p, r"¿Cuánto vale cada número\?"):   # la lista no trae montos: se pregunta
+        g.escribir_libre(p, r"Valor del número", "1000")
+    espera_resumen(p, "R25")
+    for _ in range(8):
+        if hay(p, r"¿Tú estás en la lista\?"):
+            break
+        g.rodar(p, 450)
+        p.wait_for_timeout(500)
+    rev = _r25_todo_el_texto(p, 8)
+    print("DIAG R25 3 «Revisa lo que leímos»: " + rev[:900], flush=True)
+    exige(re.search(r"6 personas · 6 números", rev) is not None, "R25 paso 3: la revisión debe decir «6 personas · 6 números»", p, rev[:200])
+    g.opt(p, r"^Sí, soy esta fila", 6)
+    p.wait_for_timeout(1200)
+    # «¿Cómo van a entrar?»: todas «Las llevo yo» (sin la app: quien organiza anota por ellas)
+    if not g.opt(p, r"^Las llevo yo", 8):
+        raise Falla("R25 paso 3: en «¿Cómo van a entrar?» debe estar la opción «Las llevo yo»", leido(p), "")
+    p.wait_for_timeout(800)
+    try:
+        marcada = p.get_by_role("radio", name=re.compile(r"^Las llevo yo")).first.is_checked()
+    except Exception:
+        marcada = True
+        print("DIAG R25 3 no se pudo comprobar el radio «Las llevo yo» (la pantalla no lo expone)", flush=True)
+    exige(marcada, "R25 paso 3: «Las llevo yo» debe quedar marcada antes de «Seguir»", p)
+    toco(p, r"^Seguir$", "R25 paso 3: tocar «Seguir» tras la revisión")
+    p.wait_for_timeout(3000)
+    if hay(p, r"Revisa lo que leímos"):
+        raise Falla("R25 paso 3: tras «Seguir» la revisión sigue ahí (¿rechaza las fechas pasadas?). La app dice: " + _razon_de_no_crear(p, FE), leido(p), "el importador no dejó seguir")
+
+    # ---- paso 4: las preguntas que faltan (nombre, a quién se paga, comisión) y «Crear san»
+    creado = False
+    for vuelta in range(40):
+        if _r25_san(R):
+            break
+        t = pregunta_actual(p)
+        if t is None:
+            p.wait_for_timeout(1500)
+            continue
+        print(f"DIAG R25 4 pregunta «{t}»", flush=True)
+        if t.startswith("Así queda"):
+            if creado:   # «Crear san» ya se tocó: se espera a que el servidor lo cree
+                if vuelta > 30:
+                    raise Falla("R25 paso 4: tras «Crear san» el resumen sigue ahí y no se creó el san. La app dice: " + _razon_de_no_crear(p, FE), leido(p), "«Crear san» sin efecto")
+                p.wait_for_timeout(2500)
+                continue
+            resumen = _r25_todo_el_texto(p, 8)
+            print("DIAG R25 4 «Así queda tu san»: " + resumen[:1200], flush=True)
+            exige(re.search(r"Comisi[óo]n", resumen) is not None, "R25 paso 4: «Así queda tu san» debe mostrar la comisión", p, resumen[:200])
+            toco(p, r"^Crear san$", "R25 paso 4: tocar «Crear san»", espera=8)
+            creado = True
+            p.wait_for_timeout(5000)
+            continue
+        if t.startswith("¿Cómo se llama"):
+            g.escribir_libre(p, r"Nombre del san", nombre_san)
+            toco(p, r"^Seguir$", "R25 paso 4: «Seguir» tras el nombre", espera=8)
+        elif t.startswith("¿De cuánto es"):
+            g.escribir_libre(p, r"Cuota en RD|Cada número paga", "1000")
+            toco(p, r"^Seguir$", "R25 paso 4: «Seguir» tras la cuota", espera=8)
+        elif t.startswith("¿A quién se le paga"):
+            toco(p, r"^A mí, y yo entrego", "R25 paso 4: «A mí, y yo entrego»", espera=8)
+        elif t.startswith("¿Cobras comisión"):
+            toco(p, r"^Sí\b", "R25 paso 4: «Sí» a la comisión", espera=8)
+            p.wait_for_timeout(1000)
+            veo(p, r"Porcentaje de cada entrega", "R25 paso 4: al decir «Sí» debe salir «Porcentaje de cada entrega»", espera=8)
+            toco(p, r"^Seguir$", "R25 paso 4: «Seguir» tras la comisión", espera=8)
+        elif t.startswith("¿Cuándo se rifa"):
+            raise Falla("R25 paso 4: un san que se migra no debe preguntar «¿Cuándo se rifa?»", leido(p), "")
+        elif t.startswith("¿Cómo se decide"):
+            raise Falla("R25 paso 4: un san que se migra no debe preguntar «¿Cómo se decide quién cobra primero?» (queda a mano)", leido(p), "")
+        else:
+            responder(p, t, nombre_san, True, a_mano=True)
+        p.wait_for_timeout(1500)
+    san = _r25_san(R)
+    exige(san is not None, "R25 paso 4: la app no creó el san", p, "0 sanes de la cuenta")
+    sid = san["id"]
+    fechas_b = sorted(g.sdb(f"fechas?san_id=eq.{sid}&select=id,n,fecha&order=n") or [], key=lambda x: x["n"])
+    ms = miembros_de(sid)
+    base0 = (f"estado={san.get('estado')} migracion={san.get('migracion')} orden={san.get('orden')} frecuencia={san.get('frecuencia')} "
+             f"ganancia_pct={san.get('ganancia_pct')} fechas={[str(x['fecha'])[:10] for x in fechas_b]} miembros={len(ms)}")
+    print("DIAG R25 4 BASE tras crear: " + base0, flush=True)
+    exige(san.get("migracion") == "pendiente", "R25 paso 4: el san creado por «Migrar un san» debe quedar «por migrar» (migracion = pendiente)", p, base0)
+    exige(san.get("estado") == "formando", "R25 paso 4: el san debe quedar «formando» hasta migrarlo", p, base0)
+    exige(san.get("orden") == "a_mano", "R25 paso 4: el orden debe quedar «a mano»", p, base0)
+    exige(int(san.get("ganancia_pct") or 0) > 0, "R25 paso 4: la comisión debe quedar guardada", p, base0)
+    exige([str(x["fecha"])[:10] for x in fechas_b] == [d.isoformat() for d in FE],
+          "R25 paso 4: las 6 fechas del san deben ser las de la lista (3 ya pasadas)", p, base0 + f" · esperadas {[d.isoformat() for d in FE]}")
+    exige(len(ms) == 6, "R25 paso 4: el san debe tener 6 personas", p, base0)
+    exige(sum(1 for d in FE if d <= hoy) == 3, "R25 preparación: deben haber pasado exactamente 3 fechas", None, str([d.isoformat() for d in FE]))
+
+    # ---- paso 5: todas «La llevo yo» (la lista ya las dejó así; si alguien quedó con invitación, se pasa a «La llevo yo» una por una)
+    def sin_app_faltan():
+        return [m for m in (g.sdb(f"miembros?san_id=eq.{sid}&select=id,nombre,rol,estado,sin_app") or [])
+                if m.get("rol") != "organizadora" and not m.get("sin_app")]
+    faltan = sin_app_faltan()
+    print(f"DIAG R25 5 personas que aún no son «La llevo yo»: {len(faltan)}", flush=True)
+    if faltan:
+        q = g.a_san(R, nombre_san)
+        toco(q, r"^Miembros$", "R25 paso 5: pestaña «Miembros»", espera=8)
+        q.wait_for_timeout(1500)
+        for _ in range(10):
+            if not hay(q, r"^La llevo yo$"):
+                g.rodar(q, 450)
+                q.wait_for_timeout(400)
+                if not hay(q, r"^La llevo yo$"):
+                    break
+            tocar(q, r"^La llevo yo$", espera=5)
+            q.wait_for_timeout(2500)
+            if not sin_app_faltan():
+                break
+    exige(not sin_app_faltan(), "R25 paso 5: las 5 personas deben quedar con «La llevo yo»", p,
+          "faltan: " + ", ".join(m["nombre"].split()[0] for m in sin_app_faltan()))
+
+    # ---- paso 6: «Empezar el san» abre «¿Hasta dónde va tu san?»
+    q = g.a_san(R, nombre_san)
+    toco(q, r"^Empezar el san", "R25 paso 6: tocar «Empezar el san» en la pantalla del san", espera=12)
+    veo(q, r"¿Hasta dónde va tu san\?", "R25 paso 6: «Empezar el san» de un san por migrar debe abrir «¿Hasta dónde va tu san?» (y no el aviso de empezar normal)", espera=15)
+    q.wait_for_timeout(1500)
+    junto = _r25_texto(q)
+    exige("Toca la última entrega que ya se hizo." in junto, "R25 paso 6: debe decir «Toca la última entrega que ya se hizo.»", q)
+    exige(not re.search(r"Ya cobró", junto), "R25 paso 6: antes de elegir, ninguna fecha debe decir «Ya cobró»", q)
+    for nom in ("Berta", "Carlos", "Dora", "Esteban"):
+        exige(nom in junto, f"R25 paso 6: la lista de fechas debe enseñar quién cobra en cada una (falta {nom})", q)
+    # elegir la fecha 3 (cobra Dora)
+    toco(q, r"Dora", "R25 paso 6: tocar la fecha 3 (la de Dora)", espera=8)
+    q.wait_for_timeout(1500)
+    nodos = u.leidos(q)
+    ya = [x for x in nodos if re.search(r"Ya cobró", x)]
+    print("DIAG R25 6 tras elegir la fecha 3: " + _r25_texto(q)[:900], flush=True)
+    exige(len(ya) == 3, "R25 paso 6: al elegir la fecha 3 deben decir «Ya cobró» exactamente las fechas 1, 2 y 3", q, f"{len(ya)} filas con «Ya cobró»")
+    fila_con_nombre = [x for x in nodos if re.search(r"Berta|Carlos|Dora", x)]
+    if any(re.search(r"Ya cobró|Le toca", x) for x in fila_con_nombre):   # la fila se lee entera: cada una de las 3 debe decir «Ya cobró»
+        for nom in ("Berta", "Carlos", "Dora"):
+            exige(any(nom in x and "Ya cobró" in x for x in nodos), f"R25 paso 6: la fecha de {nom} debe decir «Ya cobró»", q)
+        exige(any("Esteban" in x and "Le toca · aquí empieza MiSan" in x for x in nodos), "R25 paso 6: la fecha 4 (Esteban) debe decir «Le toca · aquí empieza MiSan»", q)
+    exige(any("Le toca · aquí empieza MiSan" in x for x in nodos), "R25 paso 6: la fecha 4 debe decir «Le toca · aquí empieza MiSan»", q)
+    sig = FE[3]
+    exige(re.search(r"Van 3 de 6\.", _r25_texto(q)) is not None, "R25 paso 6: debe decir «Van 3 de 6.»", q)
+    exige(re.search(r"Lo de antes queda como pagado\. Desde el .{3,20}, MiSan lleva las cuentas y avisa\.", _r25_texto(q)) is not None,
+          "R25 paso 6: debe decir «Lo de antes queda como pagado. Desde el {fecha 4}, MiSan lleva las cuentas y avisa.»", q,
+          f"la fecha 4 es {sig.isoformat()}")
+    try:
+        volcar_png("r25-hasta-donde-va", q)
+    except Exception as ex:
+        print(f"DIAG R25 captura no salió: {u.limpio(ex)[:80]}", flush=True)
+    toco(q, r"^Seguir$", "R25 paso 6: tocar «Seguir»", espera=8)
+
+    # ---- paso 7: «¿Alguien quedó debiendo?» → «Sí, hay quien debe» → una persona +1
+    veo(q, r"¿Alguien quedó debiendo\?", "R25 paso 7: debe salir «¿Alguien quedó debiendo?»", espera=12)
+    junto = _r25_texto(q)
+    exige("Marca quién debe cuotas de antes. Los demás quedan al día." in junto, "R25 paso 7: debe decir «Marca quién debe cuotas de antes. Los demás quedan al día.»", q)
+    exige("No, todos están al día" in junto and "Sí, hay quien debe" in junto, "R25 paso 7: deben estar «No, todos están al día» y «Sí, hay quien debe»", q)
+    toco(q, r"^Sí, hay quien debe", "R25 paso 7: tocar «Sí, hay quien debe»", espera=8)
+    q.wait_for_timeout(1500)
+    veo(q, r"Al día", "R25 paso 7: con «Sí, hay quien debe» debe salir la lista de gente con «Al día»", espera=8)
+    exige("Esas cuotas quedan como atrasadas en la app." in _r25_texto(q), "R25 paso 7: debe decir «Esas cuotas quedan como atrasadas en la app.»", q)
+    toco(q, r"^Más$", "R25 paso 7: sumar 1 cuota a una persona (botón «Más»)", espera=8, indice=0)
+    q.wait_for_timeout(1000)
+    exige(hay(q, r"Debe 1 cuota"), "R25 paso 7: tras sumar uno debe leerse «Debe 1 cuota»", q)
+    exige(not hay(q, r"Debe [2-9] cuotas"), "R25 paso 7: nadie más debe leerse con 2 o más cuotas", q)
+    try:
+        volcar_png("r25-alguien-quedo-debiendo", q)
+    except Exception as ex:
+        print(f"DIAG R25 captura no salió: {u.limpio(ex)[:80]}", flush=True)
+
+    # ---- paso 8: «Migrar san»
+    toco(q, r"^Migrar san$", "R25 paso 8: tocar «Migrar san»", espera=8)
+    for _ in range(24):
+        s2 = (g.sdb(f"sanes?id=eq.{sid}&select=estado,migracion,migrado_hasta") or [{}])[0]
+        if s2.get("migracion") == "hecha":
+            break
+        q.wait_for_timeout(1500)
+    s2 = (g.sdb(f"sanes?id=eq.{sid}&select=estado,migracion,migrado_hasta") or [{}])[0]
+    exige(s2.get("migracion") == "hecha", "R25 paso 8: tras «Migrar san» el san debe quedar migrado (migracion = hecha)", q, str(s2))
+    exige(s2.get("estado") == "activo" and s2.get("migrado_hasta") == 3, "R25 paso 8: el san debe quedar activo y migrado hasta la fecha 3", q, str(s2))
+    q.wait_for_timeout(2500)
+
+    # ---- paso 9: la base (entregas, pagos de antes, el atraso, la comisión, la fecha 4 normal)
+    fechas_b = sorted(g.sdb(f"fechas?san_id=eq.{sid}&select=id,n,entregada&order=n") or [], key=lambda x: x["n"])
+    ent = ",".join(f"{x['n']}:{'sí' if x.get('entregada') else 'no'}" for x in fechas_b)
+    exige(ent == "1:sí,2:sí,3:sí,4:no,5:no,6:no", "R25 base: las fechas 1 a 3 deben quedar entregadas y las demás no", q, "entregadas " + ent)
+    ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=n,fecha_id,miembro_id,nombre,debe,confirmado,enviado,al_dia,ganancia&order=n") or []
+    pagos = g.sdb(f"pagos?select=id,tipo,monto,estado,antes_de_misan,de_miembro_id,para_miembro_id,fecha_id,fechas!inner(n,san_id)&fechas.san_id=eq.{sid}") or []
+    n_de = lambda pg: pg["fechas"]["n"]
+    antes = [x for x in pagos if x.get("antes_de_misan")]
+    resumen_b = (f"{len(ec)} filas de estado_cuotas; {len(pagos)} pagos, {len(antes)} de antes "
+                 f"({sum(1 for x in antes if x['tipo'] == 'cuota')} cuotas, {sum(1 for x in antes if x['tipo'] == 'ganancia')} comisiones)")
+    print("DIAG R25 9 BASE: " + resumen_b, flush=True)
+    exige(len(ec) >= 18, "R25 base: estado_cuotas debe traer a las 6 personas en las 3 fechas de antes (18 filas o más)", q, resumen_b)
+    exige(antes and all(x["estado"] == "confirmado" and n_de(x) <= 3 for x in antes),
+          "R25 base: todo pago «antes de MiSan» debe estar confirmado y ser de las fechas 1 a 3", q, resumen_b)
+    exige(not any(n_de(x) >= 4 for x in pagos), "R25 base: la fecha 4 en adelante no debe tener ningún pago escrito por la migración", q, resumen_b)
+    # el atraso: exactamente una cuota de antes sin pagar, de una sola persona, y es su cuota más reciente
+    debidas = [e for e in ec if e["n"] <= 3 and float(e["debe"] or 0) > 0 and not e["al_dia"]]
+    exige(len(debidas) == 1, "R25 base: debe quedar exactamente UNA cuota de antes sin pagar (la de quien se marcó con 1)", q,
+          resumen_b + " · debidas: " + str([(e["nombre"].split()[0], e["n"]) for e in debidas]))
+    deudora = debidas[0]
+    suyas = [e["n"] for e in ec if e["miembro_id"] == deudora["miembro_id"] and e["n"] <= 3 and float(e["debe"] or 0) > 0]
+    exige(deudora["n"] == max(suyas), "R25 base: la cuota que queda debida debe ser la más reciente de antes de esa persona", q,
+          f"debe la fecha {deudora['n']} y sus cuotas de antes son {suyas}")
+    exige(float(deudora["confirmado"] or 0) == 0 and float(deudora["enviado"] or 0) == 0, "R25 base: esa cuota debida debe quedar sin nada pagado ni enviado", q, str(deudora)[:200])
+    # las demás cuotas de antes: pagadas «antes de MiSan», exactas
+    for e in ec:
+        if e["n"] <= 3 and float(e["debe"] or 0) > 0 and e is not deudora:
+            suma = sum(float(x["monto"]) for x in antes if x["tipo"] == "cuota" and x["fecha_id"] == e["fecha_id"] and x["de_miembro_id"] == e["miembro_id"])
+            exige(e["al_dia"] and abs(suma - float(e["debe"])) < 0.5,
+                  f"R25 base: la cuota de {e['nombre'].split()[0]} de la fecha {e['n']} debe quedar pagada «antes de MiSan» por lo que debía", q,
+                  f"debía {e['debe']}, pagado antes {suma}, al día {e['al_dia']}")
+    # la comisión: nadie la debe de antes
+    con_comision = [e for e in ec if e["n"] <= 3 and float(e["ganancia"] or 0) > 0]
+    exige(len(con_comision) >= 1, "R25 base: debe haber comisión en las fechas de antes (si no, la prueba no comprueba nada)", q, resumen_b)
+    for e in con_comision:
+        suma = sum(float(x["monto"]) for x in pagos if x["tipo"] == "ganancia" and x["estado"] == "confirmado"
+                   and x["fecha_id"] == e["fecha_id"] and x["de_miembro_id"] == e["miembro_id"])
+        exige(abs(suma - float(e["ganancia"])) < 0.5 and any(x["tipo"] == "ganancia" and x["fecha_id"] == e["fecha_id"] and x["antes_de_misan"] for x in pagos),
+              f"R25 base: nadie debe comisión de antes (la de {e['nombre'].split()[0]}, fecha {e['n']}, debe quedar pagada «antes de MiSan»)", q,
+              f"comisión {e['ganancia']}, pagada {suma}")
+    # la fecha 4: normal (nadie tiene nada pagado, quien paga debe, ningún pago de antes)
+    f4 = [e for e in ec if e["n"] == 4]
+    pagan4 = [e for e in f4 if float(e["debe"] or 0) > 0]
+    print(f"DIAG R25 9 fecha 4: {len(f4)} filas, {len(pagan4)} deben cuota", flush=True)
+    exige(len(pagan4) >= 1 and all(not e["al_dia"] and float(e["confirmado"] or 0) == 0 and float(e["enviado"] or 0) == 0 for e in pagan4),
+          "R25 base: la fecha 4 debe quedar normal (quien paga debe su cuota, sin nada pagado)", q, str([(e["nombre"].split()[0], e["debe"], e["al_dia"]) for e in pagan4])[:300])
+
+    # ---- paso 10: lo que se ve en la app (el atraso y «Pagado antes de MiSan»)
+    q = g.a_san(R, nombre_san)
+    toco(q, r"^Este mes$", "R25 paso 10: pestaña «Este mes»", espera=8)
+    q.wait_for_timeout(2500)
+    este = _r25_todo_el_texto(q, 10)
+    print("DIAG R25 10 «Este mes»: " + este[:900], flush=True)
+    exige(re.search(r"Cuotas del", este) is not None, "R25 paso 10: «Este mes» debe mostrar las cuotas de la fecha 4 («Cuotas del …»)", q)
+    exige("Atrasadas" in este and deudora["nombre"].split()[0] in este,
+          f"R25 paso 10: «Atrasadas» debe mostrar a {deudora['nombre'].split()[0]} con su cuota de antes", q, este[:200])
+    exige(len(re.findall(r"Falta", este)) >= 1, "R25 paso 10: la cuota atrasada debe leerse «Falta»", q)
+    try:
+        volcar_png("r25-este-mes-con-atraso", q)
+    except Exception as ex:
+        print(f"DIAG R25 captura no salió: {u.limpio(ex)[:80]}", flush=True)
+    org_m = next((m for m in ms if m.get("rol") == "organizadora"), None)
+    suyos = [x for x in antes if x["tipo"] == "cuota" and org_m and x["de_miembro_id"] == org_m["id"]]
+    exige(len(suyos) >= 1, "R25 base: quien organiza debe tener cuotas suyas pagadas «antes de MiSan» (paga en las fechas 1 a 3)", q, resumen_b)
+    pg = g.abrir(R)
+    toco(pg, r"^Pagos$", "R25 paso 10: pestaña «Pagos»", espera=10)
+    pg.wait_for_timeout(2500)
+    pagos_txt = _r25_todo_el_texto(pg, 14)
+    print("DIAG R25 10 «Pagos»: " + pagos_txt[:900], flush=True)
+    exige("Pagado antes de MiSan" in pagos_txt, "R25 paso 10: en «Pagos» → «Ya pagados» las cuotas de antes deben leerse «Pagado antes de MiSan»", pg, resumen_b)
+    exige(not re.search(r"Pagado antes de MiSan[^|]{0,80}Falta confirmar|por confirmar[^|]{0,40}Pagado antes", pagos_txt, re.I),
+          "R25 paso 10: lo de antes no debe pedir confirmar", pg)
+    try:
+        volcar_png("r25-pagos-pagado-antes", pg)
+    except Exception as ex:
+        print(f"DIAG R25 captura no salió: {u.limpio(ex)[:80]}", flush=True)
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25)]
 PENDIENTES = {}
 
 
