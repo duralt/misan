@@ -551,7 +551,8 @@ class Servicio:
                 ini, tipo, cat = p.get("start"), p.get("pricing_type"), p.get("pricing_category")
                 vol, costo = p.get("volume"), p.get("cost", 0)
                 num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) < 1e12  # noqa: E731
-                if not (num(ini) and num(vol) and num(costo) and isinstance(tipo, str) and isinstance(cat, str)
+                # la base rechaza la tanda entera si una fila trae negativos: un punto así se salta aquí
+                if not (num(ini) and num(vol) and num(costo) and vol >= 0 and costo >= 0 and isinstance(tipo, str) and isinstance(cat, str)
                         and RE_CODIGO_META.match(tipo) and RE_CODIGO_META.match(cat)):
                     continue
                 k = (self.dia_rd(int(ini)), tipo, cat)
