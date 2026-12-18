@@ -267,7 +267,15 @@
 
   /* ---------- Vistas de entrada ---------- */
   var VISTAS = ['v-correo', 'v-codigo', 'v-mfa-alta', 'v-mfa-codigo', 'v-app'];
+  /* QA se ve siempre; REAL solo con sesión dentro del panel (antes de entrar no queda ni texto ni clase). */
+  function pintarEntorno(dentro) {
+    var e = $('entorno');
+    if (cfg.entorno === 'pruebas') { e.textContent = 'QA'; e.className = 'entorno entorno-qa'; mostrarEl(e, true); }
+    else if (dentro) { e.textContent = 'REAL'; e.className = 'entorno entorno-real'; mostrarEl(e, true); }
+    else { e.textContent = ''; e.className = 'entorno'; mostrarEl(e, false); }
+  }
   function irA(id) {
+    pintarEntorno(id === 'v-app');
     mostrarEl($('cargando'), false);
     VISTAS.forEach(function (v) { mostrarEl($(v), v === id); });
     var app = id === 'v-app';
@@ -1272,11 +1280,7 @@
     });
     return fetch('./config.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) { throw new Error('config'); } return r.json(); }).then(function (j) {
       cfg = j;
-      var e = $('entorno');
-      var real = cfg.entorno !== 'pruebas';
-      e.textContent = real ? 'REAL' : 'QA';
-      e.className = 'entorno ' + (real ? 'entorno-real' : 'entorno-qa');
-      mostrarEl(e, true);
+      pintarEntorno(false);
       try {
         Object.keys(window.localStorage).filter(function (k) { return k.indexOf('sb-') === 0; }).forEach(function (k) { window.localStorage.removeItem(k); });
       } catch (e) { /* restos de la versión anterior: si no se puede, no pasa nada */ }
