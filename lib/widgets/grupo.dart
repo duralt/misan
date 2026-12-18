@@ -104,7 +104,11 @@ class Fila extends StatelessWidget {
     this.tituloSuave = false,
     this.subtituloIcono,
     this.subtituloColor,
+    this.subtituloAncho = false,
   });
+
+  /// 0.39.2: con un valor a la derecha, el subtítulo va en su propia línea bajo el título y el valor, a todo el ancho, en vez de partirse al lado del valor (lo usa «Celular» en Perfil).
+  final bool subtituloAncho;
 
   /// Ícono de línea antes del subtítulo (0.38.1: la marca de «Validado por WhatsApp»). No se lee: el texto basta.
   final IconData? subtituloIcono;
@@ -165,6 +169,8 @@ class Fila extends StatelessWidget {
     // Con la letra muy grande lo de la derecha no cabe junto al texto: pasa a un renglón de abajo.
     final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final bool aLaDerecha = derecha != null && !letraGrande;
+    // 0.39.2: título y valor en la primera línea; el subtítulo debajo, a todo el ancho del bloque de texto.
+    final bool subAncho = subtituloAncho && aLaDerecha && sub != null;
     final Widget contenido = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
@@ -178,7 +184,17 @@ class Fila extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  textoTitulo,
+                  if (subAncho)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Expanded(child: textoTitulo),
+                        const SizedBox(width: 8),
+                        derecha,
+                      ],
+                    )
+                  else
+                    textoTitulo,
                   if (sub != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -209,7 +225,7 @@ class Fila extends StatelessWidget {
                 ],
               ),
             ),
-            if (aLaDerecha) ...<Widget>[const SizedBox(width: 8), derecha],
+            if (aLaDerecha && !subAncho) ...<Widget>[const SizedBox(width: 8), derecha],
             if (flecha) ...<Widget>[
               const SizedBox(width: 4),
               Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),

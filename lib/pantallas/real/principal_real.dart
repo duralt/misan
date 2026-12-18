@@ -1102,7 +1102,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   Widget _filaCelular(BuildContext context, ThemeData t) {
     if (celularPropio.noDisponible) {
       return Fila(
-        inicio: const CuadritoIcono(IconoMiSan.persona),
+        inicio: const CuadritoIcono(IconoMiSan.telefono),
         titulo: 'Celular',
         subtitulo: textoProximaEntrega,
         alTocar: () => hojaProximaEntrega(context),
@@ -1110,13 +1110,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     }
     final String? tel = celularPropio.telefono;
     return Fila(
-      inicio: const CuadritoIcono(IconoMiSan.persona),
+      inicio: const CuadritoIcono(IconoMiSan.telefono),
       titulo: tel == null ? 'Agregar tu celular' : 'Celular',
       subtitulo: tel == null ? null : (celularPropio.validado ? 'Validado por WhatsApp' : 'Sin validar todavía'),
       subtituloIcono: tel != null && celularPropio.validado ? Icons.check_rounded : null,
       subtituloColor: tel != null && celularPropio.validado ? context.col.exito : null,
       fin: tel == null ? null : _valor(t, celularBonito(tel)),
       flecha: tel == null,
+      subtituloAncho: tel != null,
       alTocar: () => Navigator.of(context).pushNamed('/perfil/celular'),
     );
   }
