@@ -64,11 +64,16 @@ class Robot(pn.Persona):
 
 
 def crear_cuenta(p):
-    st, r = http("POST", "/auth/v1/admin/users", {
-        "email": p.correo, "password": p.clave, "email_confirm": True,
-        "phone": p.telefono.lstrip("+"), "phone_confirm": True,
-        "user_metadata": {"nombre": p.nombre, "apellido": "Robot"},
-    }, llave=SERVICIO)
+    for _intento in range(8):
+        st, r = http("POST", "/auth/v1/admin/users", {
+            "email": p.correo, "password": p.clave, "email_confirm": True,
+            "phone": p.telefono.lstrip("+"), "phone_confirm": True,
+            "user_metadata": {"nombre": p.nombre, "apellido": "Robot"},
+        }, llave=SERVICIO)
+        if st == 422 and "hone" in msg(r):  # el teléfono inventado ya lo tiene otra cuenta (resto de otra corrida): otro número
+            p.telefono = pn.Persona.telefono_nuevo()
+            continue
+        break
     if st >= 300 or not isinstance(r, dict) or "id" not in r:
         raise RuntimeError(f"no se pudo crear la cuenta {p.letra}: {st} {msg(r)}")
     p.id = r["id"]

@@ -44,9 +44,14 @@ def cuenta(letra, nombre, apellido, celular=True, con_nombre=True, creadas=None)
     r = u.Robot(letra, nombre)
     meta = {"nombre": nombre, "apellido": apellido} if con_nombre else {}
     cuerpo = {"email": r.correo, "password": r.clave, "email_confirm": True, "user_metadata": meta}
-    if celular:
-        cuerpo.update({"phone": r.telefono.lstrip("+"), "phone_confirm": True})
-    st, x = u.http("POST", "/auth/v1/admin/users", cuerpo, llave=u.SERVICIO)
+    for _intento in range(8):
+        if celular:
+            cuerpo.update({"phone": r.telefono.lstrip("+"), "phone_confirm": True})
+        st, x = u.http("POST", "/auth/v1/admin/users", cuerpo, llave=u.SERVICIO)
+        if celular and st == 422 and "hone" in u.msg(x):  # el teléfono inventado ya lo tiene otra cuenta (resto de otra corrida): otro número
+            r.telefono = u.pn.Persona.telefono_nuevo()
+            continue
+        break
     if st >= 300 or not isinstance(x, dict) or "id" not in x:
         raise RuntimeError(f"no se pudo crear la cuenta {letra}: {st} {u.msg(x)}")
     r.id = x["id"]
