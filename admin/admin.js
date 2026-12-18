@@ -1062,7 +1062,27 @@
   /* ---------- Reportes ---------- */
   var FILTROS_REPORTE = [['abierto', 'Abiertos', 'abiertos'], ['visto', 'Vistos', 'vistos'], ['resuelto', 'Resueltos', 'resueltos'], [null, 'Todos', 'reportes']];
   var ANCHO = window.matchMedia('(min-width: 1024px)');
+  /* Reportes lleva arriba un selector «Reportes · Opiniones». «Reportes» es la vista de siempre. */
   RENDER.reportes = function (c, vivo) {
+    var vista = 'reportes';
+    var zona = h('div', { class: 'reportes-vista' });
+    function elegirVista(v) {
+      if (v === vista || !vivo()) { return; }
+      vista = v;
+      $('panel').classList.remove('con-ficha');
+      pintarSelector();
+      vaciar(zona);
+      (v === 'opiniones' ? opiniones : reportesLista)(zona, vivo);
+    }
+    var selector = h('div', { class: 'selector-reportes' });
+    function pintarSelector() {
+      vaciar(selector).appendChild(pestanas([['reportes', 'Reportes'], ['opiniones', 'Opiniones']], vista, elegirVista));
+    }
+    pintarSelector();
+    vaciar(c).appendChild(selector); c.appendChild(zona);
+    reportesLista(zona, vivo);
+  };
+  function reportesLista(c, vivo) {
     var estado = 'abierto', elegidoId = null, cuentas = {};
     var editar = nivelDe('reportes') >= 2;
     var filtros = h('div', { class: 'filtros', role: 'group', 'aria-label': 'Qué reportes ver' });
@@ -1141,7 +1161,80 @@
     }
     contar();
     pintar();
-  };
+  }
+
+  /* ---------- Opiniones (la nota de 1 a 5 que la gente deja en la app) ---------- */
+  function marcasPuntaje(n) {
+    var caja = h('span', { class: 'marcas', role: 'img', 'aria-label': n + ' de 5' });
+    for (var i = 1; i <= 5; i++) {
+      var g = svgEl('svg', { class: 'estrella' + (i <= n ? ' llena' : ''), width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+      g.appendChild(svgEl('path', { d: 'M12.00,3.20 L14.35,9.16 L20.75,9.56 L15.80,13.64 L17.41,19.84 L12.00,16.40 L6.59,19.84 L8.20,13.64 L3.25,9.56 L9.65,9.16Z', 'stroke-linejoin': 'round' }));
+      caja.appendChild(g);
+    }
+    return caja;
+  }
+  function opiniones(c, vivo) {
+    var conPrueba = false;
+    function pintar() {
+      if (!vivo()) { return; }
+      vaciar(c);
+      var id = 'op-prueba';
+      var caja = h('input', { type: 'checkbox', id: id, role: 'switch', class: 'interruptor-caja' });
+      caja.checked = conPrueba;
+      caja.addEventListener('change', function () { conPrueba = caja.checked; pintar(); });
+      c.appendChild(h('div', { class: 'opiniones-barra' },
+        h('label', { class: 'interruptor', for: id }, caja, h('span', { class: 'interruptor-pista', 'aria-hidden': 'true' }), h('span', { class: 'interruptor-texto', text: 'Incluir cuentas de prueba' }))));
+      var resumen = h('div', { class: 'opiniones-resumen-lugar' });
+      var lista = h('div', { class: 'opiniones-lista' });
+      c.appendChild(resumen); c.appendChild(lista);
+      listaPaginada(lista, {
+        vacioGrande: function () { return h('p', { class: 'vacio', text: 'Todavía no hay opiniones.' }); },
+        pie: function (desde, total) { return num(desde) + ' de ' + num(total) + ' ' + (total === 1 ? 'opinión' : 'opiniones') + '.'; },
+        pedir: function (d) {
+          return rpc('admin_opiniones', { p_limite: 50, p_desde: d, p_con_prueba: conPrueba }).then(function (r) {
+            if (vivo() && !d) { resumenOpiniones(vaciar(resumen), r); }
+            return r;
+          });
+        },
+        fila: filaOpinion
+      });
+    }
+    pintar();
+  }
+  function resumenOpiniones(lugar, r) {
+    var total = (r && r.total) | 0;
+    if (!total) { return; }
+    var prom = Number(r.promedio);
+    var pp = r.por_puntaje || {};
+    var barras = h('ul', { class: 'opiniones-barras', 'aria-label': 'Opiniones por puntaje' });
+    [5, 4, 3, 2, 1].forEach(function (n) {
+      var cant = (pp[n] | 0), pct = Math.max(0, Math.min(100, Math.round(cant / total * 100)));
+      var relleno = h('span', { class: 'barra-relleno' });
+      relleno.style.width = pct + '%';
+      barras.appendChild(h('li', { class: 'barra-fila' },
+        h('span', { class: 'barra-num' }, h('span', { text: n }), h('span', { class: 'oculto-visual', text: ' de 5' })),
+        h('span', { class: 'barra-pista', 'aria-hidden': 'true' }, relleno),
+        h('span', { class: 'barra-cant', text: num(cant) })));
+    });
+    var ult = (r.ultimos_7_dias | 0);
+    lugar.appendChild(h('section', { class: 'ficha ficha-sombra opiniones-resumen', 'aria-label': 'Resumen de opiniones' },
+      h('div', { class: 'opiniones-nota' },
+        h('p', { class: 'kicker', text: 'Promedio' }),
+        h('p', { class: 'nota-grande' }, h('strong', { text: isNaN(prom) ? '—' : prom.toFixed(1) }), h('span', { text: ' de 5' })),
+        h('p', { class: 'nota-cuenta', text: plural(total, 'opinión', 'opiniones') + ' · ' + num(ult) + ' en los últimos 7 días' })),
+      barras));
+  }
+  function filaOpinion(o) {
+    var meta = [o.momento ? bonito(o.momento) : null, o.version ? 'versión ' + o.version : null].filter(Boolean).join(' · ');
+    var nombre = o.persona && o.persona.nombre;
+    return h('div', { class: 'opinion' },
+      h('div', { class: 'opinion-nota' }, marcasPuntaje(o.puntaje | 0), o.de_prueba ? h('span', { class: 'etiqueta et-neutro opinion-prueba', text: 'Prueba' }) : null),
+      h('p', { class: 'opinion-texto' + (o.comentario ? '' : ' sin'), text: o.comentario || 'Sin comentario' }),
+      h('p', { class: 'opinion-quien' },
+        h('span', { class: nombre ? 'opinion-nombre' : 'opinion-nombre sin', text: nombre || 'Sin nombre' }),
+        h('span', { class: 'opinion-cuando', title: fecha(o.creado, true), text: haceCuanto(o.creado) })),
+      meta ? h('p', { class: 'opinion-meta', text: meta }) : null);
+  }
   function nombreEstadoReporte(e) { return (ESTADOS_REPORTE.filter(function (x) { return x[0] === e; })[0] || [0, bonito(e)])[1]; }
   function pildoraReporte(e) { return etiqueta(nombreEstadoReporte(e), e === 'abierto' ? 'rojo' : (e === 'resuelto' ? 'verde' : 'oro')); }
   /* Reportes de alguien que todavía no había entrado: persona.id y persona.nombre vienen nulos. */
