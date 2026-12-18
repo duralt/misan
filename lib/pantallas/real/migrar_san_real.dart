@@ -7,6 +7,7 @@ import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/barra.dart';
+import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
 import '../../widgets/grupo.dart';
 import '../../widgets/registro.dart' show CabezaRegistro, ErrorConIcono;
 import '../../widgets/seleccion.dart' show PasoContador;
@@ -95,7 +96,7 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
         _error = null;
       });
     } else {
-      Navigator.of(context).pop();
+      cerrarUnaVez(context);
     }
   }
 
@@ -130,7 +131,7 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
       await migrarSan(_san.id, hasta, deben);
       if (!mounted) return;
       avisar(context, 'Listo: tu san ya está en MiSan.');
-      Navigator.of(context).pop();
+      cerrarUnaVez(context);
     } on ErrorDeServidor catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
     } finally {

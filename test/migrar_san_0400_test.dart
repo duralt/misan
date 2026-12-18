@@ -676,8 +676,9 @@ void main() {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
       await tester.pumpAndSettle();
-      expect(find.text('Ya pagados'), findsOneWidget);
-      expect(find.textContaining('Pagado antes de MiSan'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ya pagados'), findsOneWidget);
+      expect(find.text('San de la libreta · Cuota del ${fechaCorta(dia(-75))}: RD\$1,000 · Pagado antes de MiSan'),
+          findsOneWidget);
       expect(find.textContaining('Confirmado el'), findsNothing);
       expect(find.text('Ver recibo'), findsNothing);
       await cerrar(tester);
@@ -685,13 +686,17 @@ void main() {
 
     testWidgets('un pago normal sigue diciendo «Confirmado el…» y tiene recibo', (WidgetTester tester) async {
       final ServidorFalso f = conPagoDeAntes(antes: false);
-      f.tablas['pagos']!.first['revisado'] = '2030-01-10T09:00:00Z';
+      f.tablas['pagos']!.first['revisado'] = DateTime(2030, 1, 10, 15, 5).toUtc().toIso8601String();
       prepararReal(f);
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Confirmado el'), findsOneWidget);
+      expect(
+          find.text('San de la libreta · Cuota del ${fechaCorta(dia(-75))}: RD\$1,000 · '
+              'Confirmado el ${fechaCorta(DateTime(2030, 1, 10))}'),
+          findsOneWidget);
       expect(find.textContaining('Pagado antes de MiSan'), findsNothing);
+      expect(find.text('Ver recibo'), findsOneWidget);
       await cerrar(tester);
     });
 
