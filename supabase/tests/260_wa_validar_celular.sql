@@ -4,7 +4,7 @@
 -- BSUID DO.PRUEBA000N y los demás números: todo inventado.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(146);
+select plan(150);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -154,6 +154,16 @@ select ok(pg_temp.err($$ select public.admin_wa_consumo() $$) like 'permission d
 select ok(pg_temp.err($$ select * from public.wa_consumo_dia $$) like 'permission denied%', 'El servicio no lee wa_consumo_dia directo');
 reset role;
 
+-- ===== 1b. wa_estado: el número de MiSan para abrir el chat =====
+select is(pg_temp.estado(6) ->> 'numero', '18095559999', 'Con número y sin pausa: el número de MiSan en dígitos');
+insert into public.avisos_config (clave, valor) values ('wa_pausado', 'si') on conflict (clave) do update set valor = excluded.valor;
+select is(pg_temp.estado(6) -> 'numero', 'null'::jsonb, 'Con los avisos en pausa: numero nulo');
+delete from public.avisos_config where clave = 'wa_pausado';
+delete from public.avisos_config where clave = 'wa_numero_publico';
+select is(pg_temp.estado(6) -> 'numero', 'null'::jsonb, 'Sin número de MiSan: numero nulo');
+insert into public.avisos_config (clave, valor) values ('wa_numero_publico', '+1 (809) 555-9999');
+select is(pg_temp.estado(6) ->> 'numero', '18095559999', 'Con número otra vez: vuelve');
+
 -- ===== 2. Consumo sin datos =====
 select is(pg_temp.consumo(1) - 'recibidos' - 'por_dia' - 'mes',
   '{"enviados":0,"gratis":0,"con_costo":0,"costo":0,"moneda":null,"limite":null,"calidad":null,"actualizado":null}'::jsonb,
@@ -192,7 +202,7 @@ select is(pg_temp.fila(1), '+18095550001|true|-|false|true', 'Conectada por tel�
 select is(pg_temp.q($$ select accion from public.wa_entrantes where mensaje_id = 'v1-2' $$), 'vinculado', 'El entrante queda como vinculado');
 select is(pg_temp.avisos_app(1), 1, 'La dueña recibe el aviso en la app, una vez');
 select is(pg_temp.q($$ select count(*) from public.wa_codigos where persona_id = 'a0000000-0000-4000-8000-000000000001' $$), '0', 'El código se gasta');
-select is(pg_temp.estado(1) - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":"0001","celular_validado":true}'::jsonb,
+select is(pg_temp.estado(1) - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":"0001","celular_validado":true,"numero":"18095559999"}'::jsonb,
   'wa_estado: conectada y con celular validado');
 select is(pg_temp.comparte('18095550001', null, '+1 809-555-0001', 'v1-2'), '{"accion":"nada","responder":null}'::jsonb, 'El mismo mensaje otra vez no hace nada');
 select is(pg_temp.avisos_app(1), 1, 'Ni repite el aviso');
@@ -228,7 +238,7 @@ select is(pg_temp.comparte(null, 'DO.PRUEBA0006', '18095550003', 'v6-2'),
   'Número de otra cuenta: conecta pero avisa');
 select is(pg_temp.fila(6), '-|false|DO.PRUEBA0006|true|true', 'Marisol queda conectada y sin celular');
 select is(pg_temp.fila(3), '+18095550003|true|-|false|false', 'A Junior no se le toca nada');
-select is(pg_temp.estado(6) - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":null,"celular_validado":false}'::jsonb,
+select is(pg_temp.estado(6) - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":null,"celular_validado":false,"numero":"18095559999"}'::jsonb,
   'wa_estado de Marisol: conectada, sin celular validado');
 
 -- ===== 8. Botón por BSUID: otro número que el del Perfil =====

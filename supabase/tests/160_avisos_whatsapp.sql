@@ -110,7 +110,7 @@ select ok((select valor::date from public.avisos_config where clave = 'wa_gratis
 
 -- ===== 2. Sin número configurado nada está disponible =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true}'::jsonb, 'Sin número público: no disponible');
+select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true,"numero":null}'::jsonb, 'Sin número público: no disponible');
 select throws_ok($$ select * from public.wa_pedir_codigo() $$, 'P0001', 'avisos_no_disponibles', 'Sin número público: avisos_no_disponibles');
 select pg_temp.como(null);
 select ok(pg_temp.err($$ select * from public.wa_pedir_codigo() $$) like 'permission denied%', 'Sin sesión no se pide código');
@@ -127,7 +127,7 @@ update public.avisos_config set valor = '2099-01-01' where clave = 'wa_gratis_ha
 
 -- ===== 3. Pedir código =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true}'::jsonb, 'Con número público: disponible y sin vincular');
+select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true,"numero":"18095559999"}'::jsonb, 'Con número público: disponible y sin vincular');
 select set_config('t.c1', (select codigo from public.wa_pedir_codigo()), true);
 select ok(current_setting('t.c1') ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$', 'El código son 6 caracteres sin letras confusas');
 select is((select numero from public.wa_pedir_codigo()), '18095559999', 'El número público sale solo con dígitos');

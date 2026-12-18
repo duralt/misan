@@ -320,7 +320,7 @@ begin
 end $$;
 
 -- =====================================================================
--- 5. wa_estado (misma firma): además celular_validado
+-- 5. wa_estado (misma firma): además celular_validado y numero
 -- =====================================================================
 create or replace function public.wa_estado() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_yo uuid := public.quien(); v_dest text := null; v_desde timestamptz := null;
@@ -337,7 +337,9 @@ begin
                             'termina_en', case when v_dest ~ '^[0-9]{8,15}$' then right(v_dest, 4) end,
                             'desde', v_desde,
                             'celular_validado', exists (select 1 from public.personas_privado pp where pp.persona_id = v_yo
-                                                         and pp.telefono is not null and pp.telefono_validado_en is not null));
+                                                         and pp.telefono is not null and pp.telefono_validado_en is not null),
+                            -- el número de MiSan (dígitos) para abrir el chat; nulo sin número o con los avisos en pausa
+                            'numero', case when not public.wa_pausado() then public.wa_numero_publico() end);
 end $$;
 
 -- =====================================================================
