@@ -47,7 +47,7 @@ void main() {
     prepararReal(f);
     await abrir(tester, '/perfil');
     expect(find.text('Administración de MiSan'), findsOneWidget);
-    expect(find.text('Panel completo. Te pide tu código de verificación.'), findsOneWidget);
+    expect(find.text('2 reportes sin revisar. Abre el panel completo; te pide tu código de verificación.'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('punto-perfil')), findsOneWidget);
     await cerrar(tester);
   });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
+import '../../real/admin_real.dart' show abrirPanelDeAdministracion;
 import '../../real/avisos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../tema.dart';
@@ -13,10 +14,19 @@ import 'pagos_real.dart' show ArgumentosPagarReal;
 
 /// A dónde lleva un aviso al tocarlo.
 class DestinoDeAviso {
-  const DestinoDeAviso(this.ruta, [this.argumentos]);
+  const DestinoDeAviso(this.ruta, [this.argumentos]) : abrir = null;
+
+  /// Un aviso que no abre una pantalla de la app sino que hace [abrir] en el mismo toque (el de un reporte abre el
+  /// panel completo de administración). Su [ruta] va vacía.
+  const DestinoDeAviso.accion(void Function() this.abrir)
+      : ruta = '',
+        argumentos = null;
 
   final String ruta;
   final Object? argumentos;
+
+  /// Lo que hace al tocarlo, en vez de abrir [ruta].
+  final void Function()? abrir;
 }
 
 /// A dónde lleva este aviso, según su tipo; nulo si no lleva a ningún lado. [sanEsMio]: el san del aviso es
@@ -27,8 +37,9 @@ DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   if (a.divisionId != null && (t.startsWith('division_') || t == 'pago_enviado')) {
     return DestinoDeAviso('/division/${a.divisionId}');
   }
-  // Los reportes se ven en el panel de administración (y ya no salen como avisos).
-  if (t == 'reporte') return null;
+  // Un reporte abre el panel completo, igual que «Administración de MiSan» (el servidor ya no deja estos avisos y la
+  // lista esconde los viejos: es por si vuelve a salir alguno).
+  if (t == 'reporte') return const DestinoDeAviso.accion(abrirPanelDeAdministracion);
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;
   if (!sanEsMio || a.sanId == null) return null;
@@ -134,7 +145,11 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
               final NavigatorState nav = Navigator.of(context);
               // Lo informativo se quita de la lista sin esperar la respuesta; lo pendiente se queda.
               if (avisosReales.puedeOcultar && !a.pendiente) _ocultar(a.id);
-              if (destino != null) {
+              final void Function()? abrir = destino?.abrir;
+              if (abrir != null) {
+                // En el mismo toque, sin esperar nada antes: en la web Safari solo abre pestañas así.
+                abrir();
+              } else if (destino != null) {
                 // Al volver se lee otra vez: lo pendiente que ya se hizo no viene.
                 nav.pushNamed(destino.ruta, arguments: destino.argumentos).then<void>((Object? _) {
                   if (mounted && a.pendiente) avisosReales.cargar();

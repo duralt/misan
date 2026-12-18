@@ -18,8 +18,10 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/importar.dart' show ejemploExcel;
 import 'package:misan/pantallas/invitacion.dart' show PantallaInvitacion;
 import 'package:misan/pantallas/real/arranque_real.dart';
+import 'package:misan/pantallas/real/avisos_real.dart' show DestinoDeAviso, destinoDeAviso;
 import 'package:misan/pantallas/real/invitacion_real.dart';
 import 'package:misan/real/admin_real.dart';
+import 'package:misan/real/avisos_reales.dart' show AvisoReal;
 import 'package:misan/real/caja_negra.dart' show claveBorradorNuevo;
 import 'package:misan/tema.dart' show PreferenciasApariencia;
 import 'package:misan/version/abrir_enlace_vm.dart';
@@ -128,7 +130,7 @@ void main() {
       expect(pedidos.single.nombre, 'MiSan - plantilla.xlsx');
       expect(pedidos.single.tipo, tipoXlsx);
       expect(archivosDescargados.single.nombre, 'MiSan - plantilla.xlsx');
-      expect(find.text('Listo: descargamos MiSan - plantilla.xlsx. Está en la carpeta que elegiste.'), findsOneWidget);
+      expect(find.text('Listo: guardamos MiSan - plantilla.xlsx en la carpeta que elegiste.'), findsOneWidget);
       expect(find.textContaining('Llénalo con Nombre'), findsOneWidget);
       await cerrar(tester);
     });
@@ -143,7 +145,7 @@ void main() {
       expect(pedidos, hasLength(1));
       expect(archivosDescargados, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
-      expect(find.textContaining('Listo: descargamos'), findsNothing);
+      expect(find.textContaining('Listo:'), findsNothing);
       expect(find.textContaining('Llénalo con Nombre'), findsNothing);
       await cerrar(tester);
     });
@@ -153,7 +155,7 @@ void main() {
       await abrirPlantilla(tester);
       await tocarTexto(tester, 'Todavía no: descargar la plantilla');
       expect(find.text('No se pudo descargar el archivo. Inténtalo de nuevo.'), findsOneWidget);
-      expect(find.textContaining('Listo: descargamos'), findsNothing);
+      expect(find.textContaining('Listo:'), findsNothing);
       expect(find.textContaining('Llénalo con Nombre'), findsNothing);
       await cerrar(tester);
     });
@@ -553,14 +555,55 @@ void main() {
   // ---------- «Administración de MiSan» abre el panel completo ----------
 
   group('Administración de MiSan', () {
-    ServidorFalso conAdmin({required bool admin}) {
+    ServidorFalso conAdmin({required bool admin, int sinRevisar = 0}) {
       final ServidorFalso f = servidorConSesion();
       f.respuestasRpc['soy_admin'] = admin;
       f.respuestasRpc['resumen_admin'] = <Object?>[
-        <String, Object?>{'reportes_personas': 0, 'errores_app': 0, 'opiniones_7_dias': 0},
+        <String, Object?>{'reportes_personas': sinRevisar, 'errores_app': 4, 'opiniones_7_dias': 2},
       ];
       return f;
     }
+
+    test('el subtítulo dice cuántos reportes faltan por revisar, en singular o plural', () {
+      expect(subtituloDelPanel(0), 'Panel completo. Te pide tu código de verificación.');
+      expect(subtituloDelPanel(1), '1 reporte sin revisar. Abre el panel completo; te pide tu código de verificación.');
+      expect(subtituloDelPanel(3), '3 reportes sin revisar. Abre el panel completo; te pide tu código de verificación.');
+    });
+
+    for (final (int, String, bool) caso in <(int, String, bool)>[
+      (0, 'Panel completo. Te pide tu código de verificación.', false),
+      (1, '1 reporte sin revisar. Abre el panel completo; te pide tu código de verificación.', true),
+      (3, '3 reportes sin revisar. Abre el panel completo; te pide tu código de verificación.', true),
+    ]) {
+      testWidgets('con ${caso.$1} sin revisar: «${caso.$2}» y ${caso.$3 ? 'con' : 'sin'} punto en Perfil',
+          (WidgetTester tester) async {
+        prepararReal(conAdmin(admin: true, sinRevisar: caso.$1));
+        await abrir(tester, '/perfil');
+        expect(find.text('Administración de MiSan'), findsOneWidget);
+        expect(find.text(caso.$2), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('punto-perfil')), caso.$3 ? findsOneWidget : findsNothing);
+        await cerrar(tester);
+      });
+    }
+
+    test('el aviso «reporte» abre el panel con la misma función que la fila', () {
+      servidorDelPanel = 'https://api.misan.do';
+      final DestinoDeAviso? destino = destinoDeAviso(
+        AvisoReal(
+          id: 'a-1',
+          tipo: 'reporte',
+          texto: 'Elsa Mora reportó un problema.',
+          sanId: null,
+          leida: false,
+          creada: DateTime(2030),
+        ),
+        sanEsMio: false,
+      );
+      expect(destino, isNotNull);
+      expect(destino!.abrir, abrirPanelDeAdministracion);
+      destino.abrir!();
+      expect(enlacesAbiertos, <String>['https://api.misan.do/admin/']);
+    });
 
     test('la dirección del panel es {MISAN_URL}/admin/', () {
       expect(direccionDelPanel('https://api.misan.do'), 'https://api.misan.do/admin/');

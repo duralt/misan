@@ -7,9 +7,9 @@ import 'archivos.dart' show Descarga, descargarBytes;
 
 const String tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/// Descarga [bytes] como [nombre] y avisa. Si falla, lo dice (nunca queda en silencio) y devuelve falso. «Listo:
-/// descargamos …» solo sale si de verdad se descargó; si la persona cerró el diálogo «Guardar» del teléfono sin
-/// guardar, no se dice nada y devuelve falso.
+/// Descarga [bytes] como [nombre] y avisa. Si falla, lo dice (nunca queda en silencio) y devuelve falso. «Listo: …»
+/// solo sale si de verdad se descargó (en la web) o se guardó (en el teléfono); si la persona cerró el diálogo
+/// «Guardar» del teléfono sin guardar, no se dice nada y devuelve falso.
 Future<bool> descargarConAviso(BuildContext context, String nombre, Uint8List bytes, {String tipo = tipoXlsx}) async {
   final Descarga hecha;
   try {
@@ -24,7 +24,7 @@ Future<bool> descargarConAviso(BuildContext context, String nombre, Uint8List by
       context,
       hecha == Descarga.guardada
           // En el teléfono la persona eligió la carpeta en el diálogo «Guardar».
-          ? 'Listo: descargamos $nombre. Está en la carpeta que elegiste.'
+          ? 'Listo: guardamos $nombre en la carpeta que elegiste.'
           : 'Listo: descargamos $nombre. Búscalo en Descargas (en iPhone, app Archivos).',
     );
   }

@@ -4,6 +4,7 @@ import 'package:misan/datos.dart' show nombreCortoDe, inicialesDe;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/avisos_real.dart';
 import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal, textoConfirmadoPor, textoNoLlego;
+import 'package:misan/real/admin_real.dart' show abrirPanelDeAdministracion;
 import 'package:misan/real/avisos_reales.dart';
 import 'package:misan/real/detalle_cobro.dart';
 import 'package:misan/servidor/servidor.dart';
@@ -40,9 +41,9 @@ void main() {
         expect(destinoDeAviso(aviso(t), sanEsMio: true)!.ruta, '/san/s-1', reason: t);
       }
     });
-    test('san_borrado y reporte no llevan a ningún lado (los reportes, en el panel); un san que no es mío no se abre', () {
+    test('san_borrado no lleva a ningún lado; reporte abre el panel completo; un san que no es mío no se abre', () {
       expect(destinoDeAviso(aviso('san_borrado'), sanEsMio: true), isNull);
-      expect(destinoDeAviso(aviso('reporte', san: null), sanEsMio: false), isNull);
+      expect(destinoDeAviso(aviso('reporte', san: null), sanEsMio: false)!.abrir, abrirPanelDeAdministracion);
       expect(destinoDeAviso(aviso('se_unio'), sanEsMio: false), isNull);
     });
   });

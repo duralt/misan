@@ -191,7 +191,15 @@ String direccionDelPanel([String? enServidor]) {
   return '$base/admin/';
 }
 
-/// «Administración de MiSan» abre el panel completo (reportes, errores de la app y opiniones; pide el código de
+/// El subtítulo de «Administración de MiSan». Con reportes de personas sin revisar (los mismos del punto de Perfil):
+/// «1 reporte sin revisar. Abre el panel completo; …»; sin ninguno, solo lo que hace la fila.
+String subtituloDelPanel(int sinRevisar) {
+  if (sinRevisar <= 0) return 'Panel completo. Te pide tu código de verificación.';
+  final String cuantos = sinRevisar == 1 ? '1 reporte sin revisar' : '$sinRevisar reportes sin revisar';
+  return '$cuantos. Abre el panel completo; te pide tu código de verificación.';
+}
+
+/// «Administración de MiSan» (y el aviso de un reporte) abre el panel completo (reportes, errores de la app y opiniones; pide el código de
 /// verificación): en la web, en una pestaña nueva; en Android, dentro de la app con la vista de navegador del sistema
 /// y, si no se puede, en el navegador.
 void abrirPanelDeAdministracion() => abrirPagina(direccionDelPanel());
