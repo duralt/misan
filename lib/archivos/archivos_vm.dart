@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
@@ -44,7 +45,8 @@ void abrirEnlace(String url) {
   final Uri? direccion = Uri.tryParse(url.trim());
   if (direccion == null || !direccion.hasScheme) return;
   try {
-    abridorDeEnlaces(direccion).catchError((Object _) => false);
+    // then/onError y no catchError: si el abridor es un Future<Never> (lanza), catchError exige devolver Never.
+    unawaited(abridorDeEnlaces(direccion).then<void>((_) {}, onError: (Object _) {}));
   } catch (_) {}
 }
 
