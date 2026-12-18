@@ -105,7 +105,11 @@ class Fila extends StatelessWidget {
     this.subtituloIcono,
     this.subtituloColor,
     this.subtituloAncho = false,
+    this.etiquetaTitulo,
   });
+
+  /// 0.40.0: una etiqueta (por ejemplo «NUEVO») junto al título; pasa a otra línea si no cabe.
+  final Widget? etiquetaTitulo;
 
   /// 0.39.2: con un valor a la derecha, el subtítulo va en su propia línea bajo el título y el valor, a todo el ancho, en vez de partirse al lado del valor (lo usa «Celular» en Perfil).
   final bool subtituloAncho;
@@ -148,7 +152,7 @@ class Fila extends StatelessWidget {
     final String? sub = subtitulo;
     final String? etiqueta = marca;
 
-    final Widget textoTitulo = etiqueta == null
+    final Widget tituloBase = etiqueta == null
         ? Text(titulo,
             style: (tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)!
                 .copyWith(color: tituloSuave ? context.col.tintaSuave : null))
@@ -164,6 +168,16 @@ class Fila extends StatelessWidget {
                 ),
               ],
             ),
+          );
+
+    final Widget? sello = etiquetaTitulo;
+    final Widget textoTitulo = sello == null
+        ? tituloBase
+        : Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[tituloBase, sello],
           );
 
     // Con la letra muy grande lo de la derecha no cabe junto al texto: pasa a un renglón de abajo.

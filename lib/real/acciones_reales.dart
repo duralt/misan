@@ -61,13 +61,15 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
     // 0.34.0: con fechas a la medida van las fechas exactas y el orden siempre a mano (DB46).
-    'orden': n.aMedida ? 'a_mano' : ordenDelServidor(n.orden),
+    'orden': n.aMedida || n.migrar ? 'a_mano' : ordenDelServidor(n.orden),
     'primer_pago': fechaIso(n.primerPago),
     if (n.aMedida) 'fechas': <String>[for (final DateTime d in n.fechasAMedida!) fechaIso(d)],
     'mis_numeros': numerosDelServidor(misUnidades, escala),
     'medios': n.medios,
     'ganancia_pct': n.gananciaPct,
     'entran_solos': n.entranSolos,
+    // 0.40.0: «Migrar un san»: el servidor acepta fechas pasadas y lo deja «por migrar».
+    if (n.migrar) 'migrar': true,
   };
 }
 

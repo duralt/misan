@@ -127,7 +127,7 @@ import 'vigila_sesion.dart';
         nombre: '/nuevo'
       );
     case '/importar':
-      return (pantalla: con(const PantallaImportar()), nombre: '/importar');
+      return (pantalla: con(PantallaImportar(migrar: argumentos == argumentoMigrar)), nombre: '/importar');
     case '/calculadora':
       return (pantalla: con(PantallaCalculadora(primerCobroInicial: argumentos is DateTime ? argumentos : null)), nombre: '/calculadora');
     case '/armar':

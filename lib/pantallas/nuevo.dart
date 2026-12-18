@@ -9,7 +9,7 @@ import '../calculadora.dart';
 import '../excel.dart'
     show DatosExcel, FilaImportada, fechasAMedida, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
         sanDeImportacion, tamanoDeFecha;
-import 'importar.dart' show verFechasAMedida;
+import 'importar.dart' show argumentoMigrar, verFechasAMedida;
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
@@ -26,6 +26,25 @@ import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
 import '../widgets/titulo_se_guarda.dart';
+
+/// La etiqueta «NUEVO» junto a «Migrar un san» (maqueta 1).
+class _EtiquetaNuevo extends StatelessWidget {
+  const _EtiquetaNuevo();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme c = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(8)),
+      child: Text('NUEVO',
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall!
+              .copyWith(color: c.onPrimary, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+    );
+  }
+}
 
 /// Un día extra que se está editando: su día, su nombre opcional y una llave estable.
 class _ExtraEditable {
@@ -44,6 +63,7 @@ const List<String> _meses = <String>[
 /// Las pantallas del paso a paso: una pregunta cada una.
 enum _Q {
   queHacer,
+  dondeLoLlevas,
   plantillas,
   excel,
   nombre,
@@ -103,6 +123,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool _editando = false;
   final Set<String> _vistas = <String>{};
   bool _frecTocada = false;
+
+  /// 0.40.0: «Migrar un san»: un san que ya empezó. Acepta una primera fecha pasada, no pregunta el orden (queda a
+  /// mano) y no ofrece la rifa en cada entrega.
+  bool _migrar = false;
   bool _modeloBajado = false;
   bool _mas = false;
   bool _kVarios = false;
@@ -215,6 +239,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         conEnlace: e['conEnlace']! as bool,
         yoFila: e['yoFila'] as int?,
         misUnidades: e['misUnidades'] as int?,
+        migrar: _migrar,
         filas: <FilaImportada>[
           for (final Object? x in e['filas']! as List<Object?>) _filaDeJson(x! as Map<String, Object?>),
         ],
@@ -420,6 +445,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'diasAntes': _diasAntes,
         'entranSolos': _entranSolos,
         'hayExtras': _hayExtras,
+        'migrar': _migrar,
         'conExcel': _excel != null || _listaPerdida,
         if (_excelAJson() != null) 'excel': _excelAJson(),
         'mesExtra': _mesExtra,
@@ -447,6 +473,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   void _aplicar(Map<String, Object?> c) {
     _codigo = (c['codigo'] as String?) ?? _codigo;
+    _migrar = (c['migrar'] as bool?) ?? _migrar;
     _leerExcelDeCampos(c);
     final Object? pr = c['pregunta'];
     // Un borrador de antes del paso a paso (con «paso») abre en el resumen.
@@ -534,6 +561,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   void initState() {
     super.initState();
     final DatosCalculadora? calc = widget.inicial;
+    _migrar = widget.excel?.migrar ?? false;
     if (calc != null) _ponerDeCalculadora(calc);
     if (widget.excel != null) _ponerDeExcel(widget.excel!);
     _derivar();
@@ -723,6 +751,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// eligió o si la lista de Excel trae a alguien con más números de los que cobra una fecha. Sin conexión
   /// (maqueta) sigue siendo siempre el sorteo.
   OrdenSan get _ordenUsado {
+    // 0.40.0: un san que se migra lleva el orden a mano: quien organiza pone a cada quien en su fecha.
+    if (_migrar && modoReal) return OrdenSan.acuerdo;
     if (!_porNumeros) return _orden;
     if (!modoReal) return OrdenSan.sorteo;
     if (_excelVarios || _medida != null) return OrdenSan.acuerdo;
@@ -734,7 +764,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool get _aMano => _porNumeros && _ordenUsado == OrdenSan.acuerdo;
 
   /// Conectado y por números: se pregunta «¿Cómo se decide quién cobra primero?» (desde Excel no: lo decide la lista).
-  bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null && !_listaPerdida;
+  bool get _preguntaOrdenNumeros => modoReal && _porNumeros && _excel == null && !_listaPerdida && !_migrar;
 
   /// La lista de Excel trae a alguien con más números de los que cobra una fecha (0.33.0): el san va con fechas a mano.
   bool get _excelVarios => _filasConVarios.isNotEmpty;
@@ -878,9 +908,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool get _cupoGrande => _porNumeros && _cuentas.cuadra && _nFechas * _porFecha > numerosMaximos;
 
   /// Las próximas fechas del calendario contando desde hoy.
-  List<DateTime> get _proximas => fechasDePago(_calendario, hoy, 8);
+  /// 0.40.0: al migrar un san, las fechas ya pasadas del calendario (hasta año y medio atrás), la más reciente primero:
+  /// la primera es la de antes de hoy más cercana.
+  List<DateTime> get _proximas {
+    if (!_migrar) return fechasDePago(_calendario, hoy, 8);
+    final DateTime desde = hoy.subtract(const Duration(days: 550));
+    final List<DateTime> todas = fechasDePago(_calendario, desde, 130);
+    return <DateTime>[for (final DateTime f in todas.reversed) if (!f.isAfter(hoy)) f];
+  }
 
-  DateTime get _primerPago => _medida?.first ?? _proximas[_primero.clamp(0, 7)];
+  DateTime get _primerPago {
+    final DateTime? m = _medida?.first;
+    if (m != null) return m;
+    final List<DateTime> p = _proximas;
+    return p[_primero.clamp(0, p.length - 1).toInt()];
+  }
 
   /// 0.34.0 (conectado, desde Excel): las fechas exactas si no siguen un calendario parejo; nulo si sí.
   List<DateTime>? get _medida {
@@ -960,6 +1002,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       medios: _porNumeros && _medios,
       topePersonas: modoReal && _porNumeros ? _topePersonas : null,
       fechasAMedida: _medida,
+      migrar: _migrar && modoReal,
     );
 
   void _crear() {
@@ -1009,7 +1052,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       return;
     }
     setState(() {
-      if (_q == _Q.excel || _q == _Q.plantillas) {
+      if (_q == _Q.dondeLoLlevas) {
+        _q = _Q.queHacer;
+        _migrar = false;
+      } else if (_q == _Q.excel || _q == _Q.plantillas) {
         _q = _Q.queHacer;
         _empezar = 0;
       } else if (_editando && _q != _Q.resumen) {
@@ -1020,7 +1066,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         final List<_Q> l = _lista();
         _q = l.isEmpty ? _Q.queHacer : l.last;
       } else if (_q == _Q.nombre) {
-        _q = _Q.queHacer;
+        _q = _migrar ? _Q.dondeLoLlevas : _Q.queHacer;
       } else {
         final List<_Q> l = _lista();
         final int i = l.indexOf(_q);
@@ -1114,7 +1160,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _Q.frecuencia,
         _Q.primero,
         _Q.cuantas,
-        if (_porNumeros) ...<_Q>[_Q.porFecha, if (_preguntaOrdenNumeros) _Q.orden, _Q.maximo, _Q.reparte] else _Q.orden,
+        if (_porNumeros) ...<_Q>[_Q.porFecha, if (_preguntaOrdenNumeros) _Q.orden, _Q.maximo, _Q.reparte] else if (!_migrar) _Q.orden,
         // En modo real (o sin «unos días antes») solo hay una opción: no se pregunta; va en el resumen.
         if (_seRifa && _rifaTieneOpciones) _Q.cuandoRifa,
         if (!(_seRifa && _cuando == CuandoRifa.alReunir)) _Q.aQuien,
@@ -1518,6 +1564,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
               _opcion('Crear un san', 'Te pregunto lo necesario, paso a paso', false, () => setState(() => _q = _Q.nombre)),
+              if (modoReal)
+                Fila(
+                  titulo: 'Migrar un san',
+                  etiquetaTitulo: const _EtiquetaNuevo(),
+                  subtitulo: 'Uno que ya empezó en libreta, Excel o WhatsApp',
+                  alTocar: () => setState(() {
+                    _migrar = true;
+                    _q = _Q.dondeLoLlevas;
+                  }),
+                ),
               _opcion('Calcular un san primero', 'Pruebas números sin crear nada', false,
                   () => Navigator.of(context).pushNamed('/calculadora')),
               if (entradaVisible('excel'))
@@ -1541,6 +1597,19 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                     requierePlus(context, () => Navigator.of(context).pushNamed('/foto'), sanId: 'nuevo');
                   }
                 }),
+            ]),
+          ],
+        );
+      case _Q.dondeLoLlevas:
+        return (
+          titulo: '¿Dónde lo llevas hoy?',
+          ayuda: null,
+          seguir: false,
+          cuerpo: <Widget>[
+            _grupoOpciones(<Widget>[
+              _opcion('En Excel', 'Subes o pegas tu lista', false,
+                  () => Navigator.of(context).pushNamed('/importar', arguments: argumentoMigrar)),
+              _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre)),
             ]),
           ],
         );
@@ -1665,7 +1734,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           cuerpo: <Widget>[
             DropdownButtonFormField<int>(
               key: ValueKey<String>('primero-$_frecuencia-$_dias-$_primero'),
-              initialValue: _primero.clamp(0, 7),
+              initialValue: _primero.clamp(0, proximas.length - 1).toInt(),
               isExpanded: true,
               decoration: campo('Primer pago'),
               items: <DropdownMenuItem<int>>[
@@ -2184,7 +2253,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
-            _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),
+            if (_migrar)
+              const Fila(titulo: 'Quién cobra primero', subtitulo: 'Tú pones a cada quien en su fecha.')
+            else
+              _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),
             if (_seRifa && _rifaTieneOpciones)
               _filaResumen('Cuándo se rifa', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa)
             else if (_seRifa)
@@ -2373,7 +2445,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: <Widget>[
-            if (_tituloRapido.isNotEmpty && _q != _Q.queHacer && _q != _Q.excel && _q != _Q.plantillas)
+            if (_tituloRapido.isNotEmpty && _q != _Q.queHacer && _q != _Q.dondeLoLlevas && _q != _Q.excel && _q != _Q.plantillas)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(_tituloRapido,
