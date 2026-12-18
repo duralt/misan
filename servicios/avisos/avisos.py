@@ -45,6 +45,7 @@ MAX_MALOS_POR_HORA = 5
 RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}\Z")
 MAX_LOTES_POR_CICLO = 50
 CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
+PLAZO_CONSUMO_S = 8              # tiempo de espera de cada consulta de consumo a Meta (no frena la entrega más que esto)
 CADA_CONSUMO_S = 1800            # cada cuánto se le pregunta a Meta el consumo del mes (mensajes y costo)
 UTC_RD = timedelta(hours=-4)     # República Dominicana: UTC−4 fijo, sin horario de verano
 MAX_BOTON_TEXTO = 1024           # límite de Meta para el cuerpo de un mensaje interactivo
@@ -504,7 +505,7 @@ class Servicio:
         u = urllib.parse.urlsplit(self.cfg.api_base)
         clase = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
         ruta = "%s/%s/%s" % (u.path.rstrip("/"), self.cfg.api_version, ruta_consulta)
-        con = clase(u.hostname, u.port, timeout=min(self.plazo_consulta, 10))
+        con = clase(u.hostname, u.port, timeout=PLAZO_CONSUMO_S)
         try:
             con.request("GET", ruta, headers={"Authorization": "Bearer " + self.cfg.token})
             r = con.getresponse()
@@ -856,15 +857,21 @@ class Servicio:
         """(número, None) del contacto que la persona compartió con el botón; (None, motivo) si no hay.
         Solo vale un contacto con origin == «contact_request» exacto; uno reenviado a mano no prueba que el número sea suyo.
         Número: phones[0].wa_id si viene, si no phones[0].phone; solo dígitos, 6 a 20."""
+        hay_otro_origen = False
         for c in contactos:
-            if not isinstance(c, dict) or c.get("origin") != "contact_request":
+            if not isinstance(c, dict):
+                continue
+            if c.get("origin") != "contact_request":
+                hay_otro_origen = hay_otro_origen or c.get("origin") is not None
                 continue
             tels = _lista(c.get("phones"))
             p = tels[0] if tels and isinstance(tels[0], dict) else {}
-            bruto = p.get("wa_id") if p.get("wa_id") else p.get("phone")
-            digitos = "".join(ch for ch in bruto[:40] if "0" <= ch <= "9") if isinstance(bruto, str) else ""
-            return (digitos, None) if RE_TELEFONO.match(digitos) else (None, "contacto_sin_numero")
-        return None, "contacto_reenviado"
+            for bruto in (p.get("wa_id"), p.get("phone")):      # si wa_id no sirve, se prueba phone
+                digitos = "".join(ch for ch in bruto[:40] if "0" <= ch <= "9") if isinstance(bruto, str) else ""
+                if RE_TELEFONO.match(digitos):
+                    return digitos, None
+            return None, "contacto_sin_numero"
+        return None, "contacto_reenviado" if hay_otro_origen else "contacto_sin_origen"
 
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")

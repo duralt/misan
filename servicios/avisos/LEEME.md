@@ -34,12 +34,12 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   `request_contact_info` (mismo `to`/`recipient` que el texto). Si Meta lo rechaza (no 2xx: `meta_<código>` o `http_<estado>`) se reintenta UNA vez como
   texto simple y queda `boton_rechazado codigo=…`; un fallo de red no cuenta como rechazo. En simulado no sale nada.
 - **Contacto compartido.** Entrante `type = "contacts"`: solo vale un contacto con `origin == "contact_request"` exacto (otro `origin` →
-  `entrante_ignorado motivo=contacto_reenviado`). Número = `phones[0].wa_id` si viene, si no `phones[0].phone`, solo dígitos, 6 a 20 (si no →
+  `entrante_ignorado motivo=contacto_reenviado`; si ningún contacto trae `origin`, `contacto_sin_origen`). Número = `phones[0].wa_id` y, si no sirve, `phones[0].phone`; solo dígitos, 6 a 20 (si ninguno →
   `motivo=contacto_sin_numero`). Se llama a `wa_numero_compartido(p_wa, p_usuario, p_telefono, p_mensaje_id)` y su `responder` sale como texto.
   Mismos repetidos y mismo freno que los textos. Registro: `entrante id=h:… de=… via=… tipo=contacto accion=… responde=…` (sin el número).
 - **Consumo.** En modo real y con `WA_WABA_ID`, tras el primer ciclo de entrega y luego cada 30 min (`CADA_CONSUMO_S = 1800`): `GET {waba}?fields=pricing_analytics…`
   (del día 1 del mes en hora RD, UTC−4, hasta ahora), `GET {phone_id}?fields=quality_rating,messaging_limit_tier` y `GET {waba}?fields=currency`;
-  suma por (día RD, tipo, categoría) y llama a `wa_consumo_guardar(p_dias, p_estado)`. Token solo en la cabecera `Authorization`.
+  cada consulta con plazo de 8 s (`PLAZO_CONSUMO_S`); si falla la primera no se hacen las otras; suma por (día RD, tipo, categoría) y llama a `wa_consumo_guardar(p_dias, p_estado)`. Token solo en la cabecera `Authorization`.
   Registro: `consumo ok dias=N puntos=N` o `consumo fallo=<red|http_N|meta_N|forma_inesperada|base …>` (sin llaves ni ids); un fallo no tumba el servicio.
 - `GET /wa/salud` — `{"ok", "modo", "base", "ultimo_ciclo"}`. Siempre 200 si el proceso vive; `base` dice si el último
   ciclo llegó a Postgres. No sale por internet (el frente solo expone `/wa/webhook`).
@@ -63,7 +63,7 @@ Las líneas `entrante`, `respuesta`, `envio` y `usuario_cambio` usan esa máscar
 
 Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
 - INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n> contactos=<n>` (`contactos` = elementos de `value.contacts`, sumados).
-- INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido|contacto_reenviado|contacto_sin_numero>`, con ` id=h:…` si
+- INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido|contacto_reenviado|contacto_sin_origen|contacto_sin_numero>`, con ` id=h:…` si
   trae id (nunca en `otro_numero`: ahí no sale ningún identificador, ni de número ni de cuenta).
 - `forma_invalida` dice la parte y la forma, nunca valores: `entrante_ignorado motivo=forma_invalida parte=<from|id|cuerpo|tipo|mensaje> from=<ausente|telefono|bsuid|otro> largo_from=<n> from_user_id=<si|no> claves=<nombres de claves, saneados, máx. 15> id=h:…`.
   `parte` es la primera comprobación que falla (`from`, `id`, `cuerpo`; `tipo` si falta el `type`; `mensaje` si no es un objeto). Un mensaje con `from_user_id` válido (sin `from`) ya no cae aquí: se procesa por BSUID.

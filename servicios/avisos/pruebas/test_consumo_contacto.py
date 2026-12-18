@@ -9,6 +9,7 @@ import os
 import sys
 import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_avisos as t  # noqa: E402
@@ -144,8 +145,30 @@ class PruebasContacto(t.Base):
             self.srv.vistos.clear()
             self.post(payload_contacto(msg_id="wamid.R%s" % origen, origin=origen))
         self.assertEqual(self.base.llamadas, [])
-        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_reenviado")), 5)
+        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_reenviado")), 4)
+        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_sin_origen")), 1)
         self.assertEqual(self.meta.peticiones, [])
+
+    def test_motivo_sin_origen_cuando_ningun_contacto_trae_origin(self):
+        self.post(payload_contacto(msg_id="wamid.O1", contactos=[{"phones": [{"wa_id": NUMERO}]}, {"phones": []}]))
+        self.post(payload_contacto(msg_id="wamid.O2", contactos=[]))
+        self.assertEqual(self.base.llamadas, [])
+        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_sin_origen")), 2)
+        self.assertEqual(self.lineas("entrante_ignorado motivo=contacto_reenviado"), [])
+
+    def test_motivo_reenviado_si_alguno_trae_otro_origin(self):
+        self.post(payload_contacto(msg_id="wamid.O3", contactos=[{"phones": []}, {"origin": "other", "phones": []}]))
+        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_reenviado")), 1)
+
+    def test_wa_id_invalido_prueba_phone(self):
+        self.post(payload_contacto(msg_id="wamid.P1", phones=[{"wa_id": "12", "phone": "+1 809 555 0177"}]))
+        self.post(payload_contacto(msg_id="wamid.P2", phones=[{"wa_id": "abc", "phone": "+1 809 555 0166"}]))
+        self.assertEqual([c[3] for c in self.base.de("numero_compartido")], ["18095550177", "18095550166"])
+
+    def test_wa_id_y_phone_invalidos_se_ignora(self):
+        self.post(payload_contacto(msg_id="wamid.P3", phones=[{"wa_id": "12", "phone": "no"}]))
+        self.assertEqual(self.base.llamadas, [])
+        self.assertEqual(len(self.lineas("entrante_ignorado motivo=contacto_sin_numero")), 1)
 
     def test_solo_cuenta_el_contacto_con_origin_exacto(self):
         otro = {"phones": [{"wa_id": "18095550111"}], "origin": "other"}
@@ -373,6 +396,31 @@ class PruebasConsumo(BaseConsumo):
         self.srv.sincronizar_consumo()
         self.assertEqual(self.mc.peticiones, [])
         self.assertEqual(self.guardados(), [])
+
+    def test_plazo_de_8_s_por_consulta(self):
+        self.assertEqual(avisos.PLAZO_CONSUMO_S, 8)
+        usados = []
+        orig = avisos.http.client.HTTPConnection
+
+        class Espia(orig):
+            def __init__(self, *a, **k):
+                usados.append(k.get("timeout"))
+                super().__init__(*a, **k)
+        with mock.patch.object(avisos.http.client, "HTTPConnection", Espia):
+            self.srv.sincronizar_consumo()
+        self.assertEqual(usados, [8, 8, 8])
+
+    def test_si_falla_la_primera_no_se_hacen_las_otras_dos(self):
+        self.mc.estado_analytics = 500
+        self.srv.sincronizar_consumo()
+        self.assertEqual(len(self.mc.peticiones), 1)
+        self.assertIn("pricing_analytics", self.mc.peticiones[0]["ruta"])
+
+    def test_si_se_agota_la_primera_no_se_hacen_las_otras_dos(self):
+        with mock.patch.object(avisos.Servicio, "_get_meta", side_effect=TimeoutError) as g:
+            self.srv.sincronizar_consumo()
+        self.assertEqual(g.call_count, 1)
+        self.assertIn("consumo fallo=red", self.salida())
 
     def test_fallo_de_meta_no_tumba_y_deja_una_linea(self):
         self.mc.estado_analytics = 400
