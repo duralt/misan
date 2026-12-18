@@ -2005,7 +2005,19 @@ def r17b():
     _r17x("lista_abril_con_numero.xlsx", "r17b", "r17b", con_telefono=True)
 
 
-FECHAS_ABRIL = ["2026-12-17", "2026-12-24", "2027-01-12", "2027-01-28", "2027-02-12", "2027-02-28", "2027-03-12", "2027-03-28", "2027-04-12", "2027-04-28"]
+def _corta_cap(d):
+    """«Miércoles 28 abr 2027»: la fecha con el día de la semana en mayúscula inicial (cabeceras de Armar)."""
+    t = u.corta(d)
+    return t[0].upper() + t[1:]
+
+
+def _razon_de_no_crear(p, fechas=None):
+    """Lo que la app dice en pantalla cuando «Crear san» no tiene efecto (la razón junto al botón o el error del servidor)."""
+    lineas = [u.limpio(x)[:220] for x in u.leidos(p)]
+    razon = [x for x in lineas if re.match(r"\s*Fila \d+", x) or re.search(
+        r"no es una fecha de este san|ya pas[óo]|Falta |Revisa |Corrige |Se perdi[óo]|Así nadie ahorra|[Ee]rror|No se pudo|no se pudo|ERROR", x)]
+    texto = " | ".join(razon[:4]) or "(no se lee ninguna razón junto al botón)"
+    return texto + (f" · Fechas de esta corrida: {', '.join(f.isoformat() for f in fechas)}" if fechas else "")
 
 
 def _enmascara(*a):
@@ -2020,7 +2032,11 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     def print(*a, **k):   # ningún celular llega al registro (ni inventado)
         builtins.print(*_enmascara(*a), **k)
     R = g.cuenta(letra, nombre_org.split()[0], nombre_org.split()[1], creadas=g.CREADAS)
-    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), archivo)
+    # Fechas VIVAS: las plantillas de abril empiezan el 17 dic 2026 y el servidor rechaza una primera fecha que ya pasó; se mueven todas
+    # las fechas los mismos días para que la primera sea HOY en RD (las separaciones se conservan).
+    ruta = u.excel_abril(os.path.join(os.path.dirname(os.path.abspath(__file__)), archivo))
+    FA = u.LISTA_ABRIL["fechas"]
+    mes_ = lambda d: u.MESES3[d.month - 1]
     n_foto = [0]
     faltas = []
     textos_todos = []
@@ -2078,7 +2094,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     if "y otra fecha que pone" in rev: faltas.append("la revisión todavía dice «y otra fecha que pone MiSan»")
     if not re.search(r"10 fechas", rev) or not re.search(r"calendario|parej|a la medida|mismas fechas", rev): faltas.append("la revisión no avisa de las 10 fechas que no siguen un calendario parejo")
     if not re.search(r"Ver todas", rev): faltas.append("la revisión no tiene «Ver todas»")
-    if not any(re.search(r"Elena Marin.*cobra el (\w+ )?12 ene 2027", x) for x in filas): faltas.append("Elena Marin debe decir «cobra el 12 ene 2027»")
+    if not any(re.search(rf"Elena Marin.*cobra el (\w+ )?{FA[2].day} {mes_(FA[2])} {FA[2].year}", x) for x in filas): faltas.append(f"Elena Marin debe decir «cobra el {FA[2].day} {mes_(FA[2])} {FA[2].year}»")
     if con_telefono and re.search(r"27 personas les falta el teléfono", rev): faltas.append("con la columna «Numero» sigue diciendo «A 27 personas les falta el teléfono»")
     if con_telefono:
         mt = re.search(r"A (\d+) personas? les falta el teléfono|(\d+) con teléfono|falta el teléfono", rev)
@@ -2143,9 +2159,10 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         if t.startswith("Así queda"):
             intentos_crear += 1
             if intentos_crear > 1:   # la lectura sigue vieja mientras se crea: solo se espera
-                if intentos_crear > 12:
+                if intentos_crear > 16:   # ~40 s con el resumen todavía a la vista: «Crear san» no tuvo efecto, y la app dice por qué
                     print(f"DIAG {etq} 3 «Crear san» tocado y no avanza: " + pant(p, 600), flush=True)
-                    break
+                    raise Falla(f"{etq}: tras tocar «Crear san» el resumen «Así queda tu san» sigue ahí y no se creó el san. La app dice: " + _razon_de_no_crear(p, FA),
+                                pant(p, 300), "«Crear san» sin efecto")
                 p.wait_for_timeout(2500)
                 continue
             foto17(p, "asi-queda-tu-san")
@@ -2160,7 +2177,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
                 print(f"DIAG {etq} 3 al tocar «Se paga»: " + lf[:800], flush=True)
                 foto17(p, "se-paga-lista-de-fechas")
                 textos_todos.append(lf)
-                if not re.search(r"17 dic", lf) or not re.search(r"28 abr", lf): faltas.append("al tocar «Se paga» la lista de fechas debe traer 17 dic … 28 abr")
+                if not re.search(rf"(?<!\d){FA[0].day} {mes_(FA[0])}", lf) or not re.search(rf"(?<!\d){FA[9].day} {mes_(FA[9])}", lf): faltas.append(f"al tocar «Se paga» la lista de fechas debe traer {FA[0].day} {mes_(FA[0])} … {FA[9].day} {mes_(FA[9])}")
                 g.opt(p, r"^Cerrar$|^Guardar y volver$|^Volver$|^Listo$", 2)
                 p.wait_for_timeout(1000)
             try:
@@ -2212,7 +2229,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     if int(san.get("cuota") or 0) != 1000: faltas.append(f"cuota {san.get('cuota')} (esperado 1000)")
     if int(san.get("cupo") or 0) != 100: faltas.append(f"cupo {san.get('cupo')} (esperado 100)")
     if int(san.get("numeros_por_fecha") or 0) != 10: faltas.append(f"numeros_por_fecha {san.get('numeros_por_fecha')} (esperado 10)")
-    if lista_f != FECHAS_ABRIL: faltas.append(f"fechas {lista_f} (esperado {FECHAS_ABRIL})")
+    if lista_f != [f.isoformat() for f in FA]: faltas.append(f"fechas {lista_f} (esperado {[f.isoformat() for f in FA]})")
     if len(ms) != 27: faltas.append(f"{len(ms)} miembros (esperado 27)")
     if len(cob) != 27: faltas.append(f"{len(cob)} cobros (esperado 27)")
     if len(suma) != 10 or any(abs(v - 10) > 1e-9 for v in suma.values()): faltas.append(f"números por fecha {por_fecha} (esperado 10 en cada una)")
@@ -2251,8 +2268,8 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     texto = norm(texto)
     print(f"DIAG {etq} 5 mensaje de la 6.ª fila: " + texto[:600], flush=True)
     textos_todos.append(texto)
-    if not re.search(r"pagas RD\$5,000 en cada una de las 10 fechas \(la primera, el 17 de diciembre\)", texto): faltas.append("el mensaje de Ignacio debe decir «…pagas RD$5,000 en cada una de las 10 fechas (la primera, el 17 de diciembre)»")
-    if not re.search(r"Cobras RD\$50,000 el jueves 24 de diciembre", texto): faltas.append("el mensaje de Ignacio debe decir «Cobras RD$50,000 el jueves 24 de diciembre»")
+    if not re.search(rf"pagas RD\$5,000 en cada una de las 10 fechas \(la primera, el {FA[0].day} de {u.MESES_ES[FA[0].month - 1]}\)", texto): faltas.append(f"el mensaje de Ignacio debe decir «…pagas RD$5,000 en cada una de las 10 fechas (la primera, el {FA[0].day} de {u.MESES_ES[FA[0].month - 1]})»")
+    if not re.search(r"Cobras RD\$50,000 el " + re.escape(u.larga_sin_anio(FA[1])), texto): faltas.append(f"el mensaje de Ignacio debe decir «Cobras RD$50,000 el {u.larga_sin_anio(FA[1])}»")
     # tras enviar: la fila pasa a «Enviada · falta que acepte», la cuenta sube y la base lo guarda
     p.wait_for_timeout(1500)
     inv2 = norm(" | ".join(todo_el_texto(p, 20)))
@@ -2303,7 +2320,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
     textos_todos.append(ta)
     print(f"DIAG {etq} 5 Armar (cabeceras): " + " ## ".join(re.findall(r"(?:Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo|lunes|martes|miércoles|jueves|viernes|sábado|domingo) \d{1,2} \w{3} \d{4}", ta))[:700], flush=True)
     if not (re.search(r"Luis R\. M\.", ta) and re.search(r"Luis R\. C\.", ta)): faltas.append("en Armar, los dos «Luis R.» deben verse distintos («Luis R. M.» y «Luis R. C.»)")
-    if not re.search(r"Miércoles 28 abr 2027", ta) and not re.search(r"miércoles 28 abr 2027", ta): faltas.append("Armar debe tener la cabecera «Miércoles 28 abr 2027»")
+    if not re.search(re.escape(_corta_cap(FA[9])), ta) and not re.search(re.escape(u.corta(FA[9])), ta): faltas.append(f"Armar debe tener la cabecera «{_corta_cap(FA[9])}»")
     # Invitaciones: tras volver a entrar sigue «Enviada»; el buscador con «luis»
     q2 = g.a_san(R, "San Abril")
     if g.opt(q2, r"^Ver quiénes faltan$|^Invitaciones", 5):
@@ -2334,8 +2351,8 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         textos_todos.append(t_i)
         foto17(pi, "invitacion-5-numeros")
         if not re.search(r"Pagas RD\$5,000 en 9 de las 10 fechas \(5 números × RD\$1,000\): RD\$45,000 en total\.", t_i): faltas.append("la invitación de Ignacio debe decir «Pagas RD$5,000 en 9 de las 10 fechas (5 números × RD$1,000): RD$45,000 en total.»")
-        if not re.search(r"Cobras RD\$50,000 el jueves 24 dic 2026\. Ese día no pagas: te llegan RD\$45,000\.", t_i): faltas.append("la invitación de Ignacio debe decir «Cobras RD$50,000 el jueves 24 dic 2026. Ese día no pagas: te llegan RD$45,000.»")
-        if not re.search(r"Tu primera cuota: jueves 17 dic 2026\.", t_i): faltas.append("la invitación de Ignacio debe decir «Tu primera cuota: jueves 17 dic 2026.»")
+        if not re.search(r"Cobras RD\$50,000 el " + re.escape(u.corta(FA[1])) + r"\. Ese día no pagas: te llegan RD\$45,000\.", t_i): faltas.append(f"la invitación de Ignacio debe decir «Cobras RD$50,000 el {u.corta(FA[1])}. Ese día no pagas: te llegan RD$45,000.»")
+        if not re.search(r"Tu primera cuota: " + re.escape(u.corta(FA[0])) + r"\.", t_i): faltas.append(f"la invitación de Ignacio debe decir «Tu primera cuota: {u.corta(FA[0])}.»")
         if "Ver las 10 fechas" not in t_i: faltas.append("la invitación de Ignacio debe tener «Ver las 10 fechas»")
         if g.opt(pi, r"Ver las 10 fechas", 4):
             pi.wait_for_timeout(1500)
@@ -2343,7 +2360,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
             print(f"DIAG {etq} 5 «Ver las 10 fechas»: " + vl[:600], flush=True)
             foto17(pi, "ver-las-10-fechas")
             textos_todos.append(vl)
-            if not re.search(r"2\. jueves 24 dic 2026 · tú cobras RD\$50,000", vl): faltas.append("«Ver las 10 fechas»: la fila de Ignacio debe decir «2. jueves 24 dic 2026 · tú cobras RD$50,000» (dice: " + vl[:260] + ")")
+            if not re.search(r"2\. " + re.escape(u.corta(FA[1])) + r" · tú cobras RD\$50,000", vl): faltas.append(f"«Ver las 10 fechas»: la fila de Ignacio debe decir «2. {u.corta(FA[1])} · tú cobras RD$50,000» (dice: " + vl[:260] + ")")
             if not re.search(r"Las fechas las puso Elena M\.", vl): faltas.append("«Ver las 10 fechas» del invitado debe decir «Las fechas las puso Elena M.»")
             if "usa el lápiz" in vl: faltas.append("«Ver las 10 fechas» del invitado no debe decir lo del lápiz")
     # nada crudo en ningún texto
@@ -2564,7 +2581,7 @@ def r18():
         pass
     pago_ui = None
     try:
-        tocar(pa, re.escape(nombre_san) + r".*Cuota del \S+ 17 dic", espera=12)
+        tocar(pa, re.escape(nombre_san) + rf".*Cuota del \S+ {u.LISTA_ABRIL['fechas'][0].day} {u.MESES3[u.LISTA_ABRIL['fechas'][0].month - 1]}", espera=12)
         veo(pa, r"Pagar mi cuota", "debe abrir «Pagar mi cuota»")
         pa.wait_for_timeout(1500)
         print("DIAG R18 3 «Pagar mi cuota» de Alberto: " + pant(pa, 700), flush=True)

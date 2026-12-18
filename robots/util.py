@@ -438,7 +438,7 @@ def dia_de(fecha):
 # ---------------------------------------------------------------- Excel con fechas vivas (R3, R13, R16)
 _DIAS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES3 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-_MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 LISTA_REAL = {}   # lo llena excel_estructura_real(): las 7 fechas del san mensual de la plantilla, de esta corrida
 
 
@@ -469,7 +469,7 @@ def corta(d):
 
 def larga_sin_anio(d):
     """«domingo 17 de enero»: como la app escribe una fecha dentro de un mensaje."""
-    return f"{dia_es(d)} {d.day} de {_MESES_ES[d.month - 1]}"
+    return f"{dia_es(d)} {d.day} de {MESES_ES[d.month - 1]}"
 
 
 def excel_estructura_real(plantilla, hoy=None):
@@ -495,4 +495,97 @@ def excel_estructura_real(plantilla, hoy=None):
     LISTA_REAL.clear()
     LISTA_REAL.update(fechas=fs, ruta=ruta, escritas=nuevo)
     print(f"DIAG lista del Excel con fechas de hoy ({(hoy or hoy_rd()).isoformat()} en RD): " + ", ".join(f.isoformat() for f in fs), flush=True)
+    return ruta
+
+
+# ---------------------------------------------------------------- Excel «San Abril» con fechas vivas (R17, R17b, R18)
+LISTA_ABRIL = {}   # lo llena excel_abril(): las 10 fechas «a medida» de esta corrida (la 1.ª es hoy en RD)
+PRIMERA_FECHA_ABRIL = None   # se fija abajo: la 1.ª fecha de las plantillas (17 dic 2026)
+
+
+def excel_abril(plantilla, hoy=None):
+    """Genera, en una carpeta temporal, la lista de abril con TODAS sus fechas movidas el mismo número de días (Δ = hoy en RD − 17 dic 2026),
+    así la primera es hoy y se conservan las separaciones (10 fechas irregulares «a medida»). Cada celda conserva la FORMA que tiene en la
+    plantilla: la que es texto sigue siendo texto «d/m/aaaa»; la que es fecha de Excel (guardada con mes y día cambiados, como la deja un
+    Excel en inglés) lo sigue siendo si el día nuevo es ≤ 12, y si pasa de 12 va como texto (ese Excel no la habría convertido).
+    NO se convierte a fecha de Excel una celda que en la plantilla es texto: con la primera fecha al revés la app de hoy la lee mal
+    (repararFechas no tiene fecha anterior con qué comparar) y el recorrido fallaría según el día del mes (simulado: 176 de 500 días).
+    Tampoco va al revés una fecha que así se leería igual que otra de la lista (no habría forma de distinguirlas).
+    Así como queda, la app la lee bien todos los días (probado con las dos plantillas en 420 días seguidos). Ese caso de la app está anotado aparte como pendiente.
+    Con Δ = 0 el archivo es una copia idéntica. Devuelve la ruta; las fechas quedan en LISTA_ABRIL."""
+    import datetime as _d
+    import tempfile
+    import zipfile
+    hoy = hoy or hoy_rd()
+    delta = (hoy - _d.date(2026, 12, 17)).days
+    base = _d.date(1899, 12, 30)
+    ruta = os.path.join(tempfile.mkdtemp(prefix="lista_viva_"), os.path.basename(plantilla))
+    with zipfile.ZipFile(plantilla) as zi:
+        con_sst = "xl/sharedStrings.xml" in zi.namelist()
+        textos = re.findall(r"<si><t[^>]*>([^<]*)</t></si>", zi.read("xl/sharedStrings.xml").decode("utf-8")) if con_sst else []
+        hoja = zi.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        nuevas, fechas = [], []
+        PATRON = r'<c r="D(\d+)"([^>/]*)>(.*?)</c>'
+
+        def leida(m):
+            """(texto de la plantilla o None si es fecha de Excel, fecha nueva) de una celda de la columna D; None si no trae fecha."""
+            fila, attrs, cuerpo = m.group(1), m.group(2), m.group(3)
+            if int(fila) < 2:
+                return None
+            if 't="s"' in attrs:
+                texto = textos[int(re.search(r"<v>([^<]*)</v>", cuerpo).group(1))]
+            elif 't="inlineStr"' in attrs:
+                texto = re.search(r"<t[^>]*>([^<]*)</t>", cuerpo).group(1)
+            else:
+                texto = None
+            if texto is not None:
+                d_, m_, a_ = (int(x) for x in texto.split("/"))
+                verdadera = _d.date(a_, m_, d_)
+            else:
+                v = re.search(r"<v>([^<]*)</v>", cuerpo)
+                if not v:
+                    return None
+                s_ = base + _d.timedelta(days=int(float(v.group(1))))
+                verdadera = _d.date(s_.year, s_.day, s_.month)   # la fecha estaba guardada con mes y día cambiados
+            return texto, verdadera + _d.timedelta(days=delta)
+        # Cómo se escribe cada fecha de esta corrida como texto: una fecha al revés que se leería IGUAL que otra fecha de la lista
+        # («3/1/2027» es el 1 de marzo al revés y también el 3 de enero) no se puede distinguir en ningún Excel: esa va como texto.
+        planas = {f"{x[1].day}/{x[1].month}/{x[1].year}" for x in map(leida, re.finditer(PATRON, hoja)) if x}
+
+        def celda(m):
+            fila, attrs = m.group(1), m.group(2)
+            x = leida(m)
+            if x is None:
+                return m.group(0)
+            texto, n = x
+            fechas.append(n)
+            if delta == 0:
+                return m.group(0)
+            attrs2 = re.sub(r' t="(s|inlineStr|n)"', "", attrs)
+            if texto is not None or n.day > 12 or f"{n.month}/{n.day}/{n.year}" in planas:
+                t_ = f"{n.day}/{n.month}/{n.year}"
+                if con_sst:
+                    nuevas.append(t_)
+                    return f'<c r="D{fila}"{attrs2} t="s"><v>{len(textos) + len(nuevas) - 1}</v></c>'
+                return f'<c r="D{fila}"{attrs2} t="inlineStr"><is><t>{t_}</t></is></c>'
+            return f'<c r="D{fila}"{attrs2} t="n"><v>{(_d.date(n.year, n.day, n.month) - base).days}</v></c>'
+        hoja2 = re.sub(PATRON, celda, hoja)
+        distintas = []
+        for f in fechas:
+            if f not in distintas:
+                distintas.append(f)
+        with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                datos = zi.read(it.filename)
+                if delta != 0 and it.filename == "xl/worksheets/sheet1.xml":
+                    datos = hoja2.encode("utf-8")
+                elif delta != 0 and it.filename == "xl/sharedStrings.xml":
+                    t = datos.decode("utf-8").replace("</sst>", "".join(f"<si><t>{x}</t></si>" for x in nuevas) + "</sst>")
+                    t = re.sub(r'uniqueCount="\d+"', f'uniqueCount="{len(textos) + len(nuevas)}"', t, count=1)
+                    t = re.sub(r' count="\d+"', f' count="{len(re.findall(r"""t="s\"""", hoja2))}"', t, count=1)
+                    datos = t.encode("utf-8")
+                zo.writestr(it, datos)
+    LISTA_ABRIL.clear()
+    LISTA_ABRIL.update(fechas=distintas, ruta=ruta, delta=delta)
+    print(f"DIAG lista de abril con fechas movidas {delta:+d} días (la 1.ª es hoy en RD, {hoy.isoformat()}): " + ", ".join(f.isoformat() for f in distintas), flush=True)
     return ruta
