@@ -22,7 +22,7 @@
 
 | Antes | Ahora |
 |---|---|
-| Título «¿Cómo vas a cobrar en {san}?» + «Tu turno es el {fecha} de {año}. Los demás necesitan saber cómo pagarte.» | Título «¿Cómo vas a cobrar?» + «En {san}, tu turno es el {fecha} de {año}. Los demás necesitan saber cómo pagarte.» (sin fecha: «En {san}. Los demás necesitan saber cómo pagarte.») |
+| Título «¿Cómo vas a cobrar en {san}?» + «Tu turno es el {fecha} de {año}. Los demás necesitan saber cómo pagarte.» | Título «¿Cómo vas a cobrar?» + «En {san}, tu turno es el {fecha} de {año}. Los demás necesitan saber cómo pagarte.» (sin fecha: «En {san}, los demás necesitan saber cómo pagarte.») |
 
 ## Perfil, «Tu celular» y WhatsApp
 
