@@ -25,6 +25,9 @@ VERIFICACION = "verificacion-de-prueba"
 TOKEN = "token-de-prueba-meta"
 TEL = "18095550142"          # inventado
 TEL_MASCARA = "•••0142"
+BSUID_P = "DO.PRUEBA0001"     # inventado
+BSUID_P2 = "DO.PRUEBA0002"
+BSUID_MASCARA = "u:•••0001"
 TEXTO_CODIGO = "Quiero recibir los avisos de MiSan. Mi código es K7M4QX"
 
 
@@ -39,6 +42,28 @@ def payload_texto(msg_id="wamid.IN1", wa=TEL, texto=TEXTO_CODIGO, phone_id="PHON
     return {"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "messages", "value": {
         "messaging_product": "whatsapp", "metadata": {"display_phone_number": "18095550100", "phone_number_id": phone_id},
         "contacts": [{"profile": {"name": "Persona Inventada"}, "wa_id": wa}], "messages": [msg]}}]}]}
+
+
+def payload_usuario(msg_id="wamid.IN1", bsuid=BSUID_P, wa=None, texto=TEXTO_CODIGO, phone_id="PHONE123", from_bsuid=False):
+    """Entrante de quien tiene nombre de usuario: sin «from» (salvo que se pida), con «from_user_id»."""
+    msg = {"id": msg_id, "timestamp": "1790000000", "type": "text", "text": {"body": texto}, "from_user_id": bsuid}
+    if wa:
+        msg["from"] = wa
+    if from_bsuid:
+        msg["from"] = bsuid
+    contacto = {"profile": {"name": "Persona Inventada"}, "user_id": bsuid}
+    if wa:
+        contacto["wa_id"] = wa
+    return {"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "messages", "value": {
+        "messaging_product": "whatsapp", "metadata": {"display_phone_number": "18095550100", "phone_number_id": phone_id},
+        "contacts": [contacto], "messages": [msg]}}]}]}
+
+
+def payload_cambio_usuario(antes=BSUID_P, ahora=BSUID_P2):
+    return {"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "user_id_update", "value": {
+        "messaging_product": "whatsapp", "metadata": {"display_phone_number": "18095550100", "phone_number_id": "PHONE123"},
+        "contacts": [{"profile": {"name": "Persona Inventada"}}],
+        "user_id_update": [{"detail": "User changed phone number", "user_id": {"previous": antes, "current": ahora}, "timestamp": "1790000002"}]}}]}]}
 
 
 def payload_estado(wamid="wamid.OUT1", estado="delivered", codigo=None, mensaje_error=None, phone_id="PHONE123"):
@@ -84,9 +109,9 @@ class BaseFalsa:
                 self.fallos[nombre] = n - 1
             raise avisos.ErrorBase("base caida")
 
-    def recibir(self, wa, texto, mensaje_id):
+    def recibir(self, wa, texto, mensaje_id, usuario=None):
         self._fallar("recibir")
-        self.llamadas.append(("recibir", wa, texto, mensaje_id))
+        self.llamadas.append(("recibir", wa, texto, mensaje_id, usuario))
         if mensaje_id in self.negocio:
             raise avisos.ErrorBase("sqlstate=P0001", transitorio=False)
         if mensaje_id in self.recibir_vistos:           # idempotente, como la base real
@@ -111,6 +136,10 @@ class BaseFalsa:
     def plantilla(self, nombre, estado):
         self._fallar("plantilla")
         self.llamadas.append(("plantilla", nombre, estado))
+
+    def usuario_cambio(self, anterior, actual):
+        self._fallar("usuario_cambio")
+        self.llamadas.append(("usuario_cambio", anterior, actual))
 
     def ping(self):
         self._fallar("tomar")
@@ -218,7 +247,7 @@ class PruebasFirmaYSaludo(Base):
     def test_firma_buena_procesa_y_responde_200(self):
         st, _ = self.post(payload_texto())
         self.assertEqual(st, 200)
-        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.IN1")])
+        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.IN1", None)])
 
     def test_firma_mala_se_rechaza_y_no_se_procesa(self):
         cuerpo = crudo(payload_texto())
@@ -851,17 +880,17 @@ class PruebasRegistroWebhook(Base):
         return lineas[0]
 
     def test_forma_parte_from_con_cada_forma(self):
+        """Sin teléfono ni BSUID válidos se ignora por «from»; con cualquiera de los dos, ya no."""
         txt = {"body": self.TEXTO}
         base = {"type": "text", "id": "wamid.P1", "text": txt, "timestamp": "1"}
         h = " id=" + avisos.corto("wamid.P1")
-        self.assertEqual(self.forma(dict(base, from_user_id=self.BSUID)),
+        self.assertEqual(self.forma(dict(base, from_user_id="usuario raro")),
             "entrante_ignorado motivo=forma_invalida parte=from from=ausente largo_from=0 from_user_id=si claves=from_user_id,id,text,timestamp,type" + h)
-        self.registro.lineas.clear()
-        self.assertEqual(self.forma(dict(base, **{"from": self.BSUID, "from_user_id": self.BSUID})),
-            "entrante_ignorado motivo=forma_invalida parte=from from=bsuid largo_from=%d from_user_id=si claves=from,from_user_id,id,text,timestamp,type" % len(self.BSUID) + h)
         self.registro.lineas.clear()
         self.assertEqual(self.forma(dict(base, **{"from": "Persona Rara 1"})),
             "entrante_ignorado motivo=forma_invalida parte=from from=otro largo_from=14 from_user_id=no claves=from,id,text,timestamp,type" + h)
+        self.registro.lineas.clear()
+        self.assertEqual(self.forma(dict(base, **{"from": "Persona Rara 1", "from_user_id": "x.y"})).split(" parte=from from=")[1][:4], "otro")
         self.registro.lineas.clear()
         self.assertEqual(self.forma(dict(base, **{"from": ""})).split(" parte=from from=")[1][:7], "ausente")
 
@@ -1011,7 +1040,7 @@ class PruebasRegistroWebhook(Base):
     def test_el_comportamiento_no_cambia(self):
         st, _ = self.post(payload_texto(msg_id="wamid.C1"))
         self.assertEqual(st, 200)
-        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.C1")])
+        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.C1", None)])
         self.assertEqual(self.post(payload_estado("wamid.S1"))[0], 200)
         self.assertEqual(self.base.de("entrega"), [("entrega", "wamid.S1", "delivered", None)])
         self.assertEqual(self.post(payload_plantilla())[0], 200)
@@ -1019,6 +1048,154 @@ class PruebasRegistroWebhook(Base):
         self.assertEqual(self.post(payload_texto(msg_id="wamid.C2"), firma=False)[0], 401)
         self.assertEqual(self.post(payload_texto(msg_id="wamid.C3"), cabecera="sha256=00")[0], 403)
         self.assertEqual(len(self.base.llamadas), 3)
+
+
+class PruebasUsuarioBsuid(Base):
+    """Personas con nombre de usuario de WhatsApp: llegan solo con BSUID (sin teléfono)."""
+
+    def sin_enteros(self):
+        sal = self.salida()
+        for prohibido in (TEL, BSUID_P, BSUID_P2, "13491208655302741918"):
+            self.assertNotIn(prohibido, sal)
+
+    def test_entrante_solo_bsuid_llega_a_la_base_sin_telefono(self):
+        self.assertEqual(self.post(payload_usuario("wamid.U1"))[0], 200)
+        self.assertEqual(self.base.de("recibir"), [("recibir", None, TEXTO_CODIGO, "wamid.U1", BSUID_P)])
+        self.assertEqual(self.registro.lineas and [l for l in self.registro.lineas if "entrante_ignorado" in l], [])
+        self.sin_enteros()
+
+    def test_entrante_con_telefono_y_bsuid_manda_los_dos(self):
+        self.post(payload_usuario("wamid.U2", wa=TEL))
+        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.U2", BSUID_P)])
+        self.assertIn(" via=ambos ", self.salida())
+        self.sin_enteros()
+
+    def test_entrante_solo_telefono_manda_usuario_nulo(self):
+        self.post(payload_texto("wamid.U3"))
+        self.assertEqual(self.base.de("recibir"), [("recibir", TEL, TEXTO_CODIGO, "wamid.U3", None)])
+        self.assertIn(" via=telefono ", self.salida())
+
+    def test_from_con_forma_de_bsuid_se_trata_como_bsuid(self):
+        self.post(payload_usuario("wamid.U4", from_bsuid=True))
+        self.assertEqual(self.base.de("recibir"), [("recibir", None, TEXTO_CODIGO, "wamid.U4", BSUID_P)])
+
+    def test_solo_bsuid_via_usuario_en_el_registro(self):
+        self.post(payload_usuario("wamid.U5"))
+        self.assertRegex(self.salida(), r"entrante id=h:[0-9a-f]{10} de=u:•••0001 via=usuario accion=vinculado responde=True")
+
+    def test_sin_telefono_ni_bsuid_validos_se_ignora_por_from(self):
+        d = payload_usuario("wamid.U6", bsuid="usuario raro")
+        self.assertEqual(self.post(d)[0], 200)
+        self.assertEqual(self.base.llamadas, [])
+        self.assertIn("parte=from", self.salida())
+
+    def test_respuesta_libre_a_bsuid_lleva_recipient_y_no_to(self):
+        self.post(payload_usuario("wamid.U7"))
+        self.srv.esperar_respuestas()
+        self.assertEqual(len(self.meta.peticiones), 1)
+        c = self.meta.peticiones[0]["cuerpo"]
+        self.assertEqual(c["recipient"], BSUID_P)
+        self.assertNotIn("to", c)
+        self.assertEqual(c["type"], "text")
+        self.assertEqual(c["text"]["body"], self.base.respuesta_recibir["responder"])
+        self.assertIn("respuesta a=" + BSUID_MASCARA, self.salida())
+        self.sin_enteros()
+
+    def test_respuesta_libre_con_telefono_y_bsuid_va_al_telefono(self):
+        self.post(payload_usuario("wamid.U8", wa=TEL))
+        self.srv.esperar_respuestas()
+        c = self.meta.peticiones[0]["cuerpo"]
+        self.assertEqual(c["to"], TEL)
+        self.assertNotIn("recipient", c)
+
+    def test_plantilla_a_bsuid_lleva_recipient_y_no_to(self):
+        self.base.cola = [fila(7, destino=BSUID_P)]
+        self.srv.ciclo()
+        c = self.meta.peticiones[0]["cuerpo"]
+        self.assertEqual(c["recipient"], BSUID_P)
+        self.assertNotIn("to", c)
+        self.assertEqual(c["type"], "template")
+        self.assertEqual(c["template"]["name"], "recordatorio_pago")
+        self.assertEqual(self.base.de("resultado"), [("resultado", 7, True, "wamid.OUT1", None)])
+        self.assertIn("a=" + BSUID_MASCARA, self.salida())
+        self.sin_enteros()
+
+    def test_plantilla_a_telefono_lleva_to_y_no_recipient(self):
+        self.base.cola = [fila(8)]
+        self.srv.ciclo()
+        c = self.meta.peticiones[0]["cuerpo"]
+        self.assertEqual(c["to"], TEL)
+        self.assertNotIn("recipient", c)
+
+    def test_destino_con_otra_forma_es_invalido(self):
+        for malo in ("", "abc", "do.PRUEBA0001", "DO.", "D.X", "18095550142x", "DO.PRUEBA 1"):
+            self.meta.peticiones.clear()
+            self.base.llamadas.clear()
+            self.base.cola = [fila(9, destino=malo)]
+            self.srv.ciclo()
+            self.assertEqual(self.meta.peticiones, [], malo)
+            self.assertEqual(self.base.de("resultado"), [("resultado", 9, False, None, "destino_invalido")], malo)
+
+    def test_error_131062_se_anota_como_los_demas(self):
+        self.meta.estado = 400
+        self.meta.cuerpo = {"error": {"message": "x", "code": 131062}}
+        self.base.cola = [fila(11, destino=BSUID_P)]
+        self.srv.ciclo()
+        self.assertEqual(self.base.de("resultado"), [("resultado", 11, False, None, "meta_131062")])
+        self.assertEqual(len(self.meta.peticiones), 1)          # sin reintento en bucle: lo decide la base
+        self.sin_enteros()
+
+    def test_user_id_update_llama_a_wa_usuario_cambio(self):
+        self.assertEqual(self.post(payload_cambio_usuario())[0], 200)
+        self.assertEqual(self.base.de("usuario_cambio"), [("usuario_cambio", BSUID_P, BSUID_P2)])
+        self.assertIn("usuario_cambio de=u:•••0001 a=u:•••0002", self.salida())
+        self.sin_enteros()
+        self.post(payload_cambio_usuario())                      # repetido: no se vuelve a pasar
+        self.assertEqual(len(self.base.de("usuario_cambio")), 1)
+
+    def test_user_id_update_con_formas_malas_no_llama(self):
+        for a, b in (("x", BSUID_P2), (BSUID_P, "12345"), (None, None), (BSUID_P, 5)):
+            self.assertEqual(self.post(payload_cambio_usuario(a, b))[0], 200)
+        self.assertEqual(self.base.de("usuario_cambio"), [])
+
+    def test_user_id_update_falla_transitoria_da_503_y_negocio_se_aisla(self):
+        self.base.fallos["usuario_cambio"] = 1
+        self.assertEqual(self.post(payload_cambio_usuario())[0], 503)
+        self.assertEqual(self.post(payload_cambio_usuario())[0], 200)
+        self.assertEqual(len(self.base.de("usuario_cambio")), 1)
+
+    def test_estado_no_depende_de_recipient_id(self):
+        d = payload_estado("wamid.S9")
+        del d["entry"][0]["changes"][0]["value"]["statuses"][0]["recipient_id"]
+        self.assertEqual(self.post(d)[0], 200)
+        self.assertEqual(self.base.de("entrega"), [("entrega", "wamid.S9", "delivered", None)])
+
+    def test_freno_por_remitente_usa_el_bsuid(self):
+        self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": None}
+        for i in range(5):
+            self.post(payload_usuario("wamid.F%d" % i))
+        self.post(payload_usuario("wamid.F9"))
+        self.assertEqual(len(self.base.de("recibir")), 5)
+        self.post(payload_usuario("wamid.G1", bsuid=BSUID_P2))     # otra persona: no frenada
+        self.assertEqual(len(self.base.de("recibir")), 6)
+        self.sin_enteros()
+
+    def test_mascara_de_bsuid(self):
+        self.assertEqual(avisos.enmascarar(BSUID_P), BSUID_MASCARA)
+        self.assertEqual(avisos.enmascarar("US.13491208655302741918"), "u:•••1918")
+        self.assertEqual(avisos.enmascarar("DO.AB"), "u:•••")
+
+
+class PruebasUsuarioSimulado(Base):
+    modo = "simulado"
+
+    def test_en_simulado_no_sale_nada_a_meta_ni_para_bsuid(self):
+        self.base.cola = [fila(1, destino=BSUID_P)]
+        self.srv.ciclo()
+        self.assertEqual(self.base.de("resultado"), [("resultado", 1, True, "simulado-1", None)])
+        self.post(payload_usuario("wamid.SIM1"))
+        self.srv.esperar_respuestas()
+        self.assertEqual(self.meta.peticiones, [])
 
 
 class PruebasConfig(unittest.TestCase):

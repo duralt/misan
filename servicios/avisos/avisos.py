@@ -79,9 +79,35 @@ def corto(ident):
     return "h:" + hashlib.sha256(str(ident).encode("utf-8", "replace")).hexdigest()[:10]
 
 
-def enmascarar(telefono):
-    t = "".join(c for c in str(telefono or "") if c.isdigit())
+def enmascarar(ident):
+    """Para el registro. Teléfono: «•••1234». BSUID: «u:•••» + últimos 4 (solo si lo de después del punto es largo; si no, sin cola)."""
+    if isinstance(ident, str) and RE_BSUID.match(ident):
+        resto = ident.split(".", 1)[1]
+        return "u:•••" + resto[-4:] if len(resto) >= 8 else "u:•••"
+    t = "".join(c for c in str(ident or "") if c.isdigit())
     return "•••" + t[-4:] if len(t) >= 6 else "•••"
+
+
+def identidad(m):
+    """(telefono, bsuid) de un mensaje entrante; cada uno es None si no viene o no tiene la forma esperada.
+    `from` con forma de BSUID se trata como BSUID; `from_user_id` válido manda sobre él."""
+    origen, uid = m.get("from"), m.get("from_user_id")
+    origen = origen if isinstance(origen, str) else ""
+    uid = uid if isinstance(uid, str) else ""
+    tel = origen if RE_TELEFONO.match(origen) else None
+    bsuid = uid if RE_BSUID.match(uid) else (origen if RE_BSUID.match(origen) else None)
+    return tel, bsuid
+
+
+def destino_meta(ident):
+    """Campo de Meta para mandar a esta identidad: {'to': dígitos} o {'recipient': BSUID}; None si no es ninguna.
+    Nunca los dos (si van los dos, Meta usa «to»)."""
+    ident = ident if isinstance(ident, str) else ""
+    if RE_TELEFONO.match(ident):
+        return {"to": ident}
+    if RE_BSUID.match(ident):
+        return {"recipient": ident}
+    return None
 
 
 @dataclass
@@ -173,8 +199,8 @@ class BasePg:
                         raise ErrorBase("%s%s" % (type(e).__name__, " sqlstate=%s" % estado if estado else ""),
                                         transitorio=_es_transitorio(estado)) from None
 
-    def recibir(self, wa, texto, mensaje_id):
-        r = self._correr("select public.wa_recibir(%s::text, %s::text, %s::text) as r", (wa, texto, mensaje_id))
+    def recibir(self, wa, texto, mensaje_id, usuario=None):
+        r = self._correr("select public.wa_recibir(%s::text, %s::text, %s::text, %s::text) as r", (wa, texto, mensaje_id, usuario))
         v = r[0]["r"] if r else None
         return json.loads(v) if isinstance(v, str) else (v or {})
 
@@ -189,6 +215,9 @@ class BasePg:
 
     def plantilla(self, nombre, estado):
         self._correr("select public.wa_plantilla(%s::text, %s::text)", (nombre, estado))
+
+    def usuario_cambio(self, anterior, actual):
+        self._correr("select public.wa_usuario_cambio(%s::text, %s::text)", (anterior, actual))
 
 
 # ---------------------------------------------------------------- servicio
@@ -276,7 +305,8 @@ class Servicio:
             if not isinstance(datos, dict):
                 raise ValueError("datos")
             return True, "simulado-%s" % f["id"], None
-        if not RE_TELEFONO.match(destino):
+        quien = destino_meta(destino)
+        if quien is None:
             return False, None, "destino_invalido"
         if not isinstance(plantilla, str) or not RE_PLANTILLA.match(plantilla) or not isinstance(datos, dict):
             raise ValueError("fila")
@@ -285,7 +315,7 @@ class Servicio:
             if not RE_PARAMETRO.match(str(k)):
                 raise ValueError("parametro")
             parametros.append({"type": "text", "parameter_name": str(k), "text": self._limpiar_parametro(v)})
-        cuerpo = {"messaging_product": "whatsapp", "to": destino, "type": "template",
+        cuerpo = {"messaging_product": "whatsapp", **quien, "type": "template",
                   "template": {"name": plantilla, "language": {"code": "es"},
                                "components": [{"type": "body", "parameters": parametros}]}}
         return self._post_meta(cuerpo)
@@ -293,7 +323,10 @@ class Servicio:
     def _enviar_texto(self, wa, texto):
         if self.cfg.modo == "simulado":
             return True, None
-        ok, _, err = self._post_meta({"messaging_product": "whatsapp", "to": wa, "type": "text",
+        quien = destino_meta(wa)
+        if quien is None:
+            return False, "destino_invalido"
+        ok, _, err = self._post_meta({"messaging_product": "whatsapp", **quien, "type": "text",
                                       "text": {"preview_url": False, "body": texto}})
         return ok, err
 
@@ -489,6 +522,8 @@ class Servicio:
                     self._mensajes(valor, respuestas, estado)
                 elif campo == "message_template_status_update":
                     self._aislar("plantilla", valor.get("message_template_name"), estado, self._plantilla, valor)
+                elif campo == "user_id_update":
+                    self._cambios_usuario(valor, estado)
         return respuestas, estado["transitorio"]
 
     def _resumen(self, datos):
@@ -590,11 +625,13 @@ class Servicio:
                 else:
                     self._ignorado("tipo_" + tipo, str(m.get("id") or "")[:200])
                 continue
-            wa, mid = str(m.get("from") or ""), str(m.get("id") or "")[:200]
+            tel, bsuid = identidad(m)
+            wa, mid = tel or bsuid, str(m.get("id") or "")[:200]     # wa: la identidad que se usa para frenar y responder
             texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
-            if not RE_TELEFONO.match(wa) or not mid or not isinstance(texto, str):
-                self._ignorado_forma("from" if not RE_TELEFONO.match(wa) else "id" if not mid else "cuerpo", m)
+            if not wa or not mid or not isinstance(texto, str):
+                self._ignorado_forma("from" if not wa else "id" if not mid else "cuerpo", m)
                 continue
+            via = "ambos" if tel and bsuid else "telefono" if tel else "usuario"
             if self._visto(("m", mid)):
                 self._ignorado("repetido", mid)
                 continue
@@ -604,8 +641,8 @@ class Servicio:
                 continue
             r = {}
 
-            def uno(wa=wa, mid=mid, texto=texto):
-                r.update(self.base.recibir(wa, texto[:MAX_TEXTO_ENTRANTE], mid) or {})
+            def uno(tel=tel, bsuid=bsuid, mid=mid, texto=texto):
+                r.update(self.base.recibir(tel, texto[:MAX_TEXTO_ENTRANTE], mid, bsuid) or {})
 
             resultado = self._aislar("mensaje", corto(mid), estado, uno)
             if resultado is False:
@@ -616,7 +653,7 @@ class Servicio:
             accion = r.get("accion")
             accion = accion if isinstance(accion, str) and RE_ACCION.fullmatch(accion) else "?"
             responder = r.get("responder")
-            log.info("entrante id=%s de=%s accion=%s responde=%s", corto(mid), enmascarar(wa), accion, bool(responder))
+            log.info("entrante id=%s de=%s via=%s accion=%s responde=%s", corto(mid), enmascarar(wa), via, accion, bool(responder))
             if accion == "codigo_invalido":
                 self._anotar_malo(wa)
             if isinstance(responder, str) and responder:
@@ -651,6 +688,31 @@ class Servicio:
             return
         self.base.plantilla(nombre, estado)
         log.info("plantilla nombre=%s estado=%s", nombre, estado)
+
+    def _cambios_usuario(self, valor, estado):
+        """user_id_update: Meta avisa que el BSUID de una persona cambió (value.user_id_update[].user_id.previous/current).
+        Solo se pasa a la base si los dos tienen forma de BSUID."""
+        eventos = [e for e in _lista(valor.get("user_id_update")) if isinstance(e, dict)]
+        if not eventos and isinstance(valor.get("user_id"), dict):     # forma alternativa, por si Meta lo manda sin la lista
+            eventos = [valor]
+        for e in eventos:
+            u = e.get("user_id") if isinstance(e.get("user_id"), dict) else {}
+            antes, ahora = u.get("previous"), u.get("current")
+            if not (isinstance(antes, str) and isinstance(ahora, str) and RE_BSUID.match(antes) and RE_BSUID.match(ahora)):
+                log.info("usuario_cambio_ignorado motivo=forma_invalida")
+                continue
+            if self._visto(("u", antes, ahora)):
+                continue
+
+            def tres(antes=antes, ahora=ahora):
+                self.base.usuario_cambio(antes, ahora)
+
+            resultado = self._aislar("usuario_cambio", "u:" + corto(antes + ">" + ahora)[2:], estado, tres)
+            if resultado is False:
+                continue
+            self._marcar(("u", antes, ahora))
+            if resultado:
+                log.info("usuario_cambio de=%s a=%s", enmascarar(antes), enmascarar(ahora))
 
     def _mandar_respuestas(self, respuestas):
         for wa, texto in respuestas:

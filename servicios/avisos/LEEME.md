@@ -8,7 +8,8 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 - `GET /wa/webhook` — saludo de Meta: devuelve `hub.challenge` solo si `hub.verify_token` coincide con `WA_VERIFY_TOKEN`.
 - `POST /wa/webhook` — comprueba `X-Hub-Signature-256` (HMAC-SHA256 del cuerpo crudo con `WA_APP_SECRET`, en tiempo
   constante). Sin cabecera 401, firma mala 403, cuerpo > 256 KB 413, sin `Content-Length` 411; nada de eso se procesa.
-  Con firma buena pasa a la base: texto entrante → `wa_recibir` (y manda la respuesta libre que la base devuelva),
+  Con firma buena pasa a la base: texto entrante → `wa_recibir(p_wa, p_texto, p_mensaje_id, p_usuario)` (y manda la respuesta libre que la base devuelva),
+  `user_id_update` → `wa_usuario_cambio(p_anterior, p_actual)`,
   estados `delivered`/`read`/`failed` → `wa_entrega` (solo el código de error de Meta), estados de plantilla →
   `wa_plantilla`. Meta repite eventos hasta 7 días: el servicio recuerda los ya procesados y la base es idempotente.
   Cada evento del lote se procesa aislado: fallo transitorio de la base (conexión, función aún sin subir) → 503 al final
@@ -17,6 +18,18 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   sus mensajes de esa hora ya no se pasan a la base (en memoria, acotado a 10 000 números, sin teléfonos en disco ni registros).
   Recursos: máx. 64 conexiones, 12 POST a la vez (el siguiente recibe 503 sin leer el cuerpo), 5 s en total para leer el cuerpo,
   `Content-Length` solo dígitos ASCII (si no, 400). La respuesta libre se manda después de contestar a Meta.
+- **Quién escribe (teléfono y/o BSUID).** Quien tiene nombre de usuario en WhatsApp llega sin `messages[].from`, solo con
+  `from_user_id` (BSUID, `^[A-Z]{2}\.[A-Za-z0-9]{1,128}$`). La identidad es el teléfono (`from` solo dígitos) y/o el BSUID
+  (`from_user_id`; un `from` con forma de BSUID se toma como BSUID). Basta con uno: `wa_recibir` recibe `p_wa = null` si no hay
+  teléfono y `p_usuario = null` si no hay BSUID. Solo se descarta (`parte=from`) si no hay ninguno válido. Freno por remitente y
+  memoria de repetidos usan el teléfono si hay; si no, el BSUID. Los estados (`statuses`) casan por el id del mensaje, no por `recipient_id`.
+- **Cómo se envía.** Teléfono (dígitos) → `"to": "<dígitos>"`. BSUID → `"recipient": "<BSUID>"` y **sin** `"to"` (si van los dos, Meta usa `to`).
+  Vale para la respuesta libre (texto) y para las plantillas. Si hay teléfono, se usa el teléfono. `destino` con otra forma → `destino_invalido`.
+  El error `131062` (ese mensaje no admite BSUID) se anota como `meta_131062`, como cualquier otro código; el reintento lo decide la base.
+- **`user_id_update`.** Hay que **suscribir ese campo del webhook en la app de Meta** (Webhooks → WhatsApp Business Account → `user_id_update`);
+  mientras no se suscriba, el código queda listo y no recibe nada. Forma esperada (según la documentación de Meta):
+  `value.user_id_update[].user_id.previous` / `.current`; solo si los dos tienen forma de BSUID se llama a `wa_usuario_cambio`.
+  Fallo transitorio de la base → 503 (Meta reintenta); de negocio → se anota el código y se sigue.
 - `GET /wa/salud` — `{"ok", "modo", "base", "ultimo_ciclo"}`. Siempre 200 si el proceso vive; `base` dice si el último
   ciclo llegó a Postgres. No sale por internet (el frente solo expone `/wa/webhook`).
 - Bucle cada 20 s: `wa_tomar(20)` → envía la plantilla (idioma `es`, parámetros con nombre) → `wa_resultado`.
@@ -34,14 +47,15 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 | `WA_API_BASE` | Solo para pruebas (Meta de mentira en 127.0.0.1); por defecto `https://graph.facebook.com`. |
 
 ## Registros
-Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), textos de mensajes, llaves ni la cadena de conexión.
+Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), nunca un BSUID entero (`u:•••<últimos 4>`), textos de mensajes, llaves ni la cadena de conexión.
+Las líneas `entrante`, `respuesta`, `envio` y `usuario_cambio` usan esa máscara; `entrante` añade `via=<telefono|usuario|ambos>`.
 
 Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
 - INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n> contactos=<n>` (`contactos` = elementos de `value.contacts`, sumados).
 - INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido>`, con ` id=h:…` si
   trae id (nunca en `otro_numero`: ahí no sale ningún identificador, ni de número ni de cuenta).
 - `forma_invalida` dice la parte y la forma, nunca valores: `entrante_ignorado motivo=forma_invalida parte=<from|id|cuerpo|tipo|mensaje> from=<ausente|telefono|bsuid|otro> largo_from=<n> from_user_id=<si|no> claves=<nombres de claves, saneados, máx. 15> id=h:…`.
-  `parte` es la primera comprobación que falla (`from`, `id`, `cuerpo`; `tipo` si falta el `type`; `mensaje` si no es un objeto). Meta ahora puede omitir `from` y mandar `from_user_id` (BSUID); hoy esos mensajes se ignoran (solo se registra).
+  `parte` es la primera comprobación que falla (`from`, `id`, `cuerpo`; `tipo` si falta el `type`; `mensaje` si no es un objeto). Un mensaje con `from_user_id` válido (sin `from`) ya no cae aquí: se procesa por BSUID.
 - Ids de mensajes de Meta (`wamid`, que lleva el teléfono dentro en base64): nunca en claro; se registran como `h:` + 10 primeros hex de
   SHA-256 (`corto()`). El mismo id da siempre el mismo resumen, así se casa un `envio … wamid=h:…` con su `estado id=h:…`. Los ids de la cola
   (`envio id=<id de mensajes>`) no cambian.
