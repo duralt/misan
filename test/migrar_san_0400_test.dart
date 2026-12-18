@@ -526,6 +526,43 @@ void main() {
       await cerrar(tester);
     });
 
+    testWidgets('toda persona con contador > 0 va en «deben» con su id y su número', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      await tocarTexto(tester, 'Seguir');
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      for (final String p in <String>['p-2', 'p-3', 'p-3']) {
+        await tester.tap(masDe(p));
+        await tester.pumpAndSettle();
+      }
+      await tocarTexto(tester, 'Migrar san');
+      final List<Object?> deben = datosDe(f, 'migrar_san')['p_deben']! as List<Object?>;
+      expect(deben, hasLength(2));
+      expect(deben, contains(<String, Object?>{'miembro_id': 'm-2', 'cuotas': 1}));
+      expect(deben, contains(<String, Object?>{'miembro_id': 'm-3', 'cuotas': 2}));
+      await cerrar(tester);
+    });
+
+    testWidgets('si falta el id de quien debe, NO llama a migrar_san y avisa con claridad', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      await tocarTexto(tester, 'Seguir');
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      await tester.tap(masDe('p-3'));
+      await tester.pumpAndSettle();
+      sanesReales.filaDe['s-1']?.remove('p-3');
+      await tocarTexto(tester, 'Migrar san');
+      expect(veces(f, 'migrar_san'), 0);
+      expect(find.textContaining('No pude identificar a'), findsOneWidget);
+      await cerrar(tester);
+    });
+
     testWidgets('con «No, todos están al día» manda una lista vacía; y si se cambia a «No», se olvida lo marcado',
         (WidgetTester tester) async {
       final ServidorFalso f = sanPorMigrar();

@@ -115,18 +115,24 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
   Future<void> _migrar() async {
     final int? hasta = _hasta;
     if (hasta == null || _migrando) return;
+    final List<({String miembroId, int cuotas})> deben = <({String miembroId, int cuotas})>[];
+    if (_hayDeudas) {
+      // Las mismas personas y números que pintan los contadores; sin descartar a nadie en silencio.
+      for (final Participacion p in _san.participaciones) {
+        final int n = _debe(p.miembro).clamp(0, topeDeCuotasDeAntes(_san, p.miembro, hasta)).toInt();
+        if (n <= 0) continue;
+        final String? fila = sanesReales.filaDeMiembro(_san.id, p.miembro);
+        if (fila == null) {
+          setState(() => _error = 'No pude identificar a ${p.miembro.corto} en este san. No se migró nada; vuelve a abrir el san e inténtalo otra vez.');
+          return;
+        }
+        deben.add((miembroId: fila, cuotas: n));
+      }
+    }
     setState(() {
       _migrando = true;
       _error = null;
     });
-    final List<({String miembroId, int cuotas})> deben = <({String miembroId, int cuotas})>[];
-    if (_hayDeudas) {
-      for (final Participacion p in _san.participaciones) {
-        final int n = _debe(p.miembro);
-        final String? fila = sanesReales.filaDeMiembro(_san.id, p.miembro);
-        if (n > 0 && fila != null) deben.add((miembroId: fila, cuotas: n));
-      }
-    }
     try {
       await migrarSan(_san.id, hasta, deben);
       if (!mounted) return;
