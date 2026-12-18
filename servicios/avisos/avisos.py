@@ -33,22 +33,22 @@ from datetime import datetime, timezone
 log = logging.getLogger("avisos")
 
 ESTADOS_ENTREGA = ("delivered", "read", "failed")
-RE_TELEFONO = re.compile(r"^[0-9]{6,20}$")
-RE_PLANTILLA = re.compile(r"^[a-z0-9_]{1,64}$")
-RE_ESTADO_PLANTILLA = re.compile(r"^[a-z_]{1,32}$")
-RE_PARAMETRO = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
-RE_RETO = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+RE_TELEFONO = re.compile(r"^[0-9]{6,20}\Z")
+RE_PLANTILLA = re.compile(r"^[a-z0-9_]{1,64}\Z")
+RE_ESTADO_PLANTILLA = re.compile(r"^[a-z_]{1,32}\Z")
+RE_PARAMETRO = re.compile(r"^[a-z_][a-z0-9_]{0,63}\Z")
+RE_RETO = re.compile(r"^[A-Za-z0-9._-]{1,128}\Z")
 PLANTILLAS_PROPIAS = ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado", "pago_avisado_org")
 RE_LARGO = re.compile(r"[0-9]{1,9}")
 RE_ACCION = re.compile(r"[a-z_]{1,30}")
 MAX_MALOS_POR_HORA = 5
-RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}$")
+RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}\Z")
 MAX_LOTES_POR_CICLO = 50
 CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
-RE_WABA = re.compile(r"^[0-9]{5,25}$")
+RE_WABA = re.compile(r"^[0-9]{5,25}\Z")
 MAX_TEXTO_ENTRANTE = 500
-RE_BSUID = re.compile(r"^[A-Z]{2}\.[A-Za-z0-9]{1,128}$")
-RE_ID_SEGURO = re.compile(r"^[A-Za-z0-9._=+-]{1,200}$")
+RE_BSUID = re.compile(r"^[A-Z]{2}\.[A-Za-z0-9]{1,128}\Z")
+RE_ID_SEGURO = re.compile(r"^[A-Za-z0-9._=+-]{1,200}\Z")
 MAX_CAMPOS_REGISTRADOS = 10
 
 

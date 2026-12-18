@@ -1180,6 +1180,16 @@ class PruebasUsuarioBsuid(Base):
         self.assertEqual(len(self.base.de("recibir")), 6)
         self.sin_enteros()
 
+    def test_salto_de_linea_final_se_rechaza(self):
+        self.post(payload_usuario("wamid.NL1", bsuid=BSUID_P + "\n"))
+        self.post(payload_texto("wamid.NL2", wa=TEL + "\n"))
+        self.assertEqual(self.base.llamadas, [])
+        for malo in (TEL + "\n", BSUID_P + "\n"):
+            self.base.cola = [fila(21, destino=malo)]
+            self.srv.ciclo()
+        self.assertEqual(self.meta.peticiones, [])
+        self.assertEqual([c[4] for c in self.base.de("resultado")], ["destino_invalido"] * 2)
+
     def test_mascara_de_bsuid(self):
         self.assertEqual(avisos.enmascarar(BSUID_P), BSUID_MASCARA)
         self.assertEqual(avisos.enmascarar("US.13491208655302741918"), "u:•••1918")
