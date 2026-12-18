@@ -103,6 +103,15 @@ class ServidorFalso implements Servidor {
     if (!<String>['semanal', 'quincenal', 'mensual', if (conoceAMedida) 'a_medida'].contains(frecuencia)) {
       throw ErrorDeServidor('Revisa los datos del san');
     }
+    // 0.40.0: un san «por migrar» acepta fechas pasadas y lleva el orden a mano; uno normal sigue rechazándolas.
+    final bool migrar = p['migrar'] == true;
+    if (migrar && p['orden'] != 'a_mano') throw ErrorDeServidor('Un san que se migra lleva el orden a mano.');
+    final DateTime h0 = DateTime.now();
+    final String hoyIso0 =
+        '${h0.year.toString().padLeft(4, '0')}-${h0.month.toString().padLeft(2, '0')}-${h0.day.toString().padLeft(2, '0')}';
+    if (!migrar && frecuencia != 'a_medida' && '${p['primer_pago']}'.compareTo(hoyIso0) < 0) {
+      throw ErrorDeServidor('La primera fecha ya pasó.');
+    }
     if (frecuencia != 'a_medida') return;
     if (p['orden'] == 'sorteo_app') throw ErrorDeServidor('Este san tiene las fechas a la medida: se ponen a mano.');
     if (p['orden'] == 'rifa_cada_entrega') throw ErrorDeServidor('Este san tiene las fechas a la medida: se ponen a mano.');
@@ -117,7 +126,7 @@ class ServidorFalso implements Servidor {
     final DateTime h = DateTime.now();
     final String hoyIso =
         '${h.year.toString().padLeft(4, '0')}-${h.month.toString().padLeft(2, '0')}-${h.day.toString().padLeft(2, '0')}';
-    if (f.first.compareTo(hoyIso) < 0) throw ErrorDeServidor('La primera fecha ya pasó.');
+    if (!migrar && f.first.compareTo(hoyIso) < 0) throw ErrorDeServidor('La primera fecha ya pasó.');
   }
 
   /// 0.33.3: `activar_san` con [estricto] pide lo mismo que el servidor real: en cada fecha del san, lo que suman los

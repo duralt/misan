@@ -1,5 +1,7 @@
 import '../datos.dart' show montoPegado, rd, fechaCorta, fechaSinDia;
 import '../servidor/servidor.dart';
+import 'pagos_reales.dart' show textoPagadoAntes;
+import 'sanes_reales.dart' show sanesReales;
 import 'sesion_real.dart';
 
 /// Cómo está lo que una persona me debe en mi cobro.
@@ -70,6 +72,8 @@ class FilaDetalleCobro {
       case EstadoDeAporte.porConfirmar:
         return propio ? 'Te lo envió · falta que lo confirmes' : 'Lo envió · falta que se confirme';
       case EstadoDeAporte.confirmado:
+        // 0.40.0: lo que ya estaba pagado cuando el san se migró a MiSan no se dice «Confirmado» en una fecha que no fue.
+        if (sanesReales.libro.esAntesDeMisan(pagoId)) return textoPagadoAntes;
         return sinApp ? 'Anotado${dia()}' : 'Confirmado${dia()}';
     }
   }

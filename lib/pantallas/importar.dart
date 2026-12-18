@@ -80,9 +80,15 @@ const String ejemploExcel =
     'Cándida Pérez\t3\tRD\$30,000\t28/4/2027\n'
     'Totales\t100\tRD\$1,000,000\t';
 
+/// El argumento de la ruta `/importar` cuando la lista viene de «Migrar un san» (0.40.0).
+const String argumentoMigrar = 'migrar';
+
 /// «Traer desde Excel»: pegar las columnas o subir un CSV, revisar y crear el san.
 class PantallaImportar extends StatefulWidget {
-  const PantallaImportar({super.key});
+  const PantallaImportar({super.key, this.migrar = false});
+
+  /// 0.40.0: la lista es de un san que ya empezó; lo que siga es «Migrar un san» (acepta fechas pasadas).
+  final bool migrar;
 
   @override
   State<PantallaImportar> createState() => _EstadoPantallaImportar();
@@ -255,7 +261,13 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     if (modoReal) {
       // Sigue «Nuevo san» con lo que falta (cuota, cuándo se paga…); al crearlo se abre Armar con esta gente.
       Navigator.of(context).pushReplacementNamed('/nuevo',
-          arguments: DatosExcel(filas: _filas, valor: _valor, conEnlace: _conEnlace, yoFila: _yoIndice, misUnidades: _yoIndice == null ? _misUnidades : null));
+          arguments: DatosExcel(
+              filas: _filas,
+              valor: _valor,
+              conEnlace: _conEnlace,
+              yoFila: _yoIndice,
+              misUnidades: _yoIndice == null ? _misUnidades : null,
+              migrar: widget.migrar));
       return;
     }
     final San san = sanSinTerminarDeImportacion(_filas, _valor);

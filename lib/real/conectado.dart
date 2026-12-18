@@ -21,6 +21,7 @@ const Set<String> rutasConectadas = <String>{
   '/calculadora',
   '/armar',
   '/asignar',
+  '/migrar',
   '/invitacion',
   '/unirme',
   '/pagar',

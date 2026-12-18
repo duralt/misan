@@ -17,7 +17,10 @@ const String columnasCubiertas =
     'id,san_id,fecha_id,deudor_miembro_id,cubre_miembro_id,cobra_miembro_id,monto,estado';
 const String columnasSalidas = 'id,san_id,miembro_id,pedida_por,toma_miembro_id,estado';
 const String columnasPagos =
-    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,division_id,anotado_por,revisado';
+    'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,division_id,anotado_por,revisado,antes_de_misan';
+
+/// 0.40.0: así se ve lo que ya estaba pagado cuando el san se migró a MiSan (nunca «Confirmado» en una fecha que no fue).
+const String textoPagadoAntes = 'Pagado antes de MiSan';
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
@@ -111,6 +114,7 @@ class PagoReal {
     this.divisionId,
     this.anotadoPor,
     this.revisado,
+    this.antesDeMisan = false,
   });
 
   factory PagoReal.deFila(Map<String, Object?> f) => PagoReal(
@@ -129,7 +133,12 @@ class PagoReal {
         divisionId: f['division_id'] as String?,
         anotadoPor: f['anotado_por'] as String?,
         revisado: f['revisado'] == null ? null : DateTime.tryParse('${f['revisado']}')?.toLocal(),
+        antesDeMisan: f['antes_de_misan'] == true,
       );
+
+  /// 0.40.0: un pago de antes de migrar el san a MiSan: ya estaba pagado afuera; no pide comprobante, no está «por
+  /// confirmar» y no se puede rechazar.
+  final bool antesDeMisan;
 
   final String id;
   final String fechaId;
@@ -474,6 +483,23 @@ class LibroReal {
       for (final PagoReal p in pagos)
         if (mias.contains(p.para) && p.estado == 'enviado') p,
     ];
+  }
+
+  /// 0.40.0: la cuota de [miembroId] en [fechaId] se pagó antes de migrar el san a MiSan.
+  bool pagadoAntesDeMisan(String fechaId, String miembroId) {
+    for (final PagoReal p in pagos) {
+      if (p.antesDeMisan && p.tipo == 'cuota' && p.fechaId == fechaId && p.de == miembroId) return true;
+    }
+    return false;
+  }
+
+  /// 0.40.0: el pago [pagoId] es de antes de migrar el san a MiSan.
+  bool esAntesDeMisan(String? pagoId) {
+    if (pagoId == null) return false;
+    for (final PagoReal p in pagos) {
+      if (p.id == pagoId) return p.antesDeMisan;
+    }
+    return false;
   }
 
   /// Mi pago de [tipo] a [para] en [fechaId] (sin los de cubiertas), o nulo.

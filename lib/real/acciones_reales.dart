@@ -61,13 +61,15 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
     'gracia_dias': n.gracia,
     // 0.34.0: con fechas a la medida van las fechas exactas y el orden siempre a mano (DB46).
-    'orden': n.aMedida ? 'a_mano' : ordenDelServidor(n.orden),
+    'orden': n.aMedida || n.migrar ? 'a_mano' : ordenDelServidor(n.orden),
     'primer_pago': fechaIso(n.primerPago),
     if (n.aMedida) 'fechas': <String>[for (final DateTime d in n.fechasAMedida!) fechaIso(d)],
     'mis_numeros': numerosDelServidor(misUnidades, escala),
     'medios': n.medios,
     'ganancia_pct': n.gananciaPct,
     'entran_solos': n.entranSolos,
+    // 0.40.0: «Migrar un san»: el servidor acepta fechas pasadas y lo deja «por migrar».
+    if (n.migrar) 'migrar': true,
   };
 }
 
@@ -190,6 +192,21 @@ Future<String> sortearReal(String sanId) async {
     throw ErrorDeServidor('${m['mensaje'] ?? 'No se pudo sortear. Vuelve a intentarlo.'}');
   }
   return '${m['clave'] ?? ''}';
+}
+
+/// 0.40.0 «Migrar un san»: UNA llamada a `migrar_san` empieza el san, marca lo de antes (hasta la entrega [hasta], de 1 a
+/// N) como pagado «antes de MiSan» y deja como atrasadas las cuotas que [deben] dice (cuántas cuotas de antes debe cada
+/// quien, por su fila de miembro). Solo va quien debe algo.
+Future<void> migrarSan(String sanId, int hasta, List<({String miembroId, int cuotas})> deben) async {
+  await _llamarYLeer('migrar_san', <String, Object?>{
+    'p_san': sanId,
+    'p_hasta': hasta,
+    'p_deben': <Map<String, Object?>>[
+      for (final ({String miembroId, int cuotas}) d in deben)
+        if (d.cuotas > 0) <String, Object?>{'miembro_id': d.miembroId, 'cuotas': d.cuotas},
+    ],
+  });
+  opiniones.momentoBueno('san_empezado');
 }
 
 Future<void> activarSanReal(String sanId) async {

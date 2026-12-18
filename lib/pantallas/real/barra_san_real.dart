@@ -192,6 +192,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
   }
 
   Future<void> _empezar() async {
+    // 0.40.0: un san que viene de «Migrar un san» se empieza con los dos pasos de migración (ahí se confirma).
+    if (widget.san.porMigrar) {
+      await Navigator.of(context).pushNamed('/migrar', arguments: widget.san);
+      return;
+    }
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(

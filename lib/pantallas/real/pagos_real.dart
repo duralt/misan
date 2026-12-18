@@ -1086,6 +1086,13 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     return r == null || r.isEmpty ? null : r;
   }
 
+  /// 0.40.0: mi pago a [para] en esta fecha es de antes de migrar el san a MiSan.
+  bool _antesDeMisan(String para) {
+    final LibroReal l = sanesReales.libro;
+    final String? yo = l.miFila(widget.args.sanId);
+    return yo != null && l.miPago(widget.args.fechaId, yo, para)?.antesDeMisan == true;
+  }
+
   /// El id de mi pago a [para] en esta fecha (para «Ver recibo»), o nulo.
   String? _idDeMiPago(String para) {
     final LibroReal l = sanesReales.libro;
@@ -1143,7 +1150,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         : propio
             ? 'Esta cuota es para ${x.nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'
         : listo
-            ? '${rd(x.monto)} · ${textoConfirmadoPor(x.nombre, x.revisado)}'
+            ? '${rd(x.monto)} · ${_antesDeMisan(x.para) ? textoPagadoAntes : textoConfirmadoPor(x.nombre, x.revisado)}'
             : esperando
                 ? '${rd(x.monto)} · Enviado · falta que ${x.nombre} confirme'
                 : otraVez
@@ -1790,9 +1797,11 @@ class CuotasDeFechaReal extends StatelessWidget {
               if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
               for (final PagoReal p in l.pagos)
                 if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
-                  l.esSinAppFila(p.de)
-                      ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
-                      : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
+                  p.antesDeMisan
+                      ? textoPagadoAntes
+                      : l.esSinAppFila(p.de)
+                          ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
+                          : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
             ];
         // En computadora: una fila compacta sobre el fondo (iniciales, nombre, estado con su punto, monto a la derecha
         // y la acción en la misma fila si es «Pagar mi cuota»; si es un enlace largo, en su línea bajo el estado).
@@ -1887,9 +1896,11 @@ class CuotasDeFechaReal extends StatelessWidget {
                 if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
                 for (final PagoReal p in l.pagos)
                   if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
-                    l.esSinAppFila(p.de)
-                        ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
-                        : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
+                    p.antesDeMisan
+                        ? textoPagadoAntes
+                        : l.esSinAppFila(p.de)
+                            ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
+                            : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
               ].join(' · '),
               fin: Text(
                 rd(c.debe),
@@ -2272,7 +2283,10 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
           titulo: <String>[
             '${sanPorId(l.sanDeFecha(p.fechaId)!)?.nombre ?? ''} · Cuota del '
                 '${l.diaDeFecha(p.fechaId) == null ? '' : fechaCorta(l.diaDeFecha(p.fechaId)!)}: ${rd(p.monto)}',
-            if ((p.revisado ?? p.enviado) != null) 'Confirmado el ${fechaCorta((p.revisado ?? p.enviado)!)}',
+            if (p.antesDeMisan)
+              textoPagadoAntes
+            else if ((p.revisado ?? p.enviado) != null)
+              'Confirmado el ${fechaCorta((p.revisado ?? p.enviado)!)}',
           ].join(' · '),
           pie: BotonVerRecibo(pagoId: p.id),
         ),

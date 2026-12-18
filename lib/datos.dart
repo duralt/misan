@@ -410,6 +410,7 @@ class SanNuevo {
     this.topePersonas,
     this.sinTope = false,
     this.fechasAMedida,
+    this.migrar = false,
   }) {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
@@ -437,6 +438,10 @@ class SanNuevo {
 
   /// 0.34.0: las fechas exactas de un san «a la medida» (traídas de Excel); nulo con un calendario parejo.
   final List<DateTime>? fechasAMedida;
+
+  /// 0.40.0: un san que ya empezó en libreta, Excel o WhatsApp y se pasa a MiSan («Migrar un san»): acepta fechas
+  /// pasadas y lleva el orden a mano.
+  final bool migrar;
 
   bool get aMedida => fechasAMedida != null;
 
@@ -1056,6 +1061,7 @@ class San {
     this.escala = 1,
     this.quienOrganiza,
     this.entregadas,
+    this.migracion,
     this.topePersonas,
     this.sabePersonas = false,
   })  : _valorNumero = valorNumero,
@@ -1148,6 +1154,12 @@ class San {
 
   /// Modo real: si cada fecha de [fechasFijas] ya se entregó (lo dice el servidor).
   final List<bool>? entregadas;
+
+  /// 0.40.0 (modo real): «pendiente» si el san viene de «Migrar un san» y todavía no empezó; «hecha» si ya se migró; nulo si es un san normal.
+  final String? migracion;
+
+  /// Si es un san por migrar (se empieza con «Migrar san», no con «Empezar el san» de siempre).
+  bool get porMigrar => migracion == 'pendiente';
 
   bool get medios => escala == 2;
 

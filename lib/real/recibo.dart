@@ -83,6 +83,8 @@ Recibo? reciboDe(String pagoId) {
     if (x.id == pagoId) p = x;
   }
   if (p == null || p.estado != 'confirmado') return null;
+  // 0.40.0: lo de antes de MiSan no se pagó por la app: no hay recibo.
+  if (p.antesDeMisan) return null;
   if (p.tipo != 'cuota' && p.tipo != 'ganancia') return null;
   final Set<String> mias = l.misFilas;
   final String? sanId = l.sanDeFecha(p.fechaId);

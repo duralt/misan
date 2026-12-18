@@ -133,7 +133,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         san: sanId == null ? '' : (sanPorId(sanId)?.nombre ?? ''),
         aQuien: l.nombreDe(p.para),
         monto: rd(p.monto),
-        estado: EstadoEnTabla.confirmado,
+        estado: p.antesDeMisan ? EstadoEnTabla.antesDeMisan : EstadoEnTabla.confirmado,
         comprobante: BotonVerRecibo(pagoId: p.id),
         elegida: elegida == clavePago(p),
         alElegir: sanId == null ? null : () => setState(() => _elegida = clavePago(p)),
@@ -401,7 +401,7 @@ class _Seccion extends StatelessWidget {
 }
 
 /// El estado de una fila de la tabla.
-enum EstadoEnTabla { atrasada, pendiente, porConfirmar, confirmado, cobras }
+enum EstadoEnTabla { atrasada, pendiente, porConfirmar, confirmado, antesDeMisan, cobras }
 
 /// Una fila de la tabla de Pagos: se lee entera (cada texto en su nodo) y se elige con un toque o con el teclado.
 class FilaTablaPago extends StatelessWidget {
@@ -444,6 +444,7 @@ class FilaTablaPago extends StatelessWidget {
       EstadoEnTabla.pendiente => ('Pendiente', k.pendiente, null),
       EstadoEnTabla.porConfirmar => ('Por confirmar', k.pendiente, null),
       EstadoEnTabla.confirmado => ('Confirmado', k.tinta, Icons.check_rounded),
+      EstadoEnTabla.antesDeMisan => (textoPagadoAntes, k.tinta, Icons.check_rounded),
       EstadoEnTabla.cobras => ('No pagas, cobras.', k.tinta, null),
     };
     return Row(
