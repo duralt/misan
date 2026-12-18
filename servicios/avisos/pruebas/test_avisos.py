@@ -27,7 +27,7 @@ TEL = "18095550142"          # inventado
 TEL_MASCARA = "•••0142"
 BSUID_P = "DO.PRUEBA0001"     # inventado
 BSUID_P2 = "DO.PRUEBA0002"
-BSUID_MASCARA = "u:•••0001"
+BSUID_MASCARA = "u:•••01"
 TEXTO_CODIGO = "Quiero recibir los avisos de MiSan. Mi código es K7M4QX"
 
 
@@ -1081,7 +1081,7 @@ class PruebasUsuarioBsuid(Base):
 
     def test_solo_bsuid_via_usuario_en_el_registro(self):
         self.post(payload_usuario("wamid.U5"))
-        self.assertRegex(self.salida(), r"entrante id=h:[0-9a-f]{10} de=u:•••0001 via=usuario accion=vinculado responde=True")
+        self.assertRegex(self.salida(), r"entrante id=h:[0-9a-f]{10} de=u:•••01 via=usuario accion=vinculado responde=True")
 
     def test_sin_telefono_ni_bsuid_validos_se_ignora_por_from(self):
         d = payload_usuario("wamid.U6", bsuid="usuario raro")
@@ -1148,7 +1148,7 @@ class PruebasUsuarioBsuid(Base):
     def test_user_id_update_llama_a_wa_usuario_cambio(self):
         self.assertEqual(self.post(payload_cambio_usuario())[0], 200)
         self.assertEqual(self.base.de("usuario_cambio"), [("usuario_cambio", BSUID_P, BSUID_P2)])
-        self.assertIn("usuario_cambio de=u:•••0001 a=u:•••0002", self.salida())
+        self.assertIn("usuario_cambio de=u:•••01 a=u:•••02", self.salida())
         self.sin_enteros()
         self.post(payload_cambio_usuario())                      # repetido: no se vuelve a pasar
         self.assertEqual(len(self.base.de("usuario_cambio")), 1)
@@ -1194,6 +1194,17 @@ class PruebasUsuarioBsuid(Base):
         self.assertEqual(avisos.enmascarar(BSUID_P), BSUID_MASCARA)
         self.assertEqual(avisos.enmascarar("US.13491208655302741918"), "u:•••1918")
         self.assertEqual(avisos.enmascarar("DO.AB"), "u:•••")
+        for resto, esperado in (("A1B2", ""), ("ABCD1234", "34"), ("ABCDEFGH1234", "234"), ("A" * 16 + "1234", "1234"), ("ABCDEFG", "")):
+            self.assertEqual(avisos.enmascarar("DO." + resto), "u:•••" + esperado, resto)
+
+    def test_freno_junta_mensajes_con_y_sin_telefono_del_mismo_bsuid(self):
+        self.base.respuesta_recibir = {"accion": "codigo_invalido", "responder": None}
+        for i in range(5):
+            self.post(payload_usuario("wamid.H%d" % i, wa=TEL if i % 2 else None))
+        self.assertEqual(len(self.base.de("recibir")), 5)
+        self.post(payload_usuario("wamid.H8"))
+        self.post(payload_usuario("wamid.H9", wa=TEL))
+        self.assertEqual(len(self.base.de("recibir")), 5)
 
 
 class PruebasUsuarioSimulado(Base):

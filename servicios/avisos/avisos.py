@@ -83,7 +83,8 @@ def enmascarar(ident):
     """Para el registro. Teléfono: «•••1234». BSUID: «u:•••» + últimos 4 (solo si lo de después del punto es largo; si no, sin cola)."""
     if isinstance(ident, str) and RE_BSUID.match(ident):
         resto = ident.split(".", 1)[1]
-        return "u:•••" + resto[-4:] if len(resto) >= 8 else "u:•••"
+        n = min(4, len(resto) // 4) if len(resto) >= 8 else 0     # nunca más de la cuarta parte, máx. 4
+        return "u:•••" + (resto[-n:] if n else "")
     t = "".join(c for c in str(ident or "") if c.isdigit())
     return "•••" + t[-4:] if len(t) >= 6 else "•••"
 
@@ -635,7 +636,8 @@ class Servicio:
             if self._visto(("m", mid)):
                 self._ignorado("repetido", mid)
                 continue
-            if self._frenado(wa):
+            clave = bsuid or tel                 # el freno es por persona: el BSUID manda siempre que venga
+            if self._frenado(clave):
                 self._marcar(("m", mid))
                 log.warning("entrante_frenado id=%s de=%s", corto(mid), enmascarar(wa))
                 continue
@@ -655,7 +657,7 @@ class Servicio:
             responder = r.get("responder")
             log.info("entrante id=%s de=%s via=%s accion=%s responde=%s", corto(mid), enmascarar(wa), via, accion, bool(responder))
             if accion == "codigo_invalido":
-                self._anotar_malo(wa)
+                self._anotar_malo(clave)
             if isinstance(responder, str) and responder:
                 respuestas.append((wa, responder))
         for s_ in _lista(valor.get("statuses")):

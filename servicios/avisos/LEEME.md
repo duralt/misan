@@ -47,7 +47,7 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 | `WA_API_BASE` | Solo para pruebas (Meta de mentira en 127.0.0.1); por defecto `https://graph.facebook.com`. |
 
 ## Registros
-Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), nunca un BSUID entero (`u:•••<últimos 4>`), textos de mensajes, llaves ni la cadena de conexión.
+Solo ids, estados y códigos de error. Nunca teléfonos completos (`•••1234`), nunca un BSUID entero (`u:•••<hasta 4 últimos, nunca más de la cuarta parte>`), textos de mensajes, llaves ni la cadena de conexión.
 Las líneas `entrante`, `respuesta`, `envio` y `usuario_cambio` usan esa máscara; `entrante` añade `via=<telefono|usuario|ambos>`.
 
 Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
