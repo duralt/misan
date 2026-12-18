@@ -699,8 +699,11 @@ begin
     v_comisiones := v_comisiones + 1;
   end loop;
 
-  -- 5) Las entregas de antes quedan hechas y el san, activo y migrado.
+  -- 5) Las entregas de antes quedan hechas y el san, activo y migrado. Marcar las entregas no es un cambio de la lista:
+  --    no se anota en «Cambios» (movimientos_sorteo), como hacen armar_san y borrar_san con misan.sin_anotar.
+  perform set_config('misan.sin_anotar', 'on', true);
   update public.fechas set entregada = true where san_id = p_san and n <= p_hasta;
+  perform set_config('misan.sin_anotar', '', true);
   update public.sanes set migracion = 'hecha', migrado_hasta = p_hasta where id = p_san;
   return jsonb_build_object('hasta', p_hasta, 'cuotas', v_cuotas, 'comisiones', v_comisiones, 'deben', v_debidas);
 end;

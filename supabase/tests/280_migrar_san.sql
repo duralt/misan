@@ -9,7 +9,7 @@
 -- San B (a la medida, medio número, comisión 5 %): 1 (hace 14 días) Ana 1 · 2 (hoy) Darío ½ + Junior ½ · 3 (en 14) Marisol 1.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(85);
+select plan(95);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -40,6 +40,26 @@ create function pg_temp.entregadas(k text) returns text language sql security de
 create function pg_temp.antes(k text, t text) returns int language sql security definer as $$
   select count(*)::int from public.pagos g join public.fechas f on f.id = g.fecha_id
    where f.san_id = current_setting(k)::uuid and g.antes_de_misan and g.tipo::text = t $$;
+-- huella del contenido de cada tabla de public salvo las que migrar_san escribe (pagos, fechas y sanes)
+create function pg_temp.huellas() returns jsonb language plpgsql security definer as $f$
+declare r record; v jsonb := '{}'; h text;
+begin
+  for r in select c.relname from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+            where ns.nspname = 'public' and c.relkind = 'r' and c.relname not in ('pagos', 'fechas', 'sanes') order by 1 loop
+    execute format('select md5(coalesce(string_agg(t::text, %L order by t::text), %L)) from public.%I t', '|', '', r.relname) into h;
+    v := v || jsonb_build_object(r.relname, h);
+  end loop;
+  return v;
+end $f$;
+-- las tablas que cambiaron desde la huella guardada en k
+create function pg_temp.cambiaron(k text) returns text language sql as $$
+  select coalesce(string_agg(a.key, ',' order by a.key), '') from jsonb_each_text(pg_temp.huellas()) a
+   where a.value is distinct from current_setting(k)::jsonb ->> a.key $$;
+create function pg_temp.como_servicio() returns void language plpgsql as $f$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+end $f$;
 create function pg_temp.mensajes() returns int language sql security definer as $$ select count(*)::int from public.mensajes $$;
 create function pg_temp.notificaciones() returns int language sql security definer as $$ select count(*)::int from public.notificaciones $$;
 -- id de miembro de un san por persona (o la persona sin la app)
@@ -185,6 +205,11 @@ select is(pg_temp.san('t.a') || ' ' || pg_temp.entregadas('t.a') || ' ' || pg_te
   'formando/pendiente/- 1:false,2:false,3:false,4:false,5:false,6:false 0/0', 'Lo que falló no guardó nada');
 
 -- ===== 6. migrar hasta la 3, con Eddy debiendo 1 cuota =====
+-- Con una foto vieja de la lista anotada (como la de un sorteo), marcar las entregas haría anotar «Cambios» si migrar no lo evitara.
+reset role;
+update public.sanes set foto_anotada = '{"miembros": []}'::jsonb where id = current_setting('t.a')::uuid;
+select set_config('t.huellas', pg_temp.huellas()::text, true);
+select pg_temp.como(pg_temp.p(6));
 select is(public.migrar_san(current_setting('t.a')::uuid, 3::smallint,
     jsonb_build_array(jsonb_build_object('miembro_id', current_setting('t.edd'), 'cuotas', 1))),
   '{"hasta": 3, "cuotas": 13, "comisiones": 3, "deben": 1}'::jsonb,
@@ -193,6 +218,9 @@ select is(pg_temp.san('t.a'), 'activo/hecha/3', 'El san queda activo, migrado y 
 select is(pg_temp.entregadas('t.a'), '1:true,2:true,3:true,4:false,5:false,6:false', 'Las fechas 1 a 3 quedan entregadas; las demás no');
 select is(pg_temp.mensajes(), current_setting('t.msj')::int, 'Ningún WhatsApp en la cola por lo de antes');
 select is(pg_temp.notificaciones(), current_setting('t.not')::int, 'Ninguna notificación por lo de antes');
+select is(pg_temp.q(format('select count(*) from public.movimientos_sorteo where san_id = %L', current_setting('t.a'))), '0',
+  'Migrar no deja nada en el historial de «Cambios» del san');
+select is(pg_temp.cambiaron('t.huellas'), '', 'migrar_san solo escribe en pagos, fechas y sanes: ninguna otra tabla cambia (ni historial, ni avisos, ni colas)');
 select is(pg_temp.q(format($q$select count(*) from public.pagos g join public.fechas f on f.id = g.fecha_id
      where f.san_id = %L and not (g.antes_de_misan and g.estado = 'confirmado' and g.revisado_por = %L and g.anotado_por = %L
        and g.revisado is not null and g.captura_path is null and f.n <= 3)$q$, current_setting('t.a'), pg_temp.p(6), pg_temp.p(6))),
@@ -331,7 +359,8 @@ select lives_ok($$ select public.armar_san(current_setting('t.b')::uuid,
 reset role;
 update public.miembros set estado = 'activo', unido = now() where san_id = current_setting('t.b')::uuid and estado = 'invitado';
 select pg_temp.como(pg_temp.p(6));
-select set_config('t.msj', pg_temp.mensajes()::text, true), set_config('t.not', pg_temp.notificaciones()::text, true);
+select set_config('t.msj', pg_temp.mensajes()::text, true), set_config('t.not', pg_temp.notificaciones()::text, true),
+       set_config('t.huellas', pg_temp.huellas()::text, true);
 select is(public.migrar_san(current_setting('t.b')::uuid, 2::smallint),
   '{"hasta": 2, "cuotas": 5, "comisiones": 3, "deben": 0}'::jsonb, 'Hasta la entrega de hoy, sin lista de quién debe: todos al día');
 select is(pg_temp.san('t.b') || ' ' || pg_temp.entregadas('t.b'), 'activo/hecha/2 1:true,2:true,3:false', 'El san B queda activo y migrado hasta la 2');
@@ -346,6 +375,7 @@ select is(pg_temp.q(format('select count(*) || ''/'' || count(*) filter (where a
      current_setting('t.b'))), '8/8', 'En el san B todos quedan al día en lo de antes');
 select is(pg_temp.mensajes() || '/' || pg_temp.notificaciones(), current_setting('t.msj') || '/' || current_setting('t.not'),
   'Migrar el san B tampoco avisa a nadie');
+select is(pg_temp.cambiaron('t.huellas'), '', 'y tampoco toca ninguna tabla fuera de pagos, fechas y sanes');
 
 -- ===== 11. Un san normal sigue igual =====
 select set_config('t.n', public.crear_san(jsonb_build_object('nombre','San normal','modalidad','por_numeros','frecuencia','a_medida','cuota',1000,
@@ -362,6 +392,27 @@ select throws_ok($$ select public.migrar_san(current_setting('t.n')::uuid, 1::sm
 select pg_temp.como(pg_temp.p(3));
 select is(pg_temp.err($$ select public.cambiar_orden('b0000000-0000-4000-8000-000000000002', 'sorteo_app') $$), 'ok',
   'Un san normal a mano sí puede pasar a sorteo, como siempre');
+
+
+-- ===== 12. Borrar sanes migrados como la limpieza de los robots (llave de servicio): ni el CHECK ni las FK estorban =====
+select pg_temp.como_servicio();
+select lives_ok($$ update public.pagos set revisado_por = null, captura_path = null
+    where antes_de_misan and fecha_id in (select id from public.fechas where san_id = current_setting('t.b')::uuid) $$,
+  'Soltar quién revisó un pago de antes (como borrar_mi_cuenta) no choca con el CHECK');
+select lives_ok($$ update public.cubiertas set pago_id = null where san_id in (current_setting('t.a')::uuid, current_setting('t.b')::uuid) $$,
+  'Limpieza: se sueltan las cubiertas');
+select lives_ok($$ delete from public.pagos where fecha_id in (select id from public.fechas where san_id in (current_setting('t.a')::uuid, current_setting('t.b')::uuid)) $$,
+  'Limpieza: se borran los pagos de los sanes migrados, también los de antes');
+select lives_ok($$ delete from public.cobros where fecha_id in (select id from public.fechas where san_id in (current_setting('t.a')::uuid, current_setting('t.b')::uuid)) $$,
+  'Limpieza: se borran los cobros');
+select lives_ok($$ delete from public.sanes where id in (current_setting('t.a')::uuid, current_setting('t.b')::uuid, current_setting('t.n')::uuid) $$,
+  'Limpieza: se borran los sanes (con sus fechas y su gente)');
+reset role;
+select is(pg_temp.q(format($q$select (select count(*) from public.sanes where id in (%1$L, %2$L)) || '/' || (select count(*) from public.fechas where san_id in (%1$L, %2$L))
+     || '/' || (select count(*) from public.miembros where san_id in (%1$L, %2$L))$q$, current_setting('t.a'), current_setting('t.b'))),
+  '0/0/0', 'No queda nada de los sanes migrados');
+select lives_ok($$ delete from auth.users where id = 'a0000000-0000-4000-8000-000000000006' $$,
+  'Y la cuenta de quien los organizaba se borra después, como hacen los robots');
 
 select * from finish();
 rollback;
