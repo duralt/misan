@@ -133,7 +133,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_id text := left(btrim(coalesce(p_mensaje_id, '')), 200);
   v_tel text; v_usr text; v_txt text; v_norm text; v_w text; v_cand text; v_persona uuid; v_nombre text; v_n integer; v_ok boolean;
-  v_arr uuid[]; v_nom text; v_cor text; v_quien text;
+  v_arr uuid[]; v_nom text; v_cor text; v_quien text; v_antes text; v_dest text;
   c_nada constant jsonb := jsonb_build_object('accion', 'nada', 'responder', null);
   c_invalido constant jsonb := jsonb_build_object('accion', 'codigo_invalido', 'responder', 'Ese código no sirve o ya venció. Entra a MiSan y pide uno nuevo.');
 begin
@@ -142,7 +142,9 @@ begin
   get diagnostics v_n = row_count;
   if v_n = 0 then return c_nada; end if;   -- el mismo webhook otra vez
 
-  v_tel := public.normalizar_telefono_cuenta(regexp_replace(left(coalesce(p_wa, ''), 40), '[^0-9]', '', 'g'));
+  -- p_wa solo es teléfono si TODO el valor son dígitos (con «+» delante como mucho): letras, punto o espacios = sin
+  -- teléfono. Un p_wa con forma de BSUID tampoco se toma como BSUID: eso solo llega por p_usuario.
+  v_tel := case when p_wa ~ '^\+?[0-9]{6,20}$' then public.normalizar_telefono_cuenta(regexp_replace(p_wa, '[^0-9]', '', 'g')) end;
   v_usr := public.wa_usuario_valido(p_usuario);
   if v_tel is null and v_usr is null then return c_nada; end if;
 
@@ -196,6 +198,7 @@ begin
       return c_invalido;
     end if;
     v_persona := v_arr[1];
+    v_antes := public.wa_destino(v_persona);
     if v_tel is not null then
       -- por teléfono: como siempre (valida el celular) y guarda el BSUID si vino
       v_ok := public.wa_comprobar(v_persona, v_tel) and (v_usr is null or public.wa_usuario_libre(v_persona, v_usr));
@@ -228,6 +231,15 @@ begin
     on conflict (persona_id) do update
       set canales = case when 'whatsapp'::public.canal = any (a.canales) then a.canales else array_append(a.canales, 'whatsapp'::public.canal) end;
     delete from public.wa_codigos where persona_id = v_persona;
+    -- Aviso dentro de la app (solo notificaciones, nunca por WhatsApp) a la dueña de la cuenta, por si no fue ella.
+    -- Una vez por cada WhatsApp (huella de su destino): reconectar el mismo no lo repite.
+    v_dest := public.wa_destino(v_persona);
+    if v_dest is not null and v_dest is distinct from v_antes
+       and not exists (select 1 from public.notificaciones n where n.persona_id = v_persona and n.tipo = 'whatsapp_conectado'
+                         and n.datos ->> 'huella' = public.wa_hash('wa:' || v_dest)) then
+      perform public.aviso(v_persona, 'whatsapp_conectado', 'Se conectó un WhatsApp a tu cuenta. Si no fuiste tú, quítalo en Perfil.',
+                           jsonb_build_object('huella', public.wa_hash('wa:' || v_dest)));
+    end if;
     select nullif(btrim(pe.nombre), '') into v_nombre from public.personas pe where pe.id = v_persona;
     update public.wa_entrantes set accion = 'vinculado' where mensaje_id = v_id;
     return jsonb_build_object('accion', 'vinculado',

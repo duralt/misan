@@ -4,7 +4,7 @@
 -- DO.PRUEBA000N: todo inventado.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(99);
+select plan(117);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -103,6 +103,8 @@ select is(public.wa_recibir('18095550001', 'Sí', 'tres-2'), '{"accion":"nada","
 select is(public.wa_recibir('no es un número', 'baja', 'tres-3') ->> 'accion', 'nada', 'Tres argumentos: un remitente inválido se ignora');
 reset role;
 select is(pg_temp.fila(1), '+18095550001|true|-|false|true', 'Por teléfono sin BSUID: celular validado, sin BSUID');
+select is(pg_temp.q($$ select count(*) || '|' || min(texto) from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000001' and tipo = 'whatsapp_conectado' $$),
+  '1|Se conectó un WhatsApp a tu cuenta. Si no fuiste tú, quítalo en Perfil.', 'Al conectar por teléfono, la dueña recibe un aviso en la app');
 select is(pg_temp.q($$ select public.wa_destino('a0000000-0000-4000-8000-000000000001') $$), '18095550001', 'Su destino es el teléfono en dígitos');
 
 -- ===== 3. Conectada por teléfono que escribe con teléfono + BSUID: se completa su BSUID =====
@@ -129,6 +131,14 @@ select is(pg_temp.llega('', 'sí', 'b4-4', 'DO.PRUEBA0004'),
   'Con el SÍ de ese BSUID (teléfono vacío) queda conectada');
 select is(pg_temp.llega('', 'sí', 'b4-4', 'DO.PRUEBA0004'), '{"accion":"nada","responder":null}'::jsonb, 'El mismo mensaje otra vez no hace nada');
 select is(pg_temp.q($$ select count(*) from public.wa_entrantes where mensaje_id = 'b4-4' $$), '1', 'Y se anotó una sola vez');
+select is(pg_temp.q($$ select count(*) from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004' and tipo = 'whatsapp_conectado' $$), '1',
+  'Al conectar por BSUID también recibe el aviso en la app, una sola vez');
+select is(pg_temp.q($$ select count(*) from public.mensajes where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), '0', 'Ese aviso no sale por WhatsApp ni por otro canal');
+select pg_temp.como(pg_temp.p(4));
+select is((select texto || '|' || coalesce(pendiente, false) from public.mis_avisos(50) where tipo = 'whatsapp_conectado'),
+  'Se conectó un WhatsApp a tu cuenta. Si no fuiste tú, quítalo en Perfil.|false', 'La app lo lee tal cual en mis_avisos, como aviso informativo');
+select ok(position('PRUEBA' in (select datos::text from public.mis_avisos(50) where tipo = 'whatsapp_conectado')) = 0, 'El aviso no lleva el BSUID');
+reset role;
 select is(pg_temp.fila(4), '+18095550004|false|DO.PRUEBA0004|true|true', 'Conectar por BSUID no toca el celular ni lo valida');
 select is(pg_temp.q($$ select 'whatsapp' = any (canales::text[]) from public.ajustes_avisos where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'true',
   'Conectar por BSUID añade whatsapp a sus canales');
@@ -145,6 +155,8 @@ select is(pg_temp.llega(null, current_setting('t.c4'), 'b4-5', 'DO.PRUEBA0004') 
 select is(pg_temp.llega(null, 'si', 'b4-6', 'DO.PRUEBA0004') ->> 'accion', 'vinculado', 'Y se vuelve a conectar');
 select is(pg_temp.fila(4), '+18095550004|false|DO.PRUEBA0004|true|true', 'Queda igual que antes');
 select is(pg_temp.q($$ select count(*) from public.personas_privado where wa_usuario = 'DO.PRUEBA0004' $$), '1', 'El BSUID sigue en una sola cuenta');
+select is(pg_temp.q($$ select count(*) from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000004' and tipo = 'whatsapp_conectado' $$), '1',
+  'Reconectar el mismo WhatsApp no repite el aviso');
 
 -- ===== 5. Un BSUID no entra en dos cuentas =====
 select pg_temp.codigo(5);
@@ -242,6 +254,11 @@ select is(pg_temp.q($$ select estado::text || ':' || error from public.mensajes 
 -- Yokasta (por teléfono) se da de baja escribiendo solo con su BSUID
 select is(pg_temp.llega(null, 'stop', 'baja-3', 'DO.PRUEBA0001') ->> 'accion', 'baja', 'Quien se conectó por teléfono se da de baja con su BSUID');
 select is(pg_temp.fila(1), '+18095550001|true|-|false|false', 'Su celular sigue validado; el permiso y el BSUID se van');
+select pg_temp.codigo(1);
+select is(pg_temp.llega('18095550001', current_setting('t.c1'), 'rec-1', null) ->> 'accion', 'por_confirmar', 'Yokasta vuelve a pedir conectar el mismo WhatsApp');
+select is(pg_temp.llega('18095550001', 'sí', 'rec-2', null) ->> 'accion', 'vinculado', 'Y se conecta otra vez');
+select is(pg_temp.q($$ select count(*) from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000001' and tipo = 'whatsapp_conectado' $$), '1',
+  'Tras una BAJA, reconectar el mismo WhatsApp no repite el aviso');
 -- quitar desde la app
 select pg_temp.como(pg_temp.p(2));
 select public.wa_quitar();
@@ -254,6 +271,22 @@ select is(pg_temp.llega(null, 'Mi código es ABCDEF', 'inv-1', 'do.prueba'), '{"
 select is(pg_temp.llega('', 'baja', 'inv-2', ''), '{"accion":"nada","responder":null}'::jsonb, 'Sin teléfono ni BSUID: se ignora sin error');
 select is(pg_temp.llega(null, 'baja', 'inv-3', 'DO.' || repeat('A', 129)), '{"accion":"nada","responder":null}'::jsonb, 'BSUID demasiado largo: se ignora');
 select ok(pg_temp.err($$ select public.wa_recibir(null, 'hola', null, 'DO.PRUEBA0004') $$) like '%dato_invalido%', 'Sin id de mensaje se rechaza, como antes');
+-- p_wa solo es teléfono si todo son dígitos (con «+» como mucho); un p_wa con forma de BSUID no es BSUID
+select pg_temp.codigo(3);
+select is(pg_temp.llega('1809 555 0003', 'Mi código es ' || current_setting('t.c3'), 'w-1', null), '{"accion":"nada","responder":null}'::jsonb,
+  'Un teléfono con espacios es «sin teléfono»: sin BSUID se ignora');
+select is(pg_temp.llega('DO.1234567890', 'Mi código es ' || current_setting('t.c3'), 'w-2', null), '{"accion":"nada","responder":null}'::jsonb,
+  'Un p_wa con forma de BSUID no es teléfono ni BSUID: se ignora');
+select is(pg_temp.llega('DO.1234567890', 'baja', 'w-2b', null), '{"accion":"nada","responder":null}'::jsonb, 'Ni para dar de baja');
+select is(pg_temp.llega('DO.1234567890', 'Mi código es ' || current_setting('t.c3'), 'w-3', 'DO.PRUEBA0003') ->> 'accion', 'por_confirmar',
+  'Con p_usuario, un p_wa con forma de BSUID cuenta como sin teléfono');
+select is(pg_temp.q($$ select coalesce(confirma_tel, '-') || '|' || confirma_usuario from public.wa_codigos where persona_id = 'a0000000-0000-4000-8000-000000000003' $$), '-|DO.PRUEBA0003',
+  'La espera es solo por el BSUID de p_usuario');
+select pg_temp.codigo(3);
+select is(pg_temp.llega('+18095550003', 'Mi código es ' || current_setting('t.c3'), 'w-4', null) ->> 'accion', 'por_confirmar', 'Un teléfono con «+» y dígitos sigue valiendo');
+select is(pg_temp.q($$ select confirma_tel from public.wa_codigos where persona_id = 'a0000000-0000-4000-8000-000000000003' $$), '+18095550003', 'Y la espera es por ese teléfono');
+select is(pg_temp.llega('18095550003', 'SÍ', 'w-5', null) ->> 'accion', 'vinculado', 'Su SÍ conecta como siempre');
+select is(pg_temp.fila(3), '+18095550003|true|-|false|true', 'Junior queda conectado por teléfono');
 
 -- ===== 13. Borrar la cuenta suelta el BSUID =====
 select pg_temp.como(pg_temp.p(6));
