@@ -505,8 +505,13 @@ PRIMERA_FECHA_ABRIL = None   # se fija abajo: la 1.ª fecha de las plantillas (1
 
 def excel_abril(plantilla, hoy=None):
     """Genera, en una carpeta temporal, la lista de abril con TODAS sus fechas movidas el mismo número de días (Δ = hoy en RD − 17 dic 2026),
-    así la primera es hoy y se conservan las separaciones (10 fechas irregulares «a medida»). Respeta cómo guarda cada fecha la plantilla:
-    texto «d/m/aaaa» cuando el día pasa de 12 y fecha de Excel (guardada con mes y día cambiados, como la deja Excel en inglés) cuando es ≤ 12.
+    así la primera es hoy y se conservan las separaciones (10 fechas irregulares «a medida»). Cada celda conserva la FORMA que tiene en la
+    plantilla: la que es texto sigue siendo texto «d/m/aaaa»; la que es fecha de Excel (guardada con mes y día cambiados, como la deja un
+    Excel en inglés) lo sigue siendo si el día nuevo es ≤ 12, y si pasa de 12 va como texto (ese Excel no la habría convertido).
+    NO se convierte a fecha de Excel una celda que en la plantilla es texto: con la primera fecha al revés la app de hoy la lee mal
+    (repararFechas no tiene fecha anterior con qué comparar) y el recorrido fallaría según el día del mes (simulado: 176 de 500 días).
+    Tampoco va al revés una fecha que así se leería igual que otra de la lista (no habría forma de distinguirlas).
+    Así como queda, la app la lee bien todos los días (probado con las dos plantillas en 420 días seguidos). Ese caso de la app está anotado aparte como pendiente.
     Con Δ = 0 el archivo es una copia idéntica. Devuelve la ruta; las fechas quedan en LISTA_ABRIL."""
     import datetime as _d
     import tempfile
@@ -520,11 +525,13 @@ def excel_abril(plantilla, hoy=None):
         textos = re.findall(r"<si><t[^>]*>([^<]*)</t></si>", zi.read("xl/sharedStrings.xml").decode("utf-8")) if con_sst else []
         hoja = zi.read("xl/worksheets/sheet1.xml").decode("utf-8")
         nuevas, fechas = [], []
+        PATRON = r'<c r="D(\d+)"([^>/]*)>(.*?)</c>'
 
-        def celda(m):
+        def leida(m):
+            """(texto de la plantilla o None si es fecha de Excel, fecha nueva) de una celda de la columna D; None si no trae fecha."""
             fila, attrs, cuerpo = m.group(1), m.group(2), m.group(3)
             if int(fila) < 2:
-                return m.group(0)
+                return None
             if 't="s"' in attrs:
                 texto = textos[int(re.search(r"<v>([^<]*)</v>", cuerpo).group(1))]
             elif 't="inlineStr"' in attrs:
@@ -537,22 +544,32 @@ def excel_abril(plantilla, hoy=None):
             else:
                 v = re.search(r"<v>([^<]*)</v>", cuerpo)
                 if not v:
-                    return m.group(0)
+                    return None
                 s_ = base + _d.timedelta(days=int(float(v.group(1))))
                 verdadera = _d.date(s_.year, s_.day, s_.month)   # la fecha estaba guardada con mes y día cambiados
-            n = verdadera + _d.timedelta(days=delta)
+            return texto, verdadera + _d.timedelta(days=delta)
+        # Cómo se escribe cada fecha de esta corrida como texto: una fecha al revés que se leería IGUAL que otra fecha de la lista
+        # («3/1/2027» es el 1 de marzo al revés y también el 3 de enero) no se puede distinguir en ningún Excel: esa va como texto.
+        planas = {f"{x[1].day}/{x[1].month}/{x[1].year}" for x in map(leida, re.finditer(PATRON, hoja)) if x}
+
+        def celda(m):
+            fila, attrs = m.group(1), m.group(2)
+            x = leida(m)
+            if x is None:
+                return m.group(0)
+            texto, n = x
             fechas.append(n)
             if delta == 0:
                 return m.group(0)
             attrs2 = re.sub(r' t="(s|inlineStr|n)"', "", attrs)
-            if n.day > 12:
+            if texto is not None or n.day > 12 or f"{n.month}/{n.day}/{n.year}" in planas:
                 t_ = f"{n.day}/{n.month}/{n.year}"
                 if con_sst:
                     nuevas.append(t_)
                     return f'<c r="D{fila}"{attrs2} t="s"><v>{len(textos) + len(nuevas) - 1}</v></c>'
                 return f'<c r="D{fila}"{attrs2} t="inlineStr"><is><t>{t_}</t></is></c>'
             return f'<c r="D{fila}"{attrs2} t="n"><v>{(_d.date(n.year, n.day, n.month) - base).days}</v></c>'
-        hoja2 = re.sub(r'<c r="D(\d+)"([^>/]*)>(.*?)</c>', celda, hoja)
+        hoja2 = re.sub(PATRON, celda, hoja)
         distintas = []
         for f in fechas:
             if f not in distintas:

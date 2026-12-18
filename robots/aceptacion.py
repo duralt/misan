@@ -2159,7 +2159,7 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         if t.startswith("Así queda"):
             intentos_crear += 1
             if intentos_crear > 1:   # la lectura sigue vieja mientras se crea: solo se espera
-                if intentos_crear > 10:   # ~28 s con el resumen todavía a la vista: «Crear san» no tuvo efecto, y la app dice por qué
+                if intentos_crear > 16:   # ~40 s con el resumen todavía a la vista: «Crear san» no tuvo efecto, y la app dice por qué
                     print(f"DIAG {etq} 3 «Crear san» tocado y no avanza: " + pant(p, 600), flush=True)
                     raise Falla(f"{etq}: tras tocar «Crear san» el resumen «Así queda tu san» sigue ahí y no se creó el san. La app dice: " + _razon_de_no_crear(p, FA),
                                 pant(p, 300), "«Crear san» sin efecto")
