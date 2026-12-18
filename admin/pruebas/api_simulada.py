@@ -46,6 +46,40 @@ def qr_falso():
     return svg  # el servidor real devuelve el SVG crudo; supabase-js le antepone «data:image/svg+xml;utf-8,»
 
 
+PWN_OP = '<script>window.__pwn=1</script><img src=x onerror="window.__pwn=2"> y <b>negrita</b>'
+
+
+def _hace(segundos):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - segundos))
+
+
+def opiniones_base():
+    """12 opiniones inventadas (2 de cuentas de prueba), de la más nueva a la más vieja."""
+    d = 86400
+    return [
+        {"id": "o01", "creado": _hace(2 * 3600), "puntaje": 5, "comentario": "Muy fácil de usar, el san quedó claro desde el primer día.", "momento": "tras_pagar", "version": "0.38.1", "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
+        {"id": "o02", "creado": _hace(d + 3600), "puntaje": 4, "comentario": None, "momento": "tras_pagar", "version": "0.38.1", "persona": {"id": "p2", "nombre": "Luis Mota Prueba"}, "de_prueba": False},
+        {"id": "o03", "creado": _hace(2 * d), "puntaje": 5, "comentario": "Me gustó.", "momento": None, "version": None, "persona": {"id": "p3", "nombre": None}, "de_prueba": False},
+        {"id": "o04", "creado": _hace(3 * d), "puntaje": 5, "comentario": PWN_OP, "momento": "tras_pagar", "version": "0.37.0", "persona": {"id": "p4", "nombre": "Rosa Ejemplo"}, "de_prueba": False},
+        {"id": "o05", "creado": _hace(5 * d), "puntaje": 5, "comentario": "Todo bien, solo que tarda un poco en abrir.", "momento": "tras_pagar", "version": "0.37.0", "persona": {"id": "p5", "nombre": "Mario Inventado"}, "de_prueba": False},
+        {"id": "o06", "creado": _hace(9 * d), "puntaje": 3, "comentario": "Regular. Me costó encontrar dónde subir el comprobante.", "momento": None, "version": "0.36.2", "persona": {"id": "p6", "nombre": "Ana Falsa Ejemplo"}, "de_prueba": False},
+        {"id": "o07", "creado": _hace(12 * d), "puntaje": 4, "comentario": "Bien.", "momento": "tras_pagar", "version": "0.36.2", "persona": {"id": "p7", "nombre": "Pedro Muestra"}, "de_prueba": False},
+        {"id": "o08", "creado": _hace(15 * d), "puntaje": 4, "comentario": None, "momento": None, "version": None, "persona": {"id": "p8", "nombre": "Julia Dato"}, "de_prueba": False},
+        {"id": "o09", "creado": _hace(20 * d), "puntaje": 2, "comentario": "No me llegó el aviso del pago.", "momento": "tras_pagar", "version": "0.35.0", "persona": {"id": "p9", "nombre": "Tomás Ficticio"}, "de_prueba": False},
+        {"id": "o10", "creado": _hace(25 * d), "puntaje": 5, "comentario": "Excelente.", "momento": "tras_pagar", "version": "0.35.0", "persona": {"id": "p10", "nombre": "Elena Simulada"}, "de_prueba": False},
+        {"id": "o11", "creado": _hace(4 * 3600), "puntaje": 1, "comentario": "Cuenta de prueba, ignorar.", "momento": None, "version": "0.38.1", "persona": {"id": "p11", "nombre": "Cuenta QA Uno"}, "de_prueba": True},
+        {"id": "o12", "creado": _hace(6 * d), "puntaje": 2, "comentario": None, "momento": None, "version": None, "persona": {"id": "p12", "nombre": None}, "de_prueba": True},
+    ]
+
+
+def opiniones_resumen(filas):
+    por = {str(n): sum(1 for f in filas if f["puntaje"] == n) for n in range(1, 6)}
+    corte = time.time() - 7 * 86400
+    ult = sum(1 for f in filas if time.mktime(time.strptime(f["creado"], "%Y-%m-%dT%H:%M:%SZ")) - time.timezone >= corte)
+    prom = round(sum(f["puntaje"] for f in filas) / len(filas), 2) if filas else None
+    return por, ult, prom
+
+
 def datos_base():
     t = "2026-12-1"
     return {
@@ -93,6 +127,7 @@ def datos_base():
              "estado": "resuelto", "nota_interna": "Se reenvió.", "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
         ]},
         "admin_reporte_marcar": None,
+        "admin_opiniones": {"filas": opiniones_base()},
         "admin_avisos": {"por_canal": [
             {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
             {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],
@@ -239,6 +274,11 @@ class Api:
             filas = [f for f in self.datos[fn]["filas"] if estado is None or f["estado"] == estado]
             desde, limite = cuerpo.get("p_desde", 0), cuerpo.get("p_limite", 50)
             return self._json(ruta, {"total": len(filas), "filas": filas[desde:desde + limite]})
+        if fn == "admin_opiniones":
+            filas = [f for f in self.datos[fn]["filas"] if cuerpo.get("p_con_prueba") or not f["de_prueba"]]
+            desde, limite = cuerpo.get("p_desde", 0), cuerpo.get("p_limite", 50)
+            por, ult, prom = opiniones_resumen(filas)
+            return self._json(ruta, {"total": len(filas), "promedio": prom, "por_puntaje": por, "ultimos_7_dias": ult, "filas": filas[desde:desde + limite]})
         if fn in ("admin_personas", "admin_sanes", "admin_bitacora"):
             d = self.datos[fn]
             desde = cuerpo.get("p_desde", 0)

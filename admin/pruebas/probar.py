@@ -1017,6 +1017,127 @@ def reportes_sin_campos_nuevos_se_ven_como_antes(nav, base):
     c.limpio(); c.cerrar()
 
 
+# ---------- Reportes · Opiniones ----------
+def _opiniones(c):
+    p = c.page
+    c.seccion("Reportes")
+    p.get_by_role("tab", name="Opiniones").click()
+    return p
+
+
+def _sin_desborde(p, ancho):
+    malos = p.evaluate("""(w) => [...document.querySelectorAll('#panel *')].filter(e => { const r = e.getBoundingClientRect();
+        return r.width > 0 && (r.right > w + 1 || r.left < -1); }).map(e => e.className || e.tagName).slice(0, 6)""", ancho)
+    assert not malos, f"{ancho}px: {malos}"
+    assert p.evaluate("document.documentElement.scrollWidth") <= ancho, "hay desplazamiento horizontal"
+
+
+@prueba
+def opiniones_selector_cabecera_barras_y_lista(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = c.entrar()
+    c.seccion("Reportes")
+    tabs = p.locator("#panel .selector-reportes [role=tab]")
+    assert [t.strip() for t in tabs.all_inner_texts()] == ["Reportes", "Opiniones"]
+    expect(tabs.nth(0)).to_have_attribute("aria-selected", "true")
+    expect(p.locator("#panel .filtros button")).to_have_count(4)
+    tabs.nth(1).click()
+    expect(tabs.nth(1)).to_have_attribute("aria-selected", "true")
+    expect(p.locator("#panel .cab-sub")).to_have_text("La nota y el comentario que la gente deja cuando la app le pregunta qué tal le va.")
+    tabs.nth(0).click()
+    expect(p.locator("#panel .cab-sub")).to_have_text("Lo que la gente escribe desde «Reportar un problema» y los errores que manda la app.")
+    tabs.nth(1).click()
+    expect(p.locator("#panel .opiniones-resumen")).to_contain_text("4.2 de 5")
+    assert api.llamadas_a("admin_opiniones")[0] == {"p_limite": 50, "p_desde": 0, "p_con_prueba": False}, api.llamadas_a("admin_opiniones")
+    expect(p.locator("#panel .nota-cuenta")).to_contain_text("10 opiniones · 5 en los últimos 7 días")
+    barras = p.locator("#panel .barra-fila")
+    expect(barras).to_have_count(5)
+    assert [b.split()[0] for b in barras.all_inner_texts()] == ["5", "4", "3", "2", "1"]
+    expect(barras.nth(0).locator(".barra-cant")).to_have_text("5")
+    assert float(p.evaluate("getComputedStyle(document.querySelector('.barra-relleno')).width.replace('px','')")) > 0
+    filas = p.locator("#panel .opinion")
+    expect(filas).to_have_count(10)
+    expect(filas.nth(0).locator(".marcas")).to_have_attribute("aria-label", "5 de 5")
+    expect(filas.nth(0).locator(".estrella.llena")).to_have_count(5)
+    expect(filas.nth(1).locator(".estrella.llena")).to_have_count(4)
+    expect(filas.nth(0)).to_contain_text("Carmen Peña Ejemplo")
+    expect(filas.nth(0)).to_contain_text("hace 2 h")
+    expect(filas.nth(0)).to_contain_text("Tras pagar · versión 0.38.1")
+    expect(filas.nth(1)).to_contain_text("Sin comentario")
+    expect(filas.nth(2)).to_contain_text("Sin nombre")
+    expect(p.locator("#panel .opinion-prueba")).to_have_count(0)
+    expect(p.locator("#panel .opinion", has_text="Cuenta QA")).to_have_count(0)
+    # el texto del servidor va como texto
+    expect(filas.nth(3).locator(".opinion-texto")).to_have_text(sim.PWN_OP)
+    assert p.evaluate("window.__pwn") is None
+    expect(p.locator("#panel .opinion b")).to_have_count(0)
+    _sin_desborde(p, 390)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def opiniones_interruptor_de_prueba(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = c.entrar(); _opiniones(c)
+    inter = p.get_by_role("switch", name="Incluir cuentas de prueba")
+    expect(inter).not_to_be_checked()
+    inter.check(force=True)
+    expect(p.locator("#panel .opinion")).to_have_count(12)
+    assert api.llamadas_a("admin_opiniones")[-1] == {"p_limite": 50, "p_desde": 0, "p_con_prueba": True}
+    expect(p.locator("#panel .opinion-prueba")).to_have_count(2)
+    expect(p.locator("#panel .opinion-prueba").first).to_have_text("Prueba")
+    expect(p.locator("#panel .nota-cuenta")).to_contain_text("12 opiniones")
+    expect(p.get_by_role("switch", name="Incluir cuentas de prueba")).to_be_checked()
+    p.get_by_role("switch", name="Incluir cuentas de prueba").uncheck(force=True)
+    expect(p.locator("#panel .opinion")).to_have_count(10)
+    assert api.llamadas_a("admin_opiniones")[-1]["p_con_prueba"] is False
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def opiniones_ver_mas_pagina_de_50(nav, base):
+    filas = []
+    for i in range(60):
+        filas.append({"id": f"x{i}", "creado": sim._hace(3600 * (i + 1)), "puntaje": (i % 5) + 1, "comentario": f"Opinión inventada {i}", "momento": None, "version": "0.38.1",
+                      "persona": {"id": f"q{i}", "nombre": f"Persona Ejemplo {i}"}, "de_prueba": False})
+    api = sim.Api(datos={"admin_opiniones": {"filas": filas}}); c = Ctx(nav, base, api, 390, 844); p = c.entrar(); _opiniones(c)
+    expect(p.locator("#panel .opinion")).to_have_count(50)
+    expect(p.locator("#panel .pie-lista")).to_contain_text("50 de 60 opiniones")
+    p.get_by_role("button", name="Ver más").click()
+    expect(p.locator("#panel .opinion")).to_have_count(60)
+    assert api.llamadas_a("admin_opiniones")[-1] == {"p_limite": 50, "p_desde": 50, "p_con_prueba": False}
+    expect(p.get_by_role("button", name="Ver más")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def opiniones_vacio_y_error(nav, base):
+    api = sim.Api(datos={"admin_opiniones": {"filas": []}}); c = Ctx(nav, base, api, 390, 844); p = c.entrar(); _opiniones(c)
+    expect(p.locator("#panel .opiniones-lista")).to_contain_text("Todavía no hay opiniones.")
+    expect(p.locator("#panel .opiniones-resumen")).to_have_count(0)
+    expect(p.get_by_role("switch", name="Incluir cuentas de prueba")).to_be_visible()
+    c.limpio(); c.cerrar()
+    api = sim.Api(errores={"admin_opiniones": "falla_inventada"}); c = Ctx(nav, base, api, 390, 844); p = c.entrar(); _opiniones(c)
+    expect(p.locator("#panel .opiniones-lista .error")).to_be_visible()
+    expect(p.locator("#panel .opinion")).to_have_count(0)
+    c.cerrar()
+
+
+@prueba
+def opiniones_en_escritorio_y_reportes_sigue_igual(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1440, 900); p = c.entrar(); _opiniones(c)
+    expect(p.locator("#panel .opinion")).to_have_count(10)
+    _sin_desborde(p, 1440)
+    p.get_by_role("tab", name="Reportes").click()
+    expect(p.locator("#panel .filtros button")).to_have_count(4)
+    expect(p.locator("#panel .reporte-ficha")).to_contain_text("Carmen Peña Ejemplo")
+    p.get_by_role("button", name="Ver su ficha").click()
+    expect(p.locator(".ficha-cab h2")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .selector-reportes")).to_be_hidden()
+    p.get_by_role("button", name="Volver a Reportes").click()
+    expect(p.locator("#panel .selector-reportes")).to_be_visible()
+    expect(p.locator("#panel .reporte-ficha")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
