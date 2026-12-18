@@ -968,7 +968,8 @@ def exige_enlace_por_persona(p, etq):
 
 def flujo_excel(R, ganchos=None):
     """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
-    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx")
+    # Fechas VIVAS: la plantilla trae fechas fijas y la app propone las fechas desde «hoy»; se genera la lista de esta corrida.
+    ruta = u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
     p = g.abrir(R)
     toco_nuevo_san(p)
     toco(p, r"Traerlo de Excel", "Traerlo de Excel", espera=12)
@@ -1015,6 +1016,18 @@ def flujo_excel(R, ganchos=None):
                 if not hay(p, r"Manda a cada persona su enlace"):
                     raise
             p.wait_for_timeout(5000)
+            for _e in range(14):   # hasta ~12 s más: el servidor puede tardar en crear el san
+                if hay(p, r"Manda a cada persona su enlace") or not (pregunta_actual(p) or "").startswith("Así queda"):
+                    break
+                p.wait_for_timeout(900)
+            if not hay(p, r"Manda a cada persona su enlace") and (pregunta_actual(p) or "").startswith("Así queda"):
+                # «Crear san» no tuvo efecto: la app dice junto al botón por qué (p. ej. «Fila 1 · …: el 17 dic 2026 no es una fecha de este san»).
+                lineas = [x for x in u.leidos(p)]
+                razon = [x for x in lineas if re.match(r"\s*Fila \d+", x) or re.search(r"no es una fecha de este san|Falta |Revisa |Corrige |Se perdió|Así nadie ahorra", x)]
+                raise Falla("Excel: tras tocar «Crear san» el resumen «Así queda tu san» sigue ahí y no se creó el san. La app dice: "
+                            + (" | ".join(u.limpio(x)[:200] for x in razon[:3]) or "(no se lee ninguna razón junto al botón)")
+                            + f" · Fechas de esta corrida: {', '.join(f.isoformat() for f in u.LISTA_REAL.get('fechas', []))}",
+                            leido(p), "«Crear san» sin efecto")
             continue
         if ganchos and ganchos.get("pregunta"):
             ganchos["pregunta"](p, t)
@@ -1053,7 +1066,8 @@ def r3():
     fa, fp = sorted(por.get(ana["id"], [])), sorted(por.get(pedro["id"], []))
     exige(len(fa) == 2 and len(set(fa)) == 2 and len(fp) == 2 and len(set(fp)) == 2, "quien organiza y la fila 4 deben tener DOS cobros cada una, en fechas distintas", p,
           base + f"; fechas de la fila 1: {fa}; de la fila 4: {fp}")
-    exige("2026-12-17" in fa and "2027-01-17" in fp, "la fecha escrita en su fila del Excel debe ser una de sus dos", p, base + f"; fila 1 {fa}; fila 4 {fp}")
+    f_ex = [f.isoformat() for f in u.LISTA_REAL["fechas"]]   # las fechas de la lista de ESTA corrida (1.ª fila y 4.ª fila)
+    exige(f_ex[0] in fa and f_ex[1] in fp, "la fecha escrita en su fila del Excel debe ser una de sus dos", p, base + f"; fila 1 {fa} (esperada {f_ex[0]}); fila 4 {fp} (esperada {f_ex[1]})")
     exige(len(filas) == 4 and len(cod) == 4, "«Invitaciones» debe tener 4 filas «Enviar invitación» (todas menos quien organiza)", p, base + f"; filas en pantalla {len(filas)}")
     exige(any(re.search(r"Enviar a (todos|los \d+ que faltan), uno por uno", x) for x in pant), "debe estar «Enviar a los n que faltan, uno por uno»", p, base)
     # cada mensaje con sus números, lo que paga y TODAS sus fechas
@@ -1199,6 +1213,8 @@ def r13():
     Lu = g.cuenta("r13l", "Luis", "Gomez", creadas=g.CREADAS)
     g.cuenta_de_cobro(R, "Banco Popular", "7801234500")
     p = flujo_excel(R)
+    F = u.LISTA_REAL["fechas"]   # las 7 fechas de la lista de esta corrida (la 1.ª es hoy en RD)
+    D = F[0].day
     p.wait_for_timeout(2500)
     sanes = g.sdb(f"sanes?organizadora_id=eq.{R.id}&select=*&order=creado.desc") or []
     exige(len(sanes) == 1, "preparación: debe haber UN san creado desde el Excel", p, f"{len(sanes)} sanes")
@@ -1307,28 +1323,28 @@ def r13():
         toco(qo, r"^Cobros$", "pestaña Cobros")
         qo.wait_for_timeout(2000)
         for _k in range(8):
-            if hay(qo, r"^(?i:lunes) 17 may 2027"):
+            if hay(qo, rf"^(?i:{re.escape(u.dia_es(F[5]))}) {F[5].day} {u.MESES3[F[5].month - 1]} {F[5].year}"):
                 break
             g.rodar(qo, 450)
             qo.wait_for_timeout(500)
         base_t = set(u.leidos(qo))
-        toco(qo, r"^(?i:lunes) 17 may 2027", "la tarjeta de Luis en la ronda")
+        toco(qo, rf"^(?i:{re.escape(u.dia_es(F[5]))}) {F[5].day} {u.MESES3[F[5].month - 1]} {F[5].year}", "la tarjeta de Luis en la ronda")
         qo.wait_for_timeout(2500)
         nuevo_t = [x for x in u.leidos(qo) if x not in base_t]
         print("DIAG R13 H3b tras tocar la tarjeta de Luis (organiza, san formando), nuevo en el árbol: " + (norm(" | ".join(nuevo_t))[:500] or "(nada nuevo)"), flush=True)
         g.foto(qo, "r13-hoja-cobro-luis", "R13: hoja del cobro de Luis vista por quien organiza (san formándose)", "Cobros → tarjeta de Luis", abajo=False)
         hoja = norm(" | ".join(nuevo_t))
-        exige(re.search(r"Luis G\. cobra RD\$7,000 el lunes 17 may 2027\.", hoja) and "Quién le paga y cuánto sale cuando empiece el san." in hoja and "RD$0" not in hoja,
+        exige(re.search(r"Luis G\. cobra RD\$7,000 el " + re.escape(u.corta(F[5])) + r"\.", hoja) and "Quién le paga y cuánto sale cuando empiece el san." in hoja and "RD$0" not in hoja,
               "H3: la hoja del cobro de otra persona con el san formándose", qo, hoja[:300])
 
     def paso_h12():
         malos = []
         pm = next((t for n, t in E["msgs"].items() if n.startswith("Pedro")), "")
         lm = next((t for n, t in E["msgs"].items() if n.startswith("Luis")), "")
-        for frase in ("llevas 2 números y pagas RD$2,000 cada mes (el día 17). Cobras 2 veces, RD$7,000 cada vez: el domingo 17 de enero y el miércoles 17 de marzo. Entra aquí",):
+        for frase in (f"llevas 2 números y pagas RD$2,000 cada mes (el día {D}). Cobras 2 veces, RD$7,000 cada vez: el {u.larga_sin_anio(F[1])} y el {u.larga_sin_anio(F[3])}. Entra aquí",):
             if frase not in norm(pm):
                 malos.append(f"mensaje de Pedro sin «{frase}»")
-        for frase in ("llevas 1 número y pagas RD$1,000 cada mes (el día 17)", "Cobras RD$7,000 el"):
+        for frase in (f"llevas 1 número y pagas RD$1,000 cada mes (el día {D})", "Cobras RD$7,000 el"):
             if frase not in norm(lm):
                 malos.append(f"mensaje de Luis sin «{frase}»")
         exige(not malos and pm and lm, "H12: el WhatsApp de invitación debe decir lo que cobra", None, "; ".join(malos)[:300] + f"; Pedro: {norm(pm)[:260]}; Luis: {norm(lm)[:260]}")
@@ -1336,11 +1352,11 @@ def r13():
     def paso_h1():
         malos = []
         tp, tl = E["tarjeta_pedro"], E["tarjeta_luis"]
-        for rot, frase in (("Pagas", "Pagas RD$2,000 cada mes, el día 17 (2 números × RD$1,000), en 5 de las 7 fechas: RD$10,000 en total."), ("Primera cuota", "Tu primera cuota: jueves 17 dic 2026."),
-                           ("Cobras 2 veces", "Cobras 2 veces, RD$7,000 cada vez: domingo 17 ene 2027 y miércoles 17 mar 2027."), ("te llegan", "Esos días no pagas: te llegan RD$5,000 cada vez.")):
+        for rot, frase in (("Pagas", f"Pagas RD$2,000 cada mes, el día {D} (2 números × RD$1,000), en 5 de las 7 fechas: RD$10,000 en total."), ("Primera cuota", f"Tu primera cuota: {u.corta(F[0])}."),
+                           ("Cobras 2 veces", f"Cobras 2 veces, RD$7,000 cada vez: {u.corta(F[1])} y {u.corta(F[3])}."), ("te llegan", "Esos días no pagas: te llegan RD$5,000 cada vez.")):
             if frase not in tp:
                 malos.append(f"invitación 2 turnos sin «{frase}»")
-        for frase in ("Cobras RD$7,000 el lunes 17 may 2027.", "Ese día no pagas: te llegan RD$6,000.", "en 6 de las 7 fechas: RD$6,000 en total."):
+        for frase in (f"Cobras RD$7,000 el {u.corta(F[5])}.", "Ese día no pagas: te llegan RD$6,000.", "en 6 de las 7 fechas: RD$6,000 en total."):
             if frase not in tl:
                 malos.append(f"invitación 1 turno sin «{frase}»")
         ec = g.sdb(f"estado_cuotas?san_id=eq.{sid}&select=nombre,fecha,bruto,neto,cuota_propia") or []
@@ -1802,7 +1818,7 @@ def r14():
     R = g.cuenta("r14", "Rosa", "Catorce", creadas=g.CREADAS)
     d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
     d.update(viewport={"width": 390, "height": 844}, screen={"width": 390, "height": 844}, device_scale_factor=2)
-    ctx = g.GLOBAL["nav"].new_context(**d, locale="es-DO")
+    ctx = g.GLOBAL["nav"].new_context(**d, locale="es-DO", timezone_id=u.ZONA)
     ctx.set_default_timeout(15000)
     p = ctx.new_page()
     errores = []
@@ -2919,7 +2935,7 @@ def r21():
     nota_interna = f"Nota interna inventada R21 {u.CORRIDA}"
 
     def contexto_nuevo():
-        c = nav.new_context(viewport={"width": 1100, "height": 800}, locale="es-DO")
+        c = nav.new_context(viewport={"width": 1100, "height": 800}, locale="es-DO", timezone_id=u.ZONA)
         c.set_default_timeout(15000)
         contextos.append(c)
         return c.new_page()
@@ -3565,7 +3581,7 @@ def r22():
         except Exception:
             pass
     ctx = g.GLOBAL["nav"].new_context(viewport={"width": 1440, "height": 900}, screen={"width": 1440, "height": 900}, device_scale_factor=1,
-                                      locale="es-DO", is_mobile=False, has_touch=False)
+                                      locale="es-DO", is_mobile=False, has_touch=False, timezone_id=u.ZONA)
     ctx.set_default_timeout(15000)
     ctx.add_init_script(u.script_sesion(D.sesion))
     p = ctx.new_page()
@@ -3741,7 +3757,7 @@ def r23():
     # ---- cómo se ve «Entrar» (con la marca) en teléfono, tableta y computadora: capturas al registro, sin datos de nadie
     try:
         for nombre, ancho, alto in (("telefono", 390, 844), ("tableta", 800, 1000), ("escritorio", 1440, 900)):
-            ctx = g.GLOBAL["nav"].new_context(viewport={"width": ancho, "height": alto}, locale="es-DO")
+            ctx = g.GLOBAL["nav"].new_context(viewport={"width": ancho, "height": alto}, locale="es-DO", timezone_id=u.ZONA)
             pag = ctx.new_page()
             pag.goto(u.APP_URL, wait_until="load", timeout=60000)
             pag.wait_for_timeout(7000)

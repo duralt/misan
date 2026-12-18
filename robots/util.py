@@ -24,8 +24,15 @@ REF = URL.split("//")[-1].split(".")[0] if URL else ""
 NAVEGADOR = os.environ.get("NAVEGADOR", "chromium").strip().lower() or "chromium"
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida", NAVEGADOR)
 os.makedirs(SALIDA, exist_ok=True)
+ZONA = "America/Santo_Domingo"   # la zona de República Dominicana (UTC-4, sin horario de verano): TODO contexto del navegador la usa
 DISPOSITIVO = {}      # lo llena lanzar(): perfil de iPhone en WebKit, vacío en Chromium
 TACTIL = [False]
+
+
+def hoy_rd():
+    """«Hoy» en República Dominicana (UTC-4 todo el año), no el de la máquina que corre los robots (UTC)."""
+    import datetime as _d
+    return _d.datetime.now(_d.timezone(_d.timedelta(hours=-4))).date()
 
 
 def lanzar(pw):
@@ -124,9 +131,9 @@ def abrir_contexto(navegador, robot, con_sesion=True, variante=None):
         except Exception:
             pass
     if DISPOSITIVO:
-        ctx = navegador.new_context(**DISPOSITIVO, locale="es-DO")
+        ctx = navegador.new_context(**DISPOSITIVO, locale="es-DO", timezone_id=ZONA)
     else:
-        ctx = navegador.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, locale="es-DO",
+        ctx = navegador.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, locale="es-DO", timezone_id=ZONA,
                                     is_mobile=False)
     ctx.set_default_timeout(15000)
     if con_sesion and robot.sesion:
@@ -426,3 +433,66 @@ def dia_de(fecha):
     """Día de la semana (1 = lunes) de una fecha ISO: el primer pago de un san semanal debe caer en su día."""
     import datetime as _d
     return [_d.date.fromisoformat(str(fecha)[:10]).isoweekday()]
+
+
+# ---------------------------------------------------------------- Excel con fechas vivas (R3, R13, R16)
+_DIAS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES3 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+_MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+LISTA_REAL = {}   # lo llena excel_estructura_real(): las 7 fechas del san mensual de la plantilla, de esta corrida
+
+
+def sumar_meses(d, k):
+    """La misma fecha k meses después (el día siempre es ≤ 28, así que existe en todos los meses)."""
+    import datetime as _d
+    m = d.month - 1 + k
+    return _d.date(d.year + m // 12, m % 12 + 1, d.day)
+
+
+def fechas_mensuales_de_la_lista(hoy=None, n=7):
+    """Las n fechas del san mensual de la lista: la primera es hoy en RD; si hoy es día 29, 30 o 31 (no existe en todos los
+    meses), el día 1 del mes siguiente. Así la app, que propone las fechas desde «hoy», arma el mismo calendario."""
+    import datetime as _d
+    hoy = hoy or hoy_rd()
+    d0 = hoy if hoy.day <= 28 else (_d.date(hoy.year + (hoy.month == 12), hoy.month % 12 + 1, 1))
+    return [sumar_meses(d0, k) for k in range(n)]
+
+
+def dia_es(d):
+    return _DIAS_ES[d.weekday()]
+
+
+def corta(d):
+    """«jueves 17 dic 2026»: como la app escribe una fecha con su día de la semana."""
+    return f"{dia_es(d)} {d.day} {MESES3[d.month - 1]} {d.year}"
+
+
+def larga_sin_anio(d):
+    """«domingo 17 de enero»: como la app escribe una fecha dentro de un mensaje."""
+    return f"{dia_es(d)} {d.day} de {_MESES_ES[d.month - 1]}"
+
+
+def excel_estructura_real(plantilla, hoy=None):
+    """Genera, en una carpeta temporal, la lista de la plantilla cambiando SOLO sus dos fechas (fila 1 = 1.ª fecha del san,
+    fila 4 = 2.ª, con los mismos dos formatos de escritura de la plantilla). Devuelve la ruta; las fechas quedan en LISTA_REAL."""
+    import tempfile
+    import zipfile
+    fs = fechas_mensuales_de_la_lista(hoy)
+    nuevo = {"17 dic 2026": f"{fs[0].day} {MESES3[fs[0].month - 1]} {fs[0].year}",
+             "17ene2027": f"{fs[1].day}{MESES3[fs[1].month - 1]}{fs[1].year}"}
+    ruta = os.path.join(tempfile.mkdtemp(prefix="lista_viva_"), "lista_estructura_real.xlsx")
+    with zipfile.ZipFile(plantilla) as zi, zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as zo:
+        for it in zi.infolist():
+            datos = zi.read(it.filename)
+            if it.filename == "xl/sharedStrings.xml":
+                t = datos.decode("utf-8")
+                for viejo, nv in nuevo.items():
+                    if f"<t>{viejo}</t>" not in t:
+                        raise RuntimeError(f"la plantilla de la lista ya no trae la fecha «{viejo}»")
+                    t = t.replace(f"<t>{viejo}</t>", f"<t>{nv}</t>")
+                datos = t.encode("utf-8")
+            zo.writestr(it, datos)
+    LISTA_REAL.clear()
+    LISTA_REAL.update(fechas=fs, ruta=ruta, escritas=nuevo)
+    print(f"DIAG lista del Excel con fechas de hoy ({(hoy or hoy_rd()).isoformat()} en RD): " + ", ".join(f.isoformat() for f in fs), flush=True)
+    return ruta
