@@ -25,7 +25,7 @@ String _dia(DateTime d) => fechaDMA(d);
 /// Cómo va una cuota, en palabras.
 String estadoDeCuotaTexto(CuotaReal c) {
   if (c.debe <= 0) return 'No paga';
-  if (c.confirmado >= c.debe) return 'Confirmado';
+  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : 'Confirmado';
   if (c.confirmado + c.enviado >= c.debe) return 'Enviado, por confirmar';
   if (c.confirmado + c.enviado > 0) return 'Parcial';
   return 'Falta';
@@ -34,7 +34,7 @@ String estadoDeCuotaTexto(CuotaReal c) {
 /// Cómo va una cuota en la tabla de cuadre: «Pagó», «Por confirmar», «Parcial», «Falta» o vacío si ese día no paga.
 String celdaDeCuadre(CuotaReal c) {
   if (c.debe <= 0) return '';
-  if (c.confirmado >= c.debe) return 'Pagó';
+  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : 'Pagó';
   if (c.confirmado + c.enviado >= c.debe) return 'Por confirmar';
   if (c.confirmado + c.enviado > 0) return 'Parcial';
   return 'Falta';

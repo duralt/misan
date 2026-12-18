@@ -82,6 +82,7 @@ Map<String, Object?> filaSan({
   String organizadoraId = 'p-2',
   bool medios = true,
   int gananciaPct = 0,
+  String? migracion,
 }) =>
     <String, Object?>{
       'id': id,
@@ -103,6 +104,7 @@ Map<String, Object?> filaSan({
       'medios': medios,
       'ganancia_pct': gananciaPct,
       'creado': '2026-12-01T10:00:00Z',
+      if (migracion != null) 'migracion': migracion,
     };
 
 Map<String, Object?> filaMiembro(String id, String sanId, String? personaId, String nombre, num numeros,

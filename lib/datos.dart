@@ -1061,6 +1061,7 @@ class San {
     this.escala = 1,
     this.quienOrganiza,
     this.entregadas,
+    this.migracion,
     this.topePersonas,
     this.sabePersonas = false,
   })  : _valorNumero = valorNumero,
@@ -1153,6 +1154,12 @@ class San {
 
   /// Modo real: si cada fecha de [fechasFijas] ya se entregó (lo dice el servidor).
   final List<bool>? entregadas;
+
+  /// 0.40.0 (modo real): «pendiente» si el san viene de «Migrar un san» y todavía no empezó; «hecha» si ya se migró; nulo si es un san normal.
+  final String? migracion;
+
+  /// Si es un san por migrar (se empieza con «Migrar san», no con «Empezar el san» de siempre).
+  bool get porMigrar => migracion == 'pendiente';
 
   bool get medios => escala == 2;
 

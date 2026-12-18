@@ -4,6 +4,11 @@ import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/acciones_reales.dart';
+import 'package:misan/real/exportar_real.dart' show celdaDeCuadre, estadoDeCuotaTexto;
+import 'package:misan/real/pagos_reales.dart';
+import 'package:misan/real/recibo.dart' show reciboDe;
+import 'package:misan/real/sanes_reales.dart';
+import 'package:misan/servidor/servidor.dart' show ErrorDeServidor;
 import 'package:misan/servidor/modo.dart';
 import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 
@@ -274,6 +279,433 @@ void main() {
       expect(datosDeCrearEnviados(f).containsKey('migrar'), isFalse);
       expect(f.tablas['sanes']!, isEmpty);
       await cerrar(tester);
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Task 3: «Empezar el san» de un san por migrar, los dos pasos y «Pagado antes de MiSan».
+  // ---------------------------------------------------------------------------------------------------------------
+
+  DateTime dia(int desdeHoy) => hoyReal().add(Duration(days: desdeHoy));
+
+  String corta(DateTime d) => fechaSinDia(d);
+
+  int veces(ServidorFalso f, String funcion) =>
+      f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == funcion).length;
+
+  Map<String, Object?> datosDe(ServidorFalso f, String funcion) =>
+      f.datosRpc.lastWhere(((String, Map<String, Object?>) d) => d.$1 == funcion).$2;
+
+  /// Todo el texto que se ve (Text y RichText).
+  String textoVisible(WidgetTester tester) => <String>[
+        for (final RichText r in tester.widgetList<RichText>(find.byType(RichText))) r.text.toPlainText(),
+      ].join(' | ');
+
+  /// Un san por migrar de 8 personas inventadas y 8 fechas: las 5 primeras ya pasaron, las 3 últimas no. Organiza Ana
+  /// (la persona de la sesión); en la fecha n cobra la persona n (la última, Ana).
+  ServidorFalso sanPorMigrar({List<int>? fechas, String estado = 'formando', String? migracion = 'pendiente'}) {
+    final List<int> dias = fechas ?? <int>[-75, -60, -45, -30, -15, 15, 30, 45];
+    final ServidorFalso f = servidorConSesion();
+    f.tablas['sanes']!.add(filaSan(
+      id: 's-1',
+      nombre: 'San de la libreta',
+      modalidad: 'igual',
+      cupo: dias.length,
+      numerosPorFecha: 1,
+      tope: null,
+      medios: false,
+      estado: estado,
+      orden: 'a_mano',
+      organizadoraId: 'p-1',
+      primerPago: iso(dia(dias.first)),
+      migracion: migracion,
+    ));
+    const List<String> nombres = <String>[
+      'Ana Pérez', 'Berta Luna', 'Carlos Ruiz', 'Dora Sosa', 'Elsa Mora', 'Gil Soto', 'Hugo Tapia', 'Inés Peña',
+    ];
+    f.tablas['miembros'] = <Map<String, Object?>>[
+      for (int i = 0; i < dias.length; i++)
+        filaMiembro('m-${i + 1}', 's-1', 'p-${i + 1}', nombres[i], 1, rol: i == 0 ? 'organizadora' : 'miembro'),
+    ];
+    f.tablas['fechas'] = <Map<String, Object?>>[
+      for (int i = 0; i < dias.length; i++) filaFecha('f-${i + 1}', 's-1', i + 1, iso(dia(dias[i]))),
+    ];
+    // La fecha n la cobra la persona n+1 (m-2 en la primera) y la última la cobra Ana (m-1).
+    f.tablas['cobros'] = <Map<String, Object?>>[
+      for (int i = 0; i < dias.length; i++)
+        filaCobro('c-${i + 1}', 'f-${i + 1}', i == dias.length - 1 ? 'm-1' : 'm-${i + 2}', 1),
+    ];
+    return f;
+  }
+
+  Future<void> abrirSan(WidgetTester tester, [Size tam = const Size(390, 3000)]) async {
+    pantallaAlta(tester, tam);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-1'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> alPaso1(WidgetTester tester) async {
+    await tocarTexto(tester, 'Empezar el san');
+    expect(find.text('¿Hasta dónde va tu san?'), findsOneWidget);
+  }
+
+  Future<void> elegir(WidgetTester tester, int n) async {
+    await tester.tap(find.byKey(ValueKey<String>('fecha-$n')));
+    await tester.pumpAndSettle();
+  }
+
+  Finder masDe(String persona) => find.descendant(
+      of: find.byKey(ValueKey<String>('debe-$persona')), matching: find.widgetWithIcon(IconButton, Icons.add_rounded));
+
+  group('«Empezar el san» de un san por migrar', () {
+    testWidgets('abre «¿Hasta dónde va tu san?» (no el diálogo de siempre) y no llama a activar_san', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await tocarTexto(tester, 'Empezar el san');
+      expect(find.text('¿Empezar el san?'), findsNothing);
+      expect(find.text('¿Hasta dónde va tu san?'), findsOneWidget);
+      expect(find.text('Toca la última entrega que ya se hizo.'), findsOneWidget);
+      expect(veces(f, 'activar_san'), 0);
+      expect(veces(f, 'migrar_san'), 0);
+      await cerrar(tester);
+    });
+
+    testWidgets('un san normal sigue con su diálogo y activar_san', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar(migracion: null);
+      prepararReal(f);
+      await abrirSan(tester);
+      await tocarTexto(tester, 'Empezar el san');
+      expect(find.text('¿Empezar el san?'), findsOneWidget);
+      await tester.tap(find.text('Empezar'));
+      await tester.pumpAndSettle();
+      expect(veces(f, 'activar_san'), 1);
+      expect(find.text('¿Hasta dónde va tu san?'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('paso 1: cada fecha con quién cobra; elegir la 5 de 8 marca «Ya cobró» 1–5 y «Le toca · aquí empieza MiSan» la 6',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      for (final String n in <String>['Berta L.', 'Carlos R.', 'Dora S.', 'Elsa M.', 'Gil S.', 'Hugo T.']) {
+        expect(find.text(n), findsOneWidget, reason: n);
+      }
+      expect(find.text('y 2 fechas más, hasta el ${corta(dia(45))}'), findsOneWidget);
+      // Sin elegir nada, «Seguir» está apagado y no hay pie.
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+      expect(find.text('Ya cobró'), findsNothing);
+      await elegir(tester, 5);
+      expect(find.text('Ya cobró'), findsNWidgets(5));
+      expect(find.text('Le toca · aquí empieza MiSan'), findsOneWidget);
+      expect(
+          textoVisible(tester),
+          contains('Van 5 de 8. Lo de antes queda como pagado. Desde el ${corta(dia(15))}, '
+              'MiSan lleva las cuentas y avisa.'));
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNotNull);
+      // Cambiar la elección cambia las marcas.
+      await elegir(tester, 3);
+      expect(find.text('Ya cobró'), findsNWidgets(3));
+      expect(textoVisible(tester), contains('Van 3 de 8.'));
+      await cerrar(tester);
+    });
+
+    testWidgets('una fecha futura no se puede elegir', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 6);
+      expect(find.text('Ya cobró'), findsNothing);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('la última fecha no se puede elegir aunque ya haya pasado (tiene que quedar una sin entregar)',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar(fechas: <int>[-45, -30, -15]);
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 3);
+      expect(find.text('Ya cobró'), findsNothing);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+      await elegir(tester, 2);
+      expect(find.text('Ya cobró'), findsNWidgets(2));
+      expect(find.text('Le toca · aquí empieza MiSan'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('con dos personas en una fecha salen las dos', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      f.tablas['cobros']!.add(filaCobro('c-99', 'f-2', 'm-8', 1));
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      expect(find.text('Carlos R. y Inés P.'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('paso 2: «No, todos están al día» viene marcado; «Sí, hay quien debe» abre la lista con − n + y su tope',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      await tocarTexto(tester, 'Seguir');
+      expect(find.text('¿Alguien quedó debiendo?'), findsOneWidget);
+      expect(find.text('Marca quién debe cuotas de antes. Los demás quedan al día.'), findsOneWidget);
+      expect(find.text('No, todos están al día'), findsOneWidget);
+      expect(find.text('Sí, hay quien debe'), findsOneWidget);
+      // Con «No», no hay lista ni nota.
+      expect(find.text('Al día'), findsNothing);
+      expect(find.text('Esas cuotas quedan como atrasadas en la app.'), findsNothing);
+      expect(find.text('Migrar san'), findsOneWidget);
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      expect(find.text('Al día'), findsNWidgets(8));
+      expect(find.text('Esas cuotas quedan como atrasadas en la app.'), findsOneWidget);
+      // Berta cobró la fecha 1: de las 5 de antes solo pagó 4. «−» está apagado en 0.
+      final Finder menosBerta = find.descendant(
+          of: find.byKey(const ValueKey<String>('debe-p-2')),
+          matching: find.widgetWithIcon(IconButton, Icons.remove_rounded));
+      expect(tester.widget<IconButton>(menosBerta).onPressed, isNull);
+      for (int i = 0; i < 4; i++) {
+        await tester.tap(masDe('p-2'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Debe 4 cuotas'), findsOneWidget);
+      expect(tester.widget<IconButton>(masDe('p-2')).onPressed, isNull);
+      await tester.tap(menosBerta);
+      await tester.pumpAndSettle();
+      expect(find.text('Debe 3 cuotas'), findsOneWidget);
+      // Hugo cobra la fecha 6 (todavía no empezó la cuenta): de las 5 de antes pagó las 5.
+      for (int i = 0; i < 5; i++) {
+        await tester.tap(masDe('p-7'));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<IconButton>(masDe('p-7')).onPressed, isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('«Migrar san» llama UNA vez a migrar_san con hasta y quién debe cuántas; antes de eso no se guarda nada',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      await tocarTexto(tester, 'Seguir');
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      await tester.tap(masDe('p-2'));
+      await tester.pumpAndSettle();
+      await tester.tap(masDe('p-3'));
+      await tester.pumpAndSettle();
+      await tester.tap(masDe('p-3'));
+      await tester.pumpAndSettle();
+      expect(find.text('Debe 1 cuota'), findsOneWidget);
+      expect(find.text('Debe 2 cuotas'), findsOneWidget);
+      // Nada se guardó hasta aquí.
+      expect(veces(f, 'migrar_san'), 0);
+      expect(veces(f, 'activar_san'), 0);
+      await tocarTexto(tester, 'Migrar san');
+      expect(veces(f, 'migrar_san'), 1);
+      expect(datosDe(f, 'migrar_san'), <String, Object?>{
+        'p_san': 's-1',
+        'p_hasta': 5,
+        'p_deben': <Map<String, Object?>>[
+          <String, Object?>{'miembro_id': 'm-2', 'cuotas': 1},
+          <String, Object?>{'miembro_id': 'm-3', 'cuotas': 2},
+        ],
+      });
+      expect(veces(f, 'activar_san'), 0);
+      // Vuelve al san.
+      expect(find.text('¿Alguien quedó debiendo?'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('con «No, todos están al día» manda una lista vacía; y si se cambia a «No», se olvida lo marcado',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 2);
+      await tocarTexto(tester, 'Seguir');
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      await tester.tap(masDe('p-3'));
+      await tester.pumpAndSettle();
+      await tocarTexto(tester, 'No, todos están al día');
+      await tocarTexto(tester, 'Migrar san');
+      expect(datosDe(f, 'migrar_san'), <String, Object?>{'p_san': 's-1', 'p_hasta': 2, 'p_deben': <Object?>[]});
+      await cerrar(tester);
+    });
+
+    testWidgets('salir a mitad de los pasos no guarda nada', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 4);
+      await tocarTexto(tester, 'Seguir');
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Hasta dónde va tu san?'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Hasta dónde va tu san?'), findsNothing);
+      expect(find.text('Empezar el san'), findsOneWidget);
+      expect(veces(f, 'migrar_san'), 0);
+      expect(veces(f, 'activar_san'), 0);
+      await cerrar(tester);
+    });
+
+    testWidgets('si el servidor se niega (por ejemplo una segunda llamada) se ve su texto y la pantalla sigue viva',
+        (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      await abrirSan(tester);
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      await tocarTexto(tester, 'Seguir');
+      f.fallarCon(ErrorDeServidor('Este san ya se migró.'));
+      await tocarTexto(tester, 'Migrar san');
+      expect(find.text('Este san ya se migró.'), findsOneWidget);
+      expect(find.text('¿Alguien quedó debiendo?'), findsOneWidget);
+      // El botón vuelve a servir.
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Migrar san')).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin desbordes a 360 de ancho con letra 1.3 en los dos pasos', (WidgetTester tester) async {
+      final ServidorFalso f = sanPorMigrar();
+      prepararReal(f);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await abrirSan(tester, const Size(360, 3000));
+      await alPaso1(tester);
+      await elegir(tester, 5);
+      expect(tester.takeException(), isNull);
+      await tocarTexto(tester, 'Seguir');
+      await tocarTexto(tester, 'Sí, hay quien debe');
+      await tester.tap(masDe('p-2'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+  });
+
+  group('«Pagado antes de MiSan»', () {
+    Map<String, Object?> pagoDeAntes({String id = 'g-1', bool antes = true}) => <String, Object?>{
+          'id': id,
+          'fecha_id': 'f-1',
+          'de_miembro_id': 'm-1',
+          'para_miembro_id': 'm-2',
+          'tipo': 'cuota',
+          'monto': 1000,
+          'estado': 'confirmado',
+          'captura_path': null,
+          'enviado': null,
+          'cubierta_id': null,
+          'salida_id': null,
+          'division_id': null,
+          'anotado_por': 'm-1',
+          'revisado': null,
+          'antes_de_misan': antes,
+        };
+
+    Map<String, Object?> cuotaDeAna() => <String, Object?>{
+          'san_id': 's-1',
+          'fecha_id': 'f-1',
+          'n': 1,
+          'fecha': iso(dia(-75)),
+          'miembro_id': 'm-1',
+          'nombre': 'Ana Pérez',
+          'debe': 1000,
+          'enviado': 0,
+          'confirmado': 1000,
+          'al_dia': true,
+        };
+
+    ServidorFalso conPagoDeAntes({bool antes = true}) {
+      final ServidorFalso f = sanPorMigrar(estado: 'activo', migracion: 'hecha');
+      for (int i = 0; i < 5; i++) {
+        f.tablas['fechas']![i]['entregada'] = true;
+      }
+      f.tablas['pagos'] = <Map<String, Object?>>[pagoDeAntes(antes: antes)];
+      f.tablas['estado_cuotas'] = <Map<String, Object?>>[cuotaDeAna()];
+      return f;
+    }
+
+    test('PagoReal lee la marca, el libro la reconoce y no hay recibo ni nada por confirmar', () async {
+      final ServidorFalso f = conPagoDeAntes();
+      prepararReal(f);
+      await sanesReales.cargar();
+      final LibroReal l = sanesReales.libro;
+      expect(l.pagos.single.antesDeMisan, isTrue);
+      expect(l.pagadoAntesDeMisan('f-1', 'm-1'), isTrue);
+      expect(l.pagadoAntesDeMisan('f-2', 'm-1'), isFalse);
+      expect(l.esAntesDeMisan('g-1'), isTrue);
+      expect(l.porConfirmar(), isEmpty);
+      expect(reciboDe('g-1'), isNull);
+      expect(textoPagadoAntes, 'Pagado antes de MiSan');
+    });
+
+    test('el cuadre y el Excel del cuadre dicen «Pagado antes de MiSan»; un pago normal sigue diciendo «Pagó»/«Confirmado»',
+        () async {
+      final ServidorFalso f = conPagoDeAntes();
+      prepararReal(f);
+      await sanesReales.cargar();
+      final CuotaReal c = sanesReales.libro.cuotas.single;
+      expect(celdaDeCuadre(c), 'Pagado antes de MiSan');
+      expect(estadoDeCuotaTexto(c), 'Pagado antes de MiSan');
+      final ServidorFalso g = conPagoDeAntes(antes: false);
+      prepararReal(g);
+      await sanesReales.cargar();
+      final CuotaReal d = sanesReales.libro.cuotas.single;
+      expect(celdaDeCuadre(d), 'Pagó');
+      expect(estadoDeCuotaTexto(d), 'Confirmado');
+    });
+
+    testWidgets('en «Pagos» el pago de antes se lee «Pagado antes de MiSan», no «Confirmado el…»', (WidgetTester tester) async {
+      final ServidorFalso f = conPagoDeAntes();
+      prepararReal(f);
+      pantallaAlta(tester);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ya pagados'), findsOneWidget);
+      expect(find.textContaining('Pagado antes de MiSan'), findsOneWidget);
+      expect(find.textContaining('Confirmado el'), findsNothing);
+      expect(find.text('Ver recibo'), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('un pago normal sigue diciendo «Confirmado el…» y tiene recibo', (WidgetTester tester) async {
+      final ServidorFalso f = conPagoDeAntes(antes: false);
+      f.tablas['pagos']!.first['revisado'] = '2030-01-10T09:00:00Z';
+      prepararReal(f);
+      pantallaAlta(tester);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Confirmado el'), findsOneWidget);
+      expect(find.textContaining('Pagado antes de MiSan'), findsNothing);
+      await cerrar(tester);
+    });
+
+    test('en un san migrado hasta la 5, el «próximo» coincide con la regla por fecha (la 6 es la siguiente)', () async {
+      final ServidorFalso f = conPagoDeAntes();
+      prepararReal(f);
+      await sanesReales.cargar();
+      final San san = sanPorId('s-1')!;
+      expect(san.migracion, 'hecha');
+      expect(san.porMigrar, isFalse);
+      expect(san.proximo, 5);
+      expect(san.proximaFecha, 5);
+      expect(san.proximaFecha, san.entregadas!.where((bool e) => e).length);
+      expect(san.fechaCuota, corta(dia(15)));
     });
   });
 }

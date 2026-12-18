@@ -19,6 +19,7 @@ import '../../real/persona_real.dart';
 import 'invitacion_real.dart';
 import 'invitaciones_real.dart';
 import 'llenar_san_real.dart';
+import 'migrar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'avisos_ti_real.dart';
@@ -137,6 +138,15 @@ import 'vigila_sesion.dart';
         final San? s = argumentos is San ? sanesReales.sanParaArmar(argumentos.id) : null;
         if (s != null && puedeOrganizar(s)) {
           return (pantalla: con(PantallaArmar(san: s)), nombre: '/armar');
+        }
+        return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
+      }
+    case '/migrar':
+      {
+        // Solo de quien organiza, con un san por migrar y tal como está en el servidor.
+        final San? s = argumentos is San ? sanesReales.sanParaArmar(argumentos.id) : null;
+        if (s != null && puedeOrganizar(s) && s.porMigrar) {
+          return (pantalla: con(PantallaMigrarSan(san: s)), nombre: '/migrar');
         }
         return (pantalla: con(const PantallaPrincipalReal()), nombre: '/inicio');
       }

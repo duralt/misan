@@ -194,6 +194,21 @@ Future<String> sortearReal(String sanId) async {
   return '${m['clave'] ?? ''}';
 }
 
+/// 0.40.0 «Migrar un san»: UNA llamada a `migrar_san` empieza el san, marca lo de antes (hasta la entrega [hasta], de 1 a
+/// N) como pagado «antes de MiSan» y deja como atrasadas las cuotas que [deben] dice (cuántas cuotas de antes debe cada
+/// quien, por su fila de miembro). Solo va quien debe algo.
+Future<void> migrarSan(String sanId, int hasta, List<({String miembroId, int cuotas})> deben) async {
+  await _llamarYLeer('migrar_san', <String, Object?>{
+    'p_san': sanId,
+    'p_hasta': hasta,
+    'p_deben': <Map<String, Object?>>[
+      for (final ({String miembroId, int cuotas}) d in deben)
+        if (d.cuotas > 0) <String, Object?>{'miembro_id': d.miembroId, 'cuotas': d.cuotas},
+    ],
+  });
+  opiniones.momentoBueno('san_empezado');
+}
+
 Future<void> activarSanReal(String sanId) async {
   await _llamarYLeer('activar_san', <String, Object?>{'p_san': sanId});
   opiniones.momentoBueno('san_empezado');
