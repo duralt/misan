@@ -105,4 +105,7 @@ for ((i = 1; i < ${#DEMAS[@]}; i++)); do
   rm -f -- "$ANDROID/${DEMAS[$i]}"
 done
 
+# La firma ya existe (el APK está firmado con ella): que los enlaces de Android declaren su huella (sin fallar si algo sale mal).
+bash "$AQUI/assetlinks.sh" "$ENTORNO" >/dev/null 2>&1 || true
+
 echo "APK publicado: ${URL} (${PESO_MB} MB)"

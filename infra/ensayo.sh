@@ -839,6 +839,17 @@ fase_dos() {
     if keytool -list -storetype PKCS12 -keystore "$FR/misan.p12" -storepass:file "$FR/misan.clave" 2>/dev/null | grep -q '^misan,'; then bien "firma android: keytool lista el alias misan"
     else mal "firma android: keytool no abre el almacén"; fi
   fi
+  # App Links: /.well-known/assetlinks.json en el anfitrión de la app, con la huella pública de ESTA firma
+  bash "$AQUI/assetlinks.sh" "$E2" >/dev/null 2>&1 && bien "assetlinks.sh corrió sin error" || mal "assetlinks.sh falló"
+  c=$("${rcurl[@]}" -o "$TMP/al.json" -D "$TMP/al.txt" -w '%{http_code}' "https://${APP2}/.well-known/assetlinks.json" 2>/dev/null || true)
+  hal=$(jq -r '.[0].target.sha256_cert_fingerprints[0] // empty' "$TMP/al.json" 2>/dev/null || true)
+  if [[ "$c" == "200" && "$(cabecera_de Content-Type "$TMP/al.txt" | sed 's/;.*//')" == "application/json" && "$(cabecera_de Cache-Control "$TMP/al.txt")" == "max-age=300" \
+        && "$(jq -r '.[0].target.package_name' "$TMP/al.json" 2>/dev/null)" == "com.misanrd.misan" && "$hal" =~ ^([0-9A-F]{2}:){31}[0-9A-F]{2}$ ]]; then
+    bien "assetlinks: 200, application/json, max-age=300, paquete com.misanrd.misan y huella con forma AA:BB:…"
+  else mal "assetlinks: dio «${c:-?}» / Content-Type «$(cabecera_de Content-Type "$TMP/al.txt")» / Cache-Control «$(cabecera_de Cache-Control "$TMP/al.txt")» / huella «${hal:0:12}»"; fi
+  [[ "$(tr -d ':' <<< "$hal" | tr 'A-F' 'a-f')" == "$H1" ]] && bien "assetlinks: la huella es la de la firma ($H1)" || mal "assetlinks: la huella no coincide con la de la firma"
+  cuerpo=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${APP2}/" 2>/dev/null || true)
+  [[ "$cuerpo" == "503" ]] && bien "assetlinks: el resto de la app sigue igual (sin versión: 503)" || mal "assetlinks: la app sin versión dio $cuerpo (se esperaba 503)"
   [[ ! -e "$FRENTE_WEB/$E2/android/ultima.json" ]] && bien "android: sin APK publicado todavía" || mal "android: ya hay un ultima.json antes de publicar"
   [[ "$(bash "$pa" "$E2" --estado 2>&1)" == "APK sin publicar" ]] && bien "android: publicar_apk.sh --estado dice «APK sin publicar»" || mal "android: --estado inicial inesperado"
   mkdir -p "$TMP/apk"; echo '<manifest/>' > "$TMP/apk/AndroidManifest.xml"; echo uno > "$TMP/apk/classes.dex"
