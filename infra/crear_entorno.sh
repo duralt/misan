@@ -432,6 +432,9 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   fi
 fi
 
+# Enlaces de Android (App Links): /.well-known/assetlinks.json con la huella pública de la firma (sin firma: no se sirve, sin fallar)
+bash "$AQUI/assetlinks.sh" "$ENTORNO" || true
+
 # Dueño de los archivos: la persona de despliegue (si esto corre como root)
 if [[ "$(id -u)" == "0" && "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   usuario="${USUARIO_DESPLIEGUE:-misan}"

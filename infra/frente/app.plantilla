@@ -25,6 +25,26 @@ __APP_HOST__ {
 	# main.<sha>.dart.js lleva el sha en el nombre: nunca cambia, se guarda un año.
 	@inmutable path /main.*.dart.js
 
+	# Android App Links: esta ruta exacta va ANTES de la app (que si no la taparía). La escribe assetlinks.sh
+	# en /srv/web/__ENTORNO__/well-known/ a partir del certificado público de la firma; sin firma: 404.
+	handle /.well-known/assetlinks.json {
+		@hay_al file {
+			root /srv/web/__ENTORNO__/well-known
+			try_files /assetlinks.json
+		}
+		handle @hay_al {
+			header Content-Type "application/json"
+			header Cache-Control "max-age=300"
+			rewrite * /assetlinks.json
+			root * /srv/web/__ENTORNO__/well-known
+			file_server
+		}
+		handle {
+			header Cache-Control "no-store"
+			respond 404
+		}
+	}
+
 	handle @hay {
 		handle @sin_cache {
 			header Cache-Control "no-cache"
