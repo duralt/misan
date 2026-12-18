@@ -1070,6 +1070,8 @@
       if (v === vista || !vivo()) { return; }
       vista = v;
       $('panel').classList.remove('con-ficha');
+      var sub = $('panel').querySelector('.cab-sub');
+      if (sub) { sub.textContent = v === 'opiniones' ? 'La nota y el comentario que la gente deja cuando la app le pregunta qué tal le va.' : SUBTITULOS.reportes; }
       pintarSelector();
       vaciar(zona);
       (v === 'opiniones' ? opiniones : reportesLista)(zona, vivo);
