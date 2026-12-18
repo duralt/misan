@@ -102,6 +102,9 @@ def datos_base():
                 "plantillas": [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
                                {"nombre": "pago_confirmado", "estado": "rejected"}, {"nombre": "pago_avisado", "estado": None}],
                 "vinculados": 12, "hoy": {"enviados": 41, "pendientes": 3, "omitidos": 2, "fallidos": 1}}}},
+        "admin_wa_consumo": {"mes": "2026-12", "recibidos": 42, "enviados": 118, "gratis": 61, "con_costo": 57, "costo": 1.36, "moneda": "USD",
+                             "por_dia": [{"dia": f"2026-12-{d:02d}", "enviados": n} for d, n in enumerate([4, 6, 5, 8, 9, 3, 2, 7, 8, 6, 9, 10, 4, 3, 8, 11, 7, 8], 1)],
+                             "limite": "TIER_250", "calidad": "GREEN", "actualizado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 12 * 60))},
         "admin_bitacora": {"total": 2, "filas": [
             {"id": 2, "cuando": "2026-12-14T16:00:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "san_plus", "seccion": "personas", "objetivo": "San de los vecinos", "datos": {"activo": True, "hasta": "2027-03-01"}},
             {"id": 1, "cuando": "2026-12-14T15:40:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "ver_persona", "seccion": "personas", "objetivo": "Carmen Peña Ejemplo", "datos": {}},

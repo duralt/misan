@@ -297,6 +297,52 @@ button.atencion-oscura:hover{border-color:var(--tinta)}
 .wa-confirma .dlg-botones{margin:0}
 .cab-acciones.con-confirma{flex-basis:100%;padding-bottom:0}
 
+/* Consumo de WhatsApp (maqueta docs/maquetas/0381/consumo-panel.png) */
+.consumo-lugar:empty{display:none}
+.consumo{margin-top:16px;max-width:620px;padding:22px 24px 18px;box-shadow:0 10px 30px rgba(36,22,18,.06)}
+.consumo-cab{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
+.consumo-cab h3{font-size:24px}
+.consumo-mes{font-size:15px;color:var(--suave)}
+.consumo-cifras{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.consumo-cifra{border-top:1px solid var(--borde);padding-top:10px;min-width:0}
+.consumo-cifra-valor{font:600 34px/1.05 var(--serif);letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.consumo-moneda{font-size:.55em;margin-right:2px;letter-spacing:0}
+.consumo-moneda-fin{margin:0 0 0 5px}
+.consumo-cifra-rotulo{margin-top:6px;font-size:15px;font-weight:600}
+.consumo-filas{margin-top:18px;padding-top:6px;border-top:1px solid var(--borde)}
+.consumo-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:12px 0 4px}
+.consumo-fila-rotulo{font-size:16px;line-height:1.3}
+.consumo-fila-valor{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;text-align:right}
+.consumo-fila-valor strong{font-size:19px;font-variant-numeric:tabular-nums}
+.consumo-gratis{font-size:14px;font-weight:600;color:var(--verde)}
+.consumo-costo{font-size:14px;font-weight:600;color:var(--cafe)}
+.consumo-barra{grid-column:1/-1;margin-top:8px;height:8px;border-radius:4px;background:var(--neutro);overflow:hidden}
+.consumo-relleno{display:block;height:100%;border-radius:4px}
+.consumo-relleno-gratis{background:var(--tinta)}
+.consumo-relleno-costo{background:var(--oro)}
+.consumo-grafica{margin-top:20px}
+.consumo-kicker{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--cafe-claro)}
+.consumo-barras{margin-top:12px;height:76px;display:flex;align-items:flex-end;gap:3px;border-bottom:1.5px solid var(--cafe-claro)}
+.consumo-dia{flex:1 1 0;min-width:0;background:var(--tinta);border-radius:2px 2px 0 0}
+.consumo-dia-vacio{background:none}
+.consumo-ejes{margin-top:6px;display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--suave);font-variant-numeric:tabular-nums}
+.consumo-ejes span{white-space:nowrap}
+.consumo-estado{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--borde);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.consumo-estado dt{font-size:14px;color:var(--suave)}
+.consumo-estado dd{margin:4px 0 0;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600}
+.consumo-punto{width:11px;height:11px;border-radius:50%;flex:none;background:var(--borde-campo)}
+.consumo-punto-verde{background:#2A8A57}
+.consumo-punto-ambar{background:var(--ambar-punto)}
+.consumo-punto-rojo{background:var(--rojo)}
+.consumo-pie{margin-top:16px;font-size:14px;color:var(--suave)}
+.consumo-sin .vacio{padding:8px 0 0}
+@media (max-width:479px){
+  .consumo{padding:18px 18px 16px}
+  .consumo-cifras{gap:10px}
+  .consumo-cifra-valor{font-size:28px}
+  .consumo-cifra-rotulo{font-size:14px}
+}
+
 /* ---------- Reportes ---------- */
 .reportes-zona{display:flex;gap:28px;align-items:flex-start}
 .reportes-lista{flex:1;min-width:0}

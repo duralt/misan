@@ -936,6 +936,89 @@
     return partes;
   }
 
+  /* ---------- Consumo de WhatsApp (tarjeta de Avisos; datos que trae el servidor, nunca la llave de Meta) ---------- */
+  var MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var MESES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var LIMITES_WA = { TIER_250: '250 personas', TIER_2K: '2,000 personas', TIER_10K: '10,000 personas', TIER_100K: '100,000 personas', TIER_UNLIMITED: 'Sin límite' };
+  var CALIDAD_WA = { GREEN: ['Buena', 'verde'], YELLOW: ['Regular', 'ambar'], RED: ['Baja', 'rojo'] };
+  function mesEnPalabras(m) {
+    var p = String(m || '').split('-'), i = +p[1] - 1;
+    return (p.length >= 2 && i >= 0 && i < 12 && +p[0]) ? MESES_LARGO[i] + ' ' + p[0] : '';
+  }
+  function diaMes(s) {
+    var p = String(s || '').slice(0, 10).split('-'), i = +p[1] - 1;
+    return (p.length === 3 && i >= 0 && i < 12) ? (+p[2]) + ' ' + MESES_CORTO[i] : '';
+  }
+  function dosDecimales(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  /* «hace 12 min», «hace 3 h», «ayer», «hace 4 días» */
+  function haceCuanto(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d)) { return ''; }
+    var min = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
+    if (min < 1) { return 'hace un momento'; }
+    if (min < 60) { return 'hace ' + min + ' min'; }
+    if (min < 60 * 24) { return 'hace ' + Math.floor(min / 60) + ' h'; }
+    var dias = Math.floor(min / 1440);
+    return dias === 1 ? 'ayer' : 'hace ' + dias + ' días';
+  }
+  function consumoFila(rotulo, cantidad, notaTexto, notaClase, parte, total, barraClase) {
+    var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(parte / total * 100))) : 0;
+    var relleno = h('span', { class: 'consumo-relleno ' + barraClase });
+    relleno.style.width = pct + '%';
+    return h('div', { class: 'consumo-fila' },
+      h('p', { class: 'consumo-fila-rotulo', text: rotulo }),
+      h('p', { class: 'consumo-fila-valor' }, h('strong', { text: num(cantidad) }), h('span', { class: notaClase, text: notaTexto })),
+      h('span', { class: 'consumo-barra', 'aria-hidden': 'true' }, relleno));
+  }
+  function consumoGrafica(dias, mes, total) {
+    var maximo = 0;
+    dias.forEach(function (x) { maximo = Math.max(maximo, +x.enviados || 0); });
+    var barras = h('div', { class: 'consumo-barras' });
+    dias.forEach(function (x) {
+      var n = +x.enviados || 0, b = h('span', { class: 'consumo-dia' + (n > 0 ? '' : ' consumo-dia-vacio') });
+      if (n > 0 && maximo > 0) { b.style.height = Math.max(3, Math.round(n / maximo * 100)) + '%'; }
+      barras.appendChild(b);
+    });
+    var alt = 'Enviados por día' + (mes ? ' en ' + mes : '') + ': ' + num(total) + ' en total' + (maximo > 0 ? ', máximo ' + num(maximo) + ' en un día' : ', ninguno todavía') + '.';
+    barras.setAttribute('role', 'img'); barras.setAttribute('aria-label', alt);
+    return h('div', { class: 'consumo-grafica' }, h('p', { class: 'consumo-kicker', text: 'Enviados por día' }), barras,
+      dias.length ? h('div', { class: 'consumo-ejes', 'aria-hidden': 'true' },
+        h('span', { text: diaMes(dias[0].dia) }), maximo > 0 ? h('span', { text: 'máximo ' + num(maximo) }) : null, h('span', { text: dias.length > 1 ? diaMes(dias[dias.length - 1].dia) : '' })) : null);
+  }
+  function tarjetaConsumo(d) {
+    d = d || {};
+    var mes = mesEnPalabras(d.mes), enviados = +d.enviados || 0, moneda = d.moneda;
+    var costoTxt = moneda === 'USD' ? 'US$' + dosDecimales(d.costo) : (moneda ? dosDecimales(d.costo) + ' ' + moneda : dosDecimales(d.costo));
+    var costoCifra = moneda === 'USD' ? [h('span', { class: 'consumo-moneda', text: 'US$' }), dosDecimales(d.costo)] : (moneda ? [dosDecimales(d.costo), h('span', { class: 'consumo-moneda consumo-moneda-fin', text: moneda })] : dosDecimales(d.costo));
+    function cifra(valor, rotulo) { return h('div', { class: 'consumo-cifra' }, h('p', { class: 'consumo-cifra-valor' }, valor), h('p', { class: 'consumo-cifra-rotulo', text: rotulo })); }
+    var calidad = CALIDAD_WA[d.calidad];
+    var pie = d.actualizado ? 'Datos de Meta · actualizado ' + haceCuanto(d.actualizado) : 'Todavía no hay datos de Meta.';
+    return h('section', { class: 'ficha consumo', 'aria-label': 'Consumo de WhatsApp' },
+      h('div', { class: 'consumo-cab' }, h('h3', { text: 'Consumo de WhatsApp' }), mes ? h('p', { class: 'consumo-mes', text: mes }) : null),
+      h('div', { class: 'consumo-cifras' }, cifra(num(d.recibidos || 0), 'Recibidos'), cifra(num(enviados), 'Enviados'), cifra(costoCifra, 'Costo')),
+      h('div', { class: 'consumo-filas' },
+        consumoFila('Dentro de la conversación', d.gratis || 0, 'gratis', 'consumo-gratis', +d.gratis || 0, enviados, 'consumo-relleno-gratis'),
+        consumoFila('Avisos fuera de la conversación', d.con_costo || 0, costoTxt, 'consumo-costo', +d.con_costo || 0, enviados, 'consumo-relleno-costo')),
+      consumoGrafica(Array.isArray(d.por_dia) ? d.por_dia : [], mes, enviados),
+      h('dl', { class: 'consumo-estado' },
+        h('div', null, h('dt', { text: 'Límite diario' }), h('dd', { text: LIMITES_WA[d.limite] || '—' })),
+        h('div', null, h('dt', { text: 'Calidad del número' }),
+          h('dd', null, h('span', { class: 'consumo-punto consumo-punto-' + (calidad ? calidad[1] : 'neutro'), 'aria-hidden': 'true' }), calidad ? calidad[0] : 'Sin datos'))),
+      h('p', { class: 'consumo-pie', text: pie }));
+  }
+  /* Se pide aparte: si falla (o no hay permiso), solo esta tarjeta lo dice y el resto de Avisos sigue igual. */
+  function cargarConsumo(lugar, vivo) {
+    return rpc('admin_wa_consumo').then(function (d) {
+      if (!vivo() || !lugar.isConnected) { return; }
+      vaciar(lugar); lugar.appendChild(tarjetaConsumo(d));
+    }).catch(function () {
+      if (!vivo() || !lugar.isConnected) { return; }
+      vaciar(lugar);
+      lugar.appendChild(h('section', { class: 'ficha consumo consumo-sin' }, h('h3', { text: 'Consumo de WhatsApp' }),
+        h('p', { class: 'vacio', text: 'No se pudo ver el consumo ahora. Vuelve a entrar a Avisos en un momento.' })));
+    });
+  }
+
   RENDER.avisos = function (c, vivo, cab) {
     return cargarAvisos(c, vivo, cab, '', '');
   };
@@ -957,6 +1040,8 @@
             metrica(k.fallidos_24h, fem ? 'fallida' : 'fallido', fem ? 'fallidas' : 'fallidos', true)]));
       });
       caja.appendChild(canales.children.length ? canales : h('p', { class: 'vacio', text: 'Todavía no hay avisos.' }));
+      var lugarConsumo = h('div', { class: 'consumo-lugar' });
+      if (wa) { caja.appendChild(lugarConsumo); }
       /* Últimos fallos: sin .lista/.fila, para que dentro de .wa esas filas sean solo las plantillas */
       var lf = h('ul', { class: 'fallos' });
       (d.ultimos_fallos || []).forEach(function (f) {
@@ -970,6 +1055,7 @@
       if (partes) { caja.appendChild(partes.limites); }
       else { caja.appendChild(h('div', { class: 'ficha limites' }, h('p', { class: 'kicker', text: 'Ajustes' }), h('p', { class: 'vacio', text: 'Todavía no hay ajustes que cambiar aquí.' }))); }
       c.appendChild(caja);
+      if (wa) { cargarConsumo(lugarConsumo, vivo); }
     });
   }
 
