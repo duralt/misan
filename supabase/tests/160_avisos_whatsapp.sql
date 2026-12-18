@@ -73,7 +73,8 @@ select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c
                    or (c.relkind = 'S' and has_sequence_privilege('avisos_worker', c.oid, 'usage, select, update')))), 0,
   'avisos_worker no tiene permisos sobre ninguna tabla ni secuencia');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('avisos_worker', p.oid, 'execute')
-              and p.proname not in ('wa_recibir', 'wa_tomar', 'wa_resultado', 'wa_entrega', 'wa_plantilla', 'wa_usuario_cambio')), 0,
+              and p.proname not in ('wa_recibir', 'wa_tomar', 'wa_resultado', 'wa_entrega', 'wa_plantilla', 'wa_usuario_cambio',
+                                 'wa_numero_compartido', 'wa_consumo_guardar')), 0,
   'avisos_worker no ejecuta ninguna función de public fuera de las wa_ del servicio');
 select is((select count(*)::int from unnest(array['public.wa_recibir(text,text,text,text)', 'public.wa_tomar(integer)', 'public.wa_resultado(bigint,boolean,text,text)',
     'public.wa_entrega(text,text,text)', 'public.wa_plantilla(text,text)']) f
@@ -109,7 +110,7 @@ select ok((select valor::date from public.avisos_config where clave = 'wa_gratis
 
 -- ===== 2. Sin número configurado nada está disponible =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null}'::jsonb, 'Sin número público: no disponible');
+select is(public.wa_estado(), '{"disponible":false,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true,"numero":null}'::jsonb, 'Sin número público: no disponible');
 select throws_ok($$ select * from public.wa_pedir_codigo() $$, 'P0001', 'avisos_no_disponibles', 'Sin número público: avisos_no_disponibles');
 select pg_temp.como(null);
 select ok(pg_temp.err($$ select * from public.wa_pedir_codigo() $$) like 'permission denied%', 'Sin sesión no se pide código');
@@ -126,7 +127,7 @@ update public.avisos_config set valor = '2099-01-01' where clave = 'wa_gratis_ha
 
 -- ===== 3. Pedir código =====
 select pg_temp.como(pg_temp.p(1));
-select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null}'::jsonb, 'Con número público: disponible y sin vincular');
+select is(public.wa_estado(), '{"disponible":true,"vinculado":false,"esperando_confirmacion":false,"termina_en":null,"desde":null,"celular_validado":true,"numero":"18095559999"}'::jsonb, 'Con número público: disponible y sin vincular');
 select set_config('t.c1', (select codigo from public.wa_pedir_codigo()), true);
 select ok(current_setting('t.c1') ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$', 'El código son 6 caracteres sin letras confusas');
 select is((select numero from public.wa_pedir_codigo()), '18095559999', 'El número público sale solo con dígitos');
@@ -556,7 +557,7 @@ select set_config('t.r4', public.wa_recibir('18095550004', 'Mi código es ' || c
 reset role;
 select is(current_setting('t.r4')::jsonb ->> 'accion', 'por_confirmar', 'Un código válido no vincula: pide confirmar');
 select is(current_setting('t.r4')::jsonb ->> 'responder',
-  '¿Conectar este WhatsApp con la cuenta de MiSan de Ana Lucía Mejía (a•••@misan.test)? Responde SÍ para conectar. Si tú no sacaste este código en la app, responde NO.',
+  '¿Conectar este WhatsApp con la cuenta de MiSan de Ana Lucía Mejía (a•••@misan.test)? Toca el botón para compartir tu número y conectar. Si no ves el botón, responde SÍ. Si tú no sacaste este código en la app, responde NO.',
   'El texto trae nombre y correo enmascarado');
 select ok(position('analucia@misan.test' in current_setting('t.r4')) = 0, 'Y no trae el correo completo');
 select is(pg_temp.q($$ select (wa_permiso_en is null)::text from public.personas_privado where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'true', 'Hasta el SÍ no hay permiso');
