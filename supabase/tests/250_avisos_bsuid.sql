@@ -117,7 +117,7 @@ select is(pg_temp.fila(3), '+18095550003|true|-|false|false', 'A quien no está 
 -- ===== 4. Solo BSUID: código → pregunta → SÍ =====
 select pg_temp.codigo(4);
 select is((pg_temp.llega(null, 'Quiero recibir los avisos de MiSan. Mi código es ' || current_setting('t.c4'), 'b4-1', 'DO.PRUEBA0004') ->> 'responder'),
-  '¿Conectar este WhatsApp con la cuenta de MiSan de Ana Lucía Mejía (a•••@misan.test)? Responde SÍ para conectar. Si tú no sacaste este código en la app, responde NO.',
+  '¿Conectar este WhatsApp con la cuenta de MiSan de Ana Lucía Mejía (a•••@misan.test)? Toca el botón para compartir tu número y conectar. Si no ves el botón, responde SÍ. Si tú no sacaste este código en la app, responde NO.',
   'Solo con BSUID: el código pide confirmar con la misma pregunta');
 select is(pg_temp.q($$ select confirma_usuario || '|' || (confirma_tel is null) from public.wa_codigos where persona_id = 'a0000000-0000-4000-8000-000000000004' $$), 'DO.PRUEBA0004|true',
   'La espera es para ese BSUID (sin teléfono)');
@@ -144,8 +144,8 @@ select is(pg_temp.q($$ select 'whatsapp' = any (canales::text[]) from public.aju
   'Conectar por BSUID añade whatsapp a sus canales');
 select is(pg_temp.q($$ select public.wa_destino('a0000000-0000-4000-8000-000000000004') $$), 'DO.PRUEBA0004', 'Su destino es el BSUID');
 select pg_temp.como(pg_temp.p(4));
-select is(public.wa_estado() - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":null}'::jsonb,
-  'wa_estado: conectada, sin últimas cifras');
+select is(public.wa_estado() - 'desde', '{"disponible":true,"vinculado":true,"esperando_confirmacion":false,"termina_en":null,"celular_validado":false}'::jsonb,
+  'wa_estado: conectada, sin últimas cifras ni celular validado');
 select ok(position('PRUEBA' in public.wa_estado()::text) = 0, 'wa_estado no suelta el BSUID');
 reset role;
 
