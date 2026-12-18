@@ -877,6 +877,73 @@ def sin_desbordes_a_360_390_1024_y_1440(nav, base):
         c.limpio(); c.cerrar()
 
 
+# ---------- Consumo de WhatsApp ----------
+def consumo_datos(**cambios):
+    d = sim.datos_base()
+    d["admin_wa_consumo"].update(cambios)
+    return d
+
+
+@prueba
+def consumo_tarjeta_con_datos(nav, base):
+    c = Ctx(nav, base, sim.Api()); p = c.entrar(); c.seccion("Avisos")
+    t = p.locator("#panel .consumo")
+    expect(t).to_be_visible()
+    expect(t).to_contain_text("Consumo de WhatsApp"); expect(t).to_contain_text("diciembre 2026")
+    cifras = p.evaluate("() => [...document.querySelectorAll('.consumo-cifra')].map(x => [x.querySelector('.consumo-cifra-valor').textContent, x.querySelector('.consumo-cifra-rotulo').textContent])")
+    assert cifras == [["42", "Recibidos"], ["118", "Enviados"], ["US$1.36", "Costo"]], cifras
+    expect(t).to_contain_text("Dentro de la conversación"); expect(t).to_contain_text("gratis")
+    expect(t).to_contain_text("Avisos fuera de la conversación")
+    filas = p.evaluate("() => [...document.querySelectorAll('.consumo-fila')].map(x => x.querySelector('.consumo-fila-valor').textContent)")
+    assert filas == ["61gratis", "57US$1.36"], filas
+    expect(t).to_contain_text("Enviados por día"); expect(t).to_contain_text("1 dic"); expect(t).to_contain_text("máximo 11"); expect(t).to_contain_text("18 dic")
+    assert "118 en total" in p.locator(".consumo-barras").get_attribute("aria-label")
+    expect(t).to_contain_text("250 personas"); expect(t).to_contain_text("Buena")
+    expect(t).to_contain_text("Datos de Meta · actualizado hace 12 min")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def consumo_sin_datos_de_meta(nav, base):
+    vacio = dict(recibidos=0, enviados=0, gratis=0, con_costo=0, costo=0, moneda=None, por_dia=[], limite=None, calidad=None, actualizado=None)
+    c = Ctx(nav, base, sim.Api(datos=consumo_datos(**vacio))); p = c.entrar(); c.seccion("Avisos")
+    t = p.locator("#panel .consumo")
+    expect(t).to_contain_text("Todavía no hay datos de Meta.")
+    expect(t).to_contain_text("Sin datos"); expect(t).to_contain_text("0.00")
+    assert p.locator(".consumo-dia").count() == 0
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def consumo_monedas_limites_y_calidad(nav, base):
+    for cambios, texto in (({"moneda": "EUR", "costo": 1234.5}, "1,234.50EUR"), ({"moneda": None, "costo": 2}, "2.00")):
+        c = Ctx(nav, base, sim.Api(datos=consumo_datos(**cambios))); p = c.entrar(); c.seccion("Avisos")
+        assert p.locator(".consumo-cifra-valor").nth(2).text_content() == texto, p.locator(".consumo-cifra-valor").nth(2).text_content()
+        c.limpio(); c.cerrar()
+    for lim, cal, tl, tc in (("TIER_2K", "YELLOW", "2,000 personas", "Regular"), ("TIER_UNLIMITED", "RED", "Sin límite", "Baja"), ("RARO", "RARO", "—", "Sin datos")):
+        c = Ctx(nav, base, sim.Api(datos=consumo_datos(limite=lim, calidad=cal))); p = c.entrar(); c.seccion("Avisos")
+        expect(p.locator(".consumo-estado")).to_contain_text(tl); expect(p.locator(".consumo-estado")).to_contain_text(tc)
+        c.limpio(); c.cerrar()
+
+
+@prueba
+def consumo_si_falla_no_rompe_avisos(nav, base):
+    c = Ctx(nav, base, sim.Api(errores={"admin_wa_consumo": "sin_acceso"})); p = c.entrar(); c.seccion("Avisos")
+    expect(p.locator("#panel .consumo-sin")).to_contain_text("No se pudo ver el consumo ahora")
+    expect(p.locator("#panel")).to_contain_text("Dispositivo no registrado")
+    expect(p.locator("#panel .canal-whatsapp")).to_be_visible()
+    c.cerrar()
+
+
+@prueba
+def consumo_a_390_sin_desborde(nav, base):
+    c = Ctx(nav, base, sim.Api(), 390, 844); p = c.entrar(); c.seccion("Avisos")
+    expect(p.locator("#panel .consumo")).to_be_visible()
+    assert not p.evaluate(DESBORDE), p.evaluate(DESBORDE)
+    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    c.limpio(); c.cerrar()
+
+
 # ---------- Reportes: sin sesión, origen y detalle técnico ----------
 @prueba
 def reportes_sin_sesion_no_revienta_ni_ofrece_ficha(nav, base):
