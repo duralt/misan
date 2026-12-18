@@ -331,8 +331,8 @@ def a_san(r, nombre, oscuro=False):
         p.wait_for_timeout(600)
     else:
         tocar(p, re.escape(nombre), espera=10)
-    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones|¿Cómo vas a cobrar en", espera=25)
-    if hay(p, r"¿Cómo vas a cobrar en"):   # 0.27.0: obligatoria la primera vez; se resuelve con «En efectivo»
+    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones|¿Cómo vas a cobrar\?", espera=25)
+    if hay(p, r"¿Cómo vas a cobrar\?"):   # 0.27.0: obligatoria la primera vez; se resuelve con «En efectivo»
         tocar(p, r"^En efectivo", espera=6)
         p.wait_for_timeout(2500)
         esperar(p, r"Cobros|Más opciones", espera=20)
@@ -622,8 +622,9 @@ def descargas(G):
             rodar(q, 350)
             q.wait_for_timeout(600)
         nota(f"[Descarga {u.NAVEGADOR}] lista de Sanes: «{n1}» " + ("encontrado al rodar la lista" if hallado else "NO encontrado; se lee: " + " | ".join(x[:30] for x in u.leidos(q))[:200]))
-        esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
-        if hay(q, r"¿Cómo vas a cobrar en"):
+        esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar\?", espera=25)
+        if hay(q, r"¿Cómo vas a cobrar\?"):
+            esperar(q, r"En San R9[^,]*,", espera=6)   # 0.38.1: el san va en el texto de abajo
             tocar(q, r"^En efectivo", espera=6)
             q.wait_for_timeout(2500)
             esperar(q, r"Cobros|Más opciones", espera=20)
@@ -1296,9 +1297,10 @@ def pasos(G):
         tocar(p, r"^Sanes$")
         p.wait_for_timeout(1500)
         tocar(p, re.escape(n2), espera=15)
-        esperar(p, r"¿Cómo vas a cobrar en", espera=15)
+        esperar(p, r"¿Cómo vas a cobrar\?", espera=15)
+        esperar(p, rf"En {re.escape(n2)},", espera=10)   # 0.38.1: el san va en el texto de abajo
         p.wait_for_timeout(1000)
-        foto(p, "como-vas-a-cobrar", "«¿Cómo vas a cobrar en <san>?» (obligatoria la primera vez, 0.27.0)", "abrir un san empezado sin haber elegido la forma", abajo=False)
+        foto(p, "como-vas-a-cobrar", "«¿Cómo vas a cobrar?» + «En <san>, …» (obligatoria la primera vez, 0.27.0)", "abrir un san empezado sin haber elegido la forma", abajo=False)
     T("¿Cómo vas a cobrar? (0.27.0)", forma_cobro)
 
     # ---- mensajes con motivo: hoja «Invitar» del san

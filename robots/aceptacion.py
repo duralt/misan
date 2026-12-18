@@ -522,8 +522,9 @@ def r9():
             break
         g.rodar(q, 350)
         q.wait_for_timeout(600)
-    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar en", espera=25)
-    if hay(q, r"¿Cómo vas a cobrar en"):
+    esperar(q, r"Cobros|Más opciones|¿Cómo vas a cobrar\?", espera=25)
+    if hay(q, r"¿Cómo vas a cobrar\?"):
+        esperar(q, r"En San R9[^,]*,", espera=6)   # 0.38.1: el san va en el texto de abajo, no en el título
         tocar(q, r"^En efectivo", espera=6)
         q.wait_for_timeout(2500)
         esperar(q, r"Cobros|Más opciones", espera=20)
@@ -3822,7 +3823,8 @@ def r22():
         p.wait_for_timeout(1500)
         toco(p, re.escape(nombre), f"en «Sanes» debe estar el san «{nombre}»", espera=20)
         veo(p, r"Miembros", "dentro del san debe verse la sección «Miembros»", espera=25)
-        if hay(p, r"¿Cómo vas a cobrar en"):
+        if hay(p, r"¿Cómo vas a cobrar\?"):
+            veo(p, rf"En {re.escape(nombre)},", f"la pantalla «¿Cómo vas a cobrar?» debe decir «En {nombre},»", espera=6)
             toco(p, r"^En efectivo", "elegir cómo cobrar la primera vez", espera=6)
             p.wait_for_timeout(2500)
         exige(hay(p, re.escape(nombre)), f"dentro del san debe verse su nombre «{nombre}»", p)
