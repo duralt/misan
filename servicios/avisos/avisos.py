@@ -28,7 +28,7 @@ import threading
 import time
 import urllib.parse
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 log = logging.getLogger("avisos")
 
@@ -45,6 +45,11 @@ MAX_MALOS_POR_HORA = 5
 RE_VERSION = re.compile(r"^v[0-9]{1,3}\.[0-9]{1,2}\Z")
 MAX_LOTES_POR_CICLO = 50
 CADA_PLANTILLAS_S = 900          # cada cuánto se le pregunta a Meta el estado de las plantillas
+CADA_CONSUMO_S = 1800            # cada cuánto se le pregunta a Meta el consumo del mes (mensajes y costo)
+UTC_RD = timedelta(hours=-4)     # República Dominicana: UTC−4 fijo, sin horario de verano
+MAX_BOTON_TEXTO = 1024           # límite de Meta para el cuerpo de un mensaje interactivo
+RE_CODIGO_META = re.compile(r"^[A-Za-z0-9_]{1,40}\Z")
+RE_MONEDA = re.compile(r"^[A-Z]{3}\Z")
 RE_WABA = re.compile(r"^[0-9]{5,25}\Z")
 MAX_TEXTO_ENTRANTE = 500
 RE_BSUID = re.compile(r"^[A-Z]{2}\.[A-Za-z0-9]{1,128}\Z")
@@ -220,6 +225,15 @@ class BasePg:
     def usuario_cambio(self, anterior, actual):
         self._correr("select public.wa_usuario_cambio(%s::text, %s::text)", (anterior, actual))
 
+    def numero_compartido(self, wa, usuario, telefono, mensaje_id):
+        r = self._correr("select public.wa_numero_compartido(%s::text, %s::text, %s::text, %s::text) as r",
+                         (wa, usuario, telefono, mensaje_id))
+        v = r[0]["r"] if r else None
+        return json.loads(v) if isinstance(v, str) else (v or {})
+
+    def consumo_guardar(self, dias, estado):
+        self._correr("select public.wa_consumo_guardar(%s::jsonb, %s::jsonb)", (json.dumps(dias), json.dumps(estado)))
+
 
 # ---------------------------------------------------------------- servicio
 class Servicio:
@@ -237,6 +251,7 @@ class Servicio:
         self.max_sin_anotar = 5000
         self.puerta_post = threading.BoundedSemaphore(cfg.max_posts)
         self.reloj = time.monotonic
+        self.ahora_unix = time.time                   # reloj de pared (UNIX); las pruebas lo cambian
         self.plazo_consulta = 10.0                    # segundos máximos para preguntarle a Meta por las plantillas
         self.intentos_malos = collections.OrderedDict()   # hash del remitente -> instantes de codigo_invalido
         self.max_frenos = 10000
@@ -330,6 +345,26 @@ class Servicio:
         ok, _, err = self._post_meta({"messaging_product": "whatsapp", **quien, "type": "text",
                                       "text": {"preview_url": False, "body": texto}})
         return ok, err
+
+    def _enviar_respuesta(self, wa, texto, boton=False):
+        """Respuesta libre. Con boton=True sale como interactivo «request_contact_info»; si Meta lo rechaza (no 2xx)
+        se reintenta UNA vez como texto simple. Devuelve (ok, error). En simulado no sale nada."""
+        if self.cfg.modo == "simulado":
+            return True, None
+        if not boton:
+            return self._enviar_texto(wa, texto)
+        quien = destino_meta(wa)
+        if quien is None:
+            return False, "destino_invalido"
+        ok, _, err = self._post_meta({"messaging_product": "whatsapp", "recipient_type": "individual", **quien, "type": "interactive",
+                                      "interactive": {"type": "request_contact_info", "body": {"text": texto[:MAX_BOTON_TEXTO]},
+                                                      "action": {"name": "request_contact_info"}}})
+        if ok:
+            return True, None
+        if not (isinstance(err, str) and (err.startswith("meta_") or err.startswith("http_"))):
+            return False, err                       # red o sin_id: no es un rechazo del interactivo
+        log.warning("boton_rechazado codigo=%s", err)
+        return self._enviar_texto(wa, texto)
 
     # ----- bucle de entrega
     def _guardar_resultado(self, id_, ok, wamid, error):
@@ -463,17 +498,134 @@ class Servicio:
                 return
             log.info("plantilla nombre=%s estado=%s origen=consulta", nombre, estado_p.lower())
 
+    # ----- consumo de WhatsApp (mensajes y costo del mes, para el panel)
+    def _get_meta(self, ruta_consulta):
+        """GET a Graph API con el token en la cabecera. Devuelve (estado, json|None). Lanza OSError/HTTPException si no hay red."""
+        u = urllib.parse.urlsplit(self.cfg.api_base)
+        clase = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        ruta = "%s/%s/%s" % (u.path.rstrip("/"), self.cfg.api_version, ruta_consulta)
+        con = clase(u.hostname, u.port, timeout=min(self.plazo_consulta, 10))
+        try:
+            con.request("GET", ruta, headers={"Authorization": "Bearer " + self.cfg.token})
+            r = con.getresponse()
+            datos = r.read(262144)
+            estado = r.status
+        finally:
+            con.close()
+        try:
+            d = json.loads(datos)
+        except ValueError:
+            d = None
+        return estado, d
+
+    @staticmethod
+    def _motivo_http(estado, d):
+        err = d.get("error") if isinstance(d, dict) else None
+        codigo = err.get("code") if isinstance(err, dict) else None
+        if isinstance(codigo, int) and not isinstance(codigo, bool):
+            return "meta_%d" % codigo
+        return "http_%d" % estado
+
+    def inicio_de_mes_unix(self, ahora):
+        """Primer instante del mes en curso en hora de República Dominicana (UTC−4), como UNIX."""
+        rd = datetime.fromtimestamp(ahora, timezone.utc) + UTC_RD
+        inicio = rd.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return int((inicio - UTC_RD).timestamp())
+
+    @staticmethod
+    def dia_rd(unix):
+        return (datetime.fromtimestamp(unix, timezone.utc) + UTC_RD).date().isoformat()
+
+    def agrupar_consumo(self, d):
+        """pricing_analytics -> ([{dia, tipo, categoria, cantidad, costo}], puntos válidos). None si la forma no es la esperada."""
+        pa = d.get("pricing_analytics") if isinstance(d, dict) else None
+        bloques = pa.get("data") if isinstance(pa, dict) else None
+        if not isinstance(bloques, list):
+            return None
+        suma, puntos = {}, 0
+        for b in bloques:
+            for p in _lista(b.get("data_points") if isinstance(b, dict) else None):
+                if not isinstance(p, dict):
+                    continue
+                ini, tipo, cat = p.get("start"), p.get("pricing_type"), p.get("pricing_category")
+                vol, costo = p.get("volume"), p.get("cost", 0)
+                num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) < 1e12  # noqa: E731
+                if not (num(ini) and num(vol) and num(costo) and isinstance(tipo, str) and isinstance(cat, str)
+                        and RE_CODIGO_META.match(tipo) and RE_CODIGO_META.match(cat)):
+                    continue
+                k = (self.dia_rd(int(ini)), tipo, cat)
+                a = suma.setdefault(k, [0, 0.0])
+                a[0] += int(vol)
+                a[1] += float(costo)
+                puntos += 1
+        filas = [{"dia": k[0], "tipo": k[1], "categoria": k[2], "cantidad": v[0], "costo": round(v[1], 6)}
+                 for k, v in sorted(suma.items())]
+        return filas, puntos
+
+    def sincronizar_consumo(self):
+        """Pregunta a Meta cuántos mensajes y cuánto costo lleva el mes y lo guarda con wa_consumo_guardar. Solo en modo real
+        y con waba_id. Nunca lanza; un fallo deja UNA línea «consumo fallo=…» (sin llaves ni ids)."""
+        if self.cfg.modo != "real" or not self.cfg.waba_id:
+            return
+        try:
+            self._sincronizar_consumo()
+        except Exception as e:  # noqa: BLE001
+            log.warning("consumo fallo=%s", type(e).__name__)
+
+    def _sincronizar_consumo(self):
+        ahora = int(self.ahora_unix())
+        s_, e_ = self.inicio_de_mes_unix(ahora), ahora
+        campos = "pricing_analytics.start(%d).end(%d).granularity(DAILY).dimensions(PRICING_CATEGORY,PRICING_TYPE)" % (s_, e_)
+        try:
+            estado, d = self._get_meta("%s?fields=%s" % (self.cfg.waba_id, campos))
+        except (OSError, http.client.HTTPException):
+            log.warning("consumo fallo=red")
+            return
+        if estado != 200:
+            log.warning("consumo fallo=%s", self._motivo_http(estado, d))
+            return
+        agrupado = self.agrupar_consumo(d)
+        if agrupado is None:
+            log.warning("consumo fallo=forma_inesperada")
+            return
+        dias, puntos = agrupado
+        est = {}
+        for ruta, claves in (("%s?fields=quality_rating,messaging_limit_tier" % self.cfg.phone_id,
+                              (("calidad", "quality_rating", RE_CODIGO_META), ("limite", "messaging_limit_tier", RE_CODIGO_META))),
+                             ("%s?fields=currency" % self.cfg.waba_id, (("moneda", "currency", RE_MONEDA),))):
+            try:
+                st, dd = self._get_meta(ruta)
+            except (OSError, http.client.HTTPException):
+                log.warning("consumo estado_omitido=red")
+                continue
+            if st != 200 or not isinstance(dd, dict):
+                log.warning("consumo estado_omitido=%s", self._motivo_http(st, dd))
+                continue
+            for nombre, campo, patron in claves:
+                v = dd.get(campo)
+                if isinstance(v, str) and patron.match(v):
+                    est[nombre] = v
+        try:
+            self.base.consumo_guardar(dias, est)
+        except ErrorBase as ex:
+            log.warning("consumo fallo=base %s", ex)
+            return
+        log.info("consumo ok dias=%d puntos=%d", len({f["dia"] for f in dias}), puntos)
+
     def bucle(self):
         log.info("bucle de entrega en marcha modo=%s cada=%ss", self.cfg.modo, self.cfg.intervalo)
         if self.cfg.modo == "real" and not self.cfg.waba_id:
             log.info("sin WA_WABA_ID: el estado de las plantillas solo llega por webhook")
-        proxima = None
+        proxima = proxima_consumo = None
         while not self.parando.is_set():
             ahora = self.reloj()
             if proxima is None or ahora >= proxima:
                 self.sincronizar_plantillas()
                 proxima = ahora + CADA_PLANTILLAS_S
             self.ciclo()
+            if proxima_consumo is None or ahora >= proxima_consumo:      # tras el primer ciclo de entrega, poco después de arrancar
+                self.sincronizar_consumo()
+                proxima_consumo = ahora + CADA_CONSUMO_S
             self.parando.wait(self.cfg.intervalo)
 
     def parar(self):
@@ -510,7 +662,7 @@ class Servicio:
 
     def procesar(self, datos):
         """Pasa a la base lo que trae un webhook, evento por evento y aislados.
-        Devuelve (respuestas libres por mandar [(wa, texto)], hubo_fallo_transitorio)."""
+        Devuelve (respuestas libres por mandar [(wa, texto, con_boton)], hubo_fallo_transitorio)."""
         respuestas, estado = [], {"transitorio": False}
         self._resumen(datos)
         for entrada in _lista(datos.get("entry")):
@@ -619,23 +771,35 @@ class Servicio:
             if not isinstance(m, dict):
                 self._ignorado_forma("mensaje", m)
                 continue
-            if m.get("type") != "text":
-                tipo = sanear(m.get("type"), 20)
+            tipo_m = m.get("type")
+            if tipo_m not in ("text", "contacts"):
+                tipo = sanear(tipo_m, 20)
                 if tipo == "?":
                     self._ignorado_forma("tipo", m)
                 else:
                     self._ignorado("tipo_" + tipo, str(m.get("id") or "")[:200])
                 continue
+            es_contacto = tipo_m == "contacts"
             tel, bsuid = identidad(m)
             wa, mid = tel or bsuid, str(m.get("id") or "")[:200]     # wa: la identidad que se usa para frenar y responder
-            texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
-            if not wa or not mid or not isinstance(texto, str):
+            if es_contacto:
+                texto, cuerpo_ok = None, isinstance(m.get("contacts"), list)
+            else:
+                texto = (m.get("text") or {}).get("body") if isinstance(m.get("text"), dict) else None
+                cuerpo_ok = isinstance(texto, str)
+            if not wa or not mid or not cuerpo_ok:
                 self._ignorado_forma("from" if not wa else "id" if not mid else "cuerpo", m)
                 continue
             via = "ambos" if tel and bsuid else "telefono" if tel else "usuario"
             if self._visto(("m", mid)):
                 self._ignorado("repetido", mid)
                 continue
+            numero = None
+            if es_contacto:
+                numero, motivo = self._numero_compartido(m["contacts"])
+                if numero is None:
+                    self._ignorado(motivo, mid)
+                    continue
             clave = bsuid or tel                 # el freno es por persona: el BSUID manda siempre que venga
             if self._frenado(clave):
                 self._marcar(("m", mid))
@@ -643,8 +807,11 @@ class Servicio:
                 continue
             r = {}
 
-            def uno(tel=tel, bsuid=bsuid, mid=mid, texto=texto):
-                r.update(self.base.recibir(tel, texto[:MAX_TEXTO_ENTRANTE], mid, bsuid) or {})
+            def uno(tel=tel, bsuid=bsuid, mid=mid, texto=texto, numero=numero):
+                if numero is not None:
+                    r.update(self.base.numero_compartido(tel, bsuid, numero, mid) or {})
+                else:
+                    r.update(self.base.recibir(tel, texto[:MAX_TEXTO_ENTRANTE], mid, bsuid) or {})
 
             resultado = self._aislar("mensaje", corto(mid), estado, uno)
             if resultado is False:
@@ -655,11 +822,12 @@ class Servicio:
             accion = r.get("accion")
             accion = accion if isinstance(accion, str) and RE_ACCION.fullmatch(accion) else "?"
             responder = r.get("responder")
-            log.info("entrante id=%s de=%s via=%s accion=%s responde=%s", corto(mid), enmascarar(wa), via, accion, bool(responder))
+            log.info("entrante id=%s de=%s via=%s%s accion=%s responde=%s", corto(mid), enmascarar(wa), via,
+                     " tipo=contacto" if es_contacto else "", accion, bool(responder))
             if accion == "codigo_invalido":
                 self._anotar_malo(clave)
             if isinstance(responder, str) and responder:
-                respuestas.append((wa, responder))
+                respuestas.append((wa, responder, not es_contacto and r.get("boton_numero") is True))
         for s_ in _lista(valor.get("statuses")):
             if not isinstance(s_, dict):
                 continue
@@ -682,6 +850,21 @@ class Servicio:
             self._marcar(("s", wamid, est))
             if resultado:
                 log.info("estado id=%s estado=%s error=%s", corto(wamid), est, error or "-")
+
+    @staticmethod
+    def _numero_compartido(contactos):
+        """(número, None) del contacto que la persona compartió con el botón; (None, motivo) si no hay.
+        Solo vale un contacto con origin == «contact_request» exacto; uno reenviado a mano no prueba que el número sea suyo.
+        Número: phones[0].wa_id si viene, si no phones[0].phone; solo dígitos, 6 a 20."""
+        for c in contactos:
+            if not isinstance(c, dict) or c.get("origin") != "contact_request":
+                continue
+            tels = _lista(c.get("phones"))
+            p = tels[0] if tels and isinstance(tels[0], dict) else {}
+            bruto = p.get("wa_id") if p.get("wa_id") else p.get("phone")
+            digitos = "".join(ch for ch in bruto[:40] if "0" <= ch <= "9") if isinstance(bruto, str) else ""
+            return (digitos, None) if RE_TELEFONO.match(digitos) else (None, "contacto_sin_numero")
+        return None, "contacto_reenviado"
 
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")
@@ -717,9 +900,9 @@ class Servicio:
                 log.info("usuario_cambio de=%s a=%s", enmascarar(antes), enmascarar(ahora))
 
     def _mandar_respuestas(self, respuestas):
-        for wa, texto in respuestas:
+        for wa, texto, boton in respuestas:
             try:
-                ok, err = self._enviar_texto(wa, texto)
+                ok, err = self._enviar_respuesta(wa, texto, boton)
             except Exception as e:  # noqa: BLE001
                 ok, err = False, type(e).__name__
             log.info("respuesta a=%s ok=%s error=%s modo=%s", enmascarar(wa), ok, err or "-", self.cfg.modo)

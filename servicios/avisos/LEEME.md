@@ -30,6 +30,17 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   mientras no se suscriba, el código queda listo y no recibe nada. Forma esperada (según la documentación de Meta):
   `value.user_id_update[].user_id.previous` / `.current`; solo si los dos tienen forma de BSUID se llama a `wa_usuario_cambio`.
   Fallo transitorio de la base → 503 (Meta reintenta); de negocio → se anota el código y se sigue.
+- **Botón «compartir número».** Si `wa_recibir` devuelve `"boton_numero": true`, la respuesta sale como mensaje interactivo
+  `request_contact_info` (mismo `to`/`recipient` que el texto). Si Meta lo rechaza (no 2xx: `meta_<código>` o `http_<estado>`) se reintenta UNA vez como
+  texto simple y queda `boton_rechazado codigo=…`; un fallo de red no cuenta como rechazo. En simulado no sale nada.
+- **Contacto compartido.** Entrante `type = "contacts"`: solo vale un contacto con `origin == "contact_request"` exacto (otro `origin` →
+  `entrante_ignorado motivo=contacto_reenviado`). Número = `phones[0].wa_id` si viene, si no `phones[0].phone`, solo dígitos, 6 a 20 (si no →
+  `motivo=contacto_sin_numero`). Se llama a `wa_numero_compartido(p_wa, p_usuario, p_telefono, p_mensaje_id)` y su `responder` sale como texto.
+  Mismos repetidos y mismo freno que los textos. Registro: `entrante id=h:… de=… via=… tipo=contacto accion=… responde=…` (sin el número).
+- **Consumo.** En modo real y con `WA_WABA_ID`, tras el primer ciclo de entrega y luego cada 30 min (`CADA_CONSUMO_S = 1800`): `GET {waba}?fields=pricing_analytics…`
+  (del día 1 del mes en hora RD, UTC−4, hasta ahora), `GET {phone_id}?fields=quality_rating,messaging_limit_tier` y `GET {waba}?fields=currency`;
+  suma por (día RD, tipo, categoría) y llama a `wa_consumo_guardar(p_dias, p_estado)`. Token solo en la cabecera `Authorization`.
+  Registro: `consumo ok dias=N puntos=N` o `consumo fallo=<red|http_N|meta_N|forma_inesperada|base …>` (sin llaves ni ids); un fallo no tumba el servicio.
 - `GET /wa/salud` — `{"ok", "modo", "base", "ultimo_ciclo"}`. Siempre 200 si el proceso vive; `base` dice si el último
   ciclo llegó a Postgres. No sale por internet (el frente solo expone `/wa/webhook`).
 - Bucle cada 20 s: `wa_tomar(20)` → envía la plantilla (idioma `es`, parámetros con nombre) → `wa_resultado`.
@@ -41,7 +52,7 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
 |---|---|
 | `WA_MODO` | `simulado` (por defecto) o `real`. En simulado **no sale ninguna petición hacia Meta**: marca `enviado` con id `simulado-<id>`. El webhook sí se atiende (QA lo firma con su secreto de prueba). |
 | `WA_TOKEN`, `WA_PHONE_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Obligatorias en modo real. Solo en el servidor. |
-| `WA_WABA_ID` | Opcional, solo números. En modo real, con él el servicio consulta a Meta (`GET …/message_templates`) el estado de las plantillas al arrancar y cada 15 min (Meta solo manda el webhook cuando el estado cambia); sin él solo llega por webhook. En simulado no se consulta. |
+| `WA_WABA_ID` | Opcional, solo números. En modo real, con él el servicio consulta a Meta (`GET …/message_templates`) el estado de las plantillas al arrancar y cada 15 min (Meta solo manda el webhook cuando el estado cambia; sin él solo llega por webhook) y el consumo del mes cada 30 min. En simulado no se consulta. |
 | `WA_API_VERSION` | Por defecto `v25.0`. |
 | `AVISOS_DSN` | Conexión a Postgres con el rol `avisos_worker` (solo ejecuta `wa_*`). |
 | `WA_API_BASE` | Solo para pruebas (Meta de mentira en 127.0.0.1); por defecto `https://graph.facebook.com`. |
@@ -52,7 +63,7 @@ Las líneas `entrante`, `respuesta`, `envio` y `usuario_cambio` usan esa máscar
 
 Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo que viene del cuerpo se sanea a `[a-z_]` y se acota):
 - INFO por cada POST con firma y JSON válidos: `webhook recibido objeto=<object> cambios=<n> campos=<field ordenados, sin repetir> mensajes=<n> estados=<n> contactos=<n>` (`contactos` = elementos de `value.contacts`, sumados).
-- INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido>`, con ` id=h:…` si
+- INFO por cada mensaje entrante ignorado: `entrante_ignorado motivo=<otro_numero|tipo_<type>|forma_invalida|repetido|contacto_reenviado|contacto_sin_numero>`, con ` id=h:…` si
   trae id (nunca en `otro_numero`: ahí no sale ningún identificador, ni de número ni de cuenta).
 - `forma_invalida` dice la parte y la forma, nunca valores: `entrante_ignorado motivo=forma_invalida parte=<from|id|cuerpo|tipo|mensaje> from=<ausente|telefono|bsuid|otro> largo_from=<n> from_user_id=<si|no> claves=<nombres de claves, saneados, máx. 15> id=h:…`.
   `parte` es la primera comprobación que falla (`from`, `id`, `cuerpo`; `tipo` si falta el `type`; `mensaje` si no es un objeto). Un mensaje con `from_user_id` válido (sin `from`) ya no cae aquí: se procesa por BSUID.
@@ -64,7 +75,7 @@ Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo 
   lleva ` omitidas=<n>`, así no se puede llenar el disco.
 
 ## Pruebas
-`python3 -I servicios/avisos/pruebas/test_avisos.py` — biblioteca estándar, un Meta de mentira local y un doble de la base; no tocan internet.
+`python3 -I servicios/avisos/pruebas/test_avisos.py` (y `test_consumo_contacto.py`, `test_sincronizar_plantillas.py`, `test_alta_plantillas.py`, `test_plantillas.py`) — biblioteca estándar, un Meta de mentira local y un doble de la base; no tocan internet.
 
 ## En el servidor
 Lo construye y enciende `infra/crear_entorno.sh` (perfil `avisos` del compose); ver `infra/LEEME.md`. Imagen: `python:3.13-slim` + `psycopg[binary]`.
