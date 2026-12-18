@@ -24,11 +24,23 @@ const Duration esperaAvisoApk = Duration(seconds: 8);
 const String textoTituloApk = 'Hay una versión nueva de MiSan';
 const String textoLineaApk = 'Se instala encima de la que tienes. No pierdes nada.';
 const String textoFalloApk = 'No se pudo abrir la descarga. Inténtalo otra vez.';
+const String textoRotuloNuevo = 'Lo nuevo';
+const String textoRotuloArreglado = 'Lo arreglado';
+const String textoVerTodoApk = 'Ver todo lo nuevo';
+
+/// Lo más que cabe de cada texto de las novedades, cuántos entran por lista y cuántos se ven en la tarjeta.
+const int maxLetrasNovedad = 120;
+const int maxNovedadesPorLista = 6;
+const int maxNovedadesVisibles = 3;
 
 /// Avisa, en la APK de Android, de que hay una APK más nueva. Lee el JSON de `MISAN_APK_AVISO`
 /// (`{"version":"0.38.0","compilacion":142,"url":"https://…/MiSan.apk","peso_mb":62}`) al arrancar y al volver a primer
 /// plano, como mucho cada 6 horas y con `?t=` para saltar cachés. Avisa solo si `compilacion` es MAYOR que la de la app
 /// instalada. Todo fallo (sin red, JSON raro, campos que faltan, `url` que no es https) se ignora en silencio.
+///
+/// Opcionales: `apk` (el .apk directo), `notas` (página con todo lo nuevo), `fecha` y `novedades`
+/// (`{"nuevo":[…],"arreglado":[…]}`). `apk` y `notas` valen solo si son https del MISMO anfitrión que `MISAN_APK_AVISO`
+/// (y `apk` termina en `.apk`); los textos se recortan a 120 letras y entran 6 por lista. Lo que no cumpla se ignora.
 ///
 /// Si la dirección está vacía, o corre en la web, o no es Android, NO existe: no pide nada a la red ni dibuja nada.
 class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
@@ -39,6 +51,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   Future<String?> Function(Uri direccion) _leer = _leerConRed;
   DateTime Function() _ahora = DateTime.now;
   Future<bool> Function(Uri direccion) _abrir = abrirEnlaceExterno;
+  Future<bool> Function(Uri direccion) _abrirNotas = abrirEnlaceEnLaApp;
 
   DateTime? _ultimaBuena;
   DateTime? _ultimoIntento;
@@ -46,6 +59,12 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   bool _enCurso = false;
   bool _observando = false;
   Uri? _url;
+  Uri? _apk;
+  Uri? _notas;
+  String _versionNueva = '';
+  String? _fecha;
+  List<String> _nuevo = const <String>[];
+  List<String> _arreglado = const <String>[];
   bool _hayNueva = false;
   bool _oculta = false;
   bool _fallo = false;
@@ -62,6 +81,28 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   /// Adonde lleva «Descargar».
   Uri? get url => _url;
 
+  /// El .apk directo, si `ultima.json` lo trae y es válido (https, mismo anfitrión, termina en `.apk`).
+  Uri? get apk => _apk;
+
+  /// La página con todo lo nuevo, si `ultima.json` la trae y es válida (https, mismo anfitrión).
+  Uri? get notas => _notas;
+
+  /// La versión publicada («0.39.1»).
+  String get versionNueva => _versionNueva;
+
+  /// La fecha de publicación tal como viene («2026-12-19»), si viene.
+  String? get fecha => _fecha;
+
+  /// Las novedades limpias (máximo 6 de cada una, de 120 letras). Vacías si no vienen.
+  List<String> get nuevo => _nuevo;
+  List<String> get arreglado => _arreglado;
+
+  /// Adonde abre «Descargar»: el .apk directo si lo hay; si no, [url].
+  Uri? get destinoDescarga => _apk ?? _url;
+
+  /// Hay novedades que enseñar en la tarjeta.
+  bool get hayNovedades => _nuevo.isNotEmpty || _arreglado.isNotEmpty;
+
   /// Para las pruebas: pone la configuración, la plataforma, el cliente de red, el reloj y el lanzador a mano, y deja
   /// todo como recién arrancado (sin tarjeta, sin consulta hecha).
   void usarParaPruebas({
@@ -72,6 +113,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     Future<String?> Function(Uri direccion)? leer,
     DateTime Function()? ahora,
     Future<bool> Function(Uri direccion)? abrir,
+    Future<bool> Function(Uri direccion)? abrirNotas,
   }) {
     _direccion = direccion;
     _web = web;
@@ -80,11 +122,18 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     _leer = leer ?? (Uri _) async => null;
     _ahora = ahora ?? DateTime.now;
     _abrir = abrir ?? (Uri _) async => false;
+    _abrirNotas = abrirNotas ?? (Uri _) async => false;
     _ultimaBuena = null;
     _ultimoIntento = null;
     _ultimoFallo = false;
     _enCurso = false;
     _url = null;
+    _apk = null;
+    _notas = null;
+    _versionNueva = '';
+    _fecha = null;
+    _nuevo = const <String>[];
+    _arreglado = const <String>[];
     _hayNueva = false;
     _oculta = false;
     _fallo = false;
@@ -158,11 +207,67 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     final Uri? url = Uri.tryParse(direccionApk);
     if (url == null || url.host.isEmpty) return false;
     final bool nueva = compilacion > _compilacion;
-    if (nueva == _hayNueva && url == _url) return true;
+    final Uri? apk = _enlaceValido(datos['apk'], base, terminaEn: '.apk');
+    final Uri? notas = _enlaceValido(datos['notas'], base);
+    final Object? fechaCruda = datos['fecha'];
+    final String? fecha = fechaCruda is String ? _limpiarTexto(fechaCruda) : null;
+    final Object? novedades = datos['novedades'];
+    final List<String> nuevo = novedades is Map ? _limpiarLista(novedades['nuevo']) : const <String>[];
+    final List<String> arreglado = novedades is Map ? _limpiarLista(novedades['arreglado']) : const <String>[];
+    final String laVersion = version.trim();
+    if (nueva == _hayNueva &&
+        url == _url &&
+        apk == _apk &&
+        notas == _notas &&
+        laVersion == _versionNueva &&
+        fecha == _fecha &&
+        listEquals(nuevo, _nuevo) &&
+        listEquals(arreglado, _arreglado)) {
+      return true;
+    }
     _hayNueva = nueva;
     _url = url;
+    _apk = apk;
+    _notas = notas;
+    _versionNueva = laVersion;
+    _fecha = fecha;
+    _nuevo = nuevo;
+    _arreglado = arreglado;
     notifyListeners();
     return true;
+  }
+
+  /// [crudo] si es un https del MISMO anfitrión que [base] (y termina en [terminaEn], si se pide); si no, null.
+  static Uri? _enlaceValido(Object? crudo, Uri base, {String? terminaEn}) {
+    if (crudo is! String) return null;
+    final String texto = crudo.trim();
+    if (!texto.startsWith('https://')) return null;
+    final Uri? u = Uri.tryParse(texto);
+    if (u == null || !u.hasScheme || u.scheme != 'https' || u.host.isEmpty) return null;
+    if (u.host.toLowerCase() != base.host.toLowerCase()) return null;
+    if (terminaEn != null && !u.path.toLowerCase().endsWith(terminaEn)) return null;
+    return u;
+  }
+
+  /// Un texto sin saltos de línea ni espacios de más, de 120 letras como mucho (si pasa, termina en «…»). Vacío = null.
+  static String? _limpiarTexto(String crudo) {
+    final String t = crudo.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty) return null;
+    if (t.length <= maxLetrasNovedad) return t;
+    return '${t.substring(0, maxLetrasNovedad - 1).trimRight()}…';
+  }
+
+  static List<String> _limpiarLista(Object? crudo) {
+    if (crudo is! List) return const <String>[];
+    final List<String> salida = <String>[];
+    for (final Object? e in crudo) {
+      if (e is! String) continue;
+      final String? t = _limpiarTexto(e);
+      if (t == null) continue;
+      salida.add(t);
+      if (salida.length == maxNovedadesPorLista) break;
+    }
+    return List<String>.unmodifiable(salida);
   }
 
   /// «Ahora no»: la esconde hasta el próximo arranque (solo en memoria).
@@ -172,9 +277,19 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// «Descargar»: abre la dirección de la APK en el navegador del teléfono.
+  /// «Ver todo lo nuevo»: abre la página de novedades dentro de la app (vista de navegador del sistema); si no se
+  /// puede, en el navegador. No hace nada si `notas` no es válida.
+  Future<void> verNotas() async {
+    final Uri? u = _notas;
+    if (u == null) return;
+    try {
+      await _abrirNotas(u);
+    } catch (_) {}
+  }
+
+  /// «Descargar»: abre el .apk directo (o, si no hay, la dirección de siempre) en el navegador del teléfono.
   Future<void> descargar() async {
-    final Uri? url = _url;
+    final Uri? url = destinoDescarga;
     if (url == null) return;
     bool abierta;
     try {
@@ -224,7 +339,14 @@ class AvisoApkEnInicio extends StatelessWidget {
                     header: true,
                     child: Text(textoTituloApk, style: tt.titleMedium!.copyWith(color: k.tinta)),
                   ),
-                  const SizedBox(height: 4),
+                  if (a.hayNovedades) ...<Widget>[
+                    const SizedBox(height: 14),
+                    _NovedadesApk(aviso: a),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, thickness: 1, color: k.borde),
+                    const SizedBox(height: 12),
+                  ] else
+                    const SizedBox(height: 4),
                   Text(textoLineaApk, style: tt.bodyMedium!.copyWith(color: k.tintaSuave)),
                   if (a.fallo) ...<Widget>[
                     const SizedBox(height: 8),
@@ -259,4 +381,163 @@ class AvisoApkEnInicio extends StatelessWidget {
       },
     );
   }
+}
+
+/// «LO NUEVO» (o «LO ARREGLADO») con la etiqueta de la versión, las viñetas y «Ver todo lo nuevo».
+class _NovedadesApk extends StatelessWidget {
+  const _NovedadesApk({required this.aviso});
+
+  final AvisoApk aviso;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool hayNuevo = aviso.nuevo.isNotEmpty;
+    final String rotulo = hayNuevo ? textoRotuloNuevo : textoRotuloArreglado;
+    final List<String> lista = (hayNuevo ? aviso.nuevo : aviso.arreglado).take(maxNovedadesVisibles).toList();
+    final String version = aviso.versionNueva;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                rotulo.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: familiaLetra,
+                  fontSize: 11.5,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.0,
+                  color: k.tintaSuave,
+                ),
+              ),
+            ),
+            if (version.isNotEmpty) ...<Widget>[
+              const SizedBox(width: 8),
+              Semantics(
+                label: 'Versión $version',
+                excludeSemantics: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: k.enlace, width: 1.5),
+                  ),
+                  child: Text(
+                    version,
+                    style: TextStyle(
+                      fontFamily: familiaLetra,
+                      fontSize: 12.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      color: k.enlace,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          container: true,
+          label: '$rotulo en la versión $version: ${lista.length} ${lista.length == 1 ? 'cosa' : 'cosas'}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (int i = 0; i < lista.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, right: 12),
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(color: k.enlace, borderRadius: BorderRadius.circular(1.5)),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(lista[i], style: tt.bodyLarge!.copyWith(color: k.tinta, height: 1.4)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (aviso.notas != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              link: true,
+              button: true,
+              label: textoVerTodoApk,
+              excludeSemantics: true,
+              onTap: aviso.verNotas,
+              child: TextButton(
+                style: estiloEnlace(context).copyWith(
+                  padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.only(right: 8)),
+                ),
+                onPressed: aviso.verNotas,
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(child: Text(textoVerTodoApk)),
+                    SizedBox(width: 8),
+                    _FlechaLinea(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// La flecha de línea de «Ver todo lo nuevo» (→), en el color de enlace.
+class _FlechaLinea extends StatelessWidget {
+  const _FlechaLinea();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: CustomPaint(size: const Size(18, 18), painter: _PintorFlecha(context.col.enlace)),
+    );
+  }
+}
+
+class _PintorFlecha extends CustomPainter {
+  const _PintorFlecha(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final double y = size.height / 2;
+    canvas.drawLine(Offset(2, y), Offset(size.width - 2, y), p);
+    final Path punta = Path()
+      ..moveTo(size.width - 8, y - 6)
+      ..lineTo(size.width - 2, y)
+      ..lineTo(size.width - 8, y + 6);
+    canvas.drawPath(punta, p);
+  }
+
+  @override
+  bool shouldRepaint(_PintorFlecha viejo) => viejo.color != color;
 }
