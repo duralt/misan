@@ -36,7 +36,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.38.0+142');
+    expect(versionCompilada, '0.38.1+143');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------
@@ -332,13 +332,13 @@ void main() {
   VoidCallback alTocarTexto(WidgetTester tester, String texto) =>
       tester.widget<InkWell>(find.ancestor(of: find.text(texto), matching: find.byType(InkWell)).first).onTap!;
 
-  const String textoPregunta = '¿Cómo vas a cobrar en San de ejemplo?';
+  const String textoPregunta = '¿Cómo vas a cobrar?';
 
   testWidgets('forma nula en un san que anda: pantalla obligatoria con sus textos y solo «Volver a Inicio»', (tester) async {
     final ServidorFalso f = conFormas(<Map<String, Object?>>[forma()]);
     await abrirRuta(tester, f, '/san/s-1');
     expect(find.text(textoPregunta), findsOneWidget);
-    expect(find.text('Tu turno es el ${fechaLarga(DateTime(2030, 2, 15))} de 2030. Los demás necesitan saber cómo pagarte.'),
+    expect(find.text('En San de ejemplo, tu turno es el ${fechaLarga(DateTime(2030, 2, 15))} de 2030. Los demás necesitan saber cómo pagarte.'),
         findsOneWidget);
     expect(find.text('Por transferencia o depósito'), findsOneWidget);
     expect(find.text('Te pagan a tu cuenta y te mandan el comprobante.'), findsOneWidget);

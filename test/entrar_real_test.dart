@@ -52,7 +52,8 @@ void main() {
     prepararReal(f);
     await abrir(tester);
     await pedirCorreo(tester, 'ana@ejemplo.com');
-    expect(find.text('Escribe el código de 6 cifras que te mandamos a ana@ejemplo.com'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
+    expect(find.text('ana@ejemplo.com'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
@@ -73,7 +74,7 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(find.text('Código incorrecto o vencido.'), findsOneWidget);
-    expect(find.textContaining('Escribe el código de 6 cifras'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
     expect(sesionReal.actual, isNull);
     await cerrar(tester);
   });
@@ -89,7 +90,7 @@ void main() {
     expect(find.text('Entra con tu correo'), findsOneWidget);
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Escribe el código de 6 cifras'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
     await cerrar(tester);
   });
 

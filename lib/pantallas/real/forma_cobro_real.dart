@@ -29,7 +29,7 @@ Future<CuentaCobro> _cuentaInicial() async {
   );
 }
 
-/// «¿Cómo vas a cobrar en <san>?»: obligatoria la primera vez en un san que anda (no se puede saltar, solo volver
+/// «¿Cómo vas a cobrar?» (con el san en el texto de abajo): obligatoria la primera vez en un san que anda (no se puede saltar, solo volver
 /// a Inicio); con [obligatoria] falso sirve para cambiarlo desde el menú del san.
 class PantallaFormaCobroReal extends StatefulWidget {
   const PantallaFormaCobroReal({super.key, required this.sanId, this.obligatoria = false});
@@ -113,12 +113,13 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
         } else {
           final DateTime? d = f.proximoCobro;
           cuerpo.add(Semantics(
-              header: true, child: Text('¿Cómo vas a cobrar en ${f.sanNombre}?', style: t.textTheme.headlineSmall)));
+              header: true, child: Text('¿Cómo vas a cobrar?', style: t.textTheme.headlineSmall)));
           cuerpo.add(const SizedBox(height: 8));
+          // 0.38.1: el título lleva pocas palabras; el san y el turno van en texto normal.
           cuerpo.add(Text(
               d == null
-                  ? 'Los demás necesitan saber cómo pagarte.'
-                  : 'Tu turno es el ${fechaLarga(d)} de ${d.year}. Los demás necesitan saber cómo pagarte.',
+                  ? 'En ${f.sanNombre}. Los demás necesitan saber cómo pagarte.'
+                  : 'En ${f.sanNombre}, tu turno es el ${fechaLarga(d)} de ${d.year}. Los demás necesitan saber cómo pagarte.',
               style: t.textTheme.bodyLarge));
           cuerpo.add(const SizedBox(height: 16));
           cuerpo.add(Grupo(margen: EdgeInsets.zero, hijos: <Widget>[

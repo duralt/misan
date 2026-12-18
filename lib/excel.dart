@@ -100,6 +100,9 @@ class FechasReparadas {
 /// menor fija a la mayor y su mes/día cae dentro; si no, queda día/mes. «Lejos» es más allá del mayor
 /// salto entre dos fijas seguidas (y de 31 días): la primera y la última fecha de un san caen a días de
 /// las fijas, no a meses, y esas no se tocan (san quincenal del 5 y el 20: «5/1/2027» es el 5 de enero).
+/// 0.38.1: en un archivo por fecha, la PRIMERA fecha con dos lecturas (no tiene anterior) se decide con la siguiente
+/// fecha que ya se puede saber (la siguiente con una sola lectura): la lectura más cercana que no quede después de
+/// ella; si no hay o ninguna sirve, día/mes como antes.
 FechasReparadas repararFechas(List<String> textos) {
   final List<String> distintos = <String>[];
   for (final String x in textos) {
@@ -152,11 +155,36 @@ FechasReparadas repararFechas(List<String> textos) {
   final Map<String, DateTime> porTexto = <String, DateTime>{};
   int corregidas = 0;
   DateTime? anterior;
-  for (final (String, DateTime?, DateTime?) l in lecturas) {
+  /// La siguiente fecha que ya se puede saber después de la posición [i]: la próxima con una sola lectura.
+  DateTime? siguienteFija(int i) {
+    for (int j = i + 1; j < lecturas.length; j++) {
+      final DateTime? a = lecturas[j].$2;
+      final DateTime? b = lecturas[j].$3;
+      if ((a == null) != (b == null)) return a ?? b;
+    }
+    return null;
+  }
+
+  for (int i = 0; i < lecturas.length; i++) {
+    final (String, DateTime?, DateTime?) l = lecturas[i];
     final DateTime? dm = l.$2;
     final DateTime? md = l.$3;
     DateTime? elegida = dm ?? md;
-    if (!enOrden && !fijasEnOrden && dm != null && md != null) {
+    if (!enOrden && fijasEnOrden && dm != null && md != null && anterior == null) {
+      // 0.38.1: la primera fecha con dos lecturas no tiene anterior: se mira hacia delante. Entre sus lecturas, la
+      // más cercana que no quede DESPUÉS de la siguiente fecha ya determinable; si ninguna sirve, día/mes.
+      final DateTime? luego = siguienteFija(i);
+      if (luego != null) {
+        final List<DateTime> buenas = <DateTime>[
+          if (!dm.isAfter(luego)) dm,
+          if (!md.isAfter(luego)) md,
+        ];
+        if (buenas.isNotEmpty) {
+          buenas.sort((DateTime x, DateTime y) => luego.difference(x).compareTo(luego.difference(y)));
+          elegida = buenas.first;
+        }
+      }
+    } else if (!enOrden && !fijasEnOrden && dm != null && md != null) {
       // El archivo no va por fecha: solo se cambia la que cae lejos de las fijas y al revés cae dentro.
       elegida = lejosDeFijas(dm) && entreFijas(md) ? md : dm;
     } else if (!enOrden && dm != null && md != null && anterior != null) {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../real/celular_propio.dart';
+import '../../real/whatsapp_real.dart';
+import '../../widgets/abrir_una_vez.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/campo_celular.dart';
@@ -15,15 +17,71 @@ class PantallaCelularReal extends StatefulWidget {
   State<PantallaCelularReal> createState() => _EstadoCelularReal();
 }
 
-class _EstadoCelularReal extends State<PantallaCelularReal> {
+class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingObserver {
   late final ControladorCelular _campo = ControladorCelular(celular: celularPropio.telefono);
   bool _guardando = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    waPropio.cargar();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _campo.dispose();
     super.dispose();
+  }
+
+  /// Al volver de WhatsApp (donde se valida) se lee otra vez cómo quedó.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado != AppLifecycleState.resumed) return;
+    celularPropio.cargar();
+    waPropio.cargar();
+  }
+
+  /// Cómo va la validación del celular guardado (0.38.1). Nada si no hay celular o no se sabe del WhatsApp.
+  List<Widget> _validacion(ThemeData t) {
+    if (celularPropio.telefono == null) return const <Widget>[];
+    final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
+    if (celularPropio.validado) {
+      final Color verde = context.col.exito;
+      return <Widget>[
+        Row(
+          children: <Widget>[
+            Icon(Icons.check_rounded, size: 18, color: verde),
+            const SizedBox(width: 6),
+            Expanded(child: Text('Validado por WhatsApp.', style: t.textTheme.bodyMedium!.copyWith(color: verde))),
+          ],
+        ),
+      ];
+    }
+    final EstadoWa? e = waPropio.estado;
+    if (e == null || !e.disponible) return const <Widget>[];
+    if (!e.vinculado) return <Widget>[Text('Se valida cuando conectas los avisos por WhatsApp.', style: suave)];
+    final String? numero = waPropio.numeroMiSan;
+    if (numero == null) {
+      // El servidor no dio el número de MiSan: se explica cómo hacerlo desde el chat que ya tiene.
+      return <Widget>[
+        Text('Tu WhatsApp ya está conectado. Falta validar este número: escribe VALIDAR en el chat de MiSan.',
+            style: suave),
+      ];
+    }
+    return <Widget>[
+      Text('Tu WhatsApp ya está conectado. Falta validar este número.', style: suave),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonal(
+          onPressed: () => abrirEnlaceUnaVez(urlValidarCelularWa(numero)),
+          child: const Text('Validar por WhatsApp'),
+        ),
+      ),
+    ];
   }
 
   String get _actual => celularPropio.telefono ?? '';
@@ -61,9 +119,10 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
     return Scaffold(
       appBar: AppBar(title: const Text('Tu celular'), leading: BotonVolver('/perfil')),
       body: ListenableBuilder(
-        listenable: celularPropio,
+        listenable: Listenable.merge(<Listenable>[celularPropio, waPropio]),
         builder: (BuildContext context, Widget? _) {
           if (celularPropio.noDisponible) return const SingleChildScrollView(child: HojaProximaEntrega());
+          final List<Widget> validacion = _validacion(t);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: <Widget>[
@@ -75,7 +134,7 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan. Más adelante lo validaremos por WhatsApp.',
+                'Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan.',
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
@@ -90,6 +149,7 @@ class _EstadoCelularReal extends State<PantallaCelularReal> {
                   onPressed: _guardando ? null : () => _guardar(''),
                   child: const Text('Quitar mi celular'),
                 ),
+              if (validacion.isNotEmpty) ...<Widget>[const SizedBox(height: 24), ...validacion],
             ],
           );
         },

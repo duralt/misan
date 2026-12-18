@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(veces(f, 'wa_pedir_codigo'), 1);
     expect(find.text('1. Envía el mensaje que se abre en WhatsApp.'), findsOneWidget);
-    expect(find.text('2. MiSan te pregunta si quieres conectar. Responde SÍ.'), findsOneWidget);
+    expect(find.text('2. MiSan te pregunta si quieres conectar. Toca el botón para compartir tu número (o responde SÍ).'), findsOneWidget);
     expect(find.text('Tu código: ABC234 · vale 30 minutos'), findsOneWidget);
     // Abrir WhatsApp va en un segundo toque (Safari no deja abrir ventanas después de esperar al servidor).
     expect(enlacesAbiertos, isEmpty);
@@ -110,7 +110,7 @@ void main() {
     f.respuestasRpc['wa_estado'] = estadoWa(esperando: true);
     await tester.pump(const Duration(seconds: 6));
     await tester.pump();
-    expect(find.text('Falta un paso: responde SÍ en WhatsApp.'), findsOneWidget);
+    expect(find.text('Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).'), findsOneWidget);
     f.respuestasRpc['wa_estado'] = estadoWa(vinculado: true, termina: '1234');
     await tester.pump(const Duration(seconds: 6));
     await tester.pump();

@@ -41,7 +41,7 @@ class CelularPropio extends ChangeNotifier {
       final Object? f = filas.isEmpty ? null : filas.first;
       if (f is Map && f['telefono'] != null && '${f['telefono']}'.isNotEmpty) {
         telefono = '${f['telefono']}';
-        validado = f['validado'] == true;
+        validado = validadoPorWa ?? f['validado'] == true;
       } else {
         telefono = null;
         validado = false;
@@ -64,6 +64,7 @@ class CelularPropio extends ChangeNotifier {
       final String guardado = r == null ? '' : '$r';
       telefono = guardado.isEmpty ? null : guardado;
       validado = false;
+      validadoPorWa = null;
       leido = true;
       noDisponible = false;
       notifyListeners();
@@ -78,9 +79,22 @@ class CelularPropio extends ChangeNotifier {
     }
   }
 
+  /// Lo último que dijo `wa_estado` del celular (0.38.1); nulo si no lo dijo. Manda sobre `mi_celular` aunque llegue
+  /// antes que él.
+  bool? validadoPorWa;
+
+  /// Lo que dice `wa_estado` del celular (0.38.1). Solo se ve si hay un celular guardado.
+  void fijarValidado(bool v) {
+    validadoPorWa = v;
+    if (telefono == null || validado == v) return;
+    validado = v;
+    notifyListeners();
+  }
+
   void limpiar() {
     telefono = null;
     validado = false;
+    validadoPorWa = null;
     leido = false;
     servidorLoDa = false;
     noDisponible = false;
