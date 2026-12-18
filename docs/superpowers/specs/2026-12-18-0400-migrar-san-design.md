@@ -118,7 +118,8 @@ termine para empezar con MiSan. Con esto se pasa hoy y, desde la próxima fecha,
 
 - `lib/pantallas/nuevo.dart`: la opción, «¿Dónde lo llevas hoy?» y el modo migrar del asistente y del importador.
 - La barra del san (donde está «Empezar el san»): en un san por migrar, abre los dos pasos y llama a la función nueva.
-- Donde se listan pagos (persona, pagos, cuadre, recibos, Excel del cuadre): «Pagado antes de MiSan».
+- Donde se listan pagos (persona, pagos, cuadre, Excel del cuadre): «Pagado antes de MiSan». Un pago de antes no
+  genera recibo: la app no lo vio (decisión tras la revisión).
 - Web y APK iguales. Versión 0.40.0+148. Para la APK: `novedades/0.40.0.json`.
 
 ## Pruebas
