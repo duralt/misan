@@ -936,9 +936,9 @@ fase_dos() {
   "${rcurl[@]}" -o "$pag" -D "$TMP/pg.txt" "$pag_url" 2>/dev/null
   c=$(head -n1 "$TMP/pg.txt" | tr -d '\r' | awk '{print $2}')
   if [[ "$c" == "200" && "$(cabecera_de Content-Type "$TMP/pg.txt" | sed 's/;.*//')" == "text/html" && "$(cabecera_de Cache-Control "$TMP/pg.txt")" == "no-cache" \
-        && "$(cabecera_de Content-Security-Policy "$TMP/pg.txt")" == *"default-src 'none'"* && "$(cabecera_de X-Content-Type-Options "$TMP/pg.txt")" == "nosniff" ]]; then
+        && "$(grep -ci "^content-security-policy:.*default-src 'none'" "$TMP/pg.txt")" == "1" && "$(cabecera_de X-Content-Type-Options "$TMP/pg.txt")" == "nosniff" ]]; then
     bien "android: /android/ da 200, text/html, no-cache, CSP sin scripts y nosniff"
-  else mal "android: /android/ dio «${c:-?}» / Content-Type «$(cabecera_de Content-Type "$TMP/pg.txt")» / Cache-Control «$(cabecera_de Cache-Control "$TMP/pg.txt")» / CSP «$(cabecera_de Content-Security-Policy "$TMP/pg.txt")»"; fi
+  else mal "android: /android/ dio «${c:-?}» / Content-Type «$(cabecera_de Content-Type "$TMP/pg.txt")» / Cache-Control «$(cabecera_de Cache-Control "$TMP/pg.txt")» / CSP «$(grep -i '^content-security-policy:' "$TMP/pg.txt" | tr -d '\r' | tr '\n' '|')»"; fi
   if grep -q '<title>MiSan para Android · 1.0.1</title>' "$pag" && grep -q 'Versión 1.0.1 · 19 dic 2026' "$pag" && grep -q '<h2>Lo nuevo</h2>' "$pag" && grep -q '<h2>Arreglado</h2>' "$pag" \
      && grep -q "href=\"https://${POR2}/android/MiSan-1.0.1-6.apk\"" "$pag" && grep -q 'Se instala encima de la que tienes' "$pag" && grep -q 'Primera vez: cómo instalar' "$pag"; then
     bien "android: la página trae título, versión y fecha en español, las dos secciones, el botón al .apk y las instrucciones"
