@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
 import '../../widgets/registro.dart';
 import 'marco_entrar.dart';
 
@@ -139,11 +140,10 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
   /// «Cambiar»: vuelve al paso del correo, con el correo ya escrito.
   void _cambiar() {
     sesionReal.olvidarError(avisar: false);
-    final NavigatorState nav = Navigator.of(context);
-    if (nav.canPop()) {
-      nav.pop();
+    if (Navigator.of(context).canPop()) {
+      cerrarUnaVez(context);
     } else {
-      nav.pushReplacementNamed('/entrar');
+      Navigator.of(context).pushReplacementNamed('/entrar');
     }
   }
 

@@ -92,7 +92,8 @@ void main() {
         final Text t = tester.widget<Text>(correo);
         expect(t.maxLines, 1);
         expect(t.semanticsLabel, correoLargo);
-        final RenderParagraph p = tester.renderObject<RenderParagraph>(correo);
+        final RenderParagraph p =
+            tester.renderObject<RenderParagraph>(find.descendant(of: correo, matching: find.byType(RichText)));
         expect(p.didExceedMaxLines, isFalse);
         // Una línea de 16 px con altura 1.45.
         expect(tester.getSize(correo).height, lessThan(16 * 1.45 * 1.5));

@@ -188,13 +188,13 @@ FechasReparadas repararFechas(List<String> textos) {
       // El archivo no va por fecha: solo se cambia la que cae lejos de las fijas y al revés cae dentro.
       elegida = lejosDeFijas(dm) && entreFijas(md) ? md : dm;
     } else if (!enOrden && dm != null && md != null && anterior != null) {
+      final DateTime antes = anterior;
       final List<DateTime> buenas = <DateTime>[
-        if (!dm.isBefore(anterior)) dm,
-        if (!md.isBefore(anterior)) md,
+        if (!dm.isBefore(antes)) dm,
+        if (!md.isBefore(antes)) md,
       ];
       if (buenas.isNotEmpty) {
-        buenas.sort((DateTime x, DateTime y) =>
-            x.difference(anterior!).compareTo(y.difference(anterior!)));
+        buenas.sort((DateTime x, DateTime y) => x.difference(antes).compareTo(y.difference(antes)));
         elegida = buenas.first;
       } else {
         elegida = dm;
