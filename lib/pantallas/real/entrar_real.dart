@@ -248,7 +248,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
 }
 
 /// Recorta [correo] por el medio para que [cabe] diga que sí: conserva el principio y el dominio completo
-/// («carolina.dela…@gmail.com»). Si ni así cabe (o no tiene «@»), lo devuelve entero y quien lo pinta lo corta al
+/// («ana.maria.de…@ejemplo.com»). Si ni así cabe (o no tiene «@»), lo devuelve entero y quien lo pinta lo corta al
 /// final.
 String recortarCorreo(String correo, bool Function(String) cabe) {
   if (cabe(correo)) return correo;
