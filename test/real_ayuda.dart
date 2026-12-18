@@ -8,6 +8,7 @@ import 'package:misan/real/fallos.dart';
 import 'package:misan/real/opiniones.dart';
 import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/real/sesion_real.dart';
+import 'package:misan/real/whatsapp_real.dart' show waPropio;
 import 'package:misan/servidor/modo.dart';
 import 'package:misan/servidor/servidor.dart';
 
@@ -22,6 +23,7 @@ void prepararReal(ServidorFalso falso) {
   sanesReales.limpiar();
   avisosReales.limpiar();
   celularPropio.limpiar();
+  waPropio.limpiar();
   adminReal.limpiar();
   fallos.limpiar();
   fallos.activo = false;
@@ -30,6 +32,7 @@ void prepararReal(ServidorFalso falso) {
     sanesReales.limpiar();
     avisosReales.limpiar();
     celularPropio.limpiar();
+    waPropio.limpiar();
     adminReal.limpiar();
     fallos.limpiar();
     fallos.activo = false;

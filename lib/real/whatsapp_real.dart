@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../servidor/servidor.dart';
+import 'celular_propio.dart';
+import 'sesion_real.dart';
 
 /// Avisos por WhatsApp (0.35.0): lo que dice el servidor sobre el WhatsApp de la persona.
 /// La conexión es en dos pasos: la persona manda el mensaje con su código y MiSan le pregunta por WhatsApp;
@@ -13,6 +15,8 @@ class EstadoWa {
     required this.vinculado,
     required this.esperando,
     this.terminaEn,
+    this.celularValidado,
+    this.numero,
   });
 
   /// Falso si el servidor todavía no manda avisos por WhatsApp: el bloque no sale.
@@ -25,6 +29,12 @@ class EstadoWa {
   /// Las últimas cifras del número conectado.
   final String? terminaEn;
 
+  /// 0.38.1: el celular del Perfil quedó validado por WhatsApp. Nulo si el servidor todavía no lo manda.
+  final bool? celularValidado;
+
+  /// El número público de MiSan en WhatsApp, si el servidor lo manda (solo cifras).
+  final String? numero;
+
   /// Lee la respuesta de `wa_estado` (un objeto, o una lista con un objeto). Nulo si no se entiende.
   static EstadoWa? deJson(Object? r) {
     Object? o = r;
@@ -35,9 +45,79 @@ class EstadoWa {
       vinculado: o['vinculado'] == true,
       esperando: o['esperando_confirmacion'] == true,
       terminaEn: o['termina_en'] == null ? null : '${o['termina_en']}',
+      celularValidado: o['celular_validado'] is bool ? o['celular_validado'] as bool : null,
+      numero: _soloCifras(o['numero']),
     );
   }
 }
+
+String? _soloCifras(Object? v) {
+  final String n = '${v ?? ''}'.replaceAll(RegExp(r'\D'), '');
+  return n.isEmpty ? null : n;
+}
+
+/// Lo que se le escribe a MiSan para validar el celular (el servidor reconoce la palabra «validar»).
+const String mensajeValidarCelularWa = 'Quiero validar mi celular';
+
+/// El enlace de WhatsApp que abre el chat con MiSan con «Quiero validar mi celular».
+String urlValidarCelularWa(String numero) =>
+    'https://wa.me/$numero?text=${Uri.encodeComponent(mensajeValidarCelularWa)}';
+
+/// El estado del WhatsApp de la persona para Perfil y «Tu celular» (0.38.1): se lee al cargar, al entrar a Perfil y
+/// al volver a la app. Sin temporizadores. Si `wa_estado` trae `celular_validado`, se lo pasa a [celularPropio].
+class WaPropio extends ChangeNotifier {
+  EstadoWa? estado;
+
+  /// El número público de MiSan en WhatsApp, el último que dio el servidor (en `wa_estado` o al pedir un código).
+  String? numeroMiSan;
+
+  Future<void>? _enCurso;
+  bool _vigilando = false;
+
+  bool get vinculado => estado?.vinculado ?? false;
+
+  void _alCambiarSesion() {
+    if (sesionReal.actual == null) limpiar();
+  }
+
+  /// Lee `wa_estado`. Sin llamadas dobles; si falla, se queda con lo que había.
+  Future<void> cargar() => _enCurso ??= _leer().whenComplete(() => _enCurso = null);
+
+  Future<void> _leer() async {
+    if (!_vigilando) {
+      _vigilando = true;
+      sesionReal.addListener(_alCambiarSesion);
+    }
+    try {
+      final EstadoWa? e = EstadoWa.deJson(await servidor.rpc('wa_estado'));
+      if (e != null) poner(e);
+    } catch (_) {}
+  }
+
+  /// Guarda el estado leído (también desde [ControlWa]).
+  void poner(EstadoWa e) {
+    estado = e;
+    if (e.numero != null) numeroMiSan = e.numero;
+    final bool? v = e.celularValidado;
+    if (v != null) celularPropio.fijarValidado(v);
+    notifyListeners();
+  }
+
+  void anotarNumero(String numero) {
+    if (numero.isEmpty || numero == numeroMiSan) return;
+    numeroMiSan = numero;
+    notifyListeners();
+  }
+
+  void limpiar() {
+    estado = null;
+    numeroMiSan = null;
+    notifyListeners();
+  }
+}
+
+/// El estado del WhatsApp propio del modo real (global, como `celularPropio`).
+final WaPropio waPropio = WaPropio();
 
 /// El código que se pide a MiSan y el número al que se le escribe.
 class CodigoWa {
@@ -84,6 +164,7 @@ class ControlWa extends ChangeNotifier {
   Future<void> cargar({bool silencioso = false}) async {
     try {
       estado = EstadoWa.deJson(await servidor.rpc('wa_estado'));
+      if (estado != null) waPropio.poner(estado!);
       if (!silencioso) error = null;
     } on ErrorDeServidor catch (e) {
       if (!silencioso && estado != null) error = _textoDeFallo(e, '');
@@ -110,6 +191,7 @@ class ControlWa extends ChangeNotifier {
         error = 'No pudimos pedir el código. Intenta de nuevo en un momento.';
       } else {
         codigo = c;
+        waPropio.anotarNumero(c.numero);
         _arrancar(reiniciar: true);
       }
     } catch (e) {

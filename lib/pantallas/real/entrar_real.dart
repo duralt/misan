@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
+import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
 import '../../widgets/registro.dart';
 import 'marco_entrar.dart';
 
@@ -17,7 +18,8 @@ class PantallaEntrarReal extends StatefulWidget {
 }
 
 class _EstadoEntrarReal extends State<PantallaEntrarReal> {
-  final TextEditingController _correo = TextEditingController();
+  /// Al volver con «Cambiar» el correo ya está escrito.
+  final TextEditingController _correo = TextEditingController(text: sesionReal.correoPedido ?? '');
 
   @override
   void initState() {
@@ -70,7 +72,9 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
   }
 }
 
-/// «Escribe el código de 6 cifras que te mandamos a {correo}».
+/// «Revisa tu correo» (0.38.1, maqueta `docs/maquetas/0381/entrar-codigo.png`): título corto; «Te enviamos un código
+/// de 6 cifras a» en texto normal; el correo en su propia línea, en negrita y siempre en una línea, con «Cambiar»;
+/// el campo «Código» con cifras grandes; «Entrar»; y la ayuda para pedir otro código.
 class PantallaCodigoReal extends StatefulWidget {
   const PantallaCodigoReal({super.key});
 
@@ -129,13 +133,24 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     if (ok && mounted) {
       _codigo.clear();
       _arrancarReloj();
-      avisar(context, 'Te mandamos otro código.');
+      avisar(context, 'Te enviamos otro código.');
+    }
+  }
+
+  /// «Cambiar»: vuelve al paso del correo, con el correo ya escrito.
+  void _cambiar() {
+    sesionReal.olvidarError(avisar: false);
+    if (Navigator.of(context).canPop()) {
+      cerrarUnaVez(context);
+    } else {
+      Navigator.of(context).pushReplacementNamed('/entrar');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
+    final TextStyle ayuda = t.textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.45, color: entrarTintaSuave);
     return ListenableBuilder(
       listenable: sesionReal,
       builder: (BuildContext context, Widget? _) {
@@ -143,47 +158,149 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
         final String correo = sesionReal.correoPedido ?? '';
         return MarcoEntrar(
           conVolver: true,
-          titulo: 'Escribe el código de 6 cifras que te mandamos a $correo',
+          titulo: 'Revisa tu correo',
+          cuerpo: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Te enviamos un código de 6 cifras a', style: estiloDetalleEntrar(context)),
+              Row(
+                children: <Widget>[
+                  Expanded(child: CorreoEnUnaLinea(correo)),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: t.textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: sesionReal.cargando ? null : _cambiar,
+                    child: const Text('Cambiar', semanticsLabel: 'Cambiar el correo'),
+                  ),
+                ],
+              ),
+            ],
+          ),
           boton: 'Entrar',
           alBoton: _completo && !sesionReal.cargando ? _entrar : null,
           ocupado: sesionReal.cargando,
           hijos: <Widget>[
-            TextField(
-              controller: _codigo,
-              autofocus: true,
-              maxLength: 6,
-              keyboardType: TextInputType.number,
-              autofillHints: const <String>[AutofillHints.oneTimeCode],
-              inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-              decoration: campoEntrar(context, 'Código de 6 cifras', error: error != null)
-                  .copyWith(counterText: ''),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (String _) {
-                if (_completo && !sesionReal.cargando) _entrar();
-              },
-              onChanged: (String _) {
-                sesionReal.olvidarError();
-                setState(() {});
-              },
+            ExcludeSemantics(
+              child: Text(
+                'Código',
+                style: t.textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.w500, color: entrarTintaSuave),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              label: 'Código',
+              child: TextField(
+                key: const ValueKey<String>('campo del código'),
+                controller: _codigo,
+                autofocus: true,
+                maxLength: 6,
+                keyboardType: TextInputType.number,
+                autofillHints: const <String>[AutofillHints.oneTimeCode],
+                inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                textAlign: TextAlign.center,
+                style: t.textTheme.bodyLarge!.copyWith(
+                  fontSize: 28,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 12,
+                  color: entrarTinta,
+                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                ),
+                decoration: campoEntrar(context, null, error: error != null)
+                    .copyWith(counterText: '', contentPadding: const EdgeInsets.fromLTRB(18, 16, 6, 16)),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (String _) {
+                  if (_completo && !sesionReal.cargando) _entrar();
+                },
+                onChanged: (String _) {
+                  sesionReal.olvidarError();
+                  setState(() {});
+                },
+              ),
             ),
             if (error != null) ErrorConIcono(error),
           ],
           despues: <Widget>[
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            Text('¿No te llegó? Mira en Spam.', style: ayuda),
             if (_segundos > 0)
-              Text(
-                'Pedir otro código en $_segundos s',
-                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('Pedir otro código en $_segundos s', style: ayuda),
               )
             else
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0)),
                   onPressed: sesionReal.cargando ? null : _otro,
                   child: const Text('Pedir otro código'),
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Recorta [correo] por el medio para que [cabe] diga que sí: conserva el principio y el dominio completo
+/// («ana.maria.de…@ejemplo.com»). Si ni así cabe (o no tiene «@»), lo devuelve entero y quien lo pinta lo corta al
+/// final.
+String recortarCorreo(String correo, bool Function(String) cabe) {
+  if (cabe(correo)) return correo;
+  final int arroba = correo.lastIndexOf('@');
+  if (arroba <= 1) return correo;
+  final String usuario = correo.substring(0, arroba);
+  final String dominio = correo.substring(arroba);
+  for (int n = usuario.length - 1; n >= 1; n--) {
+    final String corto = '${usuario.substring(0, n)}…$dominio';
+    if (cabe(corto)) return corto;
+  }
+  return correo;
+}
+
+/// El correo en negrita, SIEMPRE en una línea: si no cabe se recorta por el medio ([recortarCorreo]). El lector de
+/// pantalla lee el correo completo.
+class CorreoEnUnaLinea extends StatelessWidget {
+  const CorreoEnUnaLinea(this.correo, {super.key});
+
+  final String correo;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle estilo = Theme.of(context)
+        .textTheme
+        .bodyMedium!
+        .copyWith(fontSize: 16, height: 1.45, fontWeight: FontWeight.w600, color: entrarTinta);
+    final TextScaler escala = MediaQuery.textScalerOf(context);
+    final TextDirection dir = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints caja) {
+        bool cabe(String texto) {
+          final TextPainter p = TextPainter(
+            text: TextSpan(text: texto, style: estilo),
+            textDirection: dir,
+            textScaler: escala,
+            maxLines: 1,
+          )..layout();
+          final bool si = p.width <= caja.maxWidth;
+          p.dispose();
+          return si;
+        }
+
+        final String visible = caja.maxWidth.isFinite ? recortarCorreo(correo, cabe) : correo;
+        return Text(
+          visible,
+          key: const ValueKey<String>('correo del código'),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: estilo,
+          semanticsLabel: correo,
         );
       },
     );

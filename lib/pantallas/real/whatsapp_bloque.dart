@@ -91,7 +91,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
           hijos = <Widget>[
             Padding(
               padding: lados,
-              child: _nodo(Text('Falta un paso: responde SÍ en WhatsApp.',
+              child: _nodo(Text('Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).',
                   style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600))),
             ),
           ];
@@ -105,7 +105,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
                 children: <Widget>[
                   _nodo(Text('1. Envía el mensaje que se abre en WhatsApp.', style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 4),
-                  _nodo(Text('2. MiSan te pregunta si quieres conectar. Responde SÍ.', style: t.textTheme.bodyLarge)),
+                  _nodo(Text('2. MiSan te pregunta si quieres conectar. Toca el botón para compartir tu número (o responde SÍ).', style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 8),
                   _nodo(Text('Tu código: ${k.codigo} · vale 30 minutos', style: suave)),
                   const SizedBox(height: 8),

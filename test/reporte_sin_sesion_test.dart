@@ -311,7 +311,7 @@ void main() {
     testWidgets('un fallo de verdad al verificar el código ofrece mandar el error', (tester) async {
       final ServidorFalso f = await sinSesion(tester);
       await pedirCodigo(tester);
-      expect(find.textContaining('Escribe el código'), findsOneWidget);
+      expect(find.text('Revisa tu correo'), findsOneWidget);
       f.fallarCon(ErrorDeServidor(textoFallo500, esRegla: false, codigo: 'unexpected_failure'));
       await verificar(tester, '123456');
       expect(find.text(textoSin), findsOneWidget);

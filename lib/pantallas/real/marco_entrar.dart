@@ -23,14 +23,21 @@ class MarcoEntrar extends StatefulWidget {
     required this.boton,
     required this.alBoton,
     this.detalle,
+    this.cuerpo,
     this.aviso,
     this.ocupado = false,
     this.conVolver = false,
     this.despues = const <Widget>[],
   });
 
+  /// Título corto (pocas palabras): es lo único con letra de título. Las explicaciones van en [detalle] o [cuerpo].
   final String titulo;
+
+  /// Explicación en texto normal bajo el título.
   final String? detalle;
+
+  /// Lo que va bajo el título cuando no basta un texto (por ejemplo, el correo con «Cambiar»).
+  final Widget? cuerpo;
 
   /// Aviso tranquilo (no es un error): sale como píldora arriba de la tarjeta.
   final String? aviso;
@@ -219,15 +226,16 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
             container: true,
             child: Text(
               widget.titulo,
-              style: estiloTitulo(28, altura: 1.12, color: entrarTinta).copyWith(letterSpacing: -0.42),
+              style: estiloTitulo(26, altura: 1.15, color: entrarTinta).copyWith(letterSpacing: -0.39),
             ),
           ),
           if (widget.detalle != null) ...<Widget>[
             const SizedBox(height: 8),
-            Text(
-              widget.detalle!,
-              style: t.textTheme.bodyMedium!.copyWith(fontSize: 16, height: 1.45, color: entrarTintaSuave),
-            ),
+            Text(widget.detalle!, style: estiloDetalleEntrar(context)),
+          ],
+          if (widget.cuerpo != null) ...<Widget>[
+            const SizedBox(height: 8),
+            widget.cuerpo!,
           ],
           const SizedBox(height: 20),
           ...widget.hijos,
@@ -257,8 +265,12 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
   }
 }
 
+/// El texto normal de la tarjeta (16, tinta suave): la explicación bajo el título.
+TextStyle estiloDetalleEntrar(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, height: 1.45, color: entrarTintaSuave);
+
 /// Campo de la tarjeta: contorno de 16 en el tono de papel de la maqueta; con [error], contorno rojo.
-InputDecoration campoEntrar(BuildContext context, String etiqueta, {bool error = false}) {
+InputDecoration campoEntrar(BuildContext context, String? etiqueta, {bool error = false}) {
   OutlineInputBorder borde(Color color, double grosor) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: color, width: grosor),
@@ -399,8 +411,10 @@ class _PintorMarcaCrema extends CustomPainter {
   bool shouldRepaint(_PintorMarcaCrema old) => false;
 }
 
-/// Dos arcos de la «rueda» de cuadritos (arriba a la derecha y abajo a la izquierda), muy tenues. Un cuadrito que
-/// tocaría un texto (la marca, el lema, la frase o el pie) no se pinta: el adorno nunca pasa por detrás de un texto.
+/// Un arco de la «rueda» de cuadritos arriba a la derecha, muy tenue (0.38.1: el arco de abajo a la izquierda se
+/// quitó: en teléfono solo asomaba un cuadrito suelto que parecía un error). Un cuadrito que tocaría un texto (la
+/// marca, el lema, la frase o el pie) no se pinta: el adorno nunca pasa por detrás de un texto. Y si de la rueda
+/// quedan a la vista menos de [minimoVisibles] cuadritos, no se pinta ninguno: o se ve un arco, o nada.
 /// Los textos se miden al pintar (ya están colocados), por eso se repinta con cada reconstrucción de la pantalla.
 class _PintorAdorno extends CustomPainter {
   _PintorAdorno({required this.claveAdorno, required this.protegidos});
@@ -410,6 +424,9 @@ class _PintorAdorno extends CustomPainter {
 
   static const double _radio = 208;
   static const double _lado = 43.7;
+
+  /// Cuántos cuadritos (con al menos la mitad a la vista) hacen falta para que se lea como un arco.
+  static const int minimoVisibles = 2;
 
   List<Rect> _zonas() {
     final RenderObject? yo = claveAdorno.currentContext?.findRenderObject();
@@ -426,23 +443,31 @@ class _PintorAdorno extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final List<Rect> zonas = _zonas();
-    _rueda(canvas, Offset(size.width + 70, -70), 0.16, zonas);
-    _rueda(canvas, Offset(-170, size.height - 60), 0.10, zonas);
+    _rueda(canvas, size, Offset(size.width + 70, -70), 0.16, _zonas());
   }
 
-  void _rueda(Canvas canvas, Offset centro, double opacidad, List<Rect> zonas) {
+  void _rueda(Canvas canvas, Size size, Offset centro, double opacidad, List<Rect> zonas) {
+    final Rect marco = Offset.zero & size;
+    final List<(int, Rect)> cuadros = <(int, Rect)>[];
+    int visibles = 0;
+    for (int i = 0; i < 12; i++) {
+      final double a = -math.pi / 2 + i * math.pi / 6;
+      final Offset c = centro + Offset(math.cos(a), math.sin(a)) * _radio;
+      final Rect r = Rect.fromCenter(center: c, width: _lado, height: _lado);
+      if (zonas.any((Rect z) => z.overlaps(r.inflate(3)))) continue;
+      final Rect dentro = r.intersect(marco);
+      if (dentro.width <= 0 || dentro.height <= 0) continue;
+      cuadros.add((i, r));
+      if (dentro.width * dentro.height >= r.width * r.height / 2) visibles++;
+    }
+    if (visibles < minimoVisibles) return;
     final Color color = entrarCrema.withValues(alpha: opacidad);
     final Paint trazo = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5.7;
     final Paint lleno = Paint()..color = color;
-    for (int i = 0; i < 12; i++) {
-      final double a = -math.pi / 2 + i * math.pi / 6;
-      final Offset c = centro + Offset(math.cos(a), math.sin(a)) * _radio;
-      final Rect r = Rect.fromCenter(center: c, width: _lado, height: _lado);
-      if (zonas.any((Rect z) => z.overlaps(r.inflate(3)))) continue;
+    for (final (int i, Rect r) in cuadros) {
       final RRect rr = RRect.fromRectAndRadius(r, const Radius.circular(9.9));
       if (i < 2) canvas.drawRRect(rr, lleno);
       canvas.drawRRect(rr, trazo);

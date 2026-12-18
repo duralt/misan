@@ -52,7 +52,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Conectar WhatsApp'));
     await tester.pumpAndSettle();
     etiquetaExacta(tester, '1. Envía el mensaje que se abre en WhatsApp.');
-    etiquetaExacta(tester, '2. MiSan te pregunta si quieres conectar. Responde SÍ.');
+    etiquetaExacta(tester, '2. MiSan te pregunta si quieres conectar. Toca el botón para compartir tu número (o responde SÍ).');
     etiquetaExacta(tester, 'Tu código: ABC234 · vale 30 minutos');
     await cerrar(tester);
     h.dispose();
@@ -62,7 +62,7 @@ void main() {
     final SemanticsHandle h = tester.ensureSemantics();
     prepararReal(conWa(estadoWa(esperando: true)));
     await abrir(tester, '/como-te-avisamos');
-    etiquetaExacta(tester, 'Falta un paso: responde SÍ en WhatsApp.');
+    etiquetaExacta(tester, 'Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).');
     await cerrar(tester);
     h.dispose();
   });

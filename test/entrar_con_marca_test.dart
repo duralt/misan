@@ -134,7 +134,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Escribe el código de 6 cifras'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
     await tester.pump(const Duration(seconds: 61));
@@ -205,9 +205,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ana@ejemplo.com');
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe el código de 6 cifras que te mandamos a ana@ejemplo.com'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
+    expect(find.text('ana@ejemplo.com'), findsOneWidget);
     expect(find.byTooltip('Volver'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Código de 6 cifras'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('campo del código')), findsOneWidget);
+    expect(find.text('Código'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(find.text('Pedir otro código en 60 s'), findsOneWidget);

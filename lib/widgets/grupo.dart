@@ -102,7 +102,15 @@ class Fila extends StatelessWidget {
     this.tituloFuerte = false,
     this.alinearArriba = false,
     this.tituloSuave = false,
+    this.subtituloIcono,
+    this.subtituloColor,
   });
+
+  /// Ícono de línea antes del subtítulo (0.38.1: la marca de «Validado por WhatsApp»). No se lee: el texto basta.
+  final IconData? subtituloIcono;
+
+  /// Color del subtítulo (y de su ícono); nulo, el suave de siempre.
+  final Color? subtituloColor;
 
   /// El título es un dato que falta (por ejemplo, «Sin nombre»): va en tinta suave.
   final bool tituloSuave;
@@ -174,10 +182,25 @@ class Fila extends StatelessWidget {
                   if (sub != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        sub,
-                        style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-                      ),
+                      child: subtituloIcono == null
+                          ? Text(
+                              sub,
+                              style: t.textTheme.bodyMedium!.copyWith(color: subtituloColor ?? c.onSurfaceVariant),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(subtituloIcono, size: 16, color: subtituloColor ?? c.onSurfaceVariant),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    sub,
+                                    style: t.textTheme.bodyMedium!
+                                        .copyWith(color: subtituloColor ?? c.onSurfaceVariant),
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   if (abajo != null)
                     Padding(padding: const EdgeInsets.only(top: 6), child: abajo),

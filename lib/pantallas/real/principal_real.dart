@@ -13,6 +13,7 @@ import '../../real/formas_de_cobro.dart';
 import 'division_real.dart' show filasDeDivisionesReal;
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../real/celular_propio.dart';
+import '../../real/whatsapp_real.dart' show waPropio;
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
 import '../../paises.dart' show celularBonito;
 import '../../main.dart' show ColumnaCentrada, rutaVisible;
@@ -70,7 +71,7 @@ class PantallaPrincipalReal extends StatefulWidget {
   State<PantallaPrincipalReal> createState() => _EstadoPrincipalReal();
 }
 
-class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
+class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBindingObserver {
   late int _actual = widget.pestana.clamp(0, 3).toInt();
   PersonaReal? _persona;
   String? _error;
@@ -89,6 +90,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     formasDeCobro.addListener(_repintar);
     avisosReales.addListener(_repintar);
     celularPropio.addListener(_repintar);
+    waPropio.addListener(_repintar);
+    WidgetsBinding.instance.addObserver(this);
     adminReal.addListener(_repintar);
     opiniones.addListener(_quizaOpinar);
     rutaVisible.addListener(_quizaOpinar);
@@ -106,6 +109,20 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     if (!mounted || i == _actual) return;
     ocultarAviso();
     setState(() => _actual = i);
+    if (i == 3) _leerCelularYWhatsApp();
+  }
+
+  /// El celular y el WhatsApp se vuelven a leer al entrar a Perfil y al volver a la app (0.38.1): la validación
+  /// ocurre en WhatsApp, fuera de la app.
+  void _leerCelularYWhatsApp() {
+    if (_persona == null || sesionReal.actual == null) return;
+    celularPropio.cargar();
+    waPropio.cargar();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _leerCelularYWhatsApp();
   }
 
   @override
@@ -116,6 +133,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     formasDeCobro.removeListener(_repintar);
     avisosReales.removeListener(_repintar);
     celularPropio.removeListener(_repintar);
+    waPropio.removeListener(_repintar);
+    WidgetsBinding.instance.removeObserver(this);
     adminReal.removeListener(_repintar);
     opiniones.removeListener(_quizaOpinar);
     rutaVisible.removeListener(_quizaOpinar);
@@ -219,6 +238,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
       divisionesReales.cargarTodos();
       formasDeCobro.cargar();
       celularPropio.cargar();
+      waPropio.cargar();
       adminReal.preguntar();
       // La hoja de términos (que no se cierra sin aceptar) va primero: la invitación o la división se abren después.
       await _pedirTerminos(leida);
@@ -1077,7 +1097,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     if (cambio == true && mounted) _cargar();
   }
 
-  /// «Celular» de Perfil: el número y «Sin validar todavía», o «Agregar tu celular».
+  /// «Celular» de Perfil: el número y «Validado por WhatsApp» (con su marca verde) o «Sin validar todavía», o
+  /// «Agregar tu celular».
   Widget _filaCelular(BuildContext context, ThemeData t) {
     if (celularPropio.noDisponible) {
       return Fila(
@@ -1091,7 +1112,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
     return Fila(
       inicio: const CuadritoIcono(IconoMiSan.persona),
       titulo: tel == null ? 'Agregar tu celular' : 'Celular',
-      subtitulo: tel == null ? null : (celularPropio.validado ? 'Validado' : 'Sin validar todavía'),
+      subtitulo: tel == null ? null : (celularPropio.validado ? 'Validado por WhatsApp' : 'Sin validar todavía'),
+      subtituloIcono: tel != null && celularPropio.validado ? Icons.check_rounded : null,
+      subtituloColor: tel != null && celularPropio.validado ? context.col.exito : null,
       fin: tel == null ? null : _valor(t, celularBonito(tel)),
       flecha: tel == null,
       alTocar: () => Navigator.of(context).pushNamed('/perfil/celular'),
@@ -1158,7 +1181,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.campana),
                     titulo: 'Avisos por WhatsApp',
-                    subtitulo: 'Recibe en WhatsApp los avisos de tu san',
+                    subtitulo: waPropio.vinculado
+                        ? 'Conectado · te avisamos por WhatsApp'
+                        : 'Recibe en WhatsApp los avisos de tu san',
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                   ),
@@ -1306,8 +1331,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> {
               puntoEnPerfil: adminReal.esAdmin == true && (adminReal.resumen?.reportesPersonas ?? 0) > 0,
               alElegir: (int i) {
                 ocultarAviso();
+                final bool aPerfil = i == 3 && _actual != 3;
                 setState(() => _actual = i);
                 pestanaPrincipal.value = i;
+                if (aPerfil) _leerCelularYWhatsApp();
               },
             ),
     );
