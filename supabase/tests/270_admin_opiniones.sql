@@ -72,7 +72,7 @@ select 'f2700000-0000-4000-8000-000000000007', pg_temp.p(8), creado, 3, 'Empate 
 select pg_temp.como(pg_temp.p(1));
 
 -- ===== 5. Forma exacta =====
-select is(pg_temp.llaves(public.admin_opiniones()), 'filas,promedio,por_puntaje,total,ultimos_7_dias', 'Llaves de primer nivel');
+select is(pg_temp.llaves(public.admin_opiniones()), 'filas,por_puntaje,promedio,total,ultimos_7_dias', 'Llaves de primer nivel');
 select is(pg_temp.llaves(public.admin_opiniones()->'por_puntaje'), '1,2,3,4,5', 'por_puntaje trae las cinco llaves');
 select is(pg_temp.llaves(public.admin_opiniones()->'filas'->0), 'comentario,creado,de_prueba,id,momento,persona,puntaje,version', 'Llaves de cada fila');
 select is(pg_temp.llaves(public.admin_opiniones()->'filas'->0->'persona'), 'id,nombre', 'Llaves de persona');
