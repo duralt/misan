@@ -14,6 +14,7 @@ import '../widgets/boton_demo.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/campo_celular.dart';
 import '../widgets/grupo.dart';
+import '../widgets/muestra_de_lista.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/selector_secciones.dart';
@@ -664,7 +665,24 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
-          if (widget.migrar)
+          if (widget.migrar && modoReal && _filas.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Semantics(
+                    header: true,
+                    child: Text('Sube la lista de tu san que ya empezó.',
+                        style: estiloTitulo(26, altura: 1.15, color: t.colorScheme.onSurface)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Después te pregunto lo que falte.',
+                      style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            )
+          else if (widget.migrar)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Text('Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.',
@@ -672,6 +690,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             ),
           if (modoReal) ...<Widget>[
             // G24: lo principal es elegir el archivo; la plantilla y el pegado van como texto.
+            if (_filas.isEmpty && !_pegando)
+              const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 0), child: MuestraDeLista()),
             _subirReal(t),
             Align(
               alignment: Alignment.centerLeft,
@@ -684,6 +704,14 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               ),
             ),
             if (_pegando) _pegar(t),
+            if (widget.migrar && _filas.isEmpty) ...<Widget>[
+              const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: Divider(height: 1)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text('No le mandamos ningún mensaje a nadie por lo de antes.',
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
+            ],
           ] else ...<Widget>[
             SelectorSecciones(
               etiquetas: const <String>['Pegar', 'Subir archivo'],

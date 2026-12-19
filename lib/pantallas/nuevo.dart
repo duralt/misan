@@ -22,6 +22,7 @@ import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
+import '../widgets/muestra_de_lista.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
@@ -1239,24 +1240,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _editando = true;
       });
 
-  String get _tituloRapido {
-    final List<String> partes = <String>[];
-    if (_vistas.contains(_Q.nombre.name) && _nombre.text.trim().isNotEmpty) partes.add(_nombre.text.trim());
-    if (_vistas.contains(_Q.cuota.name)) {
-      final int c = _porNumeros ? _valorNumero : _cuotaValor;
-      if (c > 0) {
-        final String frec = _medida != null
-            ? ' · ${textoFechasAMedida(_medida!.length)}'
-            : (_vistas.contains(_Q.frecuencia.name) ? ' ${_frecuenciaTexto.toLowerCase()}' : '');
-        partes.add('${rd(c)}$frec');
-      }
-    }
-    if (_vistas.contains(_Q.cuantas.name)) {
-      partes.add(_porNumeros ? contar(_numeros, 'número', 'números') : contar(_participantes, 'persona', 'personas'));
-    }
-    return partes.join(' · ');
-  }
-
   String get _frecuenciaTexto => switch (_frecuencia) {
         Frecuencia.semanal => 'Semanal',
         Frecuencia.quincenal => 'Quincenal',
@@ -1475,9 +1458,29 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     );
   }
 
-  /// El botón principal de abajo con la razón de por qué está apagado.
+  /// El botón principal de abajo con la razón de por qué está apagado. Con [atras] lleva «Atrás» a la izquierda
+  /// (0.41.1); sin [conSeguir] lleva solo «Atrás».
   Widget _barraSeguir(ThemeData t,
-      {required String texto, required bool puede, required VoidCallback alTocar, String? razon, bool ocupado = false}) {
+      {required String texto,
+      required bool puede,
+      required VoidCallback alTocar,
+      String? razon,
+      bool ocupado = false,
+      bool atras = false,
+      bool conSeguir = true}) {
+    final Widget seguir = FilledButton(
+      onPressed: puede && !ocupado ? alTocar : null,
+      child: ocupado
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 12),
+                Text(texto),
+              ],
+            )
+          : Text(texto),
+    );
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
@@ -1492,23 +1495,120 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                       textAlign: TextAlign.center,
                       style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ),
-              FilledButton(
-                onPressed: puede && !ocupado ? alTocar : null,
-                child: ocupado
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                          const SizedBox(width: 12),
-                          Text(texto),
-                        ],
-                      )
-                    : Text(texto),
-              ),
+              if (!atras)
+                seguir
+              else
+                Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: 116,
+                      child: OutlinedButton.icon(
+                        onPressed: _atras,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        label: const Text('Atrás'),
+                      ),
+                    ),
+                    if (conSeguir) ...<Widget>[
+                      const SizedBox(width: 12),
+                      Expanded(child: seguir),
+                    ],
+                  ],
+                ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// Rótulo y chips de sugerencias bajo un campo (0.41.1). Tocar uno llena el campo; no avanza solo.
+  Widget _sugeridos(ThemeData t, String rotulo, List<String> opciones, void Function(String) alTocar) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(rotulo,
+              style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final String o in opciones) ActionChip(label: Text(o), onPressed: () => alTocar(o)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// «Lo que llevas»: las respuestas ya dadas antes de la pregunta de ahora (no se tocan; el resumen sigue igual).
+  Widget _loQueLlevas(ThemeData t) {
+    final List<(String, String)> filas = <(String, String)>[];
+    final List<_Q> l = _lista();
+    final int aqui = l.indexOf(_q);
+    bool antes(_Q q) => l.indexOf(q) >= 0 && l.indexOf(q) < aqui && _vistas.contains(q.name);
+    if (antes(_Q.nombre) && _nombre.text.trim().isNotEmpty) filas.add(('Nombre', _nombre.text.trim()));
+    if (antes(_Q.modalidad)) {
+      filas.add(('Todos llevan', _porNumeros ? 'Los números que quieran' : 'Lo mismo'));
+    }
+    if (antes(_Q.cuota)) {
+      final int c = _porNumeros ? _valorNumero : _cuotaValor;
+      if (c > 0) filas.add((_porNumeros ? 'Cada número' : 'Cuota', rd(c)));
+    }
+    if (antes(_Q.frecuencia)) {
+      filas.add(('Se paga', _medida != null ? textoFechasAMedida(_medida!.length) : _frecuenciaTexto));
+    }
+    if (antes(_Q.primero) && _diasOk) {
+      final DateTime pp = _primerPago;
+      filas.add(('Primera fecha', '${fechaCorta(pp)} ${pp.year}'));
+    }
+    if (antes(_Q.cuantas)) {
+      filas.add((_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}'));
+    }
+    if (filas.isEmpty) return const SizedBox.shrink();
+    final ColorScheme c = t.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Semantics(
+        container: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: c.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text('Lo que llevas', style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                for (int i = 0; i < filas.length; i++) ...<Widget>[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: c.outlineVariant),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(filas[i].$1, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(filas[i].$2,
+                              textAlign: TextAlign.end,
+                              style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1645,6 +1745,25 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre),
                   flecha: true),
             ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 32),
+              child: Row(
+                children: <Widget>[
+                  const RondaPequena(),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('Tu san sigue por donde va.',
+                            style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500, color: c.onSurface)),
+                        Text('No empiezas de cero.', style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       case _Q.plantillas:
@@ -1697,6 +1816,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 child: const Text('Pegar desde Excel'),
               ),
             ),
+            const Padding(padding: EdgeInsets.only(top: 24), child: MuestraDeLista()),
           ],
         );
       case _Q.nombre:
@@ -1707,6 +1827,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           cuerpo: <Widget>[
             _campoGrande(
                 controlador: _nombre, etiqueta: 'Nombre del san', alEnviar: () => _enviar(_Q.nombre)),
+            _sugeridos(t, 'Nombres sugeridos', <String>[
+              'San de la oficina',
+              'San de la familia',
+              'San del barrio',
+              'San de ${_meses[cajaNegra.ahora().month - 1]}',
+            ], (String s) {
+              _nombre.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
+              setState(() {});
+            }),
           ],
         );
       case _Q.modalidad:
@@ -1745,6 +1874,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (_porNumeros) _sincronizar();
               },
             ),
+            _sugeridos(t, 'Montos sugeridos', <String>['RD\$500', 'RD\$1,000', 'RD\$2,000', 'RD\$5,000'], (String s) {
+              final String monto = s.replaceAll(RegExp(r'\D'), '');
+              final TextEditingController ctl = _porNumeros ? _valor : _cuota;
+              ctl.value = TextEditingValue(text: monto, selection: TextSelection.collapsed(offset: monto.length));
+              if (_porNumeros) _sincronizar();
+              setState(() {});
+            }),
           ],
         );
       case _Q.frecuencia:
@@ -2455,6 +2591,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final bool numerada = n >= 0;
     // G9: al cambiar una respuesta desde el resumen no hay barra ni «Pregunta n de N».
     final bool cambiando = _editando && _q != _Q.resumen && numerada;
+    // 0.41.1: desde la segunda pregunta, «Atrás» a la izquierda de la barra (no al cambiar desde el resumen).
+    // Si «Nuevo san» abrió en esta pregunta (calculadora, Excel), no hay anterior: «Atrás» saldría de la pantalla.
+    final bool conAtras = numerada && n >= 1 && !cambiando && _q != _inicio;
     // G8 (barato): mientras no se sabe si todos llevan lo mismo, el total aún no es fijo: no se dice.
     final bool totalFijo = _vistas.contains(_Q.modalidad.name);
     final Widget? barra;
@@ -2472,7 +2611,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           puede: _okDe(_q),
           alTocar: () => _enviar(_q),
           // El error de un campo ya se ve bajo el campo: no se repite junto al botón.
-          razon: _errorDe(_q) != null ? null : _razonDe(_q));
+          razon: _errorDe(_q) != null ? null : _razonDe(_q),
+          atras: conAtras);
+    } else if (conAtras) {
+      barra = _barraSeguir(t, texto: 'Seguir', puede: false, alTocar: () {}, atras: true, conSeguir: false);
     } else {
       barra = null;
     }
@@ -2498,14 +2640,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ),
         body: ListView(
+          // Cada pregunta empieza arriba: sin esto, la nueva se abre con el desplazamiento de la anterior.
+          key: ValueKey<_Q>(_q),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: <Widget>[
-            if (_tituloRapido.isNotEmpty && _q != _Q.queHacer && _q != _Q.dondeLoLlevas && _q != _Q.excel && _q != _Q.plantillas)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(_tituloRapido,
-                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-              ),
             CabezaRegistro(
               paso: numerada ? n + 1 : l.length,
               total: l.isEmpty ? 1 : l.length,
@@ -2514,9 +2652,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,
               espacioAbajo: 16,
+              grande: _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas,
             ),
             ...k.cuerpo,
             if (_errorReal != null && _q != _Q.resumen) ErrorConIcono(_errorReal!),
+            if (conAtras) _loQueLlevas(t),
           ],
         ),
         bottomNavigationBar: barra,

@@ -82,7 +82,11 @@ Future<void> llegarAlResumen(
     if (find.text('Sin tope').evaluate().isNotEmpty && maximoMenos == null) {
       await tocarTexto(tester, 'Sin tope');
     } else if (maximoMenos == null) {
-      await tester.tap(find.textContaining('Hasta ').first);
+      // Con la barra de «Atrás» abajo (0.41.1) la opción puede quedar bajo ella: se sube a la vista antes de tocar.
+      final Finder hasta = find.textContaining('Hasta ').first;
+      await tester.ensureVisible(hasta);
+      await tester.pumpAndSettle();
+      await tester.tap(hasta);
       await tester.pumpAndSettle();
     } else {
       await tocarTexto(tester, 'Pongo otro máximo');

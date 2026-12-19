@@ -19,7 +19,11 @@ class CabezaRegistro extends StatelessWidget {
     this.total = pasosRegistro,
     this.progreso = true,
     this.espacioAbajo = 24,
+    this.grande = false,
   });
+
+  /// Título más grande (~32 px) para las pantallas de elegir del inicio de «Nuevo san». Por omisión, el de siempre.
+  final bool grande;
 
   /// Lo que se deja entre el título (con su línea) y el contenido; las preguntas de «Nuevo san» y «Pasar tu san»
   /// lo acercan para que el título quede con lo suyo.
@@ -92,7 +96,8 @@ class CabezaRegistro extends StatelessWidget {
           Text(etiqueta!, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           const SizedBox(height: 16),
         ],
-        Semantics(header: true, child: Text(titulo, style: t.textTheme.titleLarge)),
+        Semantics(header: true, child: Text(titulo,
+                style: grande ? t.textTheme.titleLarge!.copyWith(fontSize: 32, height: 1.12) : t.textTheme.titleLarge)),
         if (detalle != null) ...<Widget>[
           const SizedBox(height: 8),
           Text(detalle!, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
