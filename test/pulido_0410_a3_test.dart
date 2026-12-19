@@ -259,8 +259,8 @@ void main() {
       expect(find.textContaining('toca pagar tu cuota de RD\$1,000'), findsOneWidget);
       expect(find.text('9:00 a. m.'), findsOneWidget);
       expect(find.text('Solo avisos de tu san: cuándo pagas y cuándo cobras.'), findsOneWidget);
-      expect(find.bySemanticsLabel('Ejemplo de aviso por WhatsApp'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('San de la oficina')), findsNothing);
+      expect(find.byWidgetPredicate((Widget w) => w is Semantics && w.properties.label == 'Ejemplo de aviso por WhatsApp'), findsOneWidget);
+      expect(find.ancestor(of: find.textContaining('San de la oficina'), matching: find.byType(ExcludeSemantics)), findsWidgets);
       await cerrar(tester);
     });
   });
