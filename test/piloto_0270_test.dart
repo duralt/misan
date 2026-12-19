@@ -12,7 +12,7 @@ import 'package:misan/calculadora.dart' show DatosCalculadora;
 import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/caja_negra.dart';
-import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal;
+import 'package:misan/pantallas/real/pagos_real.dart' show ArgumentosPagarReal, fechaDePago;
 import 'package:misan/real/celular_propio.dart';
 import 'package:misan/real/pagos_reales.dart' show elegirComprobanteReal;
 import 'package:misan/servidor/servidor.dart';
@@ -136,11 +136,11 @@ void main() {
     await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Ya pagados'), findsOneWidget);
-    expect(
-        find.text('San de ejemplo · Cuota del ${fechaCorta(DateTime(2030, 1, 15))}: RD\$1,000 · '
-            'Confirmado el ${fechaCorta(DateTime(2030, 1, 10))}'),
-        findsOneWidget);
-    expect(find.textContaining('Cuota del ${fechaCorta(DateTime(2030, 2, 15))}'), findsNothing);
+    // F23: la fila de siempre: la fecha de título, el san y cómo va debajo, el monto a la derecha.
+    expect(find.text(fechaDePago(DateTime(2030, 1, 15))), findsOneWidget);
+    expect(find.text('San de ejemplo · Confirmado el ${fechaSinDia(DateTime(2030, 1, 10))}'), findsOneWidget);
+    expect(find.text('RD\$1,000'), findsOneWidget);
+    expect(find.text(fechaDePago(DateTime(2030, 2, 15))), findsNothing);
     await tester.tap(find.text('Ver recibo'));
     await tester.pumpAndSettle();
     expect(find.text('Recibo N.º AB12CD34'), findsOneWidget);

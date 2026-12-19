@@ -910,23 +910,33 @@ PagoReal? pagoDeComision(LibroReal l, String fechaId, String cobradorFila) {
   return null;
 }
 
-/// «Tu comisión: RD$3,000 en el san (RD$750 por cobro). Te han mandado RD$0. Ya vencieron RD$1,500 (cobros del 26 nov
+/// «Tu comisión: RD$3,000 en el san (RD$750 por cobro). Te han mandado RD$750. Ya vencieron RD$1,500 (cobros del 26 nov
 /// y 3 dic). Faltan RD$1,500 por venir.» Las cifras cuadran: lo que ya venció más lo que falta por venir es el total.
 /// [porCobro] es nulo si no todos los cobros llevan lo mismo; [fechasVencidas] son las fechas cortas de los cobros que
-/// ya llegaron.
+/// ya llegaron. F7 (0.41.0): nunca «RD$0»: sin nada entregado dice «Todavía no te han mandado nada»; y «Todavía no
+/// vence ningún cobro» solo si de verdad no ha pasado ninguna fecha ([pasoAlguna]).
 String textoTuComision({
   required int total,
   required int entregado,
   required int vencido,
   int? porCobro,
   List<String> fechasVencidas = const <String>[],
+  bool pasoAlguna = false,
 }) {
   final String cuando = fechasVencidas.isEmpty
       ? ''
       : ' (${fechasVencidas.length == 1 ? 'cobro' : 'cobros'} del ${fechasVencidas.length == 1 ? fechasVencidas.first : '${fechasVencidas.sublist(0, fechasVencidas.length - 1).join(', ')} y ${fechasVencidas.last}'})';
   final int porVenir = total > vencido ? total - vencido : 0;
+  final String vence = vencido > 0
+      ? ' Ya vencieron ${rd(vencido)}$cuando.'
+      : (pasoAlguna ? '' : ' Todavía no vence ningún cobro.');
   return 'Tu comisión: ${rd(total)} en el san${porCobro == null ? '' : ' (${rd(porCobro)} por cobro)'}. '
-      'Te han mandado ${rd(entregado)}. '
-      '${vencido > 0 ? 'Ya vencieron ${rd(vencido)}$cuando.' : 'Todavía no vence ningún cobro.'}'
+      '${entregado > 0 ? 'Te han mandado ${rd(entregado)}.' : 'Todavía no te han mandado nada.'}'
+      '$vence'
       '${porVenir > 0 ? ' Faltan ${rd(porVenir)} por venir.' : ''}';
 }
+
+/// F7: con la comisión que se descuenta al entregar («A mí, y yo entrego»): «Tu comisión: 5 % de cada entrega
+/// (RD$300). La descuentas al entregar.»
+String textoComisionAlEntregar({required int pct, required int porEntrega}) =>
+    'Tu comisión: $pct % de cada entrega${porEntrega > 0 ? ' (${rd(porEntrega)})' : ''}. La descuentas al entregar.';

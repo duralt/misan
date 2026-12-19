@@ -117,7 +117,7 @@ void main() {
         expect(find.text('TE TOCA'), findsOneWidget);
         expect(find.text('RD\$1,000'), findsOneWidget);
         expect(find.text('Cuota del miércoles 15 ene · San de la Oficina del Centro'), findsOneWidget);
-        expect(find.text('1 atrasada: San de la Oficina del Centro'), findsOneWidget);
+        expect(find.text('1 atrasada'), findsOneWidget); // F50
         expect(find.widgetWithText(FilledButton, 'Pagar mi cuota'), findsOneWidget);
         // Lo demás que me toca, y lo de organizar.
         expect(find.text('Pago por confirmar'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
         expect(find.byType(TarjetaSan), findsNWidgets(2));
         // «Compartir invitación» solo en el san que Ana organiza y se está armando.
         expect(find.byTooltip('Compartir invitación'), findsOneWidget);
-        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing); // F52: «En marcha» sin píldora
         expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
@@ -289,7 +289,7 @@ void main() {
         expect(find.bySemanticsLabel('Por pagar ahora: RD\$1,000, 1 cuota'), findsOneWidget);
         expect(find.bySemanticsLabel('Por confirmar: 1, pago que te enviaron'), findsOneWidget);
         expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
-        expect(find.text('Cuota del miércoles 15 ene'), findsOneWidget);
+        expect(find.text('Cuota del miércoles 15 ene 2020'), findsOneWidget); // F47: lejos, con año
         expect(find.text('Atrasada'), findsOneWidget);
         expect(find.widgetWithText(FilledButton, 'Pagar'), findsOneWidget);
         expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);

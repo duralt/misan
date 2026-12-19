@@ -54,8 +54,13 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Miembros'));
     await tester.pumpAndSettle();
-    // Wader (invitado) y Dora (sin la app): dos; Berta y Ana, con cuenta: ninguna.
+    // Wader (invitado) a la vista; Dora (sin la app), en su menú ⋮ (F20); Berta y Ana, con cuenta: ninguna.
+    expect(find.text('Corregir el nombre'), findsOneWidget);
+    await tester.tap(find.byTooltip('Más opciones de Dora S.'));
+    await tester.pumpAndSettle();
     expect(find.text('Corregir el nombre'), findsNWidgets(2));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     await cerrar(tester);
 
     prepararReal(conSan(organizo: false));

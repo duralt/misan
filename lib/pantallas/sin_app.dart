@@ -166,24 +166,49 @@ Widget botonCorregirNombre(BuildContext context, San san, Miembro m) => TextButt
       child: const Text('Corregir el nombre'),
     );
 
-/// Los botones de quien organiza en la fila de una persona sin la app (nulo si no toca).
-Widget? accionesSinApp(BuildContext context, San san, Miembro m) {
-  if (!puedeOrganizar(san) || !esSinApp(san, m)) return null;
+/// Si quien organiza puede anotar ya el pago de [m] en la fecha en curso (debe y nadie lo anotó todavía).
+bool _puedeAnotar(San san, Miembro m) {
   final bool formando = modoReal && sanesReales.estadoDe[san.id] == 'formando';
   final bool yaAnotado = anotadoPorEnCurso(san, m) != null;
   final CuotaReal? real = modoReal ? cuotaRealDe(san, san.proximaFecha, m) : null;
-  final bool puedeAnotar = !yaAnotado && !formando && (!modoReal || (real != null && real.debe > 0 && !real.alDia));
-  return Wrap(
-    spacing: 4,
-    runSpacing: 0,
-    children: <Widget>[
-      if (puedeAnotar)
-        TextButton(onPressed: () => anotarQuePago(context, san, m), child: const Text('Anotar que pagó')),
-      TextButton(onPressed: () => avisale(context, san, m), child: const Text('Avísale')),
-      TextButton(onPressed: () => pasarlaALaApp(context, san, m), child: const Text('Pasarla a la app')),
-      if (formando)
-        TextButton(onPressed: () => cambiarSinApp(context, san, m, false), child: const Text('Ahora tiene la app')),
-      if (modoReal) botonCorregirNombre(context, san, m),
+  return !yaAnotado && !formando && (!modoReal || (real != null && real.debe > 0 && !real.alDia));
+}
+
+/// F20 (0.41.0): lo único a la vista en la fila de una persona sin la app (quien organiza): «Anotar que pagó», si
+/// debe. Lo demás va en su menú ⋮ ([menuSinApp]). Nulo si no toca.
+Widget? accionesSinApp(BuildContext context, San san, Miembro m) {
+  if (!puedeOrganizar(san) || !esSinApp(san, m) || !_puedeAnotar(san, m)) return null;
+  return Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton(onPressed: () => anotarQuePago(context, san, m), child: const Text('Anotar que pagó')),
+  );
+}
+
+/// F20: el menú ⋮ de una persona sin la app (quien organiza): «Avísale», «Pasarla a la app», «Ahora tiene la app»
+/// (con el san sin empezar) y «Corregir el nombre». Nulo si no toca.
+Widget? menuSinApp(BuildContext context, San san, Miembro m) {
+  if (!puedeOrganizar(san) || !esSinApp(san, m)) return null;
+  final bool formando = modoReal && sanesReales.estadoDe[san.id] == 'formando';
+  return PopupMenuButton<String>(
+    tooltip: 'Más opciones de ${m.corto}',
+    icon: const Icon(Icons.more_vert_rounded),
+    onSelected: (String v) {
+      if (v == 'avisale') {
+        avisale(context, san, m);
+      } else if (v == 'app') {
+        pasarlaALaApp(context, san, m);
+      } else if (v == 'tiene') {
+        cambiarSinApp(context, san, m, false);
+      } else if (v == 'nombre') {
+        final String? fila = sanesReales.filaDeMiembro(san.id, m);
+        if (fila != null) corregirNombreDePersonaReal(context, fila, m.nombre);
+      }
+    },
+    itemBuilder: (BuildContext _) => <PopupMenuEntry<String>>[
+      const PopupMenuItem<String>(value: 'avisale', child: Text('Avísale')),
+      const PopupMenuItem<String>(value: 'app', child: Text('Pasarla a la app')),
+      if (formando) const PopupMenuItem<String>(value: 'tiene', child: Text('Ahora tiene la app')),
+      if (modoReal) const PopupMenuItem<String>(value: 'nombre', child: Text('Corregir el nombre')),
     ],
   );
 }

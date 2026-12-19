@@ -140,8 +140,9 @@ void main() {
       await pestana(tester, 'Sanes');
       expect(find.text('San de ejemplo'), findsOneWidget);
       // 0.37.0: la tarjeta del teléfono: el estado en su píldora, el rol y la gente, y en qué fecha cobro yo.
-      expect(find.textContaining('Por números · participas'), findsOneWidget);
-      expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+      // 0.41.0: «Participas» (sin «Por números») y «En marcha» ya no va en píldora (F52/F53).
+      expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Participas')), findsOneWidget);
+      expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing);
       expect(find.text('Tú cobras en la 2'), findsOneWidget);
       sinMuestra();
       await tester.tap(find.text('San de ejemplo'));
@@ -150,11 +151,12 @@ void main() {
       expect(find.text('Cobros'), findsWidgets);
       expect(find.textContaining('Berta L.'), findsWidgets);
       expect(find.textContaining('Ana P.'), findsWidgets);
-      expect(find.text('Próxima'), findsOneWidget);
+      // «Próxima» en la tarjeta de la fecha y en la leyenda de la ronda (F3).
+      expect(find.text('Próxima'), findsNWidgets(2));
       expect(find.text('Cobrada y confirmada'), findsNothing);
       sinMuestra();
       // «Este mes»: las cuotas de la fecha salen del servidor (aquí no hay filas).
-      await tester.tap(find.text('Este mes'));
+      await tester.tap(find.text('Ahora'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Cuotas del'), findsOneWidget);
       expect(find.text('Nadie debe en esta fecha'), findsOneWidget);
@@ -162,8 +164,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Berta Luna'), findsOneWidget);
       expect(find.text('Carlos Ruiz'), findsOneWidget);
-      // «Tú» en la fila de Ana y en la ronda de arriba (cobra en la 2.ª fecha).
-      expect(find.textContaining('Tú', findRichText: true), findsNWidgets(2));
+      // «Tú» en la fila de Ana y en la ronda de arriba (bajo su puesto, la 2.ª fecha, y en la leyenda).
+      expect(find.textContaining('Tú', findRichText: true), findsNWidgets(3));
       expect(find.textContaining('Ya pagó'), findsNothing);
       expect(find.textContaining('Falta su pago'), findsNothing);
       sinMuestra();

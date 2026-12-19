@@ -11,6 +11,7 @@ import 'package:misan/pantallas/real/pagos_real.dart' show PantallaPagarReal;
 import 'package:misan/widgets/resumen_san.dart' show ResumenSanNumeros;
 import 'package:misan/widgets/ficha_te_toca.dart';
 import 'package:misan/widgets/linea_cobros.dart';
+import 'package:misan/widgets/ronda.dart' show LeyendaRonda, MarcaDeuda;
 import 'package:misan/widgets/marco_escritorio.dart';
 import 'package:misan/widgets/selector_secciones.dart';
 
@@ -213,8 +214,8 @@ void main() {
       // «Te toca» en fichas con la cifra grande.
       expect(find.byType(FichaTeToca), findsNWidgets(2));
       final Finder cuotas = find.byType(FichaTeToca).first;
-      expect(find.descendant(of: cuotas, matching: find.text('1')), findsOneWidget);
-      expect(find.descendant(of: cuotas, matching: find.text('cuota por pagar')), findsOneWidget);
+      // F51: la cifra grande es el monto (como en el teléfono) y debajo cuántas cuotas.
+      expect(find.descendant(of: cuotas, matching: find.text('1 cuota por pagar')), findsOneWidget);
       expect(find.descendant(of: cuotas, matching: find.text('RD\$2,000')), findsOneWidget);
       expect(find.descendant(of: cuotas, matching: find.textContaining('1 atrasada')), findsOneWidget);
       final Finder pagos = find.byType(FichaTeToca).last;
@@ -300,7 +301,7 @@ void main() {
       final Rect miembros = tester.getRect(find.text('Miembros'));
       expect(miembros.left, greaterThan(cobros.right));
       expect(find.textContaining('Yudelka'), findsWidgets);
-      await tester.tap(find.text('Este mes').first);
+      await tester.tap(find.text('Ahora').first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Miembros'), findsOneWidget);
@@ -313,7 +314,7 @@ void main() {
       ventana(tester, 390, 844);
       await abrir(tester, '/san/s-1');
       expect(find.byType(RielEscritorio), findsNothing);
-      for (final String n in <String>['Cobros', 'Este mes', 'Miembros']) {
+      for (final String n in <String>['Cobros', 'Ahora', 'Miembros']) {
         expect(find.text(n), findsWidgets, reason: n);
       }
       expect(tester.getSize(find.byType(Scaffold).first).width, 390);
@@ -389,19 +390,25 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Mi cuadre'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Descargar Excel completo del san'), findsOneWidget);
       expect(find.byTooltip('Más opciones'), findsOneWidget);
-      expect(find.text('En marcha'), findsOneWidget);
-      // Cobros: una línea de lado a lado, un puesto por fecha, con su leyenda.
+      // 0.41.0 (F52): «En marcha» no lleva píldora; «Participas», sin «Por números».
+      expect(find.text('En marcha'), findsNothing);
+      // Cobros: una línea de lado a lado, un puesto por fecha, con la leyenda de la ronda (F3).
       expect(find.byType(LineaDeCobros), findsOneWidget);
       expect(find.byType(PuestoDeCobroVista), findsNWidgets(4));
-      for (final String l in <String>['Cobrada y confirmada', 'Faltan por pagar', 'Próxima']) {
-        expect(find.text(l), findsOneWidget, reason: l);
+      final Finder leyenda = find.byType(LeyendaRonda);
+      expect(leyenda, findsOneWidget);
+      for (final String l in <String>['Ya cobró', 'Debe', 'Próxima', 'Tú']) {
+        expect(find.descendant(of: leyenda, matching: find.text(l)), findsOneWidget, reason: l);
       }
-      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('TÚ')), findsOneWidget);
-      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('PRÓXIMA')), findsOneWidget);
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('Tú')), findsOneWidget);
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('Próxima')), findsOneWidget);
+      // La fecha 1 ya cobró y Elena (la sesión) debe su cuota: «Tú debes», con la marca de deuda.
+      expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('Tú debes')), findsOneWidget);
+      expect(find.byType(MarcaDeuda), findsWidgets);
       expect(find.descendant(of: find.byType(LineaDeCobros), matching: find.text('Marisol R.')), findsOneWidget);
       // Todo a la vez, sin pestañas.
       expect(find.byType(SelectorSecciones), findsNothing);
-      for (final String t in <String>['Cobros', 'Este mes', 'Miembros']) {
+      for (final String t in <String>['Cobros', 'Ahora', 'Miembros']) {
         expect(tester.getSemantics(find.text(t)), containsSemantics(isHeader: true), reason: t);
       }
       expect(find.textContaining('Cuotas del'), findsOneWidget);
@@ -416,7 +423,7 @@ void main() {
         expect(puestos[i].height, greaterThanOrEqualTo(44));
       }
       // Miembros a la derecha de Este mes.
-      expect(tester.getRect(find.text('Miembros')).left, greaterThan(tester.getRect(find.text('Este mes')).right));
+      expect(tester.getRect(find.text('Miembros')).left, greaterThan(tester.getRect(find.text('Ahora')).right));
       // Tocar un puesto abre esa fecha con todo lo de hoy.
       await tester.tap(find.byType(PuestoDeCobroVista).at(1));
       await tester.pumpAndSettle();
@@ -670,14 +677,15 @@ void main() {
         await cerrar(tester);
       });
 
-      testWidgets('a $t: en «Este mes» «Pagar mi cuota» va en la misma fila que su monto',
+      testWidgets('a $t: en «Ahora» «Pagar la del …» va en la misma fila que su monto',
           (WidgetTester tester) async {
         prepararReal(servidorAcabado());
         ventana(tester, tam.width, tam.height);
         await abrir(tester, '/san/s-1');
         expect(tester.takeException(), isNull);
         final List<Rect> botones = <Rect>[
-          for (final Element e in find.widgetWithText(FilledButton, 'Pagar mi cuota').evaluate())
+          for (final Element e
+              in find.ancestor(of: find.textContaining('Pagar la del'), matching: find.byType(FilledButton)).evaluate())
             tester.getRect(find.byElementPredicate((Element x) => x == e)),
         ];
         final List<Rect> montos = <Rect>[

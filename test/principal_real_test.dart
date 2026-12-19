@@ -70,7 +70,7 @@ void main() {
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);
     // 0.37.0: el estado va en una píldora junto al nombre, dentro de la tarjeta del san.
-    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing); // F52: «En marcha» sin píldora
     expect(find.text('Todavía no estás en ningún san.'), findsNothing);
     await cerrar(tester);
   });
