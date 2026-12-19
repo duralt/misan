@@ -110,6 +110,7 @@ select is(pg_temp.q($$ select array_to_string(canales, ',') || '/' || dia_antes:
 
 -- ===== D. admin_avisos: ajustes.whatsapp =====
 delete from public.mensajes;
+update auth.users set email = 'normal6@ejemplo.org' where id = pg_temp.p(6);  -- las cuentas @misan.test no cuentan en las últimas 24 horas
 insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, creado, clave) values
   (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'h-1'),
   (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-2'),

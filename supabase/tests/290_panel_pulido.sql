@@ -56,7 +56,9 @@ reset role;
 select is((select nota_interna from public.reportes where id = 'c0000000-0000-4000-8000-000000000001'), null, 'La nota quedó vacía');
 select pg_temp.como(pg_temp.p(1));
 select is(public.admin_reportes_marcar_varios(array['c0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000003']::uuid[], 'visto'), 2, 'Marcar por lote devuelve cuántos');
+reset role;
 select is((select count(*)::int from public.bitacora_admin where accion = 'reporte_marcar_varios'), 1, 'El lote queda en la bitácora');
+select pg_temp.como(pg_temp.p(1));
 select throws_ok($$ select public.admin_reportes_marcar_varios(array[]::uuid[], 'visto') $$, null, null, 'Lote vacío no vale');
 
 -- ===== 4. Fecha pasada y bitácora con nombres =====
