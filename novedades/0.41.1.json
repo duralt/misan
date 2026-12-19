@@ -1,0 +1,14 @@
+{
+  "version": "0.41.1",
+  "fecha": "2026-12-19",
+  "nuevo": [
+    "Al crear un san, «Atrás» te devuelve a la pregunta anterior sin perder lo que escribiste.",
+    "Unirte con un código es más fácil: ocho casillas y un botón para pegar el código o el enlace.",
+    "Nombres y montos sugeridos al crear un san: los tocas y se llenan solos.",
+    "«Lo que llevas»: ves tus respuestas mientras creas el san.",
+    "Antes de subir tu lista, ves un ejemplo de cómo debe ir."
+  ],
+  "arreglado": [
+    "Las pantallas para empezar un san ya no se ven vacías."
+  ]
+}
