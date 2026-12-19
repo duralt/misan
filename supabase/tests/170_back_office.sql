@@ -327,7 +327,7 @@ select is(jsonb_typeof(public.admin_versiones()->'migraciones'), 'array', 'admin
 
 -- ===== 13. Bitácora =====
 select is(pg_temp.llaves(public.admin_bitacora()), 'filas,total', 'admin_bitacora: las llaves');
-select is(pg_temp.llaves(public.admin_bitacora()->'filas'->0), 'accion,cuando,datos,id,objetivo,quien_nombre,seccion', 'admin_bitacora: llaves de cada fila');
+select is(pg_temp.llaves(public.admin_bitacora()->'filas'->0), 'accion,cuando,datos,id,objetivo,objetivo_nombre,quien_nombre,seccion', 'admin_bitacora: llaves de cada fila');
 select is(public.admin_bitacora(1)->'filas'->0->>'accion', 'reporte_marcar', 'admin_bitacora: la más nueva primero');
 select is(jsonb_array_length(public.admin_bitacora(2)->'filas'), 2, 'admin_bitacora respeta el límite');
 select is(public.admin_bitacora(1)->'filas'->0->>'quien_nombre', 'Junior Rosario', 'La bitácora guarda el nombre de quien actuó');

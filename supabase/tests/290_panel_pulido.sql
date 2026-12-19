@@ -2,7 +2,7 @@
 -- Todo inventado. Personas del seed: 1 Yokasta (dueña del back office, se le da el acceso aquí) · 6 Marisol.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(21);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -52,7 +52,9 @@ select is((public.admin_reportes('abierto', 50, 0)->>'total')::int, 3, 'Sin p_si
 select lives_ok($$ select public.admin_reporte_marcar('c0000000-0000-4000-8000-000000000001', 'descartado', 'nota') $$, 'Se puede descartar');
 select is((public.admin_reportes('descartado', 50, 0)->>'total')::int, 1, 'Hay un descartado');
 select lives_ok($$ select public.admin_reporte_marcar('c0000000-0000-4000-8000-000000000001', 'descartado', '') $$, 'Nota vacía borra la nota');
+reset role;
 select is((select nota_interna from public.reportes where id = 'c0000000-0000-4000-8000-000000000001'), null, 'La nota quedó vacía');
+select pg_temp.como(pg_temp.p(1));
 select is(public.admin_reportes_marcar_varios(array['c0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000003']::uuid[], 'visto'), 2, 'Marcar por lote devuelve cuántos');
 select is((select count(*)::int from public.bitacora_admin where accion = 'reporte_marcar_varios'), 1, 'El lote queda en la bitácora');
 select throws_ok($$ select public.admin_reportes_marcar_varios(array[]::uuid[], 'visto') $$, null, null, 'Lote vacío no vale');

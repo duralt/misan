@@ -3,7 +3,7 @@
 -- · 2 Darío · 3 Junior (soporte) · 4 Ana Lucía (vista) · 6 Marisol (sin acceso).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(107);
+select plan(108);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -111,13 +111,13 @@ select is(pg_temp.q($$ select array_to_string(canales, ',') || '/' || dia_antes:
 -- ===== D. admin_avisos: ajustes.whatsapp =====
 delete from public.mensajes;
 insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, creado, clave) values
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'h-1'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-2'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-3'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'omitido', now(), 'h-4'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'fallo', now(), 'h-5'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now() - interval '3 days', 'h-6'),
-  (pg_temp.p(1), 'x@ejemplo.org', 'correo', 'recordatorio_pago', '{}', 'enviado', now(), 'h-7');
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'h-1'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-2'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-3'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'omitido', now(), 'h-4'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'fallo', now(), 'h-5'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now() - interval '3 days', 'h-6'),
+  (pg_temp.p(6), 'x@ejemplo.org', 'correo', 'recordatorio_pago', '{}', 'enviado', now(), 'h-7');
 update public.avisos_config set valor = '150' where clave = 'wa_tope_diario';
 update public.avisos_config set valor = '6' where clave = 'wa_tope_destino';
 delete from public.avisos_config where clave = 'wa_pausado';

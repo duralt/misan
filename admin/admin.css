@@ -389,7 +389,6 @@ select.oculto-visual:focus-visible+.segmento{outline:3px solid var(--tinta);outl
 /* ---------- Aviso ---------- */
 .aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:min(30rem,92vw);padding:12px 18px;background:var(--tinta);color:var(--crema);border-radius:12px;font-weight:600;z-index:20;box-shadow:0 10px 30px rgba(36,22,18,.25)}
 .aviso-error{background:var(--error);color:#fff}
-display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:22px}
 
 /* ---------- Computadora: menú lateral ---------- */
 @media (min-width:1024px){
@@ -786,3 +785,11 @@ button.fila-simple{cursor:pointer}
 .ayuda-perdido{margin-top:18px}
 .reporte-ficha .segmento{flex-wrap:wrap}
 .reporte-ficha .segmento button{flex:1 1 40%;min-width:0;padding:0 8px}
+/* Los límites viven en una columna angosta: dos campos por fila, nunca cinco */
+.avisos-col .wa-limites{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:0}
+.avisos-col .wa-campo{display:block;min-width:0;margin-bottom:14px}
+.avisos-col .wa-campo label{display:block}
+.avisos-col .wa-campo input{margin-top:6px}
+.avisos-col .wa-limites>.error{grid-row:auto}
+.avisos-col .wa-limites .btn{grid-row:auto;grid-column:1/-1;justify-self:start}
+.avisos-col .limites-datos{grid-template-columns:repeat(2,minmax(0,1fr))}
