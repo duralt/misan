@@ -12,6 +12,7 @@ import '../../tema.dart';
 import '../../widgets/barra.dart';
 import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
 import '../../widgets/grupo.dart';
+import '../../widgets/muestra_de_lista.dart' show RondaPequena;
 import '../../widgets/registro.dart' show CabezaRegistro, ErrorConIcono;
 import '../../widgets/seleccion.dart' show PasoContador;
 
@@ -615,44 +616,53 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
 
   List<Widget> _cuerpoListo(ThemeData t) {
     final ColorScheme c = t.colorScheme;
-    final ColoresMiSan k = context.col;
     final List<DateTime> fechas = _fechas;
     final int hecho = _hastaHecho;
     final bool hayProxima = hecho < fechas.length;
-    Widget linea(String texto, {bool fuerte = false}) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(texto,
-              style: t.textTheme.bodyLarge!.copyWith(
-                  color: fuerte ? c.onSurface : c.onSurfaceVariant, fontWeight: fuerte ? FontWeight.w700 : null)),
+    Widget linea(String texto) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(texto, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant))),
         );
+    // La ronda dibuja hasta 12 puestos; con más fechas, lo cobrado se escala en proporción.
+    final int puestosRonda = fechas.length < 1 ? 1 : (fechas.length > 12 ? 12 : fechas.length);
+    final int llenosRonda = fechas.length > 12 ? (hecho * 12 / fechas.length).round() : hecho.clamp(0, puestosRonda).toInt();
     return <Widget>[
-      Semantics(header: true, child: Text('Listo: tu san ya está en MiSan', style: t.textTheme.titleLarge)),
+      Semantics(
+          header: true,
+          child: Text('Listo: tu san ya está en MiSan',
+              style: t.textTheme.titleLarge!.copyWith(fontSize: 32, height: 1.12))),
       const SizedBox(height: 20),
-      // La ronda: las entregas hechas en tinta con su marca; la próxima en ámbar; las que faltan, de contorno.
-      ExcludeSemantics(
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            for (int i = 1; i <= fechas.length; i++)
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i <= hecho ? k.tinta : (i == hecho + 1 ? k.pendienteFondo : null),
-                  border: i <= hecho ? null : Border.all(color: i == hecho + 1 ? k.pendiente : k.borde, width: 2),
+      // El resumen, en una sola tarjeta: la ronda con lo cobrado, y debajo las líneas de siempre.
+      Grupo(
+        margen: EdgeInsets.zero,
+        borde: true,
+        hijos: <Widget>[
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: <Widget>[
+                RondaPequena(puestos: puestosRonda, llenos: llenosRonda),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('Ya cobraron $hecho de ${fechas.length}',
+                          style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600, color: c.onSurface)),
+                      Text('Lo de antes quedó anotado.',
+                          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
-                child: i <= hecho ? Icon(Icons.check_rounded, size: 16, color: k.superficie) : null,
-              ),
-          ],
-        ),
+              ],
+            ),
+          ),
+          if (_debenHechos.isEmpty) linea('Nadie debe de antes.') else for (final String d in _debenHechos) linea(d),
+          if (hayProxima) linea('Próxima: ${fechaCorta(fechas[hecho])}, cobra ${_nombres(hecho)}'),
+        ],
       ),
-      const SizedBox(height: 20),
-      linea('Ya cobraron $hecho de ${fechas.length}', fuerte: true),
-      if (_debenHechos.isEmpty) linea('Nadie debe de antes.') else for (final String d in _debenHechos) linea(d),
-      if (hayProxima) linea('Próxima: ${fechaCorta(fechas[hecho])}, cobra ${_nombres(hecho)}'),
     ];
   }
 

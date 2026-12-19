@@ -265,7 +265,7 @@ void main() {
     sinDesbordes(tester);
     expect(find.text('Nada por ahora'), findsNothing);
     expect(find.text('Todavía no estás en ningún san.'), findsNothing);
-    expect(find.text('EMPIEZA TU PRIMER SAN'), findsOneWidget);
+    expect(find.text('Empieza tu primer san'), findsOneWidget);
     expect(find.text('Empezar un san nuevo'), findsOneWidget);
     expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
     expect(find.text('Unirme con un código'), findsOneWidget);

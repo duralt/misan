@@ -82,9 +82,15 @@ class MuestraDeLista extends StatelessWidget {
 /// Dibujo pequeño de una ronda (0.41.1, propuesta D): 8 puntos sobre un círculo fino; los 4 primeros, desde arriba y
 /// en sentido horario, rellenos y unidos por un arco; los otros 4, solo el contorno. Sin números ni color de acento.
 class RondaPequena extends StatelessWidget {
-  const RondaPequena({super.key, this.tam = 84});
+  const RondaPequena({super.key, this.tam = 84, this.llenos = 4, this.puestos = 8});
 
   final double tam;
+
+  /// Cuántos puestos van rellenos (desde arriba, en sentido horario). Con 0 no se dibuja el arco.
+  final int llenos;
+
+  /// Cuántos puestos tiene la ronda en total.
+  final int puestos;
 
   @override
   Widget build(BuildContext context) {
@@ -93,24 +99,27 @@ class RondaPequena extends StatelessWidget {
       child: SizedBox(
         width: tam,
         height: tam,
-        child: CustomPaint(painter: _PintorRonda(fino: c.outlineVariant, tinta: c.onSurface)),
+        child: CustomPaint(
+            painter: _PintorRonda(fino: c.outlineVariant, tinta: c.onSurface, llenos: llenos, puestos: puestos)),
       ),
     );
   }
 }
 
 class _PintorRonda extends CustomPainter {
-  _PintorRonda({required this.fino, required this.tinta});
+  _PintorRonda({required this.fino, required this.tinta, required this.llenos, required this.puestos});
 
   final Color fino;
   final Color tinta;
+  final int llenos;
+  final int puestos;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset centro = size.center(Offset.zero);
     final double r = size.width / 2 - 8;
     Offset punto(int i) {
-      final double a = -math.pi / 2 + i * math.pi / 4;
+      final double a = -math.pi / 2 + i * 2 * math.pi / puestos;
       return centro + Offset(math.cos(a), math.sin(a)) * r;
     }
 
@@ -121,24 +130,26 @@ class _PintorRonda extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
           ..color = fino);
-    // El arco que une los 4 primeros: de la posición 0 a la 3 (tres octavos de vuelta).
-    canvas.drawArc(
-        Rect.fromCircle(center: centro, radius: r),
-        -math.pi / 2,
-        3 * math.pi / 4,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = tinta);
+    // El arco que une los rellenos: de la posición 0 a la última llena. Sin rellenos (o con uno solo) no hay arco.
+    if (llenos > 1) {
+      canvas.drawArc(
+          Rect.fromCircle(center: centro, radius: r),
+          -math.pi / 2,
+          (llenos - 1) * 2 * math.pi / puestos,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = tinta);
+    }
     final Paint lleno = Paint()..color = tinta;
     final Paint fondo = Paint()..color = const Color(0x00000000);
     final Paint borde = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..color = tinta.withValues(alpha: 0.55);
-    for (int i = 0; i < 8; i++) {
-      if (i < 4) {
+    for (int i = 0; i < puestos; i++) {
+      if (i < llenos) {
         canvas.drawCircle(punto(i), 6, lleno);
       } else {
         canvas.drawCircle(punto(i), 6, fondo);
@@ -148,5 +159,36 @@ class _PintorRonda extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PintorRonda viejo) => viejo.fino != fino || viejo.tinta != tinta;
+  bool shouldRepaint(_PintorRonda viejo) => viejo.fino != fino || viejo.tinta != tinta || viejo.llenos != llenos || viejo.puestos != puestos;
+}
+
+/// Fila «ronda + dos líneas»: el dibujo de la ronda a la izquierda, una frase fuerte (w500) y otra suave debajo.
+class RondaConFrase extends StatelessWidget {
+  const RondaConFrase({super.key, required this.fuerte, required this.suave, this.llenos = 4, this.puestos = 8});
+
+  final String fuerte;
+  final String suave;
+  final int llenos;
+  final int puestos;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    return Row(
+      children: <Widget>[
+        RondaPequena(llenos: llenos, puestos: puestos),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(fuerte, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500, color: c.onSurface)),
+              Text(suave, style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
