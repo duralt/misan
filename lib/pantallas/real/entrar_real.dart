@@ -126,6 +126,21 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     if (!ok && mounted) _codigo.clear();
   }
 
+  /// «Pegar el código» (0.41.1, F61): toma las primeras 6 cifras de lo copiado (los correos traen el código con
+  /// espacios o con texto alrededor).
+  Future<void> _pegar() async {
+    final ClipboardData? d = await Clipboard.getData(Clipboard.kTextPlain);
+    final String cifras = (d?.text ?? '').replaceAll(RegExp(r'\D'), '');
+    if (!mounted) return;
+    if (cifras.length < 6) {
+      avisar(context, 'Lo copiado no tiene un código de 6 cifras.');
+      return;
+    }
+    sesionReal.olvidarError();
+    _codigo.value = TextEditingValue(text: cifras.substring(0, 6), selection: const TextSelection.collapsed(offset: 6));
+    setState(() {});
+  }
+
   Future<void> _otro() async {
     final String? correo = sesionReal.correoPedido;
     if (correo == null) return;
@@ -192,35 +207,54 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
             const SizedBox(height: 6),
             Semantics(
               label: 'Código',
-              child: TextField(
-                key: const ValueKey<String>('campo del código'),
-                controller: _codigo,
-                autofocus: true,
-                maxLength: 6,
-                keyboardType: TextInputType.number,
-                autofillHints: const <String>[AutofillHints.oneTimeCode],
-                inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                textAlign: TextAlign.center,
-                style: t.textTheme.bodyLarge!.copyWith(
-                  fontSize: 28,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 12,
-                  color: entrarTinta,
-                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-                ),
-                decoration: campoEntrar(context, null, error: error != null)
-                    .copyWith(counterText: '', contentPadding: const EdgeInsets.fromLTRB(18, 16, 6, 16)),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (String _) {
-                  if (_completo && !sesionReal.cargando) _entrar();
-                },
-                onChanged: (String _) {
-                  sesionReal.olvidarError();
-                  setState(() {});
-                },
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  TextField(
+                    key: const ValueKey<String>('campo del código'),
+                    controller: _codigo,
+                    autofocus: true,
+                    maxLength: 6,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const <String>[AutofillHints.oneTimeCode],
+                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                    textAlign: TextAlign.center,
+                    // Las cifras y los puntos los pinta [_CifrasDelCodigo]; el campo solo recibe lo que se teclea o se pega.
+                    style: t.textTheme.bodyLarge!.copyWith(
+                      fontSize: 28,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0x00000000),
+                    ),
+                    cursorColor: const Color(0x00000000),
+                    decoration: campoEntrar(context, null, error: error != null)
+                        .copyWith(counterText: '', contentPadding: const EdgeInsets.fromLTRB(18, 16, 18, 16)),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (String _) {
+                      if (_completo && !sesionReal.cargando) _entrar();
+                    },
+                    onChanged: (String _) {
+                      sesionReal.olvidarError();
+                      setState(() {});
+                    },
+                  ),
+                  Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: IgnorePointer(child: _CifrasDelCodigo(cifras: _codigo.text)),
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (_codigo.text.length < 6)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0)),
+                  onPressed: sesionReal.cargando ? null : _pegar,
+                  child: const Text('Pegar el código'),
+                ),
+              ),
             if (error != null) ErrorConIcono(error),
           ],
           despues: <Widget>[
@@ -303,6 +337,49 @@ class CorreoEnUnaLinea extends StatelessWidget {
           semanticsLabel: correo,
         );
       },
+    );
+  }
+}
+
+/// Las 6 casillas del código (0.41.1, F60, maqueta 0381): la cifra escrita en tinta y un punto suave por cada una que
+/// falta, centradas. La siguiente casilla lleva el punto en rojo.
+class _CifrasDelCodigo extends StatelessWidget {
+  const _CifrasDelCodigo({required this.cifras});
+
+  final String cifras;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle estilo = Theme.of(context).textTheme.bodyLarge!.copyWith(
+          fontSize: 28,
+          height: 1.2,
+          fontWeight: FontWeight.w600,
+          color: entrarTinta,
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        );
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (int i = 0; i < 6; i++)
+            SizedBox(
+              width: 34,
+              child: Center(
+                child: i < cifras.length
+                    ? Text(cifras[i], style: estilo)
+                    : Container(
+                        key: ValueKey<String>('punto $i'),
+                        width: i == cifras.length ? 10 : 8,
+                        height: i == cifras.length ? 10 : 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == cifras.length ? entrarContornoCampo : entrarContornoCampo.withValues(alpha: 0.7),
+                        ),
+                      ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

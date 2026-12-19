@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../servidor/modo.dart';
 import '../tema.dart';
@@ -27,6 +28,15 @@ const String textoFalloApk = 'No se pudo abrir la descarga. Inténtalo otra vez.
 const String textoRotuloNuevo = 'Lo nuevo';
 const String textoRotuloArreglado = 'Lo arreglado';
 const String textoVerTodoApk = 'Ver todo lo nuevo';
+const String textoVerCambiosApk = 'Ver todo lo que cambió';
+
+/// Lo que sigue después de tocar «Descargar» (0.41.1, F26): abrir el archivo, Instalar y el aviso de Android.
+const String textoPasosApk =
+    'Cuando baje, ábrelo y toca Instalar. Si Android te avisa, toca «Instalar de todas formas»: es MiSan.';
+
+/// «Ahora no» esconde la tarjeta tanto como esto (o hasta que salga otra versión).
+const Duration escondeAhoraNoApk = Duration(days: 3);
+const String _llaveAhoraNo = 'aviso_apk_ahora_no';
 
 /// Lo más que cabe de cada texto de las novedades, cuántos entran por lista y cuántos se ven en la tarjeta.
 const int maxLetrasNovedad = 120;
@@ -52,6 +62,8 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   DateTime Function() _ahora = DateTime.now;
   Future<bool> Function(Uri direccion) _abrir = abrirEnlaceExterno;
   Future<bool> Function(Uri direccion) _abrirNotas = abrirEnlaceEnLaApp;
+  Future<String?> Function() _leerAhoraNo = _leerAhoraNoDelTelefono;
+  Future<void> Function(String valor) _guardarAhoraNo = _guardarAhoraNoEnElTelefono;
 
   DateTime? _ultimaBuena;
   DateTime? _ultimoIntento;
@@ -68,12 +80,16 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   bool _hayNueva = false;
   bool _oculta = false;
   bool _fallo = false;
+  bool _descargaPedida = false;
 
   /// La función existe en esta app (hay dirección, no es la web y es Android).
   bool get activo => _direccion.isNotEmpty && !_web && _plataforma == TargetPlatform.android;
 
   /// La tarjeta está a la vista.
   bool get visible => _hayNueva && !_oculta;
+
+  /// Ya se tocó «Descargar» y el navegador abrió el archivo: toca decir qué sigue (F26).
+  bool get descargaPedida => _descargaPedida;
 
   /// Se intentó abrir la descarga y no se pudo.
   bool get fallo => _fallo;
@@ -114,6 +130,8 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     DateTime Function()? ahora,
     Future<bool> Function(Uri direccion)? abrir,
     Future<bool> Function(Uri direccion)? abrirNotas,
+    Future<String?> Function()? leerAhoraNo,
+    Future<void> Function(String valor)? guardarAhoraNo,
   }) {
     _direccion = direccion;
     _web = web;
@@ -123,6 +141,8 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     _ahora = ahora ?? DateTime.now;
     _abrir = abrir ?? (Uri _) async => false;
     _abrirNotas = abrirNotas ?? (Uri _) async => false;
+    _leerAhoraNo = leerAhoraNo ?? () async => null;
+    _guardarAhoraNo = guardarAhoraNo ?? (String _) async {};
     _ultimaBuena = null;
     _ultimoIntento = null;
     _ultimoFallo = false;
@@ -137,6 +157,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     _hayNueva = false;
     _oculta = false;
     _fallo = false;
+    _descargaPedida = false;
     _quitarObservador();
     notifyListeners();
   }
@@ -215,6 +236,14 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     final List<String> nuevo = novedades is Map ? _limpiarLista(novedades['nuevo']) : const <String>[];
     final List<String> arreglado = novedades is Map ? _limpiarLista(novedades['arreglado']) : const <String>[];
     final String laVersion = version.trim();
+    // «Ahora no» de antes: la misma versión, hace menos de 3 días, sigue escondida (0.41.1, F56).
+    bool escondida = false;
+    if (nueva && !_oculta) {
+      try {
+        escondida = _ahoraNoVigente(await _leerAhoraNo(), laVersion, ahora);
+      } catch (_) {}
+      if (escondida) _oculta = true;
+    }
     if (nueva == _hayNueva &&
         url == _url &&
         apk == _apk &&
@@ -223,6 +252,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
         fecha == _fecha &&
         listEquals(nuevo, _nuevo) &&
         listEquals(arreglado, _arreglado)) {
+      if (escondida) notifyListeners();
       return true;
     }
     _hayNueva = nueva;
@@ -270,11 +300,25 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     return List<String>.unmodifiable(salida);
   }
 
-  /// «Ahora no»: la esconde hasta el próximo arranque (solo en memoria).
+  /// «Ahora no»: la esconde 3 días o hasta que salga otra versión, lo que pase primero. Se guarda en el teléfono.
   void ahoraNo() {
     _oculta = true;
     _fallo = false;
     notifyListeners();
+    final String valor = '$_versionNueva|${_ahora().millisecondsSinceEpoch}';
+    _guardarAhoraNo(valor).catchError((Object _) {});
+  }
+
+  /// [guardado] («0.41.0|1766000000000») vale si es de [version] y tiene menos de [escondeAhoraNoApk].
+  static bool _ahoraNoVigente(String? guardado, String version, DateTime ahora) {
+    if (guardado == null) return false;
+    final int corte = guardado.indexOf('|');
+    if (corte <= 0) return false;
+    if (guardado.substring(0, corte) != version) return false;
+    final int? ms = int.tryParse(guardado.substring(corte + 1));
+    if (ms == null) return false;
+    final Duration paso = ahora.difference(DateTime.fromMillisecondsSinceEpoch(ms));
+    return !paso.isNegative && paso < escondeAhoraNoApk;
   }
 
   /// «Ver todo lo nuevo»: abre la página de novedades dentro de la app (vista de navegador del sistema); si no se
@@ -297,8 +341,9 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       abierta = false;
     }
-    if (_fallo == !abierta) return;
+    if (_fallo == !abierta && _descargaPedida == abierta) return;
     _fallo = !abierta;
+    _descargaPedida = abierta;
     notifyListeners();
   }
 }
@@ -306,6 +351,20 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
 Future<String?> _leerConRed(Uri direccion) async {
   final http.Response r = await http.get(direccion).timeout(esperaAvisoApk);
   return r.statusCode == 200 ? r.body : null;
+}
+
+Future<String?> _leerAhoraNoDelTelefono() async {
+  try {
+    return (await SharedPreferences.getInstance()).getString(_llaveAhoraNo);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _guardarAhoraNoEnElTelefono(String valor) async {
+  try {
+    await (await SharedPreferences.getInstance()).setString(_llaveAhoraNo, valor);
+  } catch (_) {}
 }
 
 /// El aviso de la APK de la app.
@@ -348,6 +407,13 @@ class AvisoApkEnInicio extends StatelessWidget {
                   ] else
                     const SizedBox(height: 4),
                   Text(textoLineaApk, style: tt.bodyMedium!.copyWith(color: k.tintaSuave)),
+                  if (a.descargaPedida && !a.fallo) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(textoPasosApk, style: tt.bodyMedium!.copyWith(color: k.tinta)),
+                    ),
+                  ],
                   if (a.fallo) ...<Widget>[
                     const SizedBox(height: 8),
                     Semantics(
@@ -397,6 +463,8 @@ class _NovedadesApk extends StatelessWidget {
     final String rotulo = hayNuevo ? textoRotuloNuevo : textoRotuloArreglado;
     final List<String> lista = (hayNuevo ? aviso.nuevo : aviso.arreglado).take(maxNovedadesVisibles).toList();
     final String version = aviso.versionNueva;
+    // El enlace dice lo mismo que el rótulo: con solo arreglos, «Ver todo lo que cambió» (F54).
+    final String textoVerLink = hayNuevo ? textoVerTodoApk : textoVerCambiosApk;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -408,7 +476,7 @@ class _NovedadesApk extends StatelessWidget {
                 rotulo.toUpperCase(),
                 style: TextStyle(
                   fontFamily: familiaLetra,
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.0,
@@ -480,7 +548,7 @@ class _NovedadesApk extends StatelessWidget {
             child: Semantics(
               link: true,
               button: true,
-              label: textoVerTodoApk,
+              label: textoVerLink,
               excludeSemantics: true,
               onTap: aviso.verNotas,
               child: TextButton(
@@ -491,7 +559,7 @@ class _NovedadesApk extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Flexible(child: Text(textoVerTodoApk)),
+                    Flexible(child: Text(textoVerLink)),
                     SizedBox(width: 8),
                     _FlechaLinea(),
                   ],

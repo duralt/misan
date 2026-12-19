@@ -411,6 +411,12 @@ class _PintorMarcaCrema extends CustomPainter {
   bool shouldRepaint(_PintorMarcaCrema old) => false;
 }
 
+/// Los dos cuadritos del adorno de teléfono (0.41.1, F62): arriba a la derecha, como en la maqueta; uno queda a medias.
+List<Rect> cuadrosDeParejaEntrar(Size size) => <Rect>[
+      Rect.fromCenter(center: Offset(size.width - 52, 24), width: 43.7, height: 43.7),
+      Rect.fromCenter(center: Offset(size.width - 14, 82), width: 43.7, height: 43.7),
+    ];
+
 /// Un arco de la «rueda» de cuadritos arriba a la derecha, muy tenue (0.38.1: el arco de abajo a la izquierda se
 /// quitó: en teléfono solo asomaba un cuadrito suelto que parecía un error). Un cuadrito que tocaría un texto (la
 /// marca, el lema, la frase o el pie) no se pinta: el adorno nunca pasa por detrás de un texto. Y si de la rueda
@@ -443,7 +449,29 @@ class _PintorAdorno extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width < anchoParaCentrar) {
+      _pareja(canvas, size, _zonas());
+      return;
+    }
     _rueda(canvas, size, Offset(size.width + 70, -70), 0.16, _zonas());
+  }
+
+  /// Los dos cuadritos de arriba a la derecha de la maqueta, para teléfono (0.41.1, F62): a 390 px la rueda grande no
+  /// deja ver ni dos cuadritos, y la pantalla quedaba lisa. Mismas reglas: ninguno pasa por detrás de un texto.
+  void _pareja(Canvas canvas, Size size, List<Rect> zonas) {
+    final Color color = entrarCrema.withValues(alpha: 0.16);
+    final Paint trazo = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.7;
+    final List<Rect> cuadros = cuadrosDeParejaEntrar(size);
+    for (int i = 0; i < cuadros.length; i++) {
+      final Rect r = cuadros[i];
+      if (zonas.any((Rect z) => z.overlaps(r.inflate(3)))) continue;
+      final RRect rr = RRect.fromRectAndRadius(r, const Radius.circular(9.9));
+      if (i == 0) canvas.drawRRect(rr, Paint()..color = color);
+      canvas.drawRRect(rr, trazo);
+    }
   }
 
   void _rueda(Canvas canvas, Size size, Offset centro, double opacidad, List<Rect> zonas) {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../paises.dart' show celularBonito;
+import '../../real/celular_propio.dart';
 import '../../real/mensajes.dart' show urlDeConexionWa;
 import '../../real/whatsapp_real.dart';
 import '../../widgets/abrir_una_vez.dart';
@@ -59,7 +61,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.control,
+      listenable: Listenable.merge(<Listenable>[widget.control, celularPropio]),
       builder: (BuildContext context, Widget? _) {
         final ControlWa c = widget.control;
         final EstadoWa? e = c.estado;
@@ -126,6 +128,22 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               ),
             ),
           ];
+        } else if (celularPropio.validado && celularPropio.telefono != null) {
+          // 0.41.1, F29: el celular ya está validado por WhatsApp; no se le pide validar otra vez ni marcar casilla.
+          hijos = <Widget>[
+            Padding(
+              padding: lados,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _nodo(Text('Tu WhatsApp ${celularBonito(celularPropio.telefono!)} ya está validado. ¿Te mandamos los avisos ahí? Puedes quitarlos cuando quieras.',
+                      style: t.textTheme.bodyLarge)),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: c.ocupado ? null : c.pedir, child: const Text('Sí, mándamelos')),
+                ],
+              ),
+            ),
+          ];
         } else {
           hijos = <Widget>[
             CheckboxListTile(
@@ -136,12 +154,18 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
             ),
             Padding(
               padding: lados,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (!_acepto) ...<Widget>[
+                    _nodo(Text('Marca la casilla para poder conectar.', style: suave)),
+                    const SizedBox(height: 8),
+                  ],
+                  FilledButton(
                   onPressed: _acepto && !c.ocupado ? c.pedir : null,
                   child: const Text('Conectar WhatsApp'),
-                ),
+                  ),
+                ],
               ),
             ),
           ];
