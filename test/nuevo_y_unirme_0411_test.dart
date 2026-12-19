@@ -63,7 +63,9 @@ void main() {
       await tester.enterText(campo(), 'https://app.misan.do/#/u/K7M2QX9P');
       await tester.pumpAndSettle();
       expect(rutas, contains('/u/K7M2QX9P'));
-      expect(tester.widget<TextField>(campo()).controller!.text, '');
+      // La pantalla de Unirme quedó debajo de la invitación abierta: se busca también fuera de la vista.
+      final Finder debajo = find.byKey(const ValueKey<String>('campo del código de invitación'), skipOffstage: false);
+      expect(tester.widget<TextField>(debajo).controller!.text, '');
     });
 
     testWidgets('pegar algo sin código dice que no encontró uno', (WidgetTester tester) async {
