@@ -595,7 +595,7 @@ def excel_abril(plantilla, hoy=None):
     print(f"DIAG lista de abril con fechas movidas {delta:+d} días (la 1.ª es hoy en RD, {hoy.isoformat()}): " + ", ".join(f.isoformat() for f in distintas), flush=True)
     return ruta
 
-# ---------------------------------------------------------------- Excel de «Migrar un san» con fechas vivas (R25)
+# ---------------------------------------------------------------- Excel de «Pasar un san que ya empezó» con fechas vivas (R25)
 LISTA_MIGRAR = {}   # lo llena excel_migrar(): las 6 fechas de esta corrida (las 3 primeras ya pasaron) y la gente
 
 

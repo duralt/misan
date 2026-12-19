@@ -325,6 +325,61 @@ def opt(p, patron, espera=4, **kw):
         return False
 
 
+def abrir_nuevo_san(p, espera=12):
+    """Abre «Nuevo san» y termina en «¿Qué quieres hacer?», venga de donde venga (0.41.0).
+    - Si «Nuevo san» ya está a la vista (el riel de la computadora, o Inicio con algo por hacer) lo toca: o abre «¿Qué quieres
+      hacer?» directo o sale la hoja con tres filas («Empezar un san nuevo», «Pasar un san que ya empezó», «Unirme con un código»);
+      en ese caso se toca «Empezar un san nuevo».
+    - Una cuenta SIN sanes y sin nada que hacer (0.41.0): Inicio ya no trae «Nuevo san»; trae las tres filas. Se toca
+      «Empezar un san nuevo».
+    - Si no hay ni lo uno ni lo otro (el teléfono de una cuenta CON sanes), pasa a la pestaña «Sanes» (baja hasta verlo)
+      y toca «Nuevo san»: desde ahí abre «¿Qué quieres hacer?» directo.
+    Lanza AssertionError (como tocar/esperar) si algo no sale."""
+    tocado = False
+    if hay(p, r"^Nuevo san$"):
+        try:
+            tocar(p, r"^Nuevo san$", espera=3)
+            tocado = True
+        except AssertionError:   # Inicio acababa de cargar los sanes y lo quitó: se sigue por «Sanes»
+            pass
+    if not tocado and hay(p, r"^Empezar un san nuevo"):
+        try:
+            tocar(p, r"^Empezar un san nuevo", espera=3)
+            tocado = True
+        except AssertionError:
+            pass
+    if not tocado:
+        tocar(p, r"^Sanes$", espera=8)
+        p.wait_for_timeout(1200)
+        for _ in range(14):
+            if hay(p, r"^Nuevo san$"):
+                break
+            rodar(p, 450)
+            p.wait_for_timeout(500)
+        tocar(p, r"^Nuevo san$", espera=8)
+    fin = time.time() + espera
+    toco_hoja = False
+    while True:
+        textos = u.leidos(p)
+        if any(re.search(r"¿Qué quieres hacer\?", x) for x in textos):
+            return
+        if not toco_hoja and any(re.match(r"Empezar un san nuevo", x) for x in textos):
+            tocar(p, r"Empezar un san nuevo", espera=5)   # la hoja de tres filas
+            toco_hoja = True
+        if time.time() > fin:
+            raise AssertionError(f"no salió «¿Qué quieres hacer?» tras «Nuevo san». Se lee: {u.volcado(p)}")
+        p.wait_for_timeout(400)
+
+
+def cuota_en_pagos(p, san, d, espera=12):
+    """Toca en Pagos la cuota de la fecha `d` de `san`. 0.41.0: «Para ahora» sigue leyéndose «San. Cuota del jue 24 dic…»; las filas de
+    «Más adelante» y «Ya pagados» llevan la fecha de título («Jueves 24 dic») y el san debajo. Sirve cualquiera de las dos formas.
+    Lanza AssertionError (como tocar) si no sale."""
+    mes = u.MESES3[d.month - 1]
+    nombre = re.escape(san)
+    tocar(p, rf"{nombre}.*Cuota del \S+ {d.day} {mes}|\S+ {d.day} {mes}[\s\S]*{nombre}", espera=espera)
+
+
 def a_san(r, nombre, oscuro=False):
     p = abrir(r, oscuro=oscuro)
     tocar(p, r"^Sanes$")
@@ -336,7 +391,7 @@ def a_san(r, nombre, oscuro=False):
         p.wait_for_timeout(600)
     else:
         tocar(p, re.escape(nombre), espera=10)
-    esperar(p, r"Cobros|Empezar el san|Armar el san|Más opciones|¿Cómo vas a cobrar\?", espera=25)
+    esperar(p, r"Cobros|Empezar el san|Pasar a MiSan|Armar el san|Más opciones|¿Cómo vas a cobrar\?", espera=25)
     if hay(p, r"¿Cómo vas a cobrar\?"):   # 0.27.0: obligatoria la primera vez; se resuelve con «En efectivo»
         tocar(p, r"^En efectivo", espera=6)
         p.wait_for_timeout(2500)
@@ -579,8 +634,7 @@ def descargas(G):
         u.abrir_app(K)
         esperar(p, r"Hola, ", espera=25)
         p.wait_for_timeout(1200)
-        tocar(p, r"^Nuevo san$")
-        tocar(p, r"Crear un san")
+        abrir_nuevo_san(p)
         p.wait_for_timeout(2500)
         tocar(p, r"Traerlo de Excel", espera=12)
         p.wait_for_timeout(1500)
@@ -639,7 +693,7 @@ def descargas(G):
         foto(q, "descarga-menu-san", "Menú ⋮ del san con «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
         bajar(q, "c. ⋮ → «Descargar Excel del san (cuadre)»", lambda: tocar(q, r"Descargar Excel (completo )?del san|Descargar Excel completo", espera=8))
         foto(q, "descarga-excel-del-san", "Tras «Descargar Excel del san (cuadre)»", "san → Más opciones", abajo=False)
-        viva(q, "c", r"^Pagos$|^Miembros$|^Este mes$", r"Miembros|Este mes|Pagos")
+        viva(q, "c", r"^Pagos$|^Miembros$|^Ahora$", r"Miembros|Ahora|Pagos")
         # d. Cuadre del san
         if not hay(q, r"Cuadre del san") :
             opt(q, r"^Más opciones$", 6)
@@ -779,8 +833,7 @@ def pasos(G):
         def ver(titulo, desc, abajo=False):
             n_foto[0] += 1
             foto(p, f"pap-{clave}-{n_foto[0]:02d}", f"Paso a paso ({rama}): {desc}", "Nuevo san → Crear un san → …", abajo=abajo)
-        tocar(p, r"^Nuevo san$")
-        tocar(p, r"Crear un san")
+        abrir_nuevo_san(p)
         esperar(p, r"¿Qué quieres hacer\?", espera=12)
         ver("qué", "«¿Qué quieres hacer?»")
         tocar(p, r"Crear un san")
@@ -996,7 +1049,7 @@ def pasos(G):
     def cobros_org():
         p = a_san(C, n1)
         foto(p, "san-cobros-organiza", "San empezado visto por quien organiza: «Cobros» con su turno y las tarjetas «Cambios de turno» y «Divisiones»", "Sanes → San de la oficina → Cobros")
-        T("este mes", lambda: (tocar(p, r"^Este mes$"), p.wait_for_timeout(2000), foto(p, "san-este-mes", "Pestaña «Este mes» del san", "san → Este mes")))
+        T("ahora", lambda: (tocar(p, r"^Ahora$"), p.wait_for_timeout(2000), foto(p, "san-ahora", "Pestaña «Ahora» del san", "san → Ahora")))
         T("miembros", lambda: (tocar(p, r"^Miembros$"), p.wait_for_timeout(2000), foto(p, "san-miembros", "Pestaña «Miembros» del san", "san → Miembros")))
         def menu():
             tocar(p, r"^Cobros$")
@@ -1066,7 +1119,7 @@ def pasos(G):
         p.wait_for_timeout(2500)
         import recorrido as RC
         d2 = date.fromisoformat(str(fch[2]["fecha"])[:10])
-        tocar(p, re.escape(n1) + rf".*Cuota del \S+ {d2.day} {RC.MESES[d2.month - 1]}", espera=12)
+        cuota_en_pagos(p, n1, d2)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         if not hay(p, r"efectivo"):
@@ -1080,7 +1133,7 @@ def pasos(G):
         p = abrir(Y)
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(2500)
-        tocar(p, re.escape(n1) + rf".*Cuota del \S+ {d1.day} {RC.MESES[d1.month - 1]}", espera=12)
+        cuota_en_pagos(p, n1, d1)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         boton = hay(p, r"^Ya pagué$")
@@ -1105,7 +1158,7 @@ def pasos(G):
         p = abrir(C)
         tocar(p, r"^Pagos$")
         p.wait_for_timeout(2500)
-        tocar(p, re.escape(G["n2"]) + rf".*Cuota del \S+ {d.day} {RC.MESES[d.month - 1]}", espera=12)
+        cuota_en_pagos(p, G["n2"], d)
         esperar(p, r"Pagar mi cuota", espera=15)
         p.wait_for_timeout(1500)
         if not hay(p, r"todavía no ha dicho cómo va a cobrar"):
@@ -1718,8 +1771,7 @@ def pasos(G):
         try:
             R = A if camino == "si" else Y
             p = abrir(R)
-            tocar(p, r"^Nuevo san$")
-            tocar(p, r"Crear un san")
+            abrir_nuevo_san(p)
             p.wait_for_timeout(2500)
             # 0.32.0: Nuevo san es paso a paso: «¿Qué quieres hacer?» → «Traerlo de Excel» → «Sí, la subo ahora»
             tocar(p, r"Traerlo de Excel", espera=12)
@@ -1985,8 +2037,7 @@ def pasos(G):
         etq = f"v{i}"
         try:
             p = abrir(R)
-            tocar(p, r"^Nuevo san$")
-            tocar(p, r"Crear un san")
+            abrir_nuevo_san(p)
             esperar(p, r"¿Qué quieres hacer\?", espera=12)
             tocar(p, r"Traerlo de Excel", espera=12)
             esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
@@ -2048,8 +2099,7 @@ def pasos(G):
         ruta = ruta or u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
         R = cuenta(letra, "Rosa", "Alexis", creadas=CREADAS)
         p = abrir(R)
-        tocar(p, r"^Nuevo san$")
-        tocar(p, r"Crear un san")
+        abrir_nuevo_san(p)
         esperar(p, r"¿Qué quieres hacer\?", espera=12)
         tocar(p, r"Traerlo de Excel", espera=12)
         esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
@@ -2199,8 +2249,7 @@ def pasos(G):
         p.on("response", respuesta)
         p.on("console", lambda m: reg["on"] and reg["consola"].append(f"{m.type}: {m.text[:200]}"))
         p.on("pageerror", lambda e: reg["pageerror"].append(str(e)[:300]) if reg["on"] else None)
-        tocar(p, r"^Nuevo san$")
-        tocar(p, r"Crear un san")
+        abrir_nuevo_san(p)
         esperar(p, r"¿Qué quieres hacer\?", espera=12)
         tocar(p, r"Traerlo de Excel", espera=12)
         esperar(p, r"¿Ya tienes tu lista en Excel", espera=12)
