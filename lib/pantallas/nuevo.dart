@@ -2639,6 +2639,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ),
         body: ListView(
+          // Cada pregunta empieza arriba: sin esto, la nueva se abre con el desplazamiento de la anterior.
+          key: ValueKey<_Q>(_q),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: <Widget>[
             CabezaRegistro(
