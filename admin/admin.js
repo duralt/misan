@@ -359,11 +359,13 @@
 
   /* Campos de código: el input real sigue ahí (teclado, pegar, autorrelleno); las casillas son solo dibujo. */
   function pintarCodigo(inp) {
-    var v = inp.value, cas = inp.parentNode.querySelector('.codigo-casillas'), html = '';
+    var v = inp.value, cas = inp.parentNode.querySelector('.codigo-casillas');
+    while (cas.firstChild) { cas.removeChild(cas.firstChild); }
     for (var i = 0; i < 6; i++) {
-      html += i < v.length ? '<i>' + v.charAt(i) + '</i>' : '<i class="vacia' + (i === v.length ? ' toca' : '') + '"></i>';
+      var c = document.createElement('i');
+      if (i < v.length) { c.textContent = v.charAt(i); } else { c.className = 'vacia' + (i === v.length ? ' toca' : ''); }
+      cas.appendChild(c);
     }
-    cas.innerHTML = html;
     var b = document.querySelector('.codigo-pegar[data-para="' + inp.id + '"]');
     if (b) { b.hidden = v.length >= 6; }
   }
