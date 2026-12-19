@@ -209,6 +209,9 @@ jobs:
           html="$(curl -fsS --max-time 20 "$pagina?t=$GITHUB_RUN_ID")"
           grep -q "MiSan para Android" <<<"$html" && grep -qF "$(basename "$apk")" <<<"$html" \
             || { echo "::error::La página $pagina no muestra esta versión"; exit 1; }
+          # La vista previa al compartir el enlace (WhatsApp) lleva el ícono de la app.
+          grep -q '<meta property="og:image" content="https://[^"]*/icons/Icon-512.png">' <<<"$html" \
+            || { echo "::error::La página $pagina no trae la imagen de la vista previa (og:image)"; exit 1; }
           echo "::notice::APK $ver+$comp EN LÍNEA: $apk · página con lo nuevo: $pagina · quien tenga una versión anterior con aviso verá «Hay una versión nueva de MiSan»"
       - name: Sin aviso
         if: ${{ !inputs.avisar }}
