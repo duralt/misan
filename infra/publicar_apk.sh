@@ -4,6 +4,7 @@
 #
 #   publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json>]
 #   publicar_apk.sh <entorno> --estado
+#   publicar_apk.sh <entorno> --pagina <novedades.json>   (rehace solo la página /android/ de la versión ya publicada)
 #
 # Valida: entorno con PORTADA_HOST, que el archivo exista, sea un ZIP con AndroidManifest.xml y pese entre 1 byte y
 # 150 MB; «version» = N.N.N; «compilacion» = entero positivo que NO sea menor que la ya publicada.
@@ -70,7 +71,28 @@ generar_pagina_android() {
   done < "$plantilla"
 }
 
-USO="uso: publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json>] | publicar_apk.sh <entorno> --estado"
+# Valida las novedades (ver arriba) para esa versión y deja la fecha en FECHA. Uso: validar_novedades <novedades.json> <version>
+validar_novedades() {
+  local json="$1" version="$2"
+  [[ -n "$json" && -f "$json" && -r "$json" ]] || fallar "no encuentro el archivo de novedades: «${json:0:80}»"
+  command -v jq >/dev/null 2>&1 || fallar "falta jq para validar las novedades"
+  jq -e --arg v "$version" '
+    def texto: type == "string" and length >= 1 and length <= 120 and test("\\S") and (test("[[:cntrl:]]") | not);
+    def lista: type == "array" and length <= 6 and all(.[]; texto);
+    type == "object" and (keys | sort) == ["arreglado", "fecha", "nuevo", "version"]
+    and .version == $v
+    and (.fecha | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+    and (.nuevo | lista) and (.arreglado | lista)
+    and ((.nuevo | length) + (.arreglado | length)) >= 1
+  ' "$json" >/dev/null 2>&1 \
+    || fallar "las novedades no son válidas: se espera {\"version\":\"$version\",\"fecha\":\"AAAA-MM-DD\",\"nuevo\":[0 a 6 textos de 1 a 120 caracteres],\"arreglado\":[…]} con al menos 1 texto en total; no se publica nada"
+  FECHA=$(jq -r '.fecha' "$json")
+  [[ "$(date -u -d "$FECHA" +%F 2>/dev/null)" == "$FECHA" ]] || fallar "la fecha de las novedades no existe: «${FECHA:0:20}»; no se publica nada"
+  [[ -f "$AQUI/lib/android_pagina.html" ]] || fallar "falta la plantilla lib/android_pagina.html"
+  for f in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
+}
+
+USO="uso: publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json>] | publicar_apk.sh <entorno> --estado | publicar_apk.sh <entorno> --pagina <novedades.json>"
 ENTORNO="${1:-}"
 [[ -n "$ENTORNO" ]] || fallar "$USO"
 carpeta_entorno "$ENTORNO"
@@ -88,6 +110,42 @@ if [[ "${2:-}" == "--estado" ]]; then
   exit 0
 fi
 
+# --pagina: rehace SOLO la página /android/ (index.html y las letras) con la plantilla de ahora, para la versión ya publicada.
+# Lee versión, compilación, peso y .apk de la ultima.json publicada; las novedades deben ser de ESA versión. No toca el .apk
+# ni ultima.json. Sin APK publicado falla sin tocar nada.
+if [[ "${2:-}" == "--pagina" ]]; then
+  [[ $# -eq 3 ]] || fallar "$USO"
+  NOVEDADES="$3"
+  HOST=$(leer_env "$DIR/.env" PORTADA_HOST || true)
+  [[ "$HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fallar "este entorno no tiene un PORTADA_HOST válido (el APK se publica en el dominio de la portada)"
+  command -v jq >/dev/null 2>&1 || fallar "falta jq"
+  ULT="$ANDROID/ultima.json"
+  [[ -f "$ULT" ]] || fallar "no hay APK publicado en este entorno; no se toca nada"
+  IFS=$'\t' read -r VERSION COMPILACION URL PESO_MB < <(jq -r '[(.version|tostring), (.compilacion|tostring), (.apk|tostring), (.peso_mb|tostring)] | @tsv' "$ULT" 2>/dev/null) \
+    || fallar "no entiendo la ultima.json publicada; no se toca nada"
+  [[ "$VERSION" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ && "$COMPILACION" =~ ^[1-9][0-9]{0,8}$ && "$PESO_MB" =~ ^[0-9]{1,4}$ ]] \
+    || fallar "la ultima.json publicada trae versión, compilación o peso mal escritos; no se toca nada"
+  [[ "$URL" == "https://${HOST}/android/MiSan-${VERSION}-${COMPILACION}.apk" ]] || fallar "la ultima.json publicada no apunta al .apk de su versión; no se toca nada"
+  [[ -f "$ANDROID/MiSan-${VERSION}-${COMPILACION}.apk" ]] || fallar "falta MiSan-${VERSION}-${COMPILACION}.apk en la carpeta; no se toca nada"
+  FECHA=""
+  validar_novedades "$NOVEDADES" "$VERSION"
+  exec 9> "$ANDROID/.candado"
+  flock -w 30 9 || fallar "ya hay otra publicación de APK en marcha"
+  TMP_HTML=$(mktemp "$ANDROID/.html.XXXXXX")
+  TMP_FUENTES=$(mktemp -d "$ANDROID/.fuentes.XXXXXX")
+  trap 'rm -f -- "$TMP_HTML"; rm -rf -- "$TMP_FUENTES"' EXIT
+  generar_pagina_android "$AQUI/lib/android_pagina.html" "$NOVEDADES" "$VERSION" "$FECHA" "$PESO_MB" "$URL" \
+    "$(leer_env "$DIR/.env" APP_HOST || true)" > "$TMP_HTML"
+  chmod 644 "$TMP_HTML"
+  cp -- "$AQUI"/fuentes/*.woff2 "$TMP_FUENTES/"; chmod 755 "$TMP_FUENTES"; chmod 644 "$TMP_FUENTES"/*.woff2
+  mkdir -p "$ANDROID/fuentes"; chmod 755 "$ANDROID/fuentes"
+  for f in "$TMP_FUENTES"/*.woff2; do mv -f -- "$f" "$ANDROID/fuentes/$(basename "$f")"; done   # primero las letras…
+  mv -f -- "$TMP_HTML" "$ANDROID/index.html"                                                    # …y luego la página
+  trap - EXIT; rm -rf -- "$TMP_FUENTES"
+  echo "Página /android/ rehecha para ${VERSION}+${COMPILACION} (${PESO_MB} MB); el .apk y ultima.json quedan como estaban"
+  exit 0
+fi
+
 [[ $# -eq 4 || $# -eq 5 ]] || fallar "$USO"
 ARCHIVO="$2"; VERSION="$3"; COMPILACION="$4"; NOVEDADES="${5:-}"
 
@@ -100,22 +158,7 @@ HOST=$(leer_env "$DIR/.env" PORTADA_HOST || true)
 
 FECHA=""
 if [[ $# -eq 5 ]]; then
-  [[ -n "$NOVEDADES" && -f "$NOVEDADES" && -r "$NOVEDADES" ]] || fallar "no encuentro el archivo de novedades: «${NOVEDADES:0:80}»"
-  command -v jq >/dev/null 2>&1 || fallar "falta jq para validar las novedades"
-  jq -e --arg v "$VERSION" '
-    def texto: type == "string" and length >= 1 and length <= 120 and test("\\S") and (test("[[:cntrl:]]") | not);
-    def lista: type == "array" and length <= 6 and all(.[]; texto);
-    type == "object" and (keys | sort) == ["arreglado", "fecha", "nuevo", "version"]
-    and .version == $v
-    and (.fecha | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
-    and (.nuevo | lista) and (.arreglado | lista)
-    and ((.nuevo | length) + (.arreglado | length)) >= 1
-  ' "$NOVEDADES" >/dev/null 2>&1 \
-    || fallar "las novedades no son válidas: se espera {\"version\":\"$VERSION\",\"fecha\":\"AAAA-MM-DD\",\"nuevo\":[0 a 6 textos de 1 a 120 caracteres],\"arreglado\":[…]} con al menos 1 texto en total; no se publica nada"
-  FECHA=$(jq -r '.fecha' "$NOVEDADES")
-  [[ "$(date -u -d "$FECHA" +%F 2>/dev/null)" == "$FECHA" ]] || fallar "la fecha de las novedades no existe: «${FECHA:0:20}»; no se publica nada"
-  [[ -f "$AQUI/lib/android_pagina.html" ]] || fallar "falta la plantilla lib/android_pagina.html"
-  for f in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
+  validar_novedades "$NOVEDADES" "$VERSION"
 fi
 
 [[ -f "$ARCHIVO" && -r "$ARCHIVO" ]] || fallar "no encuentro el archivo APK: «${ARCHIVO}»"

@@ -971,6 +971,21 @@ fase_dos() {
     && bien "android: sin novedades, ultima.json lleva «apk» = url y nada más" || mal "android: sin novedades, ultima.json inesperado: $(head -c 300 "$TMP/u3.json")"
   "${rcurl[@]}" -o "$TMP/pag2.html" "$pag_url" 2>/dev/null; cmp -s "$pag" "$TMP/pag2.html" && bien "android: publicar sin novedades no tocó la página" || mal "android: publicar sin novedades cambió la página"
 
+  # 7c) --pagina: rehacer solo la página de la versión publicada (1.0.2+7), sin tocar el .apk ni ultima.json
+  printf '%s' '{"version":"1.0.2","fecha":"2026-12-21","nuevo":["Página rehecha sin APK nueva."],"arreglado":[]}' > "$TMP/nov_pag.json"
+  printf '%s' '{"version":"1.0.1","fecha":"2026-12-21","nuevo":["a"],"arreglado":[]}' > "$TMP/nov_pag_vieja.json"
+  ult_antes=$(sha256sum "$FRENTE_WEB/$E2/android/ultima.json"); local apk_antes; apk_antes=$(sha256sum "$FRENTE_WEB/$E2/android/MiSan-1.0.2-7.apk")
+  bash "$pa" "$E2" --pagina "$TMP/nov_pag_vieja.json" >/dev/null 2>&1 && mal "publicar_apk.sh --pagina aceptó novedades de otra versión" || bien "publicar_apk.sh --pagina rechaza novedades de otra versión"
+  bash "$pa" "$E2" --pagina "$TMP/nov_pag.json" >/dev/null 2>&1 && bien "publicar_apk.sh --pagina rehízo la página de 1.0.2+7" || mal "publicar_apk.sh --pagina falló"
+  "${rcurl[@]}" -o "$TMP/pag3.html" -D "$TMP/pg3.txt" "$pag_url" 2>/dev/null
+  if grep -q '<title>MiSan para Android · 1.0.2</title>' "$TMP/pag3.html" && grep -q 'Página rehecha sin APK nueva.' "$TMP/pag3.html" && grep -q 'Versión 1.0.2 · 21 dic 2026' "$TMP/pag3.html" \
+     && grep -q "href=\"https://${POR2}/android/MiSan-1.0.2-7.apk\"" "$TMP/pag3.html" && grep -q '^<details open>$' "$TMP/pag3.html" && [[ "$(grep -ci "^content-security-policy:.*font-src 'self'" "$TMP/pg3.txt")" == "1" ]]; then
+    bien "android: --pagina dejó la página nueva servida (versión, texto, botón al .apk, instalación abierta y CSP con font-src)"
+  else mal "android: la página tras --pagina no es la esperada"; fi
+  [[ "$(sha256sum "$FRENTE_WEB/$E2/android/ultima.json")" == "$ult_antes" && "$(sha256sum "$FRENTE_WEB/$E2/android/MiSan-1.0.2-7.apk")" == "$apk_antes" ]] \
+    && bien "android: --pagina no tocó el .apk ni ultima.json" || mal "android: --pagina cambió el .apk o ultima.json"
+  "${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}/android/fuentes/fraunces-600-v1.woff2" 2>/dev/null | grep -q '^200$' && bien "android: tras --pagina las letras siguen en su sitio" || mal "android: tras --pagina falta una letra"
+
   # 8) Borrar el de prueba MIENTRAS se piden páginas seguidas al real: ninguna debe fallar
   : > "$TMP/golpes.txt"
   (

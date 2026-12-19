@@ -176,6 +176,29 @@ chequear "sin novedades: no toca index.html" "$H_ANTES" "$(sha256sum "$PAG")"
 chequear "sin novedades: ultima.json con «apk» = url y sin lo demás" "{\"version\":\"1.0.4\",\"compilacion\":9,\"url\":\"https://$HOST/android/MiSan-1.0.4-9.apk\",\"apk\":\"https://$HOST/android/MiSan-1.0.4-9.apk\",\"peso_mb\":0}" "$(cat "$ANDROID/ultima.json")"
 chequear "novedades: siguen solo las 2 APK más recientes (+ index.html y ultima.json)" "MiSan-1.0.3-8.apk MiSan-1.0.4-9.apk index.html ultima.json" "$(find "$ANDROID" -maxdepth 1 -type f ! -name '.candado' -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')"
 
+# ---- --pagina: rehacer solo la página de la versión ya publicada ----
+nov pag_ok '{"version":"1.0.4","fecha":"2026-12-20","nuevo":["Texto nuevo de la página."],"arreglado":[]}'
+nov pag_otra '{"version":"1.0.9","fecha":"2026-12-20","nuevo":["a"],"arreglado":[]}'
+nov pag_mala '{"version":"1.0.4","fecha":"2026-12-20","nuevo":[],"arreglado":[]}'
+IDX0=$(sha256sum "$PAG")
+chequear_rc "pagina: rechaza novedades de otra versión" 1 bash "$PUB" "$E" --pagina "$TMP/pag_otra.json"
+chequear_rc "pagina: rechaza novedades inválidas" 1 bash "$PUB" "$E" --pagina "$TMP/pag_mala.json"
+chequear_rc "pagina: rechaza un archivo que no existe" 1 bash "$PUB" "$E" --pagina "$TMP/no_hay.json"
+chequear_rc "pagina: rechaza sin el archivo de novedades" 1 bash "$PUB" "$E" --pagina
+chequear_rc "pagina: rechaza argumentos de más" 1 bash "$PUB" "$E" --pagina "$TMP/pag_ok.json" otro
+chequear "pagina: los rechazos no tocaron nada" "$IDX0" "$(sha256sum "$PAG")"
+rm -rf "$ANDROID/fuentes"; UL0=$(sha256sum "$ANDROID/ultima.json"); APK0=$(sha256sum "$ANDROID/MiSan-1.0.4-9.apk")
+sal=$(bash "$PUB" "$E" --pagina "$TMP/pag_ok.json" 2>&1)
+chequear "pagina: rehace la página y lo dice" "Página /android/ rehecha para 1.0.4+9 (0 MB); el .apk y ultima.json quedan como estaban" "$sal"
+chequear "pagina: ultima.json y el .apk quedan idénticos" "$UL0|$APK0" "$(sha256sum "$ANDROID/ultima.json")|$(sha256sum "$ANDROID/MiSan-1.0.4-9.apk")"
+chequear "pagina: la página es de la versión publicada, con el texto nuevo, la fecha nueva y el botón al .apk de siempre" "1|1|1|1" "$(grep -c '<title>MiSan para Android · 1.0.4</title>' "$PAG")|$(grep -c '<li><span>Texto nuevo de la página.</span></li>' "$PAG")|$(grep -c 'Versión 1.0.4 · 20 dic 2026 · 0 MB' "$PAG")|$(grep -c "href=\"https://$HOST/android/MiSan-1.0.4-9.apk\"[^>]*>Descargar MiSan 1.0.4</a>" "$PAG")"
+chequear "pagina: devuelve las fuentes a su sitio (3, 644)" "3|644" "$(ls "$ANDROID/fuentes" | wc -l)|$(stat -c %a "$ANDROID"/fuentes/*.woff2 "$PAG" | sort -u)"
+chequear "pagina: no quedan restos (.html.*, .fuentes.*) ni más APK" "MiSan-1.0.3-8.apk MiSan-1.0.4-9.apk index.html ultima.json" "$(find "$ANDROID" -maxdepth 1 -type f ! -name '.candado' -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+chequear "pagina: ni carpetas temporales" "fuentes" "$(find "$ANDROID" -mindepth 1 -maxdepth 1 -type d -printf '%f\n')"
+mkdir -p "$MISAN_RAIZ/$E-vacio"; printf "API_HOST='api.ejemplo.test'\nPORTADA_HOST='v.ejemplo.test'\n" > "$MISAN_RAIZ/$E-vacio/.env"; : > "$MISAN_RAIZ/$E-vacio/compose.yml"
+chequear_rc "pagina: sin APK publicado falla" 1 bash "$PUB" "$E-vacio" --pagina "$TMP/pag_ok.json"
+[[ ! -e "$MISAN_RAIZ/web/$E-vacio/android/index.html" && ! -e "$MISAN_RAIZ/web/$E-vacio/android/fuentes" ]] && echo "PRUEBA bien: pagina: sin APK publicado no se tocó nada" || { echo "PRUEBA MAL: pagina: sin APK publicado dejó archivos"; mal=1; }
+
 # ---------- Caddy real ----------
 CADDY="${CADDY_BIN:-$(command -v caddy || true)}"
 if [[ -z "$CADDY" || ! -x "$CADDY" ]]; then echo "OMITIDA: no hay binario de Caddy (CADDY_BIN=/ruta/caddy): no se probaron las cabeceras de /android/"; exit "$mal"; fi
