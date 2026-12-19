@@ -1747,22 +1747,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ]),
             Padding(
               padding: const EdgeInsets.only(top: 32),
-              child: Row(
-                children: <Widget>[
-                  const RondaPequena(),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text('Tu san sigue por donde va.',
-                            style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500, color: c.onSurface)),
-                        Text('No empiezas de cero.', style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              child: const RondaConFrase(fuerte: 'Tu san sigue por donde va.', suave: 'No empiezas de cero.'),
             ),
           ],
         );

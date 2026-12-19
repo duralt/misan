@@ -25,6 +25,7 @@ import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/muestra_de_lista.dart';
 import '../../version/aviso_apk.dart' show AvisoApkEnInicio;
 import '../../servidor/modo.dart' show esEntornoDePrueba;
 import '../../version/version.dart';
@@ -622,7 +623,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     const Widget avisoApkAbajo = AvisoApkEnInicio();
     if (primeraVez) {
       return <Widget>[
-        const EtiquetaSeccion('Empieza tu primer san'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 16, 12),
+          child: Semantics(
+            header: true,
+            child: Text('Empieza tu primer san',
+                style: Theme.of(context).textTheme.titleLarge!.copyWith(fontSize: 32, height: 1.12)),
+          ),
+        ),
         Tarjeta(hijos: _filasDeCaminos(context)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -634,6 +642,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
               icon: const Icon(Icons.calculate_outlined, size: 20),
               label: const Text('Probar números en la calculadora'),
             ),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 32, 16, 0),
+          child: RondaConFrase(
+            fuerte: 'Chin a chin, todos llegan.',
+            suave: 'Aquí verás cuánto pones y cuándo cobras.',
+            llenos: 0,
           ),
         ),
         avisoApkAbajo,

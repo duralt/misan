@@ -124,7 +124,11 @@ class PasoRegistro extends StatelessWidget {
     this.total = pasosRegistro,
     this.conVolver = true,
     this.ocupado = false,
+    this.grande = false,
   });
+
+  /// Título grande (~32 px), como en «Nuevo san».
+  final bool grande;
 
   /// Falso quita la flecha de volver (la primera pantalla del modo real no tiene a dónde volver).
   final bool conVolver;
@@ -162,6 +166,7 @@ class PasoRegistro extends StatelessWidget {
               etiqueta: etiqueta,
               detalle: detalle,
               progreso: progreso,
+              grande: grande,
               total: total),
           ...hijos,
         ],

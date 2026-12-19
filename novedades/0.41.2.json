@@ -1,0 +1,11 @@
+{
+  "version": "0.41.2",
+  "fecha": "2026-12-19",
+  "nuevo": [
+    "Antes de activar los avisos por WhatsApp, ves un ejemplo de cómo llegan.",
+    "Al pasar tu san, el resumen final muestra la ronda por donde va."
+  ],
+  "arreglado": [
+    "Inicio, «Unirme con un código» y otras pantallas ya no se ven vacías."
+  ]
+}

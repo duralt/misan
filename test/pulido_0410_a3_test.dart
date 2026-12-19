@@ -234,6 +234,8 @@ void main() {
       await tester.tap(find.byType(Checkbox));
       await tester.pump();
       expect(find.text('Marca la casilla para poder conectar.'), findsNothing);
+      // Sin la oferta de «Sí, mándamelos», tampoco sale la muestra del aviso.
+      expect(find.text('Así te llega un aviso'), findsNothing);
       await cerrar(tester);
     });
 
@@ -252,6 +254,13 @@ void main() {
       expect(find.text('Sí, mándamelos'), findsOneWidget);
       expect(find.byType(Checkbox), findsNothing);
       expect(find.text('Conectar WhatsApp'), findsNothing);
+      // 0.41.2: bajo la oferta, cómo llega un aviso (la burbuja no se lee: solo «Ejemplo de aviso por WhatsApp»).
+      expect(find.text('Así te llega un aviso'), findsOneWidget);
+      expect(find.textContaining('toca pagar tu cuota de RD\$1,000'), findsOneWidget);
+      expect(find.text('9:00 a. m.'), findsOneWidget);
+      expect(find.text('Solo avisos de tu san: cuándo pagas y cuándo cobras.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ejemplo de aviso por WhatsApp'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('San de la oficina')), findsNothing);
       await cerrar(tester);
     });
   });

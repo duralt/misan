@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../real/acciones_reales.dart';
 import '../../tema.dart';
+import '../../widgets/muestra_de_lista.dart' show RondaConFrase;
 import '../../widgets/registro.dart';
 
 /// «Unirme con un código» (modo real, 0.41.1, maqueta `docs/maquetas/0411-ayuda/Unirme 2 Con casillas.png`): las
@@ -99,6 +100,7 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
       paso: 1,
       progreso: false,
       titulo: 'Unirme con un código',
+      grande: true,
       detalle: 'Escribe el código de 8 letras y números que te mandaron, o pega el enlace.',
       boton: 'Buscar invitación',
       alBoton: _buscar,
@@ -147,11 +149,12 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
             child: const Text('Pegar el código o el enlace'),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            'Si te mandaron un enlace, tócalo: abre tu invitación directo.',
-            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        const Padding(
+          padding: EdgeInsets.only(top: 28),
+          child: RondaConFrase(
+            fuerte: 'Primero ves, después aceptas.',
+            suave: 'Te muestro el san y quién te invita.',
+            llenos: 3,
           ),
         ),
       ],

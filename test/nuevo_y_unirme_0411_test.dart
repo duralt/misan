@@ -31,6 +31,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('0.41.2: la ronda con «Primero ves, después aceptas.» reemplaza la nota del enlace',
+        (WidgetTester tester) async {
+      await abrirUnirme(tester);
+      expect(find.text('Primero ves, después aceptas.'), findsOneWidget);
+      expect(find.text('Te muestro el san y quién te invita.'), findsOneWidget);
+      expect(find.text('Si te mandaron un enlace, tócalo: abre tu invitación directo.'), findsNothing);
+    });
+
     Finder campo() => find.byKey(const ValueKey<String>('campo del código de invitación'));
 
     testWidgets('escribir el código en minúsculas y tocar «Buscar invitación» abre /u/K7M2QX9P',

@@ -70,6 +70,8 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
         final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
         const EdgeInsets lados = EdgeInsets.fromLTRB(16, 8, 16, 8);
         final List<Widget> hijos;
+        // La muestra de un aviso solo sale mientras se ofrece activarlos («Sí, mándamelos»).
+        bool ofrece = false;
         if (e.vinculado) {
           hijos = <Widget>[
             Padding(
@@ -129,6 +131,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
             ),
           ];
         } else if (celularPropio.validado && celularPropio.telefono != null) {
+          ofrece = true;
           // 0.41.1, F29: el celular ya está validado por WhatsApp; no se le pide validar otra vez ni marcar casilla.
           hijos = <Widget>[
             Padding(
@@ -170,13 +173,19 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
             ),
           ];
         }
-        return Grupo(
+        final Widget grupo = Grupo(
           titulo: 'WhatsApp',
           hijos: <Widget>[
             ...hijos,
             if (c.error != null && c.error!.isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: ErrorConIcono(c.error!)),
           ],
+        );
+        if (!ofrece) return grupo;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[grupo, const _MuestraDeAviso()],
         );
       },
     );
@@ -237,6 +246,68 @@ class _EstadoLineaWaDelSan extends State<LineaWaDelSan> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Cómo llega un aviso por WhatsApp: una burbuja de ejemplo (datos inventados) y lo que sí se manda. Solo se ve
+/// mientras se ofrece activar los avisos. La burbuja no se lee: el lector de pantalla dice solo que es un ejemplo.
+class _MuestraDeAviso extends StatelessWidget {
+  const _MuestraDeAviso();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColorScheme c = t.colorScheme;
+    final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Así te llega un aviso', style: suave.copyWith(fontWeight: FontWeight.w500)),
+          const SizedBox(height: 8),
+          Semantics(
+            label: 'Ejemplo de aviso por WhatsApp',
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 56),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    border: Border.all(color: c.outlineVariant),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(4),
+                      topRight: Radius.circular(16),
+                      bottomLeft: Radius.circular(16),
+                      bottomRight: Radius.circular(16),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'MiSan: mañana, viernes 25 dic, toca pagar tu cuota de RD\$1,000 en el san San de la oficina. Si ya pagaste, avísalo en la app.',
+                          style: t.textTheme.bodyMedium!.copyWith(color: c.onSurface),
+                        ),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text('9:00 a. m.', style: t.textTheme.labelSmall!.copyWith(color: c.onSurfaceVariant)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Solo avisos de tu san: cuándo pagas y cuándo cobras.', style: suave),
+        ],
+      ),
     );
   }
 }

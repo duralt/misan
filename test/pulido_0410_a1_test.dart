@@ -199,7 +199,7 @@ void main() {
       await tester.tap(find.byTooltip('Volver').first);
       await tester.pumpAndSettle();
       expect(find.text('¿Dónde lo llevas hoy?'), findsNothing);
-      expect(find.text('Empieza tu primer san'.toUpperCase()), findsOneWidget);
+      expect(find.text('Empieza tu primer san'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -348,6 +348,7 @@ void main() {
       expect(veces(f, 'migrar_san'), 1);
       expect(find.text('Listo: tu san ya está en MiSan'), findsOneWidget);
       expect(find.text('Ya cobraron 5 de 8'), findsOneWidget);
+      expect(find.text('Lo de antes quedó anotado.'), findsOneWidget);
       expect(find.text('Berta L. debe 1 cuota'), findsOneWidget);
       expect(find.textContaining('Próxima: ${fechaCorta(dia(15))}'), findsOneWidget);
       expect(find.text('Ver el san'), findsOneWidget);
