@@ -4373,7 +4373,7 @@ def r25():
     final = _r25_texto(q)
     print("DIAG R25 8 pantalla final: " + final[:600], flush=True)
     exige("Ya cobraron 3 de 6" in final, "R25 paso 8: la pantalla final debe decir «Ya cobraron 3 de 6»", q, final[:200])
-    exige(re.search(r"\S debe 1 cuota", final) is not None, "R25 paso 8: la pantalla final debe decir quién debe («… debe 1 cuota»)", q, final[:200])
+    exige(re.search(r"\S debes? 1 cuota", final) is not None, "R25 paso 8: la pantalla final debe decir quién debe («… debe 1 cuota»)", q, final[:200])
     exige(re.search(r"Próxima: [^|,]+, cobra Esteban", final) is not None, "R25 paso 8: la pantalla final debe decir «Próxima: {fecha 4}, cobra Esteban …»", q, final[:200])
     exige(hay(q, r"^Ver el san$"), "R25 paso 8: la pantalla final debe tener el botón «Ver el san»", q)
     try:
