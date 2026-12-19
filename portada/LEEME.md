@@ -1,43 +1,67 @@
 # Portada de misan.do
 
 Página estática de presentación: `index.html` (un solo archivo, con CSS y JS en línea).
-No usa frameworks, compilación, analítica ni cookies. Lo único externo es Google Fonts.
+No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fuentes se sirven desde `portada/fuentes/`.
 
 - Un solo DOM para celular y computadora. **Menos de 1024 px**: el diseño de celular (columna de
-  640 px centrada). **Desde 1024 px**: el diseño de escritorio aprobado (contenedor de 1200 px; ninguna
-  sección con «título a un lado y contenido al otro»). Lo de escritorio vive en el `@media (min-width:1024px)`
-  del `<style>`; las piezas que solo existen en una de las dos vistas llevan la clase `solo-pc` o `solo-cel`.
+  640 px centrada). **Desde 1024 px**: el de escritorio (contenedor de 1280 px; ninguna sección con «título a un
+  lado y contenido al otro»). Lo de escritorio vive en el `@media (min-width:1024px)` del `<style>`; las piezas que
+  solo existen en una de las dos vistas llevan la clase `solo-pc` o `solo-cel`. El estilo va por clases (no en línea).
+- **Orden (decisión del 18 dic 2026):** la apertura (`#inicio`) es la oferta fija desde el primer segundo —arriba el
+  gancho «¿Te vuelves un lío al llevar el san?» y el h1 «Tu san claro: cada quien ve cuánto pone, cuándo cobra y quién
+  ya pagó.»— y debajo la calculadora con la ronda (`#calcula`). Luego metas, «Cómo funciona» (tres pasos, la película
+  y los vídeos), lo que MiSan hace, lo que MiSan es y lo que no es (con el registro de la ONAPI y la copia cifrada de
+  cada noche), para quién es, planes, preguntas y el cierre (que repite el san de la visita: «Tu san de la boda:
+  cobras el …»). Nada rota ni se mueve en la apertura.
 - El contenido está duplicado a propósito: el HTML ya armado dentro de `#app` (se ve sin JS)
-  y la plantilla `#tpl` que el script usa para repintar las partes interactivas
-  (metas, calculadora, «cómo funciona», «para quién», preguntas). La plantilla usa huecos `{%x%}`,
+  y la plantilla `#tpl` que el script usa para repintar. La plantilla usa huecos `{%x%}`,
   `<sc-if value="{%x%}">` y `<sc-for list="{%lista%}" as="x">`; el motor no rehace los nodos que no cambian,
   así que un campo de texto no pierde el foco ni el cursor mientras se escribe.
-- `#app` debe ser el resultado de pintar `#tpl` con el estado inicial: si cambias la plantilla, cambia
-  `#app` igual (o regenéralo desde el render en el navegador), o la página «salta» al primer clic.
-- Bloques `data-fijo="nombre"`: contenido estático que solo está en `#app` (la película de celular, el
-  escenario de escritorio, los pasos y las tarjetas de escritorio). En `#tpl` va el mismo elemento vacío y el
-  motor lo deja quieto. Así la película no pesa el doble.
-- El escenario de escritorio (`<!-- ESCENARIO ESCRITORIO … -->`, `data-fijo="escena-pc"`) es la película en
-  panorámico (1200 × 460): el lío → llega MiSan → las seis metas a lo ancho → la ronda se vuelve el símbolo.
-  Dura lo mismo que la de celular (33 s más el lema) y usa la misma narración (los `<p>` de `.e-narra`). Reusa el
-  arte y muchas clases animadas del celular (`esc1`, `ex1`…, `libab`, `vibra`, `hop0`…, `clogo`, `cword`, `lw`); lo
-  propio lleva el prefijo `pz` y su CSS está entre `/* == película panorámica (escritorio) == */` y su `fin`. Cada
-  `@keyframes` va doble (`_a`/`_b`): «Ver de nuevo» alterna `.ra`/`.rb` en `#arranque` para reiniciar. Los 8
-  cuadritos bajo el escenario (`.pzc`) se llenan de dos en dos con los actos. La película arranca sola siempre,
-  también con movimiento reducido; en ese caso, mientras corre, el botón dice «Detener la animación» (salta al
-  cuadro final quieto, clase `detenida` en `<html>`) y luego vuelve a «Ver de nuevo». El resto de la página sí
-  respeta el movimiento reducido.
-- Calculadora: atajos RD$500 a RD$5,000 y «Otro monto» (entero de 1 a 9,999,999), de 4 a 20 personas.
-- «Cómo funciona» abre con los vídeos (`data-fijo="videos"`, clases `vd-…`): un reproductor y la lista. Los archivos están en
-  `portada/videos/` y se sirven desde el mismo dominio (nada de terceros). Cada botón de la lista lleva `data-v` (vídeo vertical),
-  `data-pv` (su carátula) y, si existe, `data-h`/`data-ph` (horizontal): en computadora (≥1024 px) se usa el horizontal si lo hay;
-  en celular, siempre el vertical. Ningún vídeo se descarga hasta tocar (`preload="none"`); las carátulas y miniaturas (JPG pequeños) sí. Los nombres llevan una huella de 8 cifras
-  (`nombre.3fa9c2b1.mp4`) para que el servidor los guarde en caché un año: si cambias un archivo, cambia su nombre.
-  Las carátulas son propias (título arriba, centro libre para el botón); se generan con un guion aparte y no salen del vídeo.
-  Para añadir un vídeo: archivo `.mp4` (H.264 + AAC, `+faststart`), su carátula `.jpg` (720×1280), su miniatura (180×320) y un
-  `<li>` más en la lista de `#app`.
-- Se comprueba con `python3 portada/comprobar.py` (un solo h1, sin corchetes ni huecos,
-  textos obligatorios y prohibidos, ids sin repetir, enlaces internos que existen, enlace a la app,
-  peso menor de 600 KB).
+- `#app` es la plantilla pintada con el estado inicial **en modo PRE** (`window.__MISAN_PRE__ = true` antes del motor):
+  las fechas salen «—» y el enlace a la app sin datos, porque se calculan solo con JS al abrir (así no se ve una fecha
+  vieja). Para regenerarlo: pinta `#tpl` en el navegador en modo PRE, mete el contenido de cada `data-fijo` en su lugar
+  y copia el `innerHTML` de `#app`. Si cambias la plantilla, cambia `#app` igual, o la página «salta» al primer clic.
+- Bloques `data-fijo="nombre"`: contenido que solo está en `#app` (`peli` y `videos`). En `#tpl` va el mismo elemento
+  vacío y el motor lo deja quieto (ni su contenido ni sus atributos).
+- **Calculadora** (las mismas cuentas que la app, `lib/calculadora.dart`): «Números» de 4 a 20 (uno por fecha),
+  cuota con atajos RD$500 a RD$5,000 u «Otro monto» (entero de 1 a 9,999,999), «Cada cuánto», «Primer cobro» (de hoy en
+  adelante; por defecto dentro de una semana) y «Comisión de quien organiza» de 0 % a 10 % (por defecto 0). Fechas con
+  las reglas de la app: semanal el mismo día de la semana, mensual el mismo día del mes, quincenal ese día y el de 15
+  días después (o antes), el 31 contado como 30. «Te llegan» = tu turno − tu cuota − la comisión (si hay); quien
+  organiza no se cobra comisión en su turno. La ronda es la de la app: puestos unidos por una raya (llena hasta tu
+  turno, punteada después), la fecha corta debajo y «Tú» sobre tu puesto.
+- Todos los botones para crear dicen «Arma tu san gratis» y abren
+  `https://app.misan.do/#/nuevo?cuota=<RD$ entero>&numeros=<n>&frecuencia=<semanal|quincenal|mensual>&primero=<AAAA-MM-DD>`
+  con lo de la calculadora (si la app no lo entiende, abre «Nuevo san» vacío). «Entrar» es solo para iniciar sesión.
+  Debajo de los principales: «Entras con tu correo · sin contraseña · sin tarjeta».
+- **Barra de celular** (`.barra`): «Arma tu san gratis» con tu turno y lo que te llega. Aparece cuando no se ve ningún
+  botón `[data-cta]` y se esconde cuando hay uno en pantalla (clase `con-barra` en `<html>`).
+- **La película** (`#peli`, en «Cómo funciona»): la escena de celular (390 × 460, `.e-escena`) y la panorámica de
+  escritorio (1200 × 460, `.e-ancha`, clases `pz…`), con la misma narración (`.e-narra`). Arranca cuando se ve y se
+  pausa si sale de la vista; el botón de la esquina dice «Pausar», «Seguir» y, al terminar, «Ver de nuevo» (los bucles
+  se detienen: clase `quieta`). Con «reducir movimiento» queda quieta en el cuadro final y solo corre si la persona toca
+  «Ver la película». Cuenta lío → MiSan → calma y salta las metas (tienen su propia sección): el guion adelanta todas
+  sus animaciones de 11.85 s a 29.3 s de la línea de tiempo original (33 s). Cada `@keyframes` va doble (`_a`/`_b`):
+  «Ver de nuevo» alterna `.ra`/`.rb` en `#peli`. Los seis cuadritos (`.pzc`) se llenan de dos en dos con los actos.
+- «Cómo funciona» lleva los vídeos (`data-fijo="videos"`, clases `vd-…`): un reproductor y la lista; primero los de un
+  minuto y al final el completo, con su duración y su peso. Los archivos están en `portada/videos/` y se sirven desde el
+  mismo dominio. Cada botón de la lista lleva `data-v` (vídeo vertical), `data-pv` (su carátula) y, si existe,
+  `data-hv`/`data-ph` (horizontal): en computadora se usa el horizontal si lo hay; en celular, siempre el vertical.
+  Ningún vídeo se descarga hasta tocar (`preload="none"`); si no carga, se dice y se puede intentar otra vez. Los
+  nombres llevan una huella de 8 cifras (`nombre.3fa9c2b1.mp4`) para que el servidor los guarde en caché un año: si
+  cambias un archivo, cambia su nombre. Las carátulas (720×1280 y miniatura 180×320) son un cuadro real de la app
+  sacado del propio vídeo.
+- **Fuentes** (`portada/fuentes/`, con huella y sus licencias OFL): Fraunces normal (peso 500–800, opsz 144 y SOFT 50
+  fijos) e itálica 600, recortadas al juego latino; IBM Plex Sans 400–700 tal cual, en woff2.
+- **Registro propio de la portada (modo Persuadir)**, distinto del de la app (DESIGN.md): Fraunces con SOFT 50 en
+  600–700 para la voz (títulos, frases grandes, números de la ronda como en la app); IBM Plex Sans con cifras tabulares
+  para todo dato (montos, fechas, «Te llegan»; «RD$» al 60 %); el ámbar puede ser texto solo sobre fondo oscuro.
+  Sin etiquetas encima de los títulos, sin números de sección (los números son solo de los turnos), sin sellos ni
+  tarjetas iguales: las listas son renglones de libreta.
+- Se comprueba con `python3 portada/comprobar.py` (un solo h1 y que sea la oferta, calculadora arriba, película en
+  «Cómo funciona» con «Pausar», sin corchetes ni huecos, textos obligatorios y prohibidos, ids sin repetir, enlaces
+  internos que existen, enlace a la app y a «Nuevo san», vídeos, fuentes e imagen para compartir con huella, peso
+  menor de 600 KB).
 - Para ver la página, abre `portada/index.html` en el navegador.
-- La versión pública no promete lo que aún no existe: sin testimonios, cápsulas ni contacto.
+- La versión pública no promete lo que aún no existe: sin testimonios, cápsulas, contacto ni «quién está detrás»
+  (pendiente de Alexis), ni cifras del piloto. La palabra es «comisión»; «cobrar» es solo recibir el turno.
