@@ -3158,9 +3158,11 @@ void main() {
       sinTerminar.borrar('cooperativa');
       pantalla(tester, const Size(390, 2400));
       await abrir(tester, '/nuevo');
-      expect(find.text('Se guarda solo'), findsOneWidget);
+      // F38: donde solo se elige no hay nada que guardar.
+      expect(find.text('Se guarda solo'), findsNothing);
       expect(sinTerminar.lista, isEmpty);
       await tocarTexto(tester, 'Crear un san');
+      expect(find.text('Se guarda solo'), findsOneWidget);
       await escribirCampo(tester, 'Nombre del san', 'San de la cuadra');
       await tester.pump();
       await tester.pump();

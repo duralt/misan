@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/nuevo.dart' show etiquetaNuevoVisible;
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/exportar_real.dart' show celdaDeCuadre, estadoDeCuotaTexto;
 import 'package:misan/real/pagos_reales.dart';
@@ -103,29 +104,29 @@ void main() {
   });
 
   group('la entrada', () {
-    testWidgets('en «¿Qué quieres hacer?» la segunda opción es «Migrar un san» con «NUEVO» y su línea',
+    testWidgets('en «¿Qué quieres hacer?» la segunda opción es «Pasar un san que ya empezó» con «NUEVO» y su línea',
         (WidgetTester tester) async {
       prepararReal(servidorConSesion());
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
       expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
-      expect(find.text('Migrar un san'), findsOneWidget);
-      expect(find.text('NUEVO'), findsOneWidget);
-      expect(find.text('Uno que ya empezó en libreta, Excel o WhatsApp'), findsOneWidget);
+      expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
+      expect(find.text('NUEVO'), etiquetaNuevoVisible(hoyReal()) ? findsOneWidget : findsNothing);
+      expect(find.text('Libreta, Excel o WhatsApp'), findsOneWidget);
       final double crear = tester.getTopLeft(find.text('Crear un san')).dy;
-      final double migrar = tester.getTopLeft(find.text('Migrar un san')).dy;
+      final double migrar = tester.getTopLeft(find.text('Pasar un san que ya empezó')).dy;
       final double calcular = tester.getTopLeft(find.text('Calcular un san primero')).dy;
-      expect(crear < migrar && migrar < calcular, isTrue, reason: 'Migrar un san va segunda');
+      expect(crear < migrar && migrar < calcular, isTrue, reason: 'Pasar un san que ya empezó va segunda');
       await cerrar(tester);
     });
 
-    testWidgets('sin conexión al servidor (maqueta) no se ofrece «Migrar un san»', (WidgetTester tester) async {
+    testWidgets('sin conexión al servidor (maqueta) no se ofrece «Pasar un san que ya empezó»', (WidgetTester tester) async {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
       expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
-      expect(find.text('Migrar un san'), findsNothing);
+      expect(find.text('Pasar un san que ya empezó'), findsNothing);
       await cerrar(tester);
     });
 
@@ -135,7 +136,7 @@ void main() {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
-      await tocarTexto(tester, 'Migrar un san');
+      await tocarTexto(tester, 'Pasar un san que ya empezó');
       expect(find.text('¿Dónde lo llevas hoy?'), findsOneWidget);
       expect(find.text('En Excel'), findsOneWidget);
       expect(find.text('Subes o pegas tu lista'), findsOneWidget);
@@ -152,7 +153,7 @@ void main() {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
-      await tocarTexto(tester, 'Migrar un san');
+      await tocarTexto(tester, 'Pasar un san que ya empezó');
       await tocarTexto(tester, 'En Excel');
       expect(find.text('Pegar desde Excel'), findsOneWidget);
       await cerrar(tester);
@@ -165,9 +166,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
-      expect(find.text('Migrar un san'), findsOneWidget);
+      expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tocarTexto(tester, 'Migrar un san');
+      await tocarTexto(tester, 'Pasar un san que ya empezó');
       expect(find.text('¿Dónde lo llevas hoy?'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
@@ -182,7 +183,7 @@ void main() {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
       await tester.pumpAndSettle();
-      await tocarTexto(tester, 'Migrar un san');
+      await tocarTexto(tester, 'Pasar un san que ya empezó');
       await tocarTexto(tester, 'En libreta o WhatsApp');
       await escribirCampo(tester, 'Nombre del san', 'San de la libreta');
       await seguirPregunta(tester);
@@ -191,8 +192,14 @@ void main() {
       await seguirPregunta(tester);
       await tocarTexto(tester, 'Quincenal');
       await seguirPregunta(tester);
-      expect(find.text('¿Cuándo es el primer pago?'), findsOneWidget);
-      await seguirPregunta(tester); // primer pago: la fecha de antes más cercana
+      expect(find.text('¿Cuándo fue la primera entrega?'), findsOneWidget);
+      // F6: no hay fecha preseleccionada: «Seguir» está apagado hasta elegir una.
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Seguir')).onPressed, isNull);
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownMenuItem<int>).hitTestable().first);
+      await tester.pumpAndSettle();
+      await seguirPregunta(tester);
       await seguirPregunta(tester); // cuántas personas (10)
       // No se pregunta cómo se decide el orden y no existe «Se rifa en cada entrega».
       expect(find.text('¿Cómo se decide quién cobra primero?'), findsNothing);
@@ -345,8 +352,14 @@ void main() {
   }
 
   Future<void> alPaso1(WidgetTester tester) async {
-    await tocarTexto(tester, 'Empezar el san');
+    await tocarTexto(tester, 'Pasar a MiSan');
     expect(find.text('¿Hasta dónde va tu san?'), findsOneWidget);
+  }
+
+  /// «Pasar mi san» y, en la hoja que resume y avisa que no se deshace, «Sí, pasar mi san».
+  Future<void> pasarMiSan(WidgetTester tester) async {
+    await tocarTexto(tester, 'Pasar mi san');
+    await tocarTexto(tester, 'Sí, pasar mi san');
   }
 
   Future<void> elegir(WidgetTester tester, int n) async {
@@ -362,7 +375,7 @@ void main() {
       final ServidorFalso f = sanPorMigrar();
       prepararReal(f);
       await abrirSan(tester);
-      await tocarTexto(tester, 'Empezar el san');
+      await tocarTexto(tester, 'Pasar a MiSan');
       expect(find.text('¿Empezar el san?'), findsNothing);
       expect(find.text('¿Hasta dónde va tu san?'), findsOneWidget);
       expect(find.text('Toca la última entrega que ya se hizo.'), findsOneWidget);
@@ -463,7 +476,7 @@ void main() {
       // Con «No», no hay lista ni nota.
       expect(find.text('Al día'), findsNothing);
       expect(find.text('Esas cuotas quedan como atrasadas en la app.'), findsNothing);
-      expect(find.text('Migrar san'), findsOneWidget);
+      expect(find.text('Pasar mi san'), findsOneWidget);
       await tocarTexto(tester, 'Sí, hay quien debe');
       expect(find.text('Al día'), findsNWidgets(8));
       expect(find.text('Esas cuotas quedan como atrasadas en la app.'), findsOneWidget);
@@ -490,7 +503,7 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('«Migrar san» llama UNA vez a migrar_san con hasta y quién debe cuántas; antes de eso no se guarda nada',
+    testWidgets('«Pasar mi san» llama UNA vez a migrar_san con hasta y quién debe cuántas; antes de eso no se guarda nada',
         (WidgetTester tester) async {
       final ServidorFalso f = sanPorMigrar();
       prepararReal(f);
@@ -510,7 +523,7 @@ void main() {
       // Nada se guardó hasta aquí.
       expect(veces(f, 'migrar_san'), 0);
       expect(veces(f, 'activar_san'), 0);
-      await tocarTexto(tester, 'Migrar san');
+      await pasarMiSan(tester);
       expect(veces(f, 'migrar_san'), 1);
       expect(datosDe(f, 'migrar_san'), <String, Object?>{
         'p_san': 's-1',
@@ -521,8 +534,11 @@ void main() {
         ],
       });
       expect(veces(f, 'activar_san'), 0);
-      // Vuelve al san.
+      // F12: sale «Listo», no un aviso de 4 segundos; «Ver el san» vuelve al san.
+      expect(find.text('Listo: tu san ya está en MiSan'), findsOneWidget);
       expect(find.text('¿Alguien quedó debiendo?'), findsNothing);
+      await tocarTexto(tester, 'Ver el san');
+      expect(find.text('Listo: tu san ya está en MiSan'), findsNothing);
       await cerrar(tester);
     });
 
@@ -538,7 +554,7 @@ void main() {
         await tester.tap(masDe(p));
         await tester.pumpAndSettle();
       }
-      await tocarTexto(tester, 'Migrar san');
+      await pasarMiSan(tester);
       final List<Object?> deben = datosDe(f, 'migrar_san')['p_deben']! as List<Object?>;
       expect(deben, <Object?>[
         <String, Object?>{'miembro_id': 'm-2', 'cuotas': 1},
@@ -558,7 +574,7 @@ void main() {
       await tester.tap(masDe('p-3'));
       await tester.pumpAndSettle();
       sanesReales.filaDe['s-1']?.remove('p-3');
-      await tocarTexto(tester, 'Migrar san');
+      await tocarTexto(tester, 'Pasar mi san');
       expect(veces(f, 'migrar_san'), 0);
       expect(find.textContaining('No pude identificar a'), findsOneWidget);
       await cerrar(tester);
@@ -576,7 +592,7 @@ void main() {
       await tester.tap(masDe('p-3'));
       await tester.pumpAndSettle();
       await tocarTexto(tester, 'No, todos están al día');
-      await tocarTexto(tester, 'Migrar san');
+      await pasarMiSan(tester);
       expect(datosDe(f, 'migrar_san'), <String, Object?>{'p_san': 's-1', 'p_hasta': 2, 'p_deben': <Object?>[]});
       await cerrar(tester);
     });
@@ -594,7 +610,7 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(find.text('¿Hasta dónde va tu san?'), findsNothing);
-      expect(find.text('Empezar el san'), findsOneWidget);
+      expect(find.text('Pasar a MiSan'), findsOneWidget);
       expect(veces(f, 'migrar_san'), 0);
       expect(veces(f, 'activar_san'), 0);
       await cerrar(tester);
@@ -609,11 +625,11 @@ void main() {
       await elegir(tester, 5);
       await tocarTexto(tester, 'Seguir');
       f.fallarCon(ErrorDeServidor('Este san ya se migró.'));
-      await tocarTexto(tester, 'Migrar san');
+      await pasarMiSan(tester);
       expect(find.text('Este san ya se migró.'), findsOneWidget);
       expect(find.text('¿Alguien quedó debiendo?'), findsOneWidget);
       // El botón vuelve a servir.
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Migrar san')).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Pasar mi san')).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
       await cerrar(tester);
     });

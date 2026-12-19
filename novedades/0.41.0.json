@@ -1,0 +1,14 @@
+{
+  "version": "0.41.0",
+  "fecha": "2026-12-19",
+  "nuevo": [
+    "Pasa un san que ya empezó: antes de pasarlo ves un resumen y confirmas.",
+    "Desde Inicio, tres caminos claros: un san nuevo, uno que ya empezó o unirte con un código.",
+    "La calculadora de misan.do abre «Nuevo san» con tus números ya puestos."
+  ],
+  "arreglado": [
+    "Al pasar un san, ves al final quién ya cobró, quién debe y quién cobra después.",
+    "Si cierras la app a mitad de los pasos, sigues donde ibas.",
+    "La tarjeta de la versión nueva ya no tapa lo que te toca."
+  ]
+}

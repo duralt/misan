@@ -80,14 +80,14 @@ const String ejemploExcel =
     'Cándida Pérez\t3\tRD\$30,000\t28/4/2027\n'
     'Totales\t100\tRD\$1,000,000\t';
 
-/// El argumento de la ruta `/importar` cuando la lista viene de «Migrar un san» (0.40.0).
+/// El argumento de la ruta `/importar` cuando la lista viene de «Pasar un san que ya empezó» (0.40.0).
 const String argumentoMigrar = 'migrar';
 
 /// «Traer desde Excel»: pegar las columnas o subir un CSV, revisar y crear el san.
 class PantallaImportar extends StatefulWidget {
   const PantallaImportar({super.key, this.migrar = false});
 
-  /// 0.40.0: la lista es de un san que ya empezó; lo que siga es «Migrar un san» (acepta fechas pasadas).
+  /// 0.40.0: la lista es de un san que ya empezó; lo que siga es «Pasar un san que ya empezó» (acepta fechas pasadas).
   final bool migrar;
 
   @override
@@ -657,12 +657,19 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         _filas.isNotEmpty && malas == 0 && deFechas.isEmpty && _errorMedios == null && !_yoPendiente;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Traer desde Excel'),
+        // F71: al pasar un san que ya empezó, la pantalla lo dice.
+        title: Text(widget.migrar ? 'Pasar tu san a MiSan' : 'Traer desde Excel'),
         leading: BotonVolver('/nuevo'),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
+          if (widget.migrar)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text('Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.',
+                  style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
           if (modoReal) ...<Widget>[
             // G24: lo principal es elegir el archivo; la plantilla y el pegado van como texto.
             _subirReal(t),

@@ -133,6 +133,8 @@ String? rutaDelEnlace(String? nombre) {
   final String r = rutaDeLaDireccion(nombre ?? '');
   if (r.startsWith('/u/') && r.length > 3) return r;
   if (r.startsWith('/d/') && r.length > 3) return r;
+  // F7: «Nuevo san» con los datos de la calculadora de la portada (solo si todos vienen y son buenos).
+  if (r.startsWith('/nuevo?') && datosDeNuevoEnLaDireccion(r) != null) return r;
   // Recargar la página en una pestaña principal se queda en ella (las demás pantallas piden argumentos).
   if (r == '/sanes' || r == '/pagos' || r == '/perfil') return r;
   return null;
@@ -264,7 +266,10 @@ class MisanApp extends StatelessWidget {
     // Modo real: pantallas propias (la maqueta no pasa por aquí).
     if (modoReal) {
       final ({Widget pantalla, String nombre, bool hoja}) real =
-          pantallaDelModoReal(ruta, settings.arguments, rutasConNombre);
+          pantallaDelModoReal(
+              ruta,
+              settings.arguments ?? (ruta == '/nuevo' ? datosDeNuevoEnLaDireccion(settings.name) : null),
+              rutasConNombre);
       // Lo que aún no está conectado abre la hoja «Esto llega en la próxima entrega».
       if (real.hoja) return rutaProximaEntrega(RouteSettings(name: real.nombre));
       final Widget pantallaReal = AreaDeRuta(ancha: _esAncha(real.nombre), child: real.pantalla);

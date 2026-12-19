@@ -65,6 +65,15 @@ class BloqueParaEmpezar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // F4: un san que se está pasando a MiSan dice que falta un paso, sobre lo de siempre.
+    if (!san.porMigrar) return _estandar(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[BloqueFaltaUnPaso(san: san), _estandar(context)],
+    );
+  }
+
+  Widget _estandar(BuildContext context) {
     final ColoresMiSan k = context.col;
     final List<({String fila, String nombre, String estado})> gente = _genteDelSan(san);
     final int total = gente.length + 1;
@@ -146,6 +155,64 @@ class BloqueParaEmpezar extends StatelessWidget {
   }
 }
 
+/// F4: «Falta un paso para pasar tu san: dime hasta dónde va», con su botón. Solo en un san por pasar (`porMigrar`);
+/// el botón se apaga, con su razón, mientras falte gente o falte poner quién cobra en cada fecha (lo mismo que pide
+/// «Pasar a MiSan» de abajo).
+class BloqueFaltaUnPaso extends StatelessWidget {
+  const BloqueFaltaUnPaso({super.key, required this.san});
+
+  final San san;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final List<({String fila, String nombre, String estado})> gente = _genteDelSan(san);
+    final bool sinAceptar = gente.any((({String fila, String nombre, String estado}) g) => g.estado == 'invitado');
+    final bool faltaGente = san.numeros - san.totalNumeros > 0;
+    final List<List<Cobro>>? cobros = san.cobrosFijos;
+    final bool faltanFechas = !san.seRifa && (cobros == null || cobros.isEmpty || cobros.any((List<Cobro> c) => c.isEmpty));
+    final bool listo = !faltaGente && !sinAceptar && !faltanFechas && gente.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Material(
+        color: k.tarjeta,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radioTarjeta),
+          side: BorderSide(color: k.borde),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text('Falta un paso para pasar tu san',
+                    style: TextStyle(
+                        fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w600, color: k.tinta)),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                listo
+                    ? 'Dime hasta dónde va y MiSan lleva las cuentas desde ahí.'
+                    : 'Cuando estén todos y cada fecha tenga quién cobra, dime hasta dónde va.',
+                style: tt.bodyMedium!.copyWith(color: k.tintaSuave),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: estiloRelleno(context),
+                onPressed: listo ? () => Navigator.of(context).pushNamed('/migrar', arguments: san) : null,
+                child: const Text('Seguir', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// «Falta 1 persona: hay 2 y el san es de 3.» (por números: «Faltan 2 números: …»).
 String textoFaltaGente(San san) {
   final int faltan = san.numeros - san.totalNumeros;
@@ -192,7 +259,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
   }
 
   Future<void> _empezar() async {
-    // 0.40.0: un san que viene de «Migrar un san» se empieza con los dos pasos de migración (ahí se confirma).
+    // 0.40.0: un san que viene de «Pasar un san que ya empezó» se empieza con los dos pasos de pasarlo (ahí se confirma).
     if (widget.san.porMigrar) {
       await Navigator.of(context).pushNamed('/migrar', arguments: widget.san);
       return;
@@ -278,13 +345,15 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
           onPressed: b.alTocar,
           child: Text(b.texto, textAlign: TextAlign.center),
         );
+    // F8: un san que ya empezó en libreta no se «empieza»: se pasa a MiSan.
+    final String textoEmpezar = widget.san.porMigrar ? 'Pasar a MiSan' : 'Empezar el san';
     final Widget empezar = _conPorque(
       noEmpezar,
       FilledButton.icon(
         style: _ajuste(estiloRelleno(context, alto: 48, radio: 14)),
         onPressed: _ocupado || noEmpezar != null ? null : _empezar,
         icon: noEmpezar != null ? const Icon(Icons.lock_outline_rounded, size: 16) : const SizedBox.shrink(),
-        label: const Text('Empezar el san', textAlign: TextAlign.center),
+        label: Text(textoEmpezar, textAlign: TextAlign.center),
       ),
     );
     // El ancho de la barra: la pantalla menos su relleno de 16 a cada lado (dentro de la barra no se puede usar
@@ -293,7 +362,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     {
         const double hueco = 8;
         final List<double> anchos = <double>[for (final ({String texto, VoidCallback? alTocar}) b in otros) _anchoDe(context, b.texto)];
-        final double anchoEmpezar = _anchoDe(context, 'Empezar el san', icono: noEmpezar != null);
+        final double anchoEmpezar = _anchoDe(context, textoEmpezar, icono: noEmpezar != null);
         final double otrosJuntos = anchos.fold(0.0, (double a, double b) => a + b) + hueco * (otros.length - 1);
         Widget fila(List<Widget> hijos, List<double> pesos) => Row(
               children: <Widget>[

@@ -271,11 +271,13 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('sin sanes: el vacío y «Unirme con un código» a lo ancho', (WidgetTester tester) async {
+    testWidgets('sin sanes: los tres caminos (nuevo, pasar uno que ya empezó, unirme con un código) a lo ancho', (WidgetTester tester) async {
       prepararReal(servidorConSesion(nombre: 'Rosa', apellido: 'Vidal'));
       ventana(tester, 1280, 800);
       await abrir(tester);
-      expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+      expect(find.text('Empezar un san nuevo'), findsOneWidget);
+      expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
+      expect(find.text('Unirme con un código'), findsWidgets);
       expect(find.text('Nada por ahora'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cerrar(tester);

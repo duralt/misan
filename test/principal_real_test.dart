@@ -48,14 +48,14 @@ void main() {
     expect(find.text('Ana'), findsOneWidget);
     expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel('Hola, Ana')), containsSemantics(isHeader: true));
-    expect(find.text('Nada por ahora'), findsOneWidget);
-    expect(find.text('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.'), findsOneWidget);
-    expect(find.text('TUS SANES'), findsOneWidget);
-    expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
-    expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    // F24: sin nada, un solo bloque con tres caminos (ya no «Nada por ahora» y «Todavía no estás en ningún san»).
+    expect(find.text('Nada por ahora'), findsNothing);
+    expect(find.text('EMPIEZA TU PRIMER SAN'), findsOneWidget);
+    expect(find.bySemanticsLabel('Empieza tu primer san'), findsOneWidget);
+    expect(find.text('Empezar un san nuevo'), findsOneWidget);
+    expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
     expect(find.text('Unirme con un código'), findsOneWidget);
-    expect(find.text('Calculadora'), findsOneWidget);
-    expect(find.text('Crea uno o entra con una invitación.'), findsOneWidget);
+    expect(find.text('Probar números en la calculadora'), findsOneWidget);
     expect(find.byType(Fila), findsWidgets);
     await cerrar(tester);
   });

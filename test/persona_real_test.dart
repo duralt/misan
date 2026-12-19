@@ -68,12 +68,13 @@ void main() {
     expect(f.llamadas, isEmpty);
   });
 
-  testWidgets('lista vacía: «Todavía no estás en ningún san.» y el aviso fijo', (WidgetTester tester) async {
+  testWidgets('lista vacía: «Empieza tu primer san» con sus tres caminos y el aviso fijo', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     prepararReal(f);
     await abrir(tester);
     expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
-    expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Empieza tu primer san'), findsOneWidget);
+    expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
     expect(find.text('Versión de prueba'), findsNothing);
     expect(find.text('Dividir un número llega después.'), findsNothing);
     await cerrar(tester);
@@ -85,7 +86,7 @@ void main() {
     prepararReal(f);
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);
-    expect(find.text('Todavía no estás en ningún san.'), findsNothing);
+    expect(find.bySemanticsLabel('Empieza tu primer san'), findsNothing);
     await cerrar(tester);
   });
 
