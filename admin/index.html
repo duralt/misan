@@ -42,8 +42,12 @@
     <p class="lead">Escribe el código que llegó a <strong id="codigo-correo"></strong>.</p>
     <form id="f-codigo" class="formulario" novalidate>
       <label class="campo"><span>Código del correo</span>
-        <input id="in-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+        <span class="codigo-caja">
+          <input id="in-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+          <span class="codigo-casillas" aria-hidden="true"></span>
+        </span>
       </label>
+      <button type="button" class="enlace codigo-pegar" data-para="in-codigo">Pegar el código</button>
       <p id="codigo-error" class="error" role="alert" hidden></p>
       <button class="btn btn-principal" type="submit">Entrar</button>
       <button id="codigo-reenviar" class="btn btn-secundario" type="button">Enviarme otro código</button>
@@ -66,8 +70,12 @@
     </div>
     <form id="f-mfa-alta" class="formulario" novalidate>
       <label class="campo"><span>Código de la aplicación</span>
-        <input id="in-mfa-alta" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+        <span class="codigo-caja">
+          <input id="in-mfa-alta" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+          <span class="codigo-casillas" aria-hidden="true"></span>
+        </span>
       </label>
+      <button type="button" class="enlace codigo-pegar" data-para="in-mfa-alta">Pegar el código</button>
       <p id="mfa-alta-error" class="error" role="alert" hidden></p>
       <button class="btn btn-principal" type="submit">Confirmar y entrar</button>
     </form>
@@ -78,8 +86,12 @@
     <p class="lead">Abre tu aplicación de códigos y escribe el código de MiSan.</p>
     <form id="f-mfa-codigo" class="formulario" novalidate>
       <label class="campo"><span>Código de la aplicación</span>
-        <input id="in-mfa-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+        <span class="codigo-caja">
+          <input id="in-mfa-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+          <span class="codigo-casillas" aria-hidden="true"></span>
+        </span>
       </label>
+      <button type="button" class="enlace codigo-pegar" data-para="in-mfa-codigo">Pegar el código</button>
       <p id="mfa-codigo-error" class="error" role="alert" hidden></p>
       <button class="btn btn-principal" type="submit">Entrar</button>
     </form>

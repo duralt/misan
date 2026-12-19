@@ -1321,6 +1321,69 @@ def personas_busca_por_telefono_y_dice_que_se_puede(nav, base):
     c.limpio(); c.cerrar()
 
 
+@prueba
+def codigo_se_pinta_en_seis_casillas_y_solo_cifras(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    inp = p.locator("#in-codigo")
+    assert inp.get_attribute("maxlength") == "6" and inp.get_attribute("inputmode") == "numeric"
+    assert inp.get_attribute("autocomplete") == "one-time-code"
+    cas = p.locator("#v-codigo .codigo-casillas")
+    assert cas.get_attribute("aria-hidden") == "true"
+    assert cas.evaluate("e=>getComputedStyle(e).pointerEvents") == "none"
+    expect(cas.locator("i")).to_have_count(6)
+    expect(cas.locator("i.vacia")).to_have_count(6)
+    expect(cas.locator("i.toca")).to_have_count(1)
+    assert inp.evaluate("e=>getComputedStyle(e).color") == "rgba(0, 0, 0, 0)"
+    inp.focus()
+    p.keyboard.type("12a3")
+    assert inp.input_value() == "123"
+    expect(cas.locator("i.vacia")).to_have_count(3)
+    assert cas.locator("i").nth(0).inner_text() == "1"
+    toca = cas.locator("i.toca"); expect(toca).to_have_count(1)
+    assert toca.evaluate("e=>e.previousElementSibling.textContent") == "3"
+    grande = toca.evaluate("e=>parseFloat(getComputedStyle(e,'::before').width)")
+    normal = cas.locator("i.vacia:not(.toca)").first.evaluate("e=>parseFloat(getComputedStyle(e,'::before').width)")
+    assert grande > normal, (grande, normal)
+    assert inp.evaluate("e=>getComputedStyle(e).boxShadow") != "none"  # foco visible
+    p.keyboard.type("4567890")
+    assert inp.input_value() == "123456"
+    expect(cas.locator("i.vacia")).to_have_count(0)
+    assert p.evaluate("document.documentElement.scrollWidth") <= 390
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def codigo_boton_pegar_lee_el_portapapeles(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    c.contexto.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+    boton = p.locator("#v-codigo .codigo-pegar")
+    expect(boton).to_have_text("Pegar el código")
+    p.evaluate("navigator.clipboard.writeText('hola')")
+    boton.click()
+    expect(p.locator("#codigo-error")).to_have_text("No hay un código copiado.")
+    assert p.locator("#in-codigo").input_value() == ""
+    p.evaluate("navigator.clipboard.writeText('654 321')")
+    boton.click()
+    expect(p.locator("#codigo-error")).to_be_hidden()
+    assert p.locator("#in-codigo").input_value() == "654321"
+    expect(p.locator("#v-codigo .codigo-casillas i.vacia")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def codigo_del_segundo_paso_tambien_tiene_casillas(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    p.fill("#in-codigo", CODIGO); p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-codigo")).to_be_visible()
+    expect(p.locator("#v-mfa-codigo .codigo-casillas i")).to_have_count(6)
+    p.fill("#in-mfa-codigo", CODIGO)
+    expect(p.locator("#v-mfa-codigo .codigo-casillas i.vacia")).to_have_count(0)
+    expect(p.locator("#v-mfa-codigo .codigo-pegar")).to_have_count(1)
+    p.click("#f-mfa-codigo button[type=submit]")
+    expect(p.locator("#v-app")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
 # ---------- Capturas ----------
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)

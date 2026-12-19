@@ -347,9 +347,46 @@
     else if (id === 'v-correo') { clearTimeout(tIdle); clearTimeout(tIdleAviso); }
     else { marcar(true); }
     var foco = { 'v-correo': 'in-correo', 'v-codigo': 'in-codigo', 'v-mfa-alta': 'in-mfa-alta', 'v-mfa-codigo': 'in-mfa-codigo' }[id];
+    CAMPOS_CODIGO.forEach(function (k) { pintarCodigo($(k)); });
     if (foco) { $(foco).focus(); }
   }
-  function msg(id, texto) { var e = $(id); e.textContent = texto || ''; mostrarEl(e, !!texto); }
+  var CAMPOS_CODIGO = ['in-codigo', 'in-mfa-alta', 'in-mfa-codigo'];
+  var ERROR_DE = { 'codigo-error': 'in-codigo', 'mfa-alta-error': 'in-mfa-alta', 'mfa-codigo-error': 'in-mfa-codigo' };
+  function msg(id, texto) {
+    var e = $(id); e.textContent = texto || ''; mostrarEl(e, !!texto);
+    if (ERROR_DE[id]) { var c = $(ERROR_DE[id]); if (texto) { c.setAttribute('aria-invalid', 'true'); } else { c.removeAttribute('aria-invalid'); } }
+  }
+
+  /* Campos de código: el input real sigue ahí (teclado, pegar, autorrelleno); las casillas son solo dibujo. */
+  function pintarCodigo(inp) {
+    var v = inp.value, cas = inp.parentNode.querySelector('.codigo-casillas'), html = '';
+    for (var i = 0; i < 6; i++) {
+      html += i < v.length ? '<i>' + v.charAt(i) + '</i>' : '<i class="vacia' + (i === v.length ? ' toca' : '') + '"></i>';
+    }
+    cas.innerHTML = html;
+    var b = document.querySelector('.codigo-pegar[data-para="' + inp.id + '"]');
+    if (b) { b.hidden = v.length >= 6; }
+  }
+  function enlazarCodigos() {
+    CAMPOS_CODIGO.forEach(function (k) {
+      var inp = $(k), err = inp.closest('form').querySelector('.error').id;
+      inp.addEventListener('input', function () {
+        var l = inp.value.replace(/\D/g, '').slice(0, 6);
+        if (l !== inp.value) { inp.value = l; }
+        inp.removeAttribute('aria-invalid');
+        pintarCodigo(inp);
+      });
+      document.querySelector('.codigo-pegar[data-para="' + k + '"]').addEventListener('click', function () {
+        var leer = navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject();
+        leer.then(function (t) {
+          var d = String(t || '').replace(/\D/g, '');
+          if (d.length !== 6) { msg(err, 'No hay un código copiado.'); inp.focus(); return; }
+          msg(err, ''); inp.value = d; pintarCodigo(inp); inp.focus();
+        }, function () { msg(err, 'No pude leer lo copiado. Pégalo con el teclado.'); inp.focus(); });
+      });
+      pintarCodigo(inp);
+    });
+  }
 
   var correoActual = '';
   function pedirCodigo(correo) {
@@ -377,6 +414,7 @@
   }
 
   function enlazarEntrada() {
+    enlazarCodigos();
     $('f-correo').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var c = $('in-correo').value.trim();
