@@ -22,6 +22,7 @@ import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/grupo.dart';
+import '../widgets/muestra_de_lista.dart';
 import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
@@ -1744,6 +1745,25 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre),
                   flecha: true),
             ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 32),
+              child: Row(
+                children: <Widget>[
+                  const RondaPequena(),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('Tu san sigue por donde va.',
+                            style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500, color: c.onSurface)),
+                        Text('No empiezas de cero.', style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       case _Q.plantillas:
@@ -1796,6 +1816,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 child: const Text('Pegar desde Excel'),
               ),
             ),
+            const Padding(padding: EdgeInsets.only(top: 24), child: MuestraDeLista()),
           ],
         );
       case _Q.nombre:
@@ -2628,6 +2649,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,
               espacioAbajo: 16,
+              grande: _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas,
             ),
             ...k.cuerpo,
             if (_errorReal != null && _q != _Q.resumen) ErrorConIcono(_errorReal!),

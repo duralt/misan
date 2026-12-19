@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/importar.dart' show argumentoMigrar;
+import 'package:misan/widgets/franja_fallo.dart' show claveNavegador;
 import 'package:misan/pantallas/real/unirme_real.dart';
 import 'package:misan/tema.dart';
 
 import 'nuevo_ayuda.dart';
+import 'real_ayuda.dart';
 
 /// 0.41.1: «Unirme con un código» con 8 casillas, y «Nuevo san» con «Atrás» en la barra, nombres y montos
 /// sugeridos y «Lo que llevas». Solo nombres inventados.
@@ -146,6 +149,62 @@ void main() {
       expect(find.text('Todos llevan'), findsOneWidget);
       expect(find.text('Lo mismo'), findsOneWidget);
       await cerrar(tester);
+    });
+  });
+
+  group('Propuesta D', () {
+    Future<void> cerrar(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 9));
+    }
+
+    testWidgets('«¿Dónde lo llevas hoy?» muestra «Tu san sigue por donde va.»', (WidgetTester tester) async {
+      prepararReal(servidorConSesion());
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+      await tester.pumpAndSettle();
+      await tocarTexto(tester, 'Pasar un san que ya empezó');
+      expect(find.text('¿Dónde lo llevas hoy?'), findsOneWidget);
+      expect(find.text('Tu san sigue por donde va.'), findsOneWidget);
+      expect(find.text('No empiezas de cero.'), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('«¿Ya tienes tu lista en Excel?» muestra la tabla de ejemplo', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
+      await tester.pumpAndSettle();
+      await tocarTexto(tester, 'Traerlo de Excel');
+      expect(find.text('¿Ya tienes tu lista en Excel?'), findsOneWidget);
+      await tester.ensureVisible(find.text('Una fila por persona, con estas columnas'));
+      expect(find.text('Una fila por persona, con estas columnas'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await cerrar(tester);
+    });
+
+    testWidgets('importar un san que ya empezó, sin filas: título, aviso y la muestra sin nombres en la semántica',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantica = tester.ensureSemantics();
+      prepararReal(servidorConSesion());
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/inicio'));
+      await tester.pumpAndSettle();
+      claveNavegador.currentState!.pushNamed('/importar', arguments: argumentoMigrar);
+      await tester.pumpAndSettle();
+      expect(find.text('Sube la lista de tu san que ya empezó.'), findsOneWidget);
+      expect(find.text('No le mandamos ningún mensaje a nadie por lo de antes.'), findsOneWidget);
+      expect(find.text('Una fila por persona, con estas columnas'), findsOneWidget);
+      final String arbol = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!.toStringDeep();
+      expect(arbol, isNot(contains('Ana Méndez')));
+      expect(arbol, contains('Ejemplo de lista'));
+      await cerrar(tester);
+      semantica.dispose();
     });
   });
 }

@@ -211,7 +211,8 @@ void main() {
       claveNavegador.currentState!.pushNamed('/importar', arguments: argumentoMigrar);
       await tester.pumpAndSettle();
       expect(find.text('Pasar tu san a MiSan'), findsOneWidget);
-      expect(find.text('Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.'), findsOneWidget);
+      expect(find.text('Sube la lista de tu san que ya empezó.'), findsOneWidget);
+      expect(find.text('Después te pregunto lo que falte.'), findsOneWidget);
       await cerrar(tester);
     });
   });

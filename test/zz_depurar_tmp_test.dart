@@ -11,7 +11,7 @@ void main() {
     await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
     await tester.pumpAndSettle();
     void ver(String paso) {
-      final String t = find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((s) => s.startsWith('Pregunta') || s.startsWith('¿')).join(' | ');
+      final String t = find.byType(Text, skipOffstage: false).evaluate().map((e) => (e.widget as Text).data ?? '').where((s) => s.startsWith('Pregunta') || s.startsWith('¿') || s == 'Atrás' || s == 'Seguir' || s.startsWith('Así')).join(' | ');
       // ignore: avoid_print
       print('DEP $paso => $t');
     }
