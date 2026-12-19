@@ -8,7 +8,7 @@ y al final `ACEPTACION RESUMEN: n pasan, m fallan`.
 
 Se ejecuta con su flujo (.github/workflows/aceptacion.yml) o en local:
     APP_URL=https://…/ NAVEGADOR=webkit ACEPTACION_SOLO='R4|R9' python3 robots/aceptacion.py
-ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos). 
+ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos los R…; los G… (galería de capturas, p. ej. `^G1$`) solo corren si se nombran).
 La dirección base sale de la variable de entorno APP_URL (por defecto la beta). Cada recorrido usa sus propias cuentas robot
 (hay tope de 10 sanes nuevos al día por cuenta). Reutiliza las funciones de galeria.py.
 """
@@ -4386,9 +4386,294 @@ def r25():
         print(f"DIAG R25 captura no salió: {u.limpio(ex)[:80]}", flush=True)
 
 
+# ------------------------------------------------------------------ G1: galería de capturas para la revisión de diseño (NO es de aceptación)
+def g1():
+    """Solo toma capturas (390×844; las de escritorio a 1280×800) para una revisión de diseño. Corre solo si `ACEPTACION_SOLO` lo nombra (`^G1$`).
+    Cuentas, sanes y datos inventados. Una pantalla que no se alcanza NO falla el recorrido: imprime «G1 SIN CAPTURA <nombre>: <razón>» y sigue."""
+    capt = []
+    E = {}
+
+    def cap(nombre, pagina):
+        pagina.wait_for_timeout(700)
+        try:
+            g.estable(pagina, 4)
+        except Exception:
+            pass
+        volcar_png(nombre, pagina)
+        capt.append(nombre)
+        print(f"DIAG captura {nombre}", flush=True)
+
+    def sin(nombre, razon):
+        print(f"G1 SIN CAPTURA {nombre}: {u.limpio(razon)[:140]}", flush=True)
+
+    def etapa(nombres, fn):
+        try:
+            fn()
+        except Exception as ex:
+            razon = getattr(ex, "paso", None) or f"{type(ex).__name__} {u.limpio(ex)[:100]}"
+            for n in nombres:
+                if n not in capt:
+                    sin(n, razon)
+
+    nombre_san = "San Migrado G1"
+    R = g.cuenta("g1", "Ana", "Migrada", creadas=g.CREADAS)
+    ruta = u.excel_migrar(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_abril_estructura.xlsx"))
+
+    # ---- 1. «Entrar» y «Revisa tu correo» (el envío del código se intercepta: no sale ningún correo)
+    def entrar():
+        p0 = g.contexto(R, sesion=False)
+        origen = u.APP_URL.split("//")[0] + "//" + u.APP_URL.split("//")[1].split("/")[0]
+
+        def otp(ruta_):
+            if ruta_.request.method == "OPTIONS":
+                ruta_.continue_()
+                return
+            ruta_.fulfill(status=200, headers={"access-control-allow-origin": origen, "vary": "Origin", "content-type": "application/json"}, body="{}")
+        p0.route(re.compile(r"/auth/v1/otp"), otp)
+        p0.goto(u.APP_URL, wait_until="load", timeout=60000)
+        u.listo(p0)
+        veo(p0, r"Enviarme el código", "G1: no salió la pantalla de entrar", espera=30)
+        p0.wait_for_timeout(1000)
+        cap("g1-01-entrar", p0)
+        u.escribir(p0, r"^Correo", f"prueba-{u.CORRIDA}-g1z{u.DOMINIO}")
+        tocar(p0, r"^Enviarme el código$")
+        veo(p0, r"Revisa tu correo", "G1: tras pedir el código no salió «Revisa tu correo»", espera=25)
+        cap("g1-02-codigo", p0)
+    etapa(["g1-01-entrar", "g1-02-codigo"], entrar)
+
+    # ---- 2 y 3. Inicio sin sanes; «Nuevo san» → «¿Qué quieres hacer?» → «¿Dónde lo llevas hoy?»
+    def nuevo():
+        p = g.abrir(R)
+        E["p"] = p
+        cap("g1-03-inicio-sin-sanes", p)
+        toco_nuevo_san(p)
+        cap("g1-04-que-quieres-hacer", p)
+        toco(p, r"Migrar un san", "G1: tocar «Migrar un san»", espera=10)
+        veo(p, r"¿Dónde lo llevas hoy\?", "G1: debe salir «¿Dónde lo llevas hoy?»", espera=12)
+        cap("g1-05-donde-lo-llevas", p)
+    etapa(["g1-03-inicio-sin-sanes", "g1-04-que-quieres-hacer", "g1-05-donde-lo-llevas"], nuevo)
+
+    # ---- 4. migrar el san como en R25
+    def crear():
+        p = E.get("p")
+        if p is None or not hay(p, r"¿Dónde lo llevas hoy\?"):
+            p = g.abrir(R)
+            toco_nuevo_san(p)
+            toco(p, r"Migrar un san", "G1: tocar «Migrar un san»", espera=10)
+            veo(p, r"¿Dónde lo llevas hoy\?", "G1: debe salir «¿Dónde lo llevas hoy?»", espera=12)
+        toco(p, r"^En Excel", "G1: tocar «En Excel»", espera=8)
+        for _ in range(10):
+            if hay(p, r"Elegir (mi )?archivo") or hay(p, r"Sí, la subo ahora"):
+                break
+            p.wait_for_timeout(1000)
+        if hay(p, r"Sí, la subo ahora"):
+            toco(p, r"Sí, la subo ahora", "G1: «Sí, la subo ahora»")
+        veo(p, r"Traer desde Excel", "G1: debe abrir «Traer desde Excel»", espera=12)
+        with p.expect_file_chooser(timeout=15000) as fc:
+            toco(p, r"^Elegir (mi )?archivo$", "G1: tocar «Elegir mi archivo»")
+        fc.value.set_files(ruta)
+        p.wait_for_timeout(4000)
+        veo(p, r"Revisa lo que leímos", "G1: tras subir la lista debe salir «Revisa lo que leímos»", espera=25)
+        p.wait_for_timeout(1500)
+        if hay(p, r"¿Cuánto vale cada número\?"):
+            g.escribir_libre(p, r"Valor del número", "1000")
+        espera_resumen(p, "G1")
+        for _ in range(8):
+            if hay(p, r"¿Tú estás en la lista\?"):
+                break
+            g.rodar(p, 450)
+            p.wait_for_timeout(500)
+        g.opt(p, r"^Sí, soy esta fila", 6)
+        p.wait_for_timeout(1200)
+        if not g.opt(p, r"^Las llevo yo", 8):
+            raise Falla("G1: en «¿Cómo van a entrar?» no está «Las llevo yo»", leido(p), "")
+        p.wait_for_timeout(800)
+        toco(p, r"^Seguir$", "G1: tocar «Seguir» tras la revisión")
+        p.wait_for_timeout(3000)
+        creado = False
+        for vuelta in range(40):
+            if _r25_san(R):
+                break
+            t = pregunta_actual(p)
+            if t is None:
+                p.wait_for_timeout(1500)
+                continue
+            if t.startswith("Así queda"):
+                if creado:
+                    p.wait_for_timeout(2500)
+                    continue
+                toco(p, r"^Crear san$", "G1: tocar «Crear san»", espera=8)
+                creado = True
+                p.wait_for_timeout(5000)
+                continue
+            if t.startswith("¿Cómo se llama"):
+                g.escribir_libre(p, r"Nombre del san", nombre_san)
+                toco(p, r"^Seguir$", "G1: «Seguir» tras el nombre", espera=8)
+            elif t.startswith("¿De cuánto es"):
+                g.escribir_libre(p, r"Cuota en RD|Cada número paga", "1000")
+                toco(p, r"^Seguir$", "G1: «Seguir» tras la cuota", espera=8)
+            elif t.startswith("¿A quién se le paga"):
+                toco(p, r"^A mí, y yo entrego", "G1: «A mí, y yo entrego»", espera=8)
+            elif t.startswith("¿Cobras comisión"):
+                toco(p, r"^Sí(\s|$)", "G1: «Sí» a la comisión", espera=8)
+                p.wait_for_timeout(1000)
+                veo(p, r"Porcentaje de cada entrega", "G1: debe salir «Porcentaje de cada entrega»", espera=8)
+                toco(p, r"^Seguir$", "G1: «Seguir» tras la comisión", espera=8)
+            elif t.startswith("¿Cuándo se rifa") or t.startswith("¿Cómo se decide"):
+                raise Falla(f"G1: un san que se migra no debe preguntar «{t}»", leido(p), "")
+            else:
+                responder(p, t, nombre_san, True, a_mano=True)
+            p.wait_for_timeout(1500)
+        san = _r25_san(R)
+        exige(san is not None, "G1: la app no creó el san", p, "0 sanes de la cuenta")
+        E["sid"] = san["id"]
+    etapa([], crear)   # si falla, lo que depende del san lo avisa cada etapa de abajo
+
+    def empezar():
+        sid = E["sid"]
+
+        def faltan():
+            return [m for m in (g.sdb(f"miembros?san_id=eq.{sid}&select=id,rol,sin_app") or []) if m.get("rol") != "organizadora" and not m.get("sin_app")]
+        if faltan():
+            q0 = g.a_san(R, nombre_san)
+            toco(q0, r"^Miembros$", "G1: pestaña «Miembros»", espera=8)
+            q0.wait_for_timeout(1500)
+            for _ in range(10):
+                if not hay(q0, r"^La llevo yo$"):
+                    g.rodar(q0, 450)
+                    q0.wait_for_timeout(400)
+                    if not hay(q0, r"^La llevo yo$"):
+                        break
+                tocar(q0, r"^La llevo yo$", espera=5)
+                q0.wait_for_timeout(2500)
+                if not faltan():
+                    break
+        q = g.a_san(R, nombre_san)
+        E["q"] = q
+        toco(q, r"^Empezar el san", "G1: tocar «Empezar el san»", espera=12)
+        veo(q, r"¿Hasta dónde va tu san\?", "G1: debe salir «¿Hasta dónde va tu san?»", espera=15)
+        q.wait_for_timeout(1500)
+        toco(q, r"Dora", "G1: tocar la fecha 3", espera=8)
+        q.wait_for_timeout(1500)
+        cap("g1-06-hasta-donde-va", q)
+        toco(q, r"^Seguir$", "G1: tocar «Seguir»", espera=8)
+        veo(q, r"¿Alguien quedó debiendo\?", "G1: debe salir «¿Alguien quedó debiendo?»", espera=12)
+        toco(q, r"^Sí, hay quien debe", "G1: tocar «Sí, hay quien debe»", espera=8)
+        q.wait_for_timeout(1500)
+        veo(q, r"Al día", "G1: debe salir la lista con «Al día»", espera=8)
+        toco(q, r"^Más$", "G1: sumar 1 cuota a una persona", espera=8, indice=0)
+        q.wait_for_timeout(1000)
+        cap("g1-07-alguien-debiendo", q)
+        toco(q, r"^Migrar san$", "G1: tocar «Migrar san»", espera=8)
+        for _ in range(24):
+            s2 = (g.sdb(f"sanes?id=eq.{sid}&select=migracion") or [{}])[0]
+            if s2.get("migracion") == "hecha":
+                break
+            q.wait_for_timeout(1500)
+        exige(s2.get("migracion") == "hecha", "G1: tras «Migrar san» el san no quedó migrado", q, str(s2))
+        q.wait_for_timeout(2500)
+    def empezar_si_hay_san():
+        exige("sid" in E, "G1: no se pudo crear el san migrado", None, "")
+        empezar()
+    etapa(["g1-06-hasta-donde-va", "g1-07-alguien-debiendo"], empezar_si_hay_san)
+    migrado = (g.sdb(f"sanes?id=eq.{E['sid']}&select=migracion") or [{}])[0].get("migracion") == "hecha" if "sid" in E else False
+
+    def este_mes():
+        exige(migrado, "G1: el san no quedó migrado", None, "")
+        q = g.a_san(R, nombre_san)
+        toco(q, r"^Este mes$", "G1: pestaña «Este mes»", espera=8)
+        q.wait_for_timeout(2500)
+        for _ in range(10):
+            if hay(q, r"Atrasadas"):
+                break
+            g.rodar(q, 450)
+            q.wait_for_timeout(400)
+        cap("g1-08-este-mes", q)
+    etapa(["g1-08-este-mes"], este_mes)
+
+    def pagos():
+        exige(migrado, "G1: el san no quedó migrado", None, "")
+        pg = g.abrir(R)
+        toco(pg, r"^Pagos$", "G1: pestaña «Pagos»", espera=10)
+        pg.wait_for_timeout(2500)
+        for _ in range(14):
+            if hay(pg, r"Pagado antes de MiSan"):
+                break
+            g.rodar(pg, 450)
+            pg.wait_for_timeout(400)
+        exige(hay(pg, r"Pagado antes de MiSan"), "G1: «Pagado antes de MiSan» no salió en «Pagos»", pg, "")
+        cap("g1-09-pagos-antes", pg)
+    etapa(["g1-09-pagos-antes"], pagos)
+
+    def inicio():
+        exige(migrado, "G1: el san no quedó migrado", None, "")
+        p = g.abrir(R)
+        cap("g1-10-inicio-con-san", p)
+    etapa(["g1-10-inicio-con-san"], inicio)
+
+    # ---- 5. Perfil (arriba, medio, abajo), «Tu celular» y avisos por WhatsApp
+    def perfil():
+        p = g.abrir(R)
+        ir_perfil(p, "G1")
+        cap("g1-11-perfil-arriba", p)
+        antes = u.leidos(p)
+        g.rodar(p, 500)
+        p.wait_for_timeout(700)
+        if u.leidos(p) == antes:
+            sin("g1-12-perfil-medio", "el Perfil cabe entero sin scroll")
+            sin("g1-13-perfil-abajo", "el Perfil cabe entero sin scroll")
+            return
+        cap("g1-12-perfil-medio", p)
+        g.rodar(p, 4000)
+        p.wait_for_timeout(700)
+        cap("g1-13-perfil-abajo", p)
+    etapa(["g1-11-perfil-arriba", "g1-12-perfil-medio", "g1-13-perfil-abajo"], perfil)
+
+    def celular():
+        p = g.abrir(R)
+        ir_perfil(p, "G1")
+        toco(p, r"^Celular", "G1: fila «Celular» de Perfil", espera=10)
+        veo(p, r"Tu celular", "G1: debe abrirse «Tu celular»", espera=15)
+        cap("g1-14-tu-celular", p)
+    etapa(["g1-14-tu-celular"], celular)
+
+    def avisos():
+        p = g.abrir(R)
+        ir_avisos(p, "G1")
+        cap("g1-15-avisos-whatsapp", p)
+    etapa(["g1-15-avisos-whatsapp"], avisos)
+
+    # ---- 6. escritorio 1280×800: Inicio y el san migrado (al final se vuelve a 390×844)
+    pd = None
+
+    def escritorio():
+        nonlocal pd
+        pd = g.abrir(R)
+        pd.set_viewport_size({"width": 1280, "height": 800})
+        pd.wait_for_timeout(2500)
+        cap("g1-16-escritorio-inicio-con-san", pd)
+        exige(migrado, "G1: el san no quedó migrado", None, "")
+        tocar_en_riel(pd, "Sanes", "G1: «Sanes» en el riel")
+        pd.wait_for_timeout(1500)
+        tocar(pd, re.escape(nombre_san), espera=10)
+        esperar(pd, r"Este mes|Cobros|Más opciones", espera=25)
+        pd.wait_for_timeout(2500)
+        cap("g1-17-escritorio-san-migrado", pd)
+    try:
+        etapa(["g1-16-escritorio-inicio-con-san", "g1-17-escritorio-san-migrado"], escritorio)
+    finally:
+        if pd is not None:
+            try:
+                pd.set_viewport_size({"width": 390, "height": 844})
+                pd.wait_for_timeout(800)
+            except Exception:
+                pass
+    print(f"G1 capturas tomadas: {len(capt)} de 17", flush=True)
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("G1", g1)]
 PENDIENTES = {}
 
 
@@ -4397,6 +4682,8 @@ def correr(G=None):
     quedan = []
     for nombre, fn in RECORRIDOS:
         if solo and not re.fullmatch(rf"(?:{solo})", nombre):
+            continue
+        if nombre.startswith("G") and not solo:   # las galerías (G…) no son de aceptación: solo corren si `ACEPTACION_SOLO` las nombra
             continue
         if nombre in PENDIENTES and os.environ.get("ACEPTACION_R3") != "1":
             print(f"ACEPTACION {nombre} PENDIENTE — {PENDIENTES[nombre]}", flush=True)
