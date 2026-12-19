@@ -262,7 +262,8 @@ def accesos_alta_a_medida_y_quitar(nav, base):
     expect(p.locator("#panel")).to_contain_text("Ana Soporte Ejemplo")
     expect(p.locator("#panel")).to_contain_text("Dueño Ejemplo · Tú")
     expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(1)  # sin botón en la fila propia
-    expect(p.locator("#panel")).to_contain_text("Control: Resumen, Personas, Avisos, Reportes")
+    expect(p.locator("#panel")).to_contain_text("Control en todo")
+    expect(p.locator("#panel")).to_contain_text("Control: Reportes · Solo ver: Resumen, Personas")
     p.fill("#panel input[type=email]", "nueva@ejemplo.test")
     p.locator("#panel select[aria-label=Rol]").select_option("dueno")
     expect(p.locator("#panel .alerta-campo")).to_contain_text("Un dueño puede dar y quitar accesos")
@@ -610,7 +611,7 @@ def whatsapp_pausar_con_confirmacion_y_reanudar(nav, base):
     expect(p.locator("#menu button[data-sec=avisos]")).to_have_attribute("data-alerta", "1")
     assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_pausado", "p_valor": "si"}]
     p.get_by_role("button", name="Reanudar los envíos").click()
-    expect(p.locator("#panel .canal-estado")).to_contain_text("Encendido")
+    expect(p.locator("#panel .canal-whatsapp .canal-estado")).to_contain_text("Encendido")
     expect(p.locator("#menu button[data-sec=avisos]")).not_to_have_attribute("data-alerta", "1")
     assert api.llamadas_a("admin_avisos_guardar")[-1] == {"p_clave": "wa_pausado", "p_valor": "no"}
     c.limpio(); c.cerrar()
@@ -630,7 +631,7 @@ def whatsapp_limites_un_solo_boton_deshabilitado_al_inicio(nav, base):
     expect(p.locator("#panel")).to_contain_text("Entre 1 y 2000.")
     expect(p.locator("#panel")).to_contain_text("Entre 1 y 100.")
     expect(p.locator("#panel")).to_contain_text("«San de los vecinos» tiene 10 personas: quien cobra recibe hasta 9 avisos en un día, así que el tope debe ser 9 o más.")
-    expect(p.locator("#panel .alerta-campo").first).to_contain_text("El tope (3) no alcanza para «San de los vecinos».")
+    expect(p.locator("#panel .alerta-campo", has_text="no alcanza")).to_contain_text("El tope (3) no alcanza para «San de los vecinos».")
     expect(p.get_by_label("Tope por persona al día")).to_have_attribute("max", "100")
     assert _boton_limites(p).bounding_box()["height"] >= 44
     c.limpio(); c.cerrar()
@@ -739,7 +740,7 @@ def whatsapp_periodo_gratis_confirma_y_rechaza_fechas_pasadas(nav, base):
 def whatsapp_tope_por_persona_bajo_pide_confirmar(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
     p.get_by_label("Tope por persona al día").fill("5")
-    expect(p.locator(".alerta-campo").first).to_contain_text("El tope (5) no alcanza")
+    expect(p.locator(".alerta-campo", has_text="no alcanza")).to_contain_text("El tope (5) no alcanza")
     _boton_limites(p).click()
     expect(p.locator(".confirma")).to_contain_text("quien cobra recibe como máximo 5 de 9")
     p.click(".confirma-no")
@@ -930,16 +931,16 @@ def reportes_vinculo_directo_y_atras_del_navegador(nav, base):
     p.goto(base + "/index.html#reportes/39")
     expect(p.locator("#panel .reporte-ficha")).to_contain_text("No me llegó el código al correo.")
     p.goto(base + "/index.html#personas/persona/p1")
-    expect(p.locator("#panel h1")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
     expect(p.locator("#panel")).to_contain_text("WhatsApp vinculado")
     expect(p.locator("#panel")).to_contain_text("Reportes de esta persona")
     expect(p.locator("#panel")).to_contain_text("Avisos que le fallaron")
     p.locator(".fila", has_text="San de los vecinos").click()
-    expect(p.locator("#panel h1")).to_have_text("San de los vecinos")
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("San de los vecinos")
     expect(p.locator("#panel .ronda .puesto")).to_have_count(2)
     expect(p.get_by_role("button", name="Volver a Carmen Peña Ejemplo")).to_be_visible()
     p.go_back()
-    expect(p.locator("#panel h1")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
     c.limpio(); c.cerrar()
 
 
@@ -988,6 +989,24 @@ def menu_de_telefono_a_la_vista(nav, base):
     expect(p.locator("#menu .menu-mas")).to_have_attribute("aria-current", "page")
     expect(p.get_by_role("button", name="Quién entra")).to_be_hidden()
     c.limpio(); c.cerrar()
+
+
+DESBORDE = """() => {
+  const ancho = document.documentElement.clientWidth; const malos = [];
+  if (document.documentElement.scrollWidth > ancho) { malos.push('página ' + document.documentElement.scrollWidth); }
+  document.querySelectorAll('#panel *, .barra *').forEach(e => {
+    if (e.closest('#menu') || !e.getClientRects().length) { return; }
+    const r = e.getBoundingClientRect();
+    if (r.right > ancho + 0.5) { malos.push((e.className || e.tagName) + ' ' + Math.round(r.right)); }
+    const cs = getComputedStyle(e);
+    const aposta = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none' || r.width <= 1;  // recorte con «…» o texto solo para lectores
+    if (e.scrollWidth > e.clientWidth + 1 && cs.overflowX === 'hidden' && !aposta) { malos.push('cortado ' + (e.className || e.tagName)); }
+  });
+  document.querySelectorAll('#panel .btn, #panel .filtros button, #panel .segmento button').forEach(b => {
+    if (b.getClientRects().length && b.getBoundingClientRect().height > 52) { malos.push('botón en dos líneas: ' + b.textContent); }
+  });
+  return malos.slice(0, 8);
+}"""
 
 
 @prueba
@@ -1264,6 +1283,41 @@ def opiniones_en_escritorio_y_reportes_sigue_igual(nav, base):
     p.get_by_role("button", name="Volver a Reportes").click()
     expect(p.locator("#panel .selector-reportes")).to_be_visible()
     expect(p.locator("#panel .reporte-ficha")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+@prueba
+def resumen_servidor_sin_revisar_y_pausa_con_reanudar(nav, base):
+    d = resumen_con(salud={"estado": "bien", "cuando": sim._hace(3 * 86400), "vencida": True})
+    d.update(wa_datos(pausado=True, pausado_desde=sim._hace(3600), pausado_por="Dueño Ejemplo"))
+    api = sim.Api(datos=d); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    expect(p.locator("#panel .salud")).to_contain_text("Sin revisar desde hace 3 días")
+    expect(p.locator("#panel .salud")).not_to_contain_text("Servidor bien")
+    expect(p.locator("#panel .atencion", has_text="WhatsApp en pausa")).to_contain_text("por Dueño Ejemplo")
+    expect(p.locator("#panel .atencion", has_text="Servidor sin revisar")).to_be_visible()
+    expect(p.locator("#menu button[data-sec=avisos]")).to_have_attribute("data-alerta", "1")
+    p.get_by_role("button", name="Reanudar", exact=True).click()
+    assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_pausado", "p_valor": "no"}]
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def entrada_ofrece_reenviar_el_codigo(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    expect(p.locator("#codigo-reenviar")).to_be_visible()
+    expect(p.locator("#codigo-reenviar")).to_contain_text("otro código")
+    p.fill("#in-codigo", CODIGO); p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-codigo")).to_contain_text("¿Perdiste el teléfono")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def personas_busca_por_telefono_y_dice_que_se_puede(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Personas y sanes")
+    expect(p.locator("input[type=search]")).to_have_attribute("placeholder", "Nombre, correo completo o teléfono")
+    p.fill("input[type=search]", "8095550100")
+    p.wait_for_timeout(700)
+    expect(p.locator("#panel")).to_contain_text("Carmen")
+    assert api.llamadas_a("admin_personas")[-1]["p_buscar"] == "8095550100"
     c.limpio(); c.cerrar()
 
 

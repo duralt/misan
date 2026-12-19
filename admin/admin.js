@@ -1698,7 +1698,7 @@
         return rpc('admin_reportes', { p_estado: estado, p_limite: 50, p_desde: d0, p_sin_prueba: !conPrueba }).then(function (d) {
           var fs = d.filas || [], total = d.total | 0;
           acum = acum.concat(fs);
-          var hallado = fs.some(function (x) { return x.id === deepId; });
+          var hallado = fs.some(function (x) { return String(x.id) === String(deepId); });
           var nuevo = d0 + fs.length;
           if (!hallado && fs.length && nuevo < total) { return sig(nuevo); }
           return { filas: acum, total: total };
@@ -1754,7 +1754,7 @@
         alCargar: function (filas) {
           var g = null;
           if (deepId) {
-            g = filas.filter(function (x) { return x.ids.indexOf(deepId) >= 0; })[0];
+            g = filas.filter(function (x) { return x.ids.some(function (i) { return String(i) === String(deepId); }); })[0];
             deepId = null;
             if (g) { elegir(g, porId[g.r.id], false); porId[g.r.id].scrollIntoView({ block: 'center' }); }
             else { aviso('Ese reporte ya no está en la lista.'); }

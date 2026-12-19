@@ -784,3 +784,5 @@ button.fila-simple{cursor:pointer}
   *{scroll-behavior:auto!important}
 }
 .ayuda-perdido{margin-top:18px}
+.reporte-ficha .segmento{flex-wrap:wrap}
+.reporte-ficha .segmento button{flex:1 1 40%;min-width:0;padding:0 8px}
