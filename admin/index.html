@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light">
 <title>MiSan · Back office</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -45,6 +46,7 @@
       </label>
       <p id="codigo-error" class="error" role="alert" hidden></p>
       <button class="btn btn-principal" type="submit">Entrar</button>
+      <button id="codigo-reenviar" class="btn btn-secundario" type="button">Enviarme otro código</button>
       <button id="codigo-otro" class="btn btn-texto" type="button">Usar otro correo</button>
     </form>
   </section>
@@ -81,6 +83,7 @@
       <p id="mfa-codigo-error" class="error" role="alert" hidden></p>
       <button class="btn btn-principal" type="submit">Entrar</button>
     </form>
+    <p class="ayuda ayuda-perdido">¿Perdiste el teléfono o la aplicación de códigos? Pídele a otra persona con acceso de dueño que reinicie tu segundo paso en el servidor; después vuelves a vincular una aplicación nueva.</p>
   </section>
 
   <div id="v-app" class="vista vista-app" hidden>
@@ -88,16 +91,7 @@
   </div>
 </main>
 
-<div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
-
-<dialog id="dlg" class="dlg" aria-labelledby="dlg-titulo">
-  <h2 id="dlg-titulo"></h2>
-  <p id="dlg-texto"></p>
-  <div class="dlg-botones">
-    <button id="dlg-no" class="btn btn-secundario" type="button">Cancelar</button>
-    <button id="dlg-si" class="btn btn-principal" type="button">Confirmar</button>
-  </div>
-</dialog>
+<div id="aviso" class="aviso" hidden></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="admin.js"></script>
