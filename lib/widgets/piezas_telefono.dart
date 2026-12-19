@@ -249,7 +249,7 @@ class EtiquetaSeccion extends StatelessWidget {
                 texto.toUpperCase(),
                 style: TextStyle(
                   fontFamily: familiaLetra,
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.0,

@@ -89,6 +89,14 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
   /// Se puede guardar si lo escrito es válido y distinto de lo guardado.
   bool get _puede => !_guardando && _campo.e164 != null && _campo.e164 != _actual;
 
+  /// Por qué «Guardar» está apagado (0.41.1, F30); nada si está encendido o guardando.
+  String? _razonSinGuardar() {
+    if (_guardando || _puede) return null;
+    if (_campo.vacio) return 'Escribe tu celular para poder guardarlo.';
+    if (_campo.e164 == null) return 'Revisa el número para poder guardarlo.';
+    return 'Es el número que ya tienes guardado.';
+  }
+
   Future<void> _guardar(String e164) async {
     if (_guardando) return;
     setState(() {
@@ -123,11 +131,16 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
         builder: (BuildContext context, Widget? _) {
           if (celularPropio.noDisponible) return const SingleChildScrollView(child: HojaProximaEntrega());
           final List<Widget> validacion = _validacion(t);
+          final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
+          final String? razon = _razonSinGuardar();
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: <Widget>[
+              // El estado de la validación va ARRIBA (0.41.1, F67): debajo de un botón apagado nadie lo lee.
+              if (validacion.isNotEmpty) ...<Widget>[...validacion, const SizedBox(height: 20)],
               CampoCelular(
                 controlador: _campo,
+                sinBandera: true,
                 decoracion: campo('Tu celular personal',
                     errorText: _campo.malo ? _campo.textoDeError : _error),
                 alCambiar: (String _) => setState(() => _error = null),
@@ -135,9 +148,14 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
               const SizedBox(height: 12),
               Text(
                 'Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan.',
-                style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+                style: suave,
               ),
+              if (celularPropio.telefono != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('Si cambias el número, tendrás que validarlo otra vez por WhatsApp.', style: suave),
+              ],
               const SizedBox(height: 16),
+              if (razon != null) ...<Widget>[Text(razon, style: suave), const SizedBox(height: 8)],
               FilledButton(
                 onPressed: _puede ? () => _guardar(_campo.e164!) : null,
                 child: _guardando
@@ -149,7 +167,6 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
                   onPressed: _guardando ? null : () => _guardar(''),
                   child: const Text('Quitar mi celular'),
                 ),
-              if (validacion.isNotEmpty) ...<Widget>[const SizedBox(height: 24), ...validacion],
             ],
           );
         },

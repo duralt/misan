@@ -4,7 +4,7 @@ import '../../real/whatsapp_real.dart';
 import '../../widgets/boton_volver.dart';
 import 'whatsapp_bloque.dart';
 
-/// «Avisos a ti» en la versión conectada (0.35.0): por ahora, conectar o quitar los avisos por WhatsApp.
+/// «Avisos por WhatsApp» (antes «Avisos a ti») en la versión conectada (0.35.0): por ahora, conectar o quitar los avisos por WhatsApp.
 class PantallaAvisosTiReal extends StatefulWidget {
   const PantallaAvisosTiReal({super.key});
 
@@ -30,7 +30,7 @@ class _EstadoAvisosTiReal extends State<PantallaAvisosTiReal> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Avisos a ti'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: const Text('Avisos por WhatsApp'), leading: BotonVolver('/perfil')),
       body: ListenableBuilder(
         listenable: _wa,
         builder: (BuildContext context, Widget? _) {

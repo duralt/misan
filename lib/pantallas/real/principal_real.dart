@@ -26,6 +26,7 @@ import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../version/aviso_apk.dart' show AvisoApkEnInicio;
+import '../../servidor/modo.dart' show esEntornoDePrueba;
 import '../../version/version.dart';
 import '../../widgets/banda.dart';
 import '../../widgets/barra_pestanas.dart';
@@ -1148,6 +1149,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         inicio: const CuadritoIcono(IconoMiSan.telefono),
         titulo: 'Celular',
         subtitulo: textoProximaEntrega,
+        flecha: true,
         alTocar: () => hojaProximaEntrega(context),
       );
     }
@@ -1159,7 +1161,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       subtituloIcono: tel != null && celularPropio.validado ? Icons.check_rounded : null,
       subtituloColor: tel != null && celularPropio.validado ? context.col.exito : null,
       fin: tel == null ? null : _valor(t, celularBonito(tel)),
-      flecha: tel == null,
+      flecha: true,
       subtituloAncho: tel != null,
       alTocar: () => Navigator.of(context).pushNamed('/perfil/celular'),
     );
@@ -1172,9 +1174,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     return Column(
       children: <Widget>[
         if (esEscritorio(context))
-          BandaPestana(titulo: 'Perfil', subtitulo: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes)
+          BandaPestana(titulo: 'Perfil', subtitulo: 'Tu cuenta')
         else
-          CabeceraPestana(titulo: 'Perfil', linea: _resumenSanes.isEmpty ? 'Tu cuenta' : _resumenSanes),
+          CabeceraPestana(titulo: 'Perfil', linea: 'Tu cuenta'),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Padding(
@@ -1199,18 +1201,13 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     ],
                   ),
                 ),
-                Grupo(titulo: 'Tu cuenta', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: 'Sobre ti', sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.persona),
                     titulo: 'Nombre',
                     fin: _valor(t, p?.nombreCompleto ?? ''),
                     flecha: true,
                     alTocar: () => _cambiarNombre(context),
-                  ),
-                  Fila(
-                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Correo',
-                    fin: _valor(t, correo),
                   ),
                   _filaCelular(context, t),
                   Fila(
@@ -1221,7 +1218,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     alTocar: () => Navigator.of(context).pushNamed('/cuenta'),
                   ),
                 ]),
-                Grupo(titulo: 'Avisos', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: 'Ajustes', sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.campana),
                     titulo: 'Avisos por WhatsApp',
@@ -1231,8 +1228,6 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                   ),
-                ]),
-                Grupo(titulo: 'Apariencia', sangria: 72, hijos: <Widget>[
                   ListenableBuilder(
                     listenable: apariencia,
                     builder: (BuildContext context, Widget? _) => Fila(
@@ -1283,7 +1278,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     alTocar: () => Navigator.of(context).pushNamed('/reportar', arguments: '/perfil'),
                   ),
                   Fila(
-                    inicio: const CuadritoIcono(IconoMiSan.verificado),
+                    inicio: const CuadritoIcono(IconoMiSan.gente),
                     titulo: 'Opinar sobre MiSan',
                     subtitulo: 'Pon una nota del 1 al 5',
                     flecha: true,
@@ -1315,7 +1310,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    '$textoVersion · versión conectada de prueba',
+                    esEntornoDePrueba ? '$textoVersion · versión conectada de prueba' : textoVersion,
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
