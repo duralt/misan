@@ -171,6 +171,15 @@ void main() {
       f.respuestasRpc['mi_celular'] = <Object?>[
         <String, Object?>{'telefono': '+18095550142', 'validado': validado},
       ];
+      f.respuestasRpc['wa_estado'] = <String, Object?>{
+        'disponible': true,
+        'vinculado': false,
+        'esperando_confirmacion': false,
+        'termina_en': null,
+        'desde': null,
+        'celular_validado': validado,
+        'numero': '18095550100',
+      };
       prepararReal(f);
       ventana(tester, 390, 2000);
       // Por Perfil, que es quien lee el celular del servidor.
