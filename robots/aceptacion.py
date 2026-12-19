@@ -4416,8 +4416,9 @@ def r25():
     quien = "Tú" if deudora["nombre"].startswith("Ana Migrada") else deudora["nombre"].split()[0]
     exige(re.search(rf"Debe de antes: {quien}[^|;]*, 1 cuota", hoja) is not None,
           f"R25 paso 8: la hoja «¿Pasamos tu san así?» debe decir que {quien} debe 1 cuota («Debe de antes: {quien}, 1 cuota»)", q, hoja[:200])
-    exige(re.search(rf"{quien}[^|]{{0,20}}? debe 1 cuota", final) is not None,
-          f"R25 paso 8: la pantalla final debe decir «{quien} debe 1 cuota»", q, final[:200])
+    dicho = "Tú debes 1 cuota" if quien == "Tú" else f"{quien}[^|]{{0,20}}? debe 1 cuota"
+    exige(re.search(dicho, final) is not None,
+          f"R25 paso 8: la pantalla final debe decir quién debe («{'Tú debes' if quien == 'Tú' else quien + ' debe'} 1 cuota»)", q, final[:200])
     q = g.a_san(R, nombre_san)
     toco(q, r"^Ahora$", "R25 paso 10: pestaña «Ahora» (antes «Este mes»)", espera=8)
     q.wait_for_timeout(2500)

@@ -271,6 +271,11 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
       deben.add((miembroId: fila, cuotas: q.cuotas));
     }
     setState(() => _error = null);
+    // Los nombres se fijan ANTES de pasar el san: al recargarse, «yo» ya no es el mismo objeto y saldría el nombre.
+    final List<String> debenDichos = <String>[
+      for (final ({Miembro miembro, int cuotas}) q in quienes)
+        q.miembro == yo ? 'Tú debes ${_cuotas(q.cuotas)}' : '${q.miembro.corto} debe ${_cuotas(q.cuotas)}',
+    ];
     if (!await _confirmar(hasta, quienes) || !mounted) return;
     setState(() {
       _migrando = true;
@@ -282,9 +287,7 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
       _olvidar();
       setState(() {
         _hastaHecho = hasta;
-        _debenHechos = <String>[
-          for (final ({Miembro miembro, int cuotas}) q in quienes) '${_nombreDe(q.miembro)} debe ${_cuotas(q.cuotas)}',
-        ];
+        _debenHechos = debenDichos;
         _paso = 2;
       });
     } on ErrorDeServidor catch (e) {
