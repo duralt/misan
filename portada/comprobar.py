@@ -26,9 +26,18 @@ exige("https://app.misan.do/" in h, "falta: https://app.misan.do/")
 for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"', "Pruébalo aquí mismo", 'id="pruebalo"', "#pruebalo"):
     exige(t not in h, "no debe estar: " + t)
 exige("Otro monto" in h, "falta: Otro monto")
-exige("Ver la historia animada" not in h, "no debe estar: Ver la historia animada (la película arranca sola)")
-exige("Detener la animación" in h, "falta: Detener la animación")
+exige("Detener la animación" not in h, "no debe estar: Detener la animación (la película va en «Cómo funciona», con «Pausar»)")
+exige("Pausar" in h and "prefers-reduced-motion" in h, "la película debe tener «Pausar» y respetar «reducir movimiento»")
 exige("Mira cómo funciona" in texto, "falta: Mira cómo funciona")
+# La oferta es el h1, fija desde el primer segundo, y la calculadora va arriba (decisión del 18 dic).
+m1 = re.search(r"<h1[^>]*>(.*?)</h1>", vis, re.S)
+exige(m1 and "cada quien ve cuánto pone, cuándo cobra y quién ya pagó" in m1.group(1), "el h1 debe ser la oferta: «Tu san claro: cada quien ve…»")
+exige(vis.find('id="calcula"') < vis.find('id="metas"'), "la calculadora (#calcula) va en la apertura, antes de las metas")
+exige(vis.find('id="peli"') > vis.find('id="como-funciona"') > 0, "la película va dentro de «Cómo funciona»")
+exige("ganancia" not in texto.lower(), "la palabra es «comisión», nunca «ganancia»")
+exige("https://app.misan.do/#/nuevo" in h, "falta: el botón que abre «Nuevo san» con los datos de la calculadora")
+exige("https://misan.do/android/" in h, "falta: el enlace «MiSan para Android (piloto)»")
+exige("fonts.googleapis.com" not in h, "las fuentes van en portada/fuentes/, no en Google Fonts")
 ids = re.findall(r'\sid="([^"]+)"', vis)
 repetidos = sorted(set(i for i in ids if ids.count(i) > 1))
 exige(not repetidos, "ids repetidos en la página: " + ", ".join(repetidos))
@@ -52,6 +61,19 @@ for r in sorted(refs & disco):
 exige('preload="none"' in vis, 'el reproductor debe llevar preload="none" (nada se descarga hasta tocar)')
 exige("VIDEO_URL" not in h, "no debe estar: VIDEO_URL")
 exige("Míralo en vídeo" in texto, "falta: Míralo en vídeo")
+
+# Fuentes propias: lo que la página nombra existe, lleva huella y en la carpeta no sobra nada (más las licencias).
+FUE = os.path.join(os.path.dirname(RUTA), "fuentes")
+frefs = set(re.findall(r"fuentes/([a-z0-9.-]+\.woff2)", h))
+fdisco = set(os.listdir(FUE)) if os.path.isdir(FUE) else set()
+exige(frefs, "faltan las fuentes en portada/fuentes/")
+for r in sorted(frefs - fdisco):
+    fallos.append("la página nombra fuentes/%s y ese archivo no existe" % r)
+for r in sorted(fdisco - frefs - {"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"}):
+    fallos.append("sobra en portada/fuentes: %s (la página no lo usa)" % r)
+for r in sorted(frefs):
+    exige(re.search(r"\.[0-9a-f]{8}\.woff2$", r), "sin huella de 8 cifras en el nombre: fuentes/" + r)
+exige({"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"} <= fdisco, "faltan las licencias de las fuentes en portada/fuentes/")
 
 # Vista previa al compartir el enlace (WhatsApp, Facebook…): imagen con huella, que existe, ligera y de 1200×630.
 COMP = os.path.join(os.path.dirname(RUTA), "compartir")
