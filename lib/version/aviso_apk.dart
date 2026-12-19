@@ -556,12 +556,12 @@ class _NovedadesApk extends StatelessWidget {
                   padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.only(right: 8)),
                 ),
                 onPressed: aviso.verNotas,
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Flexible(child: Text(textoVerLink)),
-                    SizedBox(width: 8),
-                    _FlechaLinea(),
+                    const SizedBox(width: 8),
+                    const _FlechaLinea(),
                   ],
                 ),
               ),
