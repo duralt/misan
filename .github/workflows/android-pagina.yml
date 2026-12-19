@@ -1,0 +1,63 @@
+# Rehace la página https://<portada>/android/ (lo nuevo de la versión publicada) con la plantilla de infra/ que ya
+# está en el servidor, SIN subir otra APK: sirve cuando cambia la página (letra, vista previa al compartir, textos de
+# la plantilla) y la versión sigue siendo la misma. El .apk y ultima.json quedan como estaban.
+# Antes: «Servidor · instalar o poner al día» con la infra nueva.
+name: Android · rehacer la página
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: 'Qué servidor'
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  pagina:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_USER: misan
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Rehacer la página y comprobarla desde fuera
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -euo pipefail
+          portada="$(ssh servidor "grep -m1 '^PORTADA_HOST=' /opt/misan/$ENTORNO/.env 2>/dev/null | cut -d= -f2- | tr -d \"'\\\"\"" || true)"
+          [[ "$portada" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "::error::El entorno «$ENTORNO» no tiene portada"; exit 1; }
+          # La versión publicada, como la ve un teléfono.
+          ver="$(curl -fsS --max-time 20 "https://$portada/android/ultima.json?t=$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+          [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::No entiendo la versión publicada"; exit 1; }
+          notas="novedades/$ver.json"
+          [ -f "$notas" ] || { echo "::error::Falta $notas en main"; exit 1; }
+          remoto="/tmp/misan-notas-pagina-$GITHUB_RUN_ID.json"
+          scp -q "$notas" "servidor:$remoto"
+          ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO --pagina $remoto; rc=\$?; rm -f $remoto; exit \$rc" | tail -n 3
+          pagina="https://$portada/android/"
+          html="$(curl -fsS --max-time 20 "$pagina?t=$GITHUB_RUN_ID")"
+          grep -q "MiSan para Android" <<<"$html" && grep -qF "MiSan-$ver-" <<<"$html" \
+            || { echo "::error::La página no muestra la $ver"; exit 1; }
+          grep -q '<meta property="og:image" content="https://[^"]*/icons/Icon-512.png">' <<<"$html" \
+            || { echo "::error::La página no trae la imagen de la vista previa (og:image)"; exit 1; }
+          csp="$(curl -fsSI --max-time 20 "$pagina" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p' | head -n 1)"
+          [[ "$csp" == *"font-src 'self'"* && "$csp" == *"frame-ancestors 'none'"* ]] || { echo "::error::CSP inesperada en /android/: $csp"; exit 1; }
+          for f in $(grep -oE '/android/fuentes/[a-z0-9-]+\.woff2' <<<"$html" | sort -u); do
+            tipo="$(curl -fsSI --max-time 20 "https://$portada$f" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Tt]ype: //p' | head -n 1)"
+            [ "$tipo" = "font/woff2" ] || { echo "::error::$f no sale como font/woff2 (tipo: $tipo)"; exit 1; }
+          done
+          echo "::notice::Página $pagina rehecha para la $ver (vista previa con el ícono, letra de la marca)"
