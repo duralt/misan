@@ -40,10 +40,16 @@ generar_pagina_android() {
   local anio="${fecha%%-*}" mes dia meses=(ene feb mar abr may jun jul ago sep oct nov dic) linea
   mes="${fecha:5:2}"; dia="${fecha:8:2}"
   local fecha_es="$((10#$dia)) ${meses[$((10#$mes - 1))]} ${anio}"
-  local entrar="" entrar_pie=""
+  local entrar="" entrar_pie="" compartir=""
   if [[ "$app" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
     entrar="<a class=\"entrar\" href=\"https://${app}/\">Entrar</a>"
     entrar_pie="<a href=\"https://${app}/\">Entrar</a>"
+    # La vista previa de WhatsApp y de otras apps: el ícono de la app (lo sirve la app, no esta página).
+    compartir="<meta property=\"og:image\" content=\"https://${app}/icons/Icon-512.png\">
+<meta property=\"og:image:type\" content=\"image/png\">
+<meta property=\"og:image:width\" content=\"512\">
+<meta property=\"og:image:height\" content=\"512\">
+<meta property=\"og:image:alt\" content=\"Ícono de MiSan\">"
   fi
   while IFS= read -r linea || [[ -n "$linea" ]]; do
     case "$linea" in
@@ -53,6 +59,7 @@ generar_pagina_android() {
             "<h2>" + $titulo + "</h2>", "<ul class=\"lista " + $clase + "\">", ($l[] | "<li><span>" + @html + "</span></li>"), "</ul>" end;
           seccion("Lo nuevo"; "nuevo"; .nuevo), seccion("Arreglado"; "arreglado"; .arreglado)' "$json" ;;
       __ENTRAR__) [[ -z "$entrar" ]] || printf '%s\n' "$entrar" ;;
+      __COMPARTIR__) [[ -z "$compartir" ]] || printf '%s\n' "$compartir" ;;
       __ENTRAR_PIE__) [[ -z "$entrar_pie" ]] || printf '%s\n' "$entrar_pie" ;;
       *)
         linea="${linea//__VERSION__/$version}"; linea="${linea//__FECHA__/$fecha_es}"; linea="${linea//__PESO__/$peso}"

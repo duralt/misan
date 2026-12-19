@@ -150,6 +150,13 @@ chequear "página: el texto de las novedades sale ESCAPADO (& < > \" ')" "1" "$(
 chequear "página: ninguna etiqueta <script> (ni la inyectada ni código propio)" "0" "$(grep -ci '<script' "$PAG")"
 chequear "página: sin recursos de otros dominios (solo enlaces https del propio host)" "0" "$(grep -oE '(src|href)="https?://[^"]*"' "$PAG" | grep -vc "^\(src\|href\)=\"https://${HOST}/")"
 chequear "página: sin url() ni @import en el CSS (fuentes del sistema)" "0" "$(grep -ciE 'url\(|@import|@font-face' "$PAG")"
+# La vista previa al compartir el enlace (WhatsApp): título y descripción siempre; el ícono de la app solo si se
+# conoce su dominio (APP_HOST), porque lo sirve la app y no esta página.
+chequear "página: título de la vista previa con la versión" "1" "$(grep -c '<meta property="og:title" content="MiSan para Android · 1.0.3">' "$PAG")"
+chequear "página: favicon propio en data: (la CSP no deja cargar imágenes de fuera)" "1" "$(grep -c '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' "$PAG")"
+chequear "página: sin dominio de la app, sin og:image" "0" "$(grep -c 'og:image' "$PAG")"
+CON_APP="$(source <(sed -n '/^generar_pagina_android() {/,/^}/p' "$PUB"); generar_pagina_android "$INFRA/lib/android_pagina.html" "$TMP/ok.json" 1.0.3 2026-12-19 0 "https://$HOST/android/MiSan-1.0.3-8.apk" app.ejemplo.test)"
+chequear "página: con dominio de la app, og:image es el ícono de la app" "1" "$(grep -c '<meta property="og:image" content="https://app.ejemplo.test/icons/Icon-512.png">' <<<"$CON_APP")"
 # Una lista vacía no sale
 nov solo_arreglado '{"version":"1.0.3","fecha":"2026-01-05","nuevo":[],"arreglado":["Solo esto."]}'
 chequear_rc "novedades: publicar de nuevo lo mismo (APK idéntico) con otras notas vale" 0 bash "$PUB" "$E" "$TMP/a.apk" 1.0.3 8 "$TMP/solo_arreglado.json"
