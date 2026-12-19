@@ -213,7 +213,7 @@ void main() {
     await abrir(tester, '/unirme');
     await tester.tap(find.text('Buscar invitación'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe o pega un código.'), findsOneWidget);
+    expect(find.text('Escribe las 8 letras y números del código.'), findsOneWidget);
     expect(veces(f, 'ver_invitacion'), 0);
     await tester.enterText(find.byType(TextField), 'zzzz9999');
     await tester.pump();
