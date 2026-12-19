@@ -22,10 +22,16 @@ void main() {
     await tocarTexto(tester, 'Quincenal'); await seguirPregunta(tester); ver('frec');
     await seguirPregunta(tester); ver('primero');
     await seguirPregunta(tester); ver('cuantas');
-    await tocarTexto(tester, 'Uno solo'); ver('uno solo');
-    final Finder hasta = find.textContaining('Hasta ').first;
-    await tester.ensureVisible(hasta); await tester.pumpAndSettle(); await tester.tap(hasta); await tester.pumpAndSettle(); ver('hasta');
-    await tocarTexto(tester, 'Yo los asigno'); ver('asigno');
+    await tocarTexto(tester, 'Varios en la misma fecha'); ver('varios');
+    await tocarTexto(tester, '10 por fecha · 10 fechas'); ver('10');
+    if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) { await tocarTexto(tester, 'Que lo sortee la app'); ver('orden'); }
+    // ignore: avoid_print
+    print('DEP sintope=${find.text('Sin tope').evaluate().isNotEmpty}');
+    if (find.text('Sin tope').evaluate().isNotEmpty) { await tocarTexto(tester, 'Sin tope'); } else {
+      final Finder hasta = find.textContaining('Hasta ').first;
+      await tester.ensureVisible(hasta); await tester.pumpAndSettle(); await tester.tap(hasta); await tester.pumpAndSettle(); }
+    ver('maximo');
+    await tocarTexto(tester, 'Cada quien elige al entrar'); ver('elige');
     await tocarTexto(tester, 'Directo a quien cobra'); ver('directo');
     await tocarTexto(tester, 'No'); ver('no');
   });
