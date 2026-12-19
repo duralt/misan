@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show fechaCorta, fechaSinDia, hoy, rd, sanPorId;
+import '../../datos.dart' show fechaCorta, hoy, rd, sanPorId;
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../tema.dart';
@@ -29,6 +29,9 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
   /// La fila elegida: «c:<fecha>:<miembro>» (una cuota) o «p:<pago>» (un pago ya confirmado).
   String? _elegida;
   int _limite = 20;
+
+  /// F48: los sanes cuyo grupo de pagos «de antes de MiSan» está abierto.
+  final Set<String> _abiertos = <String>{};
 
   @override
   Widget build(BuildContext context) =>
@@ -60,6 +63,15 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         : (ahora.isEmpty ? null : claveCuota(ahora.first));
     final ArgumentosPagarReal? args = elegida == null ? null : elegibles[elegida];
 
+    // F48: lo pagado antes de MiSan va en una sola fila por san (donde saldría el primero), que se abre.
+    final Map<String, List<PagoReal>> deAntes = <String, List<PagoReal>>{};
+    for (final PagoReal p in pagados) {
+      final String? sanId = l.sanDeFecha(p.fechaId);
+      if (p.antesDeMisan && sanId != null) deAntes.putIfAbsent(sanId, () => pagosDeAntesDe(pagados, sanId));
+    }
+    deAntes.removeWhere((String _, List<PagoReal> v) => v.length < 2);
+    int totalDe(List<PagoReal> g) => g.fold(0, (int a, PagoReal x) => a + x.monto);
+
     final double anchoMonto = anchoDeLaColumnaMonto(
       context,
       <String>[
@@ -67,6 +79,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         for (final ({CuotaReal cuota, bool cobro}) x in adelante)
           x.cobro ? (montoQueTeLlega(x.cuota.neto) ?? '') : rd(x.cuota.debe),
         for (final PagoReal p in pagados.take(_limite)) rd(p.monto),
+        for (final List<PagoReal> g in deAntes.values) rd(totalDe(g)),
       ],
       conEncima: adelante.any((({CuotaReal cuota, bool cobro}) x) => x.cobro && montoQueTeLlega(x.cuota.neto) != null),
     );
@@ -82,8 +95,9 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: quien,
         monto: rd(c.montoAPagar),
+        // F17: una deuda de antes de MiSan dice de dónde viene, no «Atrasada».
         estado: e.atrasada
-            ? EstadoEnTabla.atrasada
+            ? (esDeudaDeAntes(c) ? EstadoEnTabla.deAntesDeMisan : EstadoEnTabla.atrasada)
             : (e.soloFaltaConfirmar ? EstadoEnTabla.porConfirmar : EstadoEnTabla.pendiente),
         comprobante: rutaEnviada == null
             ? null
@@ -140,6 +154,41 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
       );
     }
 
+    List<Widget> filasPagadas() {
+      final Set<String> puestos = <String>{};
+      final List<Widget> r = <Widget>[];
+      for (final PagoReal p in pagados.take(_limite)) {
+        final String? sanId = l.sanDeFecha(p.fechaId);
+        final List<PagoReal>? grupo = sanId == null ? null : deAntes[sanId];
+        if (sanId == null || grupo == null || !p.antesDeMisan) {
+          r.add(filaPagado(p));
+          continue;
+        }
+        if (!puestos.add(sanId)) continue;
+        final bool abierto = _abiertos.contains(sanId);
+        r.add(FilaTablaPago(
+          anchoMonto: anchoMonto,
+          key: ValueKey<String>('antes:$sanId'),
+          fecha: null,
+          fechaTexto: textoRangoDeAntes(grupo),
+          san: sanPorId(sanId)?.nombre ?? '',
+          aQuien: '${grupo.length} cuotas',
+          monto: rd(totalDe(grupo)),
+          estado: EstadoEnTabla.antesDeMisan,
+          comprobante: TextButton(
+            onPressed: () => setState(() => abierto ? _abiertos.remove(sanId) : _abiertos.add(sanId)),
+            child: Text(abierto ? 'Ocultar' : 'Ver las ${grupo.length}'),
+          ),
+        ));
+        if (abierto) {
+          for (final PagoReal x in grupo) {
+            r.add(filaPagado(x));
+          }
+        }
+      }
+      return r;
+    }
+
     final Widget tabla = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -166,7 +215,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         ],
         if (pagados.isNotEmpty) ...<Widget>[
           _Seccion(titulo: 'Ya pagados'),
-          for (final PagoReal p in pagados.take(_limite)) filaPagado(p),
+          ...filasPagadas(),
           if (pagados.length > _limite)
             Align(
               alignment: Alignment.centerLeft,
@@ -401,13 +450,14 @@ class _Seccion extends StatelessWidget {
 }
 
 /// El estado de una fila de la tabla.
-enum EstadoEnTabla { atrasada, pendiente, porConfirmar, confirmado, antesDeMisan, cobras }
+enum EstadoEnTabla { atrasada, deAntesDeMisan, pendiente, porConfirmar, confirmado, antesDeMisan, cobras }
 
 /// Una fila de la tabla de Pagos: se lee entera (cada texto en su nodo) y se elige con un toque o con el teclado.
 class FilaTablaPago extends StatelessWidget {
   const FilaTablaPago({
     super.key,
     required this.fecha,
+    this.fechaTexto,
     required this.san,
     required this.aQuien,
     required this.monto,
@@ -424,6 +474,9 @@ class FilaTablaPago extends StatelessWidget {
   final double? anchoMonto;
 
   final DateTime? fecha;
+
+  /// En vez de la fecha (una fila que agrupa varias): «del 12 nov al 10 dic».
+  final String? fechaTexto;
   final String san;
   final String aQuien;
   final String monto;
@@ -441,6 +494,7 @@ class FilaTablaPago extends StatelessWidget {
     if (e == null) return ExcludeSemantics(child: Text('—', style: TextStyle(color: k.tintaSuave)));
     final (String texto, Color color, IconData? icono) = switch (e) {
       EstadoEnTabla.atrasada => ('Atrasada', k.error, Icons.schedule_rounded),
+      EstadoEnTabla.deAntesDeMisan => ('De antes de MiSan', k.error, Icons.schedule_rounded),
       EstadoEnTabla.pendiente => ('Pendiente', k.pendiente, null),
       EstadoEnTabla.porConfirmar => ('Por confirmar', k.pendiente, null),
       EstadoEnTabla.confirmado => ('Confirmado', k.tinta, Icons.check_rounded),
@@ -475,6 +529,8 @@ class FilaTablaPago extends StatelessWidget {
     final double wMonto =
         anchoMonto ?? anchoDeLaColumnaMonto(context, <String>[monto], conEncima: encimaDelMonto != null);
     final String dia = fecha == null ? '' : fechaCorta(fecha!).split(' ').first;
+    // F47: la fecha corta lleva el año solo si queda lejos (la misma regla del teléfono).
+    final String corta = fechaTexto ?? (fecha == null ? '' : fechaSinDiaDePago(fecha!));
     final Widget fila = Container(
       constraints: const BoxConstraints(minHeight: 58),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -498,7 +554,7 @@ class FilaTablaPago extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(fecha == null ? '' : fechaSinDia(fecha!), maxLines: 1, style: cifra),
+                Text(corta, maxLines: 2, style: cifra),
                 if (dia.isNotEmpty) Text(dia, maxLines: 1, overflow: TextOverflow.ellipsis, style: suave),
               ],
             ),

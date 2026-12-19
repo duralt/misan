@@ -882,7 +882,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '${san.nombre}: te tocó el número $n. Cobras el ${_fecha(n - 1)}: te llegan ${rd(san.netoDeU(1))} (tu turno de ${rd(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la ganancia de quien organiza' : ''}).',
+                  '${san.nombre}: te tocó el número $n. Cobras el ${_fecha(n - 1)}: te llegan ${rd(san.netoDeU(1))} (tu turno de ${rd(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la comisión de quien organiza' : ''}).',
                   style: t.textTheme.bodyMedium,
                 ),
               ),

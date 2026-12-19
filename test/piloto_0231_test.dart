@@ -47,7 +47,7 @@ void main() {
   testWidgets('un san de 100 personas: la pantalla del san y sus pestañas no desbordan', (tester) async {
     await abrir(tester, sanGrande('activo'), '/san/s-1');
     expect(tester.takeException(), isNull);
-    for (final String pestana in <String>['Cobros', 'Este mes', 'Miembros']) {
+    for (final String pestana in <String>['Cobros', 'Ahora', 'Miembros']) {
       if (find.text(pestana).evaluate().isEmpty) continue;
       await tester.tap(find.text(pestana).first);
       await tester.pumpAndSettle();

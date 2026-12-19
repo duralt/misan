@@ -59,7 +59,8 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(sesionReal.actual?.correo, 'ana@ejemplo.com');
-    expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
+    // F24: sin sanes, Inicio es el bloque «Empieza tu primer san».
+    expect(find.bySemanticsLabel('Empieza tu primer san'), findsOneWidget);
     expect(f.llamadas.where((String l) => l.startsWith('entrarConCodigo')).length, 1);
     await cerrar(tester);
   });

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
+import '../../real/caja_negra.dart' show cajaNegra;
 import '../../real/pagos_reales.dart' show CuotaReal;
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
@@ -41,8 +44,12 @@ int topeDeCuotasDeAntes(San san, Miembro m, int hasta) {
   return tope;
 }
 
-/// «Migrar un san» (0.40.0): los dos pasos que se abren al tocar «Empezar el san» en un san que ya empezó en
-/// libreta, Excel o WhatsApp. Nada se guarda hasta «Migrar san»: se llama UNA vez a `migrar_san`.
+/// La clave donde se recuerda lo marcado en los pasos de un san (F68): si la app se cierra a la mitad, se sigue donde se iba.
+String claveDePasosDeMigrar(String sanId) => 'misan_pasar_san_$sanId';
+
+/// «Pasar un san que ya empezó» (0.40.0, antes «Migrar un san»): los pasos que se abren al tocar «Pasar a MiSan» en un
+/// san que ya empezó en libreta, Excel o WhatsApp. Nada se guarda hasta «Pasar mi san»: se llama UNA vez a
+/// `migrar_san`, después de una hoja que lo resume y avisa que no se deshace.
 class PantallaMigrarSan extends StatefulWidget {
   const PantallaMigrarSan({super.key, required this.san});
 
@@ -53,7 +60,7 @@ class PantallaMigrarSan extends StatefulWidget {
 }
 
 class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
-  /// 0 = «¿Hasta dónde va tu san?», 1 = «¿Alguien quedó debiendo?».
+  /// 0 = «¿Hasta dónde va tu san?», 1 = «¿Alguien quedó debiendo?», 2 = «Listo» (ya se pasó).
   int _paso = 0;
 
   /// La última entrega que ya se hizo (su número, de 1 a N); nulo hasta que se toca una.
@@ -65,11 +72,79 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
   bool _migrando = false;
   String? _error;
 
+  /// Lo que se dice en «Listo» (F12): hasta dónde se pasó y quién debe.
+  int _hastaHecho = 0;
+  List<String> _debenHechos = <String>[];
+
   San get _san => widget.san;
 
   List<DateTime> get _fechas => _san.fechasCobro;
 
   DateTime get _hoy => hoy;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordado();
+  }
+
+  /// F68: lo marcado antes de que la app se cerrara (si tiene menos de 24 horas y todavía vale).
+  void _recordado() {
+    try {
+      final String crudo = cajaNegra.almacen.leer(claveDePasosDeMigrar(_san.id)) ?? '';
+      if (crudo.isEmpty) return;
+      final Object? m = jsonDecode(crudo);
+      if (m is! Map<String, Object?>) return;
+      final Object? hora = m['hora'];
+      if (hora is! int) return;
+      final Duration edad = cajaNegra.ahora().difference(DateTime.fromMillisecondsSinceEpoch(hora));
+      if (edad.isNegative || edad > const Duration(hours: 24)) return;
+      final Object? h = m['hasta'];
+      if (h is! int || h < 1 || !_elegible(h - 1)) return;
+      _hasta = h;
+      _hayDeudas = m['hayDeudas'] == true;
+      final Object? d = m['deben'];
+      if (d is Map<String, Object?>) {
+        for (final MapEntry<String, Object?> e in d.entries) {
+          final Object? v = e.value;
+          if (v is int && v > 0) _deben[e.key] = v;
+        }
+      }
+      _paso = m['paso'] == 1 ? 1 : 0;
+    } catch (_) {
+      // Lo guardado no se pudo leer: se empieza en blanco.
+      _hasta = null;
+      _hayDeudas = false;
+      _deben.clear();
+      _paso = 0;
+    }
+  }
+
+  void _recordar() {
+    try {
+      final int? h = _hasta;
+      cajaNegra.almacen.guardar(
+        claveDePasosDeMigrar(_san.id),
+        h == null
+            ? ''
+            : jsonEncode(<String, Object?>{
+                'hora': cajaNegra.ahora().millisecondsSinceEpoch,
+                'hasta': h,
+                'hayDeudas': _hayDeudas,
+                'deben': _deben,
+                'paso': _paso,
+              }),
+      );
+    } catch (_) {
+      // Recordarlo es un favor: si no se puede, los pasos siguen igual.
+    }
+  }
+
+  void _olvidar() {
+    try {
+      cajaNegra.almacen.guardar(claveDePasosDeMigrar(_san.id), '');
+    } catch (_) {}
+  }
 
   /// Se puede elegir como «última entrega hecha» una fecha de hoy o anterior que no sea la última del san.
   bool _elegible(int i) => i < _fechas.length - 1 && !_fechas[i].isAfter(_hoy);
@@ -83,6 +158,9 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
     return r;
   }
 
+  /// «Tú» si es quien organiza (F35); si no, su nombre corto.
+  String _nombreDe(Miembro m) => m == yo ? 'Tú' : m.corto;
+
   String _nombres(int i) {
     final List<List<Cobro>> cobros = _san.cobros;
     if (i >= cobros.length) return '';
@@ -95,6 +173,7 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
         _paso = 0;
         _error = null;
       });
+      _recordar();
     } else {
       cerrarUnaVez(context);
     }
@@ -108,27 +187,91 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
       _deben.clear();
       _hayDeudas = false;
     });
+    _recordar();
   }
 
   int _debe(Miembro m) => _deben[m.id] ?? 0;
+
+  /// Las personas que deben y cuántas cuotas (las mismas que pintan los contadores).
+  List<({Miembro miembro, int cuotas})> _quienesDeben(int hasta) => <({Miembro miembro, int cuotas})>[
+        if (_hayDeudas)
+          for (final Participacion p in _san.participaciones)
+            if (_debe(p.miembro).clamp(0, topeDeCuotasDeAntes(_san, p.miembro, hasta)).toInt() > 0)
+              (
+                miembro: p.miembro,
+                cuotas: _debe(p.miembro).clamp(0, topeDeCuotasDeAntes(_san, p.miembro, hasta)).toInt()
+              ),
+      ];
+
+  String _cuotas(int n) => n == 1 ? '1 cuota' : '$n cuotas';
+
+  /// F1: la hoja que resume lo que se va a pasar y avisa que no se deshace. Verdadero si se confirma.
+  Future<bool> _confirmar(int hasta, List<({Miembro miembro, int cuotas})> deben) async {
+    final List<String> cobraron = <String>[
+      for (int i = 0; i < hasta; i++) if (_nombres(i).isNotEmpty) _nombres(i),
+    ];
+    final bool? si = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext ctx) {
+        final ThemeData t = Theme.of(ctx);
+        final ColorScheme c = t.colorScheme;
+        Widget linea(String fuerte, String resto) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text.rich(TextSpan(
+                style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant),
+                children: <InlineSpan>[
+                  TextSpan(text: fuerte, style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700)),
+                  if (resto.isNotEmpty) TextSpan(text: ' $resto'),
+                ],
+              )),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(header: true, child: Text('¿Pasamos tu san así?', style: t.textTheme.titleLarge)),
+                const SizedBox(height: 16),
+                linea('Ya cobraron $hasta de ${_fechas.length}:', cobraron.join(', ')),
+                if (deben.isEmpty)
+                  linea('Nadie debe de antes.', '')
+                else
+                  linea('Debe de antes:',
+                      deben.map((({Miembro miembro, int cuotas}) d) => '${_nombreDe(d.miembro)}, ${_cuotas(d.cuotas)}').join('; ')),
+                linea('Desde el ${fechaCorta(_fechas[hasta])}', 'MiSan lleva las cuentas. A nadie le llega aviso por lo de antes.'),
+                linea('Esto no se puede deshacer.', ''),
+                const SizedBox(height: 4),
+                FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Sí, pasar mi san')),
+                const SizedBox(height: 8),
+                OutlinedButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Revisar')),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return si == true;
+  }
 
   Future<void> _migrar() async {
     final int? hasta = _hasta;
     if (hasta == null || _migrando) return;
     final List<({String miembroId, int cuotas})> deben = <({String miembroId, int cuotas})>[];
-    if (_hayDeudas) {
-      // Las mismas personas y números que pintan los contadores; sin descartar a nadie en silencio.
-      for (final Participacion p in _san.participaciones) {
-        final int n = _debe(p.miembro).clamp(0, topeDeCuotasDeAntes(_san, p.miembro, hasta)).toInt();
-        if (n <= 0) continue;
-        final String? fila = sanesReales.filaDeMiembro(_san.id, p.miembro);
-        if (fila == null) {
-          setState(() => _error = 'No pude identificar a ${p.miembro.corto} en este san. No se migró nada; vuelve a abrir el san e inténtalo otra vez.');
-          return;
-        }
-        deben.add((miembroId: fila, cuotas: n));
+    final List<({Miembro miembro, int cuotas})> quienes = _quienesDeben(hasta);
+    for (final ({Miembro miembro, int cuotas}) q in quienes) {
+      final String? fila = sanesReales.filaDeMiembro(_san.id, q.miembro);
+      if (fila == null) {
+        setState(() => _error = 'No pude identificar a ${q.miembro.corto} en este san. No se pasó nada; vuelve a abrir el san e inténtalo otra vez.');
+        return;
       }
+      deben.add((miembroId: fila, cuotas: q.cuotas));
     }
+    setState(() => _error = null);
+    if (!await _confirmar(hasta, quienes) || !mounted) return;
     setState(() {
       _migrando = true;
       _error = null;
@@ -136,8 +279,14 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
     try {
       await migrarSan(_san.id, hasta, deben);
       if (!mounted) return;
-      avisar(context, 'Listo: tu san ya está en MiSan.');
-      cerrarUnaVez(context);
+      _olvidar();
+      setState(() {
+        _hastaHecho = hasta;
+        _debenHechos = <String>[
+          for (final ({Miembro miembro, int cuotas}) q in quienes) '${_nombreDe(q.miembro)} debe ${_cuotas(q.cuotas)}',
+        ];
+        _paso = 2;
+      });
     } on ErrorDeServidor catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
     } finally {
@@ -149,20 +298,20 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return PopScope(
-      canPop: _paso == 0,
+      canPop: _paso != 1,
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (!didPop) _atras();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Migrar un san'),
+          title: const Text('Pasar tu san a MiSan'),
           leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Volver', onPressed: _atras),
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: _paso == 0 ? _cuerpoHasta(t) : _cuerpoDeudas(t),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: _paso == 0 ? _cuerpoHasta(t) : (_paso == 1 ? _cuerpoDeudas(t) : _cuerpoListo(t)),
         ),
-        bottomNavigationBar: _paso == 0 ? _barraSeguir(t) : _barraMigrar(t),
+        bottomNavigationBar: _paso == 0 ? _barraSeguir(t) : (_paso == 1 ? _barraMigrar(t) : _barraListo(t)),
       ),
     );
   }
@@ -182,20 +331,25 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
         progreso: false,
         titulo: '¿Hasta dónde va tu san?',
         detalle: 'Toca la última entrega que ya se hizo.',
+        espacioAbajo: 16,
       ),
-      Grupo(
-        margen: EdgeInsets.zero,
-        hijos: <Widget>[
-          for (int i = 0; i < cuantas; i++) _filaDeFecha(t, i),
-          if (cuantas < fechas.length)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Text(
-                'y ${fechas.length - cuantas} ${fechas.length - cuantas == 1 ? 'fecha más' : 'fechas más'}, hasta el ${fechaSinDia(fechas.last)}',
-                style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+      Semantics(
+        container: true,
+        label: 'Última entrega que ya se hizo',
+        child: Grupo(
+          margen: EdgeInsets.zero,
+          hijos: <Widget>[
+            for (int i = 0; i < cuantas; i++) _filaDeFecha(t, i),
+            if (cuantas < fechas.length)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Text(
+                  'y ${fechas.length - cuantas} ${fechas.length - cuantas == 1 ? 'fecha más' : 'fechas más'}, hasta el ${fechaSinDia(fechas.last)}',
+                  style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
       if (hasta != null && hasta < fechas.length)
         Padding(
@@ -242,46 +396,50 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
       estado = Text('Le toca · aquí empieza MiSan',
           style: t.textTheme.bodyMedium!.copyWith(color: c.primary, fontWeight: FontWeight.w600));
     } else {
-      estado = Text('Le toca', style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant));
+      // F34: antes de elegir, «Cobra»: una fecha de antes no «le toca» a nadie.
+      estado = Text('Cobra', style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant));
     }
-    return Semantics(
-      button: true,
-      selected: elegida,
-      enabled: elegible,
-      child: InkWell(
-        key: ValueKey<String>('fecha-$n'),
-        onTap: elegible ? () => _elegir(i) : null,
-        child: Container(
-          color: elegida ? c.primary.withValues(alpha: 0.14) : null,
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: <Widget>[
-              SizedBox(
-                width: 44,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text('${f.day}', style: t.textTheme.titleLarge),
-                    Text(mes, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
-                  ],
+    // F70: una sola opción entre las fechas (el lector dice «seleccionado», no «botón seleccionado»).
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: elegida,
+        enabled: elegible,
+        child: InkWell(
+          key: ValueKey<String>('fecha-$n'),
+          onTap: elegible ? () => _elegir(i) : null,
+          child: Container(
+            color: elegida ? c.primary.withValues(alpha: 0.14) : null,
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 44,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text('${f.day}', style: t.textTheme.titleLarge),
+                      Text(mes, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(_nombres(i), style: t.textTheme.bodyLarge),
-                    const SizedBox(height: 2),
-                    estado,
-                  ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(_nombres(i), style: t.textTheme.bodyLarge),
+                      const SizedBox(height: 2),
+                      estado,
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _Circulo(elegida: elegida, apagada: !elegible),
-            ],
+                const SizedBox(width: 8),
+                _Circulo(elegida: elegida, apagada: !elegible),
+              ],
+            ),
           ),
         ),
       ),
@@ -289,12 +447,31 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
   }
 
   Widget _barraSeguir(ThemeData t) {
+    final bool falta = _hasta == null;
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
-          child: FilledButton(
-            onPressed: _hasta == null ? null : () => setState(() => _paso = 1),
-            child: const Text('Seguir'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // F30: el botón apagado dice por qué.
+              if (falta)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('Elige una fecha para seguir.',
+                      style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ),
+              FilledButton(
+                onPressed: falta
+                    ? null
+                    : () {
+                        setState(() => _paso = 1);
+                        _recordar();
+                      },
+                child: const Text('Seguir'),
+              ),
+            ],
           ),
         ),
       ],
@@ -314,6 +491,7 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
         progreso: false,
         titulo: '¿Alguien quedó debiendo?',
         detalle: 'Marca quién debe cuotas de antes. Los demás quedan al día.',
+        espacioAbajo: 16,
       ),
       IntrinsicHeight(
         child: Row(
@@ -323,10 +501,13 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
               child: _OpcionDeuda(
                 texto: 'No, todos están al día',
                 elegida: !_hayDeudas,
-                alTocar: () => setState(() {
-                  _hayDeudas = false;
-                  _deben.clear();
-                }),
+                alTocar: () {
+                  setState(() {
+                    _hayDeudas = false;
+                    _deben.clear();
+                  });
+                  _recordar();
+                },
               ),
             ),
             const SizedBox(width: 12),
@@ -334,11 +515,20 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
               child: _OpcionDeuda(
                 texto: 'Sí, hay quien debe',
                 elegida: _hayDeudas,
-                alTocar: () => setState(() => _hayDeudas = true),
+                alTocar: () {
+                  setState(() => _hayDeudas = true);
+                  _recordar();
+                },
               ),
             ),
           ],
         ),
+      ),
+      // F10: a nadie le llega un aviso por lo de antes.
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text('No le mandamos ningún mensaje a nadie por lo de antes. Tú decides si se lo recuerdas.',
+            style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
       ),
       if (_hayDeudas) ...<Widget>[
         const SizedBox(height: 16),
@@ -353,25 +543,35 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
           child: Text('Esas cuotas quedan como atrasadas en la app.',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
         ),
+        // F9: a qué fechas se anotan.
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Se anotan en las fechas más recientes de antes.',
+              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+        ),
       ],
-      if (_error != null)
-        Padding(padding: const EdgeInsets.only(top: 16), child: ErrorConIcono(_error!)),
     ];
   }
 
   Widget _filaDePersona(ThemeData t, Miembro m, int hasta, ColoresMiSan k) {
     final int tope = topeDeCuotasDeAntes(_san, m, hasta);
     final int n = _debe(m).clamp(0, tope).toInt();
+    final String nombre = _nombreDe(m);
     return Fila(
       key: ValueKey<String>('debe-${m.id}'),
-      titulo: m.corto,
+      titulo: nombre,
       subtitulo: n == 0 ? 'Al día' : (n == 1 ? 'Debe 1 cuota' : 'Debe $n cuotas'),
       subtituloColor: n == 0 ? null : k.error,
       fin: PasoContador(
         valor: n,
         minimo: 0,
         maximo: tope,
-        alCambiar: (int v) => setState(() => _deben[m.id] = v),
+        tooltipMenos: 'Quitar una cuota a $nombre',
+        tooltipMas: 'Agregar una cuota a $nombre',
+        alCambiar: (int v) {
+          setState(() => _deben[m.id] = v);
+          _recordar();
+        },
       ),
     );
   }
@@ -380,21 +580,83 @@ class _EstadoPantallaMigrarSan extends State<PantallaMigrarSan> {
     return BarraInferior(
       hijos: <Widget>[
         Expanded(
-          child: FilledButton(
-            onPressed: _migrando ? null : _migrar,
-            child: _migrando
-                ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 12),
-                      Text('Migrando…'),
-                    ],
-                  )
-                : const Text('Migrar san'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // F11: el error de pasar el san sale pegado al botón, donde se ve.
+              if (_error != null)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: ErrorConIcono(_error!)),
+              FilledButton(
+                onPressed: _migrando ? null : _migrar,
+                child: _migrando
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          SizedBox(width: 12),
+                          Text('Pasando…'),
+                        ],
+                      )
+                    : const Text('Pasar mi san'),
+              ),
+            ],
           ),
         ),
+      ],
+    );
+  }
+
+  // ---------- Listo (F12) ----------
+
+  List<Widget> _cuerpoListo(ThemeData t) {
+    final ColorScheme c = t.colorScheme;
+    final ColoresMiSan k = context.col;
+    final List<DateTime> fechas = _fechas;
+    final int hecho = _hastaHecho;
+    final bool hayProxima = hecho < fechas.length;
+    Widget linea(String texto, {bool fuerte = false}) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(texto,
+              style: t.textTheme.bodyLarge!.copyWith(
+                  color: fuerte ? c.onSurface : c.onSurfaceVariant, fontWeight: fuerte ? FontWeight.w700 : null)),
+        );
+    return <Widget>[
+      Semantics(header: true, child: Text('Listo: tu san ya está en MiSan', style: t.textTheme.titleLarge)),
+      const SizedBox(height: 20),
+      // La ronda: las entregas hechas en tinta con su marca; la próxima en ámbar; las que faltan, de contorno.
+      ExcludeSemantics(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (int i = 1; i <= fechas.length; i++)
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i <= hecho ? k.tinta : (i == hecho + 1 ? k.pendienteFondo : null),
+                  border: i <= hecho ? null : Border.all(color: i == hecho + 1 ? k.pendiente : k.borde, width: 2),
+                ),
+                child: i <= hecho ? Icon(Icons.check_rounded, size: 16, color: k.superficie) : null,
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      linea('Ya cobraron $hecho de ${fechas.length}', fuerte: true),
+      if (_debenHechos.isEmpty) linea('Nadie debe de antes.') else for (final String d in _debenHechos) linea(d),
+      if (hayProxima) linea('Próxima: ${fechaCorta(fechas[hecho])}, cobra ${_nombres(hecho)}'),
+    ];
+  }
+
+  Widget _barraListo(ThemeData t) {
+    return BarraInferior(
+      hijos: <Widget>[
+        Expanded(child: FilledButton(onPressed: () => cerrarUnaVez(context), child: const Text('Ver el san'))),
       ],
     );
   }
@@ -441,26 +703,29 @@ class _OpcionDeuda extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    return Semantics(
-      button: true,
-      selected: elegida,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: alTocar,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            color: elegida ? c.primary.withValues(alpha: 0.14) : c.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: elegida ? c.primary : c.outlineVariant, width: elegida ? 1.5 : 1),
-          ),
-          child: Row(
-            children: <Widget>[
-              _Circulo(elegida: elegida, apagada: false),
-              const SizedBox(width: 10),
-              Expanded(child: Text(texto, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600))),
-            ],
+    // F70: de las dos, solo una (el lector la dice como opción única).
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: elegida,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: alTocar,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: elegida ? c.primary.withValues(alpha: 0.14) : c.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: elegida ? c.primary : c.outlineVariant, width: elegida ? 1.5 : 1),
+            ),
+            child: Row(
+              children: <Widget>[
+                _Circulo(elegida: elegida, apagada: false),
+                const SizedBox(width: 10),
+                Expanded(child: Text(texto, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600))),
+              ],
+            ),
           ),
         ),
       ),

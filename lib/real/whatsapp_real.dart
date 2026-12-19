@@ -245,9 +245,9 @@ class ControlWa extends ChangeNotifier {
   }
 }
 
-/// «3 de 5 personas reciben avisos por WhatsApp» para quien organiza el san; nulo si no hay nada que decir
-/// (avisos apagados, el servidor no responde o no es de quien organiza).
-Future<String?> textoWaDelSan(String sanId) async {
+/// Cuántas personas reciben avisos por WhatsApp en un san y cuántas usan la app, para quien organiza; nulo si no hay
+/// nada que decir (avisos apagados, el servidor no responde o no es de quien organiza).
+Future<({int vinculados, int conApp})?> resumenWaDelSan(String sanId) async {
   try {
     final Object? r = await servidor.rpc('wa_san_resumen', <String, Object?>{'p_san': sanId});
     Object? o = r;
@@ -256,8 +256,25 @@ Future<String?> textoWaDelSan(String sanId) async {
     final Object? v = o['vinculados'];
     final Object? m = o['con_app'];
     if (v is! num || m is! num || m <= 0) return null;
-    return '${v.toInt()} de ${m.toInt()} ${m == 1 ? 'persona recibe' : 'personas reciben'} avisos por WhatsApp';
+    return (vinculados: v.toInt(), conApp: m.toInt());
   } catch (_) {
     return null;
   }
+}
+
+/// F18 (0.41.0): «3 de 5 personas reciben avisos por WhatsApp» o, si nadie, «Nadie recibe avisos por WhatsApp
+/// todavía» (nunca «0 de 1 persona»). Con gente sin la app, «· 5 van sin la app (los llevas tú)».
+String textoAvisosWaDelSan(int vinculados, int conApp, {int sinApp = 0}) {
+  final String avisos = vinculados <= 0
+      ? 'Nadie recibe avisos por WhatsApp todavía'
+      : '$vinculados de $conApp ${conApp == 1 ? 'persona recibe' : 'personas reciben'} avisos por WhatsApp';
+  if (sinApp <= 0) return avisos;
+  return '$avisos · ${sinApp == 1 ? '1 va sin la app (la llevas tú)' : '$sinApp van sin la app (los llevas tú)'}';
+}
+
+/// La línea de avisos por WhatsApp de un san para quien organiza ([textoAvisosWaDelSan]); nula si no hay nada que
+/// decir.
+Future<String?> textoWaDelSan(String sanId, {int sinApp = 0}) async {
+  final ({int vinculados, int conApp})? r = await resumenWaDelSan(sanId);
+  return r == null ? null : textoAvisosWaDelSan(r.vinculados, r.conApp, sinApp: sinApp);
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/pagos_real.dart' show PantallaPagarReal;
+import 'package:misan/real/sesion_real.dart' show guardarInvitacion, usarAlmacenDeInvitacion;
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/marca.dart';
@@ -115,7 +117,7 @@ void main() {
         expect(find.text('TE TOCA'), findsOneWidget);
         expect(find.text('RD\$1,000'), findsOneWidget);
         expect(find.text('Cuota del miércoles 15 ene · San de la Oficina del Centro'), findsOneWidget);
-        expect(find.text('1 atrasada: San de la Oficina del Centro'), findsOneWidget);
+        expect(find.text('1 atrasada'), findsOneWidget); // F50
         expect(find.widgetWithText(FilledButton, 'Pagar mi cuota'), findsOneWidget);
         // Lo demás que me toca, y lo de organizar.
         expect(find.text('Pago por confirmar'), findsOneWidget);
@@ -128,7 +130,7 @@ void main() {
         expect(find.byType(TarjetaSan), findsNWidgets(2));
         // «Compartir invitación» solo en el san que Ana organiza y se está armando.
         expect(find.byTooltip('Compartir invitación'), findsOneWidget);
-        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing); // F52: «En marcha» sin píldora
         expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
@@ -167,13 +169,18 @@ void main() {
   });
 
   testWidgets('Inicio sin sanes: «Nuevo san» junto a «Tus sanes» abre la hoja de crear o unirme', (WidgetTester tester) async {
+    // Con una invitación sin terminar en Inicio ya no es «primera vez» (esa tiene sus tres caminos a la vista).
+    usarAlmacenDeInvitacion(AlmacenEnMemoria());
+    guardarInvitacion('K7M2QX9P');
+    addTearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
     prepararReal(servidorConSesion());
     telefono(tester, 320, ThemeMode.light);
     await abrir(tester, '/');
     expect(find.widgetWithText(TextButton, 'Ver todos'), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Nuevo san'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Crear un san')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Empezar un san nuevo')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Pasar un san que ya empezó')), findsOneWidget);
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
     await cerrar(tester);
   });
@@ -251,13 +258,17 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('Inicio sin nada: «Nada por ahora» y el vacío de «Tus sanes»', (WidgetTester tester) async {
+  testWidgets('Inicio sin nada: un solo bloque «Empieza tu primer san» con tres caminos', (WidgetTester tester) async {
     prepararReal(servidorConSesion());
     telefono(tester, 320, ThemeMode.dark);
     await abrir(tester, '/');
     sinDesbordes(tester);
-    expect(find.text('Nada por ahora'), findsOneWidget);
-    expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    expect(find.text('Nada por ahora'), findsNothing);
+    expect(find.text('Todavía no estás en ningún san.'), findsNothing);
+    expect(find.text('EMPIEZA TU PRIMER SAN'), findsOneWidget);
+    expect(find.text('Empezar un san nuevo'), findsOneWidget);
+    expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
+    expect(find.text('Unirme con un código'), findsOneWidget);
     expect(find.text('TE TOCA'), findsNothing);
     await cerrar(tester);
   });
@@ -278,7 +289,7 @@ void main() {
         expect(find.bySemanticsLabel('Por pagar ahora: RD\$1,000, 1 cuota'), findsOneWidget);
         expect(find.bySemanticsLabel('Por confirmar: 1, pago que te enviaron'), findsOneWidget);
         expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
-        expect(find.text('Cuota del miércoles 15 ene'), findsOneWidget);
+        expect(find.text('Cuota del miércoles 15 ene 2020'), findsOneWidget); // F47: lejos, con año
         expect(find.text('Atrasada'), findsOneWidget);
         expect(find.widgetWithText(FilledButton, 'Pagar'), findsOneWidget);
         expect(find.bySemanticsLabel('Te enviaron'), findsOneWidget);

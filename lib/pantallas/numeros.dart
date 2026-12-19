@@ -21,7 +21,6 @@ import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
 import '../real/divisiones_reales.dart' show divisionesReales;
 import 'real/division_real.dart' show TarjetaDivisiones, dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
-import '../real/personas_san.dart';
 import 'real/pagos_real.dart' show diaYFecha, CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
@@ -39,11 +38,14 @@ import '../widgets/selector_secciones.dart';
 import '../widgets/marco_escritorio.dart';
 import '../widgets/linea_cobros.dart';
 import '../widgets/cerrar_hoja.dart';
-import 'real/principal_real.dart' show textoDeEstadoEnLinea;
+import '../widgets/tarjeta_san.dart' show esSanClasico, estadoConPildora, textoDeEstadoSan, textoGenteDelSan, tonoDeEstadoSan;
 import '../widgets/piezas_telefono.dart';
 
+/// F46 (0.41.0): las tres secciones del san. La del medio muestra la fecha que sigue: se llama «Ahora», no «Este mes».
+const List<String> seccionesDelSan = <String>['Cobros', 'Ahora', 'Miembros'];
+
 /// El san «por números» (San de Contabilidad): resumen, selector y tres secciones: Cobros,
-/// Este mes y Miembros.
+/// Ahora y Miembros.
 class PantallaSanNumeros extends StatefulWidget {
   const PantallaSanNumeros({super.key, this.pestana = 0, this.san});
 
@@ -103,7 +105,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                       children: <Widget>[
                         ..._cabeceraTelefono(context, san),
                         SelectorSecciones(
-                          etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
+                          etiquetas: seccionesDelSan,
                           actual: _vista,
                           alElegir: (int v) => setState(() => _vista = v),
                         ),
@@ -130,7 +132,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         children: <Widget>[
           ..._cabecera(context, san),
           SelectorSecciones(
-            etiquetas: const <String>['Cobros', 'Este mes', 'Miembros'],
+            etiquetas: seccionesDelSan,
             actual: _vista,
             alElegir: (int v) {
               setState(() => _vista = v);
@@ -175,35 +177,32 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
 
   /// Lo de arriba del san en el teléfono: los datos en píldoras (el lector los dice en una línea), «Para empezar
   /// faltan…» con «Invitar» y «Ver quiénes faltan» (quien organiza, mientras se arma), WhatsApp, las invitaciones
-  /// sin aceptar, las fechas en cuadritos y la salida.
+  /// sin aceptar, las fechas con los puestos de la ronda (F2/F3: los mismos de Inicio y de la computadora) y la
+  /// salida.
   List<Widget> _cabeceraTelefono(BuildContext context, San san) {
     final ColoresMiSan k = context.col;
-    final String? personas = textoPersonasDelSan(san);
+    final String? personas = textoGenteDelSan(san);
     final int nFechas = san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.fechasCobro.length;
     final bool bloqueInvitar = puedeInvitarReal(san);
-    final List<DateTime> fechas = san.fechasCobro;
-    final int n = fechas.length < san.cobros.length ? fechas.length : san.cobros.length;
-    final int prox = san.proximaFecha;
-    final Set<int> mias = <int>{
-      for (int i = 0; i < n; i++)
-        if (san.cobros[i].any((Cobro c) => c.miembro == yo)) i,
-    };
+    final bool clasico = esSanClasico(san);
+    final List<PuestoRonda> puestos = puestosDeFechas(san);
+    final int n = puestos.length;
+    final int prox = indiceDeLaProxima(san);
     final DateTime h = hoy;
-    final DateTime dia = DateTime(h.year, h.month, h.day);
-    // La leyenda explica siempre el borde de «mío»: la próxima fecha en que cobro (hoy incluido) o, si ya pasaron
-    // todas, la última en que cobré.
-    int? miProxima;
-    int? miPasada;
-    for (final int i in mias) {
-      final bool paso = DateTime(fechas[i].year, fechas[i].month, fechas[i].day).isBefore(dia);
-      if (!paso && (miProxima == null || i < miProxima)) miProxima = i;
-      if (paso && (miPasada == null || i > miPasada)) miPasada = i;
-    }
-    final bool proxEsHoy = n > 0 && prox < n && fechas[prox].year == h.year && fechas[prox].month == h.month && fechas[prox].day == h.day;
-    final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave);
+    final DateTime? fProx = prox >= 0 ? puestos[prox].fecha : null;
+    final bool proxEsHoy = fProx != null && fProx.year == h.year && fProx.month == h.month && fProx.day == h.day;
+    final bool conTu = puestos.any((PuestoRonda p) => p.mio);
+    final TextStyle chico = TextStyle(
+      fontFamily: familiaLetra,
+      fontSize: 12,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      color: k.secundario,
+    );
     return <Widget>[
+      // F43: las píldoras arrancan en el mismo margen que lo de abajo (16), no debajo del título.
       Padding(
-        padding: const EdgeInsets.fromLTRB(52, 8, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Semantics(
           label: <String>[_lineaPrecio(san), if (personas != null) personas].join('. '),
           excludeSemantics: true,
@@ -211,11 +210,12 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             spacing: 6,
             runSpacing: 6,
             children: <Widget>[
-              DatoPildora(fuerte: rd(san.valorNumero), resto: san.porNumeros ? ' el número' : ' por persona'),
+              // F14: un san clásico (un turno cada quien) habla de «la cuota» y de turnos, no de números.
+              DatoPildora(fuerte: rd(san.valorNumero), resto: clasico ? ' la cuota' : ' el número'),
               if (nFechas > 0)
                 DatoPildora(
                   fuerte: '$nFechas',
-                  resto: san.porNumeros ? (nFechas == 1 ? ' fecha' : ' fechas') : (nFechas == 1 ? ' turno' : ' turnos'),
+                  resto: clasico ? (nFechas == 1 ? ' turno' : ' turnos') : (nFechas == 1 ? ' fecha' : ' fechas'),
                 ),
               if (personas != null) DatoPildora(fuerte: personas),
             ],
@@ -223,7 +223,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         ),
       ),
       if (bloqueInvitar) BloqueParaEmpezar(san: san),
-      if (puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
+      if (puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id, sinApp: _cuantosSinApp(san)),
       if (puedeOrganizar(san) && !bloqueInvitar)
         Builder(builder: (BuildContext context) {
           final int sinAceptar = sanesReales
@@ -247,85 +247,49 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
       if (n > 0) ...<Widget>[
         EtiquetaSeccion(
           'Fechas',
-          derecha: prox < n
-              ? (proxEsHoy ? 'La ${prox + 1} es hoy, ${diaYFecha(fechas[prox])}' : 'Próxima: la ${prox + 1}, ${diaYFecha(fechas[prox])}')
-              : null,
+          derecha: fProx == null
+              ? null
+              : (proxEsHoy ? 'La ${prox + 1} es hoy, ${diaYFecha(fProx)}' : 'Próxima: la ${prox + 1}, ${diaYFecha(fProx)}'),
         ),
-        ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                for (int i = 0; i < n; i++)
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == prox ? k.secundarioClaro : null,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: i == prox ? k.avance : (mias.contains(i) ? k.error : k.borde),
-                        width: 1.5,
+        // F2: la tira dice lo ya entregado (y lo que se debe) igual que la ronda; el lector la oye en una frase.
+        Semantics(
+          container: true,
+          label: descripcionDeRonda(puestos),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final PuestoRonda p in puestos)
+                    SizedBox(
+                      width: 34,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AsientoRonda(puesto: p, lado: 34),
+                          if (conTu)
+                            SizedBox(
+                              height: 18,
+                              child: p.mio
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(leyendaTu, maxLines: 1, softWrap: false, style: chico),
+                                    )
+                                  : null,
+                            ),
+                        ],
                       ),
                     ),
-                    child: Text(
-                      '${i + 1}',
-                      style: TextStyle(
-                        fontFamily: familiaLetra,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: cifrasTabulares,
-                        color: i == prox ? k.sobreSecundarioClaro : (mias.contains(i) ? k.tinta : k.tintaSuave),
-                      ),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
-          child: Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: <Widget>[
-              if (prox < n)
-                Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(color: k.avance, borderRadius: BorderRadius.circular(3)),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(proxEsHoy ? 'Hoy' : 'Siguiente', style: suave)),
-                ]),
-              if (miProxima != null || miPasada != null)
-                Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: k.error, width: 1.5),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      miProxima != null ? 'Tú cobras en la ${miProxima + 1}' : 'Tú cobraste en la ${miPasada! + 1}',
-                      style: suave,
-                    ),
-                  ),
-                ]),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: LeyendaRonda(puestos: puestos),
         ),
       ],
       BandaSalida(san: san),
@@ -345,13 +309,13 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ),
-      if (modoReal && textoPersonasDelSan(san) != null)
+      if (modoReal && textoGenteDelSan(san) != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-          child: Text(textoPersonasDelSan(san)!,
+          child: Text(textoGenteDelSan(san)!,
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ),
-      if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id),
+      if (modoReal && puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id, sinApp: _cuantosSinApp(san)),
       if (modoReal && puedeOrganizar(san))
         Builder(builder: (BuildContext context) {
           final int sinAceptar = sanesReales
@@ -384,7 +348,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
 
   /// Un san por dentro en computadora, como la maqueta aprobada: arriba volver, el cuadre, el Excel y el menú; el
   /// estado, el nombre y los datos del san (con los cambios de turno a la derecha); Cobros como una línea de lado a
-  /// lado; y debajo, a la vez, «Este mes» (cuotas de la fecha, atrasadas y accesos) y «Miembros». Las mismas
+  /// lado; y debajo, a la vez, «Ahora» (cuotas de la fecha, atrasadas y accesos) y «Miembros». Las mismas
   /// piezas del teléfono; cada fecha de la línea abre su tarjeta de siempre.
   Widget _escritorio(BuildContext context, San san) {
     return Scaffold(
@@ -466,8 +430,12 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   Widget _encabezadoEscritorio(BuildContext context, San san) {
     final ThemeData t = Theme.of(context);
     final ColoresMiSan k = context.col;
-    final String estadoSan = modoReal ? textoDeEstadoEnLinea(sanesReales.estadoDe[san.id] ?? '') : '';
-    final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
+    // F52: «En marcha» no lleva píldora (es lo normal y no pide nada); lo demás, la misma píldora del teléfono.
+    final String estadoSan = modoReal ? (sanesReales.estadoDe[san.id] ?? '') : '';
+    // F53: «Lo administras» o «Participas», sin «Por números» delante.
+    final String rol = modoReal
+        ? (puedeOrganizar(san) ? 'Lo administras' : 'Participas')
+        : (san.porNumeros ? 'Por números · ${puedeOrganizar(san) ? 'administras' : 'participas'}' : (puedeOrganizar(san) ? 'Administras' : 'Participas'));
     final Widget izquierda = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -476,30 +444,9 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            if (estadoSan.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(color: k.secundarioClaro, borderRadius: BorderRadius.circular(7)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: k.acento, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${estadoSan[0].toUpperCase()}${estadoSan.substring(1)}',
-                      style: t.textTheme.labelLarge!.copyWith(fontSize: 13, color: k.sobreSecundarioClaro),
-                    ),
-                  ],
-                ),
-              ),
-            Text(
-              san.porNumeros ? 'Por números · $rol' : '${rol[0].toUpperCase()}${rol.substring(1)}',
-              style: t.textTheme.titleSmall!.copyWith(color: k.tintaSuave),
-            ),
+            if (estadoConPildora(estadoSan))
+              PildoraEstado(textoDeEstadoSan(estadoSan), tono: tonoDeEstadoSan(estadoSan)),
+            Text(rol, style: t.textTheme.titleSmall!.copyWith(color: k.tintaSuave)),
           ],
         ),
         const SizedBox(height: 8),
@@ -578,19 +525,26 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
     );
   }
 
-  /// Cobros: la línea de fechas con su leyenda; cada fecha abre su tarjeta de siempre (la del teléfono).
+  /// Cobros: la línea de fechas con su leyenda; cada fecha abre su tarjeta de siempre (la del teléfono). Los estados y
+  /// la leyenda son los de la ronda (F3), los mismos de la tira del teléfono y de Inicio.
   Widget _cobrosEscritorio(BuildContext context, San san) {
     final List<DateTime> fechas = san.fechasCobro;
-    final List<List<Cobro>> cobros = san.cobros;
-    final int prox = san.proximaFecha;
-    final int n = math.min(fechas.length, cobros.length);
+    final List<PuestoRonda> ronda = puestosDeFechas(san);
     final List<PuestoDeCobro> puestos = <PuestoDeCobro>[
-      for (int i = 0; i < n; i++) _puestoDe(san, i, fechas[i], cobros[i], prox),
+      for (final PuestoRonda p in ronda)
+        PuestoDeCobro(
+          numero: p.numero,
+          nombre: p.cobran.isEmpty ? 'Sin turno todavía' : p.cobran.join(' y '),
+          fecha: p.fecha == null ? '' : fechaSinDia(p.fecha!),
+          estado: p.estado,
+          mio: p.mio,
+          deben: p.deben,
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _tituloEscritorio(context, 'Cobros', derecha: fechas.isEmpty ? null : const LeyendaDeCobros()),
+        _tituloEscritorio(context, 'Cobros', derecha: fechas.isEmpty ? null : LeyendaRonda(puestos: ronda, alFinal: true)),
         if (fechas.isEmpty)
           _sinFechas(san, margen: const EdgeInsets.only(top: 12))
         else
@@ -599,31 +553,6 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             alTocar: (int i) => _abrirFecha(context, san, i),
           ),
       ],
-    );
-  }
-
-  PuestoDeCobro _puestoDe(San san, int i, DateTime fecha, List<Cobro> cobran, int prox) {
-    final ({String etiqueta, int? faltanPagar, AvanceDeCobro? avance}) e =
-        estadoDeFecha(san, i, fecha, cobran, proxima: i == prox);
-    final EstadoPuesto estadoPuesto;
-    if (i == prox) {
-      estadoPuesto = EstadoPuesto.proxima;
-    } else if ((e.faltanPagar ?? 0) > 0) {
-      estadoPuesto = EstadoPuesto.faltan;
-    } else if (e.etiqueta == 'Cobrada y confirmada' || e.etiqueta == 'Entregada') {
-      estadoPuesto = EstadoPuesto.cobrada;
-    } else if (i < prox) {
-      estadoPuesto = EstadoPuesto.pasada;
-    } else {
-      estadoPuesto = EstadoPuesto.porVenir;
-    }
-    return PuestoDeCobro(
-      numero: i + 1,
-      nombre: cobran.isEmpty ? 'Sin turno todavía' : cobran.map((Cobro x) => x.miembro.corto).join(' y '),
-      fecha: fechaSinDia(fecha),
-      estado: estadoPuesto,
-      mio: cobran.any((Cobro x) => x.miembro == yo),
-      faltan: e.faltanPagar ?? 0,
     );
   }
 
@@ -656,7 +585,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
                       indice: i,
                       fecha: san.fechasCobro[i],
                       cobran: san.cobros[i],
-                      proxima: i == san.proximaFecha,
+                      proxima: i == (modoReal ? indiceDeLaProxima(san) : san.proximaFecha),
                     ),
                 ],
               ),
@@ -667,7 +596,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
     );
   }
 
-  /// «Este mes» (cuotas de la fecha | atrasadas y accesos) y, a la derecha, «Miembros». Angosto: uno debajo del otro.
+  /// «Ahora» (cuotas de la fecha | atrasadas y accesos) y, a la derecha, «Miembros». Angosto: uno debajo del otro.
   Widget _abajoEscritorio(BuildContext context, San san, double ancho) {
     final ThemeData t = Theme.of(context);
     final Widget miembros = Column(
@@ -701,7 +630,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
     Widget esteMes(double w) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _tituloEscritorio(context, 'Este mes'),
+            _tituloEscritorio(context, seccionesDelSan[1]),
             if (w >= 640)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -733,12 +662,53 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
   }
 }
 
-/// «RD\$2,000 el número · quincenal · 10 fechas» (en el modo real no se enseña una cuenta de la app, «cada número
-/// cobra»). Teléfono y computadora.
-String _lineaPrecio(San san) => san.aMedida
-    ? '${rd(san.valorNumero)} el número · ${textoFechasAMedida(san.fechasCobro.length)}'
-    : '${san.porNumeros ? '${rd(san.valorNumero)} el número' : '${rd(san.valorNumero)} por persona'} · ${modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto} · ${contar(modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas, san.porNumeros ? 'fecha' : 'turno', san.porNumeros ? 'fechas' : 'turnos')}'
-        '${modoReal ? '' : ' · cada número cobra ${rd(san.cobroPorNumero)}'}';
+/// «RD\$2,000 el número · quincenal · 10 fechas»; en un san clásico (F14), «RD\$1,000 la cuota · … · 6 turnos»; con
+/// fechas a la medida (F41), su ritmo en palabras («cada 2 semanas, los jueves») en vez de «a la medida». En el modo
+/// real no se enseña una cuenta de la app («cada número cobra»). Teléfono y computadora.
+String _lineaPrecio(San san) {
+  final bool clasico = modoReal ? esSanClasico(san) : !san.porNumeros;
+  final String precio = clasico
+      ? '${rd(san.valorNumero)} ${modoReal ? 'la cuota' : 'por persona'}'
+      : '${rd(san.valorNumero)} el número';
+  final int cuantas = san.aMedida
+      ? san.fechasCobro.length
+      : (modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas);
+  final String? ritmo = san.aMedida
+      ? ritmoDeFechas(san.fechasCobro)
+      : (modoReal ? frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro) : san.calendario!.frecuenciaTexto);
+  return <String>[
+    precio,
+    if (ritmo != null) ritmo,
+    clasico ? contar(cuantas, 'turno', 'turnos') : contar(cuantas, 'fecha', 'fechas'),
+    if (!modoReal && !san.aMedida) 'cada número cobra ${rd(san.cobroPorNumero)}',
+  ].join(' · ');
+}
+
+/// F41: el ritmo de unas fechas a la medida, en palabras: «cada semana, los jueves», «cada 2 semanas, los jueves» o
+/// «cada mes, el día 15». Nulo si las fechas no llevan un ritmo parejo (entonces solo se dice cuántas son).
+String? ritmoDeFechas(List<DateTime> fechas) {
+  if (fechas.length < 2) return null;
+  DateTime dia(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+  final List<int> saltos = <int>[
+    for (int i = 1; i < fechas.length; i++) dia(fechas[i]).difference(dia(fechas[i - 1])).inDays,
+  ];
+  final int salto = saltos.first;
+  if (salto > 0 && salto % 7 == 0 && saltos.every((int x) => x == salto)) {
+    final int semanas = salto ~/ 7;
+    final int d = fechas.first.weekday;
+    final String los = 'los ${nombreDiaSemana(d)}${d >= DateTime.monday && d <= DateTime.friday ? '' : 's'}';
+    return '${semanas == 1 ? 'cada semana' : 'cada $semanas semanas'}, $los';
+  }
+  bool mesSiguiente(DateTime a, DateTime b) => (b.year * 12 + b.month) - (a.year * 12 + a.month) == 1;
+  bool mensual = true;
+  for (int i = 1; i < fechas.length; i++) {
+    if (fechas[i].day != fechas.first.day || !mesSiguiente(fechas[i - 1], fechas[i])) mensual = false;
+  }
+  return mensual ? 'cada mes, el día ${fechas.first.day}' : null;
+}
+
+/// F18: cuántas personas del san van sin la app (las lleva quien organiza).
+int _cuantosSinApp(San san) => san.participaciones.where((Participacion p) => esSinApp(san, p.miembro)).length;
 
 TextStyle _cifras(TextStyle base, {FontWeight? peso, Color? color}) => base.copyWith(
       fontFamily: familiaLetra,
@@ -769,7 +739,8 @@ class _PestanaCobros extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<DateTime> fechas = san.fechasCobro;
     final List<List<Cobro>> cobros = san.cobros;
-    final int prox = san.proximaFecha;
+    // En el modo real, la próxima es la de la ronda (F3): la primera sin entregar que no ha pasado.
+    final int prox = modoReal ? indiceDeLaProxima(san) : san.proximaFecha;
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[estado, sinTerminar]),
       builder: (BuildContext context, Widget? _) => ListView(
@@ -801,38 +772,30 @@ Widget _sinFechas(San san, {EdgeInsets margen = const EdgeInsets.fromLTRB(16, 16
       ),
     ]);
 
-/// Cómo va la fecha de índice [indice]: su etiqueta («Cobrada y confirmada», «Faltan 2 por pagar», «Próxima»…),
-/// cuántas cuotas faltan (solo quien organiza y con la fecha pasada) y el avance de la maqueta. La usan la tarjeta
-/// de la fecha (teléfono) y la línea de Cobros (computadora).
+/// Cómo va la fecha de índice [indice]: su etiqueta, cuántos deben de esa fecha y el avance de la maqueta. En el modo
+/// real sale del estado de la ronda (F3/F16): «Próxima», «Ya cobró» o «Ya cobró · Ana M. debe» (lo que el servidor
+/// deja ver). La usa la tarjeta de la fecha (teléfono y el diálogo de la computadora).
 ({String etiqueta, int? faltanPagar, AvanceDeCobro? avance}) estadoDeFecha(
     San san, int indice, DateTime fecha, List<Cobro> cobran, {required bool proxima}) {
+  if (modoReal) {
+    final List<PuestoRonda> puestos = puestosDeFechas(san);
+    final PuestoRonda? p = indice >= 0 && indice < puestos.length ? puestos[indice] : null;
+    return (
+      etiqueta: p == null ? '' : etiquetaDePuesto(p),
+      faltanPagar: p != null && p.estado == EstadoPuesto.entregadaConDeuda ? p.deben.length : null,
+      avance: null,
+    );
+  }
   // La etiqueta sale de lo confirmado, no solo de la fecha, también en fechas pasadas: las
   // anteriores a la próxima ya vienen confirmadas en los datos de la maqueta; de la próxima
   // en adelante, si la fecha ya pasó según el reloj de la app, solo está confirmada si todo lo
   // que te llega lo está.
-  final AvanceDeCobro? avance = proxima && !modoReal ? estado.avanceDe(san) : null;
+  final AvanceDeCobro? avance = proxima ? estado.avanceDe(san) : null;
   final DateTime hoy = sinTerminar.hoy;
   final bool paso = !hoy.isBefore(DateTime(fecha.year, fecha.month, fecha.day));
   final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
   final String etiqueta;
-  final List<bool>? entregadas = san.entregadas;
-  // F43: en una fecha que ya pasó, quien organiza ve si se cobró del todo o cuántas cuotas faltan.
-  int? faltanPagar;
-  if (modoReal && paso && puedeOrganizar(san)) {
-    final String? fechaId = fechaIdReal(san.id, indice);
-    final List<CuotaReal> deEsta = fechaId == null
-        ? const <CuotaReal>[]
-        : <CuotaReal>[for (final CuotaReal q in sanesReales.libro.cuotas) if (q.fechaId == fechaId) q];
-    if (deEsta.isNotEmpty) faltanPagar = deEsta.where((CuotaReal q) => !q.alDia).length;
-  }
-  if (modoReal) {
-    // Modo real: solo lo que dice el servidor (los pagos llegan en la próxima entrega).
-    etiqueta = entregadas != null && indice < entregadas.length && entregadas[indice]
-        ? 'Entregada'
-        : (faltanPagar != null
-            ? (faltanPagar == 0 ? 'Cobrada y confirmada' : 'Faltan $faltanPagar por pagar')
-            : (proxima ? 'Próxima' : ''));
-  } else if (indice < san.proximaFecha) {
+  if (indice < san.proximaFecha) {
     etiqueta = 'Cobrada y confirmada';
   } else if (!paso) {
     etiqueta = proxima ? 'Próxima' : '';
@@ -844,7 +807,7 @@ Widget _sinFechas(San san, {EdgeInsets margen = const EdgeInsets.fromLTRB(16, 16
     // Fechas que el reloj de la app ya pasó y de las que todavía no hay nada confirmado.
     etiqueta = yoCobro ? 'Cobrada · falta confirmar' : 'Cobrada';
   }
-  return (etiqueta: etiqueta, faltanPagar: faltanPagar, avance: avance);
+  return (etiqueta: etiqueta, faltanPagar: null, avance: avance);
 }
 
 class _FilaFecha extends StatelessWidget {
@@ -879,7 +842,8 @@ class _FilaFecha extends StatelessWidget {
     final int? faltanPagar = e.faltanPagar;
     final AvanceDeCobro? avance = e.avance;
     final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
-    final bool cobrada = etiqueta == 'Cobrada y confirmada';
+    // F3/F16: ya cobró (con o sin deuda) lleva el candado; si alguien debe, además el reloj y el texto en rojo.
+    final bool cobrada = etiqueta == 'Cobrada y confirmada' || etiqueta.startsWith(leyendaYaCobro);
     // Lo que pasa por quien organiza en esa fecha (para «Por ti pasan …»).
     final int pasan = avance != null && puedeOrganizar(san)
         ? pasaPorLaOrganizadora(san, planDePagos(san: san, cobranEsaFecha: cobran), cobran)
@@ -891,7 +855,8 @@ class _FilaFecha extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceContainerLow,
           borderRadius: BorderRadius.circular(12),
-          border: proxima ? Border.all(color: context.col.primario, width: 1.5) : null,
+          // La próxima, en el ámbar de la ronda (F3), no en el rojo de los botones.
+          border: proxima ? Border.all(color: modoReal ? context.col.avance : context.col.primario, width: 1.5) : null,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
@@ -916,13 +881,16 @@ class _FilaFecha extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   if (etiqueta.isNotEmpty)
-                    Text(
-                      etiqueta,
-                      style: t.textTheme.labelMedium!.copyWith(
-                        color: faltanPagar != null && faltanPagar > 0
-                            ? context.col.error
-                            : (proxima ? c.onSurface : c.onSurfaceVariant),
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        etiqueta,
+                        textAlign: TextAlign.end,
+                        style: t.textTheme.labelMedium!.copyWith(
+                          color: faltanPagar != null && faltanPagar > 0
+                              ? context.col.error
+                              : (proxima ? c.onSurface : c.onSurfaceVariant),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                 ],
@@ -1160,7 +1128,7 @@ class _FilaFecha extends StatelessWidget {
   }
 }
 
-// ---------- 2. Este mes ----------
+// ---------- 2. Ahora ----------
 
 class _PestanaMes extends StatefulWidget {
   const _PestanaMes({required this.san});
@@ -1397,11 +1365,16 @@ class _PestanaMiembros extends StatelessWidget {
   Widget _construir(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final int prox = san.proximaFecha;
+    // La fecha que sigue: en el modo real, la de la ronda (F3).
+    final int prox = modoReal ? indiceDeLaProxima(san) : san.proximaFecha;
     final Set<Miembro> cobranAhora = <Miembro>{
-      if (prox < san.cobros.length)
+      if (prox >= 0 && prox < san.cobros.length)
         for (final Cobro x in san.cobros[prox]) x.miembro,
     };
+    // «Cobra el 24 dic» (antes «Cobra este mes»: la fecha que sigue no siempre es de este mes).
+    final String cobraAhora = prox >= 0 && prox < san.fechasCobro.length
+        ? 'Cobra el ${fechaSinDia(san.fechasCobro[prox])}'
+        : 'Cobra en la que sigue';
     final List<Participacion> gente = List<Participacion>.of(san.participaciones)
       ..sort((Participacion a, Participacion b) {
         final int n = b.numeros.compareTo(a.numeros);
@@ -1416,7 +1389,7 @@ class _PestanaMiembros extends StatelessWidget {
         final String? anoto = anotadoPorEnCurso(san, p.miembro);
         return <String>[
           sinApp,
-          if (cobranAhora.contains(p.miembro)) 'Cobra este mes',
+          if (cobranAhora.contains(p.miembro)) cobraAhora,
           if (anoto != null) 'Anotado por $anoto',
         ].join(' · ');
       }
@@ -1428,13 +1401,95 @@ class _PestanaMiembros extends StatelessWidget {
           sanesReales.entroConElEnlace(san.id, p.miembro)) {
         return 'Entró con el enlace';
       }
-      if (cobranAhora.contains(p.miembro)) return 'Cobra este mes';
+      if (cobranAhora.contains(p.miembro)) return cobraAhora;
       // En el modo real no se inventa quién pagó: los pagos llegan en la próxima entrega.
       if (!organiza || modoReal) return '';
       // Muestra: de los que pagan, a uno de cada cinco todavía le falta.
       return i % 5 == 4 ? 'Falta su pago' : 'Ya pagó';
     }
 
+    /// La fila de una persona. F20: a quien va sin la app, a la vista solo «Anotar que pagó» (si debe) y lo demás en
+    /// su menú ⋮. F19: con algo debajo, el avatar va arriba, junto al nombre.
+    Widget fila(int i) {
+      final Participacion p = gente[i];
+      final Miembro m = p.miembro;
+      final String estadoMes = mes(i, p);
+      final bool cobraYa = incrustada && estadoMes == cobraAhora;
+      final bool sinAppMia = organiza && esSinApp(san, m);
+      final List<String> marcas = <String>[if (m == yo) 'Tú', if (cobraYa) cobraAhora];
+      final Widget? pie = sinAppMia
+          ? accionesSinApp(context, san, m)
+          : (modoReal
+              ? (organiza && sanesReales.estadoDe[san.id] == 'formando' && sanesReales.esInvitado(san.id, m)
+                  ? Wrap(
+                      spacing: 4,
+                      children: <Widget>[
+                        TextButton(
+                          onPressed: () => quitarInvitacionReal(context, san, m),
+                          child: const Text('Quitar la invitación'),
+                        ),
+                        TextButton(
+                          onPressed: () => cambiarSinApp(context, san, m, true),
+                          child: const Text('La llevo yo'),
+                        ),
+                        botonCorregirNombre(context, san, m),
+                      ],
+                    )
+                  : null)
+              : (m == yo && contextoDeSan(san) != null
+                  ? (modoReal ? _BotonDividirReal(san: san) : BotonDividir(contexto: contextoDeSan(san)))
+                  : (organiza && san.recibeViaDe(m) == PagoVia.organizadora && m != san.organizadora
+                      ? _notaViaConAyuda(
+                          t,
+                          context,
+                          primera: i ==
+                              gente.indexWhere((Participacion g) =>
+                                  san.recibeViaDe(g.miembro) == PagoVia.organizadora && g.miembro != san.organizadora),
+                        )
+                      : null)));
+      return Fila(
+        inicio: AvatarPersona(m),
+        titulo: m.nombre,
+        // En computadora «Cobra el …» va junto al nombre (como «Tú») y no al final de la línea.
+        marca: marcas.isEmpty ? null : marcas.join(' · '),
+        alinearArriba: pie != null,
+        // Quien organiza toca a alguien que ya entró (san en formación): hoja con «Quitar del san».
+        alTocar: modoReal &&
+                organiza &&
+                sanesReales.estadoDe[san.id] == 'formando' &&
+                m != yo &&
+                !sanesReales.esInvitado(san.id, m) &&
+                etiquetaSinApp(san, m) == null
+            ? () => hojaQuitarDelSanReal(context, san, m, _numerosYCuota(san, p))
+            : null,
+        // «Sacar del san» no va a la vista en cada renglón: queda en un menú ⋮ y pide confirmar. A quien va sin la
+        // app, su menú ⋮ lleva lo suyo (avisarle, pasarla a la app, corregir el nombre).
+        fin: sinAppMia
+            ? menuSinApp(context, san, m)
+            : (modoReal &&
+                    organiza &&
+                    sanesReales.estadoDe[san.id] == 'activo' &&
+                    m != yo &&
+                    !sanesReales.esInvitado(san.id, m)
+                ? PopupMenuButton<String>(
+                    tooltip: 'Más opciones de ${m.corto}',
+                    icon: const Icon(Icons.more_vert_rounded),
+                    onSelected: (String _) => sacarDelSanReal(context, san, m),
+                    itemBuilder: (BuildContext _) => const <PopupMenuEntry<String>>[
+                      PopupMenuItem<String>(value: 'sacar', child: Text('Sacar del san')),
+                    ],
+                  )
+                : null),
+        subtitulo: cobraYa
+            ? _numerosYCuota(san, p)
+            : '${_numerosYCuota(san, p)}${estadoMes.isEmpty ? '' : ' · $estadoMes'}',
+        pie: pie,
+      );
+    }
+
+    // F42: «Los números los asignó quien organiza» sobra donde cada quien lleva un turno o el san se pasó a MiSan.
+    final bool notaDeNumeros = san.asignaNumeros == AsignaNumeros.organizadora &&
+        !(modoReal && (esSanClasico(san) || san.migracion != null));
     return ListView(
       shrinkWrap: incrustada,
       physics: incrustada ? const NeverScrollableScrollPhysics() : null,
@@ -1455,7 +1510,7 @@ class _PestanaMiembros extends StatelessWidget {
               ],
             ),
           )
-        else if (san.asignaNumeros == AsignaNumeros.organizadora)
+        else if (notaDeNumeros)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
@@ -1482,88 +1537,7 @@ class _PestanaMiembros extends StatelessWidget {
           // En computadora la lista usa todo el ancho de su columna (la línea de cada persona cabe en un renglón).
           margen: incrustada ? const EdgeInsets.only(top: 12) : const EdgeInsets.fromLTRB(16, 16, 16, 0),
           hijos: <Widget>[
-            for (int i = 0; i < gente.length; i++)
-              Fila(
-                inicio: AvatarPersona(gente[i].miembro),
-                titulo: gente[i].miembro.nombre,
-                // En computadora «Cobra este mes» va junto al nombre (como «Tú») y no al final de la línea.
-                marca: <String>[
-                  if (gente[i].miembro == yo) 'Tú',
-                  if (incrustada && mes(i, gente[i]) == 'Cobra este mes') 'Cobra este mes',
-                ].join(' · ').isEmpty
-                    ? null
-                    : <String>[
-                        if (gente[i].miembro == yo) 'Tú',
-                        if (incrustada && mes(i, gente[i]) == 'Cobra este mes') 'Cobra este mes',
-                      ].join(' · '),
-                // Quien organiza toca a alguien que ya entró (san en formación): hoja con «Quitar del san».
-                alTocar: modoReal &&
-                        organiza &&
-                        sanesReales.estadoDe[san.id] == 'formando' &&
-                        gente[i].miembro != yo &&
-                        !sanesReales.esInvitado(san.id, gente[i].miembro) &&
-                        etiquetaSinApp(san, gente[i].miembro) == null
-                    ? () => hojaQuitarDelSanReal(
-                          context,
-                          san,
-                          gente[i].miembro,
-                          _numerosYCuota(san, gente[i]),
-                        )
-                    : null,
-                // «Sacar del san» no va a la vista en cada renglón: queda en un menú ⋮ y pide confirmar.
-                fin: modoReal &&
-                        organiza &&
-                        sanesReales.estadoDe[san.id] == 'activo' &&
-                        gente[i].miembro != yo &&
-                        !sanesReales.esInvitado(san.id, gente[i].miembro) &&
-                        accionesSinApp(context, san, gente[i].miembro) == null
-                    ? PopupMenuButton<String>(
-                        tooltip: 'Más opciones de ${gente[i].miembro.corto}',
-                        icon: const Icon(Icons.more_vert_rounded),
-                        onSelected: (String _) => sacarDelSanReal(context, san, gente[i].miembro),
-                        itemBuilder: (BuildContext _) => const <PopupMenuEntry<String>>[
-                          PopupMenuItem<String>(value: 'sacar', child: Text('Sacar del san')),
-                        ],
-                      )
-                    : null,
-                subtitulo: incrustada && mes(i, gente[i]) == 'Cobra este mes'
-                    ? _numerosYCuota(san, gente[i])
-                    : '${_numerosYCuota(san, gente[i])}${mes(i, gente[i]).isEmpty ? '' : ' · ${mes(i, gente[i])}'}',
-                pie: accionesSinApp(context, san, gente[i].miembro) ??
-                    (modoReal
-                    ? (organiza &&
-                            sanesReales.estadoDe[san.id] == 'formando' &&
-                            sanesReales.esInvitado(san.id, gente[i].miembro)
-                        ? Wrap(
-                            spacing: 4,
-                            children: <Widget>[
-                              TextButton(
-                                onPressed: () => quitarInvitacionReal(context, san, gente[i].miembro),
-                                child: const Text('Quitar la invitación'),
-                              ),
-                              TextButton(
-                                onPressed: () => cambiarSinApp(context, san, gente[i].miembro, true),
-                                child: const Text('La llevo yo'),
-                              ),
-                              botonCorregirNombre(context, san, gente[i].miembro),
-                            ],
-                          )
-                        : null)
-                    : gente[i].miembro == yo && contextoDeSan(san) != null
-                    ? (modoReal ? _BotonDividirReal(san: san) : BotonDividir(contexto: contextoDeSan(san)))
-                    : (organiza &&
-                            san.recibeViaDe(gente[i].miembro) == PagoVia.organizadora &&
-                            gente[i].miembro != san.organizadora
-                        ? _notaViaConAyuda(
-                            t,
-                            context,
-                            primera: i ==
-                                gente.indexWhere((Participacion g) =>
-                                    san.recibeViaDe(g.miembro) == PagoVia.organizadora &&
-                                    g.miembro != san.organizadora),
-                          )
-                        : null)),
-              ),
+            for (int i = 0; i < gente.length; i++) fila(i),
           ],
         ),
         if (conAccesos) ..._accesosDelSan(san),
@@ -1572,14 +1546,17 @@ class _PestanaMiembros extends StatelessWidget {
   }
 }
 
-/// «8 participantes · 10 números» (o, si faltan personas para el cupo, «2 de 3 participantes»).
+/// «8 participantes · 10 números» (o, si faltan personas para el cupo, «2 de 3 participantes»). F14: en un san
+/// clásico (un turno cada quien), solo «6 participantes».
 String _textoParticipantes(San san) =>
     modoReal && san.numeros > san.totalNumeros && sanesReales.estadoDe[san.id] == 'formando'
         // Faltan personas para el cupo del servidor: «2 de 3 participantes» / «2 de 3 números».
         ? (san.porNumeros
             ? '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadSola(san.totalNumeros, san.escala)} de ${cantidadTexto(san.numeros, san.escala)}'
             : '${san.participaciones.length} de ${cantidadSola(san.numeros, san.escala)} participantes')
-        : '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}';
+        : (modoReal && esSanClasico(san)
+            ? contar(san.participaciones.length, 'participante', 'participantes')
+            : '${contar(san.participaciones.length, 'participante', 'participantes')} · ${cantidadTexto(san.totalNumeros, san.escala)}');
 
 /// Los accesos del san: «Sorteo de las fechas» y «Cómo cobras en este san». En teléfono van al final de Miembros;
 /// en computadora, debajo de «Atrasadas».

@@ -256,6 +256,19 @@ void main() {
       expect(a.visible, isFalse);
     });
 
+    test('«Ahora no» no tapa una versión más nueva que sale en la misma sesión', () async {
+      String respuesta = json();
+      final AvisoApk a = crear(texto: () => respuesta);
+      await a.revisar();
+      a.ahoraNo();
+      expect(a.visible, isFalse);
+      respuesta = '{"version":"9.9.10","compilacion":1000,"url":"$apk","peso_mb":62}';
+      reloj = reloj.add(const Duration(hours: 7));
+      await a.revisar();
+      expect(a.visible, isTrue);
+      expect(a.versionNueva, '9.9.10');
+    });
+
     test('«Descargar» pide abrir exactamente esa url', () async {
       final AvisoApk a = crear();
       await a.revisar();

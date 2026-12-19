@@ -140,7 +140,10 @@ class FormatoCelular extends TextInputFormatter {
 /// sin conexión (o sin esa fuente) puede salir la sigla en la pastilla. No se añaden fuentes. Si no se pueden pintar banderas ([comoEmoji] en falso), en vez
 /// de un cuadro vacío sale el código ISO en una pastilla («DO»): nunca un «tofu».
 class BanderaPais extends StatelessWidget {
-  const BanderaPais(this.pais, {super.key, this.tam = 22});
+  const BanderaPais(this.pais, {super.key, this.tam = 22, this.soloSigla = false});
+
+  /// Sin emoji: la sigla del país en una pastilla («DO»). Para pantallas que no usan emoji (0.41.1).
+  final bool soloSigla;
 
   final Pais pais;
   final double tam;
@@ -152,7 +155,7 @@ class BanderaPais extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return ExcludeSemantics(
-      child: comoEmoji
+      child: comoEmoji && !soloSigla
           ? Text(
               pais.bandera,
               style: TextStyle(
@@ -286,7 +289,11 @@ class CampoCelular extends StatelessWidget {
     this.autofocus = false,
     this.foco,
     this.accion = TextInputAction.done,
+    this.sinBandera = false,
   });
+
+  /// Pone la sigla del país («DO») donde iría la bandera emoji.
+  final bool sinBandera;
 
   final ControladorCelular controlador;
 
@@ -357,7 +364,7 @@ class CampoCelular extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
-                            BanderaPais(pais),
+                            BanderaPais(pais, soloSigla: sinBandera),
                             const SizedBox(width: 6),
                             Text(pais.mas, style: t.textTheme.bodyLarge),
                           ],

@@ -36,13 +36,18 @@ void main() {
 
   Finder boton() => find.ancestor(of: find.text('Calculadora'), matching: find.bySubtype<OutlinedButton>());
 
+  /// F24: en Inicio sin sanes, «Calculadora» pasa a ser un enlace al pie del bloque «Empieza tu primer san».
+  Finder enlace() => find.ancestor(of: find.text('Probar números en la calculadora'), matching: find.bySubtype<TextButton>());
+
   for (final String ruta in <String>['/inicio', '/sanes']) {
     for (final bool conSanes_ in <bool>[false, true]) {
       testWidgets('«Calculadora» sale en $ruta ${conSanes_ ? 'con' : 'sin'} sanes y abre una sola pantalla',
           (tester) async {
         await abrir(tester, conSanes_ ? conSanes() : servidorConSesion(), ruta);
-        expect(boton(), findsOneWidget);
-        final VoidCallback alTocar = tester.widget<OutlinedButton>(boton()).onPressed!;
+        final bool comoEnlace = ruta == '/inicio' && !conSanes_;
+        expect(comoEnlace ? enlace() : boton(), findsOneWidget);
+        final VoidCallback alTocar =
+            comoEnlace ? tester.widget<TextButton>(enlace()).onPressed! : tester.widget<OutlinedButton>(boton()).onPressed!;
         alTocar();
         alTocar();
         await tester.pumpAndSettle();

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../paises.dart' show celularBonito;
+import '../../real/celular_propio.dart';
 import '../../real/mensajes.dart' show urlDeConexionWa;
 import '../../real/whatsapp_real.dart';
 import '../../widgets/abrir_una_vez.dart';
@@ -59,7 +61,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.control,
+      listenable: Listenable.merge(<Listenable>[widget.control, celularPropio]),
       builder: (BuildContext context, Widget? _) {
         final ControlWa c = widget.control;
         final EstadoWa? e = c.estado;
@@ -126,6 +128,22 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               ),
             ),
           ];
+        } else if (celularPropio.validado && celularPropio.telefono != null) {
+          // 0.41.1, F29: el celular ya está validado por WhatsApp; no se le pide validar otra vez ni marcar casilla.
+          hijos = <Widget>[
+            Padding(
+              padding: lados,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _nodo(Text('Tu WhatsApp ${celularBonito(celularPropio.telefono!)} ya está validado. ¿Te mandamos los avisos ahí? Puedes quitarlos cuando quieras.',
+                      style: t.textTheme.bodyLarge)),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: c.ocupado ? null : c.pedir, child: const Text('Sí, mándamelos')),
+                ],
+              ),
+            ),
+          ];
         } else {
           hijos = <Widget>[
             CheckboxListTile(
@@ -136,12 +154,18 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
             ),
             Padding(
               padding: lados,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (!_acepto) ...<Widget>[
+                    _nodo(Text('Marca la casilla para poder conectar.', style: suave)),
+                    const SizedBox(height: 8),
+                  ],
+                  FilledButton(
                   onPressed: _acepto && !c.ocupado ? c.pedir : null,
                   child: const Text('Conectar WhatsApp'),
-                ),
+                  ),
+                ],
               ),
             ),
           ];
@@ -160,35 +184,59 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
 }
 
 /// La línea discreta de quien organiza: «3 de 5 personas reciben avisos por WhatsApp». No sale si no hay nada que decir.
+/// F18 (0.41.0): si nadie los recibe, «Nadie recibe avisos por WhatsApp todavía» con «Conectar el mío»; con gente sin
+/// la app ([sinApp]), «· 5 van sin la app (los llevas tú)».
 class LineaWaDelSan extends StatefulWidget {
-  const LineaWaDelSan({super.key, required this.sanId});
+  const LineaWaDelSan({super.key, required this.sanId, this.sinApp = 0});
 
   final String sanId;
+
+  /// Cuántas personas del san van sin la app (las lleva quien organiza).
+  final int sinApp;
 
   @override
   State<LineaWaDelSan> createState() => _EstadoLineaWaDelSan();
 }
 
 class _EstadoLineaWaDelSan extends State<LineaWaDelSan> {
-  String? _texto;
+  ({int vinculados, int conApp})? _resumen;
 
   @override
   void initState() {
     super.initState();
-    textoWaDelSan(widget.sanId).then((String? t) {
-      if (mounted && t != null) setState(() => _texto = t);
+    resumenWaDelSan(widget.sanId).then((({int vinculados, int conApp})? r) {
+      if (mounted && r != null) setState(() => _resumen = r);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_texto == null) return const SizedBox.shrink();
+    final ({int vinculados, int conApp})? r = _resumen;
+    if (r == null) return const SizedBox.shrink();
     final ThemeData t = Theme.of(context);
+    final Widget texto = Semantics(
+      container: true,
+      child: Text(
+        textoAvisosWaDelSan(r.vinculados, r.conApp, sinApp: widget.sinApp),
+        style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-      child: Semantics(
-          container: true,
-          child: Text(_texto!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant))),
+      child: r.vinculados > 0
+          ? texto
+          : Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: <Widget>[
+                texto,
+                // Nadie los recibe, tampoco quien organiza: su WhatsApp se conecta en «Avisos a ti».
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
+                  child: const Text('Conectar el mío'),
+                ),
+              ],
+            ),
     );
   }
 }

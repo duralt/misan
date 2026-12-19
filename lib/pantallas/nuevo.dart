@@ -27,7 +27,13 @@ import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
 import '../widgets/titulo_se_guarda.dart';
 
-/// La etiqueta «NUEVO» junto a «Migrar un san» (maqueta 1).
+/// El argumento de la ruta `/nuevo` para abrir directo «¿Dónde lo llevas hoy?» (Inicio: «Pasar un san que ya empezó»).
+const String argumentoPasarSan = 'pasar_un_san';
+
+/// F40: la etiqueta «NUEVO» solo sale unas semanas después de la 0.41.0; luego la fila queda sin etiqueta.
+bool etiquetaNuevoVisible(DateTime hoy) => hoy.isBefore(DateTime(2027, 2, 1));
+
+/// La etiqueta «NUEVO» junto a «Pasar un san que ya empezó» (maqueta 1).
 class _EtiquetaNuevo extends StatelessWidget {
   const _EtiquetaNuevo();
 
@@ -86,7 +92,12 @@ const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsh
 
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
-  const PantallaNuevoSan({super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial, this.excel});
+  const PantallaNuevoSan(
+      {super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial, this.excel, this.pasar = false});
+
+  /// Modo real: se abre directo en «¿Dónde lo llevas hoy?» (el san ya empezó): lo pide «Pasar un san que ya empezó»
+  /// de Inicio. Atrás sale de «Nuevo san».
+  final bool pasar;
 
   /// Los números que se probaron en la calculadora: el san empieza con ellos (todos iguales).
   final DatosCalculadora? inicial;
@@ -124,7 +135,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   final Set<String> _vistas = <String>{};
   bool _frecTocada = false;
 
-  /// 0.40.0: «Migrar un san»: un san que ya empezó. Acepta una primera fecha pasada, no pregunta el orden (queda a
+  /// 0.40.0: «Pasar un san que ya empezó»: un san que ya empezó. Acepta una primera fecha pasada, no pregunta el orden (queda a
   /// mano) y no ofrece la rifa en cada entrega.
   bool _migrar = false;
   bool _modeloBajado = false;
@@ -166,6 +177,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int _diaSemana = 5;
   int _diaMes = 30;
   int _primero = 0;
+
+  /// F6: al pasar un san que ya empezó no hay fecha preseleccionada: la persona busca la suya en su libreta.
+  bool _primeroPuesto = false;
+  bool get _primeroListo => !_migrar || _primeroPuesto || _medida != null;
   int _gracia = 2;
   bool _gananciaOn = false;
   int _gananciaPct = 5;
@@ -437,6 +452,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'diaSemana': _diaSemana,
         'diaMes': _diaMes,
         'primero': _primero,
+        'primeroPuesto': _primeroPuesto,
         'gracia': _gracia,
         'gananciaOn': _gananciaOn,
         'gananciaPct': _gananciaPct,
@@ -513,6 +529,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _diaSemana = (c['diaSemana'] as int?) ?? _diaSemana;
     _diaMes = (c['diaMes'] as int?) ?? _diaMes;
     _primero = (c['primero'] as int?) ?? _primero;
+    _primeroPuesto = (c['primeroPuesto'] as bool?) ?? _primeroPuesto;
     _gracia = (c['gracia'] as int?) ?? _gracia;
     _gananciaOn = (c['gananciaOn'] as bool?) ?? _gananciaOn;
     _gananciaPct = ((c['gananciaPct'] as int?) ?? _gananciaPct).clamp(1, 10).toInt();
@@ -562,6 +579,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     super.initState();
     final DatosCalculadora? calc = widget.inicial;
     _migrar = widget.excel?.migrar ?? false;
+    if (widget.pasar && calc == null && widget.excel == null) {
+      _migrar = true;
+      _q = _Q.dondeLoLlevas;
+      _inicio = _Q.dondeLoLlevas;
+    }
     if (calc != null) _ponerDeCalculadora(calc);
     if (widget.excel != null) _ponerDeExcel(widget.excel!);
     _derivar();
@@ -657,6 +679,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final DateTime? p = m.primerPago;
       final int i = p == null ? -1 : _proximas.indexWhere((DateTime f) => f == DateTime(p.year, p.month, p.day));
       _primero = i < 0 ? 0 : i;
+      _primeroPuesto = i >= 0;
     }
   }
 
@@ -874,6 +897,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     setState(() {
       _hayExtras = v;
       _primero = 0;
+      _primeroPuesto = false;
       if (v && _extras.isEmpty) {
         // Ejemplo: diciembre con la regalía y el bono.
         _extras.add(_ExtraEditable(5, 'Regalía'));
@@ -939,6 +963,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     setState(() {
       cambio();
       _primero = 0;
+      _primeroPuesto = false;
     });
   }
 
@@ -1313,8 +1338,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.cuota:
         return (_porNumeros ? _valorNumero : _cuotaValor) > 0 && _errorDe(q) == null;
       case _Q.frecuencia:
-      case _Q.primero:
         return _diasOk;
+      case _Q.primero:
+        return _diasOk && _primeroListo;
       case _Q.cuantas:
         return _errorDe(q) == null;
       case _Q.porFecha:
@@ -1333,7 +1359,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.cuota:
         return _errorDe(q) ?? (_porNumeros ? 'Falta lo que paga cada número.' : 'Falta la cuota.');
       case _Q.frecuencia:
+        return _dias.isEmpty ? 'Falta elegir los días de cobro.' : 'Revisa los días de cobro.';
       case _Q.primero:
+        if (_diasOk && !_primeroListo) return 'Elige la fecha de la primera entrega.';
         return _dias.isEmpty ? 'Falta elegir los días de cobro.' : 'Revisa los días de cobro.';
       default:
         return _errorDe(q);
@@ -1353,6 +1381,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (falta != _Q.resumen && _errorDe(falta) == null) return 'Falta responder una pregunta: vuelve con la flecha y termina las preguntas.';
     if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
     if (!_diasOk) return 'Revisa los días de pago.';
+    if (!_primeroListo) return 'Elige la fecha de la primera entrega.';
     if (_errorDe(_Q.cuota) != null) return 'Corrige la cuota para poder crear el san.';
     return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? 'Revisa lo que falta antes de crear el san.';
   }
@@ -1378,14 +1407,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return null;
   }
 
-  bool get _puedeCrear => !_listaPerdida && _filaSinLugar == null && _paso1Ok && _diasOk && (!_porNumeros || _fechasPorNumeros >= 2);
+  bool get _puedeCrear => !_listaPerdida && _filaSinLugar == null && _paso1Ok && _diasOk && _primeroListo && (!_porNumeros || _fechasPorNumeros >= 2);
 
   // ---------- Piezas ----------
 
-  Widget _opcion(String titulo, String detalle, bool elegida, VoidCallback alTocar, {TextoAyuda? ayuda}) {
+  Widget _opcion(String titulo, String detalle, bool elegida, VoidCallback alTocar,
+      {TextoAyuda? ayuda, bool flecha = false}) {
     return Fila(
       titulo: titulo,
       subtitulo: detalle,
+      flecha: flecha,
       alTocar: alTocar,
       fin: elegida || ayuda != null
           ? Row(
@@ -1563,21 +1594,23 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           seguir: false,
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Crear un san', 'Te pregunto lo necesario, paso a paso', false, () => setState(() => _q = _Q.nombre)),
+              _opcion('Crear un san', 'Te pregunto lo necesario, paso a paso', false, () => setState(() => _q = _Q.nombre), flecha: true),
               if (modoReal)
                 Fila(
-                  titulo: 'Migrar un san',
-                  etiquetaTitulo: const _EtiquetaNuevo(),
-                  subtitulo: 'Uno que ya empezó en libreta, Excel o WhatsApp',
+                  titulo: 'Pasar un san que ya empezó',
+                  etiquetaTitulo: etiquetaNuevoVisible(hoy) ? const _EtiquetaNuevo() : null,
+                  flecha: true,
+                  subtitulo: 'Libreta, Excel o WhatsApp',
                   alTocar: () => setState(() {
                     _migrar = true;
                     _q = _Q.dondeLoLlevas;
                   }),
                 ),
               _opcion('Calcular un san primero', 'Pruebas números sin crear nada', false,
-                  () => Navigator.of(context).pushNamed('/calculadora')),
+                  () => Navigator.of(context).pushNamed('/calculadora'), flecha: true),
               if (entradaVisible('excel'))
-                _opcion('Traerlo de Excel', 'Subes tu lista con nombres y números', false, () => setState(() => _q = _Q.excel)),
+                _opcion('Traerlo de Excel', 'Subes tu lista con nombres y números', false, () => setState(() => _q = _Q.excel),
+                    flecha: true),
               if (entradaVisible('plantilla'))
                 _opcion('Desde una plantilla', 'Un san que ya guardaste', false, () {
                   if (modoReal) {
@@ -1588,7 +1621,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                       _q = _Q.plantillas;
                     });
                   }
-                }),
+                }, flecha: true),
               if (entradaVisible('foto'))
                 _opcion('Desde una foto', 'Sacas los datos de una foto', false, () {
                   if (modoReal) {
@@ -1596,7 +1629,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   } else {
                     requierePlus(context, () => Navigator.of(context).pushNamed('/foto'), sanId: 'nuevo');
                   }
-                }),
+                }, flecha: true),
             ]),
           ],
         );
@@ -1608,8 +1641,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
               _opcion('En Excel', 'Subes o pegas tu lista', false,
-                  () => Navigator.of(context).pushNamed('/importar', arguments: argumentoMigrar)),
-              _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre)),
+                  () => Navigator.of(context).pushNamed('/importar', arguments: argumentoMigrar), flecha: true),
+              _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre),
+                  flecha: true),
             ]),
           ],
         );
@@ -1722,31 +1756,49 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.primero:
         final List<DateTime> proximas = _proximas;
-        final List<DateTime> fechas = fechasDePago(_calendario, _primerPago, _hayExtras ? 6 : 4);
+        final bool sinElegir = !_primeroListo;
+        // Al pasar un san que ya empezó: sin fecha puesta; debajo, las fechas desde la que se elija hasta hoy, para cotejar.
+        final List<DateTime> fechas = _migrar
+            ? (sinElegir
+                ? const <DateTime>[]
+                : <DateTime>[
+                    for (final DateTime d in fechasDePago(_calendario, _primerPago, 60))
+                      if (!d.isAfter(hoy)) d
+                  ])
+            : fechasDePago(_calendario, _primerPago, _hayExtras ? 6 : 4);
         final String listaFechas = fechas.map((DateTime d) {
           final String? extra = etiquetaExtra(_calendario, d);
           return extra == null ? fechaCorta(d) : '${fechaCorta(d)} ($extra)';
         }).join(', ');
         return (
-          titulo: '¿Cuándo es el primer pago?',
-          ayuda: null,
+          titulo: _migrar ? '¿Cuándo fue la primera entrega?' : '¿Cuándo es el primer pago?',
+          ayuda: _migrar ? 'Búscala en tu libreta.' : null,
           seguir: true,
           cuerpo: <Widget>[
             DropdownButtonFormField<int>(
-              key: ValueKey<String>('primero-$_frecuencia-$_dias-$_primero'),
-              initialValue: _primero.clamp(0, proximas.length - 1).toInt(),
+              key: ValueKey<String>('primero-$_frecuencia-$_dias-$_primero-$sinElegir'),
+              initialValue: sinElegir ? null : _primero.clamp(0, proximas.length - 1).toInt(),
               isExpanded: true,
-              decoration: campo('Primer pago'),
+              decoration: campo(_migrar ? 'Primera entrega' : 'Primer pago'),
+              hint: sinElegir ? const Text('Elige la fecha') : null,
               items: <DropdownMenuItem<int>>[
                 for (int i = 0; i < proximas.length; i++)
                   DropdownMenuItem<int>(value: i, child: Text('${fechaCorta(proximas[i])} ${proximas[i].year}')),
               ],
               onChanged: (int? v) {
-                if (v != null) setState(() => _primero = v);
+                if (v != null) {
+                  setState(() {
+                    _primero = v;
+                    _primeroPuesto = true;
+                  });
+                }
               },
             ),
             const SizedBox(height: 8),
-            Text('Fechas: $listaFechas…', style: t.textTheme.bodyMedium),
+            if (_migrar && !sinElegir && fechas.isNotEmpty)
+              Text('Fechas: $listaFechas (hoy va por la ${fechas.length}).', style: t.textTheme.bodyMedium)
+            else if (!_migrar)
+              Text('Fechas: $listaFechas…', style: t.textTheme.bodyMedium),
           ],
         );
       case _Q.cuantas:
@@ -2038,7 +2090,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.frecuencia:
         return 'Cambiar cada cuánto se paga';
       case _Q.primero:
-        return 'Cambiar el primer pago';
+        return _migrar ? 'Cambiar la primera entrega' : 'Cambiar el primer pago';
       case _Q.cuantas:
         return _porNumeros ? 'Cambiar cuántos números' : 'Cambiar cuántas personas';
       case _Q.porFecha:
@@ -2242,7 +2294,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             const Fila(titulo: 'Quién cobra primero', subtitulo: 'Las fechas las trae tu lista.'),
           ] else ...<Widget>[
             _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
-            _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+            _filaResumen(_migrar ? 'Primera entrega' : 'Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
           ],
           _filaResumen(_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}', _Q.cuantas),
           if (_porNumeros) ...<Widget>[
@@ -2435,7 +2487,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const TituloSeGuarda('Nuevo san'),
+          // F38: donde solo se elige («¿Qué quieres hacer?», «¿Dónde lo llevas hoy?»…) no hay nada que guardar.
+          title: _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas
+              ? const Text('Nuevo san')
+              : const TituloSeGuarda('Nuevo san'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             tooltip: 'Volver',
@@ -2443,7 +2498,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ),
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: <Widget>[
             if (_tituloRapido.isNotEmpty && _q != _Q.queHacer && _q != _Q.dondeLoLlevas && _q != _Q.excel && _q != _Q.plantillas)
               Padding(
@@ -2458,6 +2513,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               progreso: numerada && !cambiando && totalFijo,
               titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,
+              espacioAbajo: 16,
             ),
             ...k.cuerpo,
             if (_errorReal != null && _q != _Q.resumen) ErrorConIcono(_errorReal!),

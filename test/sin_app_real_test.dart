@@ -79,6 +79,10 @@ void main() {
     final Finder dora = filaDe('Dora Sosa');
     expect(find.descendant(of: dora, matching: find.textContaining('Sin la app · la llevas tú')), findsOneWidget);
     expect(find.descendant(of: dora, matching: find.textContaining('Falta que acepte')), findsNothing);
+    // F20: a la vista solo «Anotar que pagó»; lo demás, en el menú ⋮.
+    expect(find.descendant(of: dora, matching: find.text('Avísale')), findsNothing);
+    expect(find.descendant(of: dora, matching: find.text('Pasarla a la app')), findsNothing);
+    expect(find.descendant(of: dora, matching: find.byTooltip('Más opciones de Dora S.')), findsOneWidget);
     await tocar(tester, find.descendant(of: dora, matching: find.text('Anotar que pagó')));
     expect(find.textContaining('ya te pagó RD\$500?'), findsOneWidget);
     f.demora = const Duration(milliseconds: 30);
@@ -128,7 +132,9 @@ void main() {
     await tocar(tester, find.descendant(of: filaDe('Carlos Ruiz'), matching: find.text('La llevo yo')));
     expect(datosDe(f, 'llevar_sin_app'), <String, Object?>{'p_miembro': 'm-3', 'p_si': true});
     f.fallarCon(ErrorDeServidor('Esa persona ya tiene cuenta en MiSan: tiene que aceptar ella.'));
-    await tocar(tester, find.descendant(of: filaDe('Dora Sosa'), matching: find.text('Ahora tiene la app')));
+    // F20: lo de Dora (sin la app) va en su menú ⋮.
+    await tocar(tester, find.byTooltip('Más opciones de Dora S.'));
+    await tocar(tester, find.text('Ahora tiene la app'));
     expect(datosDe(f, 'llevar_sin_app'), <String, Object?>{'p_miembro': 'm-4', 'p_si': false});
     expect(find.text('Esa persona ya tiene cuenta en MiSan: tiene que aceptar ella.'), findsOneWidget);
     await cerrar(tester);
@@ -145,7 +151,9 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     prepararReal(f);
     await irAMiembros(tester);
-    await tocar(tester, find.descendant(of: filaDe('Dora Sosa'), matching: find.text('Pasarla a la app')));
+    // F20: «Pasarla a la app» va en el menú ⋮ de Dora.
+    await tocar(tester, find.byTooltip('Más opciones de Dora S.'));
+    await tocar(tester, find.text('Pasarla a la app'));
     expect(veces(f, 'invitar_a_la_app'), 1);
     expect(datosDe(f, 'invitar_a_la_app'), <String, Object?>{'p_miembro': 'm-4'});
     // Tras esperar al servidor no se copia solo (Safari lo bloquea): el aviso trae «Copiar» para un toque nuevo.
@@ -246,7 +254,12 @@ void main() {
     ];
     prepararReal(f);
     await irAMiembros(tester);
-    expect(find.text('Tu comisión: RD\$100 en el san (RD\$100 por cobro). Te han mandado RD\$0. Todavía no vence ningún cobro. Faltan RD\$100 por venir.'), findsOneWidget);
+    // F7: Carlos cobra por quien organiza: esa comisión se descuenta al entregar.
+    expect(
+        find.text('Tu comisión: RD\$100 en el san (RD\$100 por cobro). Todavía no te han mandado nada. '
+            'Todavía no vence ningún cobro. Faltan RD\$100 por venir. En las entregas que pasan por ti, la descuentas al '
+            'entregar.'),
+        findsOneWidget);
     await cerrar(tester);
   });
 }

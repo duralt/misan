@@ -18,7 +18,12 @@ class CabezaRegistro extends StatelessWidget {
     this.detalle,
     this.total = pasosRegistro,
     this.progreso = true,
+    this.espacioAbajo = 24,
   });
+
+  /// Lo que se deja entre el título (con su línea) y el contenido; las preguntas de «Nuevo san» y «Pasar tu san»
+  /// lo acercan para que el título quede con lo suyo.
+  final double espacioAbajo;
 
   /// Falso quita la barra y «Paso n de 6» (la entrada con cuenta no tiene pasos contados).
   final bool progreso;
@@ -92,7 +97,7 @@ class CabezaRegistro extends StatelessWidget {
           const SizedBox(height: 8),
           Text(detalle!, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
         ],
-        const SizedBox(height: 24),
+        SizedBox(height: espacioAbajo),
       ],
     );
   }

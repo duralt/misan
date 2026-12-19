@@ -90,7 +90,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Este mes'));
+    await tester.tap(find.text('Ahora'));
     await tester.pumpAndSettle();
     expect(find.text('Cubrir la cuota de Dora Sosa'), findsOneWidget);
     expect(find.text('La cubro yo'), findsNothing);
@@ -111,7 +111,7 @@ void main() {
     prepararReal(f);
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Este mes'));
+    await tester.tap(find.text('Ahora'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
     prepararReal(conCuotas());
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
-    await tester.tap(find.text('Este mes'));
+    await tester.tap(find.text('Ahora'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Cubrir la cuota de'), findsNothing);
     await cerrar(tester);

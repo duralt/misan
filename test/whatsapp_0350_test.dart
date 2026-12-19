@@ -62,13 +62,13 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('en Perfil, «Avisos por WhatsApp» abre «Avisos a ti» con el bloque de WhatsApp', (tester) async {
+  testWidgets('en Perfil, «Avisos por WhatsApp» abre su pantalla con el bloque de WhatsApp', (tester) async {
     prepararReal(conWa(estadoWa()));
     await abrir(tester, '/perfil');
     await tester.ensureVisible(find.text('Avisos por WhatsApp'));
     await tester.tap(find.text('Avisos por WhatsApp'));
     await tester.pumpAndSettle();
-    expect(find.text('Avisos a ti'), findsOneWidget);
+    expect(find.text('Avisos por WhatsApp'), findsOneWidget);
     expect(find.text('Conectar WhatsApp'), findsOneWidget);
     await cerrar(tester);
   });

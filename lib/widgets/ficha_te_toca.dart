@@ -4,7 +4,9 @@ import '../tema.dart';
 import 'iconos.dart';
 
 /// Una ficha de «Te toca» en computadora (Inicio): un icono, la cifra grande, qué es («cuotas por pagar») y, si hay,
-/// una línea debajo y otra en rojo. Toda la ficha se toca y lleva a donde lleva su fila en el teléfono.
+/// una línea debajo y otra en rojo. Toda la ficha se toca y lleva a donde lleva su fila en el teléfono. F51 (0.41.0):
+/// en la ficha de lo que hay que pagar ([oscura]) la cifra grande es el monto, como en el teléfono, y debajo cuántas
+/// cuotas son («1 cuota por pagar»).
 class FichaTeToca extends StatelessWidget {
   const FichaTeToca({
     super.key,
@@ -41,6 +43,8 @@ class FichaTeToca extends StatelessWidget {
     final Color suave = oscura ? k.superficie.withValues(alpha: 0.72) : k.tintaSuave;
     final Color cifraColor = oscura ? k.acento : k.primario;
     final Color alertaColor = oscura ? k.marcaVacio : k.error;
+    // F51: lo que hay que pagar se lee por su monto (el mismo número grande que en el teléfono).
+    final bool montoArriba = oscura && linea != null;
     return Semantics(
       container: true,
       button: true,
@@ -68,13 +72,25 @@ class FichaTeToca extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '$cifra',
-                    style: estiloTitulo(64, peso: FontWeight.w700, altura: 1.1, color: cifraColor),
-                  ),
+                  if (montoArriba)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        linea!,
+                        style: estiloTitulo(52, peso: FontWeight.w700, altura: 1.1, color: cifraColor)
+                            .copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]),
+                      ),
+                    )
+                  else
+                    Text(
+                      '$cifra',
+                      style: estiloTitulo(64, peso: FontWeight.w700, altura: 1.1, color: cifraColor),
+                    ),
                   const SizedBox(height: 4),
-                  Text(que, style: TextStyle(fontFamily: familiaLetra, fontSize: 16, fontWeight: FontWeight.w600, color: texto)),
-                  if (linea != null)
+                  Text(montoArriba ? '$cifra $que' : que,
+                      style: TextStyle(fontFamily: familiaLetra, fontSize: 16, fontWeight: FontWeight.w600, color: texto)),
+                  if (linea != null && !montoArriba)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(

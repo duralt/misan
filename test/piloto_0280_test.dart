@@ -29,7 +29,7 @@ void main() {
       f.datosRpc.where(((String, Map<String, Object?>) d) => d.$1 == fn).length;
 
   testWidgets('la versión es la 0.28.1', (tester) async {
-    expect(versionCompilada, '0.40.0+148');
+    expect(versionCompilada, '0.41.0+149');
   });
 
   // ---------- F41: el día de la frase sale de las fechas reales ----------
@@ -159,7 +159,7 @@ void main() {
     expect(find.text('RD\$2,000'), findsOneWidget);
     expect(find.text('2 cuotas por pagar · San de ejemplo'), findsOneWidget);
     expect(find.text('Ver mis cuotas'), findsOneWidget);
-    expect(find.text('2 atrasadas: San de ejemplo'), findsOneWidget);
+    expect(find.text('2 atrasadas'), findsOneWidget); // F50: un solo san, no se repite
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.text('Atrasada'), findsNWidgets(2));

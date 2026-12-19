@@ -1062,6 +1062,7 @@ class San {
     this.quienOrganiza,
     this.entregadas,
     this.migracion,
+    this.migradoHasta,
     this.topePersonas,
     this.sabePersonas = false,
   })  : _valorNumero = valorNumero,
@@ -1157,6 +1158,9 @@ class San {
 
   /// 0.40.0 (modo real): «pendiente» si el san viene de «Migrar un san» y todavía no empezó; «hecha» si ya se migró; nulo si es un san normal.
   final String? migracion;
+
+  /// 0.41.0 (modo real): hasta qué fecha (n, desde 1) ya se había entregado fuera de MiSan cuando se pasó el san; nulo si no se pasó.
+  final int? migradoHasta;
 
   /// Si es un san por migrar (se empieza con «Migrar san», no con «Empezar el san» de siempre).
   bool get porMigrar => migracion == 'pendiente';
@@ -3682,7 +3686,7 @@ class Armado {
     ]..sort((Puesto x, Puesto y) => x.fecha!.compareTo(y.fecha!));
     if (suyos.isEmpty) return null;
     if (suyos.length == 1) {
-      return 'Le llegan ${rd(neto(suyos.first.numeros))} (menos su cuota${gananciaPct > 0 && personaId != organizaId ? ' y la ganancia' : ''} de esa fecha).';
+      return 'Le llegan ${rd(neto(suyos.first.numeros))} (menos su cuota${gananciaPct > 0 && personaId != organizaId ? ' y la comisión' : ''} de esa fecha).';
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)

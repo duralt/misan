@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
-import '../real/personas_san.dart';
 import '../servidor/modo.dart';
 import 'cargando.dart';
 import '../tema.dart';
 import 'ronda.dart';
 import 'grupo.dart';
+import 'tarjeta_san.dart' show esSanClasico, textoGenteDelSan;
 
 const EdgeInsets _margenPorDefecto = EdgeInsets.fromLTRB(16, 16, 16, 0);
 
-/// Resumen de un san «por números» en la pestaña Sanes y en Inicio: etiqueta «Por números ·
-/// administras» y quién cobra la próxima fecha.
+/// Resumen de un san «por números» en la pestaña Sanes y en Inicio: quién lo administra («Lo administras»), la gente,
+/// quién cobra la próxima fecha y la ronda.
 class ResumenSanNumeros extends StatelessWidget {
   const ResumenSanNumeros({
     super.key,
@@ -38,25 +38,33 @@ class ResumenSanNumeros extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final San san = this.san ?? contabilidad;
-    // Un san que se está armando todavía no tiene fechas.
-    final bool sinFechas = san.fechasCobro.isEmpty || san.cobros.length <= san.proximaFecha;
-    final DateTime? f = sinFechas ? null : san.fechasCobro[san.proximaFecha];
-    final int quienesN = sinFechas ? 0 : san.cobros[san.proximaFecha].length;
+    // Un san que se está armando todavía no tiene fechas. En el modo real, la próxima es la de la ronda (F3).
+    final int prox = modoReal ? indiceDeLaProxima(san) : san.proximaFecha;
+    final bool sinFechas = san.fechasCobro.isEmpty || prox < 0 || san.cobros.length <= prox;
+    final DateTime? f = sinFechas ? null : san.fechasCobro[prox];
+    final int quienesN = sinFechas ? 0 : san.cobros[prox].length;
     final String quienes = sinFechas
         ? ''
         : <String>[
-            for (final Cobro x in san.cobros[san.proximaFecha]) x.miembro.corto,
+            for (final Cobro x in san.cobros[prox]) x.miembro.corto,
           ].join(' y ');
     final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
+    // F14: un san clásico (un turno cada quien) dice «la cuota», no «el número».
+    final String precio = modoReal && esSanClasico(san) ? '${rd(san.valorNumero)} la cuota' : '${rd(san.valorNumero)} el número';
     final String linea = f == null
-        ? '${rd(san.valorNumero)} el número · todavía sin fechas'
+        ? (prox < 0 && san.fechasCobro.isNotEmpty ? '$precio · ya pasaron todas las fechas' : '$precio · todavía sin fechas')
         : (quienes.isEmpty
-            ? '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)}'
-            : '${rd(san.valorNumero)} el número · próxima fecha ${fechaCorta(f)} · ${quienesN == 1 ? 'cobra' : 'cobran'} $quienes');
-    final String lineaRol = <String>[
-      san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
-      if (estadoTexto != null && estadoTexto!.isNotEmpty) estadoTexto!,
-    ].join(' · ');
+            ? '$precio · próxima fecha ${fechaCorta(f)}'
+            : '$precio · próxima fecha ${fechaCorta(f)} · ${quienesN == 1 ? 'cobra' : 'cobran'} $quienes');
+    // F52/F53: «Lo administras» o «Participas» (sin «Por números»), y el estado solo si pide algo (no «en marcha»).
+    final bool conEstado = estadoTexto != null && estadoTexto!.isNotEmpty && estadoTexto != 'en marcha';
+    final String lineaRol = modoReal
+        ? <String>[puedeOrganizar(san) ? 'Lo administras' : 'Participas', if (conEstado) estadoTexto!].join(' · ')
+        : <String>[
+            san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
+            if (estadoTexto != null && estadoTexto!.isNotEmpty) estadoTexto!,
+          ].join(' · ');
+    final String? gente = modoReal ? textoGenteDelSan(san) : null;
     final Widget detalle = Padding(
       padding: EdgeInsets.fromLTRB(16, escritorio ? 12 : 0, 16, 16),
       child: SizedBox(
@@ -64,15 +72,14 @@ class ResumenSanNumeros extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (modoReal && textoPersonasDelSan(san) != null)
-              Text(textoPersonasDelSan(san)!, style: t.textTheme.bodyMedium),
+            if (gente != null) Text(gente, style: t.textTheme.bodyMedium),
             Text(
               linea,
               textAlign: TextAlign.start,
               style: t.textTheme.bodyMedium,
             ),
             // La firma «la ronda» en cada tarjeta de san (modo real: un puesto por fecha de cobro).
-            if (modoReal && !sinFechas && san.cobros.isNotEmpty)
+            if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Ronda.deFechas(san: san),
@@ -125,12 +132,7 @@ class ResumenSanNumeros extends StatelessWidget {
           titulo: san.nombre,
           tituloFuerte: true,
           // En el modo real la etiqueta va debajo del nombre: los nombres reales pueden ser largos.
-          subtitulo: modoReal
-              ? <String>[
-                  san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
-                  if (estadoTexto != null && estadoTexto!.isNotEmpty) estadoTexto!,
-                ].join(' · ')
-              : null,
+          subtitulo: modoReal ? lineaRol : null,
           fin: modoReal
               ? null
               : Text(
@@ -153,15 +155,14 @@ class ResumenSanNumeros extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  if (modoReal && textoPersonasDelSan(san) != null)
-                    Text(textoPersonasDelSan(san)!, style: t.textTheme.bodyMedium),
+                  if (gente != null) Text(gente, style: t.textTheme.bodyMedium),
                   Text(
                     linea,
                     textAlign: TextAlign.start,
                     style: t.textTheme.bodyMedium,
                   ),
                   // La firma «la ronda» en cada tarjeta de san (modo real: un puesto por fecha de cobro).
-                  if (modoReal && !sinFechas && san.cobros.isNotEmpty)
+                  if (modoReal && san.fechasCobro.isNotEmpty && san.cobros.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Ronda.deFechas(san: san),

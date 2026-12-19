@@ -17,7 +17,14 @@ class PasoContador extends StatelessWidget {
     required this.maximo,
     required this.alCambiar,
     this.escala = 1,
+    this.tooltipMenos,
+    this.tooltipMas,
   });
+
+  /// Lo que dice el lector en «−» y «+» cuando hay varios contadores iguales (p. ej. «Quitar una cuota a Ana M.»).
+  /// Sin ellos dicen «Menos» y «Más».
+  final String? tooltipMenos;
+  final String? tooltipMas;
 
   /// Con 2, el contador va ½ → 1 → 2 → 3… (nunca 1½) y muestra «½», «1», «2».
   final int escala;
@@ -31,9 +38,9 @@ class PasoContador extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        IconButton(
+        IconButton.filledTonal(
           icon: const Icon(Icons.remove_rounded),
-          tooltip: escala == 2 ? 'Quitar medio número' : 'Menos',
+          tooltip: tooltipMenos ?? (escala == 2 ? 'Quitar medio número' : 'Menos'),
           onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
               ? () => alCambiar(anteriorCantidad(valor, escala))
               : null,
@@ -43,12 +50,12 @@ class PasoContador extends StatelessWidget {
           child: Text(
             cantidadCorta(valor, escala),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 20),
           ),
         ),
-        IconButton(
+        IconButton.filledTonal(
           icon: const Icon(Icons.add_rounded),
-          tooltip: escala == 2 ? 'Agregar medio número' : 'Más',
+          tooltip: tooltipMas ?? (escala == 2 ? 'Agregar medio número' : 'Más'),
           onPressed: siguienteCantidad(valor, escala) <= maximo
               ? () => alCambiar(siguienteCantidad(valor, escala))
               : null,

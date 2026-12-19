@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/nuevo.dart';
+import 'package:misan/real/sesion_real.dart' show guardarInvitacion, usarAlmacenDeInvitacion;
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
@@ -48,14 +50,14 @@ void main() {
     expect(find.text('Ana'), findsOneWidget);
     expect(find.bySemanticsLabel('Hola, Ana'), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel('Hola, Ana')), containsSemantics(isHeader: true));
-    expect(find.text('Nada por ahora'), findsOneWidget);
-    expect(find.text('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.'), findsOneWidget);
-    expect(find.text('TUS SANES'), findsOneWidget);
-    expect(find.bySemanticsLabel('Tus sanes'), findsOneWidget);
-    expect(find.text('Todavía no estás en ningún san.'), findsOneWidget);
+    // F24: sin nada, un solo bloque con tres caminos (ya no «Nada por ahora» y «Todavía no estás en ningún san»).
+    expect(find.text('Nada por ahora'), findsNothing);
+    expect(find.text('EMPIEZA TU PRIMER SAN'), findsOneWidget);
+    expect(find.bySemanticsLabel('Empieza tu primer san'), findsOneWidget);
+    expect(find.text('Empezar un san nuevo'), findsOneWidget);
+    expect(find.text('Pasar un san que ya empezó'), findsOneWidget);
     expect(find.text('Unirme con un código'), findsOneWidget);
-    expect(find.text('Calculadora'), findsOneWidget);
-    expect(find.text('Crea uno o entra con una invitación.'), findsOneWidget);
+    expect(find.text('Probar números en la calculadora'), findsOneWidget);
     expect(find.byType(Fila), findsWidgets);
     await cerrar(tester);
   });
@@ -68,20 +70,25 @@ void main() {
     await abrir(tester);
     expect(find.text('San de ejemplo'), findsOneWidget);
     // 0.37.0: el estado va en una píldora junto al nombre, dentro de la tarjeta del san.
-    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+    expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing); // F52: «En marcha» sin píldora
     expect(find.text('Todavía no estás en ningún san.'), findsNothing);
     await cerrar(tester);
   });
 
   testWidgets('«Nuevo san» ofrece «Crear un san» y «Unirme con un código»; la campana, la pantalla de Avisos',
       (WidgetTester tester) async {
+    // Con una invitación sin terminar en Inicio ya no es «primera vez» (esa tiene sus tres caminos a la vista).
+    usarAlmacenDeInvitacion(AlmacenEnMemoria());
+    guardarInvitacion('K7M2QX9P');
+    addTearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
     prepararReal(servidorConSesion());
     telefonoReal(tester);
     await abrir(tester);
     await tester.tap(find.text('Nuevo san'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
-    await tester.tap(find.text('Crear un san'));
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Pasar un san que ya empezó')), findsOneWidget);
+    await tester.tap(find.text('Empezar un san nuevo'));
     await tester.pumpAndSettle();
     expect(find.byType(PantallaNuevoSan), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));

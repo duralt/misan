@@ -6,6 +6,7 @@ import '../servidor/modo.dart' show modoReal;
 import '../tema.dart';
 import '../pantallas/real/barra_san_real.dart' show BotonCompartirInvitacion, puedeInvitarReal;
 import 'piezas_telefono.dart';
+import 'ronda.dart';
 
 /// Si el san sigue vivo (se arma o está en marcha): los terminados y cancelados no salen en Inicio.
 bool sanVivo(String estado) => estado != 'terminado' && estado != 'cancelado';
@@ -26,11 +27,9 @@ String textoDeEstadoSan(String estado) {
   }
 }
 
-/// El tono de la píldora de cada estado: en marcha en verde, armándose en ámbar, lo demás neutro.
+/// El tono de la píldora de cada estado: armándose en ámbar (hay algo que hacer), lo demás neutro.
 TonoPildora tonoDeEstadoSan(String estado) {
   switch (estado) {
-    case 'activo':
-      return TonoPildora.exito;
     case 'formando':
       return TonoPildora.pendiente;
     default:
@@ -38,10 +37,38 @@ TonoPildora tonoDeEstadoSan(String estado) {
   }
 }
 
-/// La tarjeta de un san en el teléfono (Inicio y Sanes, maqueta `inicio-claro.png`): el nombre en Fraunces con la
-/// píldora de su estado; debajo, quién lo administra y cuánta gente va; y, si ya tiene fechas, una raya por fecha
-/// (la de hoy en ámbar, las mías con borde) con «Fecha 1 de 10 · hoy» y «Tú cobras en la 3». Toda la tarjeta abre el
-/// san.
+/// F52 (0.41.0): si el estado lleva píldora. «En marcha» no: es lo normal y no pide nada (el color de estado solo va
+/// donde hay algo que hacer). Igual en el teléfono y en la computadora.
+bool estadoConPildora(String estado) => estado.isNotEmpty && estado != 'activo';
+
+/// F14: un san «clásico», donde cada quien lleva un turno: todo de «todos iguales», o por números con un número cada
+/// quien y uno por fecha. Ahí no se habla de números.
+bool esSanClasico(San san) {
+  if (!san.porNumeros) return true;
+  if (san.numerosPorFecha != san.escala) return false;
+  final List<Participacion> gente = san.participaciones;
+  return gente.isNotEmpty && gente.every((Participacion p) => p.numeros == san.escala);
+}
+
+/// F14/F53: la gente del san en corto: «6 personas» en un san clásico, «7 personas · 10 números» en uno por números.
+/// Nulo si el servidor todavía no manda cuántas personas van.
+String? textoGenteDelSan(San san) {
+  final String? t = textoPersonasDelSan(san);
+  if (t == null || !san.porNumeros || !esSanClasico(san)) return t;
+  final int i = t.indexOf(' · ');
+  return i < 0 ? t : t.substring(0, i);
+}
+
+/// F53: «Lo administras · 6 personas» o «Participas · 7 personas · 10 números».
+String textoRolDelSan(San san) => <String>[
+      puedeOrganizar(san) ? 'Lo administras' : 'Participas',
+      if (textoGenteDelSan(san) != null) textoGenteDelSan(san)!,
+    ].join(' · ');
+
+/// La tarjeta de un san en el teléfono (Inicio y Sanes, maqueta `inicio-claro.png`): el nombre en Fraunces (con la
+/// píldora de su estado si pide algo); debajo, quién lo administra y cuánta gente va; y, si ya tiene fechas, la raya
+/// de la ronda (un tramo por fecha con los colores de la ronda, F3/F21) con «Fecha 1 de 10 · hoy» y «Tú cobras en la
+/// 3». Toda la tarjeta abre el san.
 class TarjetaSan extends StatelessWidget {
   const TarjetaSan({
     super.key,
@@ -66,28 +93,23 @@ class TarjetaSan extends StatelessWidget {
       color: k.tintaSuave,
       fontFeatures: cifrasTabulares,
     );
-    final List<DateTime> fechas = san.fechasCobro;
-    final int n = fechas.length < san.cobros.length ? fechas.length : san.cobros.length;
-    final bool conFechas = n > 0 && san.proximaFecha < n;
-    final int prox = san.proximaFecha;
+    final List<PuestoRonda> puestos = puestosDeFechas(san);
+    final int n = puestos.length;
+    final bool conFechas = n > 0;
+    final int prox = indiceDeLaProxima(san);
     final DateTime h = hoy;
-    final Set<int> mias = <int>{
-      for (int i = 0; i < n; i++)
-        if (san.cobros[i].any((Cobro c) => c.miembro == yo)) i,
-    };
     int? miProxima;
-    for (final int i in mias) {
-      if (i >= prox && (miProxima == null || i < miProxima)) miProxima = i;
+    for (final PuestoRonda p in puestos) {
+      if (p.mio && p.numero - 1 >= prox && prox >= 0) {
+        miProxima = p.numero - 1;
+        break;
+      }
     }
-    final String rol = puedeOrganizar(san) ? 'Administras' : 'Participas';
-    final String linea = <String>[
-      san.porNumeros ? 'Por números · ${rol.toLowerCase()}' : rol,
-      if (textoPersonasDelSan(san) != null) textoPersonasDelSan(san)!,
-    ].join(' · ');
+    final String linea = textoRolDelSan(san);
     String izquierda = '';
     String derecha = '';
-    if (conFechas) {
-      final DateTime f = fechas[prox];
+    if (conFechas && prox >= 0) {
+      final DateTime f = puestos[prox].fecha ?? h;
       final bool esHoy = f.year == h.year && f.month == h.month && f.day == h.day;
       izquierda = 'Fecha ${prox + 1} de $n · ${esHoy ? 'hoy' : fechaCorta(f)}';
       if (miProxima != null && miProxima == prox) {
@@ -95,14 +117,12 @@ class TarjetaSan extends StatelessWidget {
       } else if (miProxima != null) {
         derecha = 'Tú cobras en la ${miProxima + 1}';
       } else {
-        final List<Cobro> cobran = san.cobros[prox];
-        if (cobran.isNotEmpty) {
-          derecha = '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.map((Cobro c) => c.miembro.corto).join(' y ')}';
-        }
+        final List<String> cobran = puestos[prox].cobran;
+        if (cobran.isNotEmpty) derecha = '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.join(' y ')}';
       }
+    } else if (conFechas) {
+      izquierda = n == 1 ? 'Ya cobró la única fecha' : 'Ya cobraron las $n fechas';
     }
-    final Color avance = k.avance;
-    final String estadoTexto = textoDeEstadoSan(estado);
     // Quien puede invitar tiene «Compartir invitación» en la esquina: fuera del toque de la tarjeta (un solo destino).
     final bool compartir = modoReal && puedeInvitarReal(san);
     return Padding(
@@ -117,71 +137,67 @@ class TarjetaSan extends StatelessWidget {
         child: Stack(
           children: <Widget>[
             Semantics(
-          button: true,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pushNamed(rutaDeSan(san)),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(14, 13, compartir ? 52 : 14, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+              button: true,
+              child: InkWell(
+                onTap: () => Navigator.of(context).pushNamed(rutaDeSan(san)),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(14, 13, compartir ? 52 : 14, 13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Expanded(
-                        child: Text(san.nombre, style: estiloTitulo(16.5, altura: 1.25, color: k.tinta)),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(san.nombre, style: estiloTitulo(16.5, altura: 1.25, color: k.tinta)),
+                          ),
+                          if (estadoConPildora(estado)) ...<Widget>[
+                            const SizedBox(width: 8),
+                            PildoraEstado(textoDeEstadoSan(estado), tono: tonoDeEstadoSan(estado)),
+                          ],
+                        ],
                       ),
-                      if (estadoTexto.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 8),
-                        PildoraEstado(estadoTexto, tono: tonoDeEstadoSan(estado)),
+                      if (linea.isNotEmpty)
+                        Padding(padding: const EdgeInsets.only(top: 2), child: Text(linea, style: apoyo)),
+                      if (conFechas) ...<Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 11, bottom: 8),
+                          // La raya es decorativa: lo que dice va en las dos líneas de abajo.
+                          child: ExcludeSemantics(
+                            child: Row(
+                              children: <Widget>[
+                                for (int i = 0; i < n; i++)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                                      child: AsientoRonda(
+                                        puesto: puestos[i],
+                                        lado: 8,
+                                        ancho: double.infinity,
+                                        conNumero: false,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 12,
+                          runSpacing: 2,
+                          children: <Widget>[
+                            Text(izquierda, style: apoyo),
+                            if (derecha.isNotEmpty) Text(derecha, style: apoyo),
+                          ],
+                        ),
                       ],
                     ],
                   ),
-                  if (linea.isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 2), child: Text(linea, style: apoyo)),
-                  if (conFechas) ...<Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 11, bottom: 8),
-                      child: ExcludeSemantics(
-                        child: Row(
-                          children: <Widget>[
-                            for (int i = 0; i < n; i++)
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                                  child: Container(
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: i <= prox ? avance : k.elevado,
-                                      borderRadius: BorderRadius.circular(3),
-                                      border: mias.contains(i) && i > prox
-                                          ? Border.all(color: k.error, width: 1.5)
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      runSpacing: 2,
-                      children: <Widget>[
-                        Text(izquierda, style: apoyo),
-                        if (derecha.isNotEmpty) Text(derecha, style: apoyo),
-                      ],
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
-            ),
-            if (compartir)
-              Positioned(top: 2, right: 2, child: BotonCompartirInvitacion(san: san)),
+            if (compartir) Positioned(top: 2, right: 2, child: BotonCompartirInvitacion(san: san)),
           ],
         ),
       ),

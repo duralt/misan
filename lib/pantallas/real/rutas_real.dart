@@ -1,8 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-import '../../datos.dart' show San, puedeOrganizar;
+import '../../datos.dart' show Frecuencia, San, puedeOrganizar;
 import '../../real/sanes_reales.dart';
-import '../../calculadora.dart' show DatosCalculadora;
+import '../../calculadora.dart' show DatosCalculadora, numerosMaximos, numerosMinimos;
+import '../../main.dart' show rutaDeLaDireccion;
 import '../armar.dart';
 import '../calculadora.dart';
 import '../nuevo.dart';
@@ -36,6 +37,49 @@ import 'principal_real.dart';
 import 'san_real.dart';
 import 'vigila_sesion.dart';
 
+/// F7: lo que traía el enlace de «Nuevo san» de la portada (`#/nuevo?cuota=…&numeros=…&frecuencia=…&primero=…`) cuando
+/// se abrió sin sesión: al entrar se llega a «Nuevo san» con esos datos (igual que `invitacionPendiente`).
+DatosCalculadora? nuevoPendiente;
+
+/// F7: los datos de «Nuevo san» que vienen en la dirección: `#/nuevo?cuota=<RD$ entero>&numeros=<n>&frecuencia=
+/// <semanal|quincenal|mensual>&primero=<AAAA-MM-DD>`. Sirve la dirección entera o la ruta («/nuevo?cuota=…»). Si falta
+/// algo o algo es raro, no hay datos (nulo) y «Nuevo san» abre vacío como siempre: nada se rompe.
+DatosCalculadora? datosDeNuevoEnLaDireccion(String? direccion) {
+  if (direccion == null || direccion.isEmpty) return null;
+  try {
+    final String ruta = rutaDeLaDireccion(direccion);
+    final int q = ruta.indexOf('?');
+    if (q < 0 || ruta.substring(0, q) != '/nuevo') return null;
+    final Map<String, String> p = Uri.splitQueryString(ruta.substring(q + 1));
+    final String? c = p['cuota'];
+    final String? n = p['numeros'];
+    final String? f = p['frecuencia'];
+    final String? d = p['primero'];
+    if (c == null || n == null || f == null || d == null) return null;
+    if (!RegExp(r'^\d{1,7}$').hasMatch(c) || !RegExp(r'^\d{1,3}$').hasMatch(n)) return null;
+    final int cuota = int.parse(c);
+    final int numeros = int.parse(n);
+    if (cuota <= 0 || numeros < numerosMinimos || numeros > numerosMaximos) return null;
+    final Frecuencia? frecuencia = switch (f) {
+      'semanal' => Frecuencia.semanal,
+      'quincenal' => Frecuencia.quincenal,
+      'mensual' => Frecuencia.mensual,
+      _ => null,
+    };
+    if (frecuencia == null) return null;
+    final RegExpMatch? m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(d);
+    if (m == null) return null;
+    final int a = int.parse(m.group(1)!);
+    final int mes = int.parse(m.group(2)!);
+    final int dia = int.parse(m.group(3)!);
+    final DateTime fecha = DateTime(a, mes, dia);
+    if (fecha.year != a || fecha.month != mes || fecha.day != dia) return null;
+    return DatosCalculadora(numeros: numeros, cuota: cuota, frecuencia: frecuencia, primerCobro: fecha, comision: 0);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Rutas del modo real (solo se usan si `modoReal`). Las pantallas de la maqueta solo se abren
 /// si su ruta está en la lista blanca ([rutaConectada]); las demás rutas de la maqueta abren la
 /// hoja «Esto llega en la próxima entrega» ([hoja] verdadero). Devuelve también el nombre de la
@@ -66,6 +110,8 @@ import 'vigila_sesion.dart';
     return (pantalla: haySesion ? VigilaSesion(sinSesion: false, child: w) : w, nombre: ruta);
   }
   if (!haySesion) {
+    // F7: «Nuevo san» con datos del enlace: se recuerdan y, al entrar, se llega a ellos.
+    if (ruta == '/nuevo' && argumentos is DatosCalculadora) nuevoPendiente = argumentos;
     // Sin sesión, cualquier ruta lleva a Entrar (el código solo si ya se pidió uno).
     if (ruta == '/entrar/codigo' && sesionReal.correoPedido != null) {
       return (pantalla: const VigilaSesion(sinSesion: true, child: PantallaCodigoReal()), nombre: '/entrar/codigo');
@@ -123,6 +169,7 @@ import 'vigila_sesion.dart';
       return (
         pantalla: con(PantallaNuevoSan(
             restaurar: argumentos == restaurarNuevoSan,
+            pasar: argumentos == argumentoPasarSan,
             inicial: argumentos is DatosCalculadora ? argumentos : null,
             excel: argumentos is DatosExcel ? argumentos : null)),
         nombre: '/nuevo'
