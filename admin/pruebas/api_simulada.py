@@ -289,9 +289,11 @@ class Api:
         if fn == "admin_resumen":
             d = json.loads(json.dumps(self.datos[fn]))
             ab = [f for f in self.datos["admin_reportes"]["filas"] if f["estado"] == "abierto" and not f["de_prueba"]]
-            d["reportes"]["abiertos"] = len(ab)
+            if "mas_viejo" in d["reportes"]:
+                d["reportes"]["abiertos"] = len(ab)
             wa = self.datos["admin_avisos"]["ajustes"]["whatsapp"]
-            d["avisos"].update(pausado=wa["pausado"], pausado_desde=wa.get("pausado_desde"), pausado_por=wa.get("pausado_por"))
+            if "pausado" in d["avisos"]:
+                d["avisos"].update(pausado=wa["pausado"], pausado_desde=wa.get("pausado_desde"), pausado_por=wa.get("pausado_por"))
             return self._json(ruta, d)
         if fn == "admin_reportes":
             # como la base: sin p_estado vale «abierto»; con p_estado nulo, todos
