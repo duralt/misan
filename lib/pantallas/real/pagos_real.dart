@@ -70,6 +70,9 @@ String textoPagarLaDe(DateTime d) => 'Pagar la del ${fechaSinDia(d)}';
 int migradoHastaReal(String sanId) {
   final San? s = sanPorId(sanId);
   if (s == null || s.migracion != 'hecha') return 0;
+  // El dato del servidor manda; la racha de entregadas es solo el respaldo si no llegó.
+  final int? dicho = s.migradoHasta;
+  if (dicho != null) return dicho < 0 ? 0 : dicho;
   final List<bool> e = s.entregadas ?? const <bool>[];
   int n = 0;
   while (n < e.length && e[n]) {

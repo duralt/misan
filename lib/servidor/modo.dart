@@ -31,7 +31,7 @@ bool? _entornoForzado;
 set entornoDePruebaForzado(bool? valor) => _entornoForzado = valor;
 
 /// Verdadero si la app NO está en la dirección real (`MISAN_APP`): QA, robots o la beta. Perfil lo usa para decir
-/// «versión conectada de prueba» solo ahí (0.41.1).
+/// «versión conectada de prueba» solo ahí (0.41.0).
 bool get esEntornoDePrueba {
   final bool? f = _entornoForzado;
   if (f != null) return f;

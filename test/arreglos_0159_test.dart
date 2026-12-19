@@ -178,7 +178,7 @@ void main() {
         organizaId: 'p1',
       );
       expect(a.lineaLleganDe('p1'), 'Le llegan RD\$2,000 (menos su cuota de esa fecha).');
-      expect(a.lineaLleganDe('p2'), 'Le llegan RD\$1,800 (menos su cuota y la ganancia de esa fecha).');
+      expect(a.lineaLleganDe('p2'), 'Le llegan RD\$1,800 (menos su cuota y la comisión de esa fecha).');
       const ContextoDivision c = ContextoDivision(
         clave: 'x',
         sanNombre: 'San',

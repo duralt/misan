@@ -2,13 +2,18 @@
   "version": "0.41.0",
   "fecha": "2026-12-19",
   "nuevo": [
-    "Pasa un san que ya empezó: antes de pasarlo ves un resumen y confirmas.",
-    "Desde Inicio, tres caminos claros: un san nuevo, uno que ya empezó o unirte con un código.",
-    "La calculadora de misan.do abre «Nuevo san» con tus números ya puestos."
+    "Pasa un san que ya empezó: ves un resumen y confirmas antes de pasarlo.",
+    "Desde Inicio, tres caminos: un san nuevo, uno que ya empezó o unirte con un código.",
+    "Las fechas del san muestran igual en todas partes quién ya cobró, quién debe y cuál es la próxima.",
+    "Pagos más claro: la fecha, el san y el monto, cada uno en su lugar.",
+    "Si tu WhatsApp ya está validado, activas los avisos con un toque.",
+    "Puedes pegar el código para entrar."
   ],
   "arreglado": [
-    "Al pasar un san, ves al final quién ya cobró, quién debe y quién cobra después.",
-    "Si cierras la app a mitad de los pasos, sigues donde ibas.",
-    "La tarjeta de la versión nueva ya no tapa lo que te toca."
+    "La comisión de quien organiza ya no sale en RD$0.",
+    "Una deuda de antes de MiSan dice que es de antes y quién la anotó.",
+    "La tarjeta de versión nueva ya no tapa lo que te toca y «Ahora no» dura 3 días.",
+    "Menos botones por persona en Miembros: lo demás está en el menú de cada quien.",
+    "Si cierras la app a mitad de pasar tu san, sigues donde ibas."
   ]
 }

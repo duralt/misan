@@ -239,6 +239,7 @@ List<San> armarSanes({
       quienOrganiza: organiza,
       entregadas: entregadas,
       migracion: s['migracion'] as String?,
+      migradoHasta: s['migrado_hasta'] == null ? null : _entero(s['migrado_hasta']),
       topePersonas: s['tope_personas'] == null ? null : _entero(s['tope_personas']),
       sabePersonas: s.containsKey('tope_personas'),
     ));

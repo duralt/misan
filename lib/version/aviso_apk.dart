@@ -79,6 +79,9 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   List<String> _arreglado = const <String>[];
   bool _hayNueva = false;
   bool _oculta = false;
+
+  /// La versión que se escondió con «Ahora no»: una versión distinta vuelve a enseñar la tarjeta.
+  String? _versionOculta;
   bool _fallo = false;
   bool _descargaPedida = false;
 
@@ -156,6 +159,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     _arreglado = const <String>[];
     _hayNueva = false;
     _oculta = false;
+    _versionOculta = null;
     _fallo = false;
     _descargaPedida = false;
     _quitarObservador();
@@ -238,11 +242,18 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     final String laVersion = version.trim();
     // «Ahora no» de antes: la misma versión, hace menos de 3 días, sigue escondida (0.41.1, F56).
     bool escondida = false;
+    if (_oculta && _versionOculta != null && _versionOculta != laVersion) {
+      _oculta = false;
+      _versionOculta = null;
+    }
     if (nueva && !_oculta) {
       try {
         escondida = _ahoraNoVigente(await _leerAhoraNo(), laVersion, ahora);
       } catch (_) {}
-      if (escondida) _oculta = true;
+      if (escondida) {
+        _oculta = true;
+        _versionOculta = laVersion;
+      }
     }
     if (nueva == _hayNueva &&
         url == _url &&
@@ -303,6 +314,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
   /// «Ahora no»: la esconde 3 días o hasta que salga otra versión, lo que pase primero. Se guarda en el teléfono.
   void ahoraNo() {
     _oculta = true;
+    _versionOculta = _versionNueva;
     _fallo = false;
     notifyListeners();
     final String valor = '$_versionNueva|${_ahora().millisecondsSinceEpoch}';
