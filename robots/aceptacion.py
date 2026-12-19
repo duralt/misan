@@ -120,10 +120,41 @@ def posicion(t):
     return next((i for i, x in enumerate(ORDEN) if t and t.startswith(x)), -1)
 
 
-def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=False):
-    """Contesta UNA pregunta del paso a paso."""
+def ida_y_vuelta_del_nombre(p, nombre):
+    """0.41.1: «Atrás» del paso a paso. En la primera pregunta NO hay «Atrás»; tras el nombre y «Seguir» (segunda pregunta) hay «Atrás» y el
+    bloque «Lo que llevas» con la fila «Nombre»; «Atrás» vuelve a «¿Cómo se llama tu san?» con el nombre intacto; y «Seguir» deja seguir."""
+    exige(not hay(p, r"^Atrás$"), "«Nuevo san», primera pregunta: no debe haber botón «Atrás»", p)
+    g.escribir_libre(p, r"Nombre del san", nombre)
+    tocar(p, r"^Seguir$", espera=8)
+    for _ in range(12):   # la segunda pregunta tarda un instante en salir
+        if hay(p, r"^Atrás$") and hay(p, r"^Lo que llevas"):
+            break
+        p.wait_for_timeout(500)
+    exige(hay(p, r"^Atrás$"), "«Nuevo san», segunda pregunta: debe haber botón «Atrás» junto a la barra de abajo", p)
+    exige(hay(p, r"^Lo que llevas"), "«Nuevo san», segunda pregunta: debe verse el bloque «Lo que llevas»", p)
+    exige(re.search(rf"Nombre\W{{1,8}}{re.escape(nombre)}", re.sub(r"\s+", " ", " | ".join(u.leidos(p)))) is not None,
+          f"«Nuevo san», segunda pregunta: «Lo que llevas» debe traer la fila «Nombre» con «{nombre}»", p)
+    tocar(p, r"^Atrás$", espera=8)
+    veo(p, r"¿Cómo se llama tu san\?", "«Nuevo san»: «Atrás» debe volver a «¿Cómo se llama tu san?»", espera=10)
+    p.wait_for_timeout(800)
+    try:
+        valor = p.get_by_role("textbox", name=re.compile(r"Nombre del san")).first.input_value(timeout=3000)
+    except Exception:
+        valor = None
+    # si el campo no deja leer su valor (Flutter solo crea el campo real al enfocar), el nombre debe verse en la semántica de la pantalla
+    conserva = valor == nombre or any(nombre in x for x in u.leidos(p))
+    exige(conserva, f"«Nuevo san»: al volver con «Atrás» el nombre «{nombre}» debe seguir escrito", p, f"valor del campo: {valor!r}")
+    exige(not hay(p, r"^Atrás$"), "«Nuevo san»: al volver a la primera pregunta ya no debe haber botón «Atrás»", p)
+    tocar(p, r"^Seguir$", espera=8)
+
+
+def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=False, ida_y_vuelta=False):
+    """Contesta UNA pregunta del paso a paso. `ida_y_vuelta` (solo R1): en «¿Cómo se llama?» prueba también el botón «Atrás» (0.41.1)."""
     if m.startswith("¿Cómo se llama"):
-        g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
+        if ida_y_vuelta:
+            ida_y_vuelta_del_nombre(p, nombre)
+        else:
+            g.escribir_libre(p, r"Nombre del san", nombre); tocar(p, r"^Seguir$", espera=8)
     elif m.startswith("¿Todos llevan"):
         tocar(p, r"^No, cada quien" if por_numeros else r"^Sí, todos pagan", espera=8)
     elif m.startswith("¿De cuánto es"):
@@ -162,7 +193,7 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=Fals
 
 
 
-def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False, comision_calculadora=False):
+def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False, comision_calculadora=False, ida_y_vuelta=False):
     """Responde las preguntas que salgan hasta «Así queda tu san» y toca «Crear san».
     Devuelve (página, vio_creando, pendientes, texto del resumen). `recargar_en`: recarga la página UNA vez al llegar a cada pregunta."""
     por_numeros = rama == "numeros"
@@ -192,7 +223,7 @@ def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False, comision_
         if m.startswith("Así queda"):
             resumen = " | ".join(u.leidos(p))
             break
-        responder(p, m, nombre, por_numeros, comision_calculadora)
+        responder(p, m, nombre, por_numeros, comision_calculadora, ida_y_vuelta=ida_y_vuelta)
         p.wait_for_timeout(1500)
     exige(ultima.startswith("Así queda"), f"{rama}: no se llegó a «Así queda tu san»", p)
     g.foto(p, f"{nombre_foto}-resumen", f"{rama}: «Así queda tu san»", "paso a paso", abajo=False)
@@ -207,10 +238,10 @@ def caminar(p, rama, nombre, nombre_foto, recargar_en=(), doble=False, comision_
     return p, visto, pend, resumen
 
 
-def crear_por_pasos(R, rama, nombre, nombre_foto, recargar_en=(), doble=False):
+def crear_por_pasos(R, rama, nombre, nombre_foto, recargar_en=(), doble=False, ida_y_vuelta=False):
     p = g.abrir(R)
     iniciar_nuevo(p)
-    return caminar(p, rama, nombre, nombre_foto, recargar_en, doble)
+    return caminar(p, rama, nombre, nombre_foto, recargar_en, doble, ida_y_vuelta=ida_y_vuelta)
 
 
 def comprobar_san(R, nombre, esperado, p, visto, rama):
@@ -237,7 +268,8 @@ def comprobar_san(R, nombre, esperado, p, visto, rama):
 
 def r1(doble=False, sfx="", recargar_en=()):
     R = g.cuenta("r1" + sfx, "Rosa", "Uno", creadas=g.CREADAS)
-    p, visto, pend, _ = crear_por_pasos(R, "igual", "San R1", "r1" + sfx, recargar_en, doble)
+    # 0.41.1: solo en el R1 «limpio» (sin doble toque ni recargas) se prueba también «Atrás» en la primera pregunta
+    p, visto, pend, _ = crear_por_pasos(R, "igual", "San R1", "r1" + sfx, recargar_en, doble, ida_y_vuelta=not (doble or sfx or recargar_en))
     comprobar_san(R, "San R1", {"nombre": "San R1", "modalidad": "igual", "frecuencia": "mensual", "cuota": 2500, "cupo": 6, "ganancia_pct": 0}, p, visto, "R1" + sfx)
     if pend:
         raise pend[0]
@@ -597,9 +629,21 @@ def r5(doble=False, sfx=""):
     exige(cl in texto.upper().replace("-", "") and len(sin_url) > 15 and "San R5" in texto, "el mensaje debe llevar el motivo, el nombre del san y el enlace",
           q, f"texto: {texto[:140]}")
     g.foto(q, "r5-enlace", "R5: «Invita con el enlace»", "Agregar personas → Enlace general del san", abajo=False)
-    pi = g.contexto(I)
-    I.pagina = pi
-    u.abrir_app(I, "#/u/" + cl)
+    # 0.41.1: la invitada entra por Inicio → «Unirme con un código» → escribe la clave de 8 en las casillas → «Buscar invitación»
+    # (si la clave no tuviera 8 caracteres, se conserva el enlace directo de antes)
+    if len(cl) == 8:
+        pi = g.abrir(I)
+        toco(pi, r"^Unirme con un código", "R5: Inicio debe tener «Unirme con un código»", espera=10)
+        veo(pi, r"Escribe el código de 8 letras y números", "R5: «Unirme con un código» debe decir «Escribe el código de 8 letras y números…»", espera=12)
+        g.escribir_libre(pi, r"^Código", cl)
+        pi.wait_for_timeout(800)
+        toco(pi, r"^Buscar invitación$", "R5: tocar «Buscar invitación»", espera=8)
+        # «Buscar invitación» también casa con [Ii]nvitación: se espera algo que solo trae la tarjeta
+        veo(pi, r"te invitó|te invita a su san|^Aceptar", "R5: al escribir el código y tocar «Buscar invitación» debe abrirse la tarjeta del san", espera=20)
+    else:
+        pi = g.contexto(I)
+        I.pagina = pi
+        u.abrir_app(I, "#/u/" + cl)
     veo(pi, r"te invitó|te invita a su san|[Ii]nvitación", "la invitada debe ver la tarjeta del san", espera=20)
     pi.wait_for_timeout(2500)
     exige("Ya no quedan lugares" not in " | ".join(u.leidos(pi)), "la tarjeta no debe decir «Ya no quedan lugares»", pi, "")
@@ -4141,6 +4185,7 @@ def r25():
     junto = _r25_texto(p)
     exige("En Excel" in junto and "Subes o pegas tu lista" in junto, "R25 paso 2: debe estar «En Excel» con «Subes o pegas tu lista»", p)
     exige("En libreta o WhatsApp" in junto and "Te pregunto paso a paso" in junto, "R25 paso 2: debe estar «En libreta o WhatsApp» con «Te pregunto paso a paso»", p)
+    exige("Tu san sigue por donde va." in junto, "R25 paso 2: «¿Dónde lo llevas hoy?» debe decir «Tu san sigue por donde va.» (0.41.1)", p)
     toco(p, r"^En Excel", "R25 paso 2: tocar «En Excel»", espera=8)
 
     # ---- paso 3: subir la lista (la pantalla de subir puede salir directo o tras «¿Ya tienes tu lista en Excel?»)
@@ -4151,8 +4196,14 @@ def r25():
     if hay(p, r"Sí, la subo ahora"):
         toco(p, r"Sí, la subo ahora", "R25 paso 3: «Sí, la subo ahora»")
     veo(p, r"Pasar tu san a MiSan", "R25 paso 3: al pasar un san que ya empezó, el importador debe titularse «Pasar tu san a MiSan» (no «Traer desde Excel»)", espera=12)
-    exige("Sube la lista de tu san que ya empezó. Después te pregunto lo que falte." in _r25_texto(p),
-          "R25 paso 3: debe decir «Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.»", p)
+    # 0.41.1: sin lista cargada el título y «Después te pregunto lo que falte.» son dos textos aparte (antes era una sola frase)
+    subir = _r25_texto(p)
+    exige("Sube la lista de tu san que ya empezó." in subir and "Después te pregunto lo que falte." in subir,
+          "R25 paso 3: debe decir «Sube la lista de tu san que ya empezó.» y «Después te pregunto lo que falte.»", p)
+    exige("Una fila por persona, con estas columnas" in subir,
+          "R25 paso 3: antes de cargar la lista debe verse «Una fila por persona, con estas columnas» (0.41.1)", p)
+    exige("No le mandamos ningún mensaje a nadie por lo de antes." in subir,
+          "R25 paso 3: antes de cargar la lista debe decir «No le mandamos ningún mensaje a nadie por lo de antes.» (0.41.1)", p)
     exige(not hay(p, r"Traer desde Excel"), "R25 paso 3: no debe decir «Traer desde Excel»", p)
     with p.expect_file_chooser(timeout=15000) as fc:
         toco(p, r"^Elegir (mi )?archivo$", "R25 paso 3: tocar «Elegir mi archivo»")
@@ -4571,6 +4622,37 @@ def g1():
         cap("g1-05-donde-lo-llevas", p)
     etapa(["g1-03-inicio-sin-sanes", "g1-04-que-quieres-hacer", "g1-05-donde-lo-llevas"], nuevo)
 
+    # ---- 3b (0.41.1). Con otra cuenta sin sanes (así no se toca la página de R, que sigue en «¿Dónde lo llevas hoy?»):
+    # «Unirme con un código» vacía, «Nuevo san» en su segunda pregunta (con «Atrás» y «Lo que llevas») y «¿Ya tienes tu lista en Excel?»
+    # («¿Dónde lo llevas hoy?» ya sale en g1-05).
+    X = g.cuenta("g1x", "Berta", "Vacia", creadas=g.CREADAS)
+
+    def unirme():
+        p = g.abrir(X)
+        toco(p, r"^Unirme con un código", "G1: Inicio debe tener «Unirme con un código»", espera=10)
+        veo(p, r"Escribe el código de 8 letras y números", "G1: debe salir «Unirme con un código» con «Escribe el código de 8 letras y números…»", espera=12)
+        cap("g1-18-unirme-codigo", p)
+    etapa(["g1-18-unirme-codigo"], unirme)
+
+    def segunda_pregunta():
+        p = g.abrir(X)
+        toco_nuevo_san(p)
+        toco(p, r"^Crear un san", "G1: tocar «Crear un san»", espera=10)
+        veo(p, r"¿Cómo se llama tu san\?", "G1: debe salir «¿Cómo se llama tu san?»", espera=12)
+        g.escribir_libre(p, r"Nombre del san", "San de la familia")
+        toco(p, r"^Seguir$", "G1: «Seguir» tras el nombre", espera=8)
+        veo(p, r"^Lo que llevas", "G1: la segunda pregunta debe traer «Lo que llevas»", espera=12)
+        cap("g1-19-nuevo-segunda-pregunta", p)
+    etapa(["g1-19-nuevo-segunda-pregunta"], segunda_pregunta)
+
+    def lista_en_excel():
+        p = g.abrir(X)
+        toco_nuevo_san(p)
+        toco(p, r"^Traerlo de Excel", "G1: tocar «Traerlo de Excel»", espera=10)
+        veo(p, r"¿Ya tienes tu lista en Excel\?", "G1: debe salir «¿Ya tienes tu lista en Excel?»", espera=12)
+        cap("g1-20-ya-tienes-lista-excel", p)
+    etapa(["g1-20-ya-tienes-lista-excel"], lista_en_excel)
+
     # ---- 4. pasar el san como en R25
     def crear():
         p = E.get("p")
@@ -4587,6 +4669,7 @@ def g1():
         if hay(p, r"Sí, la subo ahora"):
             toco(p, r"Sí, la subo ahora", "G1: «Sí, la subo ahora»")
         veo(p, r"Pasar tu san a MiSan", "G1: debe abrir «Pasar tu san a MiSan»", espera=12)
+        cap("g1-21-pasar-subir-sin-lista", p)   # 0.41.1: «Sube la lista de tu san que ya empezó.», sin lista cargada
         with p.expect_file_chooser(timeout=15000) as fc:
             toco(p, r"^Elegir (mi )?archivo$", "G1: tocar «Elegir mi archivo»")
         fc.value.set_files(ruta)
@@ -4796,7 +4879,7 @@ def g1():
                 pd.wait_for_timeout(800)
             except Exception:
                 pass
-    print(f"G1 capturas tomadas: {len(capt)} de 19", flush=True)
+    print(f"G1 capturas tomadas: {len(capt)} de 23", flush=True)
 
 
 # ------------------------------------------------------------------ la suite
