@@ -200,7 +200,7 @@ void main() {
 
     testWidgets('el estado de la validación va arriba del campo (F67)', (WidgetTester tester) async {
       await abrir(tester, validado: true);
-      final double estado = tester.getTopLeft(find.text('Validado por WhatsApp')).dy;
+      final double estado = tester.getTopLeft(find.text('Validado por WhatsApp.')).dy;
       final double campo = tester.getTopLeft(find.byType(TextField)).dy;
       expect(estado, lessThan(campo));
       await cerrar(tester);
