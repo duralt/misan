@@ -2919,7 +2919,7 @@ def ok_paso(n, que):
 
 
 def r21():
-    """Back office: dueño (A) entra con correo, código y TOTP, ve seis secciones, da acceso «vista» a B y lo quita; B ve menos; la API rechaza lo que debe."""
+    """Back office: dueño (A) entra con correo, código y TOTP, ve las seis secciones (y «Más» aparte en el teléfono), da acceso «vista» a B y lo quita; B ve menos; la API rechaza lo que debe."""
     entorno_admin()
     sufijo = u.CORRIDA.capitalize()
     contextos, a_id, b_id, reporte = [], None, None, None
@@ -2954,19 +2954,25 @@ def r21():
         clave_a = entrar_admin(pa, A, "paso 2 (A)")
         confirmar_alta(pa, clave_a, "paso 2 (A)")
         with _ui(pa, "paso 2: las seis secciones"):
-            pa.wait_for_selector("#menu button", state="visible", timeout=15000)
-            titulos = [t.strip() for t in pa.locator("#menu button").all_inner_texts()]
+            # Las seis secciones llevan data-sec; «Más» (.menu-mas) es aparte: en la computadora (≥1024 px, como esta ventana) va oculto
+            # y las secciones de «Más» (Bitácora, Quién entra) quedan en la barra; solo en el teléfono se ve «Más».
+            pa.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
+            titulos = [t.strip() for t in pa.locator("#menu button[data-sec]").all_inner_texts()]
+            mas_a = pa.locator("#menu .menu-mas")
+            mas_a_existe, mas_a_visible = mas_a.count(), mas_a.count() > 0 and mas_a.first.is_visible()
         exige(titulos == TITULOS_ADMIN, "paso 2: el dueño debe ver las seis secciones", None, f"{len(titulos)} secciones: {' | '.join(titulos)[:140]}")
+        exige(mas_a_existe == 1 and not mas_a_visible, "paso 2: «Más» debe existir pero ir oculto en una ventana de computadora", None, f"botones «Más»: {mas_a_existe}, visible: {mas_a_visible}")
         ok_paso(2, "entró con correo, código y TOTP; seis secciones")
 
         # ---- 3. Personas → B; Accesos → «vista»; Bitácora
         with _ui(pa, "paso 3: Personas, buscar a B"):
             pa.click("#menu button[data-sec=personas]")
+            # La búsqueda corre al escribir (sin tocar «Buscar»)
             pa.fill("#panel input[type=search]", B.nombre)
-            pa.click("#panel form.buscar button[type=submit]")
             pa.locator("#panel button.fila", has_text=B.nombre).first.click()
-            pa.wait_for_selector(".ficha-cab h2", state="visible", timeout=15000)
-            ficha = pa.inner_text("#panel .cuerpo")
+            pa.wait_for_selector(".ficha-cab h1", state="visible", timeout=15000)
+            pa.wait_for_selector("#panel .datos", state="visible", timeout=15000)
+            ficha = pa.inner_text("#panel")
         exige(B.nombre in ficha and "Ninguno" in ficha, "paso 3: la ficha de B debe abrir y decir que no tiene acceso al back office", None, "")
         with _ui(pa, "paso 3: Accesos, dar «Solo vista» a B"):
             pa.click("#menu button[data-sec=accesos]")
@@ -2974,8 +2980,8 @@ def r21():
             pa.fill(".alta input[type=email]", B.correo)
             pa.select_option(".alta select[aria-label=Rol]", "vista")
             pa.click(".alta button[type=submit]")
-            pa.wait_for_selector("#dlg[open]", state="visible", timeout=8000)
-            pa.click("#dlg-si")
+            pa.wait_for_selector(".alta .confirma .confirma-si", state="visible", timeout=8000)   # confirmación en línea
+            pa.click(".alta .confirma .confirma-si")
             pa.locator("#panel .fila", has_text=B.nombre).first.wait_for(state="visible", timeout=15000)
             fila_b = pa.inner_text("#panel .fila:has-text('%s')" % B.nombre)
         exige("Solo vista" in fila_b, "paso 3: en Accesos la fila de B debe decir «Solo vista»", None, "")
@@ -2983,7 +2989,8 @@ def r21():
         exige(rol_b == "vista", "paso 3: en la base B debe tener el rol vista", None, f"rol en la base: {rol_b}")
         with _ui(pa, "paso 3: Bitácora debe mostrar «poner acceso»"):
             pa.click("#menu button[data-sec=bitacora]")
-            pa.locator("#panel .fila", has_text="Dio o cambió un acceso").first.wait_for(state="visible", timeout=15000)
+            # frase nueva «Dio acceso de Solo vista a …»; «Dio o cambió un acceso» es la de respaldo si el servidor no trae el detalle
+            pa.locator("#panel .fila", has_text=re.compile(r"Dio acceso de Solo vista|Dio o cambió un acceso")).first.wait_for(state="visible", timeout=15000)
         ok_paso(3, "B encontrado, rol vista dado, bitácora con la acción")
 
         # ---- 4. recargar: sigue dentro
@@ -3002,18 +3009,30 @@ def r21():
         clave_b = entrar_admin(pb, B, "paso 5 (B)")
         confirmar_alta(pb, clave_b, "paso 5 (B)")
         with _ui(pb, "paso 5: menú de B"):
-            pb.wait_for_selector("#menu button", state="visible", timeout=15000)
-            titulos_b = [t.strip() for t in pb.locator("#menu button").all_inner_texts()]
-        exige("Quién entra" not in titulos_b and len(titulos_b) == 5, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
+            pb.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
+            titulos_b = [t.strip() for t in pb.locator("#menu button[data-sec]").all_inner_texts()]
+        exige("Quién entra" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
         with _ui(pb, "paso 5: Reportes de B sin controles de cambio"):
             pb.click("#menu button[data-sec=reportes]")
-            pb.locator("#panel .reporte", has_text=texto_reporte).first.wait_for(state="visible", timeout=15000)
-            controles = pb.locator("#panel textarea, #panel .reporte form, #panel select[aria-label='Nuevo estado']").count()
+            # Reportes oculta las cuentas de prueba salvo que se active el interruptor: las del robot son de prueba
+            pb.wait_for_selector("label[for=incluir-prueba]", state="visible", timeout=15000)
+            if not pb.is_checked("#incluir-prueba"):
+                pb.click("label[for=incluir-prueba]")
+            fila_rep = pb.locator("#panel button.reporte", has_text=texto_reporte).first
+            fila_rep.wait_for(state="visible", timeout=15000)
+            fila_rep.click()
+            pb.locator("#panel .reporte-ficha", has_text=texto_reporte).first.wait_for(state="visible", timeout=15000)
+            estado_solo = pb.inner_text("#panel .reporte-ficha .estado-solo")
+            controles = pb.locator("#panel textarea, #panel .reporte-ficha form, #panel select[aria-label='Nuevo estado'], #panel .segmento").count()
+            hash_rep = pb.evaluate("location.hash")
             pb.evaluate("location.hash = '#accesos'")
             pb.wait_for_timeout(800)
-            titulo_panel = pb.inner_text("#panel h2")
+            titulo_panel = pb.inner_text("#panel .cab h1")
+            alta_visible = pb.locator("#panel .alta").count()
         exige(controles == 0, "paso 5: B no debe ver controles de cambio en Reportes", pb, f"{controles} controles")
-        exige(titulo_panel != "Quién entra", "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, "")
+        exige(estado_solo.strip() == "Abierto", "paso 5: B debe ver el estado del reporte como texto fijo («Abierto»)", pb, f"dice «{estado_solo[:20]}»")
+        exige(hash_rep == f"#reportes/{reporte}", "paso 5: al elegir un reporte la dirección debe ser #reportes/<id>", pb, f"dirección: {hash_rep[:60]}")
+        exige(titulo_panel != "Quién entra" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
         ok_paso(5, "B ve cinco secciones y Reportes sin controles")
 
         # ---- 6. API
@@ -3046,23 +3065,31 @@ def r21():
         # ---- 6e. Avisos: bloque «WhatsApp» (A edita, B solo mira)
         with _ui(pa, "paso 6e: abrir Avisos"):
             pa.click("#menu button[data-sec=avisos]")
-            pa.wait_for_selector(".wa .salud .etiqueta", state="visible", timeout=15000)
-            rotulo = pa.text_content(".wa .salud .etiqueta").strip()
-            plantillas = [x.strip() for x in pa.locator(".wa .lista .fila .fila-titulo").all_inner_texts()]
+            ESTADO_WA = ".wa .canal-whatsapp .canal-estado"
+            pa.wait_for_selector(ESTADO_WA, state="visible", timeout=15000)
+            rotulo = pa.text_content(ESTADO_WA).strip()
+            plantillas = [x.strip() for x in pa.locator(".wa .plantillas .fila .fila-titulo").all_inner_texts()]
         exige(rotulo in ("Encendido", "En pausa", "Falta el número de MiSan"), "paso 6e: el bloque WhatsApp debe traer una de las tres etiquetas", None, f"etiqueta: {rotulo[:30]}")
         exige(plantillas == ["Recordatorio de pago", "Te toca cobrar", "Pago confirmado", "Pago avisado", "Pago avisado (a quien organiza)"], "paso 6e: el bloque debe listar las cinco plantillas", None, f"{len(plantillas)} plantillas: {' | '.join(plantillas)[:120]}")
         with _ui(pa, "paso 6e: Pausar los envíos"):
             pa.click(".wa button:has-text('Pausar los envíos')")
-            pa.click(".wa button:has-text('Sí, pausar')")
-            pa.wait_for_selector(".wa .salud .etiqueta:has-text('En pausa')", state="visible", timeout=15000)
+            pa.click(".wa .confirma .confirma-si")   # confirmación en línea, junto al botón
+            pa.wait_for_selector(f"{ESTADO_WA}:has-text('En pausa')", state="visible", timeout=15000)
+            pa.wait_for_selector(".wa .aviso-pausa", state="visible", timeout=15000)
+            texto_pausa = pa.inner_text(".wa .aviso-pausa")
+            punto_menu = pa.locator("#menu button[data-sec=avisos][data-alerta]").count()
         exige(config_leer("wa_pausado") == "si", "paso 6e: en la base wa_pausado debe ser «si»", None, f"vale {config_leer('wa_pausado')}")
+        exige("en pausa desde" in texto_pausa.lower(), "paso 6e: con la pausa puesta debe decir «en pausa desde…»", None, f"dice «{texto_pausa[:60]}»")
+        exige(punto_menu == 1, "paso 6e: con la pausa puesta «Avisos» del menú debe llevar la marca de alerta", None, f"{punto_menu} marcas")
         with _ui(pa, "paso 6e: Reanudar los envíos"):
             pa.click(".wa button:has-text('Reanudar los envíos')")
-            pa.wait_for_selector(".wa .salud .etiqueta:has-text('Encendido'), .wa .salud .etiqueta:has-text('Falta el número de MiSan')", state="visible", timeout=15000)
+            pa.wait_for_selector(f"{ESTADO_WA}:has-text('Encendido'), {ESTADO_WA}:has-text('Falta el número de MiSan')", state="visible", timeout=15000)
         exige(config_leer("wa_pausado") == "no", "paso 6e: en la base wa_pausado debe volver a «no»", None, f"vale {config_leer('wa_pausado')}")
         # Límites: UN formulario (form.wa-limites) con un campo por ajuste y un solo botón «Guardar cambios», deshabilitado hasta que algo cambia.
-        # Al guardar llama una vez a admin_avisos_guardar_varios y la nota es «Límites guardados.». Todo va en try/finally para que un fallo
-        # a mitad no deje cambiada la configuración.
+        # Está dentro del plegable «Ajustes de WhatsApp» (cerrado de entrada para quien edita). Al guardar llama una vez a
+        # admin_avisos_guardar_varios y la nota es «Límites guardados.». Si el tope por persona queda por debajo de lo que necesita el san
+        # más grande, la página pregunta «Guardar así»; el robot confirma. Todo va en try/finally para que un fallo a mitad no deje
+        # cambiada la configuración.
         CAMPO_PERSONA, CAMPO_DIA = "Tope por persona al día", "Tope de mensajes al día"
         BOTON_LIMITES = "form.wa-limites button[type=submit]"
 
@@ -3072,6 +3099,9 @@ def r21():
         def abrir_limites(paso):
             with _ui(pa, paso):
                 pa.click("#menu button[data-sec=avisos]")
+                pa.wait_for_selector(".wa details.ajustes > summary", state="visible", timeout=15000)
+                if not pa.locator(".wa details.ajustes").first.evaluate("d => d.open"):
+                    pa.click(".wa details.ajustes > summary")
                 pa.wait_for_selector(BOTON_LIMITES, state="visible", timeout=15000)
 
         def guardar_limites(esperado, paso):
@@ -3079,6 +3109,11 @@ def r21():
             with _ui(pa, paso):
                 pa.evaluate("document.querySelectorAll('.wa .nota').forEach(n => n.setAttribute('data-viejo', '1'))")
                 pa.click(BOTON_LIMITES)
+                try:
+                    pa.wait_for_selector(".wa .confirma-si:has-text('Guardar así')", state="visible", timeout=2500)
+                    pa.click(".wa .confirma-si:has-text('Guardar así')")
+                except Exception:
+                    pass   # no preguntó: el tope alcanza
                 for _ in range(15):
                     if all(config_leer(k) == v for k, v in esperado.items()):
                         break
@@ -3149,12 +3184,17 @@ def r21():
               f"destino {config_leer('wa_tope_destino')} (orig {orig_persona}), diario {config_leer('wa_tope_diario')} (orig {orig_dia})")
         with _ui(pb, "paso 6e: B abre Avisos"):
             pb.click("#menu button[data-sec=avisos]")
-            pb.wait_for_selector(".wa .salud .etiqueta", state="visible", timeout=15000)
-            editables = pb.locator(".wa button, .wa input, .wa select, .wa textarea").count()
+            pb.wait_for_selector(".wa .canal-whatsapp .canal-estado", state="visible", timeout=15000)
+            pb.wait_for_selector(".wa .limites-datos", state="visible", timeout=15000)   # los ajustes se ven, solo como texto
+            # Los botones de las gráficas de consumo y «Ver anteriores» no cambian nada: se cuentan solo los que cambian la configuración
+            editables = pb.locator(".wa input, .wa select, .wa textarea, .wa form, .wa .wa-pausa button, "
+                                   ".wa button:has-text('Pausar'), .wa button:has-text('Reanudar'), .wa button:has-text('Guardar')").count()
         exige(editables == 0, "paso 6e: B (solo vista) no debe ver botones ni campos en el bloque WhatsApp", None, f"{editables} controles")
         with _ui(pa, "paso 6e: Bitácora con «guardar avisos»"):
             pa.click("#menu button[data-sec=bitacora]")
-            pa.locator("#panel .fila", has_text="wa_tope_destino").first.wait_for(state="visible", timeout=15000)
+            # frases nuevas («Cambió el tope por persona…», «Pausó los envíos de WhatsApp»); el nombre de la clave es el respaldo
+            pa.locator("#panel .fila", has_text=re.compile(r"Cambió el tope por persona|wa_tope_destino")).first.wait_for(state="visible", timeout=15000)
+            pa.locator("#panel .fila", has_text=re.compile(r"Pausó los envíos de WhatsApp|wa_pausado")).first.wait_for(state="visible", timeout=15000)
         ok_paso("6e", "Avisos: pausa, reanudar, límites (un campo, dos con un clic, 101 rechazado, originales restaurados), B sin controles, bitácora")
 
         # ---- 7. A quita el acceso de B desde la página
@@ -3163,8 +3203,8 @@ def r21():
             fila = pa.locator("#panel .fila", has_text=B.nombre).first
             fila.wait_for(state="visible", timeout=15000)
             fila.get_by_role("button", name="Quitar acceso").click()
-            pa.wait_for_selector("#dlg[open]", state="visible", timeout=8000)
-            pa.click("#dlg-si")
+            pa.wait_for_selector("#panel .confirma .confirma-si", state="visible", timeout=8000)   # confirmación en línea
+            pa.click("#panel .confirma .confirma-si")
             pa.locator("#panel .fila", has_text=B.nombre).first.wait_for(state="detached", timeout=15000)
         quedan = g.sdb(f"admin_accesos?persona_id=eq.{B.id}&select=rol")
         exige(not quedan, "paso 7: en la base B ya no debe tener acceso", None, f"{len(quedan)} filas")
