@@ -156,7 +156,7 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/perfil'));
       await tester.pumpAndSettle();
       final Finder fila = find.ancestor(of: find.text('Celular'), matching: find.byType(InkWell)).first;
-      expect(find.descendant(of: fila, matching: find.byIcon(Icons.chevron_right)), findsWidgets);
+      expect(find.descendant(of: fila, matching: find.byIcon(Icons.chevron_right_rounded)), findsWidgets);
       expect(find.text('ana@ejemplo.com'), findsOneWidget);
       expect(find.text('Correo'), findsNothing);
       expect(find.text('1 san'), findsNothing);
@@ -173,7 +173,10 @@ void main() {
       ];
       prepararReal(f);
       ventana(tester, 390, 2000);
-      await tester.pumpWidget(const MisanApp(rutaInicial: '/perfil/celular'));
+      // Por Perfil, que es quien lee el celular del servidor.
+      await tester.pumpWidget(const MisanApp(rutaInicial: '/perfil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Celular'));
       await tester.pumpAndSettle();
     }
 

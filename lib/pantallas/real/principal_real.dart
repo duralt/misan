@@ -1158,7 +1158,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     ],
                   ),
                 ),
-                Grupo(titulo: 'Tus datos', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: 'Sobre ti', sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.persona),
                     titulo: 'Nombre',
