@@ -2592,7 +2592,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     // G9: al cambiar una respuesta desde el resumen no hay barra ni «Pregunta n de N».
     final bool cambiando = _editando && _q != _Q.resumen && numerada;
     // 0.41.1: desde la segunda pregunta, «Atrás» a la izquierda de la barra (no al cambiar desde el resumen).
-    final bool conAtras = numerada && n >= 1 && !cambiando;
+    // Si «Nuevo san» abrió en esta pregunta (calculadora, Excel), no hay anterior: «Atrás» saldría de la pantalla.
+    final bool conAtras = numerada && n >= 1 && !cambiando && _q != _inicio;
     // G8 (barato): mientras no se sabe si todos llevan lo mismo, el total aún no es fijo: no se dice.
     final bool totalFijo = _vistas.contains(_Q.modalidad.name);
     final Widget? barra;
