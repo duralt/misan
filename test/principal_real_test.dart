@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/nuevo.dart';
+import 'package:misan/real/sesion_real.dart' show guardarInvitacion, usarAlmacenDeInvitacion;
 import 'package:misan/tema.dart';
 import 'package:misan/widgets/banda.dart';
 import 'package:misan/widgets/grupo.dart';
@@ -75,13 +77,18 @@ void main() {
 
   testWidgets('«Nuevo san» ofrece «Crear un san» y «Unirme con un código»; la campana, la pantalla de Avisos',
       (WidgetTester tester) async {
+    // Con una invitación sin terminar en Inicio ya no es «primera vez» (esa tiene sus tres caminos a la vista).
+    usarAlmacenDeInvitacion(AlmacenEnMemoria());
+    guardarInvitacion('K7M2QX9P');
+    addTearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
     prepararReal(servidorConSesion());
     telefonoReal(tester);
     await abrir(tester);
     await tester.tap(find.text('Nuevo san'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Unirme con un código')), findsOneWidget);
-    await tester.tap(find.text('Crear un san'));
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Pasar un san que ya empezó')), findsOneWidget);
+    await tester.tap(find.text('Empezar un san nuevo'));
     await tester.pumpAndSettle();
     expect(find.byType(PantallaNuevoSan), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));
