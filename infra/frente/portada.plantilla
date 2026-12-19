@@ -2,7 +2,7 @@
 # La portada (sitio estático, sin API ni CORS) se sirve desde /srv/web/__ENTORNO__/portada/actual,
 # un enlace a la versión publicada con desplegar_portada.sh. Mientras no haya versión: 302 a la app.
 # /android/* se sirve SIEMPRE (haya o no portada) desde /srv/web/__ENTORNO__/android (publicar_apk.sh):
-# solo ultima.json, la página de novedades (/android/ = index.html, la escribe publicar_apk.sh con novedades) y
+# solo ultima.json, las 3 letras de la marca (fuentes/*.woff2), la página de novedades (/android/ = index.html, la escribe publicar_apk.sh con novedades) y
 # MiSan-N.N.N-N.apk; lo demás da 404 (sin listado de carpeta, sin caer en la portada ni en la app).
 
 __PORTADA_HOST__ {
@@ -27,6 +27,7 @@ __PORTADA_HOST__ {
 		@ultima path /ultima.json
 		@indice path /
 		@apk path_regexp apk ^/MiSan-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+\.apk$
+		@fuente path_regexp fuente ^/fuentes/(fraunces-600|plexsans-400|plexsans-600)-v[0-9]+\.woff2$
 		handle @ultima {
 			header Cache-Control "no-store"
 			header Content-Type "application/json"
@@ -34,8 +35,13 @@ __PORTADA_HOST__ {
 		}
 		handle @indice {
 			header Cache-Control "no-cache"
-			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 			rewrite * /index.html
+			file_server
+		}
+		handle @fuente {
+			header Content-Type "font/woff2"
+			header Cache-Control "public, max-age=31536000, immutable"
 			file_server
 		}
 		handle @apk {

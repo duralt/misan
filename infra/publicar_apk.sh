@@ -21,7 +21,8 @@
 #     y apk = el .apk directo.
 #   - Sin novedades: ultima.json = {"version","compilacion","url","apk","peso_mb"} con url = apk = el .apk, y no se toca
 #     el index.html que haya.
-# Orden: primero el .apk, luego index.html y al final ultima.json (el aviso que apunta a lo demás).
+# Con novedades también deja las 3 letras de la marca (infra/fuentes/*.woff2) en android/fuentes/ (la página las usa; font-src 'self').
+# Orden: primero el .apk, luego las fuentes, luego index.html y al final ultima.json (el aviso que apunta a lo demás).
 # Salida: «APK publicado: <url del .apk> (<peso> MB)». --estado: «APK publicado: <version>+<compilacion> <url>» o «APK sin publicar».
 # Gancho para pruebas en seco: MISAN_RAIZ=/ruta cambia /opt/misan.
 
@@ -114,6 +115,7 @@ if [[ $# -eq 5 ]]; then
   FECHA=$(jq -r '.fecha' "$NOVEDADES")
   [[ "$(date -u -d "$FECHA" +%F 2>/dev/null)" == "$FECHA" ]] || fallar "la fecha de las novedades no existe: «${FECHA:0:20}»; no se publica nada"
   [[ -f "$AQUI/lib/android_pagina.html" ]] || fallar "falta la plantilla lib/android_pagina.html"
+  for f in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
 fi
 
 [[ -f "$ARCHIVO" && -r "$ARCHIVO" ]] || fallar "no encuentro el archivo APK: «${ARCHIVO}»"
@@ -150,7 +152,8 @@ fi
 TMP_APK=$(mktemp "$ANDROID/.subiendo.XXXXXX")
 TMP_JSON=$(mktemp "$ANDROID/.json.XXXXXX")
 TMP_HTML=""
-limpiar() { rm -f -- "$TMP_APK" "$TMP_JSON" ${TMP_HTML:+"$TMP_HTML"}; }
+TMP_FUENTES=""
+limpiar() { rm -f -- "$TMP_APK" "$TMP_JSON" ${TMP_HTML:+"$TMP_HTML"}; [[ -z "$TMP_FUENTES" ]] || rm -rf -- "$TMP_FUENTES"; }
 trap limpiar EXIT
 
 cp -- "$ARCHIVO" "$TMP_APK"
@@ -160,6 +163,10 @@ if [[ -n "$NOVEDADES" ]]; then
   generar_pagina_android "$AQUI/lib/android_pagina.html" "$NOVEDADES" "$VERSION" "$FECHA" "$PESO_MB" "$URL" \
     "$(leer_env "$DIR/.env" APP_HOST || true)" > "$TMP_HTML"
   chmod 644 "$TMP_HTML"
+  # La letra de la marca (woff2 recortados a latín) junto a la página, antes que ella; los nombres llevan versión (caché de un año).
+  TMP_FUENTES=$(mktemp -d "$ANDROID/.fuentes.XXXXXX")
+  for f in "$AQUI"/fuentes/*.woff2; do cp -- "$f" "$TMP_FUENTES/$(basename "$f")"; done
+  chmod 755 "$TMP_FUENTES"; chmod 644 "$TMP_FUENTES"/*.woff2
   jq -c -n --arg v "$VERSION" --argjson c "$COMPILACION" --arg u "$PAGINA" --arg a "$URL" --argjson p "$PESO_MB" \
     --arg f "$FECHA" --slurpfile n "$NOVEDADES" \
     '{version: $v, compilacion: $c, url: $u, apk: $a, peso_mb: $p, fecha: $f, notas: $u,
@@ -169,6 +176,11 @@ else
 fi
 chmod 644 "$TMP_JSON"
 mv -f -- "$TMP_APK" "$ANDROID/$NOMBRE"                                  # primero el APK…
+if [[ -n "$TMP_FUENTES" ]]; then   # …las fuentes (nombres con versión: nunca cambian de contenido)…
+  mkdir -p "$ANDROID/fuentes"; chmod 755 "$ANDROID/fuentes"
+  for f in "$TMP_FUENTES"/*.woff2; do mv -f -- "$f" "$ANDROID/fuentes/$(basename "$f")"; done
+  rm -rf -- "$TMP_FUENTES"; TMP_FUENTES=""
+fi
 [[ -z "$TMP_HTML" ]] || { mv -f -- "$TMP_HTML" "$ANDROID/index.html"; TMP_HTML=""; }   # …luego la página…
 mv -f -- "$TMP_JSON" "$ANDROID/ultima.json"                             # …y al final el aviso que los apunta
 trap - EXIT

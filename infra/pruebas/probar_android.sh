@@ -144,12 +144,20 @@ grep -q '<html lang="es">' "$PAG" && grep -q 'name="viewport"' "$PAG" && grep -q
 grep -q '<h1>MiSan para Android</h1>' "$PAG" && grep -q 'Versión 1.0.3 · 19 dic 2026 · 0 MB' "$PAG" && echo "PRUEBA bien: página: encabezado y línea de versión, fecha en español y peso" || { echo "PRUEBA MAL: página: encabezado o línea de versión"; mal=1; }
 grep -q '<h2>Lo nuevo</h2>' "$PAG" && grep -q '<h2>Arreglado</h2>' "$PAG" && echo "PRUEBA bien: página: salen «Lo nuevo» y «Arreglado»" || { echo "PRUEBA MAL: página: faltan secciones"; mal=1; }
 grep -q "href=\"https://$HOST/android/MiSan-1.0.3-8.apk\"[^>]*>Descargar MiSan 1.0.3</a>" "$PAG" && echo "PRUEBA bien: página: el botón apunta al .apk" || { echo "PRUEBA MAL: página: botón de descarga"; mal=1; }
-grep -q 'Se instala encima de la que tienes. No pierdes nada.' "$PAG" && grep -q '<details>' "$PAG" && grep -q 'Primera vez: cómo instalar' "$PAG" && grep -q 'Si Android lo pide, permite instalar desde el navegador.' "$PAG" && echo "PRUEBA bien: página: nota y bloque plegable de instalación" || { echo "PRUEBA MAL: página: nota o instrucciones"; mal=1; }
+grep -q 'Se instala encima de la que tienes. No pierdes nada.' "$PAG" && grep -q '<details open>' "$PAG" && grep -q 'Primera vez: cómo instalar' "$PAG" && grep -q 'Si Android lo pide, permite instalar desde el navegador.' "$PAG" && echo "PRUEBA bien: página: nota y bloque plegable de instalación" || { echo "PRUEBA MAL: página: nota o instrucciones"; mal=1; }
 grep -q '© 2026 MiSan · misan.do' "$PAG" && echo "PRUEBA bien: página: pie con el año" || { echo "PRUEBA MAL: página: pie"; mal=1; }
 chequear "página: el texto de las novedades sale ESCAPADO (& < > \" ')" "1" "$(grep -c '<li><span>Adjunta el comprobante &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;toma&quot; fotos &apos;ya&apos;</span></li>' "$PAG")"
 chequear "página: ninguna etiqueta <script> (ni la inyectada ni código propio)" "0" "$(grep -ci '<script' "$PAG")"
 chequear "página: sin recursos de otros dominios (solo enlaces https del propio host)" "0" "$(grep -oE '(src|href)="https?://[^"]*"' "$PAG" | grep -vc "^\(src\|href\)=\"https://${HOST}/")"
-chequear "página: sin url() ni @import en el CSS (fuentes del sistema)" "0" "$(grep -ciE 'url\(|@import|@font-face' "$PAG")"
+chequear "página: sin @import y con url() solo de /android/fuentes/*.woff2 (3 letras, nada de otro sitio)" "3|0" "$(grep -c '^@font-face' "$PAG")|$(grep -oE 'url\([^)]*\)|@import' "$PAG" | grep -vcE '^url\(/android/fuentes/(fraunces-600|plexsans-400|plexsans-600)-v1\.woff2\)$')"
+chequear "página: «Primera vez: cómo instalar» sale ABIERTO (<details open>)" "1" "$(grep -c '^<details open>$' "$PAG")"
+chequear "página: paso 4 «Instalar de todas formas» (app no segura, firmada con la misma llave)" "1" "$(grep -c 'Si Android avisa que la app no es segura, toca «Instalar de todas formas». Es MiSan: va firmada siempre con la misma llave.' "$PAG")"
+chequear "página: el botón Descargar va ANTES de las novedades (visible sin desplazar)" "1" "$(awk '/class="boton"/{b=NR} /<h2>Lo nuevo<\/h2>/{n=NR} END{print (b>0 && n>b) ? 1 : 0}' "$PAG")"
+chequear "página: letra de la marca (Fraunces e IBM Plex Sans primero)" "2" "$(grep -oE -- '--serif:Fraunces,|--sans:"IBM Plex Sans",' "$PAG" | wc -l)"
+chequear "página: logo de la app (cuadro #7A2416, 5 asientos blancos, 1 dorado, 4 contornos)" "1|5|1|4" "$(grep -c 'fill="#7A2416"' "$PAG")|$(grep -o 'fill="#FFFFFF"' "$PAG" | wc -l)|$(sed -n '/class="marca"/,/<\/a>/p' "$PAG" | grep -o 'fill="#F2B33D"' | wc -l)|$(sed -n '/class="marca"/,/<\/a>/p' "$PAG" | grep -o 'stroke="#F3B9A6"' | wc -l)"
+chequear "página: el pie queda alineado con la columna (.pie con padding lateral de 20px y footer sin él)" "1|1" "$(grep -c '^\.pie{[^}]*padding:0 20px' "$PAG")|$(grep -c '^footer{[^}]*padding:28px 0 34px' "$PAG")"
+chequear "apk: las 3 fuentes quedan junto a la página, 644, idénticas a las de infra/fuentes" "3|644|ok" "$(ls "$ANDROID/fuentes" | wc -l)|$(stat -c %a "$ANDROID"/fuentes/*.woff2 | sort -u)|$(for f in "$INFRA"/fuentes/*.woff2; do cmp -s "$f" "$ANDROID/fuentes/$(basename "$f")" || echo mal; done | sort -u | grep . || echo ok)"
+chequear "fuentes: son woff2 de verdad (firma wOF2) y pesan menos de 30 KB cada una" "ok" "$(for f in "$INFRA"/fuentes/*.woff2; do [[ "$(head -c4 "$f")" == wOF2 ]] && (( $(stat -c %s "$f") < 30000 )) || echo mal; done | sort -u | grep . || echo ok)"
 # La vista previa al compartir el enlace (WhatsApp): título y descripción siempre; el ícono de la app solo si se
 # conoce su dominio (APP_HOST), porque lo sirve la app y no esta página.
 chequear "página: título de la vista previa con la versión" "1" "$(grep -c '<meta property="og:title" content="MiSan para Android · 1.0.3">' "$PAG")"
@@ -212,6 +220,15 @@ chequear "caddy: /android/ Content-Type text/html" "text/html" "$(cab Content-Ty
 chequear "caddy: /android/ Cache-Control no-cache" "no-cache" "$(cab Cache-Control "$TMP/i.h")"
 chequear "caddy: /android/ es el index.html publicado" "$(cat "$ANDROID/index.html")" "$(cat "$TMP/i.html")"
 chequear "caddy: /android/ trae la CSP sin scripts" "1" "$(cab Content-Security-Policy "$TMP/i.h" | grep -c "default-src 'none'")"
+chequear "caddy: la CSP de /android/ trae font-src 'self' (y lo demás igual)" "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" "$(cab Content-Security-Policy "$TMP/i.h")"
+for fu in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do
+  curl -s -o "$TMP/f.woff2" -D "$TMP/f.h" "$B/android/fuentes/$fu.woff2"
+  chequear "caddy: fuentes/$fu.woff2 200, font/woff2, caché de un año e idéntica" "200|font/woff2|public, max-age=31536000, immutable|ok" "$(head -n1 "$TMP/f.h" | awk '{print $2}')|$(cab Content-Type "$TMP/f.h")|$(cab Cache-Control "$TMP/f.h")|$(cmp -s "$TMP/f.woff2" "$INFRA/fuentes/$fu.woff2" && echo ok || echo mal)"
+done
+chequear "caddy: una fuente que no es del contrato 404" 404 "$(codigo "$B/android/fuentes/otra-v1.woff2")"
+chequear "caddy: /android/fuentes/ (carpeta) 404" 404 "$(codigo "$B/android/fuentes/")"
+chequear "caddy: fuente sin versión 404" 404 "$(codigo "$B/android/fuentes/fraunces-600.woff2")"
+chequear "caddy: /fuentes/... fuera de /android/ no sirve la fuente" "1" "$([[ "$(codigo "$B/fuentes/fraunces-600-v1.woff2")" != 200 ]] && echo 1 || echo 0)"
 chequear "caddy: /android/index.html (el archivo, no la ruta) 404" 404 "$(codigo "$B/android/index.html")"
 chequear "caddy: /android (sin barra) 404, no la portada ni un 302" 404 "$(codigo "$B/android")"
 mv "$ANDROID/index.html" "$TMP/index.guardado"

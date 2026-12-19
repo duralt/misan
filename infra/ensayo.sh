@@ -945,6 +945,18 @@ fase_dos() {
   else mal "android: a la página le falta algo (título, versión, secciones, botón o instrucciones)"; fi
   if grep -q 'Adjunta el comprobante &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;toma&quot; fotos' "$pag" && ! grep -qi '<script' "$pag"; then bien "android: el texto con <script> salió escapado y la página no tiene scripts"
   else mal "android: el texto de las novedades no salió escapado o hay un <script> en la página"; fi
+  if [[ "$(grep -ci "^content-security-policy:.*img-src data:; font-src 'self'; base-uri 'none'" "$TMP/pg.txt")" == "1" ]] && grep -q '^<details open>$' "$pag" \
+     && grep -q 'toca «Instalar de todas formas»' "$pag"; then
+    bien "android: la CSP de /android/ trae font-src 'self' y la página trae «Primera vez» abierto con el paso de «Instalar de todas formas»"
+  else mal "android: falta font-src 'self' en la CSP, o «Primera vez» no sale abierto, o falta el paso de «Instalar de todas formas»"; fi
+  local fu fok=1
+  for fu in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do
+    "${rcurl[@]}" -o "$TMP/f.woff2" -D "$TMP/f.txt" "https://${POR2}/android/fuentes/$fu.woff2" 2>/dev/null
+    [[ "$(head -n1 "$TMP/f.txt" | tr -d '\r' | awk '{print $2}')" == "200" && "$(cabecera_de Content-Type "$TMP/f.txt")" == "font/woff2" \
+       && "$(cabecera_de Cache-Control "$TMP/f.txt")" == "public, max-age=31536000, immutable" && "$(head -c4 "$TMP/f.woff2")" == "wOF2" ]] || { fok=0; mal "android: fuentes/$fu.woff2 no sale 200, font/woff2, un año immutable y con firma wOF2"; }
+  done
+  [[ "$fok" == 1 ]] && bien "android: las 3 letras de la marca salen de /android/fuentes/ (200, font/woff2, un año immutable, woff2 de verdad)"
+  c=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}/android/fuentes/otra-v1.woff2" 2>/dev/null); [[ "$c" == "404" ]] && bien "android: una fuente que no es del contrato da 404" || mal "android: /android/fuentes/otra-v1.woff2 dio $c (se esperaba 404)"
   "${rcurl[@]}" -o "$TMP/u2.json" "https://${POR2}/android/ultima.json" 2>/dev/null
   if [[ "$(jq -r '[.version, .compilacion, .url, .notas, .apk, .fecha, (.peso_mb | type)] | map(tostring) | join("|")' "$TMP/u2.json" 2>/dev/null)" == "1.0.1|6|${pag_url}|${pag_url}|https://${POR2}/android/MiSan-1.0.1-6.apk|2026-12-19|number" \
         && "$(jq -c '.novedades' "$TMP/u2.json" 2>/dev/null)" == "$(jq -c '{nuevo, arreglado}' "$nj")" ]]; then
