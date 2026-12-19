@@ -342,10 +342,12 @@ def abrir_nuevo_san(p, espera=12):
             tocado = True
         except AssertionError:   # Inicio acababa de cargar los sanes y lo quitó: se sigue por «Sanes»
             pass
+    ya_en_fila = False   # se tocó la fila de Inicio: no hay hoja después (y la fila puede seguir un instante en pantalla)
     if not tocado and hay(p, r"^Empezar un san nuevo"):
         try:
             tocar(p, r"^Empezar un san nuevo", espera=3)
             tocado = True
+            ya_en_fila = True
         except AssertionError:
             pass
     if not tocado:
@@ -358,14 +360,17 @@ def abrir_nuevo_san(p, espera=12):
             p.wait_for_timeout(500)
         tocar(p, r"^Nuevo san$", espera=8)
     fin = time.time() + espera
-    toco_hoja = False
+    toco_hoja = ya_en_fila
     while True:
         textos = u.leidos(p)
         if any(re.search(r"¿Qué quieres hacer\?", x) for x in textos):
             return
         if not toco_hoja and any(re.match(r"Empezar un san nuevo", x) for x in textos):
-            tocar(p, r"Empezar un san nuevo", espera=5)   # la hoja de tres filas
-            toco_hoja = True
+            try:
+                tocar(p, r"Empezar un san nuevo", espera=5)   # la hoja de tres filas
+                toco_hoja = True
+            except AssertionError:   # se cerró mientras se leía: se vuelve a mirar
+                pass
         if time.time() > fin:
             raise AssertionError(f"no salió «¿Qué quieres hacer?» tras «Nuevo san». Se lee: {u.volcado(p)}")
         p.wait_for_timeout(400)
