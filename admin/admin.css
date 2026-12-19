@@ -793,3 +793,9 @@ button.fila-simple{cursor:pointer}
 .avisos-col .wa-limites>.error{grid-row:auto}
 .avisos-col .wa-limites .btn{grid-row:auto;grid-column:1/-1;justify-self:start}
 .avisos-col .limites-datos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.avisos-col>*+*{margin-top:26px}
+.avisos-col>.bloque:first-child,.avisos-col>.bloque-wa:first-child{margin-top:0}
+.avisos-col .wa-campo label,.avisos-col .wa-campo input,.avisos-col .wa-notas{grid-row:auto}
+.avisos-col .wa-campo input{width:100%}
+.periodo-gratis>.ayuda{margin-top:6px}
+.avisos-col .wa-limites{align-items:start}
