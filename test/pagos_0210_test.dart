@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/pantallas/real/pagos_real.dart' show fechaDePago;
 import 'package:misan/archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo, elegirComprobante;
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/comprobante_real.dart';
@@ -390,7 +391,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Para ahora'), findsOneWidget);
     expect(find.bySemanticsLabel('Más adelante'), findsOneWidget);
-    expect(find.textContaining('Cuota del'), findsNWidgets(3));
+    // F23: la cuota de ahora en su tarjeta; las de más adelante, en filas con la fecha de título (sin «Cuota del»).
+    expect(find.textContaining('Cuota del'), findsOneWidget);
+    expect(find.text(fechaDePago(DateTime(2030, 2, 15))), findsOneWidget);
+    expect(find.text(fechaDePago(DateTime(2030, 3, 15))), findsOneWidget);
     await cerrar(tester);
   });
 
@@ -409,8 +413,11 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.text('2 cuotas de RD\$2,000 · en tu fecha de cobro no pagas.'), findsOneWidget);
-    expect(find.textContaining('no pagas, cobras. Te llegan RD\$5,000.'), findsOneWidget);
-    expect(find.textContaining('Cuota del'), findsNWidgets(2));
+    // F23: la fecha de cobro en la misma forma de fila, con «Cobras RD\$5,000» a la derecha.
+    expect(find.text('Cobras RD\$5,000'), findsOneWidget);
+    expect(find.text('San de ejemplo · en tu fecha de cobro no pagas'), findsOneWidget);
+    expect(find.text(fechaDePago(DateTime(2030, 1, 15))), findsOneWidget);
+    expect(find.text(fechaDePago(DateTime(2030, 3, 15))), findsOneWidget);
     await cerrar(tester);
   });
 }

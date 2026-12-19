@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart';
 import 'package:misan/excel.dart';
 import 'package:misan/main.dart';
+import 'package:misan/pantallas/real/pagos_real.dart' show fechaDePago;
 import 'package:misan/real/acciones_reales.dart';
 import 'package:misan/real/exportar_real.dart' show celdaDeCuadre, estadoDeCuotaTexto;
 import 'package:misan/real/pagos_reales.dart';
@@ -715,8 +716,9 @@ void main() {
       await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Ya pagados'), findsOneWidget);
-      expect(find.text('San de la libreta · Cuota del ${fechaCorta(dia(-75))}: RD\$1,000 · Pagado antes de MiSan'),
-          findsOneWidget);
+      // 0.41.0 (F23): la fila de siempre: la fecha de título y debajo el san con «Pagado antes de MiSan».
+      expect(find.text(fechaDePago(dia(-75))), findsOneWidget);
+      expect(find.text('San de la libreta · Pagado antes de MiSan'), findsOneWidget);
       expect(find.textContaining('Confirmado el'), findsNothing);
       expect(find.text('Ver recibo'), findsNothing);
       await cerrar(tester);
@@ -729,10 +731,7 @@ void main() {
       pantallaAlta(tester);
       await tester.pumpWidget(const MisanApp(rutaInicial: '/pagos'));
       await tester.pumpAndSettle();
-      expect(
-          find.text('San de la libreta · Cuota del ${fechaCorta(dia(-75))}: RD\$1,000 · '
-              'Confirmado el ${fechaCorta(DateTime(2030, 1, 10))}'),
-          findsOneWidget);
+      expect(find.text('San de la libreta · Confirmado el ${fechaSinDia(DateTime(2030, 1, 10))}'), findsOneWidget);
       expect(find.textContaining('Pagado antes de MiSan'), findsNothing);
       expect(find.text('Ver recibo'), findsOneWidget);
       await cerrar(tester);

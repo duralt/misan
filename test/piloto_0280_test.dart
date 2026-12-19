@@ -159,7 +159,7 @@ void main() {
     expect(find.text('RD\$2,000'), findsOneWidget);
     expect(find.text('2 cuotas por pagar · San de ejemplo'), findsOneWidget);
     expect(find.text('Ver mis cuotas'), findsOneWidget);
-    expect(find.text('2 atrasadas: San de ejemplo'), findsOneWidget);
+    expect(find.text('2 atrasadas'), findsOneWidget); // F50: un solo san, no se repite
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pagos')));
     await tester.pumpAndSettle();
     expect(find.text('Atrasada'), findsNWidgets(2));

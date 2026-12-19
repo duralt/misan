@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/main.dart';
+import 'package:misan/widgets/ronda.dart' show LeyendaRonda;
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -122,32 +123,43 @@ void main() {
     await cerrar(tester);
   });
 
+  // 0.41.0 (F2/F3): la tira usa los puestos y la leyenda de la ronda: «Ya cobró · Debe · Próxima · Tú», y «Tú»
+  // debajo del puesto propio.
   group('leyenda de las fechas', () {
-    testWidgets('me queda una por cobrar: «Tú cobras en la 2»', (WidgetTester tester) async {
+    testWidgets('me queda una por cobrar: «Próxima», «Tú» bajo mi puesto y en la leyenda; nada ha cobrado',
+        (WidgetTester tester) async {
       prepararReal(_sanEnMarcha('2030-01-15', '2030-02-15'));
       telefono(tester, 360);
       await abrir(tester, '/san/s-1');
-      expect(find.text('Tú cobras en la 2'), findsOneWidget);
-      expect(find.textContaining('Tú cobraste'), findsNothing);
-      await cerrar(tester);
-    });
-
-    testWidgets('ya pasaron todas las mías: «Tú cobraste en la 2»', (WidgetTester tester) async {
-      prepararReal(_sanEnMarcha('2020-01-15', '2020-02-15'));
-      telefono(tester, 360);
-      await abrir(tester, '/san/s-1');
-      expect(find.text('Tú cobraste en la 2'), findsOneWidget);
+      final Finder leyenda = find.byType(LeyendaRonda);
+      expect(find.descendant(of: leyenda, matching: find.text('Próxima')), findsOneWidget);
+      expect(find.descendant(of: leyenda, matching: find.text('Tú')), findsOneWidget);
+      expect(find.descendant(of: leyenda, matching: find.text('Ya cobró')), findsNothing);
+      expect(find.text('Tú'), findsNWidgets(2));
       expect(find.textContaining('Tú cobras en'), findsNothing);
       await cerrar(tester);
     });
 
-    testWidgets('cobro hoy: «Hoy» y «Tú cobras en la 2»', (WidgetTester tester) async {
+    testWidgets('ya pasaron todas: «Ya cobró» y «Tú», sin «Próxima»', (WidgetTester tester) async {
+      prepararReal(_sanEnMarcha('2020-01-15', '2020-02-15'));
+      telefono(tester, 360);
+      await abrir(tester, '/san/s-1');
+      final Finder leyenda = find.byType(LeyendaRonda);
+      expect(find.descendant(of: leyenda, matching: find.text('Ya cobró')), findsOneWidget);
+      expect(find.descendant(of: leyenda, matching: find.text('Tú')), findsOneWidget);
+      expect(find.descendant(of: leyenda, matching: find.text('Próxima')), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('cobro hoy: «La 2 es hoy» y la 1 ya cobró', (WidgetTester tester) async {
       prepararReal(_sanEnMarcha('2020-01-15', _iso(DateTime.now())));
       telefono(tester, 360);
       await abrir(tester, '/san/s-1');
-      expect(find.text('Hoy'), findsWidgets);
-      expect(find.text('Tú cobras en la 2'), findsOneWidget);
-      expect(find.textContaining('Tú cobraste'), findsNothing);
+      expect(find.textContaining('La 2 es hoy'), findsOneWidget);
+      final Finder leyenda = find.byType(LeyendaRonda);
+      expect(find.descendant(of: leyenda, matching: find.text('Ya cobró')), findsOneWidget);
+      expect(find.descendant(of: leyenda, matching: find.text('Próxima')), findsOneWidget);
+      sinDesbordes(tester);
       await cerrar(tester);
     });
   });
