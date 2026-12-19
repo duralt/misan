@@ -533,10 +533,13 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
                 ),
                 const SizedBox(width: 12),
                 if (porMandar)
-                  FilledButton(
-                    style: estiloRelleno(context, alto: 44),
-                    onPressed: abrir,
-                    child: Text(conFechaEnElBoton ? textoPagarLaDe(c.fecha) : 'Pagar'),
+                  // Con la fecha el botón es más largo: puede partirse en dos renglones antes que desbordar.
+                  Flexible(
+                    child: FilledButton(
+                      style: estiloRelleno(context, alto: 44),
+                      onPressed: abrir,
+                      child: Text(conFechaEnElBoton ? textoPagarLaDe(c.fecha) : 'Pagar', textAlign: TextAlign.center),
+                    ),
                   )
                 else
                   Icon(Icons.chevron_right_rounded, color: k.tintaSuave),

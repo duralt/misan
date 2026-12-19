@@ -112,7 +112,7 @@ void main() {
       return 'https://ejemplo.invalid/$ruta';
     };
     await abrir(tester, '/pagos');
-    await tester.tap(find.text('San de ejemplo'));
+    await tester.tap(find.textContaining('San de ejemplo').first); // F23: la fila lleva la fecha de título y el san debajo
     await tester.pumpAndSettle();
     expect(find.text('Enviado RD\$1,000 · falta que confirmen'), findsOneWidget);
     expect(find.textContaining('Te toca pagar'), findsNothing);

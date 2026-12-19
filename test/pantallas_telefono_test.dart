@@ -128,7 +128,7 @@ void main() {
         expect(find.byType(TarjetaSan), findsNWidgets(2));
         // «Compartir invitación» solo en el san que Ana organiza y se está armando.
         expect(find.byTooltip('Compartir invitación'), findsOneWidget);
-        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsOneWidget);
+        expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('En marcha')), findsNothing); // F52: «En marcha» sin píldora
         expect(find.descendant(of: find.byType(TarjetaSan), matching: find.text('Armándose')), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Unirme con un código'), findsOneWidget);
         expect(find.widgetWithText(OutlinedButton, 'Calculadora'), findsOneWidget);
