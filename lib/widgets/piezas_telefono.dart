@@ -276,7 +276,8 @@ class EtiquetaSeccion extends StatelessWidget {
 /// El tono de una [PildoraEstado].
 enum TonoPildora { exito, pendiente, alerta, neutro }
 
-/// Píldora de estado («En marcha», «Armándose», «Cobras RD\$…»): fondo tenue y texto del mismo tono.
+/// Píldora de estado («Armándose», «Terminado», «Cobras RD\$…»): fondo tenue y texto del mismo tono. F52 (0.41.0): la
+/// misma en el teléfono y en la computadora, y solo donde el estado pide algo: «En marcha» no lleva píldora.
 class PildoraEstado extends StatelessWidget {
   const PildoraEstado(this.texto, {super.key, this.tono = TonoPildora.neutro});
 

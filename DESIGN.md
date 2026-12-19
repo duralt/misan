@@ -4,7 +4,7 @@ world: libreta-de-quincena
 palette: flamboyan
 mode: operate
 platform: adaptive
-version: 0.7.2
+version: 0.41.0
 replaces: "Cristal nativo" (DISENO_v2.md, retirado el 3 dic 2026); verde libreta de la v0.2
 ---
 
@@ -55,14 +55,14 @@ El color de estado solo aparece donde hay algo que hacer. «Atrasado» lleva sie
 
 ## Letra
 
-Dos familias, ambas OFL e incluidas en `assets/fonts/`. **Fraunces** (500 y 600; estática derivada de la variable de Google Fonts con opsz 36 y 24, SOFT 0, WONK 0) solo en títulos: título de pestaña en la banda, título de pantalla interna, títulos de hojas y diálogos, nombre «MiSan» y estado de cuenta. **IBM Plex Sans** (400, 500, 600 y 700) en todo lo demás y siempre en las cifras (montos, fechas, códigos), con cifras tabulares. Escala (sp): título de pestaña en la banda 28/600 Fraunces · título de pantalla interna 20/600 Fraunces · título de sección 16/600 · cuerpo 16/400 · secundario 14/400 · botón 15/600 · leyenda 12/500 (mínimo). Montos: «RD$» en 500 al 60 % del tamaño de la cifra (nunca menos de 12), alineado a la base.
+Dos familias, ambas OFL e incluidas en `assets/fonts/`. **Fraunces** (500 y 600; estática derivada de la variable de Google Fonts con opsz 36 y 24, SOFT 0, WONK 0) solo en títulos: título de pestaña en la banda, título de pantalla interna, títulos de hojas y diálogos, nombre «MiSan» y estado de cuenta. **IBM Plex Sans** (400, 500, 600 y 700) en todo lo demás y siempre en las cifras (montos, fechas, códigos), con cifras tabulares. Escala (sp): título de pestaña 27/600 Fraunces (sobre el papel, desde la 0.37) · título de pantalla interna 20/600 Fraunces · título de sección 16/600 · cuerpo 16/400 · secundario 14/400 · botón 15/600 · leyenda 12/500. **Mínimo: 12 sp en todo**, también las etiquetas de sección en mayúsculas, las píldoras y los sellos de la ronda («Tú», «Próxima»); nada de 10, 11 ni 11.5. Montos: «RD$» en 500 al 60 % del tamaño de la cifra (nunca menos de 12), alineado a la base.
 
 ## Íconos propios de MiSan
 
 MiSan tiene su propio juego de íconos, dibujado para este proyecto y que no se usa en ningún otro lugar. Inspiración de forma (no de dibujo ni de color): el ícono de línea dentro de un cuadrito redondeado de color suave.
 
 - **Trazo:** línea de 1.75 sobre una rejilla de 24, extremos y uniones redondeados, sin rellenos (salvo un punto de acento cuando el ícono lo pide).
-- **Cuadrito:** 40 dp, radio 10, fondo larimar claro `#D7E6EE`, ícono de 22 dp en larimar hondo `#17506B`. En la banda o sobre fondo oscuro, el ícono va en blanco sin cuadrito.
+- **Cuadrito:** 40 dp, radio 10, fondo `secundarioClaro` e ícono de 22 dp en `sobreSecundarioClaro`: los tokens de la paleta elegida (en Flamboyán, ámbar claro `#FCEBC2` con `#6B4A00`; el larimar `#D7E6EE`/`#17506B` era de antes de la 0.7). Sobre fondo oscuro, el ícono va en claro sin cuadrito.
 - **Juego inicial:** ronda (seis puestos en círculo), cuota (billete con RD), libreta (libro con dos rayas), cambio de turno (dos flechas que se cruzan en vertical), recordatorio (campana con punto), campana sola, huella, invitación (sobre con enlace), documento (hoja con esquina doblada), teléfono, cuenta de cobro (libreta con la esquina de una tarjeta), comprobante (recibo con cotejo), sorteo (bolsa atada con papelitos), candado, persona, ayuda (círculo con signo de interrogación), escudo de verificación, y desde la 0.9.1 paleta (Apariencia), contrato (Términos y privacidad) y programado (campana con un reloj pequeño: recordatorios automáticos y las opciones «MiSan lo manda solo»).
 - Los íconos del sistema (atrás, flecha de fila, más, menú de tres puntos y los de la barra de navegación) siguen siendo los de Material, en su variante *rounded*.
 
@@ -72,19 +72,39 @@ MiSan tiene su propio juego de íconos, dibujado para este proyecto y que no se 
 - Sin tarjetas como estructura: las secciones son **grupos de filas** sobre papel alto, con radio 12, sin sombra y separados por raya de 1 px con sangría de 16 (o de 72 cuando la fila lleva cuadrito de ícono).
 - Filas de 56 a 72 dp. Objetivos táctiles de 48 dp como mínimo.
 - Botones con radio 12. Chips con radio 8. Hoja inferior con radio 20 arriba.
-- **Banda superior:** las cuatro pestañas raíz (Inicio, Sanes, Pagos, Perfil) llevan la misma banda larimar hondo, con el título de 28 en blanco y una línea secundaria en `#CFE3EC`. Las pantallas internas usan la barra superior estándar sobre papel.
+- **Cabecera de pestaña (desde la 0.37):** las pestañas raíz del teléfono (Inicio, Sanes, Pagos, Perfil) ya no llevan banda: el título va sobre el papel en Fraunces 27 con una línea de apoyo en `tintaSuave` (`CabeceraPestana`); Inicio dice «Hola,» y el nombre, con la marca a la izquierda y la campana a la derecha. La banda con degradado queda para la carga, la bienvenida, el registro y Entrar. En la computadora manda el riel oscuro de la izquierda. Las pantallas internas usan la barra superior estándar sobre papel; el san, su nombre en Fraunces 23 junto a la flecha.
 - Elevación tonal; sin sombras decorativas.
 
-## Firma: «la ronda»
+## La ronda (0.41.0)
 
-Los turnos del san dibujados como una fila de **puestos numerados** unidos por una raya, en el orden en que se cobra:
+La firma de MiSan: los turnos del san dibujados como **puestos numerados** unidos por una raya, en el orden en que se cobra. Hay **un solo estado** por puesto y **un solo dibujo**, iguales en las cuatro vistas; el tamaño cambia, los colores y las palabras no (`lib/widgets/ronda.dart`: `EstadoPuesto`, `puestosDeFechas`, `AsientoRonda`, `LeyendaRonda`).
 
-- **Ya recibió:** cuadrado (lado adaptable de 22 a 28 dp), radio 6, relleno de tinta y número en papel.
-- **El próximo:** borde y número en coral, fondo `#F8DED2`, con la fecha debajo («15 dic»).
-- **Tú:** borde de 2 dp en larimar hondo y la palabra «Tú» debajo. Si «tú» también eres el próximo, gana el coral y se escribe «Tú · 15 dic».
-- **Futuro:** borde de 1 dp en contorno y número en tinta suave.
+**Los estados** (`EstadoPuesto`):
 
-Aparece en Inicio para cada san, en la pestaña Sanes y arriba de la pestaña Turnos del san. La lista de turnos se lee como una libreta: la **fecha en la primera columna**, luego el número, el nombre y el estado. Una banda con «Hoy» separa lo que ya pasó de lo que viene, y los turnos ya entregados se pliegan en una sola fila.
+| Estado | Cuándo | Dibujo |
+|---|---|---|
+| Entregada («Ya cobró») | La fecha pasó o el servidor la marca entregada | Relleno de `tinta`, número en `tarjeta`; candado en un circulito de papel si el puesto mide 30 dp o más |
+| Entregada con deuda | Ya cobró, pero alguien no ha mandado su cuota de esa fecha | Igual que entregada (se lee entregada) y una **marca chica de deuda**: círculo de `error` con borde de papel y un reloj en `errorFondo` (desde 16 dp; más chico, solo el punto) |
+| Próxima | La primera fecha que no se ha entregado y no ha pasado (en un san pasado a MiSan, una fecha ya entregada no cuenta aunque sea hoy) | Relleno `secundarioClaro`, borde `avance` (2 dp; 1.5 en chico), número en `sobreSecundarioClaro`: el ámbar de «para ahora», nunca el rojo de los botones |
+| Futura | Todavía no llega | Relleno `elevado`, borde fino en `borde`, número en `tintaSuave` |
+| Tú | Una fecha que viene y en la que cobras tú | Como futura con borde de 2 dp en `secundario`, **nunca el rojo de error**; además la palabra «Tú» |
+
+«Tú» es también una marca sobre los otros estados: si ya cobraste o si eres la próxima, gana su dibujo y se escribe «Tú» (o «Tú · 24 dic» bajo la próxima). Quién debe sale de `estado_cuotas` (quien organiza ve a todos; quien participa, lo suyo; lo enviado que falta confirmar no es deuda). En la maqueta no hay deudas.
+
+**Las cuatro vistas:**
+
+- **Inicio, teléfono (`TarjetaSan`):** una raya de tramos de 8 dp de alto, uno por fecha, sin números; debajo «Fecha 4 de 6 · jueves 24 dic» y «Tú cobras en la 6». La raya no se lee: lo dicen las dos líneas.
+- **Inicio, computadora (`Ronda.deFechas` en `ResumenSanNumeros`):** puestos de 22 a 28 dp (se adaptan al ancho; si no caben, la fila se desplaza), raya fina detrás; debajo de la próxima su fecha y debajo de cada puesto propio «Tú».
+- **El san, teléfono (tira «Fechas»):** puestos de 34 dp en una o más filas, todos a la vista, con «Tú» debajo de los propios; a la derecha del título «Próxima: la 4, jueves 24 dic» (o «La 4 es hoy, …»).
+- **El san, computadora (línea de Cobros, `LineaDeCobros`):** puestos de 46 dp (la próxima, 60), raya llena hasta la próxima y punteada después; si no caben, filas parejas. Encima de los propios, el sello «Tú» (12 sp, `secundario` con letra de papel); debajo, quién cobra, la fecha y, según el estado, «Ana M. debe» en `error` o el sello «Próxima» en ámbar. Sin sombras.
+
+**La leyenda** (`LeyendaRonda`) es la misma en el teléfono y en la computadora, con sus muestras: **«Ya cobró · Debe · Próxima · Tú»**, y solo lleva lo que hay en ese san.
+
+**En palabras:** la tarjeta de cada fecha en Cobros dice «Próxima», «Ya cobró» o «Ya cobró · Ana M. debe» (con candado; con reloj y en rojo si alguien debe). Nunca «Faltan 1»: «Ana M. debe», «Ana M. y Luis P. deben», «3 deben», «Tú debes».
+
+**Lector de pantalla:** la tira y la ronda se oyen en una frase: «Ronda: 3 fechas ya cobradas (1 con deuda), próxima fecha 4 el 24 dic, cobras en la fecha 6».
+
+La lista de turnos (Cobros) se lee como una libreta: la **fecha en la primera columna**, luego quién cobra y el estado.
 
 ## La libreta no se borra
 
@@ -118,11 +138,11 @@ Español dominicano sobrio, de tú. Los botones dicen su acción con su objeto (
 - **Una sola fuente:** `estado.pagosDeYokasta()` (en `datos.dart`) lista lo que Yokasta paga en cada san, con fecha, monto, a quién y estado. Inicio («Te toca») y Pagos («Tus pagos») salen de ella, así que nunca se contradicen.
 - **Inicio:** «Te toca» solo lleva lo de la persona, por fecha: pagar la cuota familiar, «Recibes RD$20,000 el mar 15 dic» (confirma pagos si hay, si no muestra lo confirmado) y pagar la cuota de Contabilidad. «Para organizar (N)» va debajo, por fecha y lo que no tiene fecha al final: rifar la entrega, cobrar cuotas, aprobar un cambio. Se ven 3; «Ver N más» abre el resto. «Tus sanes» muestra los 4 en el orden de la pestaña Sanes; Contabilidad y barrio usan el mismo resumen (`ResumenSanNumeros`, `ResumenSanBarrio`).
 - **Pagos:** tres grupos. «Te van a pagar» (entrega del barrio, cuota de la oficina, cobro de Contabilidad, por fecha), «Tus pagos» (lo que viene, de los 4 sanes; si está pendiente se toca y lleva a pagar) y «Ya pagaste» (los 4 pagos confirmados más recientes, sin las cuotas propias).
-- **Esqueleto de un san:** los cuatro detalles (oficina, familiar, Contabilidad, barrio) van en este orden: AppBar, resumen, `SelectorSecciones` a lo ancho y contenido. Oficina y familiar: Turnos · Cuotas · Miembros; Contabilidad: Cobros · Este mes · Miembros; barrio: Entregas · Miembros. La fila de miembro es la misma (`FilaMiembro`).
+- **Esqueleto de un san:** los cuatro detalles (oficina, familiar, Contabilidad, barrio) van en este orden: AppBar, resumen, `SelectorSecciones` a lo ancho y contenido. Oficina y familiar: Turnos · Cuotas · Miembros; Contabilidad: Cobros · Ahora · Miembros (0.41.0: «Este mes» pasó a «Ahora», porque muestra la fecha que sigue); barrio: Entregas · Miembros. La fila de miembro es la misma (`FilaMiembro`).
 - **Barra de cuotas:** confirmados, por confirmar (acento), atrasados (relleno `errorFondo` y borde de 1.5 en `error`) y pendientes. La leyenda dice «faltan 3 (1 atrasada)» y el lector la lee entera. En Turnos, «Al día · 9 de 10»; con atrasados lleva el ícono del chip y «Darío S. está atrasado», que abre Cuotas con «Deben».
 - **Recordar a los N:** abre una hoja (radio 20 arriba) con quiénes deben, la burbuja del mensaje y «Enviar a N por WhatsApp»; quien no tiene WhatsApp lleva «Invitar a {nombre} por WhatsApp». No se envía nada hasta tocar el botón.
 - **Pagar tu cuota:** «Cómo se paga» (3 pasos en cuadritos de 24×24), copiar el monto, y «Enviar» apagado hasta que haya captura, con «Sube la captura para enviar.» encima.
-- **Contabilidad › Este mes:** «Lo tuyo» (recibes, le pasas, le pagas), calculado con `planDePagos`, y la línea «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
+- **Contabilidad › Ahora:** «Lo tuyo» (recibes, le pasas, le pagas), calculado con `planDePagos`, y la línea «RD$54,000 pasan por ti para Junior M., que cobra a través de la organizadora.»
 - **Recordatorios automáticos:** el nombre de la fila de Perfil y de la pantalla; «MiSan Plus · RD$199 al mes por san»; recordar a mano es gratis.
 
 ## Asignar números (0.8)
@@ -156,7 +176,7 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 - **/importar sin Plus** abre primero la hoja de Plus: «Ahora no» vuelve atrás y «Activar Plus» se queda.
 - **Volver:** una sola flecha, `BotonVolver` (`widgets/boton_volver.dart`), con tooltip y semántica «Volver» una vez; ninguna pantalla usa el «Atrás» automático del AppBar.
 - **Avisos:** la campana lleva a «Avisos» (`/avisos`; semántica «Avisos, {n} sin leer»). La fila de Perfil que decía «Avisos» ahora es «Cómo te avisamos» (`/como-te-avisamos`).
-- **Inicio:** «Cobrar N cuotas…» usa el mismo conjunto y frase que «Al día» de Turnos (atrasados y «No llegó»). **Este mes:** «Para ti, que se lo pasas a Junior M. (RD$54,000)».
+- **Inicio:** «Cobrar N cuotas…» usa el mismo conjunto y frase que «Al día» de Turnos (atrasados y «No llegó»). **Ahora:** «Para ti, que se lo pasas a Junior M. (RD$54,000)».
 - **/proximo:** las fechas llevan el año; la organizadora no está en la lista de respuestas («Tú sigues con tus {n} números.»), no cuenta en las cifras y entra con sus números al crear el próximo san.
 - **Confirmar pagos:** el texto va en dos líneas. **Estado de cuenta:** «Período» arranca en la primera cuota del san; sobre la hoja, «Pellizca o toca dos veces para acercar.» y el doble toque acerca a 2× y vuelve.
 - **Invitar:** bajo el código, un botón primario «Enviar por WhatsApp» y uno con borde «Más formas de invitar» (hoja con «Elegir de mis contactos», «Invitar por número» y «Copiar enlace»).
@@ -189,6 +209,18 @@ Todo esto es gratis: no va en MiSan Plus. No hay tope de números por san.
 - **Acomodar:** búsqueda con vuelta atrás (tope de 200,000 pasos) en `Armado.acomodar`; quien no tiene fecha se sortea con una clave (`generarClave`, mismo xorshift32 del sorteo de turnos) que se muestra bajo el resumen. Si alguien no cabe entero, la hoja «Para que cuadre» propone partirlo.
 - **«Desde una foto»:** pantalla de demostración; la «hoja» de papel es de widgets (letra cursiva de títulos), y lo leído se revisa en un `Grupo` como al importar.
 - **Sin género:** los textos dicen «quien organiza»; los nombres del código no cambian.
+
+## Pulido Impeccable (0.41.0)
+
+- **Estados del san:** «En marcha» no lleva píldora, ni en el teléfono ni en la computadora (es lo normal y no pide nada); «Armándose» sí (ámbar, hay algo que hacer). La misma `PildoraEstado` en los dos tamaños.
+- **Quién lo lleva:** «Lo administras · 6 personas» o «Participas · 7 personas · 10 números»; ya no «Por números · administras».
+- **San clásico:** si cada quien lleva un número y se cobra uno por fecha, se habla de turnos: «RD$1,000 la cuota · 6 turnos · 6 personas»; sin «números» ni «Los números los asignó quien organiza» (tampoco en un san pasado a MiSan).
+- **Fechas a la medida:** se dice su ritmo, «cada 2 semanas, los jueves» o «cada mes, el día 15»; si no lo tienen, solo cuántas son. Nunca «a la medida» en el san.
+- **El san por dentro:** la sección del medio se llama «Ahora». Su título es la fecha («Cuotas del jueves 24 dic») y debajo, en su línea, «Cobra Esteban R.». Las filas de cuotas llevan iniciales también en el teléfono. Cada botón de pagar dice su fecha: «Pagar la del 24 dic». En Miembros, quien va sin la app solo muestra «Anotar que pagó» (si debe); «Avísale», «Pasarla a la app», «Ahora tiene la app» y «Corregir el nombre» van en su menú ⋮. Con algo debajo del nombre, el avatar va arriba.
+- **Comisión:** nunca «RD$0» si el san tiene comisión. Si todo pasa por quien organiza: «Tu comisión: 5 % de cada entrega (RD$300). La descuentas al entregar.» Sin nada recibido: «Todavía no te han mandado nada»; «Todavía no vence ningún cobro» solo si no ha pasado ninguna fecha.
+- **Deuda de antes de MiSan:** una deuda de una fecha hasta `migrado_hasta` dice «De antes de MiSan · la anotó Ana M. al pasar el san», sin contar días.
+- **Avisos por WhatsApp del san:** «Nadie recibe avisos por WhatsApp todavía · 5 van sin la app (los llevas tú)» con «Conectar el mío»; nunca «0 de 1 persona».
+- **Pagos:** una sola forma de fila: la fecha arriba («Jueves 24 dic»), el san y cómo va debajo, el monto a la derecha; la fecha de cobro con «Cobras RD$5,000». El año solo sale si la fecha queda a más de diez meses. Lo pagado antes de MiSan va en una sola fila por san («3 cuotas de antes de MiSan», «Ver las 3»). La cifra de arriba que da cero no ocupa lugar. «1 atrasada» no repite el san si ya se ve; con varias cuotas por pagar, «Pagar la del 10 dic». En la computadora, la ficha de lo que hay que pagar lleva el monto grande, como el teléfono.
 
 ## Plataformas
 
