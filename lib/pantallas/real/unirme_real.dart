@@ -25,7 +25,8 @@ class _SoloCodigo extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue viejo, TextEditingValue nuevo) {
     final String t = nuevo.text;
-    if (t.contains('/') || t.length - viejo.text.length >= 8) return nuevo;
+    // Pegado: un enlace («/u/», «://») o 8 o más caracteres de una vez. Una «/» suelta tecleada por error se limpia.
+    if (t.contains('/u/') || t.contains('://') || t.length - viejo.text.length >= 8) return nuevo;
     final String limpio = t.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     final String corto = limpio.length > 8 ? limpio.substring(0, 8) : limpio;
     return TextEditingValue(text: corto, selection: TextSelection.collapsed(offset: corto.length));
