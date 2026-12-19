@@ -3,7 +3,7 @@
 -- · 2 Darío · 3 Junior (soporte) · 4 Ana Lucía (vista) · 6 Marisol (sin acceso).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(107);
+select plan(108);
 grant usage on schema extensions to avisos_worker;
 do $$ begin
   if not pg_has_role(current_user, 'avisos_worker', 'SET') then execute format('grant avisos_worker to %I', current_user); end if;
@@ -110,22 +110,24 @@ select is(pg_temp.q($$ select array_to_string(canales, ',') || '/' || dia_antes:
 
 -- ===== D. admin_avisos: ajustes.whatsapp =====
 delete from public.mensajes;
+update auth.users set email = 'normal6@ejemplo.org' where id = pg_temp.p(6);  -- las cuentas @misan.test no cuentan en las últimas 24 horas
 insert into public.mensajes (persona_id, destino, canal, plantilla, datos, estado, creado, clave) values
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'h-1'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-2'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-3'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'omitido', now(), 'h-4'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'fallo', now(), 'h-5'),
-  (pg_temp.p(1), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now() - interval '3 days', 'h-6'),
-  (pg_temp.p(1), 'x@ejemplo.org', 'correo', 'recordatorio_pago', '{}', 'enviado', now(), 'h-7');
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now(), 'h-1'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-2'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'pendiente', now(), 'h-3'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'omitido', now(), 'h-4'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'fallo', now(), 'h-5'),
+  (pg_temp.p(6), '18095550001', 'whatsapp', 'recordatorio_pago', '{}', 'enviado', now() - interval '3 days', 'h-6'),
+  (pg_temp.p(6), 'x@ejemplo.org', 'correo', 'recordatorio_pago', '{}', 'enviado', now(), 'h-7');
 update public.avisos_config set valor = '150' where clave = 'wa_tope_diario';
 update public.avisos_config set valor = '6' where clave = 'wa_tope_destino';
 delete from public.avisos_config where clave = 'wa_pausado';
 insert into public.avisos_config (clave, valor) values ('wa_plantilla_recordatorio_pago', 'approved') on conflict (clave) do update set valor = excluded.valor;
 select pg_temp.como(pg_temp.p(1));
-select is(public.admin_avisos() -> 'ajustes', '{"whatsapp":{"pausado":false,"numero_publico":"18095559999","tope_diario":150,"tope_destino":6,"gratis_hasta":"2027-06-14",
+select is((public.admin_avisos() -> 'ajustes' -> 'whatsapp') - 'ultimas_24h' - 'omitidos_motivos' - 'san_mayor' - 'sanes_sin_plus' - 'pausado_desde' - 'pausado_por', '{"whatsapp":{"pausado":false,"numero_publico":"18095559999","tope_diario":150,"tope_destino":6,"gratis_hasta":"2027-06-14",
   "plantillas":[{"nombre":"recordatorio_pago","estado":"approved"},{"nombre":"te_toca_cobrar","estado":null},{"nombre":"pago_confirmado","estado":null},{"nombre":"pago_avisado","estado":null},{"nombre":"pago_avisado_org","estado":null}],
-  "vinculados":2,"hoy":{"enviados":1,"pendientes":2,"omitidos":1,"fallidos":1}}}'::jsonb, 'ajustes.whatsapp tiene exactamente la forma acordada');
+  "vinculados":2}}'::jsonb -> 'whatsapp', 'ajustes.whatsapp tiene la forma acordada (sin lo que se prueba aparte)');
+select is(public.admin_avisos() -> 'ajustes' -> 'whatsapp' -> 'ultimas_24h', '{"enviados":1,"pendientes":2,"omitidos":1,"fallidos":1}'::jsonb, 'ajustes.whatsapp: últimas 24 horas');
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.admin_avisos()) k), 'ajustes,por_canal,ultimos_fallos', 'admin_avisos conserva sus claves');
 reset role;
 insert into public.avisos_config (clave, valor) values ('wa_pausado', 'si') on conflict (clave) do update set valor = 'si';

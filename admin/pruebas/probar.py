@@ -50,7 +50,10 @@ class Ctx:
         return p
 
     def seccion(self, titulo):
-        self.page.locator("#menu button", has_text=titulo).first.click()
+        b = self.page.locator("#menu button", has_text=titulo).first
+        if not b.is_visible():
+            self.page.locator("#menu .menu-mas").click()
+        b.click()
 
     def limpio(self):
         malos = [c for c in self.consola if (c[0] == "error" and "Failed to load resource: the server responded with a status of 4" not in c[1])
@@ -115,7 +118,7 @@ def entrada_con_segundo_paso_ya_enrolado(nav, base):
     p = c.entrar()
     assert ("POST", "/factors") not in api.auth, "no debe enrolar otro factor"
     expect(p.locator("#quien")).to_contain_text("Dueño")
-    expect(p.locator("#menu button")).to_have_count(6)
+    expect(p.locator("#menu button[data-sec]")).to_have_count(6)
     c.limpio(); c.cerrar()
 
 
@@ -166,7 +169,7 @@ def personas_y_sanes_con_fichas(nav, base):
     p.get_by_role("button", name="Volver a la lista").click()
     p.get_by_role("tab", name="Sanes").click()
     expect(p.locator("#panel")).to_contain_text("San del colmado")
-    expect(p.locator("#panel .etiqueta", has_text="Plus").first).to_be_visible()
+    expect(p.locator("#panel .fila", has_text="San de los vecinos")).to_contain_text("En marcha · Plus")
     c.limpio(); c.cerrar()
 
 
@@ -176,17 +179,20 @@ def plus_con_confirmacion(nav, base):
     c.seccion("Personas y sanes")
     p.get_by_role("tab", name="Sanes").click()
     p.locator(".fila", has_text="San de los vecinos").click()
+    expect(p.get_by_role("button", name="Quitar Plus")).to_be_hidden()  # el último recurso va cerrado
+    p.locator("summary", has_text="último recurso").click()
     p.get_by_role("button", name="Quitar Plus").click()
-    expect(p.locator("#dlg")).to_be_visible()
-    p.click("#dlg-no")
+    expect(p.locator(".confirma")).to_be_visible()
+    p.click(".confirma-no")
     assert not api.llamadas_a("admin_san_plus"), "cancelar no debe cambiar nada"
     p.get_by_role("button", name="Quitar Plus").click()
-    p.click("#dlg-si")
+    p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("Plus quitado")
     assert api.llamadas_a("admin_san_plus") == [{"p_id": "s1", "p_activo": False}]
+    p.locator("summary", has_text="último recurso").click()
     p.fill("#plus-hasta", "2027-06-30")
     p.get_by_role("button", name="Cambiar fecha de Plus").click()
-    p.click("#dlg-si")
+    p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("Plus activo")
     assert api.llamadas_a("admin_san_plus")[-1] == {"p_id": "s1", "p_activo": True, "p_hasta": "2027-06-30"}
     c.limpio(); c.cerrar()
@@ -207,14 +213,27 @@ def reportes_cambiar_estado_y_nota(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Reportes")
     expect(p.locator("#panel")).to_contain_text("No me deja subir el comprobante")
+    expect(p.locator("#panel .reporte", has_text="Falta mi número")).to_have_count(0)  # de prueba: oculto por omisión
+    p.locator(".interruptor").click()
     p.locator("#panel .reporte", has_text="Falta mi número").click()
     expect(p.locator("#panel textarea")).to_have_value("Revisar con la organizadora.")
     p.locator("#panel .reporte", has_text="No me deja subir").click()
     p.locator("#panel select[aria-label='Nuevo estado']").select_option("resuelto")
+    expect(p.locator("#aviso")).to_contain_text("Marcado como resuelto")
+    assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 41, "p_estado": "resuelto", "p_nota": None}]
+    p.locator("#aviso").get_by_role("button", name="Deshacer").click()
+    expect(p.locator("#aviso")).to_contain_text("Volvió a como estaba")
+    assert api.llamadas_a("admin_reporte_marcar")[-1] == {"p_id": 41, "p_estado": "abierto", "p_nota": None}
+    p.locator("#panel .reporte", has_text="No me deja subir").click()
     p.locator("#panel textarea").fill("Se arregló en la 1.8.3")
-    p.get_by_role("button", name="Guardar", exact=True).click()
-    expect(p.locator("#aviso")).to_contain_text("Reporte actualizado")
-    assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 41, "p_estado": "resuelto", "p_nota": "Se arregló en la 1.8.3"}]
+    p.get_by_role("button", name="Guardar nota").click()
+    expect(p.locator("#aviso")).to_contain_text("Nota guardada")
+    assert api.llamadas_a("admin_reporte_marcar")[-1] == {"p_id": 41, "p_estado": "abierto", "p_nota": "Se arregló en la 1.8.3"}
+    p.locator("#panel .reporte", has_text="No me deja subir").click()
+    p.locator("#panel textarea").fill("")
+    p.get_by_role("button", name="Guardar nota").click()
+    expect(p.locator("#aviso")).to_contain_text("Nota borrada")
+    assert api.llamadas_a("admin_reporte_marcar")[-1]["p_nota"] == "", "borrar la nota manda texto vacío, no nulo"
     c.limpio(); c.cerrar()
 
 
@@ -222,12 +241,17 @@ def reportes_cambiar_estado_y_nota(nav, base):
 def bitacora_y_versiones(nav, base):
     c = Ctx(nav, base, sim.Api()); p = c.entrar()
     c.seccion("Bitácora y versiones")
-    expect(p.locator("#panel")).to_contain_text("Cambió el Plus de un san")
+    expect(p.locator("#panel")).to_contain_text("Activó Plus hasta el 1 mar 2027 en «San de los vecinos»")
+    expect(p.locator("#panel")).to_contain_text("Pausó los envíos de WhatsApp")
+    expect(p.locator("#panel")).to_contain_text("Vio la ficha de Carmen Peña Ejemplo")
+    expect(p.locator("summary", has_text="Ver detalle")).to_have_count(1)  # solo lo desconocido
     p.locator("summary", has_text="Ver detalle").click()
-    expect(p.locator("#panel pre")).to_contain_text("2027-03-01")
+    expect(p.locator("#panel pre")).to_contain_text('"a": 1')
     p.get_by_role("tab", name="Versiones").click()
-    expect(p.locator("#panel")).to_contain_text("back_office")
-    expect(p.locator("#panel")).to_contain_text("5566778")
+    expect(p.locator("#panel")).to_contain_text("Back office")
+    expect(p.locator("#panel")).to_contain_text("Cambio del 14 dic")
+    expect(p.locator("#panel")).to_contain_text("código 5566778")
+    assert p.evaluate("location.hash") == "#bitacora/versiones"
     c.limpio(); c.cerrar()
 
 
@@ -236,20 +260,26 @@ def accesos_alta_a_medida_y_quitar(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Quién entra")
     expect(p.locator("#panel")).to_contain_text("Ana Soporte Ejemplo")
+    expect(p.locator("#panel")).to_contain_text("Dueño Ejemplo · Tú")
+    expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(1)  # sin botón en la fila propia
+    expect(p.locator("#panel")).to_contain_text("Control en todo")
+    expect(p.locator("#panel")).to_contain_text("Control: Reportes · Solo ver: Resumen, Personas")
     p.fill("#panel input[type=email]", "nueva@ejemplo.test")
+    p.locator("#panel select[aria-label=Rol]").select_option("dueno")
+    expect(p.locator("#panel .alerta-campo")).to_contain_text("Un dueño puede dar y quitar accesos")
     p.locator("#panel select[aria-label=Rol]").select_option("a_medida")
     p.locator("#nivel-reportes").select_option("2")
     p.locator("#nivel-resumen").select_option("1")
     p.get_by_role("button", name="Dar acceso", exact=True).click()
-    p.click("#dlg-si")
+    p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("Acceso dado")
     llam = api.llamadas_a("admin_acceso_poner")[0]
     assert llam["p_rol"] == "a_medida" and llam["p_permisos"] == {"resumen": 1, "personas": 0, "avisos": 0, "reportes": 2, "bitacora": 0, "accesos": 0}, llam
-    p.get_by_role("button", name="Quitar acceso").nth(1).click()
-    p.click("#dlg-no")
+    p.get_by_role("button", name="Quitar acceso").click()
+    p.click(".confirma-no")
     assert not api.llamadas_a("admin_acceso_quitar")
-    p.get_by_role("button", name="Quitar acceso").nth(1).click()
-    p.click("#dlg-si")
+    p.get_by_role("button", name="Quitar acceso").click()
+    p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("Acceso quitado")
     assert api.llamadas_a("admin_acceso_quitar") == [{"p_persona": "22222222-2222-4222-8222-222222222222"}]
     c.limpio(); c.cerrar()
@@ -265,10 +295,10 @@ def errores_del_contrato_con_mensaje_claro(nav, base):
     expect(p.locator("#panel .error")).to_contain_text("ya no existe")
     api.errores = {"admin_acceso_quitar": "ultimo_dueno", "admin_acceso_poner": "rol_invalido"}
     c.seccion("Quién entra")
-    p.get_by_role("button", name="Quitar acceso").first.click(); p.click("#dlg-si")
+    p.get_by_role("button", name="Quitar acceso").first.click(); p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("al menos un dueño")
     p.fill("#panel input[type=email]", "x@ejemplo.test")
-    p.get_by_role("button", name="Dar acceso", exact=True).click(); p.click("#dlg-si")
+    p.get_by_role("button", name="Dar acceso", exact=True).click(); p.click(".confirma-si")
     expect(p.locator("#panel .error")).to_contain_text("rol no es válido")
     c.limpio(); c.cerrar()
 
@@ -285,7 +315,7 @@ def falta_segundo_paso_devuelve_al_codigo(nav, base):
 @prueba
 def nivel_uno_sin_botones_de_cambio(nav, base):
     api = sim.Api(rol="vista"); c = Ctx(nav, base, api); p = c.entrar()
-    nombres = [t.strip() for t in p.locator("#menu button").all_text_contents()]
+    nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
     assert "Quién entra" not in nombres and len(nombres) == 5, nombres
     c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
     p.locator(".fila", has_text="San de los vecinos").click()
@@ -294,6 +324,7 @@ def nivel_uno_sin_botones_de_cambio(nav, base):
         expect(p.get_by_role("button", name=t)).to_have_count(0)
     c.seccion("Reportes")
     expect(p.locator("#panel")).to_contain_text("No me deja subir")
+    p.locator(".interruptor").click()
     p.locator("#panel .reporte", has_text="Falta mi número").click()
     expect(p.locator("#panel .reporte-ficha")).to_contain_text("Revisar con la organizadora.")
     expect(p.get_by_role("button", name="Guardar")).to_have_count(0)
@@ -304,7 +335,7 @@ def nivel_uno_sin_botones_de_cambio(nav, base):
 @prueba
 def soporte_no_ve_avisos_ni_bitacora(nav, base):
     api = sim.Api(rol="soporte"); c = Ctx(nav, base, api); p = c.entrar()
-    nombres = [t.strip() for t in p.locator("#menu button").all_text_contents()]
+    nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
     assert nombres == ["Resumen", "Personas y sanes", "Reportes"], nombres
     c.limpio(); c.cerrar()
 
@@ -318,6 +349,7 @@ def texto_con_script_en_reporte_no_se_ejecuta(nav, base):
     api = sim.Api(datos={"admin_reportes": datos}); c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Reportes")
     expect(p.locator(".reporte-texto").first).to_contain_text("<script>window.__pwn=1</script>")
+    p.locator("#panel .reporte").first.click()
     assert p.evaluate("window.__pwn") is None, "se ejecutó código del reporte"
     expect(p.locator(".reporte-ficha .reporte-texto")).to_contain_text("<script>window.__pwn=1</script>")
     assert p.locator(".reporte img, .reporte script, .reporte b, .reporte-ficha img, .reporte-ficha script, .reporte-ficha b").count() == 0, "se creó HTML a partir de un dato"
@@ -421,7 +453,7 @@ def marca_de_actividad_vencida_cierra_la_sesion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     # que termine de cargar lo que pide al entrar (resumen y contador de reportes) antes de contar
     expect(p.locator("#panel .vistazo")).to_be_visible()
-    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
     antes = len(api.llamadas)
     p.evaluate("sessionStorage.setItem('misan_admin_actividad', String(Date.now() - 31*60*1000))")
     p.reload()
@@ -492,6 +524,12 @@ def editor_a_medida_no_ofrece_control_en_accesos(nav, base):
     c.limpio(); c.cerrar()
 
 
+def abrir_ajustes(p):
+    d = p.locator("details.ajustes")
+    if d.get_attribute("open") is None:
+        d.locator("summary").click()
+
+
 def metricas(p, sel):
     return p.evaluate("s => [...document.querySelectorAll(s + ' .metrica')].map(m => [m.querySelector('.metrica-cifra').textContent, m.querySelector('.metrica-rotulo').textContent])", sel)
 
@@ -506,35 +544,43 @@ def wa_datos(**cambios):
 
 @prueba
 def whatsapp_etiquetas_de_estado(nav, base):
-    for cambios, texto in (({"numero_publico": None}, "Falta el número de MiSan"), ({"pausado": True}, "En pausa"), ({}, "Encendido")):
+    for cambios, texto, con_etiqueta in (({"numero_publico": None}, "Falta el número de MiSan", True), ({"pausado": True}, "En pausa", True), ({}, "Encendido", False)):
         c = Ctx(nav, base, sim.Api(datos=wa_datos(**cambios))); p = c.entrar()
         c.seccion("Avisos")
-        expect(p.locator("#panel .etiqueta", has_text=texto).first).to_be_visible()
+        estado = p.locator(".canal-whatsapp .canal-estado")
+        expect(estado).to_contain_text(texto)
+        expect(estado.locator(".etiqueta")).to_have_count(1 if con_etiqueta else 0)  # color solo cuando hay algo que hacer
         if texto == "Encendido":
             assert metricas(p, ".canal-whatsapp") == [["41", "enviados"], ["3", "en cola"], ["2", "omitidos"], ["1", "fallido"]], metricas(p, ".canal-whatsapp")
-            expect(p.locator(".canal-whatsapp")).to_contain_text("Hoy · 12 personas conectadas")
+            expect(p.locator(".canal-whatsapp")).to_contain_text("Últimas 24 horas · 12 personas conectadas")
+            expect(p.locator(".canal-whatsapp")).to_contain_text("Omitidos: 1 esperó más de 18 horas en cola · 1 pasó del tope por persona")
         c.limpio(); c.cerrar()
     c = Ctx(nav, base, sim.Api(datos=wa_datos(vinculados=1))); p = c.entrar(); c.seccion("Avisos")
-    expect(p.locator(".canal-whatsapp")).to_contain_text("Hoy · 1 persona conectada")
+    expect(p.locator(".canal-whatsapp")).to_contain_text("Últimas 24 horas · 1 persona conectada")
     c.limpio(); c.cerrar()
 
 
 @prueba
 def whatsapp_plantillas_con_cada_estado(nav, base):
+    def fila(p, nombre):
+        return p.locator("#panel .plantillas .fila").filter(has=p.get_by_text(nombre, exact=True))
     pl = [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
           {"nombre": "pago_confirmado", "estado": "paused"}, {"nombre": "pago_avisado", "estado": "disabled"},
           {"nombre": "pago_avisado_org", "estado": "approved"}]
     c = Ctx(nav, base, sim.Api(datos=wa_datos(plantillas=pl))); p = c.entrar(); c.seccion("Avisos")
-    for nombre, estado in (("Recordatorio de pago", "Aprobada"), ("Te toca cobrar", "En revisión"), ("Pago confirmado", "Pausada por Meta"), ("Pago avisado", "Desactivada"),
-                           ("Pago avisado (a quien organiza)", "Aprobada")):
-        expect(p.locator("#panel .fila", has_text=nombre).locator(".etiqueta", has_text=estado)).to_be_visible()
+    for nombre, estado, color in (("Recordatorio de pago", "Aprobada", False), ("Te toca cobrar", "En revisión", False), ("Pago confirmado", "Pausada por Meta", True),
+                                  ("Pago avisado", "Desactivada", True), ("Pago avisado (a quien organiza)", "Aprobada", False)):
+        expect(fila(p, nombre)).to_contain_text(estado)
+        expect(fila(p, nombre).locator(".etiqueta")).to_have_count(1 if color else 0)
+    expect(fila(p, "Pago confirmado")).to_contain_text("Meta la pausó")
     c.limpio(); c.cerrar()
     pl = [{"nombre": "recordatorio_pago", "estado": "rejected"}, {"nombre": "te_toca_cobrar", "estado": None},
           {"nombre": "pago_confirmado", "estado": "in_appeal"}, {"nombre": "pago_avisado", "estado": "approved"}]
     c = Ctx(nav, base, sim.Api(datos=wa_datos(plantillas=pl))); p = c.entrar(); c.seccion("Avisos")
-    expect(p.locator("#panel .fila", has_text="Recordatorio de pago").locator(".etiqueta", has_text="Rechazada")).to_be_visible()
-    expect(p.locator("#panel .fila", has_text="Te toca cobrar").locator(".etiqueta", has_text="Sin registrar en Meta")).to_be_visible()
-    expect(p.locator("#panel .fila", has_text="Pago confirmado").locator(".etiqueta", has_text="in_appeal")).to_be_visible()
+    expect(fila(p, "Recordatorio de pago").locator(".etiqueta", has_text="Rechazada")).to_be_visible()
+    expect(fila(p, "Recordatorio de pago")).to_contain_text("corrígela allí")
+    expect(fila(p, "Te toca cobrar").locator(".etiqueta", has_text="Sin registrar en Meta")).to_be_visible()
+    expect(fila(p, "Pago confirmado")).to_contain_text("in_appeal")
     c.limpio(); c.cerrar()
 
 
@@ -554,15 +600,19 @@ def whatsapp_nivel_uno_sin_controles(nav, base):
 def whatsapp_pausar_con_confirmacion_y_reanudar(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
     p.get_by_role("button", name="Pausar los envíos").click()
-    expect(p.locator("#panel")).to_contain_text("Lo que lleve más de 18 horas en cola ya no se envía.")
-    p.get_by_role("button", name="No", exact=True).click()
-    assert not api.llamadas_a("admin_avisos_guardar"), "«No» no debe llamar nada"
+    expect(p.locator("#panel .confirma")).to_contain_text("Lo que lleve más de 18 horas en cola ya no se envía.")
+    p.get_by_role("button", name="Seguir enviando", exact=True).click()
+    assert not api.llamadas_a("admin_avisos_guardar"), "«Seguir enviando» no debe llamar nada"
     p.get_by_role("button", name="Pausar los envíos").click()
-    p.get_by_role("button", name="Sí, pausar").click()
-    expect(p.locator("#panel .etiqueta", has_text="En pausa").first).to_be_visible()
+    p.get_by_role("button", name="Sí, pausar WhatsApp").click()
+    expect(p.locator("#panel .canal-estado .etiqueta", has_text="En pausa")).to_be_visible()
+    expect(p.locator("#panel")).to_contain_text("WhatsApp en pausa: no sale nada hasta que lo reanudes.")
+    expect(p.locator("#panel .aviso-pausa")).to_contain_text("por Dueño Ejemplo")
+    expect(p.locator("#menu button[data-sec=avisos]")).to_have_attribute("data-alerta", "1")
     assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_pausado", "p_valor": "si"}]
     p.get_by_role("button", name="Reanudar los envíos").click()
-    expect(p.locator("#panel .etiqueta", has_text="Encendido").first).to_be_visible()
+    expect(p.locator("#panel .canal-whatsapp .canal-estado")).to_contain_text("Encendido")
+    expect(p.locator("#menu button[data-sec=avisos]")).not_to_have_attribute("data-alerta", "1")
     assert api.llamadas_a("admin_avisos_guardar")[-1] == {"p_clave": "wa_pausado", "p_valor": "no"}
     c.limpio(); c.cerrar()
 
@@ -574,12 +624,14 @@ def _boton_limites(p):
 @prueba
 def whatsapp_limites_un_solo_boton_deshabilitado_al_inicio(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    abrir_ajustes(p)
     expect(p.get_by_role("button", name="Guardar", exact=True)).to_have_count(0)
     expect(_boton_limites(p)).to_have_count(1)
     expect(_boton_limites(p)).to_be_disabled()
     expect(p.locator("#panel")).to_contain_text("Entre 1 y 2000.")
     expect(p.locator("#panel")).to_contain_text("Entre 1 y 100.")
-    expect(p.locator("#panel")).to_contain_text("En un san de 27 personas, quien cobra recibe hasta 26 avisos en un día: el tope por persona tiene que cubrirlo.")
+    expect(p.locator("#panel")).to_contain_text("«San de los vecinos» tiene 10 personas: quien cobra recibe hasta 9 avisos en un día, así que el tope debe ser 9 o más.")
+    expect(p.locator("#panel .alerta-campo", has_text="no alcanza")).to_contain_text("El tope (3) no alcanza para «San de los vecinos».")
     expect(p.get_by_label("Tope por persona al día")).to_have_attribute("max", "100")
     assert _boton_limites(p).bounding_box()["height"] >= 44
     c.limpio(); c.cerrar()
@@ -588,8 +640,9 @@ def whatsapp_limites_un_solo_boton_deshabilitado_al_inicio(nav, base):
 @prueba
 def whatsapp_limites_habilita_y_deshabilita_al_devolver_el_valor(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    abrir_ajustes(p)
     for etiqueta, nuevo, original in (("Tope de mensajes al día", "301", "300"), ("Tope por persona al día", "4", "3"),
-                                      ("Número de WhatsApp de MiSan", "18095550999", "18095550123"), ("Gratis para todos hasta", "2027-03-15", "2027-01-31")):
+                                      ("Número de WhatsApp de MiSan", "18095550999", "18095550123")):
         p.get_by_label(etiqueta).fill(nuevo)
         expect(_boton_limites(p)).to_be_enabled()
         p.get_by_label(etiqueta).fill(original)
@@ -601,12 +654,13 @@ def whatsapp_limites_habilita_y_deshabilita_al_devolver_el_valor(nav, base):
 @prueba
 def whatsapp_limites_dos_cambios_una_sola_peticion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    abrir_ajustes(p)
     antes = len(api.llamadas_a("admin_avisos"))
     p.get_by_label("Tope de mensajes al día").fill("500")
-    p.get_by_label("Gratis para todos hasta").fill("2027-03-15")
+    p.get_by_label("Tope por persona al día").fill("9")
     _boton_limites(p).click()
     expect(p.locator("#panel .nota")).to_have_text("Límites guardados.")
-    assert api.llamadas_a("admin_avisos_guardar_varios") == [{"p_cambios": {"wa_tope_diario": "500", "wa_gratis_hasta": "2027-03-15"}}], api.llamadas_a("admin_avisos_guardar_varios")
+    assert api.llamadas_a("admin_avisos_guardar_varios") == [{"p_cambios": {"wa_tope_diario": "500", "wa_tope_destino": "9"}}], api.llamadas_a("admin_avisos_guardar_varios")
     assert not api.llamadas_a("admin_avisos_guardar"), "Límites ya no usa admin_avisos_guardar"
     assert len(api.llamadas_a("admin_avisos")) == antes + 1, "debe recargar la sección"
     expect(p.get_by_label("Tope de mensajes al día")).to_have_value("500")
@@ -624,7 +678,7 @@ def whatsapp_limites_dos_cambios_una_sola_peticion(nav, base):
 
 @prueba
 def whatsapp_limites_fuera_de_rango_no_llama_y_marca_el_campo(nav, base):
-    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
     casos = (("Tope de mensajes al día", "2001", "Escribe un número entre 1 y 2000."), ("Tope de mensajes al día", "0", "Escribe un número entre 1 y 2000."),
              ("Tope por persona al día", "101", "Escribe un número entre 1 y 100."),
              ("Número de WhatsApp de MiSan", "0123456789", "Solo números, con el código del país. Ejemplo: 18095550100."),
@@ -651,10 +705,10 @@ def whatsapp_limites_fuera_de_rango_no_llama_y_marca_el_campo(nav, base):
 
 @prueba
 def whatsapp_limites_fecha_vacia_no_llama_y_pide_fecha(nav, base):
-    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
     campo = p.get_by_label("Gratis para todos hasta")
     campo.fill("")
-    _boton_limites(p).click()
+    p.get_by_role("button", name="Guardar periodo gratis").click()
     expect(p.locator(".wa-campo", has=campo).locator(".error")).to_have_text("Elige una fecha.")
     expect(campo).to_have_attribute("aria-invalid", "true")
     assert not api.llamadas_a("admin_avisos_guardar_varios"), "fecha vacía no debe hacer petición"
@@ -662,8 +716,44 @@ def whatsapp_limites_fecha_vacia_no_llama_y_pide_fecha(nav, base):
 
 
 @prueba
+def whatsapp_periodo_gratis_confirma_y_rechaza_fechas_pasadas(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
+    campo = p.get_by_label("Gratis para todos hasta")
+    expect(p.locator("#gratis-letras")).to_contain_text("faltan")
+    campo.fill("2020-01-01")
+    p.get_by_role("button", name="Guardar periodo gratis").click()
+    expect(p.locator("#gratis-error")).to_contain_text("fecha de hoy en adelante")
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    campo.fill("2027-03-15")
+    p.get_by_role("button", name="Guardar periodo gratis").click()
+    expect(p.locator(".confirma")).to_contain_text("1 san sin Plus deja de recibir avisos por WhatsApp")
+    p.click(".confirma-no")
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    p.get_by_role("button", name="Guardar periodo gratis").click()
+    p.click(".confirma-si")
+    expect(p.locator("#panel .nota")).to_have_text("Periodo gratis guardado.")
+    assert api.llamadas_a("admin_avisos_guardar_varios") == [{"p_cambios": {"wa_gratis_hasta": "2027-03-15"}}]
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def whatsapp_tope_por_persona_bajo_pide_confirmar(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
+    p.get_by_label("Tope por persona al día").fill("5")
+    expect(p.locator(".alerta-campo", has_text="no alcanza")).to_contain_text("El tope (5) no alcanza")
+    _boton_limites(p).click()
+    expect(p.locator(".confirma")).to_contain_text("quien cobra recibe como máximo 5 de 9")
+    p.click(".confirma-no")
+    assert not api.llamadas_a("admin_avisos_guardar_varios")
+    _boton_limites(p).click(); p.click(".confirma-si")
+    expect(p.locator("#panel .nota")).to_have_text("Límites guardados.")
+    assert api.llamadas_a("admin_avisos_guardar_varios") == [{"p_cambios": {"wa_tope_destino": "5"}}]
+    c.limpio(); c.cerrar()
+
+
+@prueba
 def whatsapp_limites_foco_en_el_primer_campo_con_error(nav, base):
-    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
     p.get_by_label("Tope por persona al día").fill("500")
     p.get_by_label("Tope de mensajes al día").fill("450")  # deja el foco en el primer campo, que es válido
     _boton_limites(p).click()
@@ -677,13 +767,13 @@ def whatsapp_limites_foco_en_el_primer_campo_con_error(nav, base):
 
 @prueba
 def whatsapp_limites_fallo_del_servidor_conserva_lo_escrito(nav, base):
-    api = sim.Api(errores={"admin_avisos_guardar_varios": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos")
-    p.get_by_label("Tope por persona al día").fill("99")
+    api = sim.Api(errores={"admin_avisos_guardar_varios": "dato_invalido"}); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Avisos"); abrir_ajustes(p)
+    p.get_by_label("Tope por persona al día").fill("50")
     p.get_by_label("Tope de mensajes al día").fill("450")
     _boton_limites(p).click()
     expect(p.locator("#panel .error").first).to_be_visible()
     expect(p.locator("#panel")).to_contain_text("Ese valor no sirve.")
-    expect(p.get_by_label("Tope por persona al día")).to_have_value("99")
+    expect(p.get_by_label("Tope por persona al día")).to_have_value("50")
     expect(p.get_by_label("Tope de mensajes al día")).to_have_value("450")
     expect(_boton_limites(p)).to_be_enabled()
     expect(_boton_limites(p)).to_have_text("Guardar cambios")
@@ -702,19 +792,21 @@ def resumen_con(**cambios):
 def resumen_fichas_de_atencion_llevan_a_su_seccion(nav, base):
     c = Ctx(nav, base, sim.Api(), 1280, 800); p = c.entrar()
     fichas = p.locator("#panel .atencion")
-    expect(fichas).to_have_count(3)
+    expect(fichas).to_have_count(2)
     expect(fichas.nth(0)).to_contain_text("reportes abiertos")
-    expect(fichas.nth(0)).to_contain_text("Sin responder.")
-    expect(fichas.nth(1)).to_contain_text("Esperan que quien cobra los confirme.")
-    expect(fichas.nth(2)).to_contain_text("En las últimas 24 horas.")
+    expect(fichas.nth(0)).to_contain_text("Esperan que los revises. El más viejo lleva 6 días.")
+    expect(fichas.nth(1)).to_contain_text("En las últimas 24 horas.")
     expect(fichas.nth(0)).to_have_class(con_clase("atencion-oscura"))
     expect(p.locator("#panel .atencion-oscura")).to_have_count(1)
     fichas.nth(0).click()
-    expect(p.locator("#panel h2").first).to_have_text("Reportes")
+    expect(p.locator("#panel h1")).to_have_text("Reportes")
     expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("aria-current", "page")
     c.seccion("Resumen")
     p.locator("#panel .atencion", has_text="avisos fallidos").click()
-    expect(p.locator("#panel h2").first).to_have_text("Avisos")
+    expect(p.locator("#panel h1")).to_have_text("Avisos")
+    assert p.evaluate("location.hash") == "#avisos/fallos"
+    p.go_back()
+    expect(p.locator("#panel h1")).to_have_text("Resumen")
     c.limpio(); c.cerrar()
 
 
@@ -730,6 +822,7 @@ def resumen_la_oscura_es_la_primera_con_cifra_y_el_cero_es_tranquilo(nav, base):
     fichas = p.locator("#panel .atencion")
     expect(fichas.nth(0)).to_have_class(con_clase("atencion-cero"))
     expect(fichas.nth(0).locator(".atencion-cifra")).to_have_text("0")
+    expect(fichas.nth(0)).to_have_class(con_clase("atencion-cero"))
     expect(fichas.nth(1)).to_have_class(con_clase("atencion-oscura"))
     expect(p.locator("#panel .atencion-oscura")).to_have_count(1)
     c.limpio(); c.cerrar()
@@ -750,8 +843,9 @@ def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
     c = Ctx(nav, base, sim.Api(), 1280, 800); p = c.entrar()
     expect(p.locator("#panel .vistazo .cifra")).to_have_count(5)
     cifras = p.evaluate("[...document.querySelectorAll('#panel .vistazo .cifra')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
-    assert cifras == ["128 Personas 9 nuevas en 7 días", "22 Sanes 14 en marcha", "41 Pagos confirmados en 7 días",
-                      "163 Pagos confirmados en 30 días", "52 Avisos enviados en 24 h · 6 en cola"], cifras
+    assert cifras == ["128 Personas 9 nuevas en 7 días", "22 Sanes 14 en marcha", "41 Pagos confirmados en 7 días · 163 en 30",
+                      "4 Pagos por revisar Esperan que quien cobra los confirme.", "52 Avisos enviados en 24 h · 6 en cola"], cifras
+    expect(p.locator("#panel .vistazo .mini-barras")).to_have_count(1)
     expect(p.locator("#panel .barra-sanes span")).to_have_count(3)
     expect(p.locator("#panel .estados-sanes")).to_contain_text("En marcha")
     c.limpio(); c.cerrar()
@@ -761,24 +855,31 @@ def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
 @prueba
 def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
-    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "3")
-    assert [x.strip() for x in p.locator("#menu button").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
+    expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
+    assert [x.strip() for x in p.locator("#menu button[data-sec]").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
     c.seccion("Reportes")
     filtros = p.locator("#panel .filtros button")
-    expect(filtros).to_have_count(4)
-    expect(filtros.nth(0)).to_have_text("Abiertos3")
-    expect(filtros.nth(1)).to_have_text("Vistos0")
+    expect(filtros).to_have_count(5)
+    expect(filtros.nth(0)).to_have_text("Abiertos2")
+    expect(filtros.nth(1)).to_have_text("Vistos2")
     expect(filtros.nth(2)).to_have_text("Resueltos1")
-    expect(filtros.nth(3)).to_have_text("Todos")
+    expect(filtros.nth(3)).to_have_text("Descartados1")
+    expect(filtros.nth(4)).to_have_text("Todos")
     expect(filtros.nth(0)).to_have_attribute("aria-pressed", "true")
     cuentas = [a for a in api.llamadas_a("admin_reportes") if a.get("p_limite") == 1]
-    assert {a["p_estado"] for a in cuentas} == {"abierto", "visto", "resuelto"}, cuentas
-    filtros.nth(3).click()
-    expect(p.locator("#panel .reporte")).to_have_count(4)
+    assert {a["p_estado"] for a in cuentas} == {"abierto", "visto", "resuelto", "descartado"}, cuentas
+    assert all(a["p_sin_prueba"] is True for a in cuentas), "las cuentas de prueba no cuentan"
+    filtros.nth(4).click()
+    expect(p.locator("#panel .reporte")).to_have_count(5)  # el mismo error repetido va en un solo renglón
     assert api.llamadas_a("admin_reportes")[-1]["p_estado"] is None
+    expect(p.locator("#panel .reporte-estado").first).to_be_visible()
     filtros.nth(1).click()
-    expect(p.locator("#panel .vacio-grande")).to_contain_text("No hay reportes vistos.")
-    expect(p.locator("#panel .tabla-cab")).to_have_count(0)
+    expect(p.locator("#panel .reporte")).to_have_count(1)
+    expect(p.locator("#panel .reporte")).to_contain_text("Pasó 2 veces · 2 personas · desde 8 dic")
+    expect(p.locator("#panel .reporte-estado")).to_have_count(0)  # el estado en cada fila solo sale en «Todos»
+    p.locator(".interruptor").click()
+    expect(filtros.nth(0)).to_have_text("Abiertos3")
+    assert api.llamadas_a("admin_reportes")[-1]["p_sin_prueba"] is False
     c.limpio(); c.cerrar()
 
 
@@ -789,21 +890,57 @@ def reportes_elegir_uno_y_control_de_estado(nav, base):
     ficha = p.locator("#panel .reporte-ficha")
     expect(ficha).to_contain_text("Carmen Peña Ejemplo")
     expect(p.locator("#panel .reporte").first).to_have_attribute("aria-pressed", "true")
+    p.locator(".interruptor").click()
     p.locator("#panel .reporte", has_text="Falta mi número").click()
     expect(ficha).to_contain_text("Luis Mota Prueba")
     expect(ficha.locator(".reporte-texto")).to_have_text("Falta mi número en el san.")
     expect(ficha).to_contain_text("Pantalla: San · Versión 1.8.1")
+    assert p.evaluate("location.hash") == "#reportes/40"
     sel = p.locator("#panel select[aria-label='Nuevo estado']")
     expect(sel).to_have_value("abierto")
     ficha.locator(".segmento button", has_text="Visto").click()
-    expect(sel).to_have_value("visto")
-    expect(ficha.locator(".segmento button", has_text="Visto")).to_have_attribute("aria-pressed", "true")
+    expect(p.locator("#aviso")).to_contain_text("Marcado como visto")
+    assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 40, "p_estado": "visto", "p_nota": None}]
+    expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Carmen Peña Ejemplo")
+    sel = p.locator("#panel select[aria-label='Nuevo estado']")
     sel.focus(); p.keyboard.press("ArrowDown")
-    expect(sel).to_have_value("resuelto")
-    expect(ficha.locator(".segmento button", has_text="Resuelto")).to_have_attribute("aria-pressed", "true")
-    p.get_by_role("button", name="Guardar", exact=True).click()
-    expect(p.locator("#aviso")).to_contain_text("Reporte actualizado")
-    assert api.llamadas_a("admin_reporte_marcar") == [{"p_id": 40, "p_estado": "resuelto", "p_nota": "Revisar con la organizadora."}]
+    expect(p.locator("#aviso")).to_contain_text("Marcado como visto")
+    assert api.llamadas_a("admin_reporte_marcar")[-1] == {"p_id": 41, "p_estado": "visto", "p_nota": None}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_repetidos_se_juntan_y_se_marcan_todos(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    c.seccion("Reportes")
+    p.locator("#panel .filtros button", has_text="Vistos").click()
+    fila = p.locator("#panel .reporte")
+    expect(fila).to_have_count(1)
+    expect(p.locator("#panel .reporte-ficha")).to_contain_text("Pasó 2 veces")
+    p.locator("#panel .reporte-ficha .segmento button", has_text="Resuelto").click()
+    expect(p.locator("#aviso")).to_contain_text("2 reportes marcados como resuelto")
+    assert api.llamadas_a("admin_reportes_marcar_varios") == [{"p_ids": [36, 35], "p_estado": "resuelto"}]
+    p.locator("#aviso").get_by_role("button", name="Deshacer").click()
+    assert api.llamadas_a("admin_reportes_marcar_varios")[-1] == {"p_ids": [36, 35], "p_estado": "visto"}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def reportes_vinculo_directo_y_atras_del_navegador(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = c.entrar()
+    p.goto(base + "/index.html#reportes/39")
+    expect(p.locator("#panel .reporte-ficha")).to_contain_text("No me llegó el código al correo.")
+    p.goto(base + "/index.html#personas/persona/p1")
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator("#panel")).to_contain_text("WhatsApp vinculado")
+    expect(p.locator("#panel")).to_contain_text("Reportes de esta persona")
+    expect(p.locator("#panel")).to_contain_text("Avisos que le fallaron")
+    p.locator(".fila", has_text="San de los vecinos").click()
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("San de los vecinos")
+    expect(p.locator("#panel .ronda .puesto")).to_have_count(2)
+    expect(p.get_by_role("button", name="Volver a Carmen Peña Ejemplo")).to_be_visible()
+    p.go_back()
+    expect(p.locator("#panel .ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
     c.limpio(); c.cerrar()
 
 
@@ -812,7 +949,7 @@ def reportes_ver_su_ficha(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
     c.seccion("Reportes")
     p.get_by_role("button", name="Ver su ficha").click()
-    expect(p.locator(".ficha-cab h2")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator(".ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
     assert api.llamadas_a("admin_persona")[-1] == {"p_id": "p1"}
     p.get_by_role("button", name="Volver a Reportes").click()
     expect(p.locator("#panel .reporte-ficha")).to_be_visible()
@@ -823,6 +960,8 @@ def reportes_ver_su_ficha(nav, base):
 def reportes_en_telefono_la_ficha_va_debajo_de_su_fila(nav, base):
     c = Ctx(nav, base, sim.Api()); p = c.entrar()
     c.seccion("Reportes")
+    expect(p.locator("#panel .reporte-ficha")).to_have_count(0)  # en el teléfono no se abre nada solo
+    p.locator(".interruptor").click()
     p.locator("#panel .reporte", has_text="Falta mi número").click()
     orden = p.evaluate("""() => { const f = document.querySelector('#panel .reporte-ficha');
         const prev = f.previousElementSibling; return prev ? prev.textContent : ''; }""")
@@ -834,12 +973,21 @@ def reportes_en_telefono_la_ficha_va_debajo_de_su_fila(nav, base):
 @prueba
 def menu_de_telefono_a_la_vista(nav, base):
     c = Ctx(nav, base, sim.Api(), 390, 844); p = c.entrar()
-    for b in p.locator("#menu button").all():
+    for b in p.locator("#menu > button").all():
         expect(b).to_be_visible()
+    expect(p.locator("#menu > button")).to_have_count(5)  # cuatro secciones y «Más»
     expect(p.locator("#salir")).to_be_visible()
     expect(p.locator("#entorno")).to_be_visible()
     caja = p.locator("#menu").bounding_box()
-    assert caja["y"] < 160, caja
+    assert caja["y"] + caja["height"] >= 840, caja  # fija abajo, al alcance del pulgar
+    expect(p.get_by_role("button", name="Bitácora y versiones")).to_be_hidden()
+    p.locator("#menu .menu-mas").click()
+    expect(p.get_by_role("button", name="Bitácora y versiones")).to_be_visible()
+    expect(p.get_by_role("button", name="Quién entra")).to_be_visible()
+    p.get_by_role("button", name="Bitácora y versiones").click()
+    expect(p.locator("#panel h1")).to_have_text("Bitácora y versiones")
+    expect(p.locator("#menu .menu-mas")).to_have_attribute("aria-current", "page")
+    expect(p.get_by_role("button", name="Quién entra")).to_be_hidden()
     c.limpio(); c.cerrar()
 
 
@@ -871,7 +1019,7 @@ def sin_desbordes_a_360_390_1024_y_1440(nav, base):
             assert not malos, f"{ancho}px, {t}: {malos}"
         c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
         p.locator(".fila", has_text="San de los vecinos").click()
-        expect(p.locator(".ficha-cab h2")).to_be_visible()
+        expect(p.locator(".ficha-cab h1")).to_be_visible()
         malos = p.evaluate(DESBORDE)
         assert not malos, f"{ancho}px, ficha de san: {malos}"
         c.limpio(); c.cerrar()
@@ -896,7 +1044,7 @@ def consumo_tarjeta_con_datos(nav, base):
     expect(t).to_contain_text("Avisos fuera de la conversación")
     filas = p.evaluate("() => [...document.querySelectorAll('.consumo-fila')].map(x => x.querySelector('.consumo-fila-valor').textContent)")
     assert filas == ["61gratis", "57US$1.36"], filas
-    expect(t).to_contain_text("Enviados por día"); expect(t).to_contain_text("1 dic"); expect(t).to_contain_text("máximo 11"); expect(t).to_contain_text("18 dic")
+    expect(t).to_contain_text("Enviados por día"); expect(t).to_contain_text("1 dic"); expect(t).to_contain_text("Más alto: 11 el 16 dic"); expect(t).to_contain_text("pasa del límite de Meta (250"); expect(t).to_contain_text("18 dic")
     assert "118 en total" in p.locator(".consumo-barras").get_attribute("aria-label")
     expect(t).to_contain_text("250 personas"); expect(t).to_contain_text("Buena")
     expect(t).to_contain_text("Datos de Meta · actualizado hace 12 min")
@@ -961,7 +1109,7 @@ def reportes_sin_sesion_no_revienta_ni_ofrece_ficha(nav, base):
     expect(ficha.locator(".avatar svg")).to_have_count(1)
     expect(p.get_by_role("button", name="Ver su ficha")).to_have_count(0)
     p.locator("#panel .filtros button", has_text="Todos").click()
-    expect(p.locator("#panel .reporte")).to_have_count(4)
+    expect(p.locator("#panel .reporte")).to_have_count(5)
     p.locator("#panel .reporte", has_text="Sin sesión").click()
     expect(p.locator("#panel .reporte-ficha .reporte-nombre")).to_have_text("Sin sesión")
     c.limpio(); c.cerrar()
@@ -980,7 +1128,7 @@ def reportes_sin_sesion_para_quien_solo_mira(nav, base):
 def reportes_origen_en_tabla_y_ficha(nav, base):
     c = Ctx(nav, base, sim.Api(), 1440, 900); p = c.entrar(); c.seccion("Reportes")
     expect(p.locator("#panel .reporte", has_text="Sin sesión").locator(".origen")).to_have_text("Error de la app")
-    expect(p.locator("#panel .reporte", has_text="Falta mi número").locator(".origen")).to_have_text("Lo escribió la persona")
+    expect(p.locator("#panel .reporte", has_text="No me deja subir").locator(".origen")).to_have_count(0)
     p.locator("#panel .reporte", has_text="Sin sesión").click()
     expect(p.locator("#panel .reporte-ficha .origen")).to_have_text("Error de la app")
     c.limpio(); c.cerrar()
@@ -1039,7 +1187,7 @@ def opiniones_selector_cabecera_barras_y_lista(nav, base):
     tabs = p.locator("#panel .selector-reportes [role=tab]")
     assert [t.strip() for t in tabs.all_inner_texts()] == ["Reportes", "Opiniones"]
     expect(tabs.nth(0)).to_have_attribute("aria-selected", "true")
-    expect(p.locator("#panel .filtros button")).to_have_count(4)
+    expect(p.locator("#panel .filtros button")).to_have_count(5)
     tabs.nth(1).click()
     expect(tabs.nth(1)).to_have_attribute("aria-selected", "true")
     expect(p.locator("#panel .cab-sub")).to_have_text("La nota y el comentario que la gente deja cuando la app le pregunta qué tal le va.")
@@ -1127,14 +1275,49 @@ def opiniones_en_escritorio_y_reportes_sigue_igual(nav, base):
     expect(p.locator("#panel .opinion")).to_have_count(10)
     _sin_desborde(p, 1440)
     p.get_by_role("tab", name="Reportes").click()
-    expect(p.locator("#panel .filtros button")).to_have_count(4)
+    expect(p.locator("#panel .filtros button")).to_have_count(5)
     expect(p.locator("#panel .reporte-ficha")).to_contain_text("Carmen Peña Ejemplo")
     p.get_by_role("button", name="Ver su ficha").click()
-    expect(p.locator(".ficha-cab h2")).to_have_text("Carmen Peña Ejemplo")
+    expect(p.locator(".ficha-cab h1")).to_have_text("Carmen Peña Ejemplo")
     expect(p.locator("#panel .selector-reportes")).to_be_hidden()
     p.get_by_role("button", name="Volver a Reportes").click()
     expect(p.locator("#panel .selector-reportes")).to_be_visible()
     expect(p.locator("#panel .reporte-ficha")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+@prueba
+def resumen_servidor_sin_revisar_y_pausa_con_reanudar(nav, base):
+    d = resumen_con(salud={"estado": "bien", "cuando": sim._hace(3 * 86400), "vencida": True})
+    d.update(wa_datos(pausado=True, pausado_desde=sim._hace(3600), pausado_por="Dueño Ejemplo"))
+    api = sim.Api(datos=d); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
+    expect(p.locator("#panel .salud")).to_contain_text("Sin revisar desde hace 3 días")
+    expect(p.locator("#panel .salud")).not_to_contain_text("Servidor bien")
+    expect(p.locator("#panel .atencion", has_text="WhatsApp en pausa")).to_contain_text("por Dueño Ejemplo")
+    expect(p.locator("#panel .atencion", has_text="Servidor sin revisar")).to_be_visible()
+    expect(p.locator("#menu button[data-sec=avisos]")).to_have_attribute("data-alerta", "1")
+    p.get_by_role("button", name="Reanudar", exact=True).click()
+    assert api.llamadas_a("admin_avisos_guardar") == [{"p_clave": "wa_pausado", "p_valor": "no"}]
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def entrada_ofrece_reenviar_el_codigo(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    expect(p.locator("#codigo-reenviar")).to_be_visible()
+    expect(p.locator("#codigo-reenviar")).to_contain_text("otro código")
+    p.fill("#in-codigo", CODIGO); p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-codigo")).to_contain_text("¿Perdiste el teléfono")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def personas_busca_por_telefono_y_dice_que_se_puede(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar(); c.seccion("Personas y sanes")
+    expect(p.locator("input[type=search]")).to_have_attribute("placeholder", "Nombre, correo completo o teléfono")
+    p.fill("input[type=search]", "8095550100")
+    p.wait_for_timeout(700)
+    expect(p.locator("#panel")).to_contain_text("Carmen")
+    assert api.llamadas_a("admin_personas")[-1]["p_buscar"] == "8095550100"
     c.limpio(); c.cerrar()
 
 
@@ -1156,18 +1339,19 @@ def capturas(nav, base, carpeta):
             c.seccion(t); p.wait_for_timeout(350)
             p.screenshot(path=str(carpeta / f"{tag}-{f}.png"), full_page=True)
         c.seccion("Personas y sanes"); p.locator(".fila", has_text="Carmen").click()
-        expect(p.locator(".ficha-cab h2")).to_be_visible(); p.wait_for_timeout(300)
+        expect(p.locator(".ficha-cab h1")).to_be_visible(); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-09-ficha-persona.png"), full_page=True)
         p.locator(".fila", has_text="San de los vecinos").click()
-        expect(p.locator(".ficha-cab h2")).to_have_text("San de los vecinos"); p.wait_for_timeout(300)
+        expect(p.locator(".ficha-cab h1")).to_have_text("San de los vecinos"); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-10-ficha-san.png"), full_page=True)
         c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click(); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-11-sanes.png"), full_page=True)
         c.seccion("Avisos"); p.get_by_role("button", name="Pausar los envíos").click(); p.wait_for_timeout(200)
-        p.screenshot(path=str(carpeta / f"{tag}-12-avisos-confirmar-pausa.png"))
-        c.seccion("Quién entra"); p.get_by_role("button", name="Quitar acceso").nth(1).click(); p.wait_for_timeout(200)
-        p.screenshot(path=str(carpeta / f"{tag}-13-dialogo.png"))
-        p.click("#dlg-no")
+        p.screenshot(path=str(carpeta / f"{tag}-12-avisos-confirmar-pausa.png"), full_page=True)
+        p.click(".confirma-no")
+        c.seccion("Quién entra"); p.get_by_role("button", name="Quitar acceso").click(); p.wait_for_timeout(200)
+        p.screenshot(path=str(carpeta / f"{tag}-13-confirmar-quitar.png"), full_page=True)
+        p.click(".confirma-no")
         c.seccion("Reportes"); p.locator("#panel .reporte", has_text="Sin sesión").click()
         p.locator("#panel .reporte-detalle summary").click(); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-14-reporte-sin-sesion.png"), full_page=True)

@@ -111,7 +111,7 @@ select is((select count(*)::int from unnest(array['update', 'delete', 'truncate'
 select is((select count(*)::int from unnest(array[
     'public.admin_yo()', 'public.admin_resumen()', 'public.admin_personas(text,integer,integer)', 'public.admin_persona(uuid)',
     'public.admin_sanes(text,text,integer,integer)', 'public.admin_san(uuid)', 'public.admin_san_plus(uuid,boolean,date)',
-    'public.admin_reportes(text,integer,integer)', 'public.admin_reporte_marcar(uuid,text,text)', 'public.admin_avisos()',
+    'public.admin_reportes(text,integer,integer,boolean)', 'public.admin_reporte_marcar(uuid,text,text)', 'public.admin_avisos()',
     'public.admin_bitacora(integer,integer)', 'public.admin_versiones()', 'public.admin_accesos()',
     'public.admin_acceso_poner(text,text,jsonb)', 'public.admin_acceso_quitar(uuid)']) f
             where has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')), 15,
@@ -198,9 +198,9 @@ select pg_temp.como(pg_temp.p(1));
 select is(pg_temp.llaves(public.admin_resumen()), 'avisos,pagos,personas,reportes,salud,sanes,versiones', 'admin_resumen: las llaves');
 select is(public.admin_resumen()->'personas', '{"total":1,"nuevas_7d":1}'::jsonb, 'Resumen: solo cuenta a Lucía, no a las cuentas de prueba');
 select is(public.admin_resumen()->'sanes', '{"activo":1}'::jsonb, 'Resumen: sanes por estado, sin los de cuentas de prueba');
-select is(public.admin_resumen()->'pagos', '{"confirmados_7d":1,"confirmados_30d":1,"esperando_revision":1}'::jsonb, 'Resumen: pagos');
-select is(public.admin_resumen()->'reportes', '{"abiertos":1}'::jsonb, 'Resumen: reportes abiertos sin los de prueba');
-select is(public.admin_resumen()->'avisos', '{"pendientes":1,"enviados_24h":0,"fallidos_24h":1}'::jsonb, 'Resumen: avisos');
+select is((public.admin_resumen()->'pagos') - 'confirmados_por_dia', '{"confirmados_7d":1,"confirmados_30d":1,"esperando_revision":1}'::jsonb, 'Resumen: pagos');
+select is((public.admin_resumen()->'reportes'->>'abiertos')::int, 1, 'Resumen: reportes abiertos sin los de prueba');
+select is((public.admin_resumen()->'avisos') - 'pausado_desde' - 'pausado_por', '{"pendientes":1,"enviados_24h":0,"fallidos_24h":1,"pausado":false}'::jsonb, 'Resumen: avisos');
 select is(public.admin_resumen()->'salud', '{"estado":null,"cuando":null}'::jsonb, 'Resumen: sin salud anotada todavía');
 select is(public.admin_resumen()->'versiones', '[]'::jsonb, 'Resumen: sin versiones anotadas todavía');
 
@@ -219,7 +219,7 @@ select is((public.admin_personas('', 2, 0)->>'total')::int, 7, 'El total no depe
 
 -- ===== 7. Ficha de una persona (completa el correo y lo anota) =====
 select set_config('t.bit', pg_temp.n_bitacora('ver_persona')::text, true);
-select is(pg_temp.llaves(public.admin_persona(pg_temp.p(7))), 'acceso,correo,desde,id,nombre,sanes,telefono', 'admin_persona: las llaves');
+select is(pg_temp.llaves(public.admin_persona(pg_temp.p(7))), 'acceso,correo,desde,fallos,id,nombre,reportes,sanes,telefono,whatsapp', 'admin_persona: las llaves');
 select is(public.admin_persona(pg_temp.p(7))->>'correo', 'lucia@ejemplo.org', 'La ficha trae el correo completo');
 select is(public.admin_persona(pg_temp.p(7))->'sanes'->0->>'papel', 'organiza', 'La ficha dice que Lucía organiza');
 select is(public.admin_persona(pg_temp.p(7))->'acceso', 'null'::jsonb, 'Lucía no tiene acceso al back office');
@@ -298,7 +298,7 @@ select is(pg_temp.llaves(public.admin_avisos()), 'ajustes,por_canal,ultimos_fall
 select is(pg_temp.llaves(public.admin_avisos()->'por_canal'->0), 'canal,enviados_24h,fallidos_24h,pendientes', 'admin_avisos: llaves por canal');
 select is((select (c->>'pendientes')::int from jsonb_array_elements(public.admin_avisos()->'por_canal') c where c->>'canal' = 'whatsapp'), 1, 'Un aviso de WhatsApp pendiente');
 select is((select (c->>'fallidos_24h')::int from jsonb_array_elements(public.admin_avisos()->'por_canal') c where c->>'canal' = 'sms'), 1, 'Un SMS fallido');
-select is(pg_temp.llaves(public.admin_avisos()->'ultimos_fallos'->0), 'canal,creado,error,id,plantilla', 'admin_avisos: llaves de cada fallo');
+select is(pg_temp.llaves(public.admin_avisos()->'ultimos_fallos'->0), 'canal,creado,error,id,persona_id,persona_nombre,plantilla', 'admin_avisos: llaves de cada fallo');
 select is(pg_temp.llaves(public.admin_avisos()->'ajustes'), 'whatsapp', 'admin_avisos: ajustes trae whatsapp');
 
 -- ===== 12. Servidor anota publicaciones y salud =====
@@ -327,7 +327,7 @@ select is(jsonb_typeof(public.admin_versiones()->'migraciones'), 'array', 'admin
 
 -- ===== 13. Bitácora =====
 select is(pg_temp.llaves(public.admin_bitacora()), 'filas,total', 'admin_bitacora: las llaves');
-select is(pg_temp.llaves(public.admin_bitacora()->'filas'->0), 'accion,cuando,datos,id,objetivo,quien_nombre,seccion', 'admin_bitacora: llaves de cada fila');
+select is(pg_temp.llaves(public.admin_bitacora()->'filas'->0), 'accion,cuando,datos,id,objetivo,objetivo_nombre,quien_nombre,seccion', 'admin_bitacora: llaves de cada fila');
 select is(public.admin_bitacora(1)->'filas'->0->>'accion', 'reporte_marcar', 'admin_bitacora: la más nueva primero');
 select is(jsonb_array_length(public.admin_bitacora(2)->'filas'), 2, 'admin_bitacora respeta el límite');
 select is(public.admin_bitacora(1)->'filas'->0->>'quien_nombre', 'Junior Rosario', 'La bitácora guarda el nombre de quien actuó');

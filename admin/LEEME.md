@@ -29,3 +29,11 @@ Página estática, sin framework ni compilación. Solo habla con el servidor por
 - Estados de reporte que ofrece la página: `abierto`, `en_revision`, `resuelto`, `descartado` (el contrato no los lista; ajustar en `ESTADOS_REPORTE` de `admin.js` si la base usa otros).
 - El filtro de estado de sanes sale de las claves de `admin_resumen().sanes` (solo si la persona ve Resumen).
 - El dibujo QR de las capturas es un dibujo falso con forma de QR; no se puede escanear.
+
+
+## Pulido (dic 2026)
+- Estados de reporte: abierto, visto, resuelto, descartado. Se aplican al tocarlos (con «Deshacer»); el mismo error de la app repetido se junta en un renglón.
+- Direcciones: `#reportes/<id>`, `#personas/persona/<id>`, `#personas/san/<id>`, `#avisos/fallos`, `#bitacora/versiones`. El atrás del navegador vuelve de la ficha a la lista.
+- En el teléfono el menú va fijo abajo con «Más» (Bitácora y Accesos).
+- Una sola confirmación, en línea (sin `<dialog>`). El Plus de un san se cambia desde «último recurso», al final de la ficha.
+- La base ganó `supabase/migrations/20261219010000_panel_pulido.sql` (solo funciones `admin_*` y la restricción de estados de `reportes`).

@@ -86,10 +86,11 @@ def datos_base():
         "admin_resumen": {
             "personas": {"total": 128, "nuevas_7d": 9},
             "sanes": {"activo": 14, "en_formacion": 5, "cerrado": 3},
-            "pagos": {"confirmados_7d": 41, "confirmados_30d": 163, "esperando_revision": 4},
-            "reportes": {"abiertos": 3},
-            "avisos": {"pendientes": 6, "enviados_24h": 52, "fallidos_24h": 2},
-            "salud": {"estado": "bien", "cuando": "2026-12-14T15:30:00Z"},
+            "pagos": {"confirmados_7d": 41, "confirmados_30d": 163, "esperando_revision": 4,
+                      "confirmados_por_dia": [{"dia": f"2026-11-{19 + i:02d}" if i < 12 else f"2026-12-{i - 11:02d}", "n": (i * 7) % 9} for i in range(30)]},
+            "reportes": {"abiertos": 2, "mas_viejo": _hace(6 * 86400)},
+            "avisos": {"pendientes": 6, "enviados_24h": 52, "fallidos_24h": 2, "pausado": False, "pausado_desde": None, "pausado_por": None},
+            "salud": {"estado": "bien", "cuando": _hace(15 * 60), "vencida": False},
             "versiones": [
                 {"pieza": "app", "version": "1.8.2", "sha": "a1b2c3d4e5f60718", "cuando": "2026-12-13T21:10:00Z"},
                 {"pieza": "portada", "version": "1.3.0", "sha": "0f9e8d7c6b5a4321", "cuando": "2026-12-12T18:02:00Z"},
@@ -101,7 +102,9 @@ def datos_base():
             {"id": "p2", "nombre": "Luis Mota Prueba", "correo": "l•••@ejemplo.test", "sanes": 1, "organiza": 0, "desde": "2026-11-20T09:30:00Z", "de_prueba": True},
         ]},
         "admin_persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo", "correo": "carmen.pena@ejemplo.test", "telefono": "809-555-0100",
-                          "desde": "2026-10-03T14:00:00Z", "acceso": None,
+                          "desde": "2026-10-03T14:00:00Z", "acceso": None, "whatsapp": True,
+                          "reportes": [{"id": 41, "creado": "2026-12-13T20:15:00Z", "texto": "No me deja subir el comprobante.", "estado": "abierto", "origen": "persona"}],
+                          "fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": _hace(3 * 3600)}],
                           "sanes": [{"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "papel": "organiza"},
                                     {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "papel": "participa"}]},
         "admin_sanes": {"total": 2, "filas": [
@@ -109,12 +112,12 @@ def datos_base():
             {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "organiza": "Rosa Gil Ejemplo", "miembros": 4, "cuota": 500, "proxima_fecha": None, "plus": False},
         ]},
         "admin_san": {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": {"id": "p1", "nombre": "Carmen Peña Ejemplo"},
-                      "cuota": 1500, "miembros": [{"nombre": "Carmen Peña Ejemplo", "numeros": 2}, {"nombre": "Luis Mota Prueba", "numeros": 1}],
+                      "cuota": 1500, "miembros": [{"persona_id": "p1", "nombre": "Carmen Peña Ejemplo", "numeros": 2}, {"persona_id": "p2", "nombre": "Luis Mota Prueba", "numeros": 1}],
                       "fechas": [{"n": 1, "fecha": "2026-11-20", "entregada": True, "pagos": {"confirmados": 10, "esperando": 0, "pendientes": 0}},
                                  {"n": 2, "fecha": "2026-12-20", "entregada": False, "pagos": {"confirmados": 7, "esperando": 2, "pendientes": 1}}],
                       "plus": {"activo": True, "hasta": "2027-03-01"}},
         "admin_san_plus": None,
-        "admin_reportes": {"total": 2, "filas": [
+        "admin_reportes": {"total": 7, "filas": [
             {"id": 41, "creado": "2026-12-13T20:15:00Z", "texto": "No me deja subir el comprobante.\nSe queda cargando.", "pantalla": "pagos", "version": "1.8.2",
              "estado": "abierto", "nota_interna": None, "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
             {"id": 40, "creado": "2026-12-12T11:00:00Z", "texto": "Falta mi número en el san.", "pantalla": "san", "version": "1.8.1",
@@ -125,24 +128,35 @@ def datos_base():
              "detalle": "TypeError: no se pudo leer «codigo» de un valor vacío\n    en pedirCodigo (entrada.js:41)\n    en enviar (entrada.js:88)\n<b>sin negrita</b> " + "x" * 300},
             {"id": 39, "creado": "2026-12-10T15:20:00Z", "texto": "No me llegó el código al correo.", "pantalla": "entrada", "version": "1.8.1",
              "estado": "resuelto", "nota_interna": "Se reenvió.", "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False},
+            {"id": 36, "creado": "2026-12-09T10:00:00Z", "texto": "(antes de entrar)", "pantalla": "entrada", "version": "1.8.1", "estado": "visto", "nota_interna": None,
+             "persona": {"id": "p1", "nombre": "Carmen Peña Ejemplo"}, "de_prueba": False, "origen": "error", "detalle": "mensaje: Failed to fetch\n    en pedirCodigo"},
+            {"id": 35, "creado": "2026-12-08T10:00:00Z", "texto": "(antes de entrar)", "pantalla": "entrada", "version": "1.8.1", "estado": "visto", "nota_interna": None,
+             "persona": {"id": "p3", "nombre": "Rosa Ejemplo"}, "de_prueba": False, "origen": "error", "detalle": "mensaje: Failed to fetch\n    en pedirCodigo"},
+            {"id": 34, "creado": "2026-12-07T10:00:00Z", "texto": "Prueba mía, no es nada.", "pantalla": "san", "version": "1.8.0", "estado": "descartado", "nota_interna": None,
+             "persona": {"id": "p3", "nombre": "Rosa Ejemplo"}, "de_prueba": False, "origen": "persona", "detalle": None},
         ]},
         "admin_reporte_marcar": None,
         "admin_opiniones": {"filas": opiniones_base()},
         "admin_avisos": {"por_canal": [
             {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
             {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],
-            "ultimos_fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": "2026-12-14T13:05:00Z"}],
+            "ultimos_fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": _hace(3 * 3600), "persona_id": "p1", "persona_nombre": "Carmen Peña Ejemplo"},
+                               {"id": 8, "canal": "push", "plantilla": "te_toca_cobrar", "error": "Dispositivo no registrado", "creado": _hace(3 * 86400), "persona_id": None, "persona_nombre": None}],
             "ajustes": {"whatsapp": {
                 "pausado": False, "numero_publico": "18095550123", "tope_diario": 300, "tope_destino": 3, "gratis_hasta": "2027-01-31",
                 "plantillas": [{"nombre": "recordatorio_pago", "estado": "approved"}, {"nombre": "te_toca_cobrar", "estado": "pending"},
                                {"nombre": "pago_confirmado", "estado": "rejected"}, {"nombre": "pago_avisado", "estado": None}],
-                "vinculados": 12, "hoy": {"enviados": 41, "pendientes": 3, "omitidos": 2, "fallidos": 1}}}},
+                "vinculados": 12, "ultimas_24h": {"enviados": 41, "pendientes": 3, "omitidos": 2, "fallidos": 1},
+                "pausado_desde": None, "pausado_por": None, "omitidos_motivos": {"vencido": 1, "tope_destino": 1},
+                "san_mayor": {"nombre": "San de los vecinos", "miembros": 10}, "sanes_sin_plus": 1}}},
         "admin_wa_consumo": {"mes": "2026-12", "recibidos": 42, "enviados": 118, "gratis": 61, "con_costo": 57, "costo": 1.36, "moneda": "USD",
                              "por_dia": [{"dia": f"2026-12-{d:02d}", "enviados": n} for d, n in enumerate([4, 6, 5, 8, 9, 3, 2, 7, 8, 6, 9, 10, 4, 3, 8, 11, 7, 8], 1)],
                              "limite": "TIER_250", "calidad": "GREEN", "actualizado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 12 * 60))},
-        "admin_bitacora": {"total": 2, "filas": [
-            {"id": 2, "cuando": "2026-12-14T16:00:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "san_plus", "seccion": "personas", "objetivo": "San de los vecinos", "datos": {"activo": True, "hasta": "2027-03-01"}},
-            {"id": 1, "cuando": "2026-12-14T15:40:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "ver_persona", "seccion": "personas", "objetivo": "Carmen Peña Ejemplo", "datos": {}},
+        "admin_bitacora": {"total": 4, "filas": [
+            {"id": 4, "cuando": "2026-12-14T16:30:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "avisos_guardar", "seccion": "avisos", "objetivo": "wa_pausado", "objetivo_nombre": None, "datos": {"antes": "no", "despues": "si"}},
+            {"id": 3, "cuando": "2026-12-14T16:10:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "cosa_nueva", "seccion": "personas", "objetivo": "x1", "objetivo_nombre": None, "datos": {"a": 1}},
+            {"id": 2, "cuando": "2026-12-14T16:00:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "san_plus", "seccion": "personas", "objetivo": "s1", "objetivo_nombre": "San de los vecinos", "datos": {"activo": True, "hasta": "2027-03-01"}},
+            {"id": 1, "cuando": "2026-12-14T15:40:00Z", "quien_nombre": "Dueño Ejemplo", "accion": "ver_persona", "seccion": "personas", "objetivo": "p1", "objetivo_nombre": "Carmen Peña Ejemplo", "datos": {}},
         ]},
         "admin_versiones": {"publicaciones": [
             {"pieza": "app", "version": "1.8.2", "sha": "a1b2c3d4e5f60718", "cuando": "2026-12-13T21:10:00Z"},
@@ -248,6 +262,8 @@ class Api:
             k, v = cuerpo["p_clave"], cuerpo["p_valor"]
             if k == "wa_pausado":
                 wa["pausado"] = v == "si"
+                wa["pausado_desde"] = _hace(0) if v == "si" else None
+                wa["pausado_por"] = "Dueño Ejemplo" if v == "si" else None
             elif k == "wa_numero_publico":
                 wa["numero_publico"] = v or None
             elif k in ("wa_tope_diario", "wa_tope_destino"):
@@ -260,6 +276,8 @@ class Api:
             cambios = cuerpo["p_cambios"]
             if not all(isinstance(v, str) for v in cambios.values()):
                 return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "dato_invalido"}, 400)
+            if cambios.get("wa_gratis_hasta") and cambios["wa_gratis_hasta"] < time.strftime("%Y-%m-%d"):
+                return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "dato_invalido"}, 400)
             for k, v in cambios.items():
                 if k == "wa_numero_publico":
                     wa["numero_publico"] = v or None
@@ -268,12 +286,31 @@ class Api:
                 elif k == "wa_gratis_hasta":
                     wa["gratis_hasta"] = v or None
             return ruta.fulfill(status=204, body="")
+        if fn == "admin_resumen":
+            d = json.loads(json.dumps(self.datos[fn]))
+            ab = [f for f in self.datos["admin_reportes"]["filas"] if f["estado"] == "abierto" and not f["de_prueba"]]
+            if "mas_viejo" in d["reportes"]:
+                d["reportes"]["abiertos"] = len(ab)
+            wa = self.datos["admin_avisos"]["ajustes"]["whatsapp"]
+            if "pausado" in d["avisos"]:
+                d["avisos"].update(pausado=wa["pausado"], pausado_desde=wa.get("pausado_desde"), pausado_por=wa.get("pausado_por"))
+            return self._json(ruta, d)
         if fn == "admin_reportes":
             # como la base: sin p_estado vale «abierto»; con p_estado nulo, todos
             estado = cuerpo.get("p_estado", "abierto")
-            filas = [f for f in self.datos[fn]["filas"] if estado is None or f["estado"] == estado]
+            filas = [f for f in self.datos[fn]["filas"] if (estado is None or f["estado"] == estado) and not (cuerpo.get("p_sin_prueba") and f["de_prueba"])]
             desde, limite = cuerpo.get("p_desde", 0), cuerpo.get("p_limite", 50)
             return self._json(ruta, {"total": len(filas), "filas": filas[desde:desde + limite]})
+        if fn in ("admin_reporte_marcar", "admin_reportes_marcar_varios"):
+            ids = cuerpo.get("p_ids") or [cuerpo.get("p_id")]
+            hallados = [f for f in self.datos["admin_reportes"]["filas"] if f["id"] in ids]
+            if not hallados:
+                return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "no_encontrado"}, 400)
+            for f in hallados:
+                f["estado"] = cuerpo["p_estado"]
+                if fn == "admin_reporte_marcar" and cuerpo.get("p_nota") is not None:
+                    f["nota_interna"] = cuerpo["p_nota"].strip() or None
+            return ruta.fulfill(status=204, body="") if fn == "admin_reporte_marcar" else self._json(ruta, len(hallados))
         if fn == "admin_opiniones":
             filas = [f for f in self.datos[fn]["filas"] if cuerpo.get("p_con_prueba") or not f["de_prueba"]]
             desde, limite = cuerpo.get("p_desde", 0), cuerpo.get("p_limite", 50)
