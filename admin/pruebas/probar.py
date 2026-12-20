@@ -1416,12 +1416,12 @@ def encuesta_pinta_resumen_precio_cruce_notas_y_correos(nav, base):
     expect(precio.locator("h2")).to_have_text("¿Cuánto pagarían?")
     filas = precio.locator(".enc-precio-fila")
     expect(filas).to_have_count(3)
-    t99, t125, t199 = (sin_nbsp(filas.nth(i).inner_text()) for i in range(3))
-    assert "RD$99" in t99 and "n = 14" in t99 and "Sí 36 %" in t99 and "Tal vez 29 %" in t99 and "No 36 %" in t99, t99
-    assert "RD$125" in t125 and "n = 14" in t125 and "Sí 43 %" in t125 and "Tal vez 29 %" in t125 and "No 29 %" in t125, t125
+    t125, t150, t199 = (sin_nbsp(filas.nth(i).inner_text()) for i in range(3))
+    assert "RD$125" in t125 and "n = 14" in t125 and "Sí 36 %" in t125 and "Tal vez 29 %" in t125 and "No 36 %" in t125, t125
+    assert "RD$150" in t150 and "n = 14" in t150 and "Sí 43 %" in t150 and "Tal vez 29 %" in t150 and "No 29 %" in t150, t150
     assert "RD$199" in t199 and "n = 8" in t199 and "Pocas respuestas todavía" in t199 and "Sí 25 %" in t199, t199
     expect(precio.locator(".enc-pocas")).to_have_count(1)
-    assert sin_nbsp(precio.locator(".enc-frase").inner_text()) == "Con RD$125 dijo que sí el 43 %."
+    assert sin_nbsp(precio.locator(".enc-frase").inner_text()) == "Con RD$150 dijo que sí el 43 %."
     anchos = filas.nth(1).locator(".enc-tramo").evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().width / e.parentElement.getBoundingClientRect().width * 100))")
     assert abs(anchos[0] - 43) <= 3 and abs(anchos[1] - 29) <= 3, anchos
     # p2, p3 y el cruce
