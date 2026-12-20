@@ -49,6 +49,11 @@ on:
         type: choice
         options: [igual, llaves, real, simulado]
         default: igual
+      correo:
+        description: 'Quién envía los códigos: gmail = el Gmail de siempre (secretos SMTP_*) · zepto = ZeptoMail desde codigos@misan.do (secreto ZEPTO_SMTP_PASS)'
+        type: choice
+        options: [gmail, zepto]
+        default: gmail
 
 permissions:
   contents: read
@@ -85,11 +90,12 @@ jobs:
           CORS_EXTRA: ${{ inputs.cors_extra }}
           INFRA_DIR: _infra/infra
           DE_PRUEBA: ${{ inputs.entorno == 'pruebas' && '1' || '0' }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          SMTP_SENDER: ${{ secrets.SMTP_SENDER }}
+          # Con «zepto» los códigos salen por ZeptoMail (Zoho); solo la clave es secreta.
+          SMTP_HOST: ${{ inputs.correo == 'zepto' && 'smtp.zeptomail.com' || secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ inputs.correo == 'zepto' && '587' || secrets.SMTP_PORT }}
+          SMTP_USER: ${{ inputs.correo == 'zepto' && 'emailapikey' || secrets.SMTP_USER }}
+          SMTP_PASS: ${{ inputs.correo == 'zepto' && secrets.ZEPTO_SMTP_PASS || secrets.SMTP_PASS }}
+          SMTP_SENDER: ${{ inputs.correo == 'zepto' && 'codigos@misan.do' || secrets.SMTP_SENDER }}
           AGE_PUBLICA: ${{ vars.AGE_PUBLICA }}
           # Las llaves de Meta solo viajan al entorno real y solo cuando se pide.
           WA_PEDIDO: ${{ inputs.whatsapp }}
