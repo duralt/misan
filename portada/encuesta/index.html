@@ -33,23 +33,53 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:400 17px/1.45 'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
 button,input,textarea{font:inherit;color:inherit}
-.col{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:0 16px}
+.col{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:0 20px}
+::selection{background:#F3C46B;color:var(--tinta)}
+input,textarea{caret-color:var(--rojo);accent-color:var(--rojo)}
+.hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:0 -20px;padding:max(16px,env(safe-area-inset-top)) 20px clamp(16px,3.2dvh,28px);background:var(--tinta);color:#F7F2EE;border-radius:0 0 34px 34px}
+.hero[hidden],.cab[hidden]{display:none}
+.cinta{margin:0 -20px;padding:5px 20px;background:#F3C46B;color:var(--tinta);font-size:12.5px;font-weight:600;text-align:center}
+.cinta[hidden]{display:none}
+.hero .marca{display:block;font-size:19px;color:#F7F2EE}
+.titular{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(30px,5.3dvh,37px);line-height:1.04;letter-spacing:-.015em;margin:clamp(6px,1.8dvh,16px) 0 0;text-wrap:balance}
+.sub{font-size:15.5px;line-height:1.35;color:#E9D2C6;margin:8px 0 0;max-width:19em}
+.anillo{display:block;width:clamp(84px,14dvh,118px);height:auto;aspect-ratio:1}
+.pu{fill:#A8341F;stroke:#D9553C;stroke-width:1.5;animation:enciende .32s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(var(--i)*95ms + .15s)}
+.pu.tu{fill:#F3C46B;stroke:#F3C46B}
+@keyframes enciende{from{fill:transparent;stroke:#6E564C;transform:scale(.7);opacity:.5}}
+.pu{transform-box:fill-box;transform-origin:center}
+.hero.ini{padding-bottom:clamp(52px,8dvh,64px)}
+.hero.ini .anillo{width:clamp(104px,18dvh,150px)}
+.premio{position:relative;margin-top:-42px;padding:16px 18px 18px;border-radius:22px;background:var(--papel);border:1px solid var(--linea);box-shadow:0 12px 26px -12px rgba(36,22,18,.38),0 2px 4px rgba(36,22,18,.06)}
+.premio h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(22px,3.7dvh,26px);line-height:1.12;letter-spacing:-.012em;margin:10px 0 0;text-wrap:balance}
+.premio p{margin:8px 0 0;font-size:14.5px;line-height:1.35;color:var(--suave)}
+.pan.ini{padding-top:0}
+.pan.ini .acc{margin:clamp(14px,2.6dvh,24px) 0 0;padding:0;position:static;background:none}
+.hero.cierre{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:16px}
+.hero.cierre .anillo{width:64px}
+.hero.cierre .titular{font-size:24px;margin-top:4px}
+.hero.cierre .sub{display:none}
+.hero.cierre.sin-titular .titular{display:none}
 .cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:20px 0 12px}
 .marca{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:21px;letter-spacing:-.01em}
 .frase{font-size:14px;font-weight:500;color:var(--suave);text-align:right}
 .ronda{display:flex;align-items:center;height:22px;padding:0 1px}
 .ronda[hidden]{display:none}
-.pt{flex:none;width:11px;height:11px;border-radius:50%;background:var(--papel);border:2px solid var(--linea);transition:background .25s,border-color .25s,width .25s,height .25s,box-shadow .25s}
+.pt{flex:none;width:11px;height:11px;border-radius:50%;background:var(--papel);border:2px solid var(--linea);transition:background .25s,border-color .25s,width .25s,height .25s}
 .pt.on{background:var(--rojo);border-color:var(--rojo)}
-.pt.act{width:18px;height:18px;background:#fff;border-color:var(--rojo);box-shadow:0 0 0 3px rgba(168,52,31,.16)}
+.pt.act{width:18px;height:18px;background:#fff;border:3px solid var(--rojo)}
+.pt.pop{animation:pop .18s ease-out}
+@keyframes pop{50%{transform:scale(1.25)}}
 .ry{flex:1;height:2px;background:var(--linea);transition:background .25s}
 .ry.on{background:var(--rojo)}
 main{flex:1;display:flex;flex-direction:column;outline:none}
 .pan{flex:1;display:flex;flex-direction:column;padding-top:8px}
 .entra{animation:entra .26s ease-out both}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-h1{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:25px;line-height:1.18;letter-spacing:-.012em;margin:14px 0 0;outline:none}
+h1{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:27px;line-height:1.14;letter-spacing:-.008em;margin:14px 0 0;outline:none;text-wrap:balance}
 h1.grande{font-size:34px;line-height:1.1;margin-top:34px}
+.pan.uno h1{margin-top:clamp(12px,2.4dvh,22px)}
+.pan.uno .ops{margin-top:clamp(8px,1.6dvh,16px)}
 h2{font-size:16.5px;font-weight:600;margin:0}
 .ayuda{font-size:15.5px;color:var(--suave);margin:8px 0 0}
 .lead{font-size:17px;color:var(--suave);margin:14px 0 0}
@@ -57,14 +87,15 @@ h2{font-size:16.5px;font-weight:600;margin:0}
 .tarjeta{margin-top:24px;padding:16px;border-radius:16px;background:var(--papel);border:1px solid var(--linea);font-size:15.5px;line-height:1.45}
 .tarjeta p{margin:4px 0 0;color:var(--suave);font-size:14.5px}
 .ops{margin-top:18px}
-.op{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;margin-top:10px;padding:10px 16px;border-radius:16px;border:2px solid var(--linea);background:var(--papel);text-align:left;font-size:16.5px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.op{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:clamp(48px,7.6dvh,56px);margin-top:10px;padding:8px 16px;border-radius:16px;border:2px solid var(--linea);background:var(--papel);text-align:left;font-size:16.5px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
 .op[aria-pressed=true]{border-color:var(--rojo);background:var(--sel)}
 .mk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--linea);position:relative;transition:background .15s,border-color .15s}
 .multi .mk{border-radius:7px}
 .op[aria-pressed=true] .mk{background:var(--rojo);border-color:var(--rojo)}
 .op[aria-pressed=true] .mk::after{content:"";position:absolute;left:6.5px;top:2.5px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.acc{margin:auto -16px 0;padding:18px 16px 12px;position:sticky;bottom:0;background:linear-gradient(to top,var(--fondo) 78%,rgba(246,241,238,0))}
+.acc{margin:auto -20px 0;padding:18px 20px 12px;position:sticky;bottom:0;background:linear-gradient(to top,var(--fondo) 78%,rgba(246,241,238,0))}
 .acc.fijo{position:static;background:none}
+.acc.fijo:empty{display:none}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 20px;border:0;border-radius:14px;background:var(--rojo);color:#fff;font-size:16.5px;font-weight:600;text-decoration:none;cursor:pointer}
 .btn:disabled{background:#D8C6BC;color:#fff;cursor:default}
 .btn.claro{background:var(--papel);color:var(--tinta);border:1.5px solid var(--linea)}
@@ -89,26 +120,32 @@ textarea.campo{min-height:96px;resize:vertical;line-height:1.4}
 .err:empty{margin:0;height:0;overflow:hidden}
 .cods{display:flex;gap:8px;margin-top:18px}
 .cd{flex:1;min-width:0;width:100%;height:56px;padding:0;text-align:center;border-radius:12px;border:1.5px solid var(--suave);background:#fff;font-size:24px;font-weight:600}
-.pie{padding:18px 0 calc(22px + env(safe-area-inset-bottom));font-size:13px;line-height:1.5;color:var(--suave);text-align:center}
+.pie{margin-top:auto;padding:12px 0 calc(8px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.4;color:var(--suave);text-align:center}
+.pie .l{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:4px}
+.pill{display:inline-block;margin-right:0;padding:3px 10px;border-radius:99px;background:var(--tinta);color:#F3C46B;font-size:12px;font-weight:600;letter-spacing:.01em}
+.pie .g{font-size:14px;color:var(--tinta);margin-bottom:2px}
+.pie.ini{padding-top:8px}
 .pie a{color:var(--suave);display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;padding:0 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.opc{display:inline-block;margin-left:4px;font-size:12.5px;color:var(--tenue,#9C877C)}
+textarea:focus-visible,input[type=email]:focus-visible{outline:2px solid #A8341F;outline-offset:1px}
+.acc.ini{margin-top:auto;padding-top:20px}
+.pie.ini{margin-top:0}
 </style>
 </head>
 <body>
 <div class="col">
-<header class="cab"><span class="marca">MiSan</span><span class="frase" id="frase"></span></header>
+<div class="cinta" id="cinta" hidden>Modo prueba · estas respuestas no cuentan</div>
+<header class="hero" id="hero"><div><span class="marca">MiSan</span><p class="titular" id="titular">¿Cómo es tu san?</p><p class="sub" id="sub">2 minutos. Solo es tocar.</p><span class="sr" id="srp"></span></div><svg class="anillo" id="anillo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg></header>
+<header class="cab" id="cab" hidden><span class="marca">MiSan</span><span class="frase" id="frase"></span></header>
 <div class="ronda" id="ronda" hidden role="progressbar" aria-label="Avance de la encuesta" aria-valuemin="0" aria-valuemax="12"></div>
 <main id="app" tabindex="-1">
-<div class="pan">
-<h1 class="grande">Cuéntanos cómo es tu san.</h1>
-<p class="lead">12 preguntas de tocar. Menos de 2 minutos. No hay que escribir nada.</p>
-<div class="tarjeta"><b style="font-weight:600">Al terminar:</b> deja tu correo y te avisamos cuando salga MiSan Plus. Tu primer san lo lleva gratis.</div>
-<p class="nota-p">No pedimos tu nombre. Tu correo es opcional y solo al final.</p>
+<div class="pan ini">
+<h1 class="sr">¿Cómo es tu san?</h1>
 <noscript><p class="err" style="display:block">Para responder la encuesta hace falta activar JavaScript en tu navegador.</p></noscript>
 </div>
 </main>
-<footer class="pie"><a href="/privacidad/">Privacidad</a><br>Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas.</footer>
 </div>
 <script>
 (function(){
@@ -135,10 +172,12 @@ var Q=[
 ];
 var FILTRO={k:'f1',t:'¿Te gustaría organizar un san o entrar en uno?',o:[['si','Sí'],['tal_vez','Tal vez'],['no','No']]};
 var PASOS=['inicio','f1','final','gracias','adios'].concat(Q.map(function(q){return q.k}));
+var $hero=document.getElementById('hero'),$cab=document.getElementById('cab'),$anillo=document.getElementById('anillo'),$titular=document.getElementById('titular'),$srp=document.getElementById('srp');
 var $app=document.getElementById('app'), $frase=document.getElementById('frase'), $ronda=document.getElementById('ronda');
 var S={id:null,r:{},precio:null,paso:'inicio',nota:''};
 var extra={correo:'',permiso:false,token:null}; // nada de esto se guarda
 var memoria={};
+var PRUEBA=false; // ?o=prueba: el dueño puede repetir el flujo cuantas veces quiera
 var bloqueo=false; // candado de transición: ~300 ms tras cambiar de pantalla se ignoran los toques
 function ls(){try{return window.localStorage}catch(e){return null}}
 function leer(c){try{var l=ls();return l?l.getItem(c):memoria[c]||null}catch(e){return memoria[c]||null}}
@@ -241,14 +280,39 @@ function pintarRonda(llenos,act){
   }
   var pts=$ronda.querySelectorAll('.pt'),rs=$ronda.querySelectorAll('.ry');
   for(var i=0;i<12;i++){
+    var antes=pts[i].classList.contains('on');
     pts[i].className='pt'+(i<llenos?' on':(i===act?' act':''));
+    if(i<llenos&&!antes&&rondaPintada)pts[i].classList.add('pop');
     if(i<11)rs[i].className='ry'+(i<llenos?' on':'');
   }
+  rondaPintada=true;
+}
+var rondaPintada=false;
+function armaAnillo(){
+  if($anillo.firstChild)return;
+  var h='';
+  for(var i=0;i<12;i++){
+    var a=(-90+30*i)*Math.PI/180,t=i===0?19:15,x=60+44*Math.cos(a)-t/2,y=60+44*Math.sin(a)-t/2;
+    h+='<rect class="pu'+(i===0?' tu':'')+'" style="--i:'+i+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+t+'" height="'+t+'" rx="4"/>';
+  }
+  $anillo.innerHTML=h;
+}
+function modoHero(m,frase){ // m: 'entrada' | 'cierre' | null (cabecera clara)
+  $hero.hidden=!m;$cab.hidden=!!m;
+  if(!m)return;
+  armaAnillo();
+  $hero.className='hero'+(m==='cierre'?' cierre'+(frase?'':' sin-titular'):' ini');
+  if(m==='entrada')$titular.setAttribute('aria-hidden','true');else $titular.removeAttribute('aria-hidden');
+  $titular.textContent=m==='cierre'?(frase||''):'¿Cómo es tu san?';
+  var c=$anillo.cloneNode(true);$anillo.parentNode.replaceChild(c,$anillo);$anillo=c; // reinicia la animación
 }
 function cabecera(k){
   var q=k==='f1'?1:(k.charAt(0)==='p'&&!isNaN(num(k))?num(k):0);
-  if(q){
-    $ronda.hidden=false;
+  if(k==='inicio'){
+    modoHero('entrada');$ronda.hidden=true;
+    rondaPintada=false;pintarRonda(0,0);
+  }else if(q){
+    modoHero(null);$ronda.hidden=false;
     var n=q;
     pintarRonda(n-1,n-1);
     $frase.textContent=frase(n);
@@ -256,9 +320,8 @@ function cabecera(k){
     $ronda.setAttribute('aria-valuetext',frase(n));
     if(k==='p11'&&esNunca())pintarRonda(10,10);
   }else if(k==='final'){
-    $ronda.hidden=false;pintarRonda(12,-1);$frase.textContent='¡Llegaste!';
-    $ronda.setAttribute('aria-valuenow',12);$ronda.setAttribute('aria-valuetext','¡Llegaste!');
-  }else{$ronda.hidden=true;$frase.textContent=''}
+    modoHero('cierre','¡Llegaste!');$ronda.hidden=true;
+  }else{modoHero('cierre','');$ronda.hidden=true}
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function ir(k){
@@ -285,12 +348,15 @@ function pintar(k){
 }
 function atras(k){return'<button type="button" class="atras" data-atras>Atrás</button>'}
 function pantallaInicio(){
-  montar('<h1 class="grande">Cuéntanos cómo es tu san.</h1>'+
-  '<p class="lead">12 preguntas de tocar. Menos de 2 minutos. No hay que escribir nada.</p>'+
-  '<div class="tarjeta"><b style="font-weight:600">Al terminar:</b> deja tu correo y te avisamos cuando salga MiSan Plus. Tu primer san lo lleva gratis.</div>'+
-  '<p class="nota-p">No pedimos tu nombre. Tu correo es opcional y solo al final.</p>'+
-  '<div class="acc"><button type="button" class="btn" data-empezar>Empezar</button></div>');
+  montar('<h1 class="sr">¿Cómo es tu san?</h1>'+
+  '<div class="premio"><span class="pill">Tu premio</span><h2>Tus 2 primeros sanes con MiSan Plus, gratis.</h2><p>Deja tu correo al terminar y te avisamos.</p></div>'+
+  '<div class="acc ini"><button type="button" class="btn" data-empezar>Empezar</button></div>'+
+  '<div class="pie ini"><p class="l"><span>Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final.</span> <a href="/privacidad/">Privacidad</a></p></div>');
+  $app.firstChild.classList.add('ini');
   $app.querySelector('[data-empezar]').onclick=function(){if(bloqueo)return;ir('p1')};
+}
+function pieFinal(){
+  return'<div class="pie"><p class="l">Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas. <a href="/privacidad/">Privacidad</a></p></div>';
 }
 function titulo(q){return q.k==='p11'?'Que MiSan mande los recordatorios por WhatsApp y lleve el cuadre. ¿Pagarías RD$'+S.precio+' al mes por eso?':q.t}
 function pantallaPregunta(q){
@@ -304,7 +370,8 @@ function pantallaPregunta(q){
    '<div class="ops'+(multi?' multi':'')+'" role="group" aria-labelledby="tit">'+ops+'</div>'+
    '<p class="err" role="alert" id="err"></p>'+
    (multi?'<div class="acc"><button type="button" class="btn" data-seguir>Seguir</button></div>':'<div class="acc fijo" id="acc"></div>'));
-  $app.querySelector('[data-atras]').onclick=function(){if(bloqueo)return;ir(anterior(k))};
+  var ba=$app.querySelector('[data-atras]');
+  if(ba)ba.onclick=function(){if(bloqueo)return;ir(anterior(k))};
   var botones=[].slice.call($app.querySelectorAll('.op'));
   var temporizador=null;
   if(multi){
@@ -358,14 +425,14 @@ function terminarNo(q){
 }
 function pantallaFinal(){
   montar(atras()+'<h1>Listo. ¡Chin a chin, todos llegan!</h1>'+
-  '<label class="lbl" for="nota">¿Algo que te gustaría que MiSan hiciera? (opcional)</label>'+
+  '<label class="lbl" for="nota">¿Algo que te gustaría que MiSan hiciera? <span class="opc">Opcional</span></label>'+
   '<textarea class="campo" id="nota" maxlength="500" rows="3"></textarea><span class="cont" id="cont" aria-hidden="true">0/500</span>'+
-  '<div class="tarjeta"><h2>Tu primer san con Plus gratis</h2><p>Deja tu correo y te mandamos un código para confirmarlo.</p>'+
+  '<div class="tarjeta"><h2>Tus 2 primeros sanes con Plus, gratis</h2><p>Deja tu correo y te mandamos un código para confirmarlo.</p>'+
   '<label class="sr" for="correo">Tu correo</label>'+
   '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tucorreo@ejemplo.com">'+
   '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>Quiero que MiSan me escriba a este correo.</span></label></div>'+
   '<p class="err" role="alert" id="err"></p>'+
-  '<div class="acc fijo"><button type="button" class="btn" id="enviar">Enviar</button><button type="button" class="sec" id="sincorreo">Enviar sin correo</button></div>');
+  '<div class="acc fijo"><button type="button" class="btn" id="enviar">Enviar</button><button type="button" class="sec" id="sincorreo">Enviar sin correo</button></div>'+pieFinal());
   var nota=document.getElementById('nota'),cont=document.getElementById('cont'),err=document.getElementById('err'),
       correo=document.getElementById('correo'),permiso=document.getElementById('permiso');
   nota.value=S.nota;correo.value=extra.correo;permiso.checked=extra.permiso;
@@ -502,9 +569,18 @@ function compartir(btn,msg){
   try{navigator.clipboard.writeText(URL_ENC).then(listo,plan)}catch(e){plan()}
 }
 function botonesFinales(){
-  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">Conocer MiSan</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">Compartir la encuesta</button><p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
+  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">Conocer MiSan</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">Compartir la encuesta</button>'+(PRUEBA?'<button type="button" class="sec" id="otravez">Probar otra vez</button>':'')+'<p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
 }
-function enlazarCompartir(){document.getElementById('comp').onclick=function(){compartir(this,document.getElementById('msg'))}}
+function enlazarCompartir(){
+  document.getElementById('comp').onclick=function(){compartir(this,document.getElementById('msg'))};
+  var o=document.getElementById('otravez');
+  if(o)o.onclick=function(){reiniciar();ir('inicio')};
+}
+function reiniciar(){ // solo modo prueba: borra todo y empieza con un id nuevo
+  borrar(CLAVE);borrar(HECHA);
+  S.id=uuid();S.precio=azar3();S.r={};S.nota='';
+  extra.correo='';extra.permiso=false;extra.token=null;
+}
 function pantallaGracias(){
   var ok=leer(HECHA)==='no';if(ok)return pantallaAdios();
   var aviso=extra.correo&&extra.permiso?'<p class="lead" id="aviso2"></p>':'';
@@ -519,7 +595,10 @@ function pantallaAdios(){
   enlazarCompartir();
 }
 /* ---------- arranque ---------- */
+PRUEBA=origen()==='prueba';
+if(PRUEBA)document.getElementById('cinta').hidden=false;
 cargar();
+if(PRUEBA&&leer(HECHA)){reiniciar()}
 var hecha=leer(HECHA);
 if(hecha){cabecera('gracias');hecha==='no'?pantallaAdios():pantallaGracias()}
 else{

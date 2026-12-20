@@ -184,7 +184,7 @@ def prueba(nombre):
 def t_completo(pw, w, h):
     b, pg, errs = nuevo(pw, w, h)
     api = Api(); api.instala(pg)
-    pg.goto(PAG + "?o=amigos_1"); espera_h1(pg, "Cuéntanos"); sin_desborde(pg, "inicio"); un_h1(pg, "inicio"); foto(pg, "01-inicio")
+    pg.goto(PAG + "?o=amigos_1"); espera_h1(pg, "¿Cómo es tu san?"); sin_desborde(pg, "inicio"); un_h1(pg, "inicio"); foto(pg, "01-inicio")
     hasta_p8(pg); p8_a_final(pg); precio = p11_a_final(pg)
     sin_desborde(pg, "final"); un_h1(pg, "final")
     pg.fill("#nota", "x" * 600)
@@ -232,7 +232,7 @@ def t_completo(pw, w, h):
 def t_sin_correo(pw, w, h):
     b, pg, errs = nuevo(pw, w, h)
     api = Api(); api.instala(pg)
-    pg.goto(PAG); espera_h1(pg, "Cuéntanos")
+    pg.goto(PAG); espera_h1(pg, "¿Cómo es tu san?")
     pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
     exige(pg.locator("#frase").inner_text() == "Vas bien · 1 de 12", "frase p1")
     exige(pg.locator("#ronda .pt.act").count() == 1 and pg.locator("#ronda .pt.on").count() == 0, "ronda p1")
@@ -254,7 +254,7 @@ def t_sin_correo(pw, w, h):
     toca(pg, "No"); espera_h1(pg, TIT["p12"])
     exige(pg.locator("#frase").inner_text() == "Falta 1", "frase p12")
     toca(pg, "iPhone"); espera_h1(pg, "Listo.")
-    exige(pg.locator("#frase").inner_text() == "¡Llegaste!" and pg.locator("#ronda .pt.on").count() == 12, "final: ronda llena")
+    exige(pg.locator("#titular").inner_text() == "¡Llegaste!" and pg.locator("#anillo .pu").count() == 12 and pg.locator("#hero").is_visible(), "final: franja con la ronda completa")
     pg.locator("#sincorreo").click(); espera_h1(pg, "Gracias por tu tiempo")
     exige(not api.otp and not api.correo, "sin correo no debe pedir código")
     exige(api.guardar[-1]["p_terminada"] is True and api.guardar[-1]["p_nota"] is None, "cierre sin correo")
@@ -300,7 +300,7 @@ def t_nunca(pw, w, h):
     t = pg.locator("main").inner_text()
     exige("Con eso nos basta. Si algún día te animas a hacer un san, MiSan te lleva las cuentas." in t, "despedida del No")
     exige(pg.locator("#nota").count() == 0 and pg.locator("#correo").count() == 0 and not api.otp, "sin nota ni correo")
-    exige(pg.locator("#ronda").is_hidden(), "sin ronda en la despedida")
+    exige(pg.locator("#ronda").is_hidden() and pg.locator("#anillo .pu").count() == 12, "despedida: franja con la ronda completa")
     sin_desborde(pg, "adiós"); un_h1(pg, "adiós"); foto(pg, "10-adios")
     valida_cuerpos(api, "nunca→No")
     pg.reload(); espera_h1(pg, "Gracias por tu tiempo")
@@ -429,12 +429,92 @@ def t_candado(pw, w, h):
     espera_h1(pg, TIT["p1"])
     toca(pg, "Participo"); espera_h1(pg, TIT["p2"]); pg.wait_for_timeout(300)
     exige(api.guardar[-1]["p_respuestas"] == {"p1": "participo"}, "al salir de «nunca» se limpian p11 y p12: %s" % api.guardar[-1]["p_respuestas"])
-    # el enlace «Privacidad» mide al menos 48 px
+    exige(pg.locator("#err").evaluate("e=>getComputedStyle(e).display") != "none", "#err no debe ir con display:none")
+    # el enlace «Privacidad» (solo en inicio y final) mide al menos 48 px
+    for _ in range(2):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    espera_h1(pg, "¿Cómo es tu san?")
     caja = pg.locator(".pie a").bounding_box()
     exige(caja["height"] >= 48 and caja["width"] >= 48, "«Privacidad» mide %s" % caja)
     # el contenedor de errores existe siempre (no display:none)
-    exige(pg.locator("#err").evaluate("e=>getComputedStyle(e).display") != "none", "#err no debe ir con display:none")
     valida_cuerpos(api, "candado")
+    b.close()
+
+
+@prueba("inicio: sin scroll, consentimiento visible, reduced-motion y anillo")
+def t_inicio(pw, w, h):
+    if w != 390:
+        return
+    for (ww, hh) in ((390, 700), (360, 640), (390, 844)):
+        b, pg, errs = nuevo(pw, ww, hh)
+        api = Api(); api.instala(pg)
+        pg.goto(PAG); espera_h1(pg, "¿Cómo es tu san?")
+        d = pg.evaluate("[document.documentElement.scrollHeight, innerHeight, document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        exige(d[0] <= d[1], "el inicio tiene scroll vertical en %dx%d: %s" % (ww, hh, d))
+        exige(d[2] == d[3], "desborde horizontal en el inicio %dx%d" % (ww, hh))
+        for sel, nombre in (("[data-empezar]", "«Empezar»"), (".pie span", "la línea de consentimiento"), (".pie a", "«Privacidad»"), (".premio h2", "el premio")):
+            bx = pg.locator(sel).bounding_box()
+            exige(bx["y"] >= 0 and bx["y"] + bx["height"] <= hh, "%s no cabe sin desplazarse en %dx%d: %s" % (nombre, ww, hh, bx))
+        exige(pg.locator("[data-empezar]").bounding_box()["height"] >= 48 and pg.locator(".pie a").bounding_box()["height"] >= 48, "objetivos táctiles de 48 px")
+        t = pg.locator("main").inner_text()
+        exige("Tus 2 primeros sanes con MiSan Plus, gratis." in t and "Tu premio" in t and "Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final." in t, "textos del inicio")
+        exige(pg.locator("#anillo .pu").count() == 12 and pg.locator("#anillo").get_attribute("aria-hidden") == "true", "anillo de 12 puestos, aria-hidden")
+        if CAP and (ww, hh) in ((390, 700), (360, 640)):
+            pg.wait_for_timeout(1500)
+            pg.screenshot(path=str(OUT / ("01-inicio-%dx%d.png" % (ww, hh))))
+        b.close()
+    b, pg, errs = nuevo(pw, 390, 700, reduced_motion="reduce")
+    pg.goto(PAG); espera_h1(pg, "¿Cómo es tu san?")
+    st = pg.evaluate("(()=>{const e=document.querySelectorAll('#anillo .pu');return [e.length,...[0,5,11].map(i=>{const c=getComputedStyle(e[i]);return c.animationName+'|'+c.fill})]})()")
+    exige(st[0] == 12 and all(x.startswith("none|rgb") and "rgba(0, 0, 0, 0)" not in x for x in st[1:]), "con reduced-motion la ronda debe salir dibujada y sin animación: %s" % st)
+    b.close()
+    b, pg, errs = nuevo(pw, 390, 700)
+    pg.goto(PAG); espera_h1(pg, "¿Cómo es tu san?"); pg.wait_for_timeout(1600)
+    fill = pg.evaluate("getComputedStyle(document.querySelectorAll('#anillo .pu')[11]).fill")
+    exige("rgba(0, 0, 0, 0)" not in fill, "la ronda debe quedar encendida al terminar: " + fill)
+    b.close()
+
+
+@prueba("modo prueba (?o=prueba) y comportamiento normal")
+def t_prueba(pw, w, h):
+    if w != 390:
+        return
+    def nunca_no(pg):
+        pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+        toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "No"); espera_h1(pg, "Gracias por tu tiempo")
+    # 1) modo prueba: cinta, «Probar otra vez», id nuevo, p_origen = prueba
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG + "?o=prueba"); espera_h1(pg, "¿Cómo es tu san?")
+    exige(pg.locator("#cinta").is_visible() and "Modo prueba · estas respuestas no cuentan" in pg.locator("#cinta").inner_text(), "cinta del modo prueba")
+    sin_desborde(pg, "inicio con cinta")
+    nunca_no(pg)
+    exige(pg.locator("#otravez").inner_text() == "Probar otra vez", "botón «Probar otra vez» en la despedida")
+    foto(pg, "11-prueba-adios")
+    pg.locator("#otravez").click(); espera_h1(pg, "¿Cómo es tu san?")
+    exige(pg.evaluate("localStorage.getItem('misan_encuesta_hecha_v1')") is None, "se borra la marca de terminado")
+    nunca_no(pg)
+    ids = {x["p_id"] for x in api.guardar}
+    exige(len(ids) == 2, "cada intento debe llevar un id nuevo: %s" % ids)
+    exige(all(x["p_origen"] == "prueba" for x in api.guardar), "p_origen debe ser prueba")
+    # terminó en modo prueba y vuelve a abrir el enlace: empieza limpio
+    pg.goto(PAG + "?o=prueba"); espera_h1(pg, "¿Cómo es tu san?")
+    exige(pg.locator("[data-empezar]").is_visible(), "con ?o=prueba tras terminar empieza desde el inicio")
+    b.close()
+    # 2) terminó de verdad (sin modo prueba) y abre ?o=prueba: empieza limpio con id nuevo
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); espera_h1(pg, "¿Cómo es tu san?")
+    exige(pg.locator("#cinta").is_hidden(), "sin ?o=prueba no hay cinta")
+    nunca_no(pg)
+    exige(pg.locator("#otravez").count() == 0, "sin modo prueba no hay «Probar otra vez»")
+    pg.reload(); espera_h1(pg, "Gracias por tu tiempo")
+    exige(pg.locator("#otravez").count() == 0, "quien terminó ve la despedida y no repite")
+    id1 = api.guardar[-1]["p_id"]
+    pg.goto(PAG + "?o=prueba"); espera_h1(pg, "¿Cómo es tu san?")
+    exige(pg.locator("[data-empezar]").is_visible() and pg.locator("#cinta").is_visible(), "?o=prueba tras terminar: inicio limpio con cinta")
+    nunca_no(pg)
+    exige(api.guardar[-1]["p_id"] != id1 and api.guardar[-1]["p_origen"] == "prueba", "id nuevo y origen prueba")
     b.close()
 
 
