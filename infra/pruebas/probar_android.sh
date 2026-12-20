@@ -208,7 +208,7 @@ mkdir -p "$MISAN_RAIZ/frente"; cp "$INFRA"/frente/*.plantilla "$MISAN_RAIZ/frent
 source "$INFRA/lib/comun.sh"
 # shellcheck source=../lib/frente.sh
 source "$INFRA/lib/frente.sh"
-printf "API_HOST='api.ejemplo.test'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19491'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\nPORTADA_HOST='%s'\n" "$PUERTO_K" "$HOST" > "$TMP/env"
+printf "API_HOST='api.ejemplo.test'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19491'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\nPORTADA_HOST='%s'\nANON_KEY='anon-de-mentira'\n" "$PUERTO_K" "$HOST" > "$TMP/env"
 frente_generar_sitio "$E" "$TMP/env" > "$TMP/sitio.caddy"
 # mismas reglas, pero escuchando en HTTP local y leyendo de la carpeta de pruebas en vez de /srv/web
 sed -e "s|^api.ejemplo.test {|http://127.0.0.1:${PUERTO_A} {|" -e "s|^${HOST} {|http://127.0.0.1:${PUERTO_P} {|" -e "s|/srv/web|$MISAN_RAIZ/web|g" "$TMP/sitio.caddy" > "$TMP/sitio_http.caddy"

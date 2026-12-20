@@ -20,7 +20,7 @@ frente_validar() {
 # Escribe el contenido del sitio de un entorno a la salida estándar.
 # Lee del .env del entorno: API_HOST PUERTO_KONG PUERTO_AVISOS CORS_ORIGINS_RE APP_HOST APP_ALIAS PORTADA_HOST PORTADA_ALIAS
 frente_generar_sitio() { # <entorno> <archivo .env>
-  local ent="$1" envf="$2" t api_host puerto puerto_avisos re app_host app_alias portada portada_alias sin
+  local ent="$1" envf="$2" t anon api_host puerto puerto_avisos re app_host app_alias portada portada_alias sin
   api_host=$(leer_env "$envf" API_HOST); puerto=$(leer_env "$envf" PUERTO_KONG); puerto_avisos=$(leer_env "$envf" PUERTO_AVISOS || true); re=$(leer_env "$envf" CORS_ORIGINS_RE)
   app_host=$(leer_env "$envf" APP_HOST || true); app_alias=$(leer_env "$envf" APP_ALIAS || true)
   portada=$(leer_env "$envf" PORTADA_HOST || true); portada_alias=$(leer_env "$envf" PORTADA_ALIAS || true)
@@ -45,7 +45,12 @@ frente_generar_sitio() { # <entorno> <archivo .env>
     else
       sin=$'\t\theader Cache-Control "no-store"\n\t\trespond "MiSan se está preparando" 503'
     fi
+    # La llave pública (anon) de ESTE entorno, del mismo .env (clave ANON_KEY): la plantilla la usa para el proxy de la
+    # encuesta. Es la misma que lleva la app (no es secreta) pero igual no se imprime ni vive en el repositorio.
+    anon=$(leer_env "$envf" ANON_KEY || true)
+    if [[ -z "$anon" ]]; then echo "ERROR: falta ANON_KEY en $envf (la portada la necesita para el proxy de la encuesta)" >&2; return 1; fi
     t=$(cat "$FRENTE/portada.plantilla")
+    t="${t//__ANON__/$anon}"; t="${t//__PUERTO_KONG__/$puerto}"
     t="${t//__ENTORNO__/$ent}"; t="${t//__PORTADA_HOST__/$portada}"; t="${t//__SIN_VERSION__/$sin}"
     printf '\n%s\n' "$t"
     if [[ -n "$portada_alias" ]]; then

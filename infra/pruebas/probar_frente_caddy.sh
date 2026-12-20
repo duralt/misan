@@ -15,7 +15,8 @@ PIDS=""
 # shellcheck disable=SC2154  # «p» es la variable del bucle dentro del trap
 trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; rm -rf "$TMP"' EXIT
 mal=0
-PUERTO_CADDY=18480; PUERTO_KONG_FALSO=19480; PUERTO_APP=18482
+PUERTO_CADDY=18480; PUERTO_KONG_FALSO=19480; PUERTO_APP=18482; PUERTO_PORTADA=18483
+ANON_FALSA='anon-de-mentira.sin-valor.inventada'
 
 # El sitio de verdad, generado con las mismas funciones que usa crear_entorno.sh
 export MISAN_RAIZ="$TMP/raiz"
@@ -25,11 +26,11 @@ cp "$INFRA"/frente/*.plantilla "$MISAN_RAIZ/frente/"
 source "$INFRA/lib/comun.sh"
 # shellcheck source=../lib/frente.sh
 source "$INFRA/lib/frente.sh"
-printf "API_HOST='localhost'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19481'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\nAPP_HOST='app.ejemplo.test'\n" "$PUERTO_KONG_FALSO" > "$TMP/env"
+printf "API_HOST='localhost'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19481'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\nAPP_HOST='app.ejemplo.test'\nPORTADA_HOST='portada.ejemplo.test'\nANON_KEY='%s'\n" "$PUERTO_KONG_FALSO" "$ANON_FALSA" > "$TMP/env"
 frente_generar_sitio pruebas "$TMP/env" > "$TMP/sitio.caddy"
 # Para probar sin certificados: el mismo sitio, pero escuchando en HTTP local
 # (y la app, en otro puerto, con su carpeta de archivos dentro de TMP en vez de /srv/web)
-sed -e "s|^localhost {|http://127.0.0.1:${PUERTO_CADDY} {|" -e "s|^app\.ejemplo\.test {|http://127.0.0.1:${PUERTO_APP} {|" \
+sed -e "s|^localhost {|http://127.0.0.1:${PUERTO_CADDY} {|" -e "s|^app\.ejemplo\.test {|http://127.0.0.1:${PUERTO_APP} {|" -e "s|^portada\.ejemplo\.test {|http://127.0.0.1:${PUERTO_PORTADA} {|" \
   -e "s|/srv/web/pruebas|$TMP/raiz/web/pruebas|g" "$TMP/sitio.caddy" > "$TMP/sitio_http.caddy"
 printf '{\n\tadmin off\n\tauto_https off\n}\nimport %s\n' "$TMP/sitio_http.caddy" > "$TMP/Caddyfile"
 if ! "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile >/dev/null 2>&1; then echo "PRUEBA MAL: Caddy no valida el sitio generado"; "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile 2>&1 | tail -5; exit 1; fi
@@ -47,6 +48,8 @@ class H(http.server.BaseHTTPRequestHandler):
         except Exception:
             cuerpo = b""
         b = ("ip=%s bytes=%d" % (self.headers.get("X-Misan-Ip"), len(cuerpo))).encode()
+        if self.path.startswith(("/rest/v1/rpc/", "/auth/v1/otp", "/auth/v1/verify", "/rest/v1/personas", "/auth/v1/token")):
+            b = ("%s %s|apikey=%s|auth=%s|ip=%s|cookie=%s|bytes=%d" % (self.command, self.path, self.headers.get("apikey"), self.headers.get("Authorization"), self.headers.get("X-Misan-Ip"), self.headers.get("Cookie"), len(cuerpo))).encode()
         try:
             self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         except Exception:
@@ -107,4 +110,61 @@ huella=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' "$TMP/al.json" 2>/dev/n
 chequear "assetlinks: la huella es la del certificado de la firma" "$HF" "$(tr -d ':' <<< "$huella" | tr 'A-F' 'a-f')"
 chequear "assetlinks: ni la contraseña ni la llave salieron por pantalla" 0 "$(cat "$TMP/al.txt" "$TMP/al.json" | grep -c "$(cat "$MISAN_RAIZ/firma/android/misan.clave")")"
 chequear "la app sigue sirviendo su index tras publicar assetlinks (200)" 200 "$(pedir "$APPU/")"
+# 4) Portada: proxy de la encuesta (frente/portada.plantilla), mismo origen, solo 4 rutas y solo POST
+PU="http://127.0.0.1:${PUERTO_PORTADA}"
+mkdir -p "$MISAN_RAIZ/web/pruebas/portada/actual/encuesta" "$MISAN_RAIZ/web/pruebas/android"
+echo '<!doctype html><title>portada</title>' > "$MISAN_RAIZ/web/pruebas/portada/actual/index.html"
+echo '<!doctype html><title>encuesta-estatica</title>' > "$MISAN_RAIZ/web/pruebas/portada/actual/encuesta/index.html"
+echo '{"version":"0.0.0"}' > "$MISAN_RAIZ/web/pruebas/android/ultima.json"
+head -c 8000 /dev/zero > "$TMP/e8000"; head -c 8001 /dev/zero > "$TMP/e8001"
+chequear "portada: la llave falsa está en el sitio generado (así llega la anon)" 1 "$(grep -c "$ANON_FALSA" "$TMP/sitio.caddy" | awk '{print ($1>0)}')"
+chequear "portada: el marcador de la anon no quedó sin sustituir" 0 "$(grep -c '__ANON__' "$TMP/sitio.caddy")"
+for par in "rest/v1/rpc/encuesta_guardar:/rest/v1/rpc/encuesta_guardar" "rest/v1/rpc/encuesta_dejar_correo:/rest/v1/rpc/encuesta_dejar_correo" "auth/v1/otp:/auth/v1/otp" "auth/v1/verify:/auth/v1/verify"; do
+  ext="${par%%:*}"; dest="${par#*:}"
+  # sin Authorization del cliente (y con apikey, cookie, X-Misan-Ip falsos): Caddy pone los suyos
+  c=$(pedir -X POST -H 'apikey: la-del-cliente' -H 'Cookie: sesion=1' -H 'X-Misan-Ip: 203.0.113.99' --data-binary 'x' "$PU/encuesta/api/$ext")
+  chequear "portada POST /encuesta/api/$ext sin Authorization llega a $dest con la anon como apikey y Bearer, IP real, sin cookie" \
+    "POST $dest|apikey=$ANON_FALSA|auth=Bearer $ANON_FALSA|ip=127.0.0.1|cookie=None|bytes=1" "$(cat "$TMP/out")"
+  chequear "portada POST /encuesta/api/$ext: 200" 200 "$c"
+  # con Authorization de la persona: se respeta; la apikey sigue siendo la anon
+  c=$(pedir -X POST -H 'Authorization: Bearer token-de-la-persona' -H 'apikey: la-del-cliente' --data-binary 'xy' "$PU/encuesta/api/$ext")
+  chequear "portada POST /encuesta/api/$ext con Authorization del cliente: se respeta y apikey es la anon" \
+    "POST $dest|apikey=$ANON_FALSA|auth=Bearer token-de-la-persona|ip=127.0.0.1|cookie=None|bytes=2" "$(cat "$TMP/out")"
+  chequear "portada GET /encuesta/api/$ext da 404" 404 "$(pedir "$PU/encuesta/api/$ext")"
+  chequear "portada PUT /encuesta/api/$ext da 404" 404 "$(pedir -X PUT --data-binary x "$PU/encuesta/api/$ext")"
+  chequear "portada OPTIONS /encuesta/api/$ext da 404 (sin CORS)" 404 "$(pedir -X OPTIONS -H 'Origin: https://app.ejemplo.test' -H 'Access-Control-Request-Method: POST' "$PU/encuesta/api/$ext")"
+  chequear "portada POST /encuesta/api/$ext: 8000 B pasa" 200 "$(pedir -X POST --data-binary @"$TMP/e8000" "$PU/encuesta/api/$ext")"
+  chequear "portada POST /encuesta/api/$ext: 8001 B recibe 413" 413 "$(pedir -X POST --data-binary @"$TMP/e8001" "$PU/encuesta/api/$ext")"
+done
+chequear "portada: cuerpo chunked de 8001 B recibe 413" 413 "$(pedir -X POST -H 'Transfer-Encoding: chunked' --data-binary @"$TMP/e8001" "$PU/encuesta/api/auth/v1/otp")"
+# Caddy normaliza la ruta (%72 -> r, // -> /, %2f -> /) ANTES de casar: lo que entra por una forma «rara» de una ruta permitida sale
+# siempre con la ruta limpia exacta hacia Kong (nunca otra cosa).
+for ruta in /encuesta/api/%72est/v1/rpc/encuesta_guardar /encuesta/api//rest/v1/rpc/encuesta_guardar /encuesta/api/rest%2fv1/rpc/encuesta_guardar; do
+  chequear "portada POST $ruta sale hacia Kong con la ruta limpia" "POST /rest/v1/rpc/encuesta_guardar|apikey=$ANON_FALSA|auth=Bearer $ANON_FALSA|ip=127.0.0.1|cookie=None|bytes=1" \
+    "$(pedir -X POST --path-as-is --data-binary x "$PU$ruta" >/dev/null; cat "$TMP/out")"
+done
+# cabeceras de la respuesta
+curl -s -o /dev/null -D "$TMP/p.h" -X POST -H 'Origin: https://app.ejemplo.test' --data-binary x "$PU/encuesta/api/auth/v1/otp"
+chequear "portada: respuesta con Cache-Control no-store" "no-store" "$(grep -i '^cache-control:' "$TMP/p.h" | tr -d '\r' | awk '{print $2}')"
+chequear "portada: respuesta sin cabeceras CORS" 0 "$(grep -ci '^access-control-' "$TMP/p.h")"
+chequear "portada: respuesta con la CSP frame-ancestors 'none'" "frame-ancestors 'none'" "$(grep -i '^content-security-policy:' "$TMP/p.h" | tr -d '\r' | cut -d' ' -f2-)"
+# lo que NO debe llegar a Kong ni al file_server
+for ruta in /encuesta/api/rest/v1/personas /encuesta/api/rest/v1/rpc/otra_funcion /encuesta/api/auth/v1/token /encuesta/api/auth/v1/admin/users \
+  /encuesta/api/auth/v1/verify/ /encuesta/api/auth/v1/otpx /encuesta/api/rest/v1/rpc/encuesta_guardar/x /encuesta/api/ /encuesta/api \
+  /encuesta/api/index.html /encuesta/api/storage/v1/object/x /encuesta/api/../rest/v1/personas /encuesta/Api/auth/v1/otp /encuesta/API/auth/v1/otp \
+  /encuesta/api/auth/v1/otp%2f /encuesta/api/auth/v1/otp%2fx; do
+  chequear "portada POST $ruta da 404" 404 "$(pedir -X POST --path-as-is --data-binary x "$PU$ruta")"
+  chequear "portada GET $ruta da 404" 404 "$(pedir --path-as-is "$PU$ruta")"
+done
+chequear "portada: POST con query ?x=1 a una ruta válida pasa y conserva la ruta" "POST /auth/v1/otp?x=1|apikey=$ANON_FALSA|auth=Bearer $ANON_FALSA|ip=127.0.0.1|cookie=None|bytes=1" "$(pedir -X POST --data-binary x "$PU/encuesta/api/auth/v1/otp?x=1" >/dev/null; cat "$TMP/out")"
+# lo demás de la portada sigue igual
+chequear "portada: /encuesta/ sirve el estático" "<!doctype html><title>encuesta-estatica</title>" "$(pedir "$PU/encuesta/" >/dev/null; cat "$TMP/out")"
+chequear "portada: /encuesta/ responde 200" 200 "$(pedir "$PU/encuesta/")"
+chequear "portada: / sirve la portada" "<!doctype html><title>portada</title>" "$(pedir "$PU/" >/dev/null; cat "$TMP/out")"
+chequear "portada: /ahora-no-existe da 404" 404 "$(pedir "$PU/no-existe.txt")"
+chequear "portada: /android/ultima.json sigue (200)" 200 "$(pedir "$PU/android/ultima.json")"
+chequear "portada: /android/otra-cosa sigue en 404" 404 "$(pedir "$PU/android/otra-cosa")"
+chequear "portada: /android sin barra sigue en 404" 404 "$(pedir "$PU/android")"
+chequear "portada: la API del frente no cambió (/rest/v1/x en el anfitrión de la API)" "ip=127.0.0.1 bytes=0" "$(pedir "http://127.0.0.1:${PUERTO_CADDY}/rest/v1/x" >/dev/null; cat "$TMP/out")"
+chequear "portada: la anon no salió en el registro de Caddy" 0 "$(grep -c "$ANON_FALSA" "$TMP/caddy.log")"
 exit "$mal"
