@@ -2,7 +2,7 @@
 -- Personas del seed: 1 Yokasta (dueña, se le da el acceso aquí) · 6 Marisol (cuenta normal).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(67);
 
 create function pg_temp.como(p uuid, aal text default 'aal2') returns void language plpgsql as $f$
 begin
@@ -32,8 +32,8 @@ select is(has_table_privilege('anon', 'public.encuesta_respuestas', 'select'), f
 select is(has_table_privilege('authenticated', 'public.encuesta_respuestas', 'insert'), false, 'authenticated no escribe en la tabla');
 select is(has_function_privilege('anon', 'public.encuesta_guardar(uuid,jsonb,integer,text,boolean,text)', 'execute'), true, 'anon ejecuta encuesta_guardar');
 select is(has_function_privilege('anon', 'public.encuesta_dejar_correo(uuid,boolean)', 'execute'), false, 'anon no ejecuta encuesta_dejar_correo');
-select is(has_function_privilege('anon', 'public.admin_encuesta(boolean)', 'execute'), false, 'anon no ejecuta admin_encuesta');
-select is(has_function_privilege('authenticated', 'public.admin_encuesta(boolean)', 'execute'), true, 'authenticated ejecuta admin_encuesta');
+select is(has_function_privilege('anon', 'public.admin_encuesta(boolean,boolean,text,boolean)', 'execute'), false, 'anon no ejecuta admin_encuesta');
+select is(has_function_privilege('authenticated', 'public.admin_encuesta(boolean,boolean,text,boolean)', 'execute'), true, 'authenticated ejecuta admin_encuesta');
 
 -- ===== 2. Guardar válido, parcial y actualización =====
 select pg_temp.desde('203.0.113.50');
@@ -128,6 +128,36 @@ select is(public.admin_encuesta() -> 'notas' -> 0 ->> 'nota', 'Buena idea', 'Not
 select is(jsonb_array_length(public.admin_encuesta() -> 'notas'), 2, 'Dos notas no vacías');
 select is(public.admin_encuesta(false) -> 'notas', '[]'::jsonb, 'Sin notas si p_con_notas es false');
 select is(public.admin_encuesta() -> 'correos' -> 0 ->> 'correo', 'uno@ejemplo.org', 'Correos: el más nuevo primero');
+
+-- ===== 8. admin_encuesta con filtros =====
+reset role;
+select is(to_regprocedure('public.admin_encuesta(boolean)') is null, true, 'La firma vieja de 1 argumento ya no existe');
+delete from public.encuesta_respuestas;
+insert into public.encuesta_respuestas (id, creada, respuestas, precio_mostrado, nota, terminada, origen, huella, correo, permiso, correo_confirmado) values
+  (pg_temp.e(61), now(), '{"p1":"organizo","p11":"si"}', 99, null, true, 'whatsapp', 'g1', null, false, null),
+  (pg_temp.e(62), now() - interval '1 day', '{"p1":"participo","p11":"no"}', 99, null, true, 'whatsapp', 'g2', 'Repe@Ejemplo.org', true, now() - interval '5 hours'),
+  (pg_temp.e(63), now() - interval '2 days', '{"p1":"ambos","p11":"tal_vez"}', 125, null, true, null, 'g3', 'repe@ejemplo.org', false, now() - interval '1 hour'),
+  (pg_temp.e(64), now(), '{"p1":"nunca_pero","p11":"si"}', 199, null, false, 'instagram', 'g4', null, false, null),
+  (pg_temp.e(65), now(), '{"p1":"organizo","p11":"si"}', 99, null, true, 'prueba', 'g5', null, false, null);
+select pg_temp.como(pg_temp.p(1));
+select is((public.admin_encuesta() ->> 'total')::int, 4, 'Prueba no cuenta por defecto y las dos de un mismo correo cuentan una');
+select is((public.admin_encuesta(true, false, 'todos', true) ->> 'total')::int, 5, 'Con p_con_prueba sí cuenta la de prueba');
+select is((public.admin_encuesta() ->> 'repetidas_quitadas')::int, 1, 'repetidas_quitadas = 1');
+select is((public.admin_encuesta() ->> 'de_prueba')::int, 1, 'de_prueba cuenta la fila de prueba de toda la tabla');
+select is(public.admin_encuesta(true, false, 'todos', true) ->> 'de_prueba', '1', 'de_prueba igual con p_con_prueba');
+select is(public.admin_encuesta() #>> '{correos,0,correo}', 'repe@ejemplo.org', 'Sobrevive la más reciente (confirmada hace 1 hora)');
+select is(jsonb_array_length(public.admin_encuesta() -> 'correos'), 1, 'Un solo correo, sin repetidas');
+select is((public.admin_encuesta(true, true) ->> 'total')::int, 1, 'p_solo_confirmadas deja solo las confirmadas (una tras quitar repetidas)');
+select is((public.admin_encuesta(true, false, 'con_san') ->> 'total')::int, 2, 'con_san: organizo y ambos (participo era la repetida)');
+select is((public.admin_encuesta(true, false, 'sin_san') ->> 'total')::int, 1, 'sin_san: p1 empieza por nunca');
+select is(pg_temp.err($$ select public.admin_encuesta(true, false, 'otro') $$), 'ENCUESTA_GRUPO', 'Grupo inválido falla');
+select is(public.admin_encuesta() -> 'origenes', '{"whatsapp":1,"(sin origen)":1,"instagram":1}'::jsonb, 'origenes sobre el conjunto');
+select is(public.admin_encuesta() -> 'por_dia', jsonb_build_array(
+  jsonb_build_object('dia', to_char((now() - interval '2 days') at time zone 'America/Santo_Domingo', 'YYYY-MM-DD'), 'n', 1),
+  jsonb_build_object('dia', to_char(now() at time zone 'America/Santo_Domingo', 'YYYY-MM-DD'), 'n', 2)), 'por_dia ascendente, solo días con filas');
+select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":0,"total":1},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"199":{"si":1,"tal_vez":0,"no":0,"total":1}}'::jsonb, 'precio con total');
+select is(public.admin_encuesta(true, false, 'todos', true) -> 'precio' -> '99', '{"si":2,"tal_vez":0,"no":0,"total":2}'::jsonb, 'precio.total con prueba incluida');
+select is(public.admin_encuesta() -> 'filtro', '{"solo_confirmadas":false,"grupo":"todos","con_prueba":false}'::jsonb, 'filtro es eco de lo pedido');
 
 select * from finish();
 rollback;
