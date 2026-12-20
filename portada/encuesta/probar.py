@@ -457,7 +457,7 @@ def t_inicio(pw, w, h):
             exige(bx["y"] >= 0 and bx["y"] + bx["height"] <= hh, "%s no cabe sin desplazarse en %dx%d: %s" % (nombre, ww, hh, bx))
         exige(pg.locator("[data-empezar]").bounding_box()["height"] >= 48 and pg.locator(".pie a").bounding_box()["height"] >= 48, "objetivos táctiles de 48 px")
         t = pg.locator("main").inner_text()
-        exige("Tus 2 primeros sanes con MiSan Plus, gratis." in t and "Tu premio" in t and "Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final." in t, "textos del inicio")
+        exige("Queremos saber cómo se hacen los sanes de verdad." in t and "Tu premio" not in t and "gratis" not in t and "Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final." in t, "textos del inicio")
         exige(pg.locator("#anillo .pu").count() == 12 and pg.locator("#anillo").get_attribute("aria-hidden") == "true", "anillo de 12 puestos, aria-hidden")
         if CAP and (ww, hh) in ((390, 700), (360, 640)):
             pg.wait_for_timeout(1500)
