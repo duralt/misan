@@ -1185,7 +1185,7 @@ def opiniones_selector_cabecera_barras_y_lista(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = c.entrar()
     c.seccion("Reportes")
     tabs = p.locator("#panel .selector-reportes [role=tab]")
-    assert [t.strip() for t in tabs.all_inner_texts()] == ["Reportes", "Opiniones"]
+    assert [t.strip() for t in tabs.all_inner_texts()] == ["Reportes", "Opiniones", "Encuesta"]
     expect(tabs.nth(0)).to_have_attribute("aria-selected", "true")
     expect(p.locator("#panel .filtros button")).to_have_count(5)
     tabs.nth(1).click()
@@ -1385,6 +1385,237 @@ def codigo_del_segundo_paso_tambien_tiene_casillas(nav, base):
 
 
 # ---------- Capturas ----------
+# ---------- Encuesta (Reportes › Encuesta) y «Copiar para Claude» ----------
+def a_encuesta(c):
+    p = c.entrar()
+    c.seccion("Reportes")
+    p.get_by_role("tab", name="Encuesta").click()
+    return p
+
+
+def sin_nbsp(t):
+    return " ".join((t or "").replace("\u00a0", " ").split())
+
+
+def dar_portapapeles(c, base):
+    c.contexto.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+
+
+@prueba
+def encuesta_pinta_resumen_precio_cruce_notas_y_correos(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = a_encuesta(c)
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    cifras = sin_nbsp(p.locator(".enc-cifras").inner_text())
+    for esperado in ("40", "Respuestas", "30", "Terminadas", "75 % de las respuestas", "Con correo", "Con permiso para escribirles", "Últimos 7 días", "14"):
+        assert esperado in cifras, (esperado, cifras)
+    expect(p.locator(".enc-tenue")).to_have_text("Se quitaron 3 repetidas por correo · 2 de prueba sin contar")
+    llamada = api.llamadas_a("admin_encuesta")[-1]
+    assert llamada == {"p_con_notas": True, "p_solo_confirmadas": False, "p_grupo": "todos", "p_con_prueba": False}, llamada
+    # ¿Cuánto pagarían?
+    precio = p.locator(".enc-precio")
+    expect(precio.locator("h2")).to_have_text("¿Cuánto pagarían?")
+    filas = precio.locator(".enc-precio-fila")
+    expect(filas).to_have_count(3)
+    t99, t125, t199 = (sin_nbsp(filas.nth(i).inner_text()) for i in range(3))
+    assert "RD$99" in t99 and "n = 14" in t99 and "Sí 36 %" in t99 and "Tal vez 29 %" in t99 and "No 36 %" in t99, t99
+    assert "RD$125" in t125 and "n = 14" in t125 and "Sí 43 %" in t125 and "Tal vez 29 %" in t125 and "No 29 %" in t125, t125
+    assert "RD$199" in t199 and "n = 8" in t199 and "Pocas respuestas todavía" in t199 and "Sí 25 %" in t199, t199
+    expect(precio.locator(".enc-pocas")).to_have_count(1)
+    assert sin_nbsp(precio.locator(".enc-frase").inner_text()) == "Con RD$125 dijo que sí el 43 %."
+    anchos = filas.nth(1).locator(".enc-tramo").evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().width / e.parentElement.getBoundingClientRect().width * 100))")
+    assert abs(anchos[0] - 43) <= 3 and abs(anchos[1] - 29) <= 3, anchos
+    # p2, p3 y el cruce
+    expect(p.locator(".enc-bloque", has_text="¿De cuántas personas son los sanes?")).to_contain_text("De 6 a 10")
+    b2 = sin_nbsp(p.locator(".enc-bloque", has_text="¿De cuántas personas son los sanes?").inner_text())
+    assert "14 · 50 %" in b2 and "Hasta 5" in b2 and "Más de 20" in b2, b2
+    b3 = sin_nbsp(p.locator(".enc-bloque", has_text="¿Cada cuánto se paga?").inner_text())
+    assert "Quincenal" in b3 and "16 · 57 %" in b3, b3
+    filas_cruce = p.locator(".enc-cruce tbody tr")
+    expect(filas_cruce).to_have_count(5)
+    expect(filas_cruce.nth(1).locator("th")).to_have_text("De 6 a 10")
+    assert filas_cruce.nth(1).locator("td").all_inner_texts() == ["2", "9", "3", "0"]
+    expect(p.locator(".enc-cruce thead th")).to_have_text(["Personas", "Semanal", "Quincenal", "Mensual", "Otra"])
+    expect(p.locator(".enc-celda-mayor")).to_have_count(1)
+    expect(p.locator(".enc-celda-mayor")).to_have_text("9")
+    # el resto de preguntas, con los títulos y etiquetas exactos
+    for titulo in ("¿Organiza o participa?", "¿De cuánto es la cuota?", "¿En qué moneda?", "¿Cuánto dura el san?", "¿Cuántos sanes al año?",
+                   "¿Cómo llevan las cuentas?", "¿Qué les da dolor de cabeza?", "¿Se cobra comisión?", "¿Qué teléfono usan?", "¿De dónde llegaron?", "Respuestas por día"):
+        expect(p.locator(".enc-bloque h2", has_text=titulo).first).to_be_visible()
+    b1 = sin_nbsp(p.locator(".enc-bloque", has_text="¿Organiza o participa?").inner_text())
+    for e in ("Organiza", "Participa", "Las dos", "Nunca, pero le gustaría", "Nunca, tal vez", "Nunca y no le interesa", "Nunca (sin terminar)", "raro_codigo"):
+        assert e in b1, (e, b1)
+    b4 = sin_nbsp(p.locator(".enc-bloque", has_text="¿De cuánto es la cuota?").inner_text())
+    for e in ("Menos de RD$1,000", "RD$1,000 a 2,999", "RD$3,000 a 5,999", "RD$6,000 a 9,999", "RD$10,000 o más"):
+        assert e in b4, (e, b4)
+    b8 = sin_nbsp(p.locator(".enc-bloque", has_text="¿Cómo llevan las cuentas?").inner_text())
+    assert "(podían marcar varias)" in b8 and "De memoria" in b8 and "Una app" in b8 and "Otra forma" in b8, b8
+    assert "12 · 40 %" in b8, b8   # sin «_contestaron» se saca sobre las terminadas (30): 12/30
+    b_orig = sin_nbsp(p.locator(".enc-bloque", has_text="¿De dónde llegaron?").inner_text())
+    assert "whatsapp" in b_orig and "(sin origen)" in b_orig and "22 · 55 %" in b_orig, b_orig
+    expect(p.locator(".enc-dia")).to_have_count(13)
+    # lo que escribieron: más nuevas primero, como texto
+    notas = p.locator(".enc-nota")
+    expect(notas).to_have_count(3)
+    expect(notas.nth(0).locator(".enc-nota-texto")).to_have_text(sim.PWN_OP)
+    expect(notas.nth(1)).to_contain_text("Uso un cuaderno")
+    expect(notas.nth(2)).to_contain_text("Me gustaría que avisara")
+    assert p.evaluate("window.__pwn") is None
+    assert p.locator(".enc-nota b, .enc-nota img, .enc-nota script").count() == 0
+    # correos (el dueño tiene Personas en 2)
+    expect(p.locator(".enc-correo")).to_have_count(3)
+    expect(p.locator(".enc-correo").nth(0)).to_contain_text("ana.ejemplo@ejemplo.test")
+    expect(p.locator(".enc-correo").nth(0)).to_contain_text("Pidió que le escriban")
+    expect(p.locator(".enc-correo").nth(1)).to_contain_text("Sin permiso para escribirle")
+    expect(p.get_by_text("Solo puedes escribirle a quien dio permiso.")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_los_filtros_mandan_los_parametros_y_recargan(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = a_encuesta(c)
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    n0 = len(api.llamadas_a("admin_encuesta"))
+    p.locator(".enc-segmento button", has_text="Solo con correo confirmado").click()
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    assert api.llamadas_a("admin_encuesta")[-1] == {"p_con_notas": True, "p_solo_confirmadas": True, "p_grupo": "todos", "p_con_prueba": False}
+    p.locator(".enc-segmento button", has_text="Con san").click()
+    expect(p.locator(".enc-segmento button[aria-pressed=true]")).to_have_text(["Solo con correo confirmado", "Con san"])
+    assert api.llamadas_a("admin_encuesta")[-1] == {"p_con_notas": True, "p_solo_confirmadas": True, "p_grupo": "con_san", "p_con_prueba": False}
+    p.locator(".enc-segmento button", has_text="Sin san todavía").click()
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    assert api.llamadas_a("admin_encuesta")[-1]["p_grupo"] == "sin_san"
+    p.locator(".enc-segmento button", has_text="Todas").click()
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    assert api.llamadas_a("admin_encuesta")[-1] == {"p_con_notas": True, "p_solo_confirmadas": False, "p_grupo": "sin_san", "p_con_prueba": False}
+    p.locator(".interruptor").click()
+    expect(p.locator(".interruptor-texto")).to_have_text("Incluir pruebas")
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    assert api.llamadas_a("admin_encuesta")[-1] == {"p_con_notas": True, "p_solo_confirmadas": False, "p_grupo": "sin_san", "p_con_prueba": True}
+    expect(p.locator(".enc-tenue")).to_have_text("Se quitaron 3 repetidas por correo")   # con pruebas incluidas ya no dice «de prueba sin contar»
+    assert len(api.llamadas_a("admin_encuesta")) >= n0 + 5
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_vacia_y_con_error(nav, base):
+    api = sim.Api(datos={"admin_encuesta": {"total": 0}}); c = Ctx(nav, base, api, 390, 844); dar_portapapeles(c, base); p = a_encuesta(c)
+    expect(p.locator(".enc-vacio")).to_contain_text("Todavía no hay respuestas. Comparte misan.do/encuesta.")
+    expect(p.locator(".enc-segmento")).to_have_count(2)
+    p.get_by_role("button", name="Copiar el enlace").click()
+    expect(p.locator("#aviso")).to_contain_text("Enlace copiado")
+    assert p.evaluate("navigator.clipboard.readText()") == "misan.do/encuesta"
+    assert not p.evaluate(DESBORDE)
+    c.limpio(); c.cerrar()
+    api = sim.Api(errores={"admin_encuesta": "algo_raro"}); c = Ctx(nav, base, api, 390, 844); p = a_encuesta(c)
+    expect(p.locator(".enc-cuerpo .error")).to_contain_text("No se pudo completar")
+    api.errores.clear()
+    p.get_by_role("button", name="Reintentar").click()
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    expect(p.locator(".enc-cuerpo .error")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_copiar_correos_copia_solo_los_de_permiso(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); dar_portapapeles(c, base); p = a_encuesta(c)
+    p.get_by_role("button", name="Copiar los correos con permiso").click()
+    expect(p.locator("#aviso")).to_contain_text("Copiado")
+    copiado = p.evaluate("navigator.clipboard.readText()")
+    assert copiado == "ana.ejemplo@ejemplo.test, rosa.inventada@ejemplo.test", copiado
+    assert "luis.muestra" not in copiado
+    # si el navegador no deja copiar, el texto sale en un cuadro para seleccionarlo
+    p.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }")
+    p.get_by_role("button", name="Copiar los correos con permiso").click()
+    caja = p.locator(".enc-copia-lugar .copia-texto")
+    expect(caja).to_be_visible()
+    assert caja.input_value() == "ana.ejemplo@ejemplo.test, rosa.inventada@ejemplo.test"
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_sin_acceso_a_personas_solo_muestra_conteos(nav, base):
+    permisos = dict(resumen=1, personas=0, avisos=0, reportes=1, bitacora=0, accesos=0)
+    api = sim.Api(permisos=permisos); c = Ctx(nav, base, api, 390, 844); p = a_encuesta(c)
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    expect(p.locator(".enc-correos-cuenta")).to_have_text("12 correos · 8 con permiso para escribirles")
+    expect(p.locator(".enc-correo")).to_have_count(0)
+    expect(p.get_by_role("button", name="Copiar los correos con permiso")).to_have_count(0)
+    assert "ejemplo.test" not in p.locator("#panel").inner_text()
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_tolera_claves_ausentes(nav, base):
+    api = sim.Api(datos={"admin_encuesta": {"total": 5, "terminadas": 2}}); c = Ctx(nav, base, api, 390, 844); p = a_encuesta(c)
+    expect(p.locator(".enc-resumen")).to_be_visible()
+    expect(p.locator(".enc-precio-fila")).to_have_count(3)
+    expect(p.locator(".enc-pocas")).to_have_count(3)
+    expect(p.locator(".enc-frase")).to_have_count(0)
+    expect(p.locator(".enc-tenue")).to_have_count(0)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def encuesta_a_390_sin_desborde(nav, base):
+    for ancho, alto in ((360, 740), (390, 844), (1440, 900)):
+        c = Ctx(nav, base, sim.Api(), ancho, alto); p = a_encuesta(c)
+        expect(p.locator(".enc-resumen")).to_be_visible(); p.wait_for_timeout(250)
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"{ancho}px: {malos}"
+        c.limpio(); c.cerrar()
+
+
+@prueba
+def copiar_para_claude_copia_el_texto_sin_datos_de_la_persona(nav, base):
+    api = sim.Api()
+    for f in api.datos["admin_reportes"]["filas"]:
+        if f["id"] == 41:
+            f["persona"] = {"id": "p1", "nombre": "Carmen Peña Ejemplo", "correo": "carmen.pena@ejemplo.test", "telefono": "809-555-0100"}
+            f["nota_interna"] = None
+    c = Ctx(nav, base, api, 390, 844); dar_portapapeles(c, base); p = c.entrar(); c.seccion("Reportes")
+    p.locator("#panel .reporte", has_text="No me deja subir").click()
+    boton = p.get_by_role("button", name="Copiar para Claude")
+    expect(boton).to_be_visible()
+    boton.click()
+    expect(p.locator("#aviso")).to_have_text("Copiado. Pégalo en tu conversación con Claude.")
+    t = p.evaluate("navigator.clipboard.readText()")
+    lineas = t.split("\n")
+    assert lineas[0] == "Reporte de MiSan para revisar", t
+    assert lineas[1] == "Tipo: Lo escribió una persona", t
+    assert lineas[2].startswith("Fecha: 13 dic 2026"), lineas[2]
+    assert "4:15 p. m." in lineas[2], lineas[2]
+    assert lineas[3:] == ["Momento: con sesión", "Pantalla: pagos", "Versión: 1.8.2", "Estado: Abierto",
+                          "Mensaje: No me deja subir el comprobante.", "Se queda cargando.", "Detalle técnico:", "ninguno", "Nota interna: ninguna", "",
+                          "Por favor: dime la causa más probable, si parece ya resuelto y qué habría que cambiar."], lineas
+    for prohibido in ("Carmen", "Peña", "carmen.pena", "@ejemplo.test", "809-555"):
+        assert prohibido not in t, (prohibido, t)
+    assert not p.evaluate(DESBORDE)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def copiar_para_claude_en_error_sin_sesion_con_detalle_y_sin_permiso_de_copiar(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 390, 844); p = c.entrar(); c.seccion("Reportes")
+    p.locator("#panel .reporte", has_text="Sin sesión").click()
+    p.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })")
+    p.get_by_role("button", name="Copiar para Claude").click()
+    caja = p.locator("#panel .reporte-ficha .copia-texto")
+    expect(caja).to_be_visible()
+    t = caja.input_value()
+    assert "Tipo: Error que mandó la app" in t and "Momento: antes de entrar" in t and "Pantalla: entrada" in t, t
+    assert "Detalle técnico:\nTypeError: no se pudo leer «codigo» de un valor vacío\n    en pedirCodigo (entrada.js:41)" in t, t
+    assert "Nota interna: ninguna" in t and t.endswith("qué habría que cambiar."), t
+    assert not p.evaluate(DESBORDE)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def copiar_para_claude_tambien_para_quien_solo_mira(nav, base):
+    api = sim.Api(rol="vista"); c = Ctx(nav, base, api, 1280, 800); dar_portapapeles(c, base); p = c.entrar(); c.seccion("Reportes")
+    expect(p.get_by_role("button", name="Copiar para Claude")).to_be_visible()
+    c.limpio(); c.cerrar()
+
+
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
     for ancho, alto, tag in ((390, 844, "390"), (1280, 800, "1280"), (1440, 900, "1440")):

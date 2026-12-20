@@ -80,6 +80,40 @@ def opiniones_resumen(filas):
     return por, ult, prom
 
 
+def encuesta_base():
+    """Resultado inventado de admin_encuesta: 40 respuestas, un precio con pocas respuestas, notas y correos de ejemplo."""
+    return {
+        "total": 40, "terminadas": 30, "con_correo": 12, "con_permiso": 8, "ultimos_7_dias": 14, "repetidas_quitadas": 3, "de_prueba": 2,
+        "filtro": {"solo_confirmadas": False, "grupo": "todos", "con_prueba": False},
+        "origenes": {"whatsapp": 22, "instagram": 9, "(sin origen)": 6, "amigo_ejemplo": 3},
+        "por_dia": [{"dia": f"2026-12-{d:02d}", "n": n} for d, n in zip(range(8, 21), [1, 0, 3, 2, 5, 4, 0, 6, 2, 1, 7, 4, 5])],
+        "preguntas": {
+            "p1": {"organizo": 12, "participo": 9, "ambos": 5, "nunca_si": 3, "nunca_tal_vez": 1, "nunca_no": 0, "nunca": 2, "raro_codigo": 1},
+            "p2": {"1-5": 4, "6-10": 14, "11-15": 6, "16-20": 3, "21+": 1},
+            "p3": {"semanal": 5, "quincenal": 16, "mensual": 6, "otra": 1},
+            "p4": {"-1000": 2, "1000-2999": 9, "3000-5999": 10, "6000-9999": 4, "10000+": 3},
+            "p5": {"pesos": 24, "dolares": 1, "ambas": 3},
+            "p6": {"-3m": 3, "3-6m": 7, "7-12m": 12, "12m+": 6},
+            "p7": {"1": 10, "2": 9, "3+": 4, "seguido": 5},
+            "p8": {"libreta": 10, "excel": 4, "whatsapp": 12, "memoria": 5, "app": 1, "otro": 1},
+            "p9": {"atrasos": 17, "fechas": 9, "cuadre": 11, "confianza": 6, "nada": 1},
+            "p10": {"si": 3, "no": 20, "a_veces": 4, "no_se": 3},
+            "p12": {"iphone": 12, "android": 17, "otro": 1},
+        },
+        "precio": {"99": {"si": 5, "tal_vez": 4, "no": 5, "total": 14},
+                   "125": {"si": 6, "tal_vez": 4, "no": 4, "total": 14},
+                   "199": {"si": 2, "tal_vez": 3, "no": 3, "total": 8}},
+        "cruce_personas_frecuencia": {"1-5|semanal": 1, "1-5|quincenal": 2, "6-10|semanal": 2, "6-10|quincenal": 9, "6-10|mensual": 3,
+                                      "11-15|quincenal": 4, "11-15|mensual": 2, "16-20|mensual": 1, "16-20|otra": 1, "21+|quincenal": 1},
+        "notas": [{"creada": _hace(5 * 86400), "nota": "Me gustaría que avisara cuando alguien no pague."},
+                  {"creada": _hace(3600), "nota": PWN_OP},
+                  {"creada": _hace(2 * 86400), "nota": "Uso un cuaderno y se me pierden las fechas.\nSegunda línea de ejemplo."}],
+        "correos": [{"correo": "ana.ejemplo@ejemplo.test", "permiso": True, "creada": _hace(3600)},
+                    {"correo": "luis.muestra@ejemplo.test", "permiso": False, "creada": _hace(86400)},
+                    {"correo": "rosa.inventada@ejemplo.test", "permiso": True, "creada": _hace(3 * 86400)}],
+    }
+
+
 def datos_base():
     t = "2026-12-1"
     return {
@@ -137,6 +171,7 @@ def datos_base():
         ]},
         "admin_reporte_marcar": None,
         "admin_opiniones": {"filas": opiniones_base()},
+        "admin_encuesta": encuesta_base(),
         "admin_avisos": {"por_canal": [
             {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
             {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],

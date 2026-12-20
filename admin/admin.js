@@ -1606,12 +1606,12 @@
   var FILTROS_REPORTE = [['abierto', 'Abiertos', 'abiertos'], ['visto', 'Vistos', 'vistos'], ['resuelto', 'Resueltos', 'resueltos'], ['descartado', 'Descartados', 'descartados'], [null, 'Todos', 'reportes']];
   var ANCHO = window.matchMedia('(min-width: 1024px)');
   /* Las cuentas de prueba se ocultan o se incluyen igual en Reportes y en Opiniones: un solo interruptor, un solo valor (conPrueba). */
-  function interruptorPrueba(alCambiar) {
+  function interruptorPrueba(alCambiar, texto) {
     var caja = h('input', { type: 'checkbox', id: 'incluir-prueba', role: 'switch', class: 'interruptor-caja' });
     caja.checked = conPrueba;
     caja.addEventListener('change', function () { conPrueba = caja.checked; alCambiar(); });
     return h('label', { class: 'interruptor', for: 'incluir-prueba' }, caja, h('span', { class: 'interruptor-pista', 'aria-hidden': 'true' }),
-      h('span', { class: 'interruptor-texto', text: 'Incluir cuentas de prueba' }));
+      h('span', { class: 'interruptor-texto', text: texto || 'Incluir cuentas de prueba' }));
   }
   /* Reportes lleva arriba un selector «Reportes · Opiniones». «Reportes» es la vista de siempre. */
   RENDER.reportes = function (c, vivo, cab, sub) {
@@ -1623,20 +1623,20 @@
       $('panel').classList.remove('con-ficha');
       vaciar(zona);
       var s = sub; sub = null;
-      (vista === 'opiniones' ? opiniones : reportesLista)(zona, vivo, s);
+      (vista === 'opiniones' ? opiniones : vista === 'encuesta' ? encuesta : reportesLista)(zona, vivo, s);
     }
     function elegirVista(v) {
       if (v === vista || !vivo()) { return; }
       vista = v;
       var t = $('panel').querySelector('.cab-sub');
-      if (t) { t.textContent = v === 'opiniones' ? 'La nota y el comentario que la gente deja cuando la app le pregunta qué tal le va.' : SUBTITULOS.reportes; }
+      if (t) { t.textContent = v === 'opiniones' ? 'La nota y el comentario que la gente deja cuando la app le pregunta qué tal le va.' : v === 'encuesta' ? 'Lo que contestó la gente en la encuesta de misan.do/encuesta.' : SUBTITULOS.reportes; }
       pintarSelector();
       pintarZona();
     }
     function pintarSelector() {
       vaciar(selector);
-      selector.appendChild(pestanas([['reportes', 'Reportes'], ['opiniones', 'Opiniones']], vista, elegirVista));
-      selector.appendChild(interruptorPrueba(pintarZona));
+      selector.appendChild(pestanas([['reportes', 'Reportes'], ['opiniones', 'Opiniones'], ['encuesta', 'Encuesta']], vista, elegirVista));
+      selector.appendChild(interruptorPrueba(pintarZona, vista === 'encuesta' ? 'Incluir pruebas' : null));
     }
     pintarSelector();
     vaciar(c).appendChild(selector); c.appendChild(zona);
@@ -1821,6 +1821,46 @@
     var corto = t.length <= 400 && t.split('\n').length <= 6;
     return h('details', { class: 'reporte-detalle', open: corto }, h('summary', { text: 'Detalle técnico' }), h('pre', { text: t }));
   }
+  /* Copia al portapapeles. Si el navegador no deja, el texto sale en un cuadro para seleccionarlo y copiarlo a mano. */
+  function copiarTexto(texto, okMsg, lugar) {
+    var viejo = lugar && lugar.querySelector('.copia-caja');
+    if (viejo) { viejo.parentNode.removeChild(viejo); }
+    function aMano() {
+      if (!lugar) { aviso('No pude copiar.', true); return; }
+      var area = h('textarea', { class: 'copia-texto', readonly: true, rows: 6, 'aria-label': 'Texto para copiar' });
+      area.value = texto;
+      lugar.appendChild(h('div', { class: 'copia-caja' }, h('p', { class: 'ayuda', text: 'Tu navegador no me dejó copiar. Selecciona el texto y cópialo.' }), area));
+      area.focus(); area.select();
+    }
+    var listo = null;
+    try { listo = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texto) : null; } catch (e) { listo = null; }
+    if (!listo) { aMano(); return; }
+    listo.then(function () { aviso(okMsg); }, aMano);
+  }
+  /* Lo que se le pasa a Claude para que revise un reporte: nunca nombre, correo ni teléfono (solo «con sesión» o «sin sesión»). */
+  function textoParaClaude(r) {
+    var anonimo = sinSesion(r);
+    var tipo = r.origen === 'error' ? 'Error que mandó la app' : 'Lo escribió una persona';
+    var momento = r.momento ? bonito(r.momento) : (anonimo ? 'antes de entrar' : 'con sesión');
+    var detalle = r.detalle === null || r.detalle === undefined || !String(r.detalle).trim() ? 'ninguno' : String(r.detalle);
+    return ['Reporte de MiSan para revisar',
+      'Tipo: ' + tipo + (r.de_prueba ? ' (cuenta de prueba)' : ''),
+      'Fecha: ' + fecha(r.creado, true).replace(/\u00a0/g, ' '),
+      'Momento: ' + momento,
+      'Pantalla: ' + (r.pantalla || '—'),
+      'Versión: ' + (r.version || '—'),
+      'Estado: ' + nombreEstadoReporte(r.estado),
+      'Mensaje: ' + (loQueDice(r) || '—'),
+      'Detalle técnico:',
+      detalle,
+      'Nota interna: ' + (r.nota_interna ? r.nota_interna : 'ninguna'),
+      '',
+      'Por favor: dime la causa más probable, si parece ya resuelto y qué habría que cambiar.'].join('\n');
+  }
+  function botonCopiarClaude(r, lugar) {
+    return h('button', { type: 'button', class: 'btn btn-secundario btn-alto btn-copiar-claude', text: 'Copiar para Claude',
+      on: { click: function () { copiarTexto(textoParaClaude(r), 'Copiado. Pégalo en tu conversación con Claude.', lugar); } } });
+  }
   function marcarReportes(ids, estado) {
     return ids.length > 1 ? rpc('admin_reportes_marcar_varios', { p_ids: ids, p_estado: estado })
       : rpc('admin_reporte_marcar', { p_id: ids[0], p_estado: estado, p_nota: null });
@@ -1850,7 +1890,7 @@
         art.appendChild(h('p', { class: 'rotulo' }, 'Nota interna ', h('span', { text: '(solo la ve el equipo)' })));
         art.appendChild(h('p', { class: 'nota-interna', text: r.nota_interna }));
       }
-      if (botonFicha) { art.appendChild(h('div', { class: 'reporte-botones' }, botonFicha)); }
+      art.appendChild(h('div', { class: 'reporte-botones' }, botonCopiarClaude(r, art), botonFicha));
       return art;
     }
     /* El estado se aplica al tocarlo y se puede deshacer. El select es el control real (teclado y lector); los botones solo lo manejan con el dedo. */
@@ -1895,8 +1935,278 @@
         .catch(function (e) { errorEn(null, e); bn.disabled = false; });
     } } },
       h('label', { class: 'rotulo', for: idNota }, 'Nota interna ', h('span', { text: '(solo la ve el equipo)' })), nota,
-      h('div', { class: 'reporte-botones' }, bn, botonFicha)));
+      h('div', { class: 'reporte-botones' }, bn, botonCopiarClaude(r, art), botonFicha)));
     return art;
+  }
+
+  /* ---------- Encuesta (lo que contestó la gente en misan.do/encuesta) ---------- */
+  var PERSONAS_ENC = [['1-5', 'Hasta 5'], ['6-10', 'De 6 a 10'], ['11-15', 'De 11 a 15'], ['16-20', 'De 16 a 20'], ['21+', 'Más de 20']];
+  var FRECUENCIA_ENC = [['semanal', 'Semanal'], ['quincenal', 'Quincenal'], ['mensual', 'Mensual'], ['otra', 'Otra']];
+  /* id, título, ¿se podía marcar más de una?, [código, etiqueta]. p11 (el precio) va en su propio bloque. */
+  var PREGUNTAS_ENC = [
+    { id: 'p2', t: '¿De cuántas personas son los sanes?', e: PERSONAS_ENC },
+    { id: 'p3', t: '¿Cada cuánto se paga?', e: FRECUENCIA_ENC },
+    { id: 'p1', t: '¿Organiza o participa?', e: [['organizo', 'Organiza'], ['participo', 'Participa'], ['ambos', 'Las dos'], ['nunca_si', 'Nunca, pero le gustaría'], ['nunca_tal_vez', 'Nunca, tal vez'], ['nunca_no', 'Nunca y no le interesa'], ['nunca', 'Nunca (sin terminar)']] },
+    { id: 'p4', t: '¿De cuánto es la cuota?', e: [['-1000', 'Menos de RD$1,000'], ['1000-2999', 'RD$1,000 a 2,999'], ['3000-5999', 'RD$3,000 a 5,999'], ['6000-9999', 'RD$6,000 a 9,999'], ['10000+', 'RD$10,000 o más']] },
+    { id: 'p5', t: '¿En qué moneda?', e: [['pesos', 'Pesos'], ['dolares', 'Dólares'], ['ambas', 'Las dos']] },
+    { id: 'p6', t: '¿Cuánto dura el san?', e: [['-3m', 'Menos de 3 meses'], ['3-6m', '3 a 6 meses'], ['7-12m', '7 a 12 meses'], ['12m+', 'Más de un año']] },
+    { id: 'p7', t: '¿Cuántos sanes al año?', e: [['1', 'Uno'], ['2', 'Dos'], ['3+', 'Tres o más'], ['seguido', 'Uno tras otro']] },
+    { id: 'p8', t: '¿Cómo llevan las cuentas?', multi: true, e: [['libreta', 'Libreta'], ['excel', 'Excel'], ['whatsapp', 'WhatsApp'], ['memoria', 'De memoria'], ['app', 'Una app'], ['otro', 'Otra forma']] },
+    { id: 'p9', t: '¿Qué les da dolor de cabeza?', multi: true, e: [['atrasos', 'Cobrar atrasos'], ['fechas', 'Recordar fechas'], ['cuadre', 'Cuadrar cuentas'], ['confianza', 'Confianza'], ['nada', 'Nada']] },
+    { id: 'p10', t: '¿Se cobra comisión?', e: [['si', 'Sí'], ['no', 'No'], ['a_veces', 'A veces'], ['no_se', 'No sabe']] },
+    { id: 'p12', t: '¿Qué teléfono usan?', e: [['iphone', 'iPhone'], ['android', 'Android'], ['otro', 'Otro']] }
+  ];
+  /* «AAAA-MM-DD» como día de aquí (sin que la zona horaria lo corra un día) */
+  function diaEnc(s) {
+    var p = String(s || '').slice(0, 10).split('-');
+    if (p.length !== 3) { return String(s || '—'); }
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+  }
+  var PRECIOS_ENC = ['99', '125', '199'];
+  var estEnc = { confirmadas: false, grupo: 'todos' };
+  var LIMITE_NOTAS = 20;
+  function pctEnc(n, total) { return total > 0 ? Math.round(n / total * 100) : 0; }
+  function pctTxt(n, total) { return pctEnc(n, total) + '\u00a0%'; }
+  function anchoPct(el, n, total) { el.style.width = (total > 0 ? Math.max(0, Math.min(100, n / total * 100)) : 0) + '%'; }
+
+  /* Barras horizontales: filas = [etiqueta, cantidad]; den = sobre cuántos se saca el porcentaje. */
+  function barrasEnc(filas, den, rotulo) {
+    var mayor = 0;
+    filas.forEach(function (f) { if (f[1] > mayor) { mayor = f[1]; } });
+    var ul = h('ul', { class: 'enc-barras', 'aria-label': rotulo });
+    filas.forEach(function (f) {
+      var relleno = h('span', { class: 'enc-relleno' + (mayor > 0 && f[1] === mayor ? ' enc-mayor' : '') });
+      anchoPct(relleno, f[1], den);
+      ul.appendChild(h('li', { class: 'enc-fila' },
+        h('span', { class: 'enc-etq', text: f[0] }),
+        h('span', { class: 'enc-cant tabular' }, h('strong', { text: num(f[1]) }), ' · ' + pctTxt(f[1], den)),
+        h('span', { class: 'enc-pista', 'aria-hidden': 'true' }, relleno)));
+    });
+    return ul;
+  }
+  /* Une las etiquetas conocidas (en su orden) con los códigos que lleguen y no conozcamos (se muestran tal cual). */
+  function filasDe(def, mapa) {
+    var vistos = {};
+    var filas = def.map(function (e) { vistos[e[0]] = 1; return [e[1], mapa[e[0]] | 0]; });
+    Object.keys(mapa).forEach(function (k) { if (!vistos[k] && k.charAt(0) !== '_') { filas.push([k, mapa[k] | 0]); } });
+    return filas;
+  }
+  function bloqueTitulo(t, extra) {
+    return h('h2', { class: 'enc-titulo' }, t, extra ? h('span', { class: 'enc-nota-titulo', text: ' ' + extra }) : null);
+  }
+  function bloquePregunta(def, mapa, d) {
+    var total = 0;
+    Object.keys(mapa).forEach(function (k) { if (k.charAt(0) !== '_') { total += mapa[k] | 0; } });
+    /* Sobre quién se saca el %: en las de una respuesta, la suma; en las de varias, quienes contestaron (si la base lo dice) o las terminadas. */
+    var den = total;
+    if (def.multi) { den = Number(mapa._contestaron) > 0 ? Number(mapa._contestaron) : ((d.terminadas | 0) || (d.total | 0) || total); }
+    var sec = h('section', { class: 'ficha enc-bloque', 'aria-label': def.t }, bloqueTitulo(def.t, def.multi ? '(podían marcar varias)' : null));
+    if (!total) { sec.appendChild(h('p', { class: 'vacio', text: 'Sin respuestas todavía.' })); return sec; }
+    sec.appendChild(barrasEnc(filasDe(def.e, mapa), den, def.t));
+    return sec;
+  }
+
+  /* ¿Cuánto pagarían?: una barra apilada Sí / Tal vez / No por precio. */
+  function bloquePrecio(pr) {
+    var claves = PRECIOS_ENC.slice();
+    Object.keys(pr).forEach(function (k) { if (claves.indexOf(k) === -1) { claves.push(k); } });
+    claves.sort(function (a, b) { return Number(a) - Number(b); });
+    var sec = h('section', { class: 'ficha enc-precio', 'aria-label': '¿Cuánto pagarían?' }, h('h2', { class: 'enc-titulo', text: '¿Cuánto pagarían?' }));
+    var mejor = null;
+    claves.forEach(function (k) {
+      var x = pr[k] || {};
+      var si = x.si | 0, tal = x.tal_vez | 0, no = x.no | 0;
+      var total = x.total !== undefined && x.total !== null ? (x.total | 0) : si + tal + no;
+      if (total >= 10 && (!mejor || si / total > mejor.si / mejor.total)) { mejor = { precio: k, si: si, total: total }; }
+      var pista = h('div', { class: 'enc-apilada', role: 'img', 'aria-label': 'Sí ' + pctEnc(si, total) + ' %, tal vez ' + pctEnc(tal, total) + ' %, no ' + pctEnc(no, total) + ' %' });
+      [['si', si], ['tal', tal], ['no', no]].forEach(function (t) {
+        var tramo = h('span', { class: 'enc-tramo enc-tramo-' + t[0] }); anchoPct(tramo, t[1], total); pista.appendChild(tramo);
+      });
+      sec.appendChild(h('div', { class: 'enc-precio-fila' },
+        h('div', { class: 'enc-precio-cab' }, h('strong', { class: 'enc-precio-monto', text: dinero(Number(k)) }), h('span', { class: 'enc-precio-n tabular', text: 'n = ' + num(total) })),
+        pista,
+        h('ul', { class: 'enc-leyenda' },
+          h('li', { class: 'enc-ley-si' }, 'Sí ', h('strong', { class: 'tabular', text: pctTxt(si, total) })),
+          h('li', { class: 'enc-ley-tal' }, 'Tal vez ', h('strong', { class: 'tabular', text: pctTxt(tal, total) })),
+          h('li', { class: 'enc-ley-no' }, 'No ', h('strong', { class: 'tabular', text: pctTxt(no, total) }))),
+        total < 10 ? h('p', { class: 'enc-pocas', text: 'Pocas respuestas todavía' }) : null));
+    });
+    if (mejor) {
+      sec.appendChild(h('p', { class: 'enc-frase', text: 'Con ' + dinero(Number(mejor.precio)) + ' dijo que sí el ' + pctEnc(mejor.si, mejor.total) + ' %.' }));
+    }
+    return sec;
+  }
+
+  /* Personas × frecuencia: el conteo en cada celda; la mayor resaltada. */
+  function bloqueCruce(cruce) {
+    var mayor = 0;
+    PERSONAS_ENC.forEach(function (p) { FRECUENCIA_ENC.forEach(function (f) { var n = cruce[p[0] + '|' + f[0]] | 0; if (n > mayor) { mayor = n; } }); });
+    var cab = h('tr', null, h('th', { scope: 'col', class: 'enc-esq' }, h('span', { class: 'oculto-visual', text: 'Personas' })));
+    FRECUENCIA_ENC.forEach(function (f) { cab.appendChild(h('th', { scope: 'col', text: f[1] })); });
+    var cuerpo = h('tbody');
+    PERSONAS_ENC.forEach(function (p) {
+      var tr = h('tr', null, h('th', { scope: 'row', text: p[1] }));
+      FRECUENCIA_ENC.forEach(function (f) {
+        var n = cruce[p[0] + '|' + f[0]] | 0;
+        tr.appendChild(h('td', { class: 'tabular' + (mayor > 0 && n === mayor ? ' enc-celda-mayor' : (n === 0 ? ' enc-celda-cero' : '')), text: n }));
+      });
+      cuerpo.appendChild(tr);
+    });
+    return h('section', { class: 'ficha enc-bloque', 'aria-label': 'Personas por cada cuánto se paga' },
+      bloqueTitulo('Personas y cada cuánto se paga'),
+      h('table', { class: 'enc-cruce' }, h('thead', null, cab), cuerpo));
+  }
+
+  function bloqueOrigenes(orig) {
+    var filas = Object.keys(orig).map(function (k) { return [k, orig[k] | 0]; }).sort(function (a, b) { return b[1] - a[1]; });
+    var total = filas.reduce(function (t, f) { return t + f[1]; }, 0);
+    var sec = h('section', { class: 'ficha enc-bloque', 'aria-label': '¿De dónde llegaron?' }, bloqueTitulo('¿De dónde llegaron?'));
+    if (!total) { sec.appendChild(h('p', { class: 'vacio', text: 'Sin datos todavía.' })); return sec; }
+    sec.appendChild(barrasEnc(filas, total, '¿De dónde llegaron?'));
+    return sec;
+  }
+
+  function bloquePorDia(dias) {
+    var lista = dias.filter(function (x) { return x && x.dia; }).sort(function (a, b) { return String(a.dia) < String(b.dia) ? -1 : 1; }).slice(-30);
+    var sec = h('section', { class: 'ficha enc-bloque', 'aria-label': 'Respuestas por día' }, bloqueTitulo('Respuestas por día'));
+    if (!lista.length) { sec.appendChild(h('p', { class: 'vacio', text: 'Sin datos todavía.' })); return sec; }
+    var mayor = lista.reduce(function (m, x) { return Math.max(m, x.n | 0); }, 0), mejor = lista[0];
+    var grafica = h('div', { class: 'enc-dias', role: 'img', 'aria-label': 'Respuestas por día, de ' + diaEnc(lista[0].dia) + ' a ' + diaEnc(lista[lista.length - 1].dia) });
+    lista.forEach(function (x) {
+      if ((x.n | 0) > (mejor.n | 0)) { mejor = x; }
+      var barra = h('i', { class: 'enc-dia-barra' });
+      barra.style.height = (mayor ? Math.max(x.n ? 6 : 2, (x.n | 0) / mayor * 100) : 2) + '%';
+      grafica.appendChild(h('span', { class: 'enc-dia', title: diaEnc(x.dia) + ': ' + (x.n | 0) }, barra));
+    });
+    sec.appendChild(grafica);
+    sec.appendChild(h('p', { class: 'enc-dias-ejes tabular' }, h('span', { text: diaEnc(lista[0].dia) }), h('span', { text: diaEnc(lista[lista.length - 1].dia) })));
+    if (mayor) { sec.appendChild(h('p', { class: 'enc-ayuda', text: 'Mejor día: ' + diaEnc(mejor.dia) + ', con ' + plural(mejor.n | 0, 'respuesta', 'respuestas') + '.' })); }
+    return sec;
+  }
+
+  function bloqueNotas(notas) {
+    var lista = notas.filter(function (x) { return x && String(x.nota || '').trim(); })
+      .sort(function (a, b) { return (new Date(b.creada).getTime() || 0) - (new Date(a.creada).getTime() || 0); });
+    var sec = h('section', { class: 'ficha enc-bloque', 'aria-label': 'Lo que escribieron' }, bloqueTitulo('Lo que escribieron'));
+    if (!lista.length) { sec.appendChild(h('p', { class: 'vacio', text: 'Nadie ha escrito nada todavía.' })); return sec; }
+    var caja = h('div', { class: 'enc-notas' });
+    var todas = false;
+    var ver = h('button', { type: 'button', class: 'btn btn-secundario btn-chico enc-ver-mas', text: 'Ver las ' + num(lista.length), on: { click: function () { todas = true; pintar(); } } });
+    function pintar() {
+      vaciar(caja);
+      (todas ? lista : lista.slice(0, LIMITE_NOTAS)).forEach(function (x) {
+        caja.appendChild(h('article', { class: 'enc-nota' }, h('p', { class: 'enc-nota-fecha', text: fecha(x.creada, true) }), h('p', { class: 'enc-nota-texto', text: String(x.nota) })));
+      });
+      ver.hidden = todas || lista.length <= LIMITE_NOTAS;
+    }
+    pintar();
+    sec.appendChild(caja); sec.appendChild(ver);
+    return sec;
+  }
+
+  function bloqueCorreos(d) {
+    var correos = Array.isArray(d.correos) ? d.correos : [];
+    var conPermiso = correos.filter(function (x) { return x && x.permiso === true; });
+    var sec = h('section', { class: 'ficha enc-bloque', 'aria-label': 'Correos' }, bloqueTitulo('Correos'));
+    var nCorreos = d.con_correo !== undefined && d.con_correo !== null ? d.con_correo | 0 : correos.length;
+    var nPermiso = d.con_permiso !== undefined && d.con_permiso !== null ? d.con_permiso | 0 : conPermiso.length;
+    sec.appendChild(h('p', { class: 'enc-ayuda enc-correos-cuenta', text: plural(nCorreos, 'correo', 'correos') + ' · ' + num(nPermiso) + ' con permiso para escribirles' }));
+    if (nivelDe('personas') < 1) { return sec; }   /* sin acceso a Personas no se ve ningún correo, solo los conteos */
+    if (!correos.length) { sec.appendChild(h('p', { class: 'vacio', text: 'Nadie ha dejado su correo todavía.' })); return sec; }
+    var lugar = h('div', { class: 'enc-copia-lugar' });
+    sec.appendChild(h('div', { class: 'enc-correos-acciones' },
+      h('button', { type: 'button', class: 'btn btn-secundario btn-alto', text: 'Copiar los correos con permiso', disabled: !conPermiso.length,
+        on: { click: function () {
+          var texto = conPermiso.map(function (x) { return x.correo; }).join(', ');
+          copiarTexto(texto, 'Copiado. ' + plural(conPermiso.length, 'correo', 'correos') + '.', lugar);
+        } } }),
+      h('p', { class: 'enc-ayuda', text: 'Solo puedes escribirle a quien dio permiso.' })));
+    sec.appendChild(lugar);
+    var ul = h('ul', { class: 'enc-correos' });
+    correos.forEach(function (x) {
+      var ok = x.permiso === true;
+      ul.appendChild(h('li', { class: 'enc-correo' },
+        h('span', { class: 'enc-correo-dir', text: x.correo || '—' }),
+        h('span', { class: 'enc-correo-fecha', text: fecha(x.creada, true) }),
+        h('span', { class: 'enc-correo-marca ' + (ok ? 'si' : 'no'), text: ok ? 'Pidió que le escriban' : 'Sin permiso para escribirle' })));
+    });
+    sec.appendChild(ul);
+    return sec;
+  }
+
+  function resumenEnc(d) {
+    var total = d.total | 0, term = d.terminadas | 0;
+    function tarjeta(valor, rotulo, sub, clase) {
+      return h('div', { class: 'enc-tarjeta ' + (clase || '') }, h('p', { class: 'enc-valor tabular', text: valor }), h('p', { class: 'enc-rotulo', text: rotulo }), sub ? h('p', { class: 'enc-sub', text: sub }) : null);
+    }
+    var caja = h('div', { class: 'enc-resumen' },
+      h('div', { class: 'enc-cifras', role: 'group', 'aria-label': 'Resumen de la encuesta' },
+        tarjeta(num(total), 'Respuestas', null, 'enc-tarjeta-grande'),
+        tarjeta(num(term), 'Terminadas', pctEnc(term, total) + '\u00a0% de las respuestas'),
+        tarjeta(num(d.con_correo | 0), 'Con correo'),
+        tarjeta(num(d.con_permiso | 0), 'Con permiso para escribirles'),
+        tarjeta(num(d.ultimos_7_dias | 0), 'Últimos 7 días')));
+    var partes = [];
+    if ((d.repetidas_quitadas | 0) > 0) { partes.push('Se quitaron ' + num(d.repetidas_quitadas | 0) + ' repetidas por correo'); }
+    if ((d.de_prueba | 0) > 0 && !conPrueba) { partes.push(num(d.de_prueba | 0) + ' de prueba sin contar'); }
+    if (partes.length) { caja.appendChild(h('p', { class: 'enc-tenue', text: partes.join(' · ') })); }
+    return caja;
+  }
+
+  function pintarEncuesta(destino, d) {
+    if (!(d.total | 0)) {
+      destino.appendChild(h('div', { class: 'vacio-grande enc-vacio' },
+        h('p', { text: 'Todavía no hay respuestas. Comparte misan.do/encuesta.' }),
+        h('button', { type: 'button', class: 'btn btn-principal btn-alto', text: 'Copiar el enlace',
+          on: { click: function () { copiarTexto('misan.do/encuesta', 'Enlace copiado.', destino.querySelector('.enc-vacio')); } } })));
+      return;
+    }
+    var pr = d.preguntas || {};
+    destino.appendChild(resumenEnc(d));
+    destino.appendChild(bloquePrecio(d.precio || {}));
+    var cruceYa = false;
+    PREGUNTAS_ENC.forEach(function (def) {
+      destino.appendChild(bloquePregunta(def, pr[def.id] || {}, d));
+      if (def.id === 'p3' && !cruceYa) { cruceYa = true; destino.appendChild(bloqueCruce(d.cruce_personas_frecuencia || {})); }
+    });
+    destino.appendChild(bloqueOrigenes(d.origenes || {}));
+    destino.appendChild(bloquePorDia(d.por_dia || []));
+    destino.appendChild(bloqueNotas(d.notas || []));
+    destino.appendChild(bloqueCorreos(d));
+  }
+
+  function encuesta(c, vivo) {
+    var filtros = h('div', { class: 'enc-filtros' });
+    var cuerpo = h('div', { class: 'enc-cuerpo' });
+    var pedida = 0;
+    function segmento(rotulo, opciones, valor, alElegir) {
+      var seg = h('div', { class: 'segmento enc-segmento', role: 'group', 'aria-label': rotulo });
+      opciones.forEach(function (o) {
+        seg.appendChild(h('button', { type: 'button', 'aria-pressed': o[0] === valor ? 'true' : 'false', text: o[1], on: { click: function () { if (o[0] !== valor) { alElegir(o[0]); } } } }));
+      });
+      return seg;
+    }
+    function pintarFiltros() {
+      vaciar(filtros);
+      filtros.appendChild(segmento('Qué respuestas contar', [[false, 'Todas'], [true, 'Solo con correo confirmado']], estEnc.confirmadas, function (v) { estEnc.confirmadas = v; pintarFiltros(); cargar(); }));
+      filtros.appendChild(segmento('De quién', [['todos', 'Todos'], ['con_san', 'Con san'], ['sin_san', 'Sin san todavía']], estEnc.grupo, function (v) { estEnc.grupo = v; pintarFiltros(); cargar(); }));
+    }
+    function cargar() {
+      var mia = ++pedida;
+      vaciar(cuerpo).appendChild(esqueleto());
+      rpc('admin_encuesta', { p_con_notas: true, p_solo_confirmadas: estEnc.confirmadas, p_grupo: estEnc.grupo, p_con_prueba: conPrueba }).then(function (d) {
+        if (!vivo() || mia !== pedida) { return; }
+        pintarEncuesta(vaciar(cuerpo), d && typeof d === 'object' ? d : {});
+      }).catch(function (e) {
+        if (!vivo() || mia !== pedida) { return; }
+        vaciar(cuerpo);
+        var f = errorEn(cuerpo, e);
+        if (f) { cuerpo.appendChild(h('button', { type: 'button', class: 'btn btn-secundario btn-alto enc-reintentar', text: 'Reintentar', on: { click: cargar } })); }
+      });
+    }
+    pintarFiltros();
+    c.appendChild(filtros); c.appendChild(cuerpo);
+    cargar();
   }
 
   /* ---------- Opiniones (la nota de 1 a 5 que la gente deja en la app) ---------- */
