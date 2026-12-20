@@ -86,7 +86,7 @@ select pg_temp.como(pg_temp.p(7));
 select is(public.encuesta_dejar_correo(pg_temp.e(1), true), '{"ok":true}'::jsonb, 'authenticated deja su correo');
 select is(pg_temp.err($$ select public.encuesta_dejar_correo(pg_temp.e(50), true) $$), 'ENCUESTA_NO_EXISTE', 'Fila inexistente');
 reset role;
-select is((select concat_ws('|', correo, permiso::text, correo_confirmado is not null, persona_id) from public.encuesta_respuestas where id = pg_temp.e(1)), 'encuestada@ejemplo.org|true|true|' || pg_temp.p(7), 'Correo tomado de auth.users');
+select is((select concat_ws('|', correo, permiso::text, correo_confirmado is not null, persona_id) from public.encuesta_respuestas where id = pg_temp.e(1)), 'encuestada@ejemplo.org|true|t|' || pg_temp.p(7), 'Correo tomado de auth.users');
 
 -- ===== 6. Ritmo: 5 ids nuevos por huella en 24 h =====
 select pg_temp.desde('203.0.113.60');
