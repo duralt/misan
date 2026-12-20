@@ -145,7 +145,7 @@ else:
         exige(ruta in he, "encuesta: falta la ruta " + ruta)
     for n in range(1, 13):
         exige(("{k:'p%d'" % n) in he, "encuesta: falta la pregunta p%d" % n)
-    for t in ("Cuéntanos cómo es tu san.", "Gracias por tu tiempo.", "¡Chin a chin, todos llegan!", "Enviar sin correo", "/privacidad/"):
+    for t in ("¿Cómo es tu san?", "Gracias por tu tiempo.", "¡Chin a chin, todos llegan!", "Enviar sin correo", "/privacidad/"):
         exige(t in he, "encuesta: falta: " + t)
     # Toda pregunta (texto entre «¿» y «?») abre con ¿ y cierra con ?.
     for frase in re.findall(r"t:'([^']*\?)'", he):

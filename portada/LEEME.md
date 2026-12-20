@@ -70,6 +70,11 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 
 - `encuesta/index.html`: un solo archivo (CSS y JS en línea, sin frameworks, sin nada externo; fuentes de `../fuentes/`).
   Una pregunta por pantalla, con la ronda de 12 puestos arriba. Las preguntas viven en el arreglo `Q` del script (claves `p1`…`p12`).
+- **Entrada** (`inicio`): franja oscura con la ronda en anillo (12 puestos que se encienden uno a uno; quieta con «reducir movimiento»),
+  tarjeta del premio («Tus 2 primeros sanes con MiSan Plus, gratis.»), botón «Empezar» y la línea de consentimiento con «Privacidad».
+  Cabe entera sin scroll en 390×700 y 360×640. El pie de privacidad solo va en la entrada y en el final; el cierre repite la franja con la ronda completa.
+- **Modo prueba** (`?o=prueba`): cinta «Modo prueba · estas respuestas no cuentan»; si ya había terminado, empieza limpio con id nuevo;
+  las despedidas traen «Probar otra vez». Sin ese parámetro, quien termina ve la despedida y no repite.
 - **Filtro de «Nunca he estado en uno»**: pantalla `f1` (parte del puesto 1). Se guarda en `p1` como `nunca_si`, `nunca_tal_vez` o
   `nunca_no` (mientras no contesta, `nunca`). «No» termina (`p_terminada = true`) con una despedida; «Sí» y «Tal vez» saltan a `p11`.
 - Datos: POST JSON al mismo origen (`/encuesta/api/...`); la página no lleva llaves, las pone el servidor. Se guarda tras cada
