@@ -134,6 +134,8 @@ textarea:focus-visible,input[type=email]:focus-visible{outline:2px solid #A8341F
 .pie.ini{margin-top:0}
 .lema{font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:400;font-size:12.5px;letter-spacing:0;color:#D9C9C0;margin-left:6px;white-space:nowrap}
 .hero.cierre .lema{display:none}
+.antes{margin:14px 0 0;font-size:16.5px;line-height:1.45;color:var(--tinta)}
+h1.tras{margin-top:10px}
 </style>
 </head>
 <body>
@@ -173,6 +175,15 @@ var Q=[
 {k:'p12',t:'¿Qué teléfono usas?',o:[['iphone','iPhone'],['android','Android'],['otro','Otro']]}
 ];
 var FILTRO={k:'f1',t:'¿Te gustaría organizar un san o entrar en uno?',o:[['si','Sí'],['tal_vez','Tal vez'],['no','No']]};
+/* Quien nunca ha estado en un san y dice «Sí» o «Tal vez»: mismas claves, preguntas en condicional. */
+var NUEVO={
+ p2:{t:'¿Con cuántas personas harías tu san?'},
+ p3:{t:'¿Cada cuánto te gustaría pagar?'},
+ p4:{t:'¿De cuánto podría ser tu cuota?'},
+ p5:{t:'¿En qué moneda lo harías?',o:{ambas:'En cualquiera de las dos'}},
+ p9:{t:'¿Qué te preocuparía más de un san?',o:{atrasos:'Que alguien no pague a tiempo',fechas:'Olvidar las fechas',cuadre:'Que las cuentas no cuadren',confianza:'No conocer bien a la gente',nada:'Nada en especial'}}
+};
+var RUTA_NUEVO=['f1','p2','p3','p4','p5','p9','p11','p12'];
 var PASOS=['inicio','f1','final','gracias','adios'].concat(Q.map(function(q){return q.k}));
 var $hero=document.getElementById('hero'),$cab=document.getElementById('cab'),$anillo=document.getElementById('anillo'),$titular=document.getElementById('titular'),$srp=document.getElementById('srp');
 var $app=document.getElementById('app'), $frase=document.getElementById('frase'), $ronda=document.getElementById('ronda');
@@ -258,14 +269,14 @@ function esNunca(){return/^nunca/.test(S.r.p1||'')}
 function siguiente(k){
   if(k==='inicio')return'p1';
   if(k==='p1')return S.r.p1==='nunca'?'f1':'p2';
-  if(k==='f1')return'p11';
+  if(esNunca()){var i=RUTA_NUEVO.indexOf(k);if(i>=0&&i<RUTA_NUEVO.length-1)return RUTA_NUEVO[i+1]}
   if(k==='p12')return'final';
   return'p'+(num(k)+1);
 }
 function anterior(k){
   if(k==='p1')return'inicio';
   if(k==='f1')return'p1';
-  if(k==='p11')return esNunca()?'f1':'p10';
+  if(esNunca()){var j=RUTA_NUEVO.indexOf(k);if(j>0)return RUTA_NUEVO[j-1]}
   if(k==='final')return'p12';
   return'p'+(num(k)-1);
 }
@@ -320,7 +331,6 @@ function cabecera(k){
     $frase.textContent=frase(n);
     $ronda.setAttribute('aria-valuenow',n);
     $ronda.setAttribute('aria-valuetext',frase(n));
-    if(k==='p11'&&esNunca())pintarRonda(10,10);
   }else if(k==='final'){
     modoHero('cierre','¡Llegaste!');$ronda.hidden=true;
   }else{modoHero('cierre','');$ronda.hidden=true}
@@ -360,15 +370,16 @@ function pantallaInicio(){
 function pieFinal(){
   return'<div class="pie"><p class="l">Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas. <a href="/privacidad/">Privacidad</a></p></div>';
 }
-function titulo(q){return q.k==='p11'?'Que MiSan mande los recordatorios por WhatsApp y lleve el cuadre. ¿Pagarías RD$'+S.precio+' al mes por eso?':q.t}
+function etq(k,o){var a=esNunca()&&NUEVO[k]&&NUEVO[k].o;return a&&a[o[0]]?a[o[0]]:o[1]}
+function titulo(q){if(esNunca()&&NUEVO[q.k])return NUEVO[q.k].t;return q.k==='p11'?'¿Pagarías RD$'+S.precio+' al mes por eso?':q.t}
 function pantallaPregunta(q){
   var multi=!!q.multi,k=q.k;
   var sel=multi?(S.r[k]||[]):(k==='f1'?[esNunca()?String(S.r.p1).replace(/^nunca_?/,''):'']:[S.r[k]]);
   var ops=q.o.map(function(o){
     var on=sel.indexOf(o[0])>=0||(k==='p1'&&o[0]==='nunca'&&esNunca());
-    return'<button type="button" class="op" aria-pressed="'+on+'" data-c="'+esc(o[0])+'"><span>'+esc(o[1])+'</span><i class="mk" aria-hidden="true"></i></button>';
+    return'<button type="button" class="op" aria-pressed="'+on+'" data-c="'+esc(o[0])+'"><span>'+esc(etq(k,o))+'</span><i class="mk" aria-hidden="true"></i></button>';
   }).join('');
-  montar(atras()+'<h1 id="tit">'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">Puedes marcar varias.</p>':'')+
+  montar(atras()+(k==='p11'?'<p class="antes">MiSan manda los recordatorios por WhatsApp y lleva las cuentas del san por ti.</p>':'')+'<h1 id="tit"'+(k==='p11'?' class="tras"':'')+'>'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">Puedes marcar varias.</p>':'')+
    '<div class="ops'+(multi?' multi':'')+'" role="group" aria-labelledby="tit">'+ops+'</div>'+
    '<p class="err" role="alert" id="err"></p>'+
    (multi?'<div class="acc"><button type="button" class="btn" data-seguir>Seguir</button></div>':'<div class="acc fijo" id="acc"></div>'));

@@ -101,7 +101,7 @@ RUTA = [  # (pregunta, texto de la respuesta, código esperado)
 ]
 TIT = {"p1": "¿Organizas sanes", "p2": "¿Cuántas personas", "p3": "¿Cada cuánto", "p4": "¿De cuánto", "p5": "¿En qué moneda",
        "p6": "¿Cuánto dura", "p7": "¿Cuántos sanes", "p8": "¿Cómo llevan", "p9": "¿Qué te da más", "p10": "¿La persona que organiza",
-       "p11": "Que MiSan mande", "p12": "¿Qué teléfono", "f1": "¿Te gustaría organizar"}
+       "p11": "¿Pagarías RD$", "p12": "¿Qué teléfono", "f1": "¿Te gustaría organizar"}
 
 
 def hasta_p8(page, nombre_foto=True):
@@ -267,7 +267,7 @@ def t_sin_correo(pw, w, h):
     b.close()
 
 
-@prueba("«nunca» → filtro: No termina; Sí/Tal vez salta a p11; Atrás")
+@prueba("«nunca» → filtro: No termina; Sí/Tal vez sigue con las preguntas adaptadas; Atrás")
 def t_nunca(pw, w, h):
     b, pg, errs = nuevo(pw, w, h)
     api = Api(); api.instala(pg)
@@ -279,15 +279,23 @@ def t_nunca(pw, w, h):
     exige(api.guardar and api.guardar[-1]["p_respuestas"] == {"p1": "nunca"}, "p1 provisional = nunca: %s" % api.guardar[-1:])
     pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
     toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
-    toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
-    exige(pg.locator("#ronda .pt.on").count() == 10 and pg.locator("#frase").inner_text() == "Faltan 2", "p11 tras saltar: puestos saltados llenos")
-    sin_desborde(pg, "p11 saltado")
+    toca(pg, "Sí"); espera_h1(pg, "¿Con cuántas personas harías tu san?")
+    sin_desborde(pg, "p2 de quien nunca"); un_h1(pg, "p2 de quien nunca")
     pg.locator("button.atras").click(); espera_h1(pg, TIT["f1"])
-    toca(pg, "Tal vez"); espera_h1(pg, TIT["p11"])
+    toca(pg, "Tal vez"); espera_h1(pg, "¿Con cuántas personas harías tu san?")
+    toca(pg, "De 6 a 10"); espera_h1(pg, "¿Cada cuánto te gustaría pagar?")
+    toca(pg, "Cada quincena"); espera_h1(pg, "¿De cuánto podría ser tu cuota?")
+    toca(pg, "Menos de RD$1,000"); espera_h1(pg, "¿En qué moneda lo harías?")
+    exige(pg.locator("button.op", has_text="En cualquiera de las dos").count() == 1, "opción adaptada de moneda")
+    toca(pg, "En pesos"); espera_h1(pg, "¿Qué te preocuparía más de un san?")
+    exige(pg.locator("#frase").inner_text() == "Ya casi · 9 de 12" and pg.locator("#ronda .pt.on").count() == 8, "p9 de quien nunca: puestos saltados llenos")
+    toca(pg, "No conocer bien a la gente"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p11"])
+    pg.locator("button.atras").click(); espera_h1(pg, "¿Qué te preocuparía más de un san?")
+    pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p11"])
     toca(pg, "Sí"); espera_h1(pg, TIT["p12"]); toca(pg, "Otro"); espera_h1(pg, "Listo.")
     pg.locator("#sincorreo").click(); espera_h1(pg, "Gracias por tu tiempo")
     ult = api.guardar[-1]
-    exige(ult["p_respuestas"] == {"p1": "nunca_tal_vez", "p11": "si", "p12": "otro"} and ult["p_terminada"], "sí/tal vez: %s" % ult)
+    exige(ult["p_respuestas"] == {"p1": "nunca_tal_vez", "p2": "6-10", "p3": "quincenal", "p4": "-1000", "p5": "pesos", "p9": ["confianza"], "p11": "si", "p12": "otro"} and ult["p_terminada"], "sí/tal vez: %s" % ult)
     valida_cuerpos(api, "nunca→sí")
     b.close()
     # Camino «No»
@@ -417,18 +425,18 @@ def t_candado(pw, w, h):
     exige(pg.locator(".op[aria-pressed=true]").count() == 0, "el filtro empieza sin marcar")
     pg.wait_for_timeout(300)
     exige(api.guardar[-1]["p_respuestas"] == {"p1": "nunca"}, "al pasar a «nunca» se limpian p2–p12: %s" % api.guardar[-1]["p_respuestas"])
-    toca(pg, "Tal vez"); espera_h1(pg, TIT["p11"])
+    toca(pg, "Tal vez"); espera_h1(pg, "¿Con cuántas personas harías tu san?")
     pg.locator("button.atras").click(); espera_h1(pg, TIT["f1"])
     exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Tal vez"], "al volver al filtro se ve marcada su respuesta")
     pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
     exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Nunca he estado en uno"], "al volver a p1 se ve marcado «Nunca»")
-    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
-    toca(pg, "No"); espera_h1(pg, TIT["p12"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "Sí"); espera_h1(pg, "¿Con cuántas personas harías tu san?")
+    toca(pg, "De 6 a 10"); espera_h1(pg, "¿Cada cuánto te gustaría pagar?")
     for _ in range(3):
         pg.locator("button.atras").click(); pg.wait_for_timeout(400)
     espera_h1(pg, TIT["p1"])
     toca(pg, "Participo"); espera_h1(pg, TIT["p2"]); pg.wait_for_timeout(300)
-    exige(api.guardar[-1]["p_respuestas"] == {"p1": "participo"}, "al salir de «nunca» se limpian p11 y p12: %s" % api.guardar[-1]["p_respuestas"])
+    exige(api.guardar[-1]["p_respuestas"] == {"p1": "participo"}, "al salir de «nunca» se limpian sus respuestas: %s" % api.guardar[-1]["p_respuestas"])
     exige(pg.locator("#err").evaluate("e=>getComputedStyle(e).display") != "none", "#err no debe ir con display:none")
     # el enlace «Privacidad» (solo en inicio y final) mide al menos 48 px
     for _ in range(2):
