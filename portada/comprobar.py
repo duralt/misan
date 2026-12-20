@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Comprueba portada/index.html. Sale con error si algo falla."""
-import os, re, subprocess, sys
+import hashlib, os, re, subprocess, sys
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 h = open(RUTA, encoding="utf-8").read()
@@ -76,36 +76,87 @@ for r in sorted(frefs):
 exige({"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"} <= fdisco, "faltan las licencias de las fuentes en portada/fuentes/")
 
 # Vista previa al compartir el enlace (WhatsApp, Facebook…): imagen con huella, que existe, ligera y de 1200×630.
+# Dos imágenes permitidas: la de la portada (misan.<huella>.jpg) y la de la encuesta (encuesta.<huella>.jpg).
 COMP = os.path.join(os.path.dirname(RUTA), "compartir")
-ims = re.findall(r'<meta property="og:image" content="https://misan\.do/compartir/([a-z0-9.-]+\.jpg)">', h)
-exige(len(ims) == 1, "debe haber exactamente un og:image en https://misan.do/compartir/")
-for im in ims:
-    exige(re.search(r"\.[0-9a-f]{8}\.jpg$", im), "sin huella de 8 cifras en el nombre: compartir/" + im)
-    ruta_im = os.path.join(COMP, im)
-    if not os.path.isfile(ruta_im):
-        fallos.append("la página nombra compartir/%s y ese archivo no existe" % im)
-        continue
-    datos = open(ruta_im, "rb").read()
-    exige(len(datos) < 300 * 1024, "la imagen de compartir pesa 300 KB o más (WhatsApp la descarta)")
-    # Tamaño del JPEG: se lee del primer marcador SOF.
-    i, tam = 2, None
-    while i + 9 < len(datos) and datos[i] == 0xFF:
-        m, largo = datos[i + 1], int.from_bytes(datos[i + 2:i + 4], "big")
-        if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
-            tam = (int.from_bytes(datos[i + 7:i + 9], "big"), int.from_bytes(datos[i + 5:i + 7], "big"))
-            break
-        i += 2 + largo
-    exige(tam == (1200, 630), "la imagen de compartir debe medir 1200×630 (mide %s)" % (tam,))
-    exige(('<meta name="twitter:image" content="https://misan.do/compartir/%s">' % im) in h, "twitter:image debe ser la misma imagen")
-for sobra in sorted(set(os.listdir(COMP)) - set(ims)) if os.path.isdir(COMP) else []:
+ENC = os.path.join(os.path.dirname(RUTA), "encuesta", "index.html")
+he = open(ENC, encoding="utf-8").read() if os.path.isfile(ENC) else ""
+
+
+def comprueba_imagen(pag, etiqueta, prefijo):
+    """Comprueba el og:image de una página y devuelve los nombres de imagen que usa."""
+    ims = re.findall(r'<meta property="og:image" content="https://misan\.do/compartir/([a-z0-9.-]+\.jpg)">', pag)
+    exige(len(ims) == 1, "%s: debe haber exactamente un og:image en https://misan.do/compartir/" % etiqueta)
+    for im in ims:
+        exige(im.startswith(prefijo + "."), "%s: la imagen debe llamarse %s.<huella>.jpg" % (etiqueta, prefijo))
+        exige(re.search(r"\.[0-9a-f]{8}\.jpg$", im), "sin huella de 8 cifras en el nombre: compartir/" + im)
+        ruta_im = os.path.join(COMP, im)
+        if not os.path.isfile(ruta_im):
+            fallos.append("%s nombra compartir/%s y ese archivo no existe" % (etiqueta, im))
+            continue
+        datos = open(ruta_im, "rb").read()
+        exige(len(datos) < 300 * 1024, "la imagen de compartir pesa 300 KB o más (WhatsApp la descarta): " + im)
+        exige(re.search(r"\.([0-9a-f]{8})\.jpg$", im).group(1) == hashlib.sha256(datos).hexdigest()[:8],
+              "la huella del nombre no es la del archivo (sha256): " + im)
+        # Tamaño del JPEG: se lee del primer marcador SOF.
+        i, tam = 2, None
+        while i + 9 < len(datos) and datos[i] == 0xFF:
+            m, largo = datos[i + 1], int.from_bytes(datos[i + 2:i + 4], "big")
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+                tam = (int.from_bytes(datos[i + 7:i + 9], "big"), int.from_bytes(datos[i + 5:i + 7], "big"))
+                break
+            i += 2 + largo
+        exige(tam == (1200, 630), "la imagen de compartir debe medir 1200×630 (mide %s): %s" % (tam, im))
+        exige(('<meta name="twitter:image" content="https://misan.do/compartir/%s">' % im) in pag, "%s: twitter:image debe ser la misma imagen" % etiqueta)
+    for t in ('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+              '<meta name="twitter:card" content="summary_large_image">', '<meta property="og:image:type" content="image/jpeg">'):
+        exige(t in pag, "%s: falta %s" % (etiqueta, t))
+    og_t = re.search(r'<meta property="og:title" content="([^"]+)">', pag)
+    og_d = re.search(r'<meta property="og:description" content="([^"]+)">', pag)
+    exige(og_t and len(og_t.group(1)) <= 60, "%s: og:title falta o pasa de 60 letras (se corta al compartir)" % etiqueta)
+    exige(og_d and len(og_d.group(1)) <= 90, "%s: og:description falta o pasa de 90 letras (se corta al compartir)" % etiqueta)
+    return ims
+
+
+usadas = comprueba_imagen(h, "portada", "misan")
+if he:
+    usadas += comprueba_imagen(he, "encuesta", "encuesta")
+for sobra in sorted(set(os.listdir(COMP)) - set(usadas)) if os.path.isdir(COMP) else []:
     fallos.append("sobra en portada/compartir: %s (la página no lo usa)" % sobra)
-for t in ('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-          '<meta name="twitter:card" content="summary_large_image">'):
-    exige(t in h, "falta: " + t)
-og_t = re.search(r'<meta property="og:title" content="([^"]+)">', h)
-og_d = re.search(r'<meta property="og:description" content="([^"]+)">', h)
-exige(og_t and len(og_t.group(1)) <= 60, "og:title: falta o pasa de 60 letras (se corta al compartir)")
-exige(og_d and len(og_d.group(1)) <= 90, "og:description: falta o pasa de 90 letras (se corta al compartir)")
+
+# Encuesta pública (portada/encuesta/index.html): sin nada externo, sin llaves, con sus cuatro rutas y sus 12 preguntas.
+if not he:
+    fallos.append("falta portada/encuesta/index.html")
+else:
+    ve = re.sub(r"<script\b.*?</script>", "", he, flags=re.S)
+    te = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ve))
+    exige(len(re.findall(r"<h1[\s>]", ve)) == 1, "encuesta: la parte visible debe tener un solo <h1> (cada pantalla que arma el script lleva uno)")
+    exige(len(re.findall(r"<h1[\s>]", he)) >= 5, "encuesta: cada pantalla armada por el script debe llevar su <h1>")
+    exige("http://" not in he, "encuesta: hay un http://")
+    exige("<script src=" not in he, "encuesta: hay un <script src=")
+    exige("fonts.googleapis" not in he, "encuesta: no puede usar Google Fonts")
+    exige("ganancia" not in te.lower() and "ganancia" not in he.lower(), "encuesta: la palabra «ganancia» no se usa")
+    exige("eyJ" not in he, "encuesta: parece haber una llave (eyJ…) dentro de la página")
+    exige(not re.search(r"(?i)(apikey|api_key|secret|service_role|anon_key)", he), "encuesta: no debe nombrar llaves (apikey, secret, anon_key…)")
+    exige('name="robots"' not in he, "encuesta: no debe llevar robots noindex (tiene que poder compartirse)")
+    exige('lang="es"' in he and 'name="viewport"' in he and 'name="theme-color"' in he and 'rel="icon"' in he, "encuesta: faltan lang, viewport, theme-color o favicon")
+    exige("<title>" in he and 'name="description"' in he, "encuesta: faltan title o description")
+    for ruta in ("/encuesta/api/rest/v1/rpc/encuesta_guardar", "/encuesta/api/auth/v1/otp", "/encuesta/api/auth/v1/verify",
+                 "/encuesta/api/rest/v1/rpc/encuesta_dejar_correo"):
+        exige(ruta in he, "encuesta: falta la ruta " + ruta)
+    for n in range(1, 13):
+        exige(("{k:'p%d'" % n) in he, "encuesta: falta la pregunta p%d" % n)
+    for t in ("Cuéntanos cómo es tu san.", "Gracias por tu tiempo.", "¡Chin a chin, todos llegan!", "Enviar sin correo", "/privacidad/"):
+        exige(t in he, "encuesta: falta: " + t)
+    # Toda pregunta (texto entre «¿» y «?») abre con ¿ y cierra con ?.
+    for frase in re.findall(r"t:'([^']*\?)'", he):
+        exige(frase.startswith("¿") and frase.count("¿") == frase.count("?"), "encuesta: pregunta sin ¿ o sin ?: " + frase)
+    # Archivos de la carpeta: solo la página y el probador (que el workflow quita del paquete).
+    carp = set(os.listdir(os.path.dirname(ENC)))
+    for sobra in sorted(carp - {"index.html", "probar.py"}):
+        fallos.append("sobra en portada/encuesta: %s" % sobra)
+    exige(set(re.findall(r"fuentes/([a-z0-9.-]+\.woff2)", he)) <= fdisco, "encuesta: nombra una fuente que no existe en portada/fuentes/")
+    # Huecos: un archivo de pruebas o de generación nunca debe ir dentro de lo que se publica.
+    exige(os.path.isfile(os.path.join(os.path.dirname(RUTA), "generar_encuesta_imagen.py")), "falta portada/generar_encuesta_imagen.py")
 
 # Páginas legales (privacidad y términos): existen, están al día con el .dart y no tienen relleno.
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

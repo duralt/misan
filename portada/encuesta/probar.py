@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""Pruebas de la encuesta (portada/encuesta/index.html) con Playwright + chromium.
+La API se simula con page.route; no sale nada a internet. Datos inventados.
+Uso: python3 portada/encuesta/probar.py [--capturas]   (con --capturas deja PNG de 390 px en /tmp/entrega/encuesta/real/)
+NO es parte del sitio: el workflow de publicar debe quitarlo del paquete (ver LEEME.md)."""
+import functools, http.server, json, pathlib, re, sys, threading
+from playwright.sync_api import sync_playwright
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent  # portada/
+# fetch() no sale de file://, así que la página se sirve desde un servidor local (127.0.0.1) que solo entrega portada/.
+class _Calla(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Calla, directory=str(RAIZ)))
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+PAG = "http://127.0.0.1:%d/encuesta/index.html" % _srv.server_address[1]
+CAP = "--capturas" in sys.argv
+OUT = pathlib.Path("/tmp/entrega/encuesta/real")
+if CAP:
+    OUT.mkdir(parents=True, exist_ok=True)
+fallos, hechos = [], []
+CODIGO = re.compile(r"^[a-z0-9_+-]{1,20}$")
+CLAVES = {"p%d" % i for i in range(1, 13)}
+
+
+def exige(ok, msg):
+    if not ok:
+        fallos.append(msg)
+        raise AssertionError(msg)
+
+
+class Api:
+    def __init__(self, guardar_falla=0):
+        self.guardar, self.otp, self.verify, self.correo = [], [], [], []
+        self.falla = guardar_falla  # cuántos guardar seguidos fallan por red
+
+    def instala(self, page):
+        def h(route):
+            u, req = route.request.url, route.request
+            body = json.loads(req.post_data or "{}")
+            if u.endswith("/rpc/encuesta_guardar"):
+                if self.falla > 0:
+                    self.falla -= 1
+                    return route.abort("failed")
+                self.guardar.append(body)
+                return route.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+            if u.endswith("/auth/v1/otp"):
+                self.otp.append(body)
+                return route.fulfill(status=200, body="")
+            if u.endswith("/auth/v1/verify"):
+                self.verify.append(body)
+                if body.get("token") == "123456":
+                    return route.fulfill(status=200, content_type="application/json", body='{"access_token":"tok.de.prueba","token_type":"bearer"}')
+                return route.fulfill(status=403, content_type="application/json", body='{"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}')
+            if u.endswith("/rpc/encuesta_dejar_correo"):
+                self.correo.append((req.headers.get("authorization"), body))
+                return route.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+            route.abort()
+        page.route("**/encuesta/api/**", h)
+
+
+def sin_desborde(page, donde):
+    d = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    exige(d[0] == d[1], "desborde horizontal en %s: scrollWidth %s ≠ ancho %s" % (donde, d[0], d[1]))
+
+
+def titulo(page):
+    return page.locator("main h1").inner_text()
+
+
+def un_h1(page, donde):
+    exige(page.locator("main h1").count() == 1, "debe haber un solo h1 en " + donde)
+
+
+def foto(page, nombre):
+    if CAP and page.viewport_size["width"] == 390:
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(OUT / (nombre + ".png")), full_page=False)
+
+
+def espera_h1(page, fragmento):
+    page.locator("main h1", has_text=fragmento).wait_for(timeout=5000)
+    page.wait_for_timeout(350)  # pasa el candado de transición (300 ms)
+
+
+def toca(page, texto):
+    page.locator(".op", has=page.locator("span", has_text=re.compile("^" + re.escape(texto) + "$"))).click()
+
+
+def responde(page, donde, texto, sig):
+    sin_desborde(page, donde)
+    un_h1(page, donde)
+    toca(page, texto)
+    espera_h1(page, sig)
+
+
+RUTA = [  # (pregunta, texto de la respuesta, código esperado)
+    ("p1", "Las dos", "ambos"), ("p2", "De 6 a 10", "6-10"), ("p3", "Cada quincena", "quincenal"),
+    ("p4", "De RD$3,000 a RD$5,999", "3000-5999"), ("p5", "En pesos", "pesos"), ("p6", "De 7 a 12 meses", "7-12m"),
+    ("p7", "Dos", "2"),
+]
+TIT = {"p1": "¿Organizas sanes", "p2": "¿Cuántas personas", "p3": "¿Cada cuánto", "p4": "¿De cuánto", "p5": "¿En qué moneda",
+       "p6": "¿Cuánto dura", "p7": "¿Cuántos sanes", "p8": "¿Cómo llevan", "p9": "¿Qué te da más", "p10": "¿La persona que organiza",
+       "p11": "Que MiSan mande", "p12": "¿Qué teléfono", "f1": "¿Te gustaría organizar"}
+
+
+def hasta_p8(page, nombre_foto=True):
+    page.locator("button", has_text="Empezar").click()
+    espera_h1(page, TIT["p1"])
+    for i, (k, t, _) in enumerate(RUTA):
+        if nombre_foto and k in ("p1", "p2"):
+            foto(page, "02-" + k)
+        sig = ["p2", "p3", "p4", "p5", "p6", "p7", "p8"][i]
+        responde(page, k, t, TIT[sig])
+
+
+def p8_a_final(page):
+    sin_desborde(page, "p8")
+    un_h1(page, "p8")
+    seg = page.locator("button", has_text="Seguir")
+    exige(seg.is_disabled(), "«Seguir» debe estar apagado sin respuestas")
+    toca(page, "En Excel"); toca(page, "Por WhatsApp")
+    foto(page, "03-multiple")
+    seg.click(); espera_h1(page, TIT["p9"])
+    toca(page, "Recordar las fechas"); toca(page, "Que las cuentas cuadren")
+    toca(page, "Nada, va bien")
+    pres = page.locator(".op[aria-pressed=true]").all_inner_texts()
+    exige(pres == ["Nada, va bien"], "«Nada» debe desmarcar las demás: %s" % pres)
+    toca(page, "Cobrarle a quien se atrasa")
+    exige(page.locator(".op[aria-pressed=true]").all_inner_texts() == ["Cobrarle a quien se atrasa"], "marcar otra debe desmarcar «Nada»")
+    toca(page, "Recordar las fechas")
+    foto(page, "04-multiple-p9")
+    page.locator("button", has_text="Seguir").click(); espera_h1(page, TIT["p10"])
+    responde(page, "p10", "A veces", TIT["p11"])
+
+
+def p11_a_final(page):
+    t = titulo(page)
+    m = re.search(r"RD\$(\d+) al mes", t)
+    exige(m and int(m.group(1)) in (99, 125, 199), "precio fuera de 99/125/199 en p11: " + t)
+    foto(page, "05-precio")
+    toca(page, "Tal vez"); espera_h1(page, TIT["p12"])
+    sin_desborde(page, "p12")
+    toca(page, "Android"); espera_h1(page, "Listo.")
+    return int(m.group(1))
+
+
+def valida_cuerpos(api, donde):
+    exige(api.guardar, "no se mandó nada a encuesta_guardar (%s)" % donde)
+    ids = {b["p_id"] for b in api.guardar}
+    exige(len(ids) == 1 and re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", ids.copy().pop()), "p_id no es UUID v4 estable (%s): %s" % (donde, ids))
+    precios = {b["p_precio"] for b in api.guardar}
+    exige(len(precios) == 1 and precios <= {99, 125, 199}, "p_precio cambió o no es 99/125/199 (%s): %s" % (donde, precios))
+    for b in api.guardar:
+        exige(set(b) == {"p_id", "p_respuestas", "p_precio", "p_nota", "p_terminada", "p_origen"}, "claves del cuerpo: %s" % sorted(b))
+        exige(isinstance(b["p_terminada"], bool), "p_terminada debe ser booleano")
+        exige(b["p_origen"] is None or re.match(r"^[A-Za-z0-9_-]{1,40}$", b["p_origen"]), "p_origen inválido")
+        exige(b["p_nota"] is None or len(b["p_nota"]) <= 500, "p_nota pasa de 500")
+        for k, v in b["p_respuestas"].items():
+            exige(k in CLAVES, "clave de respuesta fuera de p1..p12: " + k)
+            for c in (v if isinstance(v, list) else [v]):
+                exige(isinstance(c, str) and CODIGO.match(c), "código inválido en %s: %r" % (k, c))
+
+
+def nuevo(pw, ancho, alto, **kw):
+    b = pw.chromium.launch()
+    ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho == 390 else 1, **kw)
+    pg = ctx.new_page()
+    errores = []
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.on("request", lambda r: errores.append("petición externa: " + r.url) if r.url.startswith("http") and not r.url.startswith("http://127.0.0.1") else None)
+    return b, pg, errores
+
+
+def prueba(nombre):
+    def deco(f):
+        f._n = nombre
+        hechos.append(f)
+        return f
+    return deco
+
+
+@prueba("recorrido completo con correo y código")
+def t_completo(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG + "?o=amigos_1"); espera_h1(pg, "Cuéntanos"); sin_desborde(pg, "inicio"); un_h1(pg, "inicio"); foto(pg, "01-inicio")
+    hasta_p8(pg); p8_a_final(pg); precio = p11_a_final(pg)
+    sin_desborde(pg, "final"); un_h1(pg, "final")
+    pg.fill("#nota", "x" * 600)
+    exige(pg.input_value("#nota") == "x" * 500, "la nota debe cortar en 500")
+    pg.fill("#nota", "Que avise por WhatsApp.")
+    exige(not pg.is_checked("#permiso"), "la casilla debe venir desmarcada")
+    foto(pg, "06-final")
+    pg.locator("#enviar").click()
+    exige("Escribe tu correo" in pg.locator("#err").inner_text(), "sin correo debe avisar")
+    pg.fill("#correo", "prueba@ejemplo.com"); pg.locator(".chk").click(); exige(pg.is_checked("#permiso"), "la casilla debe marcarse al tocar su texto")
+    pg.locator("#enviar").click(); espera_h1(pg, "código de 6 cifras")
+    exige(api.otp == [{"email": "prueba@ejemplo.com", "create_user": True}], "cuerpo del otp: %s" % api.otp)
+    sin_desborde(pg, "código"); un_h1(pg, "código")
+    exige(pg.locator("#otro").is_disabled(), "«Mandar otro código» debe esperar 60 s")
+    exige("prueba@ejemplo.com" in pg.locator("#aviso").inner_text() and "una hora" in pg.locator("#aviso").inner_text(), "aviso del código")
+    exige(pg.locator(".cd").first.get_attribute("autocomplete") == "one-time-code" and pg.locator(".cd").first.get_attribute("inputmode") == "numeric", "atributos del código")
+    pg.locator(".cd").first.click(); pg.keyboard.type("111111")  # código equivocado
+    pg.locator("#err", has_text="Ese código no es. Revisa el último correo que te llegó.").wait_for()
+    exige(pg.locator(".cd").first.input_value() == "", "tras el error se limpian las casillas")
+    foto(pg, "07-codigo-error")
+    pg.evaluate("""()=>{const d=new DataTransfer();d.setData('text','123 456');
+      document.querySelectorAll('.cd')[0].dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))}""")
+    espera_h1(pg, "Gracias por tu tiempo")
+    exige(api.verify[-1] == {"type": "email", "email": "prueba@ejemplo.com", "token": "123456"}, "cuerpo de verify")
+    exige(api.correo == [("Bearer tok.de.prueba", {"p_id": api.guardar[0]["p_id"], "p_permiso": True})], "dejar_correo: %s" % api.correo)
+    exige("prueba@ejemplo.com" in pg.locator("main").inner_text(), "gracias debe nombrar el correo si dio permiso")
+    sin_desborde(pg, "gracias"); un_h1(pg, "gracias"); foto(pg, "08-gracias")
+    ult = api.guardar[-1]
+    exige(ult["p_terminada"] is True and ult["p_nota"] == "Que avise por WhatsApp." and ult["p_origen"] == "amigos_1" and ult["p_precio"] == precio, "último guardado: %s" % ult)
+    esperado = {"p1": "ambos", "p2": "6-10", "p3": "quincenal", "p4": "3000-5999", "p5": "pesos", "p6": "7-12m", "p7": "2",
+                "p8": ["excel", "whatsapp"], "p9": ["atrasos", "fechas"], "p10": "a_veces", "p11": "tal_vez", "p12": "android"}
+    exige(ult["p_respuestas"] == esperado, "respuestas finales: %s" % ult["p_respuestas"])
+    exige(all(b["p_terminada"] is False for b in api.guardar[:-1]), "solo el último debe ir terminado")
+    exige(len(api.guardar) >= 13, "debe guardar tras cada respuesta (%d envíos)" % len(api.guardar))
+    valida_cuerpos(api, "completo")
+    exige(pg.evaluate("localStorage.getItem('misan_encuesta_v1')") is None, "al terminar se limpia el progreso")
+    exige("eyJ" not in json.dumps(pg.evaluate("Object.assign({}, localStorage)")) and "tok.de.prueba" not in json.dumps(pg.evaluate("Object.assign({}, localStorage)")), "no se guarda el token")
+    pg.reload(); espera_h1(pg, "Gracias por tu tiempo")
+    exige(pg.locator("text=Responder otra vez").count() == 0, "no se ofrece responder otra vez")
+    exige(not errs, "errores: %s" % errs)
+    b.close()
+
+
+@prueba("recorrido «Enviar sin correo», ronda y frases")
+def t_sin_correo(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); espera_h1(pg, "Cuéntanos")
+    pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    exige(pg.locator("#frase").inner_text() == "Vas bien · 1 de 12", "frase p1")
+    exige(pg.locator("#ronda .pt.act").count() == 1 and pg.locator("#ronda .pt.on").count() == 0, "ronda p1")
+    toca(pg, "Participo"); espera_h1(pg, TIT["p2"])
+    exige(pg.locator("#ronda .pt.on").count() == 1, "ronda p2")
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
+    exige(pg.locator(".op[aria-pressed=true]").inner_text() == "Participo", "Atrás conserva la respuesta")
+    toca(pg, "Participo"); espera_h1(pg, TIT["p2"])
+    frases = {}
+    for k, t in [("p2", "Hasta 5"), ("p3", "Cada semana"), ("p4", "RD$10,000 o más"), ("p5", "En dólares"), ("p6", "Más de un año"), ("p7", "Tres o más")]:
+        frases[k] = pg.locator("#frase").inner_text()
+        toca(pg, t); espera_h1(pg, TIT["p" + str(int(k[1:]) + 1)])
+    exige(frases["p2"] == "Vas bien · 2 de 12" and frases["p7"] == "Ya casi · 7 de 12", "frases: %s" % frases)
+    toca(pg, "En una libreta"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p9"])
+    exige(pg.locator("#frase").inner_text() == "Ya casi · 9 de 12", "frase p9")
+    toca(pg, "Nada, va bien"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p10"])
+    toca(pg, "No sé"); espera_h1(pg, TIT["p11"])
+    exige(pg.locator("#frase").inner_text() == "Faltan 2", "frase p11")
+    toca(pg, "No"); espera_h1(pg, TIT["p12"])
+    exige(pg.locator("#frase").inner_text() == "Falta 1", "frase p12")
+    toca(pg, "iPhone"); espera_h1(pg, "Listo.")
+    exige(pg.locator("#frase").inner_text() == "¡Llegaste!" and pg.locator("#ronda .pt.on").count() == 12, "final: ronda llena")
+    pg.locator("#sincorreo").click(); espera_h1(pg, "Gracias por tu tiempo")
+    exige(not api.otp and not api.correo, "sin correo no debe pedir código")
+    exige(api.guardar[-1]["p_terminada"] is True and api.guardar[-1]["p_nota"] is None, "cierre sin correo")
+    exige("Te escribiremos" not in pg.locator("main").inner_text(), "sin correo no se promete escribir")
+    valida_cuerpos(api, "sin correo")
+    pg.locator("#comp").click()  # sin navigator.share en chromium de escritorio: copia o muestra el enlace
+    pg.locator("#msg", has_text=re.compile("misan.do/encuesta|copiado")).wait_for(timeout=3000)
+    exige(pg.locator("a.btn").get_attribute("href") == "https://misan.do/", "enlace «Conocer MiSan»")
+    exige(not errs, "errores: %s" % errs)
+    b.close()
+
+
+@prueba("«nunca» → filtro: No termina; Sí/Tal vez salta a p11; Atrás")
+def t_nunca(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
+    sin_desborde(pg, "filtro"); un_h1(pg, "filtro"); foto(pg, "09-filtro")
+    exige(pg.locator("#frase").inner_text() == "Vas bien · 1 de 12", "el filtro es parte del puesto 1")
+    pg.wait_for_timeout(300)
+    exige(api.guardar and api.guardar[-1]["p_respuestas"] == {"p1": "nunca"}, "p1 provisional = nunca: %s" % api.guardar[-1:])
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
+    toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
+    exige(pg.locator("#ronda .pt.on").count() == 10 and pg.locator("#frase").inner_text() == "Faltan 2", "p11 tras saltar: puestos saltados llenos")
+    sin_desborde(pg, "p11 saltado")
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["f1"])
+    toca(pg, "Tal vez"); espera_h1(pg, TIT["p11"])
+    toca(pg, "Sí"); espera_h1(pg, TIT["p12"]); toca(pg, "Otro"); espera_h1(pg, "Listo.")
+    pg.locator("#sincorreo").click(); espera_h1(pg, "Gracias por tu tiempo")
+    ult = api.guardar[-1]
+    exige(ult["p_respuestas"] == {"p1": "nunca_tal_vez", "p11": "si", "p12": "otro"} and ult["p_terminada"], "sí/tal vez: %s" % ult)
+    valida_cuerpos(api, "nunca→sí")
+    b.close()
+    # Camino «No»
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "No"); espera_h1(pg, "Gracias por tu tiempo")
+    ult = api.guardar[-1]
+    exige(ult["p_terminada"] is True and ult["p_respuestas"] == {"p1": "nunca_no"} and ult["p_nota"] is None, "nunca→No: %s" % ult)
+    t = pg.locator("main").inner_text()
+    exige("Con eso nos basta. Si algún día te animas a hacer un san, MiSan te lleva las cuentas." in t, "despedida del No")
+    exige(pg.locator("#nota").count() == 0 and pg.locator("#correo").count() == 0 and not api.otp, "sin nota ni correo")
+    exige(pg.locator("#ronda").is_hidden(), "sin ronda en la despedida")
+    sin_desborde(pg, "adiós"); un_h1(pg, "adiós"); foto(pg, "10-adios")
+    valida_cuerpos(api, "nunca→No")
+    pg.reload(); espera_h1(pg, "Gracias por tu tiempo")
+    exige("Con eso nos basta" in pg.locator("main").inner_text(), "al volver ve la despedida del No")
+    b.close()
+
+
+@prueba("reanudar tras recargar a mitad")
+def t_reanuda(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Organizo"); espera_h1(pg, TIT["p2"]); toca(pg, "Más de 20"); espera_h1(pg, TIT["p3"]); toca(pg, "Cada mes"); espera_h1(pg, TIT["p4"])
+    id1 = pg.evaluate("JSON.parse(localStorage.getItem('misan_encuesta_v1')).id")
+    pg.reload(); espera_h1(pg, TIT["p4"])
+    exige(pg.evaluate("JSON.parse(localStorage.getItem('misan_encuesta_v1')).id") == id1, "el id debe seguir igual")
+    exige(pg.locator("#ronda .pt.on").count() == 3, "la ronda sigue donde iba")
+    pg.wait_for_timeout(300)
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["p3"])
+    exige(pg.locator(".op[aria-pressed=true]").inner_text() == "Cada mes", "respuestas recordadas")
+    # la primera pregunta de precio se queda igual tras recargar
+    toca(pg, "Cada mes"); espera_h1(pg, TIT["p4"])
+    for t, s in [("RD$10,000 o más", "p5"), ("En pesos", "p6"), ("Menos de 3 meses", "p7"), ("Uno", "p8")]:
+        toca(pg, t); espera_h1(pg, TIT[s])
+    toca(pg, "De memoria"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p9"])
+    toca(pg, "Nada, va bien"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p10"])
+    toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
+    precio1 = titulo(pg)
+    pg.reload(); espera_h1(pg, TIT["p11"])
+    exige(titulo(pg) == precio1, "el precio no cambia al recargar")
+    pg.wait_for_timeout(300)
+    valida_cuerpos(api, "reanudar")
+    b.close()
+
+
+@prueba("error de red al guardar y reintento")
+def t_red(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(guardar_falla=3); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Participo"); espera_h1(pg, TIT["p2"])  # la pantalla no se bloquea aunque falle
+    toca(pg, "Hasta 5"); espera_h1(pg, TIT["p3"])
+    toca(pg, "Cada semana"); espera_h1(pg, TIT["p4"])
+    pg.wait_for_timeout(200)
+    toca(pg, "Menos de RD$1,000"); espera_h1(pg, TIT["p5"])  # este guardado ya llega con todo lo anterior
+    pg.wait_for_timeout(300)
+    exige(api.guardar and api.guardar[-1]["p_respuestas"] == {"p1": "participo", "p2": "1-5", "p3": "semanal", "p4": "-1000"}, "el reintento debe llevar todo: %s" % api.guardar[-1:])
+    # error al enviar al final
+    for t, s in [("En pesos", "p6"), ("De 3 a 6 meses", "p7"), ("Uno", "p8")]:
+        toca(pg, t); espera_h1(pg, TIT[s])
+    toca(pg, "Con una app"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p9"])
+    toca(pg, "Nada, va bien"); pg.locator("button", has_text="Seguir").click(); espera_h1(pg, TIT["p10"])
+    toca(pg, "No"); espera_h1(pg, TIT["p11"]); toca(pg, "No"); espera_h1(pg, TIT["p12"]); toca(pg, "iPhone"); espera_h1(pg, "Listo.")
+    api.falla = 1
+    pg.locator("#sincorreo").click()
+    pg.locator("#err", has_text="No hay conexión").wait_for()
+    exige(titulo(pg).startswith("Listo."), "al fallar se queda en el final")
+    exige(not pg.locator("#sincorreo").is_disabled(), "debe poder reintentar")
+    pg.locator("#sincorreo").click(); espera_h1(pg, "Gracias por tu tiempo")
+    exige(api.guardar[-1]["p_terminada"] is True and len(api.guardar[-1]["p_respuestas"]) == 12, "tras reintentar llegan las 12")
+    valida_cuerpos(api, "red")
+    b.close()
+
+
+@prueba("«nunca → No» sin red: avisa y reintenta")
+def t_red_no(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(guardar_falla=2); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
+    toca(pg, "No")
+    pg.locator("#err", has_text="No hay conexión").wait_for()
+    pg.locator("button", has_text="Intentar otra vez").click(); espera_h1(pg, "Gracias por tu tiempo")
+    exige(api.guardar[-1]["p_terminada"] and api.guardar[-1]["p_respuestas"] == {"p1": "nunca_no"}, "reintento del No")
+    b.close()
+
+
+@prueba("errores del servidor (ENCUESTA_LLENA)")
+def t_llena(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    pg.route("**/encuesta/api/**", lambda r: r.fulfill(status=400, content_type="application/json", body='{"message":"ENCUESTA_LLENA"}'))
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "No")
+    pg.locator("#err", has_text="ya recibió todas las respuestas").wait_for()
+    b.close()
+
+
+@prueba("candado de transición, marcas al volver y limpieza al cambiar de grupo")
+def t_candado(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    # toque doble en una opción de una sola respuesta: avanza una vez y manda un solo POST
+    pg.locator(".op", has_text="Organizo").dblclick(); espera_h1(pg, TIT["p2"])
+    pg.wait_for_timeout(400)
+    exige(sum(1 for x in api.guardar if x["p_respuestas"] == {"p1": "organizo"}) == 1, "doble toque mandó POST repetido: %s" % [x["p_respuestas"] for x in api.guardar])
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0, "p2 debe quedar sin marcar tras el doble toque")
+    for t, s in [("Hasta 5", "p3"), ("Cada semana", "p4"), ("RD$10,000 o más", "p5"), ("En pesos", "p6"), ("Menos de 3 meses", "p7"), ("Uno", "p8")]:
+        toca(pg, t); espera_h1(pg, TIT[s])
+    # doble clic rápido en «Seguir» de p8: avanza UNA pregunta y p9 queda sin marcar
+    toca(pg, "En Excel")
+    pg.locator("button", has_text="Seguir").dblclick(); espera_h1(pg, TIT["p9"])
+    pg.wait_for_timeout(400)
+    exige(titulo(pg).startswith(TIT["p9"]), "debe quedar en p9: " + titulo(pg))
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0 and "p9" not in api.guardar[-1]["p_respuestas"], "p9 debe quedar sin nada marcado")
+    # «Atrás» doble: retrocede solo una
+    pg.locator("button.atras").dblclick(); espera_h1(pg, TIT["p8"]); pg.wait_for_timeout(400)
+    exige(titulo(pg).startswith(TIT["p8"]), "doble «Atrás» retrocedió de más: " + titulo(pg))
+    # cambiar de grupo en p1 limpia p2–p12
+    for _ in range(7):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0, "el filtro empieza sin marcar")
+    pg.wait_for_timeout(300)
+    exige(api.guardar[-1]["p_respuestas"] == {"p1": "nunca"}, "al pasar a «nunca» se limpian p2–p12: %s" % api.guardar[-1]["p_respuestas"])
+    toca(pg, "Tal vez"); espera_h1(pg, TIT["p11"])
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["f1"])
+    exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Tal vez"], "al volver al filtro se ve marcada su respuesta")
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
+    exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Nunca he estado en uno"], "al volver a p1 se ve marcado «Nunca»")
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
+    toca(pg, "No"); espera_h1(pg, TIT["p12"])
+    for _ in range(3):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    espera_h1(pg, TIT["p1"])
+    toca(pg, "Participo"); espera_h1(pg, TIT["p2"]); pg.wait_for_timeout(300)
+    exige(api.guardar[-1]["p_respuestas"] == {"p1": "participo"}, "al salir de «nunca» se limpian p11 y p12: %s" % api.guardar[-1]["p_respuestas"])
+    # el enlace «Privacidad» mide al menos 48 px
+    caja = pg.locator(".pie a").bounding_box()
+    exige(caja["height"] >= 48 and caja["width"] >= 48, "«Privacidad» mide %s" % caja)
+    # el contenedor de errores existe siempre (no display:none)
+    exige(pg.locator("#err").evaluate("e=>getComputedStyle(e).display") != "none", "#err no debe ir con display:none")
+    valida_cuerpos(api, "candado")
+    b.close()
+
+
+def main():
+    with sync_playwright() as pw:
+        for (w, h) in ((390, 844), (1280, 800)):
+            for f in hechos:
+                try:
+                    f(pw, w, h)
+                    print("OK    %dx%d  %s" % (w, h, f._n))
+                except Exception as e:
+                    print("FALLA %dx%d  %s → %s" % (w, h, f._n, str(e).splitlines()[0][:300]))
+                    fallos.append(f._n)
+    print("\n%s" % ("TODO EN VERDE: %d pruebas × 2 tamaños" % len(hechos) if not fallos else "FALLAN: %d" % len(fallos)))
+    sys.exit(1 if fallos else 0)
+
+
+main()
