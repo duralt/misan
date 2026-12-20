@@ -95,6 +95,7 @@ jobs:
           rm -rf "$pkg"; mkdir -p "$pkg"
           cp -R _sitio/portada/. "$pkg/"
           rm -f "$pkg/comprobar.py" "$pkg/LEEME.md"
+          rm -f "$pkg/generar_encuesta_imagen.py" "$pkg/encuesta/probar.py"
           printf '{"version":"portada-%s","sha":"%s"}\n' "$fecha" "$sha" > "$pkg/ahora.json"
           paquete="$RUNNER_TEMP/portada.tar.gz"
           tar -czf "$paquete" -C "$pkg" .
@@ -125,3 +126,13 @@ jobs:
             grep -q "todos llegan" <<< "$pagina" || { echo "::error::https://$PORTADA_HOST/ no muestra la portada"; exit 1; }
           fi
           echo "::notice::PORTADA de «$ENTORNO» en línea en https://$PORTADA_HOST · $cuerpo"
+          # Encuesta: la página abre y su paso hacia la base responde (llamada inválida a propósito: no guarda nada).
+          if [ -f _sitio/portada/encuesta/index.html ]; then
+            enc="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/encuesta/?t=$RANDOM" || true)"
+            grep -q "mo es tu san" <<< "$enc" || { echo "::error::https://$PORTADA_HOST/encuesta/ no muestra la encuesta"; exit 1; }
+            resp="$(curl -sS --max-time 20 -X POST -H 'Content-Type: application/json' -d '{"p_id":null,"p_respuestas":{},"p_precio":null,"p_nota":null,"p_terminada":false,"p_origen":null}' "https://$PORTADA_HOST/encuesta/api/rest/v1/rpc/encuesta_guardar" || true)"
+            grep -q "ENCUESTA_ID" <<< "$resp" || { echo "::error::el paso de la encuesta hacia la base no responde como debe"; exit 1; }
+            cod="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$PORTADA_HOST/encuesta/api/rest/v1/personas" || true)"
+            [ "$cod" = "404" ] || { echo "::error::/encuesta/api deja pasar una ruta que no debe (código $cod)"; exit 1; }
+            echo "::notice::ENCUESTA en línea en https://$PORTADA_HOST/encuesta/ · el guardado responde y lo demás está cerrado"
+          fi
