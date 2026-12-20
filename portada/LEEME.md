@@ -65,3 +65,19 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - Para ver la página, abre `portada/index.html` en el navegador.
 - La versión pública no promete lo que aún no existe: sin testimonios, cápsulas, contacto ni «quién está detrás»
   (pendiente de Alexis), ni cifras del piloto. La palabra es «comisión»; «cobrar» es solo recibir el turno.
+
+## Encuesta pública (`portada/encuesta/`, se sirve en `https://misan.do/encuesta/`)
+
+- `encuesta/index.html`: un solo archivo (CSS y JS en línea, sin frameworks, sin nada externo; fuentes de `../fuentes/`).
+  Una pregunta por pantalla, con la ronda de 12 puestos arriba. Las preguntas viven en el arreglo `Q` del script (claves `p1`…`p12`).
+- **Filtro de «Nunca he estado en uno»**: pantalla `f1` (parte del puesto 1). Se guarda en `p1` como `nunca_si`, `nunca_tal_vez` o
+  `nunca_no` (mientras no contesta, `nunca`). «No» termina (`p_terminada = true`) con una despedida; «Sí» y «Tal vez» saltan a `p11`.
+- Datos: POST JSON al mismo origen (`/encuesta/api/...`); la página no lleva llaves, las pone el servidor. Se guarda tras cada
+  respuesta (cada envío lleva todo, así un fallo de red se repara solo en el siguiente paso). Progreso en `localStorage`
+  (`misan_encuesta_v1`; `misan_encuesta_hecha_v1` marca que ya terminó). El `access_token` nunca se guarda.
+- El precio de `p11` (99, 125 o 199) se sortea una vez y queda guardado.
+- **Imagen para compartir**: `python3 portada/generar_encuesta_imagen.py` (Playwright) escribe `compartir/encuesta.<huella>.jpg`,
+  borra la anterior y actualiza los `<meta>` de la página.
+- **Pruebas**: `python3 portada/encuesta/probar.py [--capturas]` (Playwright; sirve `portada/` en 127.0.0.1 y simula la API).
+- `generar_encuesta_imagen.py` y `encuesta/probar.py` **no son parte del sitio**: el workflow de publicar debe quitarlos del paquete
+  (junto a `comprobar.py` y `LEEME.md`): `rm -f "$pkg/generar_encuesta_imagen.py" "$pkg/encuesta/probar.py"`.
