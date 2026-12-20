@@ -53,7 +53,7 @@ on:
         description: 'Quién envía los códigos: gmail = el Gmail de siempre (secretos SMTP_*) · zepto = ZeptoMail desde codigos@misan.do (secreto ZEPTO_SMTP_PASS)'
         type: choice
         options: [gmail, zepto]
-        default: gmail
+        default: zepto
 
 permissions:
   contents: read
