@@ -2,7 +2,7 @@
 -- Personas del seed: 1 Yokasta (dueña, se le da el acceso aquí) · 6 Marisol (cuenta normal).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(50);
 
 create function pg_temp.como(p uuid, aal text default 'aal2') returns void language plpgsql as $f$
 begin
@@ -75,9 +75,10 @@ reset role;
 select is((select terminada from public.encuesta_respuestas where id = pg_temp.e(1)), true, 'terminada no vuelve a false');
 select pg_temp.desde('203.0.113.99');
 select pg_temp.como(null);
-select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(1), '{"p1":"z"}'::jsonb, null, null, false, null) $$), 'ENCUESTA_AJENA', 'Otra huella no puede pisar la fila');
+select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(1), '{"p1":"z"}'::jsonb, null, null, false, null) $$), 'ok', 'Otra huella con el mismo id actualiza (no falla)');
 reset role;
-select is((select respuestas ->> 'p1' from public.encuesta_respuestas where id = pg_temp.e(1)), 'a', 'La fila ajena quedó intacta');
+select is((select respuestas ->> 'p1' from public.encuesta_respuestas where id = pg_temp.e(1)), 'z', 'La fila quedó actualizada');
+select is((select count(*)::int from public.encuesta_respuestas where id = pg_temp.e(1)) || '|' || (select huella = public.huella_del_visitante() from public.encuesta_respuestas where id = pg_temp.e(1))::text, '1|false', 'No duplica y la huella guardada sigue siendo la de la creación');
 
 -- ===== 5. Dejar correo =====
 select pg_temp.como(null);
@@ -88,12 +89,21 @@ select is(pg_temp.err($$ select public.encuesta_dejar_correo(pg_temp.e(50), true
 reset role;
 select is((select concat_ws('|', correo, permiso::text, correo_confirmado is not null, persona_id) from public.encuesta_respuestas where id = pg_temp.e(1)), 'encuestada@ejemplo.org|true|t|' || pg_temp.p(7), 'Correo tomado de auth.users');
 
--- ===== 6. Ritmo: 5 ids nuevos por huella en 24 h =====
+-- ===== 6. Ritmo: 300 ids nuevos por huella en 24 h =====
 select pg_temp.desde('203.0.113.60');
+reset role;
+insert into public.encuesta_respuestas (id, huella)
+select ('e9500000-0000-4000-8000-1000000000' || lpad(n::text, 2, '0'))::uuid, public.huella_del_visitante() from generate_series(1, 99) n;
+insert into public.encuesta_respuestas (id, huella)
+select ('e9500000-0000-4000-8000-2000000000' || lpad(n::text, 2, '0'))::uuid, public.huella_del_visitante() from generate_series(1, 99) n;
+insert into public.encuesta_respuestas (id, huella)
+select ('e9500000-0000-4000-8000-3000000000' || lpad(n::text, 2, '0'))::uuid, public.huella_del_visitante() from generate_series(1, 99) n;
 select pg_temp.como(null);
-select public.encuesta_guardar(pg_temp.e(10 + n), '{}'::jsonb, null, null, false, null) from generate_series(1, 5) n;
-select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(20), '{}'::jsonb, null, null, false, null) $$), 'ENCUESTA_DEMASIADAS', 'El 6.º id nuevo de la misma huella falla');
-select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(11), '{"p1":"a"}'::jsonb, null, null, false, null) $$), 'ok', 'Actualizar un id existente no cuenta como nuevo');
+select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(20), '{}'::jsonb, null, null, false, null) $$), 'ok', 'Con 297 ids de la huella, el siguiente pasa');
+select public.encuesta_guardar(pg_temp.e(21), '{}'::jsonb, null, null, false, null);
+select public.encuesta_guardar(pg_temp.e(22), '{}'::jsonb, null, null, false, null);
+select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(23), '{}'::jsonb, null, null, false, null) $$), 'ENCUESTA_DEMASIADAS', 'Con 300 ids de la huella, el 301.º falla');
+select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(20), '{"p1":"a"}'::jsonb, null, null, false, null) $$), 'ok', 'Actualizar un id existente no cuenta como nuevo');
 
 -- ===== 7. admin_encuesta =====
 select pg_temp.como(null);

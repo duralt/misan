@@ -1,6 +1,7 @@
 -- Encuesta pública de misan.do/encuesta (12 preguntas de selección). Solo se entra por RPC: la tabla tiene RLS y ninguna política.
 -- El id lo genera el cliente; la página guarda tras cada respuesta (guardado parcial, upsert por id).
--- La huella del visitante (huella_del_visitante, misma del reporte sin sesión) impide que otro visitante pise una fila ajena y limita el ritmo.
+-- La huella del visitante (huella_del_visitante, misma del reporte sin sesión) solo limita el ritmo de filas nuevas (300 por huella en 24 h, por CGNAT).
+-- Actualizar una fila existente NO exige la misma huella: quien conoce el id (UUID aleatorio) puede seguir guardando aunque cambie de IP. La huella guardada es la de la creación.
 -- La nota de más de 500 letras se RECHAZA (ENCUESTA_NOTA_LARGA), no se recorta.
 create table public.encuesta_respuestas (
   id uuid primary key,
@@ -30,7 +31,7 @@ declare
   v_k text; v_v jsonb; v_e jsonb;
   v_nota text := nullif(trim(coalesce(p_nota, '')), '');
   v_origen text := case when p_origen ~ '^[A-Za-z0-9_-]{1,40}$' then p_origen else null end;
-  v_h text; v_existe boolean; v_n int;
+  v_h text; v_existe boolean;
 begin
   if p_id is null then raise exception 'ENCUESTA_ID'; end if;
   if jsonb_typeof(v_r) <> 'object' then raise exception 'ENCUESTA_RESPUESTAS'; end if;
@@ -53,8 +54,8 @@ begin
   v_h := public.huella_del_visitante();
   select true into v_existe from public.encuesta_respuestas e where e.id = p_id;
   if v_existe is null then
-    -- Fila nueva: topes por visitante (5 ids nuevos en 24 h) y generales (3000 filas nuevas en 24 h).
-    if (select count(*) from public.encuesta_respuestas e where e.huella = v_h and e.creada > now() - interval '24 hours') >= 5 then raise exception 'ENCUESTA_DEMASIADAS'; end if;
+    -- Fila nueva: topes por visitante (300 ids nuevos en 24 h) y generales (3000 filas nuevas en 24 h).
+    if (select count(*) from public.encuesta_respuestas e where e.huella = v_h and e.creada > now() - interval '24 hours') >= 300 then raise exception 'ENCUESTA_DEMASIADAS'; end if;
     if (select count(*) from public.encuesta_respuestas e where e.creada > now() - interval '24 hours') >= 3000 then raise exception 'ENCUESTA_LLENA'; end if;
   end if;
 
@@ -62,10 +63,7 @@ begin
   values (p_id, v_r, p_precio, v_nota, coalesce(p_terminada, false), v_origen, v_h)
   on conflict (id) do update
     set respuestas = excluded.respuestas, precio_mostrado = excluded.precio_mostrado, nota = excluded.nota,
-        terminada = t.terminada or excluded.terminada, origen = excluded.origen, actualizada = now()
-    where t.huella = excluded.huella;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then raise exception 'ENCUESTA_AJENA'; end if;
+        terminada = t.terminada or excluded.terminada, origen = excluded.origen, actualizada = now();
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.encuesta_guardar(uuid, jsonb, integer, text, boolean, text) from public;
