@@ -118,11 +118,11 @@ insert into public.encuesta_respuestas (id, creada, respuestas, precio_mostrado,
   (pg_temp.e(33), now() - interval '10 days', '{"p1":"d","p2":"e","p3":"c","p11":"tal_vez"}', 125, '', false, 'h3', 'dos@ejemplo.org', false, now() - interval '2 hours'),
   (pg_temp.e(34), now() - interval '9 days', '{"p2":"b"}', 199, 'Muy caro', false, 'h4', null, false, null);
 select pg_temp.como(pg_temp.p(1));
-select is((public.admin_encuesta() - 'notas' - 'correos' - 'preguntas' - 'precio' - 'cruce_personas_frecuencia'), '{"total":4,"terminadas":2,"con_correo":2,"con_permiso":1,"ultimos_7_dias":2}'::jsonb, 'Totales');
+select is((public.admin_encuesta() - 'notas' - 'correos' - 'preguntas' - 'precio' - 'cruce_personas_frecuencia' - 'filtro' - 'repetidas_quitadas' - 'de_prueba' - 'origenes' - 'por_dia'), '{"total":4,"terminadas":2,"con_correo":2,"con_permiso":1,"ultimos_7_dias":2}'::jsonb, 'Totales');
 select is(public.admin_encuesta() -> 'preguntas' -> 'p1', '{"a":2,"d":1}'::jsonb, 'Conteo p1');
 select is(public.admin_encuesta() -> 'preguntas' -> 'p9', '{"x":2,"y":1}'::jsonb, 'Conteo p9 (arreglo: cada elemento cuenta)');
 select is(public.admin_encuesta() -> 'preguntas' -> 'p5', '{}'::jsonb, 'Pregunta sin respuestas: objeto vacío');
-select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":1},"125":{"si":0,"tal_vez":1,"no":0},"199":{"si":0,"tal_vez":0,"no":0}}'::jsonb, 'Precio por respuesta de p11');
+select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":1,"total":2},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"199":{"si":0,"tal_vez":0,"no":0,"total":0}}'::jsonb, 'Precio por respuesta de p11');
 select is(public.admin_encuesta() -> 'cruce_personas_frecuencia', '{"b|c":2,"e|c":1}'::jsonb, 'Cruce p2|p3');
 select is(public.admin_encuesta() -> 'notas' -> 0 ->> 'nota', 'Buena idea', 'Notas: la más nueva primero');
 select is(jsonb_array_length(public.admin_encuesta() -> 'notas'), 2, 'Dos notas no vacías');
@@ -140,8 +140,8 @@ insert into public.encuesta_respuestas (id, creada, respuestas, precio_mostrado,
   (pg_temp.e(64), now(), '{"p1":"nunca_pero","p11":"si"}', 199, null, false, 'instagram', 'g4', null, false, null),
   (pg_temp.e(65), now(), '{"p1":"organizo","p11":"si"}', 99, null, true, 'prueba', 'g5', null, false, null);
 select pg_temp.como(pg_temp.p(1));
-select is((public.admin_encuesta() ->> 'total')::int, 4, 'Prueba no cuenta por defecto y las dos de un mismo correo cuentan una');
-select is((public.admin_encuesta(true, false, 'todos', true) ->> 'total')::int, 5, 'Con p_con_prueba sí cuenta la de prueba');
+select is((public.admin_encuesta() ->> 'total')::int, 3, 'Prueba no cuenta por defecto y las dos de un mismo correo cuentan una');
+select is((public.admin_encuesta(true, false, 'todos', true) ->> 'total')::int, 4, 'Con p_con_prueba sí cuenta la de prueba');
 select is((public.admin_encuesta() ->> 'repetidas_quitadas')::int, 1, 'repetidas_quitadas = 1');
 select is((public.admin_encuesta() ->> 'de_prueba')::int, 1, 'de_prueba cuenta la fila de prueba de toda la tabla');
 select is(public.admin_encuesta(true, false, 'todos', true) ->> 'de_prueba', '1', 'de_prueba igual con p_con_prueba');
