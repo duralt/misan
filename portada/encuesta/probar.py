@@ -137,7 +137,7 @@ def p8_a_final(page):
 def p11_a_final(page):
     t = titulo(page)
     m = re.search(r"RD\$(\d+) al mes", t)
-    exige(m and int(m.group(1)) in (99, 125, 199), "precio fuera de 99/125/199 en p11: " + t)
+    exige(m and int(m.group(1)) in (125, 150, 199), "precio fuera de 125/150/199 en p11: " + t)
     foto(page, "05-precio")
     toca(page, "Tal vez"); espera_h1(page, TIT["p12"])
     sin_desborde(page, "p12")
@@ -150,7 +150,7 @@ def valida_cuerpos(api, donde):
     ids = {b["p_id"] for b in api.guardar}
     exige(len(ids) == 1 and re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", ids.copy().pop()), "p_id no es UUID v4 estable (%s): %s" % (donde, ids))
     precios = {b["p_precio"] for b in api.guardar}
-    exige(len(precios) == 1 and precios <= {99, 125, 199}, "p_precio cambió o no es 99/125/199 (%s): %s" % (donde, precios))
+    exige(len(precios) == 1 and precios <= {125, 150, 199}, "p_precio cambió o no es 125/150/199 (%s): %s" % (donde, precios))
     for b in api.guardar:
         exige(set(b) == {"p_id", "p_respuestas", "p_precio", "p_nota", "p_terminada", "p_origen"}, "claves del cuerpo: %s" % sorted(b))
         exige(isinstance(b["p_terminada"], bool), "p_terminada debe ser booleano")

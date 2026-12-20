@@ -2,7 +2,7 @@
 -- Personas del seed: 1 Yokasta (dueña, se le da el acceso aquí) · 6 Marisol (cuenta normal).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(68);
 
 create function pg_temp.como(p uuid, aal text default 'aal2') returns void language plpgsql as $f$
 begin
@@ -61,6 +61,7 @@ select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{"p1":["a
 select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{"p1":[1]}'::jsonb, null, null, false, null) $$), 'ENCUESTA_VALOR', 'elemento no texto');
 select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{"p1":"aaaaaaaaaaaaaaaaaaaaa"}'::jsonb, null, null, false, null) $$), 'ENCUESTA_VALOR', 'valor de 21 letras');
 select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{}'::jsonb, 100, null, false, null) $$), 'ENCUESTA_PRECIO', 'precio 100');
+select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{}'::jsonb, 150, null, false, null) $$), 'ok', 'precio 150 sí');
 select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{}'::jsonb, null, repeat('n', 501), false, null) $$), 'ENCUESTA_NOTA_LARGA', 'nota de 501 se rechaza');
 select is(pg_temp.err($$ select public.encuesta_guardar(pg_temp.e(2), '{}'::jsonb, 99, repeat('n', 500), false, 'mal origen!') $$), 'ok', 'nota de 500 y precio 99 sí; origen malo no falla');
 reset role;
@@ -122,7 +123,7 @@ select is((public.admin_encuesta() - 'notas' - 'correos' - 'preguntas' - 'precio
 select is(public.admin_encuesta() -> 'preguntas' -> 'p1', '{"a":2,"d":1}'::jsonb, 'Conteo p1');
 select is(public.admin_encuesta() -> 'preguntas' -> 'p9', '{"x":2,"y":1}'::jsonb, 'Conteo p9 (arreglo: cada elemento cuenta)');
 select is(public.admin_encuesta() -> 'preguntas' -> 'p5', '{}'::jsonb, 'Pregunta sin respuestas: objeto vacío');
-select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":1,"total":2},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"199":{"si":0,"tal_vez":0,"no":0,"total":0}}'::jsonb, 'Precio por respuesta de p11');
+select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":1,"total":2},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"150":{"si":0,"tal_vez":0,"no":0,"total":0},"199":{"si":0,"tal_vez":0,"no":0,"total":0}}'::jsonb, 'Precio por respuesta de p11');
 select is(public.admin_encuesta() -> 'cruce_personas_frecuencia', '{"b|c":2,"e|c":1}'::jsonb, 'Cruce p2|p3');
 select is(public.admin_encuesta() -> 'notas' -> 0 ->> 'nota', 'Buena idea', 'Notas: la más nueva primero');
 select is(jsonb_array_length(public.admin_encuesta() -> 'notas'), 2, 'Dos notas no vacías');
@@ -155,7 +156,7 @@ select is(public.admin_encuesta() -> 'origenes', '{"whatsapp":1,"(sin origen)":1
 select is(public.admin_encuesta() -> 'por_dia', jsonb_build_array(
   jsonb_build_object('dia', to_char((now() - interval '2 days') at time zone 'America/Santo_Domingo', 'YYYY-MM-DD'), 'n', 1),
   jsonb_build_object('dia', to_char(now() at time zone 'America/Santo_Domingo', 'YYYY-MM-DD'), 'n', 2)), 'por_dia ascendente, solo días con filas');
-select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":0,"total":1},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"199":{"si":1,"tal_vez":0,"no":0,"total":1}}'::jsonb, 'precio con total');
+select is(public.admin_encuesta() -> 'precio', '{"99":{"si":1,"tal_vez":0,"no":0,"total":1},"125":{"si":0,"tal_vez":1,"no":0,"total":1},"150":{"si":0,"tal_vez":0,"no":0,"total":0},"199":{"si":1,"tal_vez":0,"no":0,"total":1}}'::jsonb, 'precio con total');
 select is(public.admin_encuesta(true, false, 'todos', true) -> 'precio' -> '99', '{"si":2,"tal_vez":0,"no":0,"total":2}'::jsonb, 'precio.total con prueba incluida');
 select is(public.admin_encuesta() -> 'filtro', '{"solo_confirmadas":false,"grupo":"todos","con_prueba":false}'::jsonb, 'filtro es eco de lo pedido');
 

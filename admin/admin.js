@@ -1962,7 +1962,7 @@
     if (p.length !== 3) { return String(s || '—'); }
     return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
   }
-  var PRECIOS_ENC = ['99', '125', '199'];
+  var PRECIOS_ENC = ['125', '150', '199'];
   var estEnc = { confirmadas: false, grupo: 'todos' };
   var LIMITE_NOTAS = 20;
   function pctEnc(n, total) { return total > 0 ? Math.round(n / total * 100) : 0; }
@@ -2009,7 +2009,7 @@
   /* ¿Cuánto pagarían?: una barra apilada Sí / Tal vez / No por precio. */
   function bloquePrecio(pr) {
     var claves = PRECIOS_ENC.slice();
-    Object.keys(pr).forEach(function (k) { if (claves.indexOf(k) === -1) { claves.push(k); } });
+    Object.keys(pr).forEach(function (k) { var x = pr[k] || {}; if (claves.indexOf(k) === -1 && ((x.total | 0) > 0 || (x.si | 0) + (x.tal_vez | 0) + (x.no | 0) > 0)) { claves.push(k); } });
     claves.sort(function (a, b) { return Number(a) - Number(b); });
     var sec = h('section', { class: 'ficha enc-precio', 'aria-label': '¿Cuánto pagarían?' }, h('h2', { class: 'enc-titulo', text: '¿Cuánto pagarían?' }));
     var mejor = null;
