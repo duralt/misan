@@ -80,7 +80,7 @@ def foto(page, nombre):
 
 def espera_h1(page, fragmento):
     page.locator("main h1", has_text=fragmento).wait_for(timeout=5000)
-    page.wait_for_timeout(60)
+    page.wait_for_timeout(350)  # pasa el candado de transición (300 ms)
 
 
 def toca(page, texto):
@@ -100,7 +100,7 @@ RUTA = [  # (pregunta, texto de la respuesta, código esperado)
     ("p7", "Dos", "2"),
 ]
 TIT = {"p1": "¿Organizas sanes", "p2": "¿Cuántas personas", "p3": "¿Cada cuánto", "p4": "¿De cuánto", "p5": "¿En qué moneda",
-       "p6": "¿Cuánto dura", "p7": "¿Cuántos sanes", "p8": "¿Cómo llevan", "p9": "¿Qué te da más", "p10": "¿Quien organiza",
+       "p6": "¿Cuánto dura", "p7": "¿Cuántos sanes", "p8": "¿Cómo llevan", "p9": "¿Qué te da más", "p10": "¿La persona que organiza",
        "p11": "Que MiSan mande", "p12": "¿Qué teléfono", "f1": "¿Te gustaría organizar"}
 
 
@@ -385,6 +385,56 @@ def t_llena(pw, w, h):
     pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
     toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "No")
     pg.locator("#err", has_text="ya recibió todas las respuestas").wait_for()
+    b.close()
+
+
+@prueba("candado de transición, marcas al volver y limpieza al cambiar de grupo")
+def t_candado(pw, w, h):
+    b, pg, errs = nuevo(pw, w, h)
+    api = Api(); api.instala(pg)
+    pg.goto(PAG); pg.locator("button", has_text="Empezar").click(); espera_h1(pg, TIT["p1"])
+    # toque doble en una opción de una sola respuesta: avanza una vez y manda un solo POST
+    pg.locator(".op", has_text="Organizo").dblclick(); espera_h1(pg, TIT["p2"])
+    pg.wait_for_timeout(400)
+    exige(sum(1 for x in api.guardar if x["p_respuestas"] == {"p1": "organizo"}) == 1, "doble toque mandó POST repetido: %s" % [x["p_respuestas"] for x in api.guardar])
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0, "p2 debe quedar sin marcar tras el doble toque")
+    for t, s in [("Hasta 5", "p3"), ("Cada semana", "p4"), ("RD$10,000 o más", "p5"), ("En pesos", "p6"), ("Menos de 3 meses", "p7"), ("Uno", "p8")]:
+        toca(pg, t); espera_h1(pg, TIT[s])
+    # doble clic rápido en «Seguir» de p8: avanza UNA pregunta y p9 queda sin marcar
+    toca(pg, "En Excel")
+    pg.locator("button", has_text="Seguir").dblclick(); espera_h1(pg, TIT["p9"])
+    pg.wait_for_timeout(400)
+    exige(titulo(pg).startswith(TIT["p9"]), "debe quedar en p9: " + titulo(pg))
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0 and "p9" not in api.guardar[-1]["p_respuestas"], "p9 debe quedar sin nada marcado")
+    # «Atrás» doble: retrocede solo una
+    pg.locator("button.atras").dblclick(); espera_h1(pg, TIT["p8"]); pg.wait_for_timeout(400)
+    exige(titulo(pg).startswith(TIT["p8"]), "doble «Atrás» retrocedió de más: " + titulo(pg))
+    # cambiar de grupo en p1 limpia p2–p12
+    for _ in range(7):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    espera_h1(pg, TIT["p1"])
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"])
+    exige(pg.locator(".op[aria-pressed=true]").count() == 0, "el filtro empieza sin marcar")
+    pg.wait_for_timeout(300)
+    exige(api.guardar[-1]["p_respuestas"] == {"p1": "nunca"}, "al pasar a «nunca» se limpian p2–p12: %s" % api.guardar[-1]["p_respuestas"])
+    toca(pg, "Tal vez"); espera_h1(pg, TIT["p11"])
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["f1"])
+    exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Tal vez"], "al volver al filtro se ve marcada su respuesta")
+    pg.locator("button.atras").click(); espera_h1(pg, TIT["p1"])
+    exige(pg.locator(".op[aria-pressed=true]").all_inner_texts() == ["Nunca he estado en uno"], "al volver a p1 se ve marcado «Nunca»")
+    toca(pg, "Nunca he estado en uno"); espera_h1(pg, TIT["f1"]); toca(pg, "Sí"); espera_h1(pg, TIT["p11"])
+    toca(pg, "No"); espera_h1(pg, TIT["p12"])
+    for _ in range(3):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    espera_h1(pg, TIT["p1"])
+    toca(pg, "Participo"); espera_h1(pg, TIT["p2"]); pg.wait_for_timeout(300)
+    exige(api.guardar[-1]["p_respuestas"] == {"p1": "participo"}, "al salir de «nunca» se limpian p11 y p12: %s" % api.guardar[-1]["p_respuestas"])
+    # el enlace «Privacidad» mide al menos 48 px
+    caja = pg.locator(".pie a").bounding_box()
+    exige(caja["height"] >= 48 and caja["width"] >= 48, "«Privacidad» mide %s" % caja)
+    # el contenedor de errores existe siempre (no display:none)
+    exige(pg.locator("#err").evaluate("e=>getComputedStyle(e).display") != "none", "#err no debe ir con display:none")
+    valida_cuerpos(api, "candado")
     b.close()
 
 
