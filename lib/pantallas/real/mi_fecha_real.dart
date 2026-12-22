@@ -157,11 +157,16 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final ThemeData t = Theme.of(context);
     final ColoresMiSan k = context.col;
     final String la = s.pidieron == 1 ? 'la pidió 1 persona' : 'la pidieron ${s.pidieron} personas';
+    // Tras un cambio de turno esa fecha ya no es la mía: se dice qué pedí, sin decir que me tocó.
+    final bool sigueMia = _misCobros(san).any((int i) => DateUtils.isSameDay(san.fechasCobro[i], d));
+    final String cuantas = 'L${la.substring(1)} y cabían ${s.cabian}';
     final String resto = !s.salio
-        ? '. L${la.substring(1)} y cabían ${s.cabian}: se sorteó y no saliste.'
-        : s.pidieron > s.cabian
-            ? ' y saliste: $la y cabían ${s.cabian}.'
-            : ' y te tocó.';
+        ? '. $cuantas: se sorteó y no saliste.'
+        : !sigueMia
+            ? (s.pidieron > s.cabian ? '. $cuantas.' : '.')
+            : s.pidieron > s.cabian
+                ? ' y saliste: $la y cabían ${s.cabian}.'
+                : ' y te tocó.';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(

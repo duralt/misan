@@ -212,6 +212,19 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('«Tu fecha de cobro» tras un cambio: dice lo que pedí, sin «te tocó» con la fecha vieja',
+      (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.respuestasRpc['mi_sorteo'] = <String, Object?>{'pidio_fecha': '2030-01-15', 'salio': true, 'pidieron': 1, 'cabian': 2};
+    prepararReal(f);
+    await abrir(tester, '/mi-fecha/s-1');
+    expect(find.text('Te toca el 15 de febrero'), findsOneWidget);
+    expect(find.text('Pediste el 15 de enero.'), findsOneWidget);
+    expect(find.textContaining('te tocó'), findsNothing);
+    await cerrar(tester);
+  });
+
   testWidgets('tomar más números: «Tomar» llama a tomar_mas', (WidgetTester tester) async {
     final ServidorFalso f = servidorConSesion();
     ponerSanDeEjemplo(f);
