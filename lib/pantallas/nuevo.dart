@@ -1649,8 +1649,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               children: <Widget>[
                 _opcion('Que lo sortee la app', textoSubtituloSorteo(_porFecha),
                     !_aMano && _marca(_Q.orden), () {
-                  _orden = OrdenSan.sorteo;
-                  _avanzar();
+                  // Solo marca: se sigue con «Seguir», para que se vea el interruptor de abajo antes de pasar.
+                  setState(() {
+                    _orden = OrdenSan.sorteo;
+                    _vistas.add(_Q.orden.name);
+                  });
                 }),
                 if (!(_marca(_Q.orden) && _aMano))
                   Padding(

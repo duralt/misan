@@ -100,7 +100,11 @@ Future<void> llegarAlResumen(
     await seguirPregunta(tester);
     await durarFechas(tester, porFecha == null ? null : int.parse(numeros ?? '100') ~/ int.parse(porFecha));
     if (pideFecha) await tocarTexto(tester, 'Dejar que cada quien diga cuándo prefiere cobrar');
-    if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) await tocarTexto(tester, orden);
+    if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) {
+      await tocarTexto(tester, orden);
+      // El sorteo solo se marca (ahí está el interruptor de la fecha preferida): se sigue con «Seguir».
+      if (orden == 'Que lo sortee la app') await seguirPregunta(tester);
+    }
     if (find.text('Sin tope').evaluate().isNotEmpty && maximoMenos == null) {
       await tocarTexto(tester, 'Sin tope');
     } else if (maximoMenos == null) {

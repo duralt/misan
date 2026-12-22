@@ -461,6 +461,7 @@ void main() {
     expect(find.text(textoSubtituloSorteo(1)), findsOneWidget);
     expect(textoSubtituloSorteo(4), 'MiSan sortea las fechas. Cada persona lleva hasta 4 números y los cobra todos el mismo día.');
     await tocarTexto(tester, 'Que lo sortee la app');
+    await seguirPregunta(tester); // por números, el sorteo espera «Seguir»
     expect(find.text('¿Cuántos números puede llevar una persona?'), findsOneWidget);
     expect(find.textContaining('Con sorteo, cada persona lleva hasta 1 número.'), findsOneWidget);
     expect(find.text('Sin tope'), findsNothing);
