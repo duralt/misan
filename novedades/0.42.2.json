@@ -1,0 +1,12 @@
+{
+  "version": "0.42.2",
+  "fecha": "2026-12-22",
+  "nuevo": [
+    "En la invitación, «¿Cuántos números quieres llevar?» ahora sale arriba y con botones más grandes.",
+    "Al crear un san por números, la opción de dejar que cada quien diga cuándo prefiere cobrar va junto a «Que lo sortee la app»."
+  ],
+  "arreglado": [
+    "El resumen «Así queda tu san» se lee mejor: cada dato en un solo renglón.",
+    "Textos más claros en la invitación y en el paso a paso."
+  ]
+}
