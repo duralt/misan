@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/personas_san.dart';
-import 'package:misan/real/sesion_real.dart' show guardarInvitacion;
+import 'package:misan/real/sesion_real.dart' show guardarInvitacion, usarAlmacenDeInvitacion;
 import 'package:misan/widgets/seleccion.dart';
 
 import 'nuevo_ayuda.dart';
@@ -108,6 +109,8 @@ void main() {
 
   testWidgets('P2: en la invitación pendiente de Inicio, «San …» no se lee «al san San …»',
       (WidgetTester tester) async {
+    usarAlmacenDeInvitacion(AlmacenEnMemoria());
+    addTearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
     for (final (String, String) caso in <(String, String)>[
       ('San de la oficina', 'Berta Luna te invitó a San de la oficina'),
       ('Navidad', 'Berta Luna te invitó al san Navidad'),
@@ -129,7 +132,6 @@ void main() {
       expect(find.text(caso.$2), findsOneWidget);
       await cerrar(tester);
     }
-    guardarInvitacion(null);
   });
 
   test('P2 y P3: las frases', () {
