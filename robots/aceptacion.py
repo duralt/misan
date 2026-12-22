@@ -8,7 +8,7 @@ y al final `ACEPTACION RESUMEN: n pasan, m fallan`.
 
 Se ejecuta con su flujo (.github/workflows/aceptacion.yml) o en local:
     APP_URL=https://…/ NAVEGADOR=webkit ACEPTACION_SOLO='R4|R9' python3 robots/aceptacion.py
-ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos los R…; los G… (galería de capturas, p. ej. `^G1$`) solo corren si se nombran).
+ACEPTACION_SOLO: expresión con los recorridos a correr (vacío = todos los R…; los G… (galerías de capturas, p. ej. `^G1$` o `^G2$`) solo corren si se nombran).
 La dirección base sale de la variable de entorno APP_URL (por defecto la beta). Cada recorrido usa sus propias cuentas robot
 (hay tope de 10 sanes nuevos al día por cuenta). Reutiliza las funciones de galeria.py.
 """
@@ -148,6 +148,39 @@ def ida_y_vuelta_del_nombre(p, nombre):
     tocar(p, r"^Seguir$", espera=8)
 
 
+def sigue_en_orden(p):
+    """¿Sigue en pantalla «¿Cómo se decide…?» con su opción del sorteo?"""
+    return (pregunta_actual(p) or "").startswith("¿Cómo se decide") and hay(p, r"^Que lo sortee la app")
+
+
+def sortear_y_seguir(p):
+    """Toca «Que lo sortee la app». Desde la 0.42.2, en el san por números solo se MARCA y hay que tocar «Seguir»; en la app de
+    antes (y en «igual para todos») avanza sola: en ese caso no se hace nada más."""
+    tocar(p, r"^Que lo sortee la app", espera=8)
+    p.wait_for_timeout(1500)
+    if sigue_en_orden(p) and hay(p, r"^Seguir$|^Guardar y volver$"):
+        tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
+
+
+def marcar_sorteo_con_fecha(p):
+    """San por números: marca el sorteo y DESPUÉS enciende «Dejar que cada quien diga cuándo prefiere cobrar»; queda en esa
+    pregunta. Con la app de antes (el sorteo avanzaba solo) vuelve con «Atrás» y enciende el interruptor allí."""
+    rotulo = r"Dejar que cada quien diga cuándo prefiere cobrar"
+    tocar(p, r"^Que lo sortee la app", espera=8)
+    p.wait_for_timeout(1500)
+    if not sigue_en_orden(p):
+        tocar(p, r"^Atrás$|^Volver$", espera=8)
+        p.wait_for_timeout(1500)
+    sw = p.get_by_role("switch", name=re.compile(rotulo))
+    if sw.count():
+        u.pulsar(sw.first)
+    elif p.get_by_role("switch").count():
+        u.pulsar(p.get_by_role("switch").first)
+    else:
+        toco(p, rotulo, "orden: debe poder encenderse el interruptor de la fecha preferida")
+    p.wait_for_timeout(1000)
+
+
 def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=False, ida_y_vuelta=False):
     """Contesta UNA pregunta del paso a paso. `ida_y_vuelta` (solo R1): en «¿Cómo se llama?» prueba también el botón «Atrás» (0.41.1)."""
     if m.startswith("¿Cómo se llama"):
@@ -180,7 +213,10 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=Fals
     elif m.startswith("¿Quién reparte"):
         tocar(p, r"^Yo los asigno", espera=8)
     elif m.startswith("¿Cómo se decide"):
-        tocar(p, r"^Yo pongo las fechas" if a_mano else r"^Que lo sortee la app", espera=8)
+        if a_mano:
+            tocar(p, r"^Yo pongo las fechas", espera=8)
+        else:
+            sortear_y_seguir(p)
     elif m.startswith("¿A quién se le paga"):
         tocar(p, r"^A mí, y yo entrego", espera=8)
     elif m.startswith("¿Cobras comisión"):
@@ -4686,16 +4722,12 @@ def _r26_crear(D, nombre):
             _r26_ver(p, rotulo, "orden: debe estar el interruptor «Dejar que cada quien diga cuándo prefiere cobrar»")
             _r26_ver(p, r"No es seguro: si varios piden la misma fecha, se sortea entre ellos\.", "orden: debe salir la aclaración del interruptor")
             _r26_diag(p, "orden antes del interruptor")
-            sw = p.get_by_role("switch", name=re.compile(rotulo))
-            if sw.count():
-                u.pulsar(sw.first)
-            elif p.get_by_role("switch").count():
-                u.pulsar(p.get_by_role("switch").first)
-            else:
-                toco(p, rotulo, "orden: debe poder encenderse el interruptor de la fecha preferida")
-            p.wait_for_timeout(1000)
+            marcar_sorteo_con_fecha(p)   # como una persona: primero marca el sorteo y luego enciende el interruptor
             _r26_diag(p, "orden tras el interruptor")
-            tocar(p, r"^Que lo sortee la app", espera=8)
+            if sigue_en_orden(p) and hay(p, r"^Seguir$"):
+                tocar(p, r"^Seguir$", espera=8)
+            else:
+                sortear_y_seguir(p)
         elif t.startswith("¿Cuántos números puede"):
             tocar(p, r"^Hasta 2 números", espera=8)
         elif t.startswith("¿Quién reparte"):
@@ -5257,9 +5289,253 @@ def g1():
     print(f"G1 capturas tomadas: {len(capt)} de 23", flush=True)
 
 
+# ------------------------------------------------------------------ G2: galería de «Nuevo san» y de la invitación (NO es de aceptación)
+G2_CAPTURAS = (
+    # A. «Nuevo san», por números, sorteo, cada quien elige al entrar
+    "que-quieres-hacer", "nombre", "todos-lo-mismo", "cuota-numero", "cada-cuanto", "cada-cuanto-mensual", "primer-pago",
+    "cuantos-numeros", "duracion", "duracion-cambiada", "orden", "orden-sorteo-interruptor", "maximo", "maximo-otro",
+    "reparte", "a-quien", "comision", "resumen", "resumen-abajo",
+    # B. el san recién creado
+    "san-creado", "san-creado-abajo",
+    # C. invitación por el enlace general
+    "invitacion-arriba", "invitacion-abajo", "invitacion-preguntas", "invitacion-uno-mas", "fecha-me-da-igual",
+    "fecha-elegida", "tras-aceptar",
+    # D. «igual para todos»
+    "igual-todos-lo-mismo", "igual-cuota", "igual-cuantas-personas", "igual-orden", "igual-resumen", "igual-resumen-abajo",
+    "igual-invitacion-arriba")
+
+
+def g2():
+    """Solo toma capturas (teléfono, como R26) del paso a paso de «Nuevo san» y de la invitación. Corre solo si `ACEPTACION_SOLO`
+    lo nombra (`^G2$`). Cuentas, sanes y datos inventados. No falla por textos: lo que no sale queda en «DIAG G2» y sigue."""
+    capt, caben = [], []
+
+    def nom(clave):
+        return f"g2-{G2_CAPTURAS.index(clave) + 1:02d}-{clave}"
+
+    def diag(p, que):
+        try:
+            botones = re.sub(r"\s+", " ", u.botones(p))
+            print(f"DIAG G2 {que} — se lee: {pant(p, 900)}", flush=True)
+            print(f"DIAG G2 {que} — botones: {botones}", flush=True)
+        except Exception as ex:
+            print(f"DIAG G2 {que} — no se pudo leer: {u.limpio(ex)[:90]}", flush=True)
+
+    def motivo(ex):
+        return getattr(ex, "paso", None) or f"{type(ex).__name__} {u.limpio(ex)[:120]}"
+
+    def cap(p, clave):
+        try:
+            p.wait_for_timeout(600)
+            g.estable(p, 4)
+            os.makedirs(CAPTURAS_0420, exist_ok=True)
+            p.screenshot(path=os.path.join(CAPTURAS_0420, nom(clave) + ".png"))
+            volcar_png(nom(clave), p)
+            capt.append(clave)
+            print(f"DIAG G2 captura {nom(clave)}.png", flush=True)
+        except Exception as ex:
+            print(f"DIAG G2 captura {nom(clave)} NO salió: {u.limpio(ex)[:90]}", flush=True)
+
+    def cap_abajo(p, clave):
+        """Baja hasta el final; si la pantalla cambió, captura `clave`; luego vuelve arriba."""
+        try:
+            antes = p.screenshot()
+            g.rodar(p, 3500)
+            p.wait_for_timeout(900)
+            g.estable(p, 3)
+            if p.screenshot() != antes:
+                cap(p, clave)
+            else:
+                caben.append(clave)
+                print(f"DIAG G2 {nom(clave)}: la pantalla cabe entera (no hace falta)", flush=True)
+            g.rodar(p, -7000)
+            p.wait_for_timeout(600)
+        except Exception as ex:
+            print(f"DIAG G2 captura {nom(clave)} NO salió: {u.limpio(ex)[:90]}", flush=True)
+
+    def etapa(que, fn, p=None):
+        try:
+            fn()
+        except Exception as ex:
+            print(f"DIAG G2 {que}: {motivo(ex)}", flush=True)
+            pg = p() if p else None
+            if pg is not None:
+                diag(pg, que)
+
+    def paso_a_paso(p, por_numeros, nombre):
+        """Recorre las preguntas capturando cada una al llegar; termina tras tocar «Crear san»."""
+        veces = {}
+        # primera palabra de la pregunta → nombre de su captura (nulo: idéntica a la del camino por números)
+        claves = {"¿Cómo se llama": ("nombre", None), "¿Todos llevan": ("todos-lo-mismo", "igual-todos-lo-mismo"),
+                  "¿De cuánto es": ("cuota-numero", "igual-cuota"), "¿Cada cuánto": ("cada-cuanto", None),
+                  "¿Cuándo es el primer": ("primer-pago", None), "¿Cuántos números tiene": ("cuantos-numeros", None),
+                  "¿Cuántas personas": (None, "igual-cuantas-personas"), "¿Cuántas fechas": ("duracion", None),
+                  "¿Cómo se decide": ("orden", "igual-orden"), "¿Cuántos números puede": ("maximo", None),
+                  "¿Quién reparte": ("reparte", None), "¿A quién se le paga": ("a-quien", None),
+                  "¿Cobras comisión": ("comision", None), "Así queda": ("resumen", "igual-resumen")}
+        for _ in range(30):
+            t = pregunta_actual(p)
+            if t is None:
+                p.wait_for_timeout(1500)
+                t = pregunta_actual(p)
+            if t is None:
+                diag(p, "pregunta no reconocida")
+                raise Falla("no se reconoce la pregunta")
+            veces[t] = veces.get(t, 0) + 1
+            if veces[t] > 3:
+                diag(p, f"no se pasa de «{t}»")
+                raise Falla(f"no se pasa de «{t}»")
+            print(f"DIAG G2 pregunta «{t}»", flush=True)
+            clave = next((v[0 if por_numeros else 1] for k, v in claves.items() if t.startswith(k)), None)
+            if clave and clave not in capt:
+                cap(p, clave)
+            try:
+                if t.startswith("Así queda"):
+                    cap_abajo(p, "resumen-abajo" if por_numeros else "igual-resumen-abajo")
+                    tocar(p, r"^Crear san$", espera=8)
+                    return
+                if t.startswith("¿Cada cuánto"):
+                    g.opt(p, r"^Mensual\b", 5)
+                    p.wait_for_timeout(800)
+                    if por_numeros and "cada-cuanto-mensual" not in capt:
+                        cap(p, "cada-cuanto-mensual")
+                    tocar(p, r"^Seguir$", espera=8)
+                elif por_numeros and t.startswith("¿Cuántas fechas"):
+                    etapa("duración: «Una fecha menos»", lambda: _r26_icono(p, "Una fecha menos", "Una fecha menos"), lambda: p)
+                    cap(p, "duracion-cambiada")
+                    tocar(p, r"^Seguir$", espera=8)
+                elif por_numeros and t.startswith("¿Cómo se decide"):
+                    etapa("orden: sorteo e interruptor", lambda: marcar_sorteo_con_fecha(p), lambda: p)
+                    if sigue_en_orden(p):
+                        cap(p, "orden-sorteo-interruptor")
+                    if sigue_en_orden(p) and hay(p, r"^Seguir$"):
+                        tocar(p, r"^Seguir$", espera=8)
+                    else:
+                        sortear_y_seguir(p)
+                elif por_numeros and t.startswith("¿Cuántos números puede"):
+                    if g.opt(p, r"^Pongo otro máximo", 8):
+                        p.wait_for_timeout(800)
+                        cap(p, "maximo-otro")
+                    else:
+                        diag(p, "sin «Pongo otro máximo»")
+                    tocar(p, r"^Hasta 2 números", espera=8)
+                elif t.startswith("¿Quién reparte"):
+                    tocar(p, r"^Cada quien elige al entrar", espera=8)
+                else:
+                    responder(p, t, nombre, por_numeros)
+            except Exception as ex:
+                print(f"DIAG G2 al contestar «{t}»: {motivo(ex)}", flush=True)
+                diag(p, t)
+                g.opt(p, r"^Seguir$", 4)
+            p.wait_for_timeout(1500)
+        raise Falla("no se llegó a «Así queda tu san»")
+
+    def crear(D, nombre, por_numeros):
+        """Crea el san por la pantalla y devuelve (página, fila del san en la base)."""
+        p = g.abrir(D)
+        D.pagina = p
+        toco_nuevo_san(p)
+        if por_numeros:
+            cap(p, "que-quieres-hacer")
+        tocar(p, r"Crear un san", espera=10)
+        p.wait_for_timeout(2000)
+        paso_a_paso(p, por_numeros, nombre)
+        for _ in range(30):
+            filas = g.sdb(f"sanes?organizadora_id=eq.{D.id}&select=*") or []
+            if filas:
+                return p, filas[0]
+            p.wait_for_timeout(1000)
+        diag(p, "tras «Crear san»")
+        raise Falla("el san no quedó en la base")
+
+    def abrir_invitacion(I, clave):
+        pi = g.contexto(I)
+        I.pagina = pi
+        u.abrir_app(I, "#/u/" + clave.replace("-", "").upper())
+        try:
+            esperar(pi, r"te invita a su san|te invitó", espera=20)
+        except AssertionError:
+            diag(pi, "no salió la tarjeta de la invitación")
+        pi.wait_for_timeout(1500)
+        return pi
+
+    # ---- A y B. por números
+    E = {}
+    D = g.cuenta("g2d", "Carmen", "Díaz", creadas=g.CREADAS)
+
+    def por_numeros():
+        p, san = crear(D, "San G2", True)
+        E["s"] = san["id"]
+        try:
+            esperar(p, r"Para empezar faltan", espera=20)
+        except AssertionError:
+            diag(p, "pantalla del san recién creado")
+        p.wait_for_timeout(1500)
+        cap(p, "san-creado")
+        cap_abajo(p, "san-creado-abajo")
+    etapa("por números", por_numeros, lambda: D.pagina)
+    u.cerrar_contexto(D)
+
+    # ---- C. invitación por el enlace general (persona nueva)
+    I = g.cuenta("g2a", "Marta", "Reyes", creadas=g.CREADAS)
+
+    def invitacion():
+        exige("s" in E, "no hay san por números: sin invitación")
+        clave = g.clave_de(E["s"])
+        pi = abrir_invitacion(I, clave)
+        cap(pi, "invitacion-arriba")
+        cap_abajo(pi, "invitacion-abajo")
+        tocar(pi, r"^Aceptar invitación$", espera=10)
+        pi.wait_for_timeout(1500)
+        g.rodar(pi, -7000)   # en la app nueva la pregunta sale arriba (en la de antes, abajo: se busca)
+        pi.wait_for_timeout(600)
+        _r26_bajar_hasta(pi, r"¿Cuántos números quieres llevar\?")
+        cap(pi, "invitacion-preguntas")
+        etapa("invitación: «Uno más»", lambda: _r26_icono(pi, "Uno más", "Uno más"), lambda: pi)
+        cap(pi, "invitacion-uno-mas")
+        tocar(pi, r"^Seguir$", espera=10)
+        esperar(pi, r"¿Cuándo prefieres cobrar\?", espera=15)
+        pi.wait_for_timeout(1500)   # el botón queda apagado un momento
+        cap(pi, "fecha-me-da-igual")
+
+        def elegir():
+            st, x = u.http("POST", "/rest/v1/rpc/fechas_para_pedir", {"p_clave": clave}, llave=u.ANON)
+            dia = _r26_dia(x["fechas"][1]["fecha"])
+            _r26_bajar_hasta(pi, rf"\b{dia}\b")
+            tocar(pi, rf"^{dia}\b", espera=8)
+            pi.wait_for_timeout(800)
+            cap(pi, "fecha-elegida")
+        etapa("invitación: elegir una fecha", elegir, lambda: pi)
+        tocar(pi, r"^Aceptar invitación$", espera=10)
+        for _ in range(20):
+            if any(m.get("persona_id") == I.id and m.get("estado") == "activo" for m in _r26_miembros(E["s"])):
+                break
+            pi.wait_for_timeout(1000)
+        pi.wait_for_timeout(2000)
+        cap(pi, "tras-aceptar")
+    etapa("invitación", invitacion, lambda: I.pagina if "s" in E else None)
+    u.cerrar_contexto(I)
+
+    # ---- D. igual para todos
+    D2 = g.cuenta("g2e", "Julio", "Santana", creadas=g.CREADAS)
+    I2 = g.cuenta("g2b", "Rosa", "Peña", creadas=g.CREADAS)
+
+    def igual():
+        _, san = crear(D2, "San G2 igual", False)
+        u.cerrar_contexto(D2)
+        pi = abrir_invitacion(I2, g.clave_de(san["id"]))
+        cap(pi, "igual-invitacion-arriba")
+    etapa("igual para todos", igual, lambda: I2.pagina or D2.pagina)
+    u.cerrar_contexto(D2)
+    u.cerrar_contexto(I2)
+
+    print("DIAG G2 capturas: " + (", ".join(nom(c) for c in G2_CAPTURAS if c in capt) or "ninguna"), flush=True)
+    print("DIAG G2 faltan: " + (", ".join(nom(c) for c in G2_CAPTURAS if c not in capt and c not in caben) or "ninguna"), flush=True)
+
+
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("G1", g1)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("G1", g1), ("G2", g2)]
 PENDIENTES = {}
 
 

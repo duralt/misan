@@ -58,7 +58,7 @@ def paso_a_paso_numeros():
             g.foto(p, f"nuevo-{slug}" + ("-a-mano" if sin_tope else ""), f"Paso a paso: «{t}»" + (" (con fechas a mano: «Sin tope»)" if sin_tope else ""), "Nuevo san → Crear un san → … (por números)", abajo=False)
         if t.startswith("¿Cómo se decide") and not orden_hecho:
             orden_hecho = True
-            tocar(p, r"^Que lo sortee la app", espera=8)
+            A.sortear_y_seguir(p)
             p.wait_for_timeout(1500)
             t2 = A.pregunta_actual(p) or "?"
             g.foto(p, "nuevo-tras-sorteo", f"Tras elegir «Que lo sortee la app» sale: «{t2}»", "orden → Que lo sortee la app", abajo=False)
