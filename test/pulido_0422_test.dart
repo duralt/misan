@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/almacen/almacen_base.dart';
 import 'package:misan/main.dart';
 import 'package:misan/real/personas_san.dart';
+import 'package:misan/real/sesion_real.dart' show guardarInvitacion, usarAlmacenDeInvitacion;
 import 'package:misan/widgets/seleccion.dart';
 
 import 'nuevo_ayuda.dart';
@@ -98,13 +100,38 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('P2: un san llamado «San …» no se lee «al san San …»', (WidgetTester tester) async {
+  testWidgets('P7: al aceptar, la pregunta no repite quién invita ni el san', (WidgetTester tester) async {
     await aceptarInvitacion(tester, 'San de la oficina');
-    expect(find.text('Berta Luna te invitó a San de la oficina. ¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.text('¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.textContaining('te invitó'), findsNothing);
     await cerrar(tester);
-    await aceptarInvitacion(tester, 'Navidad');
-    expect(find.text('Berta Luna te invitó al san Navidad. ¿Estás de acuerdo?'), findsOneWidget);
-    await cerrar(tester);
+  });
+
+  testWidgets('P2: en la invitación pendiente de Inicio, «San …» no se lee «al san San …»',
+      (WidgetTester tester) async {
+    usarAlmacenDeInvitacion(AlmacenEnMemoria());
+    addTearDown(() => usarAlmacenDeInvitacion(const AlmacenNulo()));
+    for (final (String, String) caso in <(String, String)>[
+      ('San de la oficina', 'Berta Luna te invitó a San de la oficina'),
+      ('Navidad', 'Berta Luna te invitó al san Navidad'),
+    ]) {
+      final ServidorFalso f = servidorConSesion();
+      f.respuestasRpc['ver_invitacion'] = <Object?>[
+        <String, Object?>{
+          'nombre': caso.$1,
+          'modalidad': 'igual',
+          'frecuencia': 'quincenal',
+          'cuota': 1000,
+          'cupo': 6,
+          'organizadora': 'Berta Luna',
+          'lugares_libres': 2,
+        }
+      ];
+      guardarInvitacion('ABCDEFGH');
+      await abrir(tester, f, '/inicio');
+      expect(find.text(caso.$2), findsOneWidget);
+      await cerrar(tester);
+    }
   });
 
   test('P2 y P3: las frases', () {

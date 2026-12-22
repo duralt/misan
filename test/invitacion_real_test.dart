@@ -93,7 +93,7 @@ void main() {
     expect(invitacionPendiente, isNull);
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
-    expect(find.text('Berta Luna te invitó a San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.text('¿Estás de acuerdo?'), findsOneWidget);
     expect(find.text('Llevas 1 número: RD\$1,000 cada quincena.'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
