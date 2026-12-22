@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
-import '../../real/personas_san.dart' show textoTeInvito, textoVanEnInvitacion;
+import '../../real/personas_san.dart' show textoVanEnInvitacion;
 import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
@@ -716,10 +716,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         const SizedBox(height: 16),
         Semantics(
           header: true,
-          child: Text(
-            '${textoTeInvito(inv.organiza, inv.nombre)}. ¿Estás de acuerdo?',
-            style: t.textTheme.titleMedium,
-          ),
+          // Sin repetir quién invita ni el san: ya están justo arriba.
+          child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
         ),
         const SizedBox(height: 8),
         if (!inv.porNumeros)
