@@ -189,3 +189,10 @@ La base decide qué se manda y lo deja en `mensajes` (canal `whatsapp`); el serv
 - **Sorteo en grupos:** en un san por números `sortear_reparto` usa `repartir_grupos` (grupos grandes primero, hasta 20 intentos de 10000 pasos) y marca `entrada.metodo = 2`; `repetir_sorteo` rehace cada sorteo con el método con que se hizo. `repartir` no cambió. La fecha preferida no entra en la huella: cambiarla no permite repetir el sorteo.
 - **Después de la rifa:** un aviso `tu_fecha` por persona (su día y con quién puede cambiar) y `mi_sorteo(san)`.
 - **Números que sobran:** `ofrecer_libres(san)` (quien organiza) y `tomar_mas(san, números)`.
+
+## Editar el san y cambiar mis números (migración `20261223010000_editar_san.sql`, 0.43.0)
+
+- **`cambiar_mis_numeros(p_san uuid, p_numeros numeric)`**: la cantidad FINAL de números de quien llama (también quien organiza), en un san por números que se está formando y sin su fecha puesta. A quien organiza le llega `cambio_numeros` (`san_id`, `miembro_id`). La misma cantidad no hace nada.
+- **`editar_san(p_san uuid, p jsonb) returns jsonb`** (solo quien organiza, en formación): `p` trae solo lo que cambia, con los nombres y formatos de `crear_san` (`nombre`, `cuota`, `frecuencia`, `dias`, `primer_pago`, `cupo`, `numeros_por_fecha`, `tope_por_persona`, `tope_personas`, `ganancia_pct`, `pago_via`, `pide_fecha`). Con algún cobro puesto solo admite `nombre`. Avisa con un solo `san_cambiado` (`san_id`) a cada otro miembro con cuenta y devuelve `{"avisados": N}`.
+- Las reglas de los datos viven en `revisar_san` (interna), que comparten `crear_san` y `editar_san`.
+- `miembros.fecha_pref` sigue al día pedido: si ese día tiene otro `n` en el calendario nuevo, se actualiza; si ya no está, queda nulo.
