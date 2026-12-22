@@ -120,7 +120,7 @@ void main() {
       expect(find.text('¿Cobras comisión por organizar?'), findsOneWidget);
       await tocarTexto(tester, 'No');
       expect(find.text('Así queda tu san'), findsOneWidget);
-      expect(find.text('Cuándo se rifa'), findsOneWidget);
+      expect(find.text('¿Cuándo se rifa?'), findsOneWidget);
       expect(find.textContaining('Cuando se reúna el dinero'), findsOneWidget);
       await cerrar(tester);
     });

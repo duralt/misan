@@ -175,7 +175,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     }
 
     return Grupo(
-      titulo: 'Cómo preguntar',
+      titulo: '¿Cómo preguntar?',
       sangria: 72,
       hijos: <Widget>[
         opcion(0, 'Ahora, lo mando yo', null, IconoMiSan.invitacion,

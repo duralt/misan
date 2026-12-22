@@ -200,7 +200,7 @@ class MenuSan extends StatelessWidget {
         if (menuSanConExcel(san) && !sinAtajos)
           const PopupMenuItem<String>(value: 'excel', child: Text('Descargar Excel completo del san')),
         if (modoReal && formasDeCobro.disponible == true && (formasDeCobro.de(san.id)?.puedoCambiar ?? false))
-          const PopupMenuItem<String>(value: 'formaCobro', child: Text('Cómo cobro en este san')),
+          const PopupMenuItem<String>(value: 'formaCobro', child: Text('¿Cómo cobro en este san?')),
         if (modoReal && puedoOfrecerCambio(san))
           const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
         if (modoReal && admin)

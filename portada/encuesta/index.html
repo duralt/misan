@@ -117,6 +117,7 @@ textarea.campo{min-height:96px;resize:vertical;line-height:1.4}
 .chk input:checked+.cj::after{content:"";position:absolute;left:6.5px;top:2.5px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .chk input:focus-visible+.cj{outline:3px solid var(--tinta);outline-offset:3px}
 .err{margin:12px 0 0;font-size:14.5px;font-weight:500;color:#8F2410}
+.sug{margin:8px 0 0}.sug .enl{background:none;border:0;padding:10px 0;min-height:44px;font:inherit;font-size:15px;font-weight:600;color:#8E2A1B;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .err:empty{margin:0;height:0;overflow:hidden}
 .cods{display:flex;gap:8px;margin-top:18px}
 .cd{flex:1;min-width:0;width:100%;height:56px;padding:0;text-align:center;border-radius:12px;border:1.5px solid var(--suave);background:#fff;font-size:24px;font-weight:600}
@@ -443,6 +444,7 @@ function pantallaFinal(){
   '<div class="tarjeta"><span class="pill">Un regalo por tu tiempo</span><h2 style="margin-top:10px">70 % de descuento en MiSan Plus</h2><p>Con Plus, MiSan manda los recordatorios por WhatsApp y lleva las cuentas por ti. Cuando salga, tus tres primeros meses pagas menos de la tercera parte. Deja tu correo: el descuento queda guardado en tu cuenta.</p>'+
   '<label class="sr" for="correo">Tu correo</label>'+
   '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tucorreo@ejemplo.com">'+
+  '<p class="sug" id="sug" hidden></p>'+
   '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>Quiero que MiSan me escriba a este correo.</span></label></div>'+
   '<p class="err" role="alert" id="err"></p>'+
   '<div class="acc fijo"><button type="button" class="btn" id="enviar">Enviar</button><button type="button" class="sec" id="sincorreo">Enviar sin correo</button></div>'+pieFinal());
@@ -453,6 +455,25 @@ function pantallaFinal(){
   nota.oninput=function(){S.nota=nota.value.slice(0,500);cuenta();persistir()};
   $app.querySelector('[data-atras]').onclick=function(){if(bloqueo)return;ir('p12')};
   var ocupado=false;
+  // «¿Quisiste decir …@gmail.com?»: solo sugiere; se corrige al tocarlo.
+  var sug=document.getElementById('sug');
+  function sugerido(m){
+    var i=m.lastIndexOf('@');if(i<1||/\s/.test(m))return null;
+    var d=m.slice(i+1).toLowerCase(),bien=['gmail.com','hotmail.com','outlook.com','yahoo.com','icloud.com','live.com','msn.com','hotmail.es','outlook.es','yahoo.es','me.com','mail.com','email.com','aol.com','ymail.com','gmx.com','proton.me','protonmail.com'];
+    if(d.length<5||d.indexOf('.')<0||/\.$/.test(d)||bien.indexOf(d)>=0)return null;
+    function dist(a,b){var t=[],x,y;for(x=0;x<=a.length;x++){t[x]=[x]}for(y=0;y<=b.length;y++){t[0][y]=y}
+      for(x=1;x<=a.length;x++)for(y=1;y<=b.length;y++){var c=a.charAt(x-1)===b.charAt(y-1)?0:1,v=Math.min(t[x-1][y]+1,t[x][y-1]+1,t[x-1][y-1]+c);
+        if(x>1&&y>1&&a.charAt(x-1)===b.charAt(y-2)&&a.charAt(x-2)===b.charAt(y-1))v=Math.min(v,t[x-2][y-2]+1);t[x][y]=v}
+      return t[a.length][b.length]}
+    var mejor=null,menor=99;
+    for(var k=0;k<7;k++){var q=dist(d,bien[k]),tope=bien[k].length>=9?2:1;if(q<=tope&&q<menor){menor=q;mejor=bien[k]}}
+    return mejor?m.slice(0,i)+'@'+mejor:null}
+  function verSugerido(){
+    var s=sugerido(correo.value.trim());sug.textContent='';
+    if(!s){sug.hidden=true;return}
+    var b=document.createElement('button');b.type='button';b.className='enl';b.textContent='¿Quisiste decir '+s+'?';
+    b.onclick=function(){correo.value=s;verSugerido();correo.focus()};sug.appendChild(b);sug.hidden=false}
+  correo.oninput=verSugerido;verSugerido();
   function terminar(conCorreo){
     if(ocupado)return;
     var mail=correo.value.trim();

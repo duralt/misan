@@ -225,6 +225,14 @@ String textoFaltaGente(San san) {
   return '$verbo $cuanto: hay $hay y el san es de $de.';
 }
 
+/// «Ofrecer los 2 que quedan a quienes ya están».
+String textoOfrecerLibres(int libres, int escala) {
+  final String que = libres == escala
+      ? 'el que queda'
+      : (libres < escala ? 'el medio que queda' : 'los ${cantidadSola(libres, escala)} que quedan');
+  return 'Ofrecer $que a quienes ya están';
+}
+
 class _BarraSanReal extends StatefulWidget {
   const _BarraSanReal({required this.san, this.conBloque = false});
 
@@ -281,6 +289,14 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
       return 'El san empezó';
     });
   }
+
+  bool _hayAQuienOfrecer(String sanId) => sanesReales.genteDe(sanId).any(
+      (({String fila, String nombre, String estado}) g) => g.estado == 'activo' && !sanesReales.libro.esSinAppFila(g.fila));
+
+  Future<void> _ofrecerLibres(San san) => _hacer(() async {
+        final int n = await ofrecerLibresReal(san.id);
+        return 'Listo: les avisamos a ${contar(n, 'persona', 'personas')}.';
+      });
 
   /// «Dejarlo en N»: tras confirmar, el cupo baja a lo que ya está ocupado (`cambiar_cupo`).
   Future<void> _dejarloEn(San san) async {
@@ -512,6 +528,12 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
                           noEmpezar,
                           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                         ),
+                ),
+              // 0.42.0: sobran números y ya hay gente dentro (con la app): se les ofrece.
+              if (san.porNumeros && faltan > 0 && _hayAQuienOfrecer(san.id))
+                TextButton(
+                  onPressed: _ocupado ? null : () => _ofrecerLibres(san),
+                  child: Text(textoOfrecerLibres(faltan, san.escala), textAlign: TextAlign.center),
                 ),
               if (sePuedeDejar)
                 TextButton(
@@ -946,7 +968,7 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
                 if (!cerrarUnaVez(hoja)) return;
                 comprobarSorteoDeSanReal(context, sanId);
               },
-              child: const Text('Cómo se comprueba'),
+              child: const Text('¿Cómo se comprueba?'),
             ),
             const SizedBox(height: 8),
             FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),

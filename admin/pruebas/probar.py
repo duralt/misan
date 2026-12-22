@@ -258,7 +258,7 @@ def bitacora_y_versiones(nav, base):
 @prueba
 def accesos_alta_a_medida_y_quitar(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
-    c.seccion("Quién entra")
+    c.seccion("¿Quién entra?")
     expect(p.locator("#panel")).to_contain_text("Ana Soporte Ejemplo")
     expect(p.locator("#panel")).to_contain_text("Dueño Ejemplo · Tú")
     expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(1)  # sin botón en la fila propia
@@ -294,7 +294,7 @@ def errores_del_contrato_con_mensaje_claro(nav, base):
     c.seccion("Bitácora y versiones"); p.get_by_role("tab", name="Versiones").click()
     expect(p.locator("#panel .error")).to_contain_text("ya no existe")
     api.errores = {"admin_acceso_quitar": "ultimo_dueno", "admin_acceso_poner": "rol_invalido"}
-    c.seccion("Quién entra")
+    c.seccion("¿Quién entra?")
     p.get_by_role("button", name="Quitar acceso").first.click(); p.click(".confirma-si")
     expect(p.locator("#aviso")).to_contain_text("al menos un dueño")
     p.fill("#panel input[type=email]", "x@ejemplo.test")
@@ -316,7 +316,7 @@ def falta_segundo_paso_devuelve_al_codigo(nav, base):
 def nivel_uno_sin_botones_de_cambio(nav, base):
     api = sim.Api(rol="vista"); c = Ctx(nav, base, api); p = c.entrar()
     nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
-    assert "Quién entra" not in nombres and len(nombres) == 5, nombres
+    assert "¿Quién entra?" not in nombres and len(nombres) == 5, nombres
     c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
     p.locator(".fila", has_text="San de los vecinos").click()
     expect(p.locator("#panel")).to_contain_text("Fechas de entrega")
@@ -427,7 +427,7 @@ def etiqueta_qa_visible_antes_y_despues_de_entrar(nav, base):
 @prueba
 def sin_politica_violada_en_todo_el_recorrido(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
-    for t in ("Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"):
+    for t in ("Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"):
         c.seccion(t); p.wait_for_timeout(150)
     c.limpio()
     assert not any("Content Security Policy" in m for _, m in c.consola)
@@ -497,7 +497,7 @@ def cuenta_sin_acceso_con_servidor_caido_borra_los_tokens(nav, base):
 def no_dueno_con_accesos_en_uno_no_ve_controles(nav, base):
     perm = dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=1)
     api = sim.Api(rol="a_medida", permisos=perm); c = Ctx(nav, base, api); p = c.entrar()
-    c.seccion("Quién entra")
+    c.seccion("¿Quién entra?")
     expect(p.locator("#panel")).to_contain_text("Ana Soporte Ejemplo")
     expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(0)
     expect(p.get_by_role("button", name="Dar acceso")).to_have_count(0)
@@ -508,7 +508,7 @@ def no_dueno_con_accesos_en_uno_no_ve_controles(nav, base):
 def no_dueno_con_accesos_en_dos_tampoco_ve_controles(nav, base):
     perm = dict(resumen=1, personas=1, avisos=1, reportes=1, bitacora=1, accesos=2)
     api = sim.Api(rol="administrador", permisos=perm); c = Ctx(nav, base, api); p = c.entrar()
-    c.seccion("Quién entra")
+    c.seccion("¿Quién entra?")
     expect(p.get_by_role("button", name="Quitar acceso")).to_have_count(0)
     expect(p.get_by_role("button", name="Dar acceso")).to_have_count(0)
     c.limpio(); c.cerrar()
@@ -517,7 +517,7 @@ def no_dueno_con_accesos_en_dos_tampoco_ve_controles(nav, base):
 @prueba
 def editor_a_medida_no_ofrece_control_en_accesos(nav, base):
     c = Ctx(nav, base, sim.Api()); p = c.entrar()
-    c.seccion("Quién entra")
+    c.seccion("¿Quién entra?")
     p.locator("#panel select[aria-label=Rol]").select_option("a_medida")
     assert p.locator("#nivel-accesos option").all_text_contents() == ["Sin acceso", "Solo vista"]
     assert p.locator("#nivel-reportes option").count() == 3
@@ -856,7 +856,7 @@ def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
 def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
     expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
-    assert [x.strip() for x in p.locator("#menu button[data-sec]").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
+    assert [x.strip() for x in p.locator("#menu button[data-sec]").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"]
     c.seccion("Reportes")
     filtros = p.locator("#panel .filtros button")
     expect(filtros).to_have_count(5)
@@ -983,11 +983,11 @@ def menu_de_telefono_a_la_vista(nav, base):
     expect(p.get_by_role("button", name="Bitácora y versiones")).to_be_hidden()
     p.locator("#menu .menu-mas").click()
     expect(p.get_by_role("button", name="Bitácora y versiones")).to_be_visible()
-    expect(p.get_by_role("button", name="Quién entra")).to_be_visible()
+    expect(p.get_by_role("button", name="¿Quién entra?")).to_be_visible()
     p.get_by_role("button", name="Bitácora y versiones").click()
     expect(p.locator("#panel h1")).to_have_text("Bitácora y versiones")
     expect(p.locator("#menu .menu-mas")).to_have_attribute("aria-current", "page")
-    expect(p.get_by_role("button", name="Quién entra")).to_be_hidden()
+    expect(p.get_by_role("button", name="¿Quién entra?")).to_be_hidden()
     c.limpio(); c.cerrar()
 
 
@@ -1013,7 +1013,7 @@ DESBORDE = """() => {
 def sin_desbordes_a_360_390_1024_y_1440(nav, base):
     for ancho, alto in ((360, 740), (390, 844), (1024, 768), (1440, 900)):
         c = Ctx(nav, base, sim.Api(), ancho, alto); p = c.entrar()
-        for t in ("Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"):
+        for t in ("Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"):
             c.seccion(t); p.wait_for_timeout(250)
             malos = p.evaluate(DESBORDE)
             assert not malos, f"{ancho}px, {t}: {malos}"
@@ -1628,7 +1628,7 @@ def capturas(nav, base, carpeta):
         p.fill("#in-mfa-alta", CODIGO); p.click("#f-mfa-alta button[type=submit]")
         expect(p.locator("#v-app")).to_be_visible()
         nombres = [("Resumen", "03-resumen"), ("Personas y sanes", "04-personas-y-sanes"), ("Avisos", "05-avisos"),
-                   ("Reportes", "06-reportes"), ("Bitácora y versiones", "07-bitacora-y-versiones"), ("Quién entra", "08-accesos")]
+                   ("Reportes", "06-reportes"), ("Bitácora y versiones", "07-bitacora-y-versiones"), ("¿Quién entra?", "08-accesos")]
         for t, f in nombres:
             c.seccion(t); p.wait_for_timeout(350)
             p.screenshot(path=str(carpeta / f"{tag}-{f}.png"), full_page=True)
@@ -1643,7 +1643,7 @@ def capturas(nav, base, carpeta):
         c.seccion("Avisos"); p.get_by_role("button", name="Pausar los envíos").click(); p.wait_for_timeout(200)
         p.screenshot(path=str(carpeta / f"{tag}-12-avisos-confirmar-pausa.png"), full_page=True)
         p.click(".confirma-no")
-        c.seccion("Quién entra"); p.get_by_role("button", name="Quitar acceso").click(); p.wait_for_timeout(200)
+        c.seccion("¿Quién entra?"); p.get_by_role("button", name="Quitar acceso").click(); p.wait_for_timeout(200)
         p.screenshot(path=str(carpeta / f"{tag}-13-confirmar-quitar.png"), full_page=True)
         p.click(".confirma-no")
         c.seccion("Reportes"); p.locator("#panel .reporte", has_text="Sin sesión").click()

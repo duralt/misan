@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../calculadora.dart' show DatosCalculadora;
 import '../../datos.dart' show San, fechaLarga, hoy, puedeOrganizar, rd, sanPorId, sanesDelServidor;
@@ -12,7 +13,7 @@ import '../../real/cambios_reales.dart';
 import '../../real/divisiones_reales.dart';
 import '../../real/formas_de_cobro.dart';
 import 'division_real.dart' show filasDeDivisionesReal;
-import '../../real/textos_legales.dart' show versionDeTerminos;
+import '../../real/textos_legales.dart' show correoDeSoporte, versionDeTerminos;
 import '../../real/celular_propio.dart';
 import '../../real/whatsapp_real.dart' show waPropio;
 import '../../real/conectado.dart' show hojaProximaEntrega, textoProximaEntrega;
@@ -1292,6 +1293,16 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     subtitulo: 'Cuéntanos qué pasó',
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/reportar', arguments: '/perfil'),
+                  ),
+                  // 0.42.0: el correo de soporte, junto a «Reportar un problema». Al tocarlo se copia.
+                  Fila(
+                    inicio: const CuadritoIcono(IconoMiSan.invitacion),
+                    titulo: 'Escribir a soporte',
+                    subtitulo: correoDeSoporte,
+                    alTocar: () async {
+                      await Clipboard.setData(const ClipboardData(text: correoDeSoporte));
+                      if (context.mounted) avisar(context, 'Correo copiado: $correoDeSoporte');
+                    },
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.gente),

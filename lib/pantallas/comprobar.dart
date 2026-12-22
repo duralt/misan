@@ -55,7 +55,7 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('Cómo se comprueba', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text('¿Cómo se comprueba?', style: t.textTheme.titleLarge)),
             const SizedBox(height: 16),
             Text('Clave del sorteo',
                 style: t.textTheme.labelLarge!.copyWith(color: c.onSurfaceVariant)),

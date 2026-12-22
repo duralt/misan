@@ -144,7 +144,7 @@ void main() {
     await tocarTexto(tester, 'Mensual');
     await seguirPregunta(tester);
     await seguirPregunta(tester);
-    await tocarTexto(tester, 'Uno solo');
+    await durarFechas(tester);
     await tocarTexto(tester, 'Directo a quien cobra');
     await tocarTexto(tester, 'No');
     expect(find.text('Así queda tu san'), findsOneWidget);

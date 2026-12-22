@@ -36,7 +36,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.27.0', (tester) async {
-    expect(versionCompilada, '0.41.2+151');
+    expect(versionCompilada, '0.42.0+152');
   });
 
   // ---------- A. un enlace externo se abre una sola vez ----------
@@ -449,7 +449,7 @@ void main() {
     await abrirRuta(tester, f, '/san/s-1');
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cómo cobro en este san'));
+    await tester.tap(find.text('¿Cómo cobro en este san?'));
     await tester.pumpAndSettle();
     expect(find.text(textoPregunta), findsOneWidget);
     expect(find.textContaining('Elegido', findRichText: true), findsOneWidget);
@@ -466,7 +466,7 @@ void main() {
     await abrirRuta(tester, f, '/san/s-1');
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    expect(find.text('Cómo cobro en este san'), findsNothing);
+    expect(find.text('¿Cómo cobro en este san?'), findsNothing);
     await cerrar(tester);
     final ServidorFalso g = conFormas(<Map<String, Object?>>[forma(valor: 'efectivo', cuenta: true)]);
     g.alLlamar = (String fn, Map<String, Object?> d) {
@@ -500,7 +500,7 @@ void main() {
     expect(find.text(textoPregunta), findsNothing);
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    expect(find.text('Cómo cobro en este san'), findsNothing);
+    expect(find.text('¿Cómo cobro en este san?'), findsNothing);
     await cerrar(tester);
   });
 

@@ -65,7 +65,7 @@ class _HojaReglas extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('Cómo funciona este san', style: t.textTheme.titleLarge),
+            Text('¿Cómo funciona este san?', style: t.textTheme.titleLarge),
             const SizedBox(height: 16),
             for (int i = 0; i < reglas.length; i++)
               Padding(
@@ -220,7 +220,7 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('Cómo se eligió el orden', style: t.textTheme.titleLarge),
+            Text('¿Cómo se eligió el orden?', style: t.textTheme.titleLarge),
             const SizedBox(height: 16),
             ...cuerpo,
             const SizedBox(height: 20),

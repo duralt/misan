@@ -201,7 +201,7 @@ void main() {
     // El resultado se ve: cada fecha con quién cobra, y cómo se comprueba.
     expect(find.text('Así quedó'), findsOneWidget);
     expect(find.text('Elsa M.'), findsWidgets);
-    expect(find.text('Cómo se comprueba'), findsOneWidget);
+    expect(find.text('¿Cómo se comprueba?'), findsOneWidget);
     await seguir(tester, 'Entendido', paso: 'cerrar el resultado');
     await seguir(tester, 'Miembros', paso: 'ver miembros');
     expect(find.text('Se sorteó en la app.'), findsOneWidget);

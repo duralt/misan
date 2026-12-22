@@ -855,7 +855,7 @@ def pasos(G):
             p.wait_for_timeout(1500)
         giro = {"atras_hecho": False}
         quedan = 20
-        titulo_r = r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es|¿Cada cuánto se paga\?|¿Cuándo es el primer pago\?|¿Cuántas personas son\?|¿Cuántos números tiene el san\?|En cada fecha, ¿cuántos números cobran\?|¿Cuántos números puede llevar una persona\?|¿Quién reparte los números\?|¿Cómo se decide quién cobra primero\?|¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san"
+        titulo_r = r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es|¿Cada cuánto se paga\?|¿Cuándo es el primer pago\?|¿Cuántas personas son\?|¿Cuántos números tiene el san\?|¿Cuántas fechas dura el san\?|¿Cuántos números puede llevar una persona\?|¿Quién reparte los números\?|¿Cómo se decide quién cobra primero\?|¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san"
         while quedan > 0:
             quedan -= 1
             leido = u.leidos(p)
@@ -892,18 +892,16 @@ def pasos(G):
                 ver("", f"«{m}»")
                 escribir_libre(p, r"^Personas|^Números", "8" if rama == "por números" else "6")
                 seguir()
-            elif m.startswith("En cada fecha"):
-                # G3 (0.32.2): sin opción marcada; «Varios» ofrece botones calculados («N por fecha · M fechas»)
-                antes_g3 = marcas(p)
-                ver("", "«En cada fecha, ¿cuántos números cobran?» al entrar (sin opción marcada)")
+            elif m.startswith("¿Cuántas fechas"):
+                # 0.42.0: se pregunta cuántas fechas dura; la app propone una y se baja a 2 (4 por fecha con 8).
+                ver("", "«¿Cuántas fechas dura el san?» al entrar")
                 leido_g3 = " | ".join(x[:60] for x in u.leidos(p))[:260]
                 nota(f"[Paso a paso] G3 ({rama}) al entrar: {leido_g3}")
-                tocar(p, r"^Varios en la misma fecha", espera=8)
-                p.wait_for_timeout(1500)
-                ver("", "G3: tras «Varios en la misma fecha»: botones «N por fecha · M fechas»")
-                botones = [x.split("\n")[0] for x in u.leidos(p) if re.search(r"por fecha ·", x)]
-                nota(f"[Paso a paso] G3 ({rama}) botones calculados con 8 números: {botones or 'NINGUNO → MAL'}; ✓ antes de tocar «Varios»: " + ("ninguno → BIEN" if antes_g3 < 60 else "HAY ✓ → MAL") + "; los botones calculados salen sin ✓ (el ✓ que se ve es el de «Varios»)")
-                tocar(p, r"^4 por fecha", espera=8)
+                for _ in range(2):
+                    tocar(p, r"^Una fecha menos", espera=8)
+                    p.wait_for_timeout(600)
+                ver("", "Duración del san bajada con «Una fecha menos»")
+                seguir()
                 p.wait_for_timeout(1500)
             elif m.startswith("¿Cuántos números puede"):
                 opcion(r"^Hasta \d+ número|^Los que quiera")
@@ -937,7 +935,7 @@ def pasos(G):
             falta(f"paso a paso ({rama})", "no se llegó al resumen")
             return None
         p.wait_for_timeout(1500)
-        nota(f"[Paso a paso] ({rama}) preguntas, en orden: " + " > ".join(x.rstrip('?¿')[:28] for x in vistas) + "; «¿Cuándo se rifa?» preguntada: " + ("SÍ" if any(x.startswith("¿Cuándo se rifa") for x in vistas) else "no") + "; «Cuándo se rifa» en el resumen: " + ("sí" if hay(p, r"Cuándo se rifa") else "no"))
+        nota(f"[Paso a paso] ({rama}) preguntas, en orden: " + " > ".join(x.rstrip('?¿')[:28] for x in vistas) + "; «¿Cuándo se rifa?» preguntada: " + ("SÍ" if any(x.startswith("¿Cuándo se rifa") for x in vistas) else "no") + "; «Cuándo se rifa» en el resumen: " + ("sí" if hay(p, r"¿Cuándo se rifa\?") else "no"))
         leido = " | ".join(x[:46] for x in u.leidos(p))[:520]
         nota(f"[Paso a paso] ({rama}) resumen: {leido}")
         foto(p, f"pap-{clave}-resumen", f"Paso a paso ({rama}): «Así queda tu san» (cerrado)", "… → última pregunta", abajo=True)
@@ -1854,16 +1852,11 @@ def pasos(G):
                 elif hay(p, r"¿Cobras comisión"):
                     vistas_x.append("comisión")
                     tocar(p, r"^No\b", espera=6)
-                elif hay(p, r"En cada fecha, ¿cuántos números cobran"):
+                elif hay(p, r"¿Cuántas fechas dura el san"):
                     vistas_x.append("cuántos cobran")
-                    nota(f"[Excel {camino}] G4 se preguntó «En cada fecha, ¿cuántos números cobran?»; se lee: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
-                    foto(p, f"excel-g4-porfecha-{camino}", "Excel por números: «En cada fecha, ¿cuántos números cobran?»", "Desde Excel → Seguir", abajo=False)
-                    opt(p, r"^Varios en la misma fecha", 4)
-                    p.wait_for_timeout(1200)
-                    if not opt(p, r"por fecha ·", 5):
-                        nota(f"[Excel {camino}] G4 no hay botones «N por fecha · M fechas»; se lee: " + u.volcado(p, 320))
-                        foto(p, f"excel-g4-sin-botones-{camino}", "Excel por números: «Varios en la misma fecha» sin botones posibles", "Desde Excel → cuántos cobran", abajo=False)
-                        opt(p, r"^Uno solo", 4)
+                    nota(f"[Excel {camino}] G4 se preguntó «¿Cuántas fechas dura el san?»; se lee: " + " | ".join(x[:60] for x in u.leidos(p))[:300])
+                    foto(p, f"excel-g4-porfecha-{camino}", "Excel por números: «¿Cuántas fechas dura el san?»", "Desde Excel → Seguir", abajo=False)
+                    opt(p, r"^Seguir$", 5)
                 elif hay(p, r"Así queda tu san") and hay(p, r"Así nadie ahorra") and "ahorra" not in vistas_x:
                     vistas_x.append("ahorra")
                     nota(f"[Excel {camino}] G4 resumen con «Crear san» apagado y su texto: " + next((x for x in u.leidos(p) if "Así nadie ahorra" in x), "")[:200])
@@ -2008,12 +2001,9 @@ def pasos(G):
                 opt(p, r"^Seguir$", 6)
             elif hay(p, r"¿Cómo se decide quién cobra primero"):
                 vistas.append("orden"); opt(p, r"^Yo pongo las fechas", 6)
-            elif hay(p, r"En cada fecha, ¿cuántos números cobran"):
+            elif hay(p, r"¿Cuántas fechas dura el san"):
                 vistas.append("cuántos cobran")
-                opt(p, r"^Varios en la misma fecha", 4)
-                p.wait_for_timeout(1000)
-                if not opt(p, r"por fecha ·", 4):
-                    opt(p, r"^Uno solo", 4)
+                opt(p, r"^Seguir$", 4)
             elif hay(p, r"¿A quién se le paga la cuota"):
                 vistas.append("a quién"); opt(p, r"^A mí, y yo entrego", 6)
             elif hay(p, r"¿Cobras comisión"):

@@ -69,13 +69,13 @@ def recorrido(nombre, fn):
 
 # ------------------------------------------------------------------ R1 y R2: el paso a paso
 TITULOS = (r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es|¿Cada cuánto se paga\?|¿Cuándo es el primer pago\?|"
-           r"¿Cuántas personas son\?|¿Cuántos números tiene el san\?|En cada fecha, ¿cuántos números cobran\?|"
+           r"¿Cuántas personas son\?|¿Cuántos números tiene el san\?|¿Cuántas fechas dura el san\?|"
            r"¿Cuántos números puede llevar una persona\?|¿Quién reparte los números\?|¿Cómo se decide quién cobra primero\?|"
            r"¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san")
 
 
 ORDEN = ["¿Cómo se llama", "¿Todos llevan", "¿De cuánto es", "¿Cada cuánto", "¿Cuándo es el primer", "¿Cuántas personas", "¿Cuántos números tiene",
-         "En cada fecha", "¿Cuántos números puede", "¿Quién reparte", "¿Cómo se decide", "¿A quién se le paga", "¿Cobras comisión", "Así queda"]
+         "¿Cuántas fechas", "¿Cuántos números puede", "¿Quién reparte", "¿Cómo se decide", "¿A quién se le paga", "¿Cobras comisión", "Así queda"]
 
 
 def veo(p, patron, paso, espera=15, base=""):
@@ -165,12 +165,12 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=Fals
         tocar(p, r"^Seguir$", espera=8)
     elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
         g.escribir_libre(p, r"^Personas|^Números", "8" if por_numeros else "6"); tocar(p, r"^Seguir$", espera=8)
-    elif m.startswith("En cada fecha"):
+    elif m.startswith("¿Cuántas fechas"):
+        # La app propone lo más cerca de 10; con 8 números se baja a 2 fechas (4 por fecha).
         if por_numeros:
-            tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
-            tocar(p, r"^4 por fecha", espera=8)
-        else:
-            tocar(p, r"^Uno solo", espera=8)
+            for _ in range(2):
+                tocar(p, r"^Una fecha menos", espera=8); p.wait_for_timeout(600)
+        tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
     elif m.startswith("¿Cuántos números puede"):
         if a_mano and hay(p, r"^Sin tope"):
             tocar(p, r"^Sin tope", espera=8)
@@ -933,7 +933,7 @@ def r11():
         p.wait_for_timeout(500)
     toco(p, r"^Calculadora|^Probar números en la calculadora", "«Probar números en la calculadora» (o «Calculadora») en Inicio", espera=10)
     veo(p, r"Calculadora de san", "debe abrir la calculadora")
-    g.escribir_libre(p, r"Cuántos números", "8")
+    g.escribir_libre(p, r"¿Cuántos números\?", "8")
     g.escribir_libre(p, r"Cuota por número", "1500")
     tocar(p, r"^Semanal$")
     for _ in range(2):
@@ -2213,11 +2213,9 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         elif t.startswith("¿Cuántas personas") or t.startswith("¿Cuántos números tiene"):
             g.escribir_libre(p, r"^Personas|^Números", "100")
             tocar(p, r"^Seguir$", espera=8)
-        elif t.startswith("En cada fecha"):
-            faltas.append("sigue preguntando «En cada fecha, ¿cuántos números cobran?» (con la lista debe deducirlo)")
-            if g.opt(p, r"^Varios en la misma fecha", 4):
-                p.wait_for_timeout(1200)
-                g.opt(p, r"^10 por fecha", 4)
+        elif t.startswith("¿Cuántas fechas"):
+            faltas.append("sigue preguntando «¿Cuántas fechas dura el san?» (con la lista debe deducirlo)")
+            tocar(p, r"^Seguir$", espera=8)
         elif t.startswith("¿A quién se le paga") and directo:
             tocar(p, r"^Directo a quien cobra", espera=8)
         else:
@@ -2574,7 +2572,7 @@ def r18():
     # --- 5) Miembros y Pagos con el san activo
     q = g.a_san(R, nombre_san)
     pg[0] = q
-    medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"Cómo cobras en este san|participantes")
+    medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"¿Cómo cobras en este san\?|participantes")
     hasta_la_ultima("Miembros", r"Irene Quiroga")
     q = g.abrir(R)
     pg[0] = q
@@ -2822,7 +2820,7 @@ def r19():
 
 # ------------------------------------------------------------------ R21: back office (página /admin/ con segundo paso TOTP)
 ADMIN_URL = (os.environ.get("ADMIN_URL") or (u.URL + "/admin/")).rstrip("/") + "/"
-TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
+TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"]
 
 
 def _hotp(clave, contador, digitos=6):
@@ -3059,7 +3057,7 @@ def r21():
         with _ui(pb, "paso 5: menú de B"):
             pb.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
             titulos_b = [t.strip() for t in pb.locator("#menu button[data-sec]").all_inner_texts()]
-        exige("Quién entra" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
+        exige("¿Quién entra?" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
         with _ui(pb, "paso 5: Reportes de B sin controles de cambio"):
             pb.click("#menu button[data-sec=reportes]")
             # Reportes oculta las cuentas de prueba salvo que se active el interruptor: las del robot son de prueba
@@ -3080,7 +3078,7 @@ def r21():
         exige(controles == 0, "paso 5: B no debe ver controles de cambio en Reportes", pb, f"{controles} controles")
         exige(estado_solo.strip() == "Abierto", "paso 5: B debe ver el estado del reporte como texto fijo («Abierto»)", pb, f"dice «{estado_solo[:20]}»")
         exige(hash_rep == f"#reportes/{reporte}", "paso 5: al elegir un reporte la dirección debe ser #reportes/<id>", pb, f"dirección: {hash_rep[:60]}")
-        exige(titulo_panel != "Quién entra" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
+        exige(titulo_panel != "¿Quién entra?" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
         ok_paso(5, "B ve cinco secciones y Reportes sin controles")
 
         # ---- 6. API

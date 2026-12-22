@@ -113,7 +113,7 @@ class Ayudas {
   );
 
   static const TextoAyuda comoFunciona = TextoAyuda(
-    titulo: 'Cómo funciona este san',
+    titulo: '¿Cómo funciona este san?',
     texto: 'Las reglas de este san: quién cobra, cuándo y cómo se comprueba.',
   );
 

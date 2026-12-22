@@ -402,7 +402,7 @@ void main() {
       await tocar(tester, find.text('Acomodar a los que faltan (3)'));
       final String clave = estado.claveDeArmado('cooperativa')!;
       expect(find.textContaining(clave), findsOneWidget);
-      await tocar(tester, find.text('Cómo se comprueba'));
+      await tocar(tester, find.text('¿Cómo se comprueba?'));
       expect(find.text('Clave del sorteo'), findsOneWidget);
       expect(find.textContaining(clave), findsNWidgets(2));
       expect(
@@ -456,7 +456,7 @@ void main() {
       rolesDePrueba = <String, Rol>{for (final San s in sanesTodos) s.id: Rol.participas};
       await abrir(tester, '/san/oficina', alto: 4000);
       await tocar(tester, find.text('Orden por sorteo en la app'));
-      expect(find.text('Cómo se comprueba'), findsOneWidget);
+      expect(find.text('¿Cómo se comprueba?'), findsOneWidget);
       expect(find.text('KLK6-PSJY'), findsOneWidget);
       expect(find.text('Repetir el sorteo'), findsOneWidget);
       await tocar(tester, find.text('Repetir el sorteo'));

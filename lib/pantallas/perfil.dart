@@ -208,7 +208,7 @@ class PantallaPerfil extends StatelessWidget {
                         ),
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.ayuda),
-                          titulo: 'Cómo funciona un san',
+                          titulo: '¿Cómo funciona un san?',
                           flecha: true,
                           alTocar: () => mostrarReglas(context, oficina, general: true),
                         ),

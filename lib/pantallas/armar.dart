@@ -1233,7 +1233,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               ),
             ),
           ),
-          TextButton(onPressed: _comoSeComprueba, child: const Text('Cómo se comprueba')),
+          TextButton(onPressed: _comoSeComprueba, child: const Text('¿Cómo se comprueba?')),
         ],
       ),
     );

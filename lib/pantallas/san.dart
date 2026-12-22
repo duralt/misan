@@ -739,7 +739,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             actions: <Widget>[
               BotonAyuda(
                 Ayudas.comoFunciona,
-                etiqueta: 'Cómo funciona este san',
+                etiqueta: '¿Cómo funciona este san?',
                 alTocar: () => mostrarReglas(context, san),
               ),
               MenuSan(san: san),

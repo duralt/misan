@@ -193,7 +193,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
             controller: _numeros,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Cuántos números'),
+            decoration: campo('¿Cuántos números?'),
             onChanged: (String _) => setState(() => _todas = false),
           ),
           const SizedBox(height: 12),

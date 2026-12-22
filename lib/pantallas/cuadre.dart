@@ -106,7 +106,7 @@ class PantallaCuadre extends StatelessWidget {
         title: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
         leading: BotonVolver(rutaDeSan(san)),
         actions: const <Widget>[
-          BotonAyuda(Ayudas.cuadre, etiqueta: 'Qué es el cuadre'),
+          BotonAyuda(Ayudas.cuadre, etiqueta: '¿Qué es el cuadre?'),
         ],
       ),
       body: ListenableBuilder(

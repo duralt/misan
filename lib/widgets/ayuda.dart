@@ -19,7 +19,7 @@ class BotonAyuda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String nombre = etiqueta ?? 'Qué es ${ayuda.titulo}';
+    final String nombre = etiqueta ?? '¿Qué es ${ayuda.titulo}?';
     void abrir() => alTocar != null ? alTocar!() : mostrarAyuda(context, ayuda);
     return Semantics(
       container: true,

@@ -120,7 +120,7 @@ void main() {
       expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
       expect(find.text('Ya pagué mi cuota'), findsOneWidget);
-      expect(find.byTooltip('Cómo funciona este san'), findsOneWidget);
+      expect(find.byTooltip('¿Cómo funciona este san?'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -517,7 +517,7 @@ void main() {
       expect(find.text('La rifamos con papelito'), findsNothing);
       expect(find.text('Confirmar pagos'), findsNothing);
       expect(find.textContaining('Se rifa entre quienes faltan por cobrar'), findsOneWidget);
-      expect(find.byTooltip('Cómo funciona'), findsOneWidget);
+      expect(find.byTooltip('¿Cómo funciona?'), findsOneWidget);
       await tester.tap(find.text('Miembros'));
       await tester.pump();
       expect(find.textContaining('cobra en '), findsNothing);
@@ -529,7 +529,7 @@ void main() {
         (WidgetTester tester) async {
       soloParticipa();
       await abrir(tester, '/san/contabilidad/mes');
-      expect(find.textContaining('Quién le paga a quién'), findsOneWidget);
+      expect(find.textContaining('¿Quién le paga a quién?'), findsOneWidget);
       expect(find.textContaining('Se recogen'), findsNothing);
       expect(find.textContaining('Para '), findsNothing);
       expect(find.text('Lo tuyo'), findsOneWidget);
@@ -537,7 +537,7 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Falta su pago'), findsNothing);
       expect(find.textContaining('Ya pagó'), findsNothing);
-      expect(find.text('Cómo cobras en este san'), findsNothing);
+      expect(find.text('¿Cómo cobras en este san?'), findsNothing);
       await cerrar(tester);
     });
 
@@ -547,7 +547,7 @@ void main() {
       expect(find.textContaining('Se recogen'), findsOneWidget);
       await tester.tap(find.text('Miembros'));
       await tester.pump();
-      expect(find.text('Cómo cobras en este san'), findsOneWidget);
+      expect(find.text('¿Cómo cobras en este san?'), findsOneWidget);
       expect(find.textContaining('Ya pagó'), findsWidgets);
       await cerrar(tester);
     });
