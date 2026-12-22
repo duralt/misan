@@ -1017,6 +1017,7 @@ class _FilaFecha extends StatelessWidget {
               style: tt.labelMedium!.copyWith(color: context.col.secundario, fontWeight: FontWeight.w600)),
         ),
         if (modoReal) EnlaceCambiarMiTurno(san: san, indice: indice),
+        if (modoReal) EnlaceTuFechaDeCobro(san: san, indice: indice),
       ],
     );
   }

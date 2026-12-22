@@ -73,6 +73,33 @@ class EnlaceCambiarMiTurno extends StatelessWidget {
   }
 }
 
+/// «Tu fecha de cobro» en la tarjeta de mi cobro de la fecha [indice]: el camino de vuelta a lo que salió en la
+/// rifa mientras el san (por números, con sorteo) se arma y todavía no hay «Cambiar mi turno».
+class EnlaceTuFechaDeCobro extends StatelessWidget {
+  const EnlaceTuFechaDeCobro({super.key, required this.san, required this.indice});
+
+  final San san;
+  final int indice;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool sale = modoReal &&
+        san.porNumeros &&
+        san.orden == OrdenSan.sorteo &&
+        sanesReales.estadoDe[san.id] == 'formando' &&
+        indice < san.cobros.length &&
+        san.cobros[indice].any((Cobro c) => c.miembro == yo);
+    if (!sale) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: () => Navigator.of(context).pushNamed('/mi-fecha/${san.id}'),
+        child: const Text('Tu fecha de cobro'),
+      ),
+    );
+  }
+}
+
 /// «Cambiar de turno» del menú ⋮: si tengo un solo turno por venir va directo; si tengo varios, primero elijo.
 Future<void> cambiarDeTurnoDesdeMenu(BuildContext context, San san) async {
   final List<int> mios = misTurnosPorVenir(san);

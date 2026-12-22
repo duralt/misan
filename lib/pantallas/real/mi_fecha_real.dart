@@ -159,13 +159,14 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final String la = s.pidieron == 1 ? 'la pidió 1 persona' : 'la pidieron ${s.pidieron} personas';
     // Tras un cambio de turno esa fecha ya no es la mía: se dice qué pedí, sin decir que me tocó.
     final bool sigueMia = _misCobros(san).any((int i) => DateUtils.isSameDay(san.fechasCobro[i], d));
-    final String cuantas = 'L${la.substring(1)} y cabían ${s.cabian}';
+    final String cabian = s.cabian == 1 ? 'cabía 1' : 'cabían ${s.cabian}';
+    final String cuantas = 'L${la.substring(1)} y $cabian';
     final String resto = !s.salio
         ? '. $cuantas: se sorteó y no saliste.'
         : !sigueMia
             ? (s.pidieron > s.cabian ? '. $cuantas.' : '.')
             : s.pidieron > s.cabian
-                ? ' y saliste: $la y cabían ${s.cabian}.'
+                ? ' y saliste: $la y $cabian.'
                 : ' y te tocó.';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -250,9 +251,10 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
           ],
         ),
         const SizedBox(height: 12),
+        // Mientras el san se arma no hay «Cambiar mi turno»: se vuelve a esta pantalla desde el san.
         Text(
-          'La otra persona tiene que aceptar y después lo aprueba quien organiza. Puedes pedirlo más tarde en '
-          '«Cambiar mi turno».',
+          'La otra persona tiene que aceptar y después lo aprueba quien organiza. '
+          '${sanesReales.estadoDe[san.id] == 'formando' ? 'Puedes pedirlo más tarde: entra al san y toca «Tu fecha de cobro».' : 'Puedes pedirlo más tarde en «Cambiar mi turno».'}',
           style: suave,
         ),
       ],
