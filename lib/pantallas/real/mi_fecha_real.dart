@@ -159,13 +159,14 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final String la = s.pidieron == 1 ? 'la pidió 1 persona' : 'la pidieron ${s.pidieron} personas';
     // Tras un cambio de turno esa fecha ya no es la mía: se dice qué pedí, sin decir que me tocó.
     final bool sigueMia = _misCobros(san).any((int i) => DateUtils.isSameDay(san.fechasCobro[i], d));
-    final String cuantas = 'L${la.substring(1)} y cabían ${s.cabian}';
+    final String cabian = s.cabian == 1 ? 'cabía 1' : 'cabían ${s.cabian}';
+    final String cuantas = 'L${la.substring(1)} y $cabian';
     final String resto = !s.salio
         ? '. $cuantas: se sorteó y no saliste.'
         : !sigueMia
             ? (s.pidieron > s.cabian ? '. $cuantas.' : '.')
             : s.pidieron > s.cabian
-                ? ' y saliste: $la y cabían ${s.cabian}.'
+                ? ' y saliste: $la y $cabian.'
                 : ' y te tocó.';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -218,11 +219,11 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
           hijos: <Widget>[
             for (final TurnoParaCambiar x in _turnos)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 child: Row(
                   children: <Widget>[
-                    Iniciales(inicialesDe(_nombreDe(x)), tam: 40),
-                    const SizedBox(width: 12),
+                    Iniciales(inicialesDe(_nombreDe(x)), tam: 36),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,24 +244,33 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
                         ],
                       ),
                     ),
-                    if (!letraGrande) ...<Widget>[const SizedBox(width: 8), _botonPedir(san, indice, x)],
+                    if (!letraGrande) ...<Widget>[const SizedBox(width: 6), _botonPedir(san, indice, x)],
                   ],
                 ),
               ),
           ],
         ),
         const SizedBox(height: 12),
+        // Mientras el san se arma no hay «Cambiar mi turno»: se vuelve a esta pantalla desde el san.
         Text(
-          'La otra persona tiene que aceptar y después lo aprueba quien organiza. Puedes pedirlo más tarde en '
-          '«Cambiar mi turno».',
+          'La otra persona tiene que aceptar y después lo aprueba quien organiza. '
+          '${sanesReales.estadoDe[san.id] == 'formando' ? 'Puedes pedirlo más tarde: entra al san y toca «Tu fecha de cobro».' : 'Puedes pedirlo más tarde en «Cambiar mi turno».'}',
           style: suave,
         ),
       ],
     ];
   }
 
-  Widget _botonPedir(San san, int indice, TurnoParaCambiar x) =>
-      OutlinedButton(onPressed: () => _pedir(san, indice, x), child: const Text('Pedir cambio'));
+  /// Angosto (maqueta 7): la fecha de al lado tiene que caber en un renglón.
+  Widget _botonPedir(San san, int indice, TurnoParaCambiar x) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14),
+        ),
+        onPressed: () => _pedir(san, indice, x),
+        child: const Text('Pedir cambio'),
+      );
 
   @override
   Widget build(BuildContext context) {

@@ -765,7 +765,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           subtitulo: inv.libres <= 0
               ? 'Ya no quedan lugares'
               : (inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
-                  ? 'Quedan ${cantidadTexto(inv.libres, inv.escala)}'
+                  // «Queda 1 número» y «Queda medio número»; con más de uno, «Quedan».
+                  ? '${inv.libres <= inv.escala ? 'Queda' : 'Quedan'} ${cantidadTexto(inv.libres, inv.escala)}'
                   : 'Quedan ${contar(inv.libres, 'lugar', 'lugares')}'.replaceFirst(RegExp(r'^Quedan 1 lugar$'), 'Queda 1 lugar')),
         ),
         if (textoVanEnInvitacion(inv.personas, inv.topePersonas) != null)
@@ -894,7 +895,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         espacioAbajo: 16,
       ),
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
         decoration: BoxDecoration(
           color: Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
           borderRadius: BorderRadius.circular(12),
@@ -903,7 +904,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
+          spacing: 4,
           children: <Widget>[
             Text.rich(
               TextSpan(children: <InlineSpan>[
@@ -912,10 +913,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                 const TextSpan(text: ' · cobras '),
                 TextSpan(text: cobro, style: fuerte),
               ]),
-              style: t.textTheme.bodyLarge,
+              style: t.textTheme.bodyMedium,
             ),
-            // En una invitación personal la cantidad la puso quien organiza.
-            if (!inv.personal) TextButton(onPressed: () => setState(() => _paso2 = false), child: const Text('Cambiar')),
+            // En una invitación personal la cantidad la puso quien organiza. Angosto: cabe al lado de lo que llevas.
+            if (!inv.personal)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 8)),
+                onPressed: () => setState(() => _paso2 = false),
+                child: const Text('Cambiar'),
+              ),
           ],
         ),
       ),

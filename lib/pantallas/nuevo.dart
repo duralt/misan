@@ -1762,19 +1762,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (f > 0) Divider(height: 1, thickness: 1, color: k.borde),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
+                  // Etiqueta a la izquierda y valor a la derecha; con letra grande, si no caben, el valor baja.
                   child: MergeSemantics(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      runSpacing: 4,
                       children: <Widget>[
-                        Expanded(
-                          child: Text(filas[f].$1, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(filas[f].$2,
-                              textAlign: TextAlign.end,
-                              style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
-                        ),
+                        Text(filas[f].$1, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
+                        Text(filas[f].$2, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
