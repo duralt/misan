@@ -933,7 +933,7 @@ def r11():
         p.wait_for_timeout(500)
     toco(p, r"^Calculadora|^Probar números en la calculadora", "«Probar números en la calculadora» (o «Calculadora») en Inicio", espera=10)
     veo(p, r"Calculadora de san", "debe abrir la calculadora")
-    g.escribir_libre(p, r"Cuántos números", "8")
+    g.escribir_libre(p, r"¿Cuántos números\?", "8")
     g.escribir_libre(p, r"Cuota por número", "1500")
     tocar(p, r"^Semanal$")
     for _ in range(2):
@@ -2572,7 +2572,7 @@ def r18():
     # --- 5) Miembros y Pagos con el san activo
     q = g.a_san(R, nombre_san)
     pg[0] = q
-    medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"Cómo cobras en este san|participantes")
+    medir("Miembros", lambda: tocar(q, r"^Miembros$", espera=8), r"¿Cómo cobras en este san\?|participantes")
     hasta_la_ultima("Miembros", r"Irene Quiroga")
     q = g.abrir(R)
     pg[0] = q
@@ -2820,7 +2820,7 @@ def r19():
 
 # ------------------------------------------------------------------ R21: back office (página /admin/ con segundo paso TOTP)
 ADMIN_URL = (os.environ.get("ADMIN_URL") or (u.URL + "/admin/")).rstrip("/") + "/"
-TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "Quién entra"]
+TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"]
 
 
 def _hotp(clave, contador, digitos=6):
@@ -3057,7 +3057,7 @@ def r21():
         with _ui(pb, "paso 5: menú de B"):
             pb.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
             titulos_b = [t.strip() for t in pb.locator("#menu button[data-sec]").all_inner_texts()]
-        exige("Quién entra" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
+        exige("¿Quién entra?" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
         with _ui(pb, "paso 5: Reportes de B sin controles de cambio"):
             pb.click("#menu button[data-sec=reportes]")
             # Reportes oculta las cuentas de prueba salvo que se active el interruptor: las del robot son de prueba
@@ -3078,7 +3078,7 @@ def r21():
         exige(controles == 0, "paso 5: B no debe ver controles de cambio en Reportes", pb, f"{controles} controles")
         exige(estado_solo.strip() == "Abierto", "paso 5: B debe ver el estado del reporte como texto fijo («Abierto»)", pb, f"dice «{estado_solo[:20]}»")
         exige(hash_rep == f"#reportes/{reporte}", "paso 5: al elegir un reporte la dirección debe ser #reportes/<id>", pb, f"dirección: {hash_rep[:60]}")
-        exige(titulo_panel != "Quién entra" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
+        exige(titulo_panel != "¿Quién entra?" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
         ok_paso(5, "B ve cinco secciones y Reportes sin controles")
 
         # ---- 6. API

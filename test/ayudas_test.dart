@@ -51,9 +51,9 @@ void main() {
   /// El «?» de [ayuda] está en pantalla una vez, mide 48 como mínimo, abre su hoja con el título
   /// y el texto, y la hoja se cierra con «Entendido».
   Future<void> comprobar(WidgetTester tester, TextoAyuda ayuda) async {
-    final Finder boton = find.byTooltip('Qué es ${ayuda.titulo}');
+    final Finder boton = find.byTooltip('¿Qué es ${ayuda.titulo}?');
     expect(boton, findsOneWidget, reason: ayuda.titulo);
-    expect(find.bySemanticsLabel('Qué es ${ayuda.titulo}'), findsWidgets, reason: ayuda.titulo);
+    expect(find.bySemanticsLabel('¿Qué es ${ayuda.titulo}?'), findsWidgets, reason: ayuda.titulo);
     final Size tam = tester.getSize(boton);
     expect(tam.width >= 48 && tam.height >= 48, isTrue, reason: '${ayuda.titulo}: $tam');
     await tester.ensureVisible(boton);

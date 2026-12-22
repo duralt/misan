@@ -67,7 +67,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
         actions: <Widget>[
           BotonAyuda(
             Ayudas.comoFunciona,
-            etiqueta: 'Cómo funciona',
+            etiqueta: '¿Cómo funciona?',
             alTocar: () => mostrarReglas(context, san),
           ),
           MenuSan(san: san),
@@ -341,7 +341,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('Cómo se comprueba', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text('¿Cómo se comprueba?', style: t.textTheme.titleLarge)),
             const SizedBox(height: 12),
             Text('Clave de la rifa', style: t.textTheme.labelLarge),
             SelectableText(r.clave, style: t.textTheme.titleMedium),

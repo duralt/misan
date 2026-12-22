@@ -968,7 +968,7 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
                 if (!cerrarUnaVez(hoja)) return;
                 comprobarSorteoDeSanReal(context, sanId);
               },
-              child: const Text('Cómo se comprueba'),
+              child: const Text('¿Cómo se comprueba?'),
             ),
             const SizedBox(height: 8),
             FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),

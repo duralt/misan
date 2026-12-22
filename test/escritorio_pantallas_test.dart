@@ -337,7 +337,7 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, '1 pago por confirmar'), findsOneWidget);
       expect(find.text('1 pago por confirmar'), findsOneWidget);
       // La tabla: encabezados y secciones reales.
-      for (final String c in <String>['FECHA', 'SAN', 'A QUIÉN', 'MONTO', 'ESTADO', 'COMPROBANTE']) {
+      for (final String c in <String>['FECHA', 'SAN', '¿A QUIÉN?', 'MONTO', 'ESTADO', 'COMPROBANTE']) {
         expect(find.text(c), findsOneWidget, reason: c);
       }
       for (final String t in <String>['Para ahora', 'Ya pagados']) {

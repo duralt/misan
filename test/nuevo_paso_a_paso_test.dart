@@ -43,7 +43,7 @@ void main() {
       // Igual: se decidió el orden, no se preguntó por números por fecha, máximo ni reparto.
       expect(find.text('¿Cobras comisión por organizar?'), findsOneWidget);
       await tocarTexto(tester, 'No');
-      expect(find.text('Quién cobra primero'), findsOneWidget);
+      expect(find.text('¿Quién cobra primero?'), findsOneWidget);
       expect(find.text('Cobran por fecha'), findsNothing);
       expect(find.text('Máximo por persona'), findsNothing);
       expect(find.text('Reparte los números'), findsNothing);
@@ -130,7 +130,7 @@ void main() {
       expect(find.text('Así queda tu san'), findsOneWidget);
       expect(find.text('San nuevo'), findsOneWidget);
       // Una pregunta de opciones también regresa de una vez.
-      await tocarTexto(tester, 'Quién cobra primero');
+      await tocarTexto(tester, '¿Quién cobra primero?');
       expect(find.text('Cambiar quién cobra primero'), findsOneWidget);
       await tocarTexto(tester, 'Yo pongo las fechas');
       expect(find.text('Así queda tu san'), findsOneWidget);

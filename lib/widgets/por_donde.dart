@@ -37,7 +37,7 @@ class GrupoPorDonde extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Grupo(
-      titulo: 'Por dónde',
+      titulo: '¿Por dónde?',
       hijos: <Widget>[
         for (int i = 0; i < _titulos.length; i++)
           MergeSemantics(

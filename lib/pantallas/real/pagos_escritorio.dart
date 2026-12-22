@@ -384,7 +384,7 @@ class _EncabezadoTabla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const List<String> rotulos = <String>['FECHA', 'SAN', 'A QUIÉN', 'MONTO', 'ESTADO', 'COMPROBANTE'];
+    const List<String> rotulos = <String>['FECHA', 'SAN', '¿A QUIÉN?', 'MONTO', 'ESTADO', 'COMPROBANTE'];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.col.tinta, width: 2))),

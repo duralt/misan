@@ -2518,7 +2518,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                     textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
               ),
             ),
-            const Fila(titulo: 'Quién cobra primero', subtitulo: 'Las fechas las trae tu lista.'),
+            const Fila(titulo: '¿Quién cobra primero?', subtitulo: 'Las fechas las trae tu lista.'),
           ] else ...<Widget>[
             _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
             _filaResumen(_migrar ? 'Primera entrega' : 'Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
@@ -2528,21 +2528,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),
             _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
             if (_preguntaOrdenNumeros)
-              _filaResumen('Quién cobra primero', _aMano ? 'Tú pones las fechas' : 'Lo sortea la app', _Q.orden),
+              _filaResumen('¿Quién cobra primero?', _aMano ? 'Tú pones las fechas' : 'Lo sortea la app', _Q.orden),
             if (_preguntaOrdenNumeros && !_aMano)
               _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.orden),
             _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
             if (_migrar)
-              const Fila(titulo: 'Quién cobra primero', subtitulo: 'Tú pones a cada quien en su fecha.')
+              const Fila(titulo: '¿Quién cobra primero?', subtitulo: 'Tú pones a cada quien en su fecha.')
             else
-              _filaResumen('Quién cobra primero', _ordenTexto, _Q.orden),
+              _filaResumen('¿Quién cobra primero?', _ordenTexto, _Q.orden),
             if (_seRifa && _rifaTieneOpciones)
-              _filaResumen('Cuándo se rifa', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa)
+              _filaResumen('¿Cuándo se rifa?', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa)
             else if (_seRifa)
               const Fila(
-                titulo: 'Cuándo se rifa',
+                titulo: '¿Cuándo se rifa?',
                 subtitulo: 'Cuando se reúna el dinero: todos le pagan a quien organiza, que después de la rifa le entrega al que salió.',
               ),
           ],

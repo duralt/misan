@@ -8,7 +8,7 @@
     { id: 'avisos', titulo: 'Avisos' },
     { id: 'reportes', titulo: 'Reportes' },
     { id: 'bitacora', titulo: 'Bitácora y versiones' },
-    { id: 'accesos', titulo: 'Quién entra' }
+    { id: 'accesos', titulo: '¿Quién entra?' }
   ];
   var NOMBRE_SECCION = { resumen: 'Resumen', personas: 'Personas', avisos: 'Avisos', reportes: 'Reportes', bitacora: 'Bitácora', accesos: 'Accesos' };
   /* En el teléfono caben cuatro secciones en la barra de abajo; el resto va detrás de «Más». */
@@ -748,7 +748,7 @@
   }
   /* Cada celda lleva su rótulo: oculto en computadora (lo lee el lector de pantalla), a la vista en el teléfono. */
   function celda(texto, rotulo, clase) {
-    return h('span', { class: 'celda' + (clase ? ' ' + clase : '') }, rotulo ? h('span', { class: 'rot', text: rotulo + ': ' }) : null, texto);
+    return h('span', { class: 'celda' + (clase ? ' ' + clase : '') }, rotulo ? h('span', { class: 'rot', text: rotulo + (rotulo.slice(-1) === '?' ? ' ' : ': ') }) : null, texto);
   }
   function diaYHora(iso) {
     return h('span', { class: 'dia' }, h('span', { class: 'rot', text: 'Fecha: ' }), h('span', { class: 'dia-fecha', text: diaCorto(iso) }), h('span', { class: 'dia-hora', text: hora(iso) }));
@@ -1179,7 +1179,7 @@
       hasta.value = plus.hasta ? String(plus.hasta).slice(0, 10) : '';
       var letras = h('p', { class: 'ayuda', id: 'plus-hasta-letras' });
       var err = h('p', { class: 'error', role: 'alert', hidden: true });
-      var segmento = h('div', { class: 'segmento segmento-chico', role: 'group', 'aria-label': 'Hasta cuándo' });
+      var segmento = h('div', { class: 'segmento segmento-chico', role: 'group', 'aria-label': '¿Hasta cuándo?' });
       var campoFecha = h('label', { class: 'campo' }, h('span', { text: 'Fecha' }), hasta);
       function pintarModo() {
         Array.prototype.forEach.call(segmento.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-modo') === modo ? 'true' : 'false'); });
@@ -1707,8 +1707,8 @@
     function elegirFiltro(e) { estado = e; elegidoId = null; deepId = null; fijarHash(null); pintar(); }
     function pintarFiltros() {
       vaciar(filtros);
-      var seg = h('div', { class: 'filtros', role: 'group', 'aria-label': 'Qué reportes ver' });
-      var sel = h('select', { class: 'filtros-select', 'aria-label': 'Qué reportes ver' });
+      var seg = h('div', { class: 'filtros', role: 'group', 'aria-label': '¿Qué reportes ver?' });
+      var sel = h('select', { class: 'filtros-select', 'aria-label': '¿Qué reportes ver?' });
       FILTROS_REPORTE.forEach(function (f) {
         var n = f[0] && cuentas[f[0]] !== undefined ? cuentas[f[0]] : null;
         seg.appendChild(h('button', { type: 'button', 'aria-pressed': f[0] === estado ? 'true' : 'false', on: { click: function () { elegirFiltro(f[0]); } } },
@@ -1773,7 +1773,7 @@
       }
       var f = FILTROS_REPORTE.filter(function (x) { return x[0] === estado; })[0];
       listaPaginada(lista, {
-        columnas: estado === null ? ['Fecha', 'Persona', 'Qué dice', 'Estado'] : ['Fecha', 'Persona', 'Qué dice'],
+        columnas: estado === null ? ['Fecha', 'Persona', '¿Qué dice?', 'Estado'] : ['Fecha', 'Persona', '¿Qué dice?'],
         clase: 't-reportes' + (estado === null ? ' con-estado' : ''),
         vacioGrande: function () {
           return vacioGrande(estado ? 'No hay reportes ' + f[2] + '.' : 'Todavía no hay reportes.',
@@ -2188,8 +2188,8 @@
     }
     function pintarFiltros() {
       vaciar(filtros);
-      filtros.appendChild(segmento('Qué respuestas contar', [[false, 'Todas'], [true, 'Solo con correo confirmado']], estEnc.confirmadas, function (v) { estEnc.confirmadas = v; pintarFiltros(); cargar(); }));
-      filtros.appendChild(segmento('De quién', [['todos', 'Todos'], ['con_san', 'Con san'], ['sin_san', 'Sin san todavía']], estEnc.grupo, function (v) { estEnc.grupo = v; pintarFiltros(); cargar(); }));
+      filtros.appendChild(segmento('¿Qué respuestas contar?', [[false, 'Todas'], [true, 'Solo con correo confirmado']], estEnc.confirmadas, function (v) { estEnc.confirmadas = v; pintarFiltros(); cargar(); }));
+      filtros.appendChild(segmento('¿De quién?', [['todos', 'Todos'], ['con_san', 'Con san'], ['sin_san', 'Sin san todavía']], estEnc.grupo, function (v) { estEnc.grupo = v; pintarFiltros(); cargar(); }));
     }
     function cargar() {
       var mia = ++pedida;
@@ -2318,7 +2318,7 @@
       zona.appendChild(h('p', { class: 'sub', text: 'Quién hizo qué. Solo se puede añadir; nadie puede borrar ni cambiar lo escrito.' }));
       var z2 = h('div'); zona.appendChild(z2);
       return listaPaginada(z2, {
-        columnas: ['Fecha', 'Quién', 'Qué hizo', 'Sección'], clase: 't-bitacora',
+        columnas: ['Fecha', '¿Quién?', '¿Qué hizo?', 'Sección'], clase: 't-bitacora',
         vacio: 'Todavía no hay movimientos.',
         pedir: function (d) { return rpc('admin_bitacora', { p_limite: 100, p_desde: d }); },
         fila: function (f) {
@@ -2346,9 +2346,9 @@
       zona.appendChild(h('div', { class: 'bloque' }, titulo('Publicaciones'), lp.length ? tabla('t-publicaciones', ['Pieza', 'Versión', 'Publicada'], lp) : h('p', { class: 'vacio', text: 'Todavía no hay publicaciones anotadas.' })));
       var lm = (d.migraciones || []).map(function (m) {
         return h('div', { class: 'fila' }, h('span', { class: 'celda-principal' }, h('span', { class: 'fila-titulo', text: m.nombre ? bonito(m.nombre) : versionLegible(m.version) })),
-          celda(versionLegible(m.version), 'Cuándo', 'fila-meta'));
+          celda(versionLegible(m.version), '¿Cuándo?', 'fila-meta'));
       });
-      zona.appendChild(h('div', { class: 'bloque' }, titulo('Cambios a la base de datos'), lm.length ? tabla('t-migraciones', ['Cambio', 'Cuándo'], lm) : h('p', { class: 'vacio', text: 'No hay cambios anotados.' })));
+      zona.appendChild(h('div', { class: 'bloque' }, titulo('Cambios a la base de datos'), lm.length ? tabla('t-migraciones', ['Cambio', '¿Cuándo?'], lm) : h('p', { class: 'vacio', text: 'No hay cambios anotados.' })));
     }).catch(function (e) { vaciar(zona); errorEn(zona, e); });
   };
 
@@ -2387,8 +2387,8 @@
             celda(fecha(f.desde), 'Desde'),
             editar ? h('span', { class: 'celda celda-fin' }, quitar) : h('span'));
         });
-        c.appendChild(h('div', { class: 'bloque' }, titulo('Quién tiene acceso hoy'),
-          filas.length ? tabla('t-accesos', ['Persona', 'Rol', 'Qué puede hacer', 'Desde', ''], filas) : h('p', { class: 'vacio', text: 'Todavía no hay accesos.' })));
+        c.appendChild(h('div', { class: 'bloque' }, titulo('¿Quién tiene acceso hoy?'),
+          filas.length ? tabla('t-accesos', ['Persona', 'Rol', '¿Qué puede hacer?', 'Desde', ''], filas) : h('p', { class: 'vacio', text: 'Todavía no hay accesos.' })));
         if (editar) { c.appendChild(formAlta(pintar)); }
       }).catch(function (e) { vaciar(c); errorEn(c, e); });
     }

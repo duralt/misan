@@ -649,8 +649,8 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 // 2. Quién te ha pagado.
                 Text(
                     filas == null || filas.isEmpty
-                        ? 'Quién ${_esMio ? 'te' : 'le'} paga'
-                        : 'Quién ${_esMio ? 'te' : 'le'} paga (${_confirmados(filas)} de ${filas.length} '
+                        ? '¿Quién ${_esMio ? 'te' : 'le'} paga?'
+                        : '¿Quién ${_esMio ? 'te' : 'le'} paga? (${_confirmados(filas)} de ${filas.length} '
                             '${_confirmados(filas) == 1 ? 'confirmado' : 'confirmados'})',
                     style: t.textTheme.titleSmall),
                 const SizedBox(height: 4),

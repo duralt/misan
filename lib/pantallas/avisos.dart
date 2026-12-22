@@ -108,7 +108,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                   ),
                 ),
               Grupo(
-                titulo: 'Qué te avisamos',
+                titulo: '¿Qué te avisamos?',
                 hijos: <Widget>[
                   for (int i = 0; i < _tipos.length; i++)
                     // «Cuando alguien se atrasa» solo tiene sentido si organizas algún san.

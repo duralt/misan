@@ -35,7 +35,7 @@ void main() {
   }
 
   Future<void> escribir(WidgetTester tester, String numeros, String cuota) async {
-    await tester.enterText(find.widgetWithText(TextField, 'Cuántos números'), numeros);
+    await tester.enterText(find.widgetWithText(TextField, '¿Cuántos números?'), numeros);
     await tester.enterText(find.widgetWithText(TextField, 'Cuota por número en RD\$'), cuota);
     await tester.pumpAndSettle();
   }

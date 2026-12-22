@@ -935,7 +935,7 @@ def pasos(G):
             falta(f"paso a paso ({rama})", "no se llegó al resumen")
             return None
         p.wait_for_timeout(1500)
-        nota(f"[Paso a paso] ({rama}) preguntas, en orden: " + " > ".join(x.rstrip('?¿')[:28] for x in vistas) + "; «¿Cuándo se rifa?» preguntada: " + ("SÍ" if any(x.startswith("¿Cuándo se rifa") for x in vistas) else "no") + "; «Cuándo se rifa» en el resumen: " + ("sí" if hay(p, r"Cuándo se rifa") else "no"))
+        nota(f"[Paso a paso] ({rama}) preguntas, en orden: " + " > ".join(x.rstrip('?¿')[:28] for x in vistas) + "; «¿Cuándo se rifa?» preguntada: " + ("SÍ" if any(x.startswith("¿Cuándo se rifa") for x in vistas) else "no") + "; «Cuándo se rifa» en el resumen: " + ("sí" if hay(p, r"¿Cuándo se rifa\?") else "no"))
         leido = " | ".join(x[:46] for x in u.leidos(p))[:520]
         nota(f"[Paso a paso] ({rama}) resumen: {leido}")
         foto(p, f"pap-{clave}-resumen", f"Paso a paso ({rama}): «Así queda tu san» (cerrado)", "… → última pregunta", abajo=True)

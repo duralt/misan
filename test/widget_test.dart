@@ -697,7 +697,7 @@ void main() {
       home: PantallaPagar(san: contabilidad),
     ));
     await tester.pump();
-    expect(find.text('Cómo se paga'), findsOneWidget);
+    expect(find.text('¿Cómo se paga?'), findsOneWidget);
     expect(find.text('Transfiere RD\$4,000 desde tu banco a esta cuenta.'), findsOneWidget);
     expect(find.text('Ana Lucía F. confirma que le llegó.'), findsOneWidget);
     FilledButton enviar() =>
@@ -1428,8 +1428,8 @@ void main() {
     // Otra vez, y ahora se ve cómo se comprueba.
     await tester.tap(find.text('Acomodar a los que faltan (3)'));
     await tester.pump();
-    expect(find.text('Cómo se comprueba'), findsOneWidget);
-    await tester.tap(find.text('Cómo se comprueba'));
+    expect(find.text('¿Cómo se comprueba?'), findsOneWidget);
+    await tester.tap(find.text('¿Cómo se comprueba?'));
     await tester.pumpAndSettle();
     expect(
         find.text(
@@ -2514,7 +2514,7 @@ void main() {
     expect(find.text('San de Contabilidad · termina el ${fechaCorta(DateTime(2027, 8, 27))} 2027'),
         findsOneWidget);
     expect(find.text('28 personas · 100 números'), findsOneWidget);
-    expect(find.text('Cómo preguntar'), findsOneWidget);
+    expect(find.text('¿Cómo preguntar?'), findsOneWidget);
     expect(find.text('Ahora, lo mando yo'), findsOneWidget);
     expect(find.text('Lo envías por WhatsApp al grupo o a cada persona.'), findsOneWidget);
     expect(
@@ -2524,7 +2524,7 @@ void main() {
         find.text('MiSan lo manda solo un mes antes · ${fechaCorta(DateTime(2027, 7, 27))} 2027'),
         findsOneWidget);
     expect(find.text('Plus'), findsNothing);
-    expect(find.text('Por dónde'), findsNothing);
+    expect(find.text('¿Por dónde?'), findsNothing);
     expect(find.text('El mensaje'), findsOneWidget);
     expect(
         find.textContaining(
@@ -2540,7 +2540,7 @@ void main() {
     // Una automática es gratis: sale «Por dónde» y programa con notificación.
     await tester.tap(find.text('MiSan lo manda solo 15 días antes · ${fechaCorta(DateTime(2027, 8, 12))} 2027'));
     await tester.pump();
-    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('¿Por dónde?'), findsOneWidget);
     expect(find.text('Notificación en la app'), findsOneWidget);
     expect(find.text('Correo (a quien lo tenga)'), findsOneWidget);
     expect(find.text('Plus'), findsNWidgets(2));
@@ -2640,7 +2640,7 @@ void main() {
     await abrir(tester, '/recordatorios/oficina');
     expect(find.text('San de la oficina: MiSan les recuerda la cuota a los miembros.'),
         findsOneWidget);
-    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('¿Por dónde?'), findsOneWidget);
     expect(find.text('Activar Plus'), findsNothing);
     expect(estado.plus, isFalse);
     expect(estado.avisosDe('oficina')[0], isTrue);
@@ -2727,7 +2727,7 @@ void main() {
     pantalla(tester, const Size(390, 2400));
     await abrir(tester, '/como-te-avisamos');
     expect(find.text('Avisos a ti'), findsOneWidget);
-    expect(find.text('Por dónde'), findsOneWidget);
+    expect(find.text('¿Por dónde?'), findsOneWidget);
     expect(find.text('Notificación en el teléfono'), findsOneWidget);
     expect(estado.resumenCanales, 'Por notificación');
     await tester.tap(find.text('WhatsApp'));

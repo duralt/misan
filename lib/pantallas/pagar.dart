@@ -424,7 +424,7 @@ class _PasosDePago extends StatelessWidget {
       quienes == 1 ? '$aQuien confirma que le llegó.' : '$aQuien confirman que les llegó.',
     ];
     return Grupo(
-      titulo: 'Cómo se paga',
+      titulo: '¿Cómo se paga?',
       hijos: <Widget>[
         for (int i = 0; i < pasos.length; i++)
           Fila(inicio: _Numerito('${i + 1}'), titulo: pasos[i]),

@@ -1179,7 +1179,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
-            'Quién le paga a quién · ${fechaCorta(fecha)} ${fecha.year}',
+            '¿Quién le paga a quién? · ${fechaCorta(fecha)} ${fecha.year}',
             style: t.textTheme.titleMedium,
           ),
         ),
@@ -1505,7 +1505,7 @@ class _PestanaMiembros extends StatelessWidget {
                 Text('Se sorteó en la app.', style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
                 TextButton(
                   onPressed: () => comprobarSorteoDeSanReal(context, san.id),
-                  child: const Text('Cómo se comprueba'),
+                  child: const Text('¿Cómo se comprueba?'),
                 ),
               ],
             ),
@@ -1564,7 +1564,7 @@ List<Widget> _accesosDelSan(San san) => <Widget>[
       if (_clavePara(san) != null) _filaSorteo(san),
       if (puedeOrganizar(san))
         Grupo(
-          titulo: 'Cómo cobras en este san',
+          titulo: '¿Cómo cobras en este san?',
           hijos: <Widget>[
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuenta),

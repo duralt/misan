@@ -924,7 +924,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
 /// La hoja «Movimientos»: fecha, entrega, quién, qué, monto, estado y comprobante sí/no. Las cuotas
 /// vencidas sin pago salen con el estado «atrasado».
 List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
-      <String>['Fecha', 'Entrega', 'Quién', 'Qué', 'Monto', 'Estado', 'Comprobante'],
+      <String>['Fecha', 'Entrega', '¿Quién?', '¿Qué?', 'Monto', 'Estado', 'Comprobante'],
       for (final Movimiento x in c.movimientos)
         <String>[
           _fecha(x.cuando),

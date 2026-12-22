@@ -154,7 +154,7 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
         }
         return Scaffold(
           appBar: AppBar(
-            title: Text(widget.obligatoria ? '' : 'Cómo cobro en este san'),
+            title: Text(widget.obligatoria ? '' : '¿Cómo cobro en este san?'),
             automaticallyImplyLeading: false,
             leading: widget.obligatoria ? null : const BotonVolver('/inicio'),
           ),

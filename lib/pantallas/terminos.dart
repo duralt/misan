@@ -13,12 +13,12 @@ class _Apartado {
 
 const List<_Apartado> _terminos = <_Apartado>[
   _Apartado(
-    'Qué es MiSan',
+    '¿Qué es MiSan?',
     'MiSan es una libreta para organizar sanes: guarda los turnos, las cuotas y quién pagó. '
         'Sirve para que todos vean lo mismo y nadie tenga que acordarse de memoria.',
   ),
   _Apartado(
-    'Qué no hace MiSan',
+    '¿Qué no hace MiSan?',
     'MiSan no es un banco ni una financiera. No recibe, no guarda ni mueve dinero: cada quien '
         'transfiere de su banco al banco de quien recibe.',
   ),
@@ -49,12 +49,12 @@ const List<_Apartado> _terminos = <_Apartado>[
 
 const List<_Apartado> _privacidad = <_Apartado>[
   _Apartado(
-    'Qué datos guardamos',
+    '¿Qué datos guardamos?',
     'Tu nombre, tu cédula o pasaporte, tu teléfono, tu cuenta de cobro y el historial de tus '
         'cuotas. Los comprobantes que subes también quedan guardadas.',
   ),
   _Apartado(
-    'Para qué los usamos',
+    '¿Para qué los usamos?',
     'Solo para operar el san: mostrar tus turnos y tus pagos, enseñarle tu cuenta a quien te '
         'tiene que pagar y mandarte avisos. La cédula se muestra enmascarada.',
   ),
@@ -64,7 +64,7 @@ const List<_Apartado> _privacidad = <_Apartado>[
         'Puedes apagarlo en Perfil.',
   ),
   _Apartado(
-    'Cuánto tiempo los guardamos',
+    '¿Cuánto tiempo los guardamos?',
     'Mientras tengas cuenta y el san esté activo. Los pagos confirmados se conservan en la '
         'libreta como constancia del san aunque lo cierren.',
   ),

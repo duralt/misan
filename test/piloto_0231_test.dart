@@ -102,7 +102,7 @@ void main() {
     await abrir(tester, servidorConSesion(), '/calculadora');
     tester.view.physicalSize = const Size(390, 4000);
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Cuántos números'), '80');
+    await tester.enterText(find.widgetWithText(TextField, '¿Cuántos números?'), '80');
     await tester.pumpAndSettle();
     final Finder boton = find.widgetWithText(FilledButton, 'Crear un san con estos datos');
     await tester.ensureVisible(boton);

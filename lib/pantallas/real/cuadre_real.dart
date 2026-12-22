@@ -131,7 +131,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
           appBar: AppBar(
             title: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
             leading: BotonVolver(san == null ? '/sanes' : rutaDeSan(san)),
-            actions: const <Widget>[BotonAyuda(Ayudas.cuadre, etiqueta: 'Qué es el cuadre')],
+            actions: const <Widget>[BotonAyuda(Ayudas.cuadre, etiqueta: '¿Qué es el cuadre?')],
           ),
           body: san == null
               ? Center(
