@@ -219,11 +219,11 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
           hijos: <Widget>[
             for (final TurnoParaCambiar x in _turnos)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 child: Row(
                   children: <Widget>[
-                    Iniciales(inicialesDe(_nombreDe(x)), tam: 40),
-                    const SizedBox(width: 12),
+                    Iniciales(inicialesDe(_nombreDe(x)), tam: 36),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +244,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
                         ],
                       ),
                     ),
-                    if (!letraGrande) ...<Widget>[const SizedBox(width: 8), _botonPedir(san, indice, x)],
+                    if (!letraGrande) ...<Widget>[const SizedBox(width: 6), _botonPedir(san, indice, x)],
                   ],
                 ),
               ),
@@ -261,8 +261,16 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     ];
   }
 
-  Widget _botonPedir(San san, int indice, TurnoParaCambiar x) =>
-      OutlinedButton(onPressed: () => _pedir(san, indice, x), child: const Text('Pedir cambio'));
+  /// Angosto (maqueta 7): la fecha de al lado tiene que caber en un renglón.
+  Widget _botonPedir(San san, int indice, TurnoParaCambiar x) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14),
+        ),
+        onPressed: () => _pedir(san, indice, x),
+        child: const Text('Pedir cambio'),
+      );
 
   @override
   Widget build(BuildContext context) {

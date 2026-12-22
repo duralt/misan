@@ -466,7 +466,9 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
         (faltanFechas
             ? (sanesReales.borradorDeSan[san.id] != null
                 ? 'Hay cambios sin guardar en «Personas y fechas»: ábrelo y toca «Listo».'
-                : 'Falta poner quién cobra en cada fecha.')
+                : (san.orden == OrdenSan.sorteo
+                    ? 'Falta sortear las fechas: toca «Sortear».'
+                    : 'Falta poner quién cobra en cada fecha.'))
             : null);
     return BarraInferior(
       hijos: <Widget>[

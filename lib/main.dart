@@ -127,7 +127,8 @@ Future<void> main() async {
 }
 
 /// La ruta de un enlace con el que se abrió la app, o nulo si se abrió sin enlace («», «/»).
-/// Vale el enlace de invitación («/u/<código>») y las pestañas «/sanes», «/pagos» y «/perfil»: lo demás abre por el camino de siempre.
+/// Vale el enlace de invitación («/u/<código>»), las pestañas «/sanes», «/pagos» y «/perfil» y «Tu fecha de cobro»
+/// («/mi-fecha/<san>»): lo demás abre por el camino de siempre.
 /// En Android llega la dirección entera («https://app.misan.do/#/u/<código>»): se lee igual (ver [rutaDeLaDireccion]).
 String? rutaDelEnlace(String? nombre) {
   final String r = rutaDeLaDireccion(nombre ?? '');
@@ -135,6 +136,8 @@ String? rutaDelEnlace(String? nombre) {
   if (r.startsWith('/d/') && r.length > 3) return r;
   // F7: «Nuevo san» con los datos de la calculadora de la portada (solo si todos vienen y son buenos).
   if (r.startsWith('/nuevo?') && datosDeNuevoEnLaDireccion(r) != null) return r;
+  // «Tu fecha de cobro» solo necesita el san, que va en la dirección.
+  if (r.startsWith('/mi-fecha/') && r.length > 10) return r;
   // Recargar la página en una pestaña principal se queda en ella (las demás pantallas piden argumentos).
   if (r == '/sanes' || r == '/pagos' || r == '/perfil') return r;
   return null;

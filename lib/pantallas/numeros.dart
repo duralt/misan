@@ -762,13 +762,18 @@ Widget _sinFechas(San san, {EdgeInsets margen = const EdgeInsets.fromLTRB(16, 16
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.programado),
         titulo: 'Todavía no hay fechas',
-        subtitulo: modoReal
-            ? (puedeOrganizar(san)
-                ? (san.seRifa
-                    ? 'Invita a la gente con «Invitar». Cada fecha se rifa entre los que faltan.'
-                    : 'Toca «Agregar personas» para poner la gente y las fechas.')
-                : 'Quien organiza pone la gente y las fechas.')
-            : 'Las fechas y quién cobra en cada una se ponen al armar el san.',
+        subtitulo: !modoReal
+            ? 'Las fechas y quién cobra en cada una se ponen al armar el san.'
+            // Sortea la app: las fechas no las pone nadie a mano, salen con la rifa.
+            : san.orden == OrdenSan.sorteo
+                ? (puedeOrganizar(san)
+                    ? 'Las fechas salen con la rifa. Cuando estén todos, toca «Sortear».'
+                    : 'Las fechas salen cuando quien organiza haga la rifa.')
+                : (puedeOrganizar(san)
+                    ? (san.seRifa
+                        ? 'Invita a la gente con «Invitar». Cada fecha se rifa entre los que faltan.'
+                        : 'Toca «Agregar personas» para poner la gente y las fechas.')
+                    : 'Quien organiza pone la gente y las fechas.'),
       ),
     ]);
 

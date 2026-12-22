@@ -77,18 +77,18 @@ void main() {
     await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-1'));
     await tester.pumpAndSettle();
     expect(find.text('Hay cambios sin guardar en «Personas y fechas»: ábrelo y toca «Listo».'), findsOneWidget);
-    expect(find.text('Falta poner quién cobra en cada fecha.'), findsNothing);
+    expect(find.text('Falta sortear las fechas: toca «Sortear».'), findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('sin borrador, el san sigue diciendo «Falta poner quién cobra en cada fecha.»',
+  testWidgets('sin borrador, el san que sortea la app dice «Falta sortear las fechas»',
       (WidgetTester tester) async {
     telefonoReal(tester);
     final ServidorFalso f = sanFormando(conCobros: false);
     prepararReal(f);
     await tester.pumpWidget(const MisanApp(rutaInicial: '/san/s-1'));
     await tester.pumpAndSettle();
-    expect(find.text('Falta poner quién cobra en cada fecha.'), findsOneWidget);
+    expect(find.text('Falta sortear las fechas: toca «Sortear».'), findsOneWidget);
     await cerrar(tester);
   });
 
