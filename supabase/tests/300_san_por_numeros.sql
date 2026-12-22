@@ -182,7 +182,7 @@ select pg_temp.fijos('w', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":
   {"nombre":"Darío Prueba","telefono":"809-555-0002","numeros":2,"cobros":[{"n":2,"numeros":2,"pedido":true}]},
   {"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":2,"cobros":[{"n":3,"numeros":2,"pedido":true}]}]');
 select is(pg_temp.txt(6, 'tu_fecha', 'w'),
-  'Ya se hizo la rifa de w: te toca el 12 de enero. · Puedes cambiar con Darío P. (28 de enero) o con Junior P. (12 de marzo), que llevan los mismos números que tú.',
+  'Ya se hizo la rifa de w: te toca el 12 de enero. · Puedes cambiar con Darío P. (28 de enero) o con Junior P. (12 de marzo), que llevan los mismos números que tú',
   'Con dos candidatos');
 select is(public.mi_sorteo(pg_temp.san('w')), null, 'Con turno fijo no hay resultado de sorteo');
 
@@ -193,7 +193,7 @@ select public.guardar_reparto(pg_temp.san('w'), jsonb_build_array(
   jsonb_build_object('n', 3, 'fecha', '2027-03-12', 'cobros', jsonb_build_array(jsonb_build_object('miembro', pg_temp.mid('w', 'Darío Prueba'), 'numeros', 2, 'via', 'directo', 'pedido', true)))));
 select public.sortear_reparto(pg_temp.san('w'));
 select is(pg_temp.txt(6, 'tu_fecha', 'w'),
-  'Ya se hizo la rifa de w: te toca el 12 de enero. · Puedes cambiar con Junior P. (28 de enero) o con Darío P. (12 de marzo), que llevan los mismos números que tú.',
+  'Ya se hizo la rifa de w: te toca el 12 de enero. · Puedes cambiar con Junior P. (28 de enero) o con Darío P. (12 de marzo), que llevan los mismos números que tú',
   'Al repetir la rifa queda un solo aviso, el nuevo');
 reset role;
 select is((select datos ->> 'fecha_id' from public.notificaciones where persona_id = pg_temp.p(6) and tipo = 'tu_fecha' and datos ->> 'san_id' = pg_temp.san('w')::text),
@@ -204,9 +204,9 @@ select pg_temp.fijos('v', '[{"nombre":"Yo","numeros":2,"yo":true,"cobros":[{"n":
   {"nombre":"Junior Prueba","telefono":"809-555-0003","numeros":1,"cobros":[{"n":3,"numeros":1,"pedido":true}]},
   {"nombre":"Ana Prueba","telefono":"809-555-0004","numeros":1,"cobros":[{"n":3,"numeros":1,"pedido":true}]}]');
 select is(pg_temp.txt(6, 'tu_fecha', 'v'),
-  'Ya se hizo la rifa de v: te toca el 12 de enero. · Puedes cambiar con Darío P. (28 de enero), que lleva los mismos números que tú.',
+  'Ya se hizo la rifa de v: te toca el 12 de enero. · Puedes cambiar con Darío P. (28 de enero), que lleva los mismos números que tú',
   'Con un solo candidato');
-select is(pg_temp.txt(3, 'tu_fecha', 'v'), 'Ya se hizo la rifa de v: te toca el 12 de marzo. · Toca para ver tu fecha.', 'Sin candidatos');
+select is(pg_temp.txt(3, 'tu_fecha', 'v'), 'Ya se hizo la rifa de v: te toca el 12 de marzo. · Toca para ver tu fecha', 'Sin candidatos');
 
 -- =====================================================================
 -- 12. Los números que sobran
@@ -220,7 +220,7 @@ select throws_ok($$ select public.ofrecer_libres(pg_temp.san('l')) $$, 'P0001', 
 select pg_temp.como(pg_temp.p(6));
 select is(public.ofrecer_libres(pg_temp.san('l')), 1, 'Avisa a 1 (no a quien organiza)');
 select is(public.ofrecer_libres(pg_temp.san('l')), 1, 'Se puede repetir');
-select is(pg_temp.txt(2, 'numeros_libres', 'l'), 'Quedan 4 números libres en l. · ¿Los quieres? Toca para tomar más.', 'Un solo aviso');
+select is(pg_temp.txt(2, 'numeros_libres', 'l'), 'Quedan 4 números libres en l. · ¿Los quieres? Toca para tomar más', 'Un solo aviso');
 select pg_temp.entra(3, 'l', 2);
 select throws_ok($$ select public.tomar_mas(pg_temp.san('l'), 3) $$, 'P0001', 'Solo quedan 2 números', 'No más de lo que queda');
 select pg_temp.como(pg_temp.p(6));

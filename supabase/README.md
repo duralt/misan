@@ -184,7 +184,7 @@ La base decide qué se manda y lo deja en `mensajes` (canal `whatsapp`); el serv
 ## San por números (migración `20261222010000_san_por_numeros.sql`)
 
 - **Columnas:** `sanes.pide_fecha` (`crear_san` la acepta; solo queda en `true` por números y con sorteo en la app) y `miembros.fecha_pref` (el `n` de la fecha preferida; nulo = le da igual).
-- **¿Cuadra?:** `cabe` (vuelta atrás, tope 20000 pasos; si se pasa dice que sí) y `cabe_en_san`. `unirse_con_clave` rechaza una cantidad que deje el san sin cuadrar.
+- **¿Cuadra?:** `cabe` (vuelta atrás, tope 20000 pasos; si se pasa dice que sí) y `cabe_en_san`. `unirse_con_clave` rechaza una cantidad que deje el san sin cuadrar (salvo que ya no cuadrara sin quien entra).
 - **Fecha preferida:** `fechas_para_pedir(clave o código)` (también sin sesión) y `decir_fecha(san, n)`. No es una promesa: `repartir_con_pedidos` acepta por sorteo a quienes caben y suelta pedidos si con ellos los demás no caben.
 - **Sorteo en grupos:** en un san por números `sortear_reparto` usa `repartir_grupos` (grupos grandes primero, hasta 20 intentos de 10000 pasos) y marca `entrada.metodo = 2`; `repetir_sorteo` rehace cada sorteo con el método con que se hizo. `repartir` no cambió. La fecha preferida no entra en la huella: cambiarla no permite repetir el sorteo.
 - **Después de la rifa:** un aviso `tu_fecha` por persona (su día y con quién puede cambiar) y `mi_sorteo(san)`.

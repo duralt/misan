@@ -252,8 +252,9 @@ begin
   select coalesce(array_agg(m.numeros), '{}') into v_nums from public.miembros m
    where m.san_id = p_san and m.estado in ('invitado', 'activo') and m.id is distinct from p_sin_miembro
      and not exists (select 1 from public.cobros c where c.miembro_id = m.id and c.pedido);
-  if coalesce(p_extra, 0) > 0 then v_nums := v_nums || p_extra; end if;
-  return public.cabe(v_nums, v_caps);
+  if public.cabe(case when coalesce(p_extra, 0) > 0 then v_nums || p_extra else v_nums end, v_caps) then return true; end if;
+  -- si los demás ya no cuadraban sin este grupo, no es culpa de quien entra: no se le bloquea
+  return not public.cabe(v_nums, v_caps);
 end;
 $$;
 
@@ -744,9 +745,9 @@ begin
     perform public.aviso(r.persona_id, 'tu_fecha',
       format('Ya se hizo la rifa de %s: te toca %s. · ', s.nombre, v_cuando) ||
       case coalesce(cardinality(v_otros), 0)
-        when 0 then 'Toca para ver tu fecha.'
-        when 1 then format('Puedes cambiar con %s, que lleva los mismos números que tú.', v_otros[1])
-        else format('Puedes cambiar con %s o con %s, que llevan los mismos números que tú.', v_otros[1], v_otros[2]) end,
+        when 0 then 'Toca para ver tu fecha'
+        when 1 then format('Puedes cambiar con %s, que lleva los mismos números que tú', v_otros[1])
+        else format('Puedes cambiar con %s o con %s, que llevan los mismos números que tú', v_otros[1], v_otros[2]) end,
       jsonb_build_object('san_id', p_san, 'fecha_id', r.fecha_id));
   end loop;
   select count(*) into v_veces from public.sorteos o where o.san_id = p_san and o.fecha_id is null;
@@ -850,8 +851,8 @@ begin
   v_libres := s.cupo - public.numeros_ocupados(p_san);
   if v_libres <= 0 then raise exception 'No quedan números libres.'; end if;
   v_texto := case when v_libres <= 1
-    then format('Queda %s número libre en %s. · ¿Lo quieres? Toca para tomar más.', public.num_txt(v_libres), s.nombre)
-    else format('Quedan %s números libres en %s. · ¿Los quieres? Toca para tomar más.', public.num_txt(v_libres), s.nombre) end;
+    then format('Queda %s número libre en %s. · ¿Lo quieres? Toca para tomar más', public.num_txt(v_libres), s.nombre)
+    else format('Quedan %s números libres en %s. · ¿Los quieres? Toca para tomar más', public.num_txt(v_libres), s.nombre) end;
   delete from public.notificaciones n where n.tipo = 'numeros_libres' and n.datos ->> 'san_id' = p_san::text;
   for r in select m.persona_id from public.miembros m
             where m.san_id = p_san and m.estado = 'activo' and m.persona_id is not null and m.persona_id <> v_yo
