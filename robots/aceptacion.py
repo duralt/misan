@@ -4558,6 +4558,317 @@ def r25():
 
 
 # ------------------------------------------------------------------ G1: galería de capturas para la revisión de diseño (NO es de aceptación)
+# ------------------------------------------------------------------ R26: san por números 0.42.0 (duración, fecha preferida, «Tu fecha de cobro»)
+CAPTURAS_0420 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capturas-0420")
+
+
+def _r26_diag(p, etiqueta):
+    print(f"DIAG R26 {etiqueta} — se lee: {pant(p, 900)}", flush=True)
+    print(f"DIAG R26 {etiqueta} — botones: {u.botones(p)[:600]}", flush=True)
+
+
+def _r26_foto(p, nombre):
+    """Guarda robots/capturas-0420/<nombre>.png y la vuelca al registro (el flujo no sube esa carpeta). No hace fallar el recorrido."""
+    try:
+        os.makedirs(CAPTURAS_0420, exist_ok=True)
+        g.estable(p, 4)
+        p.screenshot(path=os.path.join(CAPTURAS_0420, nombre + ".png"))
+        volcar_png("r26-" + nombre, p)
+        print(f"DIAG R26 captura {nombre}.png", flush=True)
+    except Exception as ex:
+        print(f"DIAG R26 captura {nombre} NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
+
+
+def _r26_texto(p):
+    return re.sub(r"\s+", " ", " | ".join(u.leidos(p)))
+
+
+def _r26_ver(p, patron, paso, espera=15):
+    """Como veo(), pero sobre toda la pantalla junta (un rótulo puede venir partido en varios nodos)."""
+    rx = re.compile(patron)
+    fin = time.time() + espera
+    while True:
+        t = _r26_texto(p)
+        if rx.search(t):
+            return t
+        if time.time() > fin:
+            _r26_diag(p, "NO SALIÓ " + patron)
+            raise Falla(paso, leido(p, 500), f"se esperaba «{patron}»")
+        p.wait_for_timeout(400)
+
+
+def _r26_icono(p, nombre, paso):
+    """Botón que solo tiene icono («Una fecha menos», «Uno más»): su nombre es el de la ayuda emergente."""
+    try:
+        tocar(p, rf"^{nombre}", espera=8)
+        return
+    except AssertionError:
+        pass
+    try:
+        u.pulsar(p.locator(f'flt-semantics[title="{nombre}"], flt-semantics[aria-label*="{nombre}"]').first)
+    except Exception:
+        _r26_diag(p, "sin botón " + nombre)
+        raise Falla(paso, leido(p, 500), f"no hay botón «{nombre}»")
+
+
+def _r26_dia(iso):
+    return f"{int(str(iso)[8:10])} de {MESES_LARGOS[int(str(iso)[5:7]) - 1]}"
+
+
+def _r26_miembros(s):
+    return g.sdb(f"miembros?san_id=eq.{s}&select=id,nombre,estado,numeros,persona_id,fecha_pref")
+
+
+def _r26_crear(D, nombre):
+    """El paso a paso de «Nuevo san»: 8 números, 4 fechas (2 por fecha), sorteo, con fecha preferida, cada quien entra."""
+    p = g.abrir(D)
+    iniciar_nuevo(p)
+    visto = set()
+    for _ in range(30):
+        t = pregunta_actual(p)
+        if t is None:
+            p.wait_for_timeout(1500)
+            t = pregunta_actual(p)
+        if t is None:
+            _r26_diag(p, "pregunta no reconocida")
+            raise Falla("Nuevo san: no se reconoce la pregunta", leido(p, 500))
+        print(f"DIAG R26 pregunta «{t}»", flush=True)
+        if t.startswith("Así queda"):
+            break
+        visto.add(t)
+        if t.startswith("¿Cuántas fechas"):
+            _r26_ver(p, r"La app te propone una\. Cámbiala si quieres\.", "duración: debe salir la ayuda «La app te propone una…»")
+            _r26_ver(p, r"(?:^|\| )8[ |]*fechas(?: \||$)", "duración: con 8 números la app debe proponer 8 fechas")
+            _r26_ver(p, r"Con 8 números puede durar 2, 4 o 8 fechas", "duración: debe salir la nota de las duraciones que reparten parejo")
+            _r26_diag(p, "duración al entrar")
+            _r26_foto(p, "1-duracion")
+            _r26_icono(p, "Una fecha menos", "duración: debe poder tocarse «Una fecha menos»")
+            _r26_ver(p, r"(?:^|\| )4[ |]*fechas(?: \||$)", "duración: tras «Una fecha menos» deben quedar 4 fechas")
+            _r26_ver(p, r"Cobran en cada fecha[\s|]*2 números", "duración: con 4 fechas deben cobrar 2 números en cada una")
+            _r26_diag(p, "duración cambiada")
+            _r26_foto(p, "2-duracion-cambiada")
+            tocar(p, r"^Seguir$", espera=8)
+        elif t.startswith("¿Cómo se decide"):
+            rotulo = r"Dejar que cada quien diga cuándo prefiere cobrar"
+            _r26_ver(p, rotulo, "orden: debe estar el interruptor «Dejar que cada quien diga cuándo prefiere cobrar»")
+            _r26_ver(p, r"No es seguro: si varios piden la misma fecha, se sortea entre ellos\.", "orden: debe salir la aclaración del interruptor")
+            _r26_diag(p, "orden antes del interruptor")
+            sw = p.get_by_role("switch", name=re.compile(rotulo))
+            if sw.count():
+                u.pulsar(sw.first)
+            elif p.get_by_role("switch").count():
+                u.pulsar(p.get_by_role("switch").first)
+            else:
+                toco(p, rotulo, "orden: debe poder encenderse el interruptor de la fecha preferida")
+            p.wait_for_timeout(1000)
+            _r26_diag(p, "orden tras el interruptor")
+            tocar(p, r"^Que lo sortee la app", espera=8)
+        elif t.startswith("¿Cuántos números puede"):
+            tocar(p, r"^Hasta 2 números", espera=8)
+        elif t.startswith("¿Quién reparte"):
+            tocar(p, r"^Cada quien elige al entrar", espera=8)
+        else:
+            responder(p, t, nombre, True)
+        p.wait_for_timeout(1500)
+    exige(pregunta_actual(p) == "Así queda tu san", "Nuevo san: no se llegó a «Así queda tu san»", p)
+    exige("¿Cuántas fechas" in (x[:len("¿Cuántas fechas")] for x in visto), "Nuevo san por números: no se preguntó «¿Cuántas fechas dura el san?»", p)
+    resumen = re.sub(r"\s+", " ", armar_textos(p))
+    print(f"DIAG R26 resumen: {resumen[:900]}", flush=True)
+    exige(re.search(r"Fecha preferida[\s|]*Cada quien la dice", resumen) is not None,
+          "resumen: «Fecha preferida» debe decir «Cada quien la dice»", p, "el interruptor no quedó encendido")
+    tocar(p, r"^Crear san$", espera=8)
+    return p
+
+
+def _r26_entrar(I, clave, s, cuantos, pedir=None, fechas=None, etiqueta="", capturar=False, solo_queda=False):
+    """Una persona entra por el enlace general, toma `cuantos` números y en el paso 2 pide la fecha `pedir` (nulo: «Me da igual»)."""
+    pi = g.contexto(I)
+    I.pagina = pi
+    u.abrir_app(I, "#/u/" + clave.replace("-", "").upper())
+    _r26_ver(pi, r"te invita a su san|te invitó", f"{etiqueta}: el enlace general debe abrir la tarjeta del san", espera=20)
+    pi.wait_for_timeout(1500)
+    toco(pi, r"^Aceptar invitación$", f"{etiqueta}: tocar «Aceptar invitación»")
+    pi.wait_for_timeout(1500)
+    if not hay(pi, r"¿Cuántos números quieres llevar\?"):
+        g.rodar(pi, 500)
+        pi.wait_for_timeout(600)
+    _r26_ver(pi, r"¿Cuántos números quieres llevar\?", f"{etiqueta}: debe preguntar cuántos números lleva")
+    _r26_diag(pi, etiqueta + " cantidad")
+    if cuantos == 2:
+        _r26_icono(pi, "Uno más", f"{etiqueta}: subir a 2 números")
+        pi.wait_for_timeout(600)
+    if solo_queda:   # queda 1 y el tope es 2: «+» ofrece tomar lo que queda
+        _r26_icono(pi, "Uno más", f"{etiqueta}: pedir más de lo que queda")
+        _r26_ver(pi, r"Solo queda[n]? 1[^|]{0,20}¿l[oa]s? tomas\?", f"{etiqueta}: al pedir más de lo que queda debe salir «Solo queda 1, ¿lo tomas?»")
+        _r26_diag(pi, etiqueta + " solo queda")
+        _r26_foto(pi, "4b-solo-quedan")
+        toco(pi, r"^Sí, l[oa]s? tomo$", f"{etiqueta}: tocar «Sí, lo tomo»")
+        pi.wait_for_timeout(1000)
+    _r26_ver(pi, rf"(?<![\d½]){cuantos} números? · Pagas RD\$", f"{etiqueta}: la cantidad elegida debe ser {cuantos}")
+    toco(pi, r"^Seguir$", f"{etiqueta}: con fecha preferida el botón debe decir «Seguir»")
+    _r26_ver(pi, r"¿Cuándo prefieres cobrar\?", f"{etiqueta}: debe salir el paso «¿Cuándo prefieres cobrar?» (el interruptor está encendido)")
+    for patron in (r"Paso 2 de 2", r"Me da igual", r"La rifa decide mi fecha\.", r"O dinos cuál prefieres", r"No es seguro: se hará lo posible\.",
+                   rf"Llevas {cuantos} números?[\s|]*· cobras RD\$"):
+        _r26_ver(pi, patron, f"{etiqueta}: el paso 2 debe decir «{patron}»")
+    pi.wait_for_timeout(1200)   # el botón queda apagado un momento
+    _r26_diag(pi, etiqueta + " paso 2")
+    if capturar:
+        exige(", contigo" not in _r26_texto(pi), f"{etiqueta}: al entrar al paso 2 debe estar marcado «Me da igual» (ninguna fecha elegida)", pi)
+        _r26_foto(pi, "3-fecha-me-da-igual")
+    if pedir is not None:
+        dia = _r26_dia(fechas[pedir - 1]["fecha"])
+        antes = int(fechas[pedir - 1].get("pedidas") or 0)
+        if antes == 1:
+            _r26_ver(pi, rf"\b{dia}\W+La pidió 1", f"{etiqueta}: la fecha del {dia} ya la pidió 1 persona")
+        toco(pi, rf"^{dia}\b", f"{etiqueta}: elegir el {dia}")
+        cuenta = "La pidió 1" if antes == 0 else f"La pidieron {antes + 1}"
+        _r26_ver(pi, rf"\b{dia}\W+{cuenta}, contigo", f"{etiqueta}: al elegir el {dia} debe decir «{cuenta}, contigo»")
+        _r26_diag(pi, etiqueta + " fecha elegida")
+        if capturar:
+            _r26_foto(pi, "4-fecha-pedida")
+    toco(pi, r"^Aceptar invitación$", f"{etiqueta}: tocar «Aceptar invitación» en el paso 2")
+    fin = time.time() + 20
+    while True:
+        mias = [m for m in _r26_miembros(s) if m.get("persona_id") == I.id]
+        if mias and mias[0].get("fecha_pref") == pedir or time.time() > fin:
+            break
+        pi.wait_for_timeout(1000)
+    pi.wait_for_timeout(1500)
+    _r26_diag(pi, etiqueta + " tras aceptar")
+    visto = "; ".join(f"{m['nombre']}:{m['estado']}/{m['numeros']}n/pref {m.get('fecha_pref')}" for m in mias) or "sin fila"
+    exige(len(mias) == 1 and mias[0]["estado"] == "activo" and float(mias[0]["numeros"]) == cuantos,
+          f"{etiqueta}: debe quedar UNA vez, activo, con {cuantos} números", pi, visto)
+    exige(mias[0].get("fecha_pref") == pedir, f"{etiqueta}: miembros.fecha_pref debe quedar en {pedir}", pi, visto)
+    u.cerrar_contexto(I)
+
+
+def r26():
+    nombre = "San R26"
+    D = g.cuenta("r26d", "Carmen", "Díaz", creadas=g.CREADAS)
+    gente = [g.cuenta("r26a", "Marta", "Reyes", creadas=g.CREADAS), g.cuenta("r26b", "Julio", "Santana", creadas=g.CREADAS),
+             g.cuenta("r26c", "Rosa", "Peña", creadas=g.CREADAS), g.cuenta("r26e", "Luis", "Mota", creadas=g.CREADAS)]
+
+    # ---- 1. quien organiza crea el san con el paso a paso
+    p = _r26_crear(D, nombre)
+    _r26_ver(p, r"¿Cómo vas a llenar tu san\?", "tras «Crear san» debe salir «¿Cómo vas a llenar tu san?»", espera=30)
+    filas = g.sdb(f"sanes?organizadora_id=eq.{D.id}&select=*") or []
+    exige(len(filas) == 1, "debe quedar UN san en la base", p, f"{len(filas)} sanes")
+    san = filas[0]
+    s = san["id"]
+    esperado = {"modalidad": "por_numeros", "cupo": 8, "numeros_por_fecha": 2, "cuota": 2500, "orden": "sorteo_app", "pide_fecha": True, "entran_solos": True}
+    mal = [f"{k}: debe ser {v}, base {san.get(k)}" for k, v in esperado.items() if str(san.get(k)) != str(v)]
+    exige(not mal, "la base no coincide con lo respondido", p, "; ".join(mal))
+    toco(p, r"Enlace general del san", "debe haber «Enlace general del san»", espera=10)
+    _r26_ver(p, r"Invita con el enlace", "debe abrir «Invita con el enlace»")
+    u.cerrar_contexto(D)
+    clave = g.clave_de(s)
+    st, x = u.http("POST", "/rest/v1/rpc/fechas_para_pedir", {"p_clave": clave}, llave=u.ANON)
+    fechas = x.get("fechas") if st < 300 and isinstance(x, dict) else None
+    exige(fechas and len(fechas) == 4 and x.get("pide_fecha") is True, "fechas_para_pedir debe dar 4 fechas y pide_fecha", None, f"HTTP {st}: {str(x)[:200]}")
+
+    # ---- 2. entran cuatro por el enlace general: 1 (quien organiza) + 2 + 2 + 2 + 1 = 8. Dos piden la 2.ª fecha, donde solo cabe uno.
+    _r26_entrar(gente[0], clave, s, 2, pedir=2, fechas=fechas, etiqueta="persona 1", capturar=True)
+    st, x = u.http("POST", "/rest/v1/rpc/fechas_para_pedir", {"p_clave": clave}, llave=u.ANON)
+    exige(st < 300 and isinstance(x, dict) and int(x["fechas"][1]["pedidas"]) == 1, "la 2.ª fecha debe constar pedida por 1", None, f"HTTP {st}: {str(x)[:200]}")
+    _r26_entrar(gente[1], clave, s, 2, pedir=2, fechas=x["fechas"], etiqueta="persona 2")
+    _r26_entrar(gente[2], clave, s, 2, etiqueta="persona 3")
+    _r26_entrar(gente[3], clave, s, 1, etiqueta="persona 4", solo_queda=True)
+
+    # ---- 3. quien organiza hace el sorteo
+    q = g.a_san(D, nombre)
+    _r26_diag(q, "san antes de sortear")
+    toco(q, r"^Sortear$", "quien organiza debe poder tocar «Sortear»", espera=15)
+    _r26_ver(q, r"Así quedó", "tras «Sortear» debe salir «Así quedó»", espera=30)
+    _r26_diag(q, "Así quedó")
+    u.cerrar_contexto(D)
+
+    ms = [m for m in _r26_miembros(s) if m["estado"] in ("activo", "invitado")]
+    cob = g.sdb(f"cobros?select=miembro_id,numeros,fecha_id,fechas!inner(id,n,fecha,san_id)&fechas.san_id=eq.{s}") or []
+    nom = {m["id"]: m["nombre"] for m in ms}
+    reparto = "; ".join(f"{nom.get(c['miembro_id'], '?')}:{c['numeros']}n→{c['fechas']['n']} ({c['fechas']['fecha']})" for c in cob)
+    print(f"DIAG R26 sorteo: {reparto}", flush=True)
+    for n in (1, 2, 3, 4):
+        suma = sum(float(c["numeros"]) for c in cob if c["fechas"]["n"] == n)
+        exige(suma == 2, f"tras el sorteo la fecha {n} debe sumar 2 números", None, f"suma {suma}; {reparto}")
+    mio = {}
+    for m in ms:
+        suyos = [c for c in cob if c["miembro_id"] == m["id"]]
+        exige(len(suyos) == 1 and float(suyos[0]["numeros"]) == float(m["numeros"]),
+              f"{m['nombre']} debe tener todos sus números en UNA sola fecha", None, reparto)
+        mio[m["id"]] = suyos[0]
+    fila = {I.id: next((m for m in ms if m.get("persona_id") == I.id), None) for I in gente}
+    exige(all(fila.values()), "las cuatro personas deben seguir en el san", None, reparto)
+    pidieron = [I for I in gente if fila[I.id].get("fecha_pref") == 2]
+    salieron = [I for I in pidieron if mio[fila[I.id]["id"]]["fechas"]["n"] == 2]
+    exige(len(pidieron) == 2 and len(salieron) == 1, "de las dos personas que pidieron la 2.ª fecha, sale exactamente una", None,
+          f"pidieron {len(pidieron)}, salieron {len(salieron)}; {reparto}")
+
+    # ---- 4. «Tu fecha de cobro»: quien pidió y no salió (si su fecha aún no llega; si no, otra de las que llevan 2)
+    hoy = g.hoy().isoformat()
+    de_dos = [I for I in pidieron if I not in salieron] + salieron + [gente[2]]
+    V = next((I for I in de_dos if str(mio[fila[I.id]["id"]]["fechas"]["fecha"])[:10] > hoy), None)
+    exige(V is not None, "preparación del robot: alguien con 2 números debe cobrar después de hoy", None, reparto)
+    yo = fila[V.id]
+    mi = mio[yo["id"]]
+    mi_dia = _r26_dia(mi["fechas"]["fecha"])
+    cambian = [m for m in ms if m["id"] != yo["id"] and float(m["numeros"]) == float(yo["numeros"])
+               and str(mio[m["id"]]["fechas"]["fecha"])[:10] > hoy and mio[m["id"]]["fecha_id"] != mi["fecha_id"]]
+    no_cambian = [m for m in ms if m["id"] != yo["id"] and m not in cambian]
+    exige(cambian, "preparación del robot: debe haber con quién cambiar", None, reparto)
+    avisos = g.sdb(f"notificaciones?persona_id=eq.{V.id}&tipo=eq.tu_fecha&select=*") or []
+    print(f"DIAG R26 aviso tu_fecha de {yo['nombre']}: {[{k: v for k, v in a.items() if k not in ('id', 'persona_id')} for a in avisos]}"[:600], flush=True)
+    exige(len(avisos) == 1, "tras el sorteo debe quedar UN aviso «tu_fecha» para la persona", None, f"{len(avisos)} avisos")
+
+    pv = g.contexto(V)
+    V.pagina = pv
+    u.abrir_app(V, "#/mi-fecha/" + s)
+    _r26_ver(pv, r"Tu fecha de cobro", "debe abrir «Tu fecha de cobro»", espera=25)
+    _r26_ver(pv, r"Ya se hizo la rifa", "«Tu fecha de cobro» debe decir «Ya se hizo la rifa»", espera=25)
+    _r26_diag(pv, "Tu fecha de cobro")
+    _r26_ver(pv, rf"Te toca el {mi_dia}(?!\d)", f"«Tu fecha de cobro» debe mostrar la fecha del servidor (el {mi_dia})")
+    _r26_ver(pv, r"Ese día cobras RD\$20,000 por tus 2 números\.", "debe decir lo que cobra por sus 2 números")
+    if V in pidieron:
+        pedido = _r26_dia(next(c["fechas"]["fecha"] for c in cob if c["fechas"]["n"] == 2))
+        _r26_ver(pv, rf"Pediste el {pedido}", f"debe decir que pidió el {pedido}")
+        _r26_ver(pv, r"saliste: la pidieron 2 personas" if V in salieron else r"se sorteó y no saliste", "debe decir si salió o no la fecha pedida")
+    _r26_ver(pv, r"¿Prefieres otra fecha\?", "debe salir «¿Prefieres otra fecha?»")
+    _r26_ver(pv, r"Puedes cambiar con quienes llevan 2 números, igual que tú\.", "debe decir con quién puede cambiar")
+    _r26_ver(pv, rf"Me quedo con el {mi_dia}", "debe estar el botón «Me quedo con el …»")
+    _r26_foto(pv, "5-tu-fecha-de-cobro")
+    todo = re.sub(r"\s+", " ", armar_textos(pv))
+    print(f"DIAG R26 Tu fecha de cobro, pantalla entera: {todo[:900]}", flush=True)
+    for m in cambian:
+        exige(m["nombre"] in todo, f"debe ofrecer cambiar con {m['nombre']} (lleva 2 números)", pv, reparto)
+    for m in no_cambian:
+        exige(m["nombre"] not in todo, f"NO debe ofrecer cambiar con {m['nombre']} ({m['numeros']} números)", pv, reparto)
+    botones = pv.get_by_role("button", name=re.compile(r"^Pedir cambio$")).count()
+    exige(botones == len(cambian), f"debe haber {len(cambian)} botones «Pedir cambio»", pv, f"hay {botones}; {reparto}")
+
+    toco(pv, r"^Pedir cambio$", "debe poder tocarse «Pedir cambio»")
+    _r26_ver(pv, r"¿Pedirle el cambio a [^|?]+\?", "debe abrirse «¿Pedirle el cambio a …?»")
+    pv.wait_for_timeout(1000)
+    _r26_diag(pv, "pedir el cambio")
+    titulo = re.search(r"¿Pedirle el cambio a ([^|?]+)\?", _r26_texto(pv)).group(1).strip()
+    otra = next((m for m in cambian if m["nombre"] == titulo), None)
+    exige(otra is not None, "el cambio debe ofrecerse con alguien que lleva los mismos números", pv, f"título: {titulo}")
+    for patron in (r"Tú cobrarías el", r"cobraría el", r"Los dos llevan 2 números y cobran RD\$20,000: las dos fechas siguen cuadradas\.",
+                   r"Después lo aprueba quien organiza \(Carmen Díaz\)\.", r"Ahora no"):
+        _r26_ver(pv, patron, f"la hoja del cambio debe decir «{patron}»")
+    _r26_foto(pv, "6-pedir-el-cambio")
+    toco(pv, r"^Pedir el cambio$", "tocar «Pedir el cambio»")
+    cambios = []
+    for _ in range(20):
+        cambios = g.sdb(f"cambios_turno?san_id=eq.{s}&select=*") or []
+        if cambios:
+            break
+        pv.wait_for_timeout(1000)
+    pv.wait_for_timeout(1500)
+    _r26_diag(pv, "tras pedir el cambio")
+    visto = "; ".join(f"{nom.get(c['de_miembro_id'])}→{nom.get(c['con_miembro_id'])} {c['estado']}" for c in cambios) or "ninguno"
+    exige(len(cambios) == 1 and cambios[0]["de_miembro_id"] == yo["id"] and cambios[0]["con_miembro_id"] == otra["id"] and cambios[0]["estado"] == "pedido",
+          "el pedido de cambio debe quedar registrado (de quien lo pide a la persona elegida, estado «pedido»)", pv, visto)
+
+
 def g1():
     """Solo toma capturas (390×844; las de escritorio a 1280×800) para una revisión de diseño. Corre solo si `ACEPTACION_SOLO` lo nombra (`^G1$`).
     Cuentas, sanes y datos inventados. Una pantalla que no se alcanza NO falla el recorrido: imprime «G1 SIN CAPTURA <nombre>: <razón>» y sigue."""
@@ -4886,7 +5197,7 @@ def g1():
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("G1", g1)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("G1", g1)]
 PENDIENTES = {}
 
 
