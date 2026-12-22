@@ -82,6 +82,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
 
   /// Con sesión, después de «Aceptar invitación»: «¿Estás de acuerdo?» (y cuántos números).
   bool _confirmando = false;
+  final ScrollController _lista = ScrollController();
 
   /// «Sí, entrar» queda apagado ~600 ms: un segundo toque rápido no entra sin leer.
   bool _sePuedeEntrar = false;
@@ -111,6 +112,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   @override
   void dispose() {
     _espera?.cancel();
+    _lista.dispose();
     super.dispose();
   }
 
@@ -267,6 +269,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         _confirmando = true;
         _bloquearUnMomento();
       });
+      // La pregunta sale arriba: si la persona había bajado, la lista vuelve al principio.
+      if (_lista.hasClients) _lista.jumpTo(0);
       return;
     }
     if (!_sePuedeEntrar) return;
@@ -705,6 +709,51 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ),
       const SizedBox(height: 4),
       Semantics(header: true, child: Text(inv.nombre, style: t.textTheme.headlineSmall)),
+      // La pregunta y «¿Cuántos números quieres llevar?» van ARRIBA, antes de los datos del san: abajo quedaban
+      // fuera de la vista y casi nadie bajaba a cambiar la cantidad.
+      if (_confirmando && !inv.personal && !_cerrado(inv) && !lleno) ...<Widget>[
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: Text(
+            '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}. ¿Estás de acuerdo?',
+            style: t.textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!inv.porNumeros)
+          Text('Llevas 1 número: ${rd(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
+      ],
+      if (_confirmando && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
+        Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
+          Fila(
+            titulo: '¿Cuántos números quieres llevar?',
+            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${rd(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
+            fin: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Uno menos',
+                  icon: const Icon(Icons.remove_rounded),
+                  onPressed: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
+                ),
+                // El número elegido, entre «−» y «+».
+                SizedBox(
+                  width: inv.escala == 2 ? 40 : 28,
+                  child: Text(cantidadCorta(_unidades, inv.escala),
+                      textAlign: TextAlign.center, style: t.textTheme.titleMedium),
+                ),
+                IconButton(
+                  tooltip: 'Uno más',
+                  icon: const Icon(Icons.add_rounded),
+                  onPressed: _mas(inv, maximo) != null
+                      ? () => setState(() => _unidades = _mas(inv, maximo)!)
+                      : (_pideMasDeLoQueQueda(inv) ? () => _tomarLoQueQueda(inv, inv.libres) : null),
+                ),
+              ],
+            ),
+          ),
+        ]),
       if (lleno)
         Padding(
           padding: const EdgeInsets.only(top: 16),
@@ -808,49 +857,6 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             ],
           ),
         ),
-      if (_confirmando && !inv.personal && !_cerrado(inv) && !lleno) ...<Widget>[
-        const SizedBox(height: 24),
-        Semantics(
-          header: true,
-          child: Text(
-            '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}. ¿Estás de acuerdo?',
-            style: t.textTheme.titleMedium,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (!inv.porNumeros)
-          Text('Llevas 1 número: ${rd(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
-      ],
-      if (_confirmando && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
-        Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
-          Fila(
-            titulo: '¿Cuántos números quieres llevar?',
-            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${rd(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
-            fin: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                IconButton(
-                  tooltip: 'Uno menos',
-                  icon: const Icon(Icons.remove_rounded),
-                  onPressed: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
-                ),
-                // El número elegido, entre «−» y «+».
-                SizedBox(
-                  width: inv.escala == 2 ? 40 : 28,
-                  child: Text(cantidadCorta(_unidades, inv.escala),
-                      textAlign: TextAlign.center, style: t.textTheme.titleMedium),
-                ),
-                IconButton(
-                  tooltip: 'Uno más',
-                  icon: const Icon(Icons.add_rounded),
-                  onPressed: _mas(inv, maximo) != null
-                      ? () => setState(() => _unidades = _mas(inv, maximo)!)
-                      : (_pideMasDeLoQueQueda(inv) ? () => _tomarLoQueQueda(inv, inv.libres) : null),
-                ),
-              ],
-            ),
-          ),
-        ]),
     ];
   }
 
@@ -1050,7 +1056,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             : BotonVolver(haySesion ? '/inicio' : '/entrar'),
       ),
       body: ListView(
-          key: ValueKey<bool>(enPaso2), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
+          key: ValueKey<bool>(enPaso2),
+          controller: enPaso2 ? null : _lista,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: hijos),
       bottomNavigationBar: inv == null || _yaNoSeEntra(inv) || (!personal && _cerrado(inv))
           ? null
           : enPaso2

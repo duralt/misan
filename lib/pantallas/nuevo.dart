@@ -1642,30 +1642,35 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         seguir: _marca(_Q.orden),
         cuerpo: <Widget>[
           _grupoOpciones(<Widget>[
-            _opcion('Que lo sortee la app', textoSubtituloSorteo(_porFecha),
-                !_aMano && _marca(_Q.orden), () {
-              _orden = OrdenSan.sorteo;
-              _avanzar();
-            }),
+            // El interruptor es parte del sorteo: va pegado a esa opción, sin raya y con sangría, no en una caja
+            // aparte debajo de las dos (ahí no se sabía a cuál pertenecía). Con las fechas a mano no aplica.
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _opcion('Que lo sortee la app', textoSubtituloSorteo(_porFecha),
+                    !_aMano && _marca(_Q.orden), () {
+                  _orden = OrdenSan.sorteo;
+                  _avanzar();
+                }),
+                if (!(_marca(_Q.orden) && _aMano))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: MergeSemantics(
+                      child: Fila(
+                        titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
+                        subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
+                        alTocar: () => setState(() => _pideFecha = !_pideFecha),
+                        fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             _opcion('Yo pongo las fechas', textoSubtituloAMano, _aMano && _marca(_Q.orden), () {
               _orden = OrdenSan.acuerdo;
               _avanzar();
             }),
           ]),
-          // Con las fechas a mano no aplica.
-          if (!(_marca(_Q.orden) && _aMano)) ...<Widget>[
-            const SizedBox(height: 16),
-            _grupoOpciones(<Widget>[
-              MergeSemantics(
-                child: Fila(
-                  titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
-                  subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
-                  alTocar: () => setState(() => _pideFecha = !_pideFecha),
-                  fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
-                ),
-              ),
-            ]),
-          ],
         ],
       );
 
