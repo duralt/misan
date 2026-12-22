@@ -35,31 +35,56 @@ class PasoContador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return BotonesContador(
+      texto: cantidadCorta(valor, escala),
+      escala: escala,
+      tooltipMenos: tooltipMenos ?? (escala == 2 ? 'Quitar medio número' : 'Menos'),
+      tooltipMas: tooltipMas ?? (escala == 2 ? 'Agregar medio número' : 'Más'),
+      alMenos: anteriorCantidad(valor, escala) >= minimo && valor > minimo
+          ? () => alCambiar(anteriorCantidad(valor, escala))
+          : null,
+      alMas: siguienteCantidad(valor, escala) <= maximo ? () => alCambiar(siguienteCantidad(valor, escala)) : null,
+    );
+  }
+}
+
+/// El dibujo del contador: «−» y «+» como botones redondos con fondo y el número al centro. Lo usa [PasoContador]
+/// y quien decide por su cuenta qué hace cada botón (la cantidad de la invitación). Un botón sin acción va apagado.
+class BotonesContador extends StatelessWidget {
+  const BotonesContador({
+    super.key,
+    required this.texto,
+    required this.tooltipMenos,
+    required this.tooltipMas,
+    required this.alMenos,
+    required this.alMas,
+    this.escala = 1,
+  });
+
+  final String texto;
+  final String tooltipMenos;
+  final String tooltipMas;
+  final VoidCallback? alMenos;
+  final VoidCallback? alMas;
+
+  /// Con 2 el número va más ancho («1½»).
+  final int escala;
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        IconButton.filledTonal(
-          icon: const Icon(Icons.remove_rounded),
-          tooltip: tooltipMenos ?? (escala == 2 ? 'Quitar medio número' : 'Menos'),
-          onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
-              ? () => alCambiar(anteriorCantidad(valor, escala))
-              : null,
-        ),
+        IconButton.filledTonal(icon: const Icon(Icons.remove_rounded), tooltip: tooltipMenos, onPressed: alMenos),
         SizedBox(
           width: escala == 2 ? 40 : 32,
           child: Text(
-            cantidadCorta(valor, escala),
+            texto,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 20),
           ),
         ),
-        IconButton.filledTonal(
-          icon: const Icon(Icons.add_rounded),
-          tooltip: tooltipMas ?? (escala == 2 ? 'Agregar medio número' : 'Más'),
-          onPressed: siguienteCantidad(valor, escala) <= maximo
-              ? () => alCambiar(siguienteCantidad(valor, escala))
-              : null,
-        ),
+        IconButton.filledTonal(icon: const Icon(Icons.add_rounded), tooltip: tooltipMas, onPressed: alMas),
       ],
     );
   }

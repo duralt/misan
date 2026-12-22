@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
-import '../../real/personas_san.dart' show textoVanEnInvitacion;
+import '../../real/personas_san.dart' show textoTeInvito, textoVanEnInvitacion;
 import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesReales;
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
@@ -15,6 +15,7 @@ import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/registro.dart' show CabezaRegistro, ErrorConIcono;
+import '../../widgets/seleccion.dart' show BotonesContador;
 import 'celular_obligatorio.dart';
 import '../importar.dart' show verFechasAMedida;
 
@@ -716,7 +717,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         Semantics(
           header: true,
           child: Text(
-            '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}. ¿Estás de acuerdo?',
+            '${textoTeInvito(inv.organiza, inv.nombre)}. ¿Estás de acuerdo?',
             style: t.textTheme.titleMedium,
           ),
         ),
@@ -729,28 +730,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           Fila(
             titulo: '¿Cuántos números quieres llevar?',
             subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${rd(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
-            fin: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                IconButton(
-                  tooltip: 'Uno menos',
-                  icon: const Icon(Icons.remove_rounded),
-                  onPressed: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
-                ),
-                // El número elegido, entre «−» y «+».
-                SizedBox(
-                  width: inv.escala == 2 ? 40 : 28,
-                  child: Text(cantidadCorta(_unidades, inv.escala),
-                      textAlign: TextAlign.center, style: t.textTheme.titleMedium),
-                ),
-                IconButton(
-                  tooltip: 'Uno más',
-                  icon: const Icon(Icons.add_rounded),
-                  onPressed: _mas(inv, maximo) != null
-                      ? () => setState(() => _unidades = _mas(inv, maximo)!)
-                      : (_pideMasDeLoQueQueda(inv) ? () => _tomarLoQueQueda(inv, inv.libres) : null),
-                ),
-              ],
+            fin: BotonesContador(
+              texto: cantidadCorta(_unidades, inv.escala),
+              escala: inv.escala,
+              tooltipMenos: 'Uno menos',
+              tooltipMas: 'Uno más',
+              alMenos: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
+              alMas: _mas(inv, maximo) != null
+                  ? () => setState(() => _unidades = _mas(inv, maximo)!)
+                  : (_pideMasDeLoQueQueda(inv) ? () => _tomarLoQueQueda(inv, inv.libres) : null),
             ),
           ),
         ]),

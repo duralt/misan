@@ -22,6 +22,7 @@ import '../../main.dart' show ColumnaCentrada, rutaVisible;
 import '../../real/fallos.dart';
 import '../../real/opiniones.dart';
 import '../../real/persona_real.dart';
+import '../../real/personas_san.dart' show textoTeInvito;
 import '../../real/sanes_reales.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
@@ -1454,7 +1455,7 @@ class _EstadoTarjetaInvitacionPendiente extends State<TarjetaInvitacionPendiente
       titulo: 'Tienes una invitación pendiente',
       subtitulo: inv == null
           ? null
-          : '${inv.organiza.isEmpty ? 'Te invitaron' : '${inv.organiza} te invitó'} al san ${inv.nombre}',
+          : textoTeInvito(inv.organiza, inv.nombre),
       pie: Wrap(
         spacing: 8,
         children: <Widget>[

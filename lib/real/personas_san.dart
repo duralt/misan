@@ -20,9 +20,16 @@ String? textoPersonasDelSan(San san) {
   return '$personas · $cupoTexto';
 }
 
-/// «Van 7 de 8 personas.» o «Van 7 personas.» para la invitación; nulo si el servidor no manda el dato.
+/// «Van 7 de 8 personas» o «Van 7 personas» para la invitación; nulo si el servidor no manda el dato.
 String? textoVanEnInvitacion(int? personas, int? tope) {
   if (personas == null) return null;
-  if (tope != null) return personas == 1 ? 'Va 1 de $tope personas.' : 'Van $personas de $tope personas.';
-  return personas == 1 ? 'Va 1 persona.' : 'Van $personas personas.';
+  if (tope != null) return personas == 1 ? 'Va 1 de $tope personas' : 'Van $personas de $tope personas';
+  return personas == 1 ? 'Va 1 persona' : 'Van $personas personas';
+}
+
+/// «Berta te invitó al san Navidad»; si el nombre ya empieza por «San », «Berta te invitó a San de la oficina»
+/// (no «al san San…»). Sin [organiza], «Te invitaron…».
+String textoTeInvito(String organiza, String nombre) {
+  final String quien = organiza.isEmpty ? 'Te invitaron' : '$organiza te invitó';
+  return '$quien ${nombre.toLowerCase().startsWith('san ') ? 'a' : 'al san'} $nombre';
 }

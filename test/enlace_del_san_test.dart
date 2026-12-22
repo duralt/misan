@@ -131,7 +131,7 @@ void main() {
     expect(find.text('Berta L. te invita a su san'), findsOneWidget);
     await tester.tap(find.text('Aceptar invitación'));
     await tester.pumpAndSettle();
-    expect(find.text('Berta L. te invitó al san San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
+    expect(find.text('Berta L. te invitó a San del colmado. ¿Estás de acuerdo?'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 700)); // pasa el bloqueo de «Sí, entrar»
     await tester.tap(find.text('Sí, entrar'));
     await tester.pumpAndSettle();
@@ -174,7 +174,7 @@ void main() {
     prepararReal(f);
     await abrir(tester);
     expect(find.text('Tienes una invitación pendiente'), findsOneWidget);
-    expect(find.text('Berta L. te invitó al san San del colmado'), findsOneWidget);
+    expect(find.text('Berta L. te invitó a San del colmado'), findsOneWidget);
     expect(find.text('Ver invitación'), findsOneWidget);
     await tester.tap(find.text('Descartar'));
     await tester.pumpAndSettle();
