@@ -2405,7 +2405,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             if (!_diasOk) const ErrorConIcono('Los dos días deben ser distintos.'),
           ],
           const SizedBox(height: 8),
-          Text('Si el mes no tiene ese día, se paga el último día del mes', style: suave),
+          Text('Si el mes no tiene ese día, se paga el último día del mes.', style: suave),
         ] else if (_frecuencia == Frecuencia.semanal)
           Wrap(
             spacing: 8,
@@ -2418,7 +2418,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         else ...<Widget>[
           _dropdownDia('Día del mes', _diaMes, (int v) => _cambiarCalendario(() => _diaMes = v)),
           const SizedBox(height: 8),
-          Text('Si el mes no tiene ese día, se paga el último día del mes', style: suave),
+          Text('Si el mes no tiene ese día, se paga el último día del mes.', style: suave),
         ],
       ],
     ];
@@ -2428,20 +2428,23 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   Widget _filaResumen(String etiqueta, String valor, _Q q) {
     final ThemeData t = Theme.of(context);
+    // Etiqueta menor y suave, valor en negrita y sin espaciado entre letras: así «¿Quién cobra primero?» y
+    // «Reparte los números» caben en un renglón en un teléfono de 390 px.
     return Fila(
       titulo: etiqueta,
+      estiloTitulo: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant, letterSpacing: 0),
       alTocar: () => _abrir(q),
       flecha: true,
       fin: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
-        child: Text(valor, textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
+        child: Text(valor, textAlign: TextAlign.end, style: t.textTheme.labelLarge!.copyWith(letterSpacing: 0)),
       ),
     );
   }
 
   String get _ordenTexto => _seRifa
       ? 'Se rifa en cada entrega'
-      : (_orden == OrdenSan.sorteo ? 'Sorteo de la app' : 'Lo pones tú');
+      : (_orden == OrdenSan.sorteo ? 'Lo sortea la app' : 'Tú pones las fechas');
 
   /// G10: lo que más importa antes de «Crear san», arriba y grande: lo que cobra cada turno (o número) y hasta cuándo dura.
   List<Widget> _cifraDelResumen(ThemeData t) {

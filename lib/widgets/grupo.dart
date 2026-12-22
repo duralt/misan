@@ -106,7 +106,11 @@ class Fila extends StatelessWidget {
     this.subtituloColor,
     this.subtituloAncho = false,
     this.etiquetaTitulo,
+    this.estiloTitulo,
   });
+
+  /// Otro estilo para el título (las líneas del resumen de «Nuevo san»); nulo, el de siempre.
+  final TextStyle? estiloTitulo;
 
   /// 0.40.0: una etiqueta (por ejemplo «NUEVO») junto al título; pasa a otra línea si no cabe.
   final Widget? etiquetaTitulo;
@@ -154,8 +158,9 @@ class Fila extends StatelessWidget {
 
     final Widget tituloBase = etiqueta == null
         ? Text(titulo,
-            style: (tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)!
-                .copyWith(color: tituloSuave ? context.col.tintaSuave : null))
+            style: estiloTitulo ??
+                (tituloFuerte ? t.textTheme.titleMedium : t.textTheme.bodyLarge)!
+                    .copyWith(color: tituloSuave ? context.col.tintaSuave : null))
         : Text.rich(
             TextSpan(
               text: titulo,

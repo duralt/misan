@@ -181,8 +181,8 @@ void main() {
           'tope_personas': tope,
         };
 
-    testWidgets('«Van 7 de 8 personas.» con tope y «Van 7 personas.» sin tope', (tester) async {
-      for (final (Object?, String) c in <(Object?, String)>[(8, 'Van 7 de 8 personas.'), (null, 'Van 7 personas.')]) {
+    testWidgets('«Van 7 de 8 personas» con tope y «Van 7 personas» sin tope', (tester) async {
+      for (final (Object?, String) c in <(Object?, String)>[(8, 'Van 7 de 8 personas'), (null, 'Van 7 personas')]) {
         final ServidorFalso f = servidorConSesion();
         f.respuestasRpc['ver_invitacion'] = <Object?>[fila(personas: 7, tope: c.$1)];
         await abrir(tester, f, '/u/ABCDEFGH');

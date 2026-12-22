@@ -134,7 +134,7 @@ void main() {
       expect(find.text('Cambiar quién cobra primero'), findsOneWidget);
       await tocarTexto(tester, 'Yo pongo las fechas');
       expect(find.text('Así queda tu san'), findsOneWidget);
-      expect(find.text('Lo pones tú'), findsOneWidget);
+      expect(find.text('Tú pones las fechas'), findsOneWidget);
       // «Atrás» desde una corrección vuelve al resumen, sin perder nada.
       await tocarTexto(tester, 'Cuota por persona');
       await tester.tap(find.byTooltip('Volver'));

@@ -9,10 +9,10 @@ import 'package:misan/real/personas_san.dart';
 void main() {
   group('F85 · singular con uno', () {
     test('«Van … personas» / «Va 1 …»', () {
-      expect(textoVanEnInvitacion(1, 8), 'Va 1 de 8 personas.');
-      expect(textoVanEnInvitacion(2, 8), 'Van 2 de 8 personas.');
-      expect(textoVanEnInvitacion(1, null), 'Va 1 persona.');
-      expect(textoVanEnInvitacion(3, null), 'Van 3 personas.');
+      expect(textoVanEnInvitacion(1, 8), 'Va 1 de 8 personas');
+      expect(textoVanEnInvitacion(2, 8), 'Van 2 de 8 personas');
+      expect(textoVanEnInvitacion(1, null), 'Va 1 persona');
+      expect(textoVanEnInvitacion(3, null), 'Van 3 personas');
       expect(textoVanEnInvitacion(null, 8), isNull);
     });
 
