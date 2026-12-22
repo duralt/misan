@@ -1,0 +1,16 @@
+{
+  "version": "0.42.1",
+  "fecha": "2026-12-22",
+  "nuevo": [
+    "Al crear un san por números dices cuántas fechas dura y ves cuánto cobra cada número.",
+    "En un san por números con rifa, quien organiza puede dejar que cada quien diga cuándo prefiere cobrar.",
+    "Después de la rifa ves tu fecha y con quién puedes cambiarla. Puedes volver a verla desde el san.",
+    "Quien organiza puede ofrecer los números que quedan a quienes ya están.",
+    "Correo de soporte en Perfil: soporte@misan.do.",
+    "Si escribes mal tu correo al entrar, la app te sugiere el correcto."
+  ],
+  "arreglado": [
+    "Los títulos que preguntan ahora llevan sus signos ¿ y ?.",
+    "Antes de la rifa, el san dice claro que falta sortear las fechas."
+  ]
+}
