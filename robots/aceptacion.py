@@ -2912,6 +2912,10 @@ def entrar_admin(p, R, quien):
     with _ui(p, f"{quien}: abrir /admin/"):
         p.goto(ADMIN_URL, wait_until="load", timeout=60000)
     ve(p, "#v-correo", f"{quien}: debe salir «Entrar» con el correo")
+    # La cuenta es inventada (@misan.test): si el panel pidiera el código de verdad, el servidor mandaría un correo
+    # a una dirección que no existe y el servicio de correo lo cuenta como rebote (demasiados rebotes = cuenta bloqueada).
+    # El pedido se contesta aquí y el código se saca por generate_link, que no manda correo.
+    p.route(re.compile(r"/auth/v1/otp"), lambda ruta: ruta.fulfill(status=200, content_type="application/json", body="{}"))
     with _ui(p, f"{quien}: pedir el código"):
         p.fill("#in-correo", R.correo)
         p.click("#f-correo button[type=submit]")
