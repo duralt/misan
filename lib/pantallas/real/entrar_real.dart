@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../real/correo_sugerido.dart';
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
 import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
@@ -62,9 +63,26 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               onSubmitted: (String _) {
                 if (!sesionReal.cargando) _enviar();
               },
-              onChanged: (String _) => sesionReal.olvidarError(),
+              onChanged: (String _) {
+                sesionReal.olvidarError();
+                setState(() {});
+              },
             ),
             if (error != null) ErrorConIcono(error),
+            // 0.42.0: «¿Quisiste decir …@gmail.com?» si el dominio parece mal escrito; al tocarlo se corrige.
+            if (sugerirCorreo(_correo.text) case final String sugerido)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const ValueKey<String>('correo sugerido'),
+                  onPressed: () {
+                    _correo.text = sugerido;
+                    sesionReal.olvidarError();
+                    setState(() {});
+                  },
+                  child: Text('¿Quisiste decir $sugerido?'),
+                ),
+              ),
           ],
         );
       },

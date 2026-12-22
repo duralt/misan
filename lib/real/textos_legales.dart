@@ -4,6 +4,9 @@
 /// La versión de los términos y del aviso de privacidad que se pide aceptar.
 const String versionDeTerminos = '2026-12-13';
 
+/// El correo de soporte (0.42.0): sale en Perfil y en los dos textos de abajo.
+const String correoDeSoporte = 'soporte@misan.do';
+
 const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del piloto, 13 de diciembre de 2026)
 
 **1. Qué es MiSan.** MiSan es una libreta para llevar un san entre personas que se conocen: quién participa, cuánto se paga, a quién le toca cobrar y qué pagos se han hecho. MISAN es un nombre comercial registrado en la Oficina Nacional de la Propiedad Industrial (ONAPI) de la República Dominicana, con el registro núm. 970506.
@@ -16,7 +19,7 @@ const String textoTerminosDeUso = r'''# Términos de uso de MiSan (versión del 
 
 **5. Tu cuenta.** Entras con un código que llega a tu correo. Cuida tu correo: quien lo tenga puede entrar a tu cuenta. Debes tener 18 años o más.
 
-**6. Versión de prueba.** Esta es una versión de piloto. Puede tener errores y puede cambiar. Si algo no cuadra, usa «Reportar un problema» y guarda tus propios comprobantes.
+**6. Versión de prueba.** Esta es una versión de piloto. Puede tener errores y puede cambiar. Si algo no cuadra, usa «Reportar un problema» o escribe a soporte@misan.do, y guarda tus propios comprobantes.
 
 **7. Uso indebido.** Podemos suspender una cuenta que se use para engañar a otras personas, para hacerse pasar por alguien o para abusar del servicio.
 
@@ -50,5 +53,5 @@ Si vinculas tu WhatsApp, MiSan usa tu número solo para mandarte los avisos de t
 
 **5. Cuánto tiempo.** Mientras tengas tu cuenta. Si la borras: se borran tu nombre de la cuenta, tu correo, tu celular, tu cuenta de cobro, tus avisos y tus comprobantes (los archivos pueden tardar unos días en borrarse). En los sanes que ya terminaron queda tu nombre como aparecía en el san, sin tu cuenta, para no dañar el registro de las demás personas. Las copias de seguridad se borran solas a los pocos días; hasta entonces, lo que borraste sigue en esas copias, que solo se usan para recuperar el servicio después de una falla.
 
-**6. Tus opciones.** Puedes cambiar tu nombre, tu celular y tu cuenta de cobro en Perfil, y puedes borrar tu cuenta. Para cualquier duda sobre tus datos, usa «Reportar un problema».
+**6. Tus opciones.** Puedes cambiar tu nombre, tu celular y tu cuenta de cobro en Perfil, y puedes borrar tu cuenta. Para cualquier duda sobre tus datos, usa «Reportar un problema» o escribe a soporte@misan.do.
 ''';
