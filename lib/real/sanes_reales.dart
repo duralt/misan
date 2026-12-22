@@ -15,7 +15,7 @@ import 'sesion_real.dart';
 /// Columnas que se leen de cada tabla (las mismas del esquema de `supabase/`).
 const String columnasSanes =
     'id,nombre,modalidad,frecuencia,dias,cuota,cupo,numeros_por_fecha,tope_por_persona,pago_via,'
-    'gracia_dias,orden,primer_pago,estado,clave,organizadora_id,medios,ganancia_pct,creado,tope_personas,migracion,migrado_hasta';
+    'gracia_dias,orden,primer_pago,estado,clave,organizadora_id,medios,ganancia_pct,creado,tope_personas,migracion,migrado_hasta,pide_fecha';
 const String columnasMiembros = 'id,san_id,persona_id,nombre,numeros,rol,estado,sin_app';
 const String columnasFechas = 'id,san_id,n,fecha,entregada';
 const String columnasCobros = 'id,fecha_id,miembro_id,numeros,via,pedido,tomado_de';
@@ -242,6 +242,7 @@ List<San> armarSanes({
       migradoHasta: s['migrado_hasta'] == null ? null : _entero(s['migrado_hasta']),
       topePersonas: s['tope_personas'] == null ? null : _entero(s['tope_personas']),
       sabePersonas: s.containsKey('tope_personas'),
+      pideFecha: s['pide_fecha'] == true,
     ));
   }
   return r;

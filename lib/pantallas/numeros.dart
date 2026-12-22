@@ -16,6 +16,7 @@ import '../real/pagos_reales.dart' show EstadoComision, PagoReal, estadoDeComisi
 import '../real/detalle_cobro.dart' show FilaDetalleCobro, textoPersonasQuePagaron;
 import 'detalle_cobro.dart';
 import 'real/barra_san_real.dart';
+import 'real/tu_llevas_real.dart';
 import 'real/whatsapp_bloque.dart' show LineaWaDelSan;
 import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
@@ -223,6 +224,8 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
         ),
       ),
       if (bloqueInvitar) BloqueParaEmpezar(san: san),
+      // Quien no organiza tiene la misma fila «Tú llevas…» en su propia tarjeta.
+      if (!bloqueInvitar && puedeCambiarMisNumeros(san)) TarjetaTuLlevas(san: san),
       if (puedeOrganizar(san)) LineaWaDelSan(key: ValueKey<String>('wa-${san.id}'), sanId: san.id, sinApp: _cuantosSinApp(san)),
       if (puedeOrganizar(san) && !bloqueInvitar)
         Builder(builder: (BuildContext context) {
@@ -342,6 +345,8 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Ronda.deFechas(san: san),
         ),
+      // En computadora no hay «Para empezar…»: la fila «Tú llevas…» va en su tarjeta.
+      if (escritorio && puedeCambiarMisNumeros(san)) TarjetaTuLlevas(san: san),
       BandaSalida(san: san),
     ];
   }

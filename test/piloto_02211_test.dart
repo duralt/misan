@@ -48,6 +48,8 @@ void main() {
 
   testWidgets('«Cambiar el nombre» → Guardar tocado dos veces: el san sigue y se cambia una vez', (tester) async {
     final ServidorFalso f = conSan();
+    f.tablas['sanes']![0]['estado'] = 'activo';
+    f.tablas['fechas'] = <Map<String, Object?>>[filaFecha('f-1', 's-1', 1, '2030-01-15')];
     prepararReal(f);
     await abrirSan(tester, 's-1');
     await tester.tap(find.byTooltip('Más opciones'));
@@ -63,19 +65,23 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('«Cambiar la cuota» → Guardar la cuota tocado dos veces: el san sigue y se cambia una vez', (tester) async {
+  testWidgets('«Editar el san» → «Guardar cambios» tocado dos veces: el san sigue y se cambia una vez', (tester) async {
     final ServidorFalso f = conSan();
     prepararReal(f);
     await abrirSan(tester, 's-1');
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cambiar la cuota'));
+    await tester.tap(find.text('Editar el san'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Cuota nueva en RD\$'), '1700');
+    await tester.tap(find.text('Nombre'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'San del barrio');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar y volver'));
     await tester.pumpAndSettle();
     f.demora = const Duration(milliseconds: 300);
-    await doble(tester, find.widgetWithText(FilledButton, 'Guardar la cuota'));
-    expect(veces(f, 'cambiar_san'), 1);
+    await doble(tester, find.widgetWithText(FilledButton, 'Guardar cambios'));
+    expect(veces(f, 'editar_san'), 1);
     expect(rutaVisible.value, '/san/s-1');
     await cerrar(tester);
   });

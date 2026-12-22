@@ -59,7 +59,7 @@ void main() {
       ];
 
   testWidgets('la versión es la 0.25.0', (tester) async {
-    expect(versionCompilada, '0.42.2+154');
+    expect(versionCompilada, '0.43.0+155');
   });
 
   test('crear_san lleva tope_personas solo si se puso (y solo por números)', () {
@@ -224,55 +224,51 @@ void main() {
     });
   });
 
-  group('Cambiar el tope de personas', () {
-    Future<void> abrirHoja(WidgetTester tester, ServidorFalso f) async {
+  group('El tope de personas, en «Editar el san»', () {
+    Future<void> abrirTope(WidgetTester tester, ServidorFalso f) async {
       await abrir(tester, f, '/san/s-1');
       await tester.tap(find.byTooltip('Más opciones'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cambiar el tope de personas'));
+      await tester.tap(find.text('Editar el san'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tope de personas'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> guardar(WidgetTester tester, String valor) async {
+      await tester.enterText(find.byKey(const Key('tope-personas')), valor);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar y volver'));
+      await tester.pumpAndSettle();
+      final FilledButton b = tester.widget(find.widgetWithText(FilledButton, 'Guardar cambios'));
+      b.onPressed!();
+      b.onPressed!();
       await tester.pumpAndSettle();
     }
 
     testWidgets('cambiar: llama una vez con el número, aun con doble toque', (tester) async {
       final ServidorFalso f = conSan(tope: 5);
-      await abrirHoja(tester, f);
-      await tester.enterText(find.widgetWithText(TextField, 'Tope de personas'), '6');
-      await tester.pumpAndSettle();
-      final FilledButton b = tester.widget(find.widgetWithText(FilledButton, 'Guardar el tope'));
-      b.onPressed!();
-      b.onPressed!();
-      await tester.pumpAndSettle();
-      expect(llamadas(f, 'cambiar_tope_personas'), <Map<String, Object?>>[
-        <String, Object?>{'p_san': 's-1', 'p_tope': 6},
+      await abrirTope(tester, f);
+      await guardar(tester, '4');
+      expect(llamadas(f, 'editar_san'), <Map<String, Object?>>[
+        <String, Object?>{
+          'p_san': 's-1',
+          'p': <String, Object?>{'tope_personas': 4},
+        },
       ]);
-      expect(find.text('El tope ahora es de 6 personas.'), findsOneWidget);
       await cerrar(tester);
     });
 
     testWidgets('quitar el tope manda null', (tester) async {
       final ServidorFalso f = conSan(tope: 5);
-      await abrirHoja(tester, f);
-      await tester.tap(find.text('Quitar el tope'));
-      await tester.pumpAndSettle();
-      expect(llamadas(f, 'cambiar_tope_personas'), <Map<String, Object?>>[
-        <String, Object?>{'p_san': 's-1', 'p_tope': null},
+      await abrirTope(tester, f);
+      await guardar(tester, '');
+      expect(llamadas(f, 'editar_san'), <Map<String, Object?>>[
+        <String, Object?>{
+          'p_san': 's-1',
+          'p': <String, Object?>{'tope_personas': null},
+        },
       ]);
-      await cerrar(tester);
-    });
-
-    testWidgets('el error del servidor se enseña tal cual', (tester) async {
-      final ServidorFalso f = conSan(tope: 5);
-      await abrirHoja(tester, f);
-      f.alLlamar = (String fn, Map<String, Object?> d) {
-        if (fn == 'cambiar_tope_personas') {
-          throw ErrorDeServidor('Ya hay 3 personas: el tope no puede ser menor');
-        }
-      };
-      await tester.enterText(find.widgetWithText(TextField, 'Tope de personas'), '2');
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Guardar el tope'));
-      await tester.pumpAndSettle();
-      expect(find.text('Ya hay 3 personas: el tope no puede ser menor'), findsOneWidget);
       await cerrar(tester);
     });
 
@@ -280,7 +276,7 @@ void main() {
       await abrir(tester, conSan(estado: 'activo'), '/san/s-1');
       await tester.tap(find.byTooltip('Más opciones'));
       await tester.pumpAndSettle();
-      expect(find.text('Cambiar el tope de personas'), findsNothing);
+      expect(find.text('Editar el san'), findsNothing);
       await cerrar(tester);
     });
   });

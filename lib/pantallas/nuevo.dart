@@ -21,6 +21,7 @@ import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
+import '../widgets/cerrar_hoja.dart';
 import '../widgets/grupo.dart';
 import '../widgets/muestra_de_lista.dart';
 import '../widgets/plus.dart';
@@ -35,8 +36,8 @@ const String argumentoPasarSan = 'pasar_un_san';
 bool etiquetaNuevoVisible(DateTime hoy) => hoy.isBefore(DateTime(2027, 2, 1));
 
 /// La etiqueta «NUEVO» junto a «Pasar un san que ya empezó» (maqueta 1).
-class _EtiquetaNuevo extends StatelessWidget {
-  const _EtiquetaNuevo();
+class EtiquetaNuevo extends StatelessWidget {
+  const EtiquetaNuevo({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +87,9 @@ enum _Q {
   cuandoRifa,
   aQuien,
   comision,
+  /// Solo en «Editar el san»: el tope de personas y la fecha preferida, cada uno en su pregunta.
+  topePersonas,
+  fechaPreferida,
   resumen,
 }
 
@@ -94,7 +98,18 @@ const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsh
 class PantallaNuevoSan extends StatefulWidget {
   /// [sinTerminarId]: el san sin terminar que se sigue; sin él, empieza uno en blanco.
   const PantallaNuevoSan(
-      {super.key, this.sinTerminarId, this.dentro = 1, this.restaurar = false, this.inicial, this.excel, this.pasar = false});
+      {super.key,
+      this.sinTerminarId,
+      this.dentro = 1,
+      this.restaurar = false,
+      this.inicial,
+      this.excel,
+      this.pasar = false,
+      this.editar});
+
+  /// 0.43.0 (modo real): «Editar el san»: un san en formación, precargado; se muestra directo el resumen y solo se
+  /// manda a `editar_san` lo que cambie. No guarda borrador ni crea nada.
+  final San? editar;
 
   /// Modo real: se abre directo en «¿Dónde lo llevas hoy?» (el san ya empezó): lo pide «Pasar un san que ya empezó»
   /// de Inicio. Atrás sale de «Nuevo san».
@@ -588,6 +603,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   @override
   void initState() {
     super.initState();
+    final San? san = widget.editar;
+    if (san != null) {
+      _ponerDeSan(san);
+      _inicial = _huella();
+      return;
+    }
     final DatosCalculadora? calc = widget.inicial;
     _migrar = widget.excel?.migrar ?? false;
     if (widget.pasar && calc == null && widget.excel == null) {
@@ -734,7 +755,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Guarda solo, sin botón: nace al primer dato distinto de los iniciales y sigue con cada cambio.
   void _persistir() {
-    if (!mounted || _terminado) return;
+    if (!mounted || _terminado || _modoEditar) return;
     if (modoReal) {
       _guardarLocal();
       return;
@@ -757,12 +778,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   @override
   void dispose() {
     // Salir de esta pantalla (a propósito o porque el san ya se creó) borra lo guardado para la recarga.
-    if (modoReal) {
-      try {
-        cajaNegra.almacen.guardar(claveBorradorNuevo, '');
-      } catch (_) {}
+    // Editar un san no toca lo guardado de «Nuevo san».
+    if (!_modoEditar) {
+      if (modoReal) {
+        try {
+          cajaNegra.almacen.guardar(claveBorradorNuevo, '');
+        } catch (_) {}
+      }
+      sinTerminar.cerrar();
     }
-    sinTerminar.cerrar();
     for (final _ExtraEditable e in _extras) {
       e.nombre.dispose();
     }
@@ -850,7 +874,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       medios: _medios);
 
   /// Una sola regla (la de [SanNuevo.puedeCambiarGanancia]): solo mientras no haya nadie dentro.
-  bool get _puedeCambiarGanancia => puedeCambiarGananciaCon(widget.dentro);
+  bool get _puedeCambiarGanancia => _modoEditar || puedeCambiarGananciaCon(widget.dentro);
 
   /// Números que cobran en cada fecha (0 si las cuentas no cuadran).
   int get _porFecha => _cuentas.porFecha;
@@ -946,7 +970,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// 0.40.0: al migrar un san, las fechas ya pasadas del calendario (hasta año y medio atrás), la más reciente primero:
   /// la primera es la de antes de hoy más cercana.
   List<DateTime> get _proximas {
-    if (!_migrar) return fechasDePago(_calendario, hoy, 8);
+    if (!_migrar) {
+      final List<DateTime> l = fechasDePago(_calendario, hoy, 8);
+      // Al editar, con el calendario de siempre, el primer pago que tiene el san también se puede dejar.
+      final DateTime? suyo = _primeroDelSan;
+      if (suyo == null || l.contains(suyo)) return l;
+      return <DateTime>[...l, suyo]..sort();
+    }
     final DateTime desde = hoy.subtract(const Duration(days: 550));
     final List<DateTime> todas = fechasDePago(_calendario, desde, 130);
     return <DateTime>[for (final DateTime f in todas.reversed) if (!f.isAfter(hoy)) f];
@@ -975,6 +1005,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       cambio();
       _primero = 0;
       _primeroPuesto = false;
+      final DateTime? suyo = _primeroDelSan;
+      if (suyo != null) _primero = _proximas.indexOf(suyo);
     });
   }
 
@@ -1081,6 +1113,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   void _atras() {
+    if (_modoEditar) {
+      _atrasAlEditar();
+      return;
+    }
     if (_q == _inicio) {
       final bool podia = Navigator.of(context).canPop();
       final bool guardado = sinTerminar.de('nuevo-$_codigo') != null;
@@ -1233,6 +1269,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Se respondió la pregunta de ahora: sigue la que toca (o vuelve al resumen si se estaba editando).
   void _avanzar() {
     _vistas.add(_q.name);
+    // Al editar: si con lo nuevo la duración ya no sirve, se pregunta enseguida.
+    if (_modoEditar && _porNumeros && _q != _Q.porFecha && !_fechasRepartidas && !widget.editar!.aMedida && !_duracionSirve) _vistas.remove(_Q.porFecha.name);
     setState(() {
       if (_editando || _saltar) {
         final _Q sig = _primeraSinVer();
@@ -1247,8 +1285,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   void _abrir(_Q q) => setState(() {
+        if (_modoEditar) _antesDeLaPregunta = _campos();
         _q = q;
         _editando = true;
+        _errorReal = null;
       });
 
   String get _frecuenciaTexto => switch (_frecuencia) {
@@ -1281,6 +1321,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   int get _minPersonas => modoReal ? 2 : 3;
 
   String? _errorDe(_Q q) {
+    final String? limite = _limiteDe(q);
+    if (limite != null) return limite;
     switch (q) {
       case _Q.cuantas:
         if (_porNumeros) {
@@ -1349,6 +1391,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return _errorDe(q) == null;
       case _Q.porFecha:
         return _errorDe(q) == null && duracionesDe(_numeros).contains(_fechasPorNumeros);
+      case _Q.maximo:
+      case _Q.topePersonas:
+        return _errorDe(q) == null && (q != _Q.topePersonas || _errorTopePersonas == null);
       default:
         return true;
     }
@@ -1658,14 +1703,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (!(_marca(_Q.orden) && _aMano))
                   Padding(
                     padding: const EdgeInsets.only(left: 16),
-                    child: MergeSemantics(
-                      child: Fila(
-                        titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
-                        subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
-                        alTocar: () => setState(() => _pideFecha = !_pideFecha),
-                        fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
-                      ),
-                    ),
+                    child: _filaPideFecha(),
                   ),
               ],
             ),
@@ -1676,6 +1714,29 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ]),
         ],
       );
+
+  Widget _filaPideFecha() => MergeSemantics(
+        child: Fila(
+          titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
+          subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
+          alTocar: () => setState(() => _pideFecha = !_pideFecha),
+          fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
+        ),
+      );
+
+  List<Widget> _campoTopePersonas(ThemeData t) => <Widget>[
+        TextField(
+          key: const Key('tope-personas'),
+          controller: _topePers,
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+          decoration: campo('Tope de personas (opcional)', errorText: _errorTopePersonas),
+          onChanged: (String _) => setState(() {}),
+        ),
+        const SizedBox(height: 4),
+        Text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.',
+            style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ];
 
   /// 0.42.0 (maquetas 3 y 4): «−» y «+» saltan solo entre las duraciones que reparten parejo; debajo, lo que sale.
   List<Widget> _cuerpoDuracion(ThemeData t) {
@@ -1822,7 +1883,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 titulo: 'Tope de números por persona',
                 fin: PasoContador(
                   valor: _topeUsado,
-                  minimo: 1,
+                  minimo: _minimoTope,
                   maximo: todos,
                   alCambiar: (int v) => setState(() => _topeMano = v),
                 ),
@@ -1857,7 +1918,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               if (modoReal)
                 Fila(
                   titulo: 'Pasar un san que ya empezó',
-                  etiquetaTitulo: etiquetaNuevoVisible(hoy) ? const _EtiquetaNuevo() : null,
+                  etiquetaTitulo: etiquetaNuevoVisible(hoy) ? const EtiquetaNuevo() : null,
                   flecha: true,
                   subtitulo: 'Libreta, Excel o WhatsApp',
                   alTocar: () => setState(() {
@@ -2135,6 +2196,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 });
               }),
             ]),
+            if (_errorDe(_Q.maximo) != null) ErrorConIcono(_errorDe(_Q.maximo)!),
             if (_maxPongo) ...<Widget>[
               const SizedBox(height: 16),
               Grupo(
@@ -2144,7 +2206,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                     titulo: 'Tope de números por persona',
                     fin: PasoContador(
                       valor: _topeUsado,
-                      minimo: 1,
+                      minimo: _minimoTope < tope ? _minimoTope : tope,
                       maximo: tope,
                       alCambiar: (int v) => setState(() {
                         _tope = v;
@@ -2304,8 +2366,27 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ],
           ],
         );
+      case _Q.topePersonas:
+        return (
+          titulo: 'Cambiar el tope de personas',
+          ayuda: null,
+          seguir: true,
+          cuerpo: _campoTopePersonas(t),
+        );
+      case _Q.fechaPreferida:
+        return (
+          titulo: 'Cambiar la fecha preferida',
+          ayuda: null,
+          seguir: true,
+          cuerpo: <Widget>[_grupoOpciones(<Widget>[_filaPideFecha()])],
+        );
       case _Q.resumen:
-        return (titulo: 'Así queda tu san', ayuda: null, seguir: false, cuerpo: _cuerpoResumen(t));
+        return (
+          titulo: _modoEditar ? 'Editar el san' : 'Así queda tu san',
+          ayuda: null,
+          seguir: false,
+          cuerpo: _modoEditar ? _cuerpoEditar(t) : _cuerpoResumen(t)
+        );
     }
   }
 
@@ -2637,17 +2718,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         ),
         if (_porNumeros && modoReal) ...<Widget>[
           const SizedBox(height: 16),
-          TextField(
-            key: const Key('tope-personas'),
-            controller: _topePers,
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Tope de personas (opcional)', errorText: _errorTopePersonas),
-            onChanged: (String _) => setState(() {}),
-          ),
-          const SizedBox(height: 4),
-          Text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.',
-              style: t.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
+          ..._campoTopePersonas(t),
         ],
         if (_hayExtras) ...<Widget>[
           const SizedBox(height: 16),
@@ -2681,6 +2752,321 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     ];
   }
 
+  // ---------- «Editar el san» (0.43.0) ----------
+
+  bool get _modoEditar => widget.editar != null;
+
+  /// Lo que tenía el san al abrir, para saber qué cambió.
+  late final Map<String, Object?> _antes;
+
+  /// El primer pago que tiene el san y su calendario de entonces.
+  DateTime? _primeroOriginal;
+  String _calendarioOriginal = '';
+
+  /// Lo que había antes de abrir la pregunta: la flecha de volver lo repone (solo «Guardar y volver» guarda).
+  Map<String, Object?>? _antesDeLaPregunta;
+
+  String get _calendarioDeAhora => '${_frecuencia.name} $_dias';
+
+  DateTime? get _primeroDelSan =>
+      _primeroOriginal != null && _calendarioDeAhora == _calendarioOriginal ? _primeroOriginal : null;
+
+  /// Con las fechas ya repartidas (ya hay cobros) solo se cambia el nombre.
+  bool get _fechasRepartidas => widget.editar?.cobrosFijos?.any((List<Cobro> f) => f.isNotEmpty) ?? false;
+
+  /// Cuántas personas con cuenta hay dentro, sin contar a quien organiza: a ellas les llegan los avisos.
+  int get _otrosDentro {
+    final San? san = widget.editar;
+    if (san == null) return 0;
+    return <Participacion>[
+      for (final Participacion p in san.participaciones)
+        if (p.miembro != san.organizadora &&
+            !p.miembro.id.startsWith('miembro:') &&
+            !sanesReales.esInvitado(san.id, p.miembro))
+          p,
+    ].length;
+  }
+
+  /// Lo más que lleva alguien (en unidades) y lo ya tomado.
+  int get _maxLleva => widget.editar!.participaciones
+      .fold(0, (int a, Participacion p) => p.numeros > a ? p.numeros : a);
+
+  int get _minimoTope {
+    if (!_modoEditar) return 1;
+    final int escala = widget.editar!.escala;
+    final int m = (_maxLleva + escala - 1) ~/ escala;
+    return m < 1 ? 1 : m;
+  }
+
+  bool get _duracionSirve =>
+      duracionesDe(_numeros).contains(_fechasPorNumeros) && _errorDe(_Q.porFecha) == null;
+
+  /// Los límites contra lo que ya hay en el san: se ven antes de ir al servidor.
+  String? _limiteDe(_Q q) {
+    final San? san = widget.editar;
+    if (san == null) return null;
+    final int escala = san.escala;
+    final int tomados = san.totalNumeros;
+    switch (q) {
+      case _Q.cuantas:
+        if (_porNumeros && _numeros * escala < tomados) {
+          return 'Ya hay ${cantidadTexto(tomados, escala)} ${tomados == escala ? 'tomado' : 'tomados'}: '
+              'el san no puede tener menos.';
+        }
+        if (!_porNumeros && _participantes < tomados ~/ escala) {
+          return 'Ya son ${contar(tomados ~/ escala, 'persona', 'personas')}: el san no puede tener menos.';
+        }
+        return null;
+      case _Q.porFecha:
+        // Con el sorteo de la app, cada quien cobra todos sus números el mismo día.
+        if (_porNumeros && !_aMano && _porFecha > 0 && _porFecha * escala < _maxLleva) {
+          return 'Con esos cambios el san ya no cuadra con los números que ya tomaron.';
+        }
+        return null;
+      case _Q.maximo:
+        if (_porNumeros && !_sinTope && _topeUsado * escala < _maxLleva) {
+          return 'Alguien ya lleva ${cantidadTexto(_maxLleva, escala)}: el máximo no puede ser menor.';
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  /// Llena las respuestas con lo que tiene el san y deja la pantalla en el resumen.
+  void _ponerDeSan(San san) {
+    final int escala = san.escala;
+    _nombre.text = san.nombre;
+    _modalidad = san.porNumeros ? ModalidadSan.porNumeros : ModalidadSan.igual;
+    _medios = san.medios;
+    _cuota.text = '${san.cuota}';
+    _valor.text = '${san.valorNumero}';
+    final Calendario cal = san.calendario!;
+    _frecuencia = cal.frecuencia;
+    _frecTocada = true;
+    switch (cal.frecuencia) {
+      case Frecuencia.semanal:
+        _diaSemana = cal.dias.first;
+      case Frecuencia.mensual:
+        _diaMes = cal.dias.first;
+      case Frecuencia.quincenal:
+        final List<int> d = cal.dias.length > 1 ? cal.dias : <int>[cal.dias.first, cal.dias.first];
+        if (d[0] == 15 && d[1] == 30) {
+          _preset = 0;
+        } else if (d[0] == 12 && d[1] == 27) {
+          _preset = 1;
+        } else {
+          _preset = 2;
+          _otroA = d[0];
+          _otroB = d[1];
+        }
+    }
+    _primeroOriginal = san.primerPago;
+    _calendarioOriginal = _calendarioDeAhora;
+    _primero = _primeroOriginal == null ? 0 : _proximas.indexOf(_primeroOriginal!);
+    if (san.porNumeros) {
+      _numeros = san.numeros ~/ escala;
+      final int porFecha = san.numerosPorFecha ~/ escala;
+      _kFecha = porFecha < 1 ? 1 : porFecha;
+      _kVarios = _kFecha > 1;
+      _nFechas = _numeros ~/ _kFecha;
+      _reparte.text = '${_valorNumero * _numeros}';
+      _numCtl.text = '$_numeros';
+      _kCtl.text = '$_kFecha';
+    } else {
+      _participantes = san.numeros ~/ escala;
+      _cuantasCtl.text = '$_participantes';
+    }
+    _orden = san.orden;
+    _pideFecha = san.pideFecha;
+    if (san.porNumeros) {
+      final int tope = san.topeNumeros ~/ escala < 1 ? 1 : san.topeNumeros ~/ escala;
+      if (san.orden == OrdenSan.sorteo) {
+        final int deFabrica = _kFecha > 10 ? 10 : _kFecha;
+        final int usado = tope < _kFecha ? tope : _kFecha;
+        _topeTocado = usado != deFabrica;
+        _maxPongo = _topeTocado;
+        _tope = usado;
+      } else {
+        _topeAMano = san.topeNumeros < san.numeros;
+        _topeMano = tope;
+      }
+    }
+    _topePers.text = san.topePersonas == null ? '' : '${san.topePersonas}';
+    _gananciaOn = san.gananciaPct > 0;
+    if (san.gananciaPct > 0) _gananciaPct = san.gananciaPct;
+    _pagoVia = san.pagoVia;
+    _gracia = san.gracia;
+    _duracionTocada = true;
+    _vistas.addAll(<String>[for (final _Q q in _Q.values) q.name]);
+    _q = _Q.resumen;
+    _inicio = _Q.resumen;
+    _antes = datosEditables(_construirSan());
+  }
+
+  /// Lo que cambió, con las claves del servidor. Solo se calcula en el resumen (ahí las respuestas son válidas).
+  Map<String, Object?> get _cambios => _q != _Q.resumen
+      ? const <String, Object?>{}
+      : cambiosDeEdicion(_antes, datosEditables(_construirSan()));
+
+  /// Por qué «Guardar cambios» está apagado habiendo cambios (nulo si se puede).
+  String? get _razonDeGuardar {
+    if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
+    final Map<String, Object?> c = _cambios;
+    if (c.length == 1 && c.containsKey('nombre')) return null;
+    final String? limite = _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? _errorDe(_Q.maximo) ?? _errorTopePersonas;
+    if (limite != null) return limite;
+    if (_porNumeros && _fechasPorNumeros < 2) {
+      return 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.';
+    }
+    return _paso1Ok && _diasOk ? null : 'Revisa lo que falta antes de guardar.';
+  }
+
+  Future<void> _atrasAlEditar() async {
+    if (_creando) return;
+    if (_q != _Q.resumen) {
+      setState(() {
+        final Map<String, Object?>? antes = _antesDeLaPregunta;
+        if (antes != null) _aplicar(antes);
+        _q = _Q.resumen;
+        _editando = false;
+      });
+      return;
+    }
+    if (_cambios.isNotEmpty) {
+      final bool? salir = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          title: const Text('¿Salir sin guardar los cambios?'),
+          actions: <Widget>[
+            TextButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Salir')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Seguir editando')),
+          ],
+        ),
+      );
+      if (salir != true || !mounted) return;
+    }
+    volver(context, '/san/${widget.editar!.id}');
+  }
+
+  Future<void> _guardarCambios() async {
+    if (_creando) return;
+    final San san = widget.editar!;
+    final Map<String, Object?> cambios = _cambios;
+    if (cambios.isEmpty || _razonDeGuardar != null) return;
+    final int otros = _otrosDentro;
+    if (otros > 0 && cambioQueAvisa(cambios)) {
+      final bool? si = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext d) => AlertDialog(
+          content: Text(
+              '${otros == 1 ? 'Le llegará un aviso a 1 persona' : 'Les llegará un aviso a $otros personas'}. '
+              '¿Guardar los cambios?'),
+          actions: <Widget>[
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Guardar')),
+          ],
+        ),
+      );
+      if (si != true || !mounted || _creando) return;
+    }
+    setState(() {
+      _creando = true;
+      _errorReal = null;
+    });
+    try {
+      await editarSanReal(san.id, cambios).timeout(const Duration(seconds: 20));
+    } on ErrorDeServidor catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _creando = false;
+        _errorReal = e.sesionVencida ? null : e.mensaje;
+      });
+      if (e.funcionNoExiste) hojaProximaEntrega(context);
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _creando = false;
+        _errorReal = 'No pudimos guardar los cambios. Revisa tu conexión e inténtalo de nuevo.';
+      });
+      return;
+    }
+    if (!mounted) return;
+    _terminado = true;
+    final BuildContext aqui = context;
+    avisar(aqui, 'Cambios guardados.');
+    volver(aqui, '/san/${san.id}');
+  }
+
+  List<Widget> _cuerpoEditar(ThemeData t) {
+    final San san = widget.editar!;
+    final ColoresMiSan k = context.col;
+    final bool cerrado = _fechasRepartidas;
+    final int otros = _otrosDentro;
+    final String aviso = cerrado
+        ? 'Ya se repartieron las fechas: solo puedes cambiar el nombre.'
+        : otros == 0
+            ? 'Todavía no ha entrado nadie más: puedes cambiar lo que quieras.'
+            : otros == 1
+                ? 'Ya entró 1 persona. Si cambias la cuota o las fechas, le llega un aviso y puede salir si no está de acuerdo.'
+                : 'Ya entraron $otros personas. Si cambias la cuota o las fechas, les llega un aviso y pueden salir si no están de acuerdo.';
+    final DateTime? pp = _diasOk ? _primerPago : null;
+    final int tomados = san.totalNumeros;
+    final String yaHay = otros == 0 ? '' : ' · ya hay ${cantidadSola(tomados, san.escala)} ${tomados == san.escala ? 'tomado' : 'tomados'}';
+    // Un san con fechas a la medida no tiene calendario que cambiar.
+    final bool aMedida = san.aMedida;
+    Widget fija(String etiqueta, String valor) => Fila(
+          titulo: etiqueta,
+          estiloTitulo: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant, letterSpacing: 0),
+          fin: Text(valor, style: t.textTheme.labelLarge!.copyWith(letterSpacing: 0)),
+        );
+    return <Widget>[
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: k.secundarioClaro, borderRadius: BorderRadius.circular(16)),
+        child: Text(aviso, style: t.textTheme.bodyMedium!.copyWith(color: k.sobreSecundarioClaro)),
+      ),
+      const SizedBox(height: 16),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('Toca una línea para cambiarla.',
+            style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ),
+      Grupo(
+        margen: EdgeInsets.zero,
+        hijos: <Widget>[
+          _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
+          if (!cerrado) ...<Widget>[
+            _filaResumen(
+                _porNumeros ? 'Cada número' : 'Cuota por persona', rd(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
+            if (aMedida)
+              fija('Se paga', textoEnFechasAMedida(san.fechasCobro.length))
+            else ...<Widget>[
+              _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
+              _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+            ],
+            if (!aMedida)
+              _filaResumen(_porNumeros ? 'Números' : 'Personas',
+                  _porNumeros ? '$_numeros$yaHay' : '$_participantes', _Q.cuantas),
+            if (_porNumeros) ...<Widget>[
+              if (!aMedida) _filaResumen('Fechas', '$_fechasPorNumeros', _Q.porFecha),
+              if (!_aMano) _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.fechaPreferida),
+              _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
+              if (san.sabePersonas)
+                _filaResumen('Tope de personas',
+                    _topePersonas == null ? 'Sin tope' : contar(_topePersonas!, 'persona', 'personas'), _Q.topePersonas),
+            ],
+            if (!(_seRifa && _cuando == CuandoRifa.alReunir))
+              _filaResumen('Se le paga', _pagoVia == PagoVia.organizadora ? 'A ti' : 'Directo a quien cobra', _Q.aQuien),
+            _filaResumen('Comisión', _gananciaOn ? '$_gananciaPct %' : 'No', _Q.comision),
+          ],
+        ],
+      ),
+      if (_errorReal != null) ...<Widget>[const SizedBox(height: 12), ErrorConIcono(_errorReal!)],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
@@ -2690,14 +3076,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final int n = l.indexOf(_q);
     final bool numerada = n >= 0;
     // G9: al cambiar una respuesta desde el resumen no hay barra ni «Pregunta n de N».
-    final bool cambiando = _editando && _q != _Q.resumen && numerada;
+    final bool cambiando = _modoEditar ? _q != _Q.resumen : _editando && _q != _Q.resumen && numerada;
     // 0.41.1: desde la segunda pregunta, «Atrás» a la izquierda de la barra (no al cambiar desde el resumen).
     // Si «Nuevo san» abrió en esta pregunta (calculadora, Excel), no hay anterior: «Atrás» saldría de la pantalla.
     final bool conAtras = numerada && n >= 1 && !cambiando && _q != _inicio;
+    final bool hayCambios = _modoEditar && _cambios.isNotEmpty;
     // G8 (barato): mientras no se sabe si todos llevan lo mismo, el total aún no es fijo: no se dice.
     final bool totalFijo = _vistas.contains(_Q.modalidad.name);
     final Widget? barra;
-    if (_q == _Q.resumen) {
+    if (_q == _Q.resumen && _modoEditar) {
+      barra = _barraSeguir(t,
+          texto: _creando ? 'Guardando…' : 'Guardar cambios',
+          puede: hayCambios && _razonDeGuardar == null,
+          ocupado: _creando,
+          alTocar: _guardarCambios,
+          razon: _creando || !hayCambios ? null : _razonDeGuardar);
+    } else if (_q == _Q.resumen) {
       barra = _barraSeguir(t,
           texto: _creando ? 'Creando tu san…' : 'Crear san',
           puede: _puedeCrear,
@@ -2719,18 +3113,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       barra = null;
     }
     return PopScope(
-      canPop: _q == _inicio,
+      canPop: _q == _inicio && !hayCambios,
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (!didPop) {
           _atras();
-        } else if (!_terminado && sinTerminar.de('nuevo-$_codigo') != null) {
+        } else if (!_modoEditar && !_terminado && sinTerminar.de('nuevo-$_codigo') != null) {
           avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
         }
       },
       child: Scaffold(
         appBar: AppBar(
           // F38: donde solo se elige («¿Qué quieres hacer?», «¿Dónde lo llevas hoy?»…) no hay nada que guardar.
-          title: _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas
+          title: _modoEditar
+              ? const Text('Editar el san')
+              : _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas
               ? const Text('Nuevo san')
               : const TituloSeGuarda('Nuevo san'),
           leading: IconButton(
@@ -2744,6 +3140,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           key: ValueKey<_Q>(_q),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: <Widget>[
+            // Al editar, el resumen va sin encabezado: el título ya está en la barra.
+            if (!(_modoEditar && _q == _Q.resumen))
             CabezaRegistro(
               paso: numerada ? n + 1 : l.length,
               total: l.isEmpty ? 1 : l.length,

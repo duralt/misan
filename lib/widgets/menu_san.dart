@@ -7,6 +7,7 @@ import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
 import '../libro.dart';
+import '../pantallas/nuevo.dart' show EtiquetaNuevo, etiquetaNuevoVisible;
 import '../sin_terminar.dart' show sinTerminar;
 import '../pantallas/salida.dart' show hojaPedirSalir;
 import '../pantallas/real/salida_real.dart' show pedirSalirReal;
@@ -99,13 +100,11 @@ void elegirEnMenuSan(BuildContext context, San san, String v) {
             pedirSalirReal(context, san);
           } else if (v == 'nombre') {
             cambiarNombreDelSanReal(context, san);
-          } else if (v == 'cuota') {
-            cambiarCuotaDelSanReal(context, san);
+          } else if (v == 'editar') {
+            Navigator.of(context).pushNamed('/editar-san/${san.id}');
           } else if (v == 'excel') {
             // PLUS: en el piloto no se pide Plus (no hay cómo pagarlo); activarlo después con requierePlus.
             exportarSanReal(context, san);
-          } else if (v == 'topePersonas') {
-            cambiarTopeDePersonasReal(context, san);
           } else if (v == 'borrar') {
             borrarSanConAvisoReal(context, san);
           } else if (v == 'salirFormando') {
@@ -203,12 +202,21 @@ class MenuSan extends StatelessWidget {
           const PopupMenuItem<String>(value: 'formaCobro', child: Text('¿Cómo cobro en este san?')),
         if (modoReal && puedoOfrecerCambio(san))
           const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
-        if (modoReal && admin)
-          const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
-        if (modoReal && admin && san.porNumeros && san.sabePersonas && sanesReales.estadoDe[san.id] == 'formando')
-          const PopupMenuItem<String>(value: 'topePersonas', child: Text('Cambiar el tope de personas')),
+        // En formación se edita todo en «Editar el san»; ya empezado solo queda el nombre.
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
-          const PopupMenuItem<String>(value: 'cuota', child: Text('Cambiar la cuota')),
+          PopupMenuItem<String>(
+            value: 'editar',
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                const Text('Editar el san'),
+                if (etiquetaNuevoVisible(hoy)) const EtiquetaNuevo(),
+              ],
+            ),
+          ),
+        if (modoReal && admin && sanesReales.estadoDe[san.id] != 'formando')
+          const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
         if (modoReal && !admin && sanesReales.estadoDe[san.id] == 'formando')
           const PopupMenuItem<String>(value: 'salirFormando', child: Text('Salir de este san')),
         if (admin) ...<PopupMenuEntry<String>>[

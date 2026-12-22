@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart' show anteriorCantidad, cantidadCorta, siguienteCantidad;
 
 import '../ayudas.dart';
+import '../tema.dart';
 import 'ayuda.dart';
 import 'grupo.dart';
 import 'iconos.dart';
@@ -59,7 +60,12 @@ class BotonesContador extends StatelessWidget {
     required this.alMenos,
     required this.alMas,
     this.escala = 1,
+    this.unidad,
   });
+
+  /// Con la palabra que va debajo («números»), el contador sale grande y a lo ancho (maqueta 0.43.0): «−» a la
+  /// izquierda, el número al centro y «+» a la derecha.
+  final String? unidad;
 
   final String texto;
   final String tooltipMenos;
@@ -72,6 +78,7 @@ class BotonesContador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (unidad != null) return _grande(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -85,6 +92,37 @@ class BotonesContador extends StatelessWidget {
           ),
         ),
         IconButton.filledTonal(icon: const Icon(Icons.add_rounded), tooltip: tooltipMas, onPressed: alMas),
+      ],
+    );
+  }
+
+  Widget _grande(BuildContext context) {
+    final ColoresMiSan k = context.col;
+    Widget boton(IconData icono, String nombre, VoidCallback? alTocar) => IconButton.filledTonal(
+          icon: Icon(icono),
+          iconSize: 28,
+          style: IconButton.styleFrom(fixedSize: const Size(52, 52)),
+          tooltip: nombre,
+          onPressed: alTocar,
+        );
+    return Row(
+      children: <Widget>[
+        boton(Icons.remove_rounded, tooltipMenos, alMenos),
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: MergeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(texto, style: estiloTitulo(40, altura: 1.1, color: k.tinta)),
+                  Text(unidad!, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        boton(Icons.add_rounded, tooltipMas, alMas),
       ],
     );
   }
