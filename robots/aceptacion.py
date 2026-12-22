@@ -69,13 +69,13 @@ def recorrido(nombre, fn):
 
 # ------------------------------------------------------------------ R1 y R2: el paso a paso
 TITULOS = (r"¿Cómo se llama tu san\?|¿Todos llevan lo mismo\?|¿De cuánto es|¿Cada cuánto se paga\?|¿Cuándo es el primer pago\?|"
-           r"¿Cuántas personas son\?|¿Cuántos números tiene el san\?|En cada fecha, ¿cuántos números cobran\?|"
+           r"¿Cuántas personas son\?|¿Cuántos números tiene el san\?|¿Cuántas fechas dura el san\?|"
            r"¿Cuántos números puede llevar una persona\?|¿Quién reparte los números\?|¿Cómo se decide quién cobra primero\?|"
            r"¿Cuándo se rifa\?|¿A quién se le paga la cuota\?|¿Cobras comisión por organizar\?|Así queda tu san")
 
 
 ORDEN = ["¿Cómo se llama", "¿Todos llevan", "¿De cuánto es", "¿Cada cuánto", "¿Cuándo es el primer", "¿Cuántas personas", "¿Cuántos números tiene",
-         "En cada fecha", "¿Cuántos números puede", "¿Quién reparte", "¿Cómo se decide", "¿A quién se le paga", "¿Cobras comisión", "Así queda"]
+         "¿Cuántas fechas", "¿Cuántos números puede", "¿Quién reparte", "¿Cómo se decide", "¿A quién se le paga", "¿Cobras comisión", "Así queda"]
 
 
 def veo(p, patron, paso, espera=15, base=""):
@@ -165,12 +165,12 @@ def responder(p, m, nombre, por_numeros, comision_calculadora=False, a_mano=Fals
         tocar(p, r"^Seguir$", espera=8)
     elif m.startswith("¿Cuántas personas") or m.startswith("¿Cuántos números tiene"):
         g.escribir_libre(p, r"^Personas|^Números", "8" if por_numeros else "6"); tocar(p, r"^Seguir$", espera=8)
-    elif m.startswith("En cada fecha"):
+    elif m.startswith("¿Cuántas fechas"):
+        # La app propone lo más cerca de 10; con 8 números se baja a 2 fechas (4 por fecha).
         if por_numeros:
-            tocar(p, r"^Varios en la misma fecha", espera=8); p.wait_for_timeout(1200)
-            tocar(p, r"^4 por fecha", espera=8)
-        else:
-            tocar(p, r"^Uno solo", espera=8)
+            for _ in range(2):
+                tocar(p, r"^Una fecha menos", espera=8); p.wait_for_timeout(600)
+        tocar(p, r"^Seguir$|^Guardar y volver$", espera=8)
     elif m.startswith("¿Cuántos números puede"):
         if a_mano and hay(p, r"^Sin tope"):
             tocar(p, r"^Sin tope", espera=8)
@@ -2213,11 +2213,9 @@ def _r17x(archivo, etq, letra, con_telefono=False, completo=True, nombre_org="El
         elif t.startswith("¿Cuántas personas") or t.startswith("¿Cuántos números tiene"):
             g.escribir_libre(p, r"^Personas|^Números", "100")
             tocar(p, r"^Seguir$", espera=8)
-        elif t.startswith("En cada fecha"):
-            faltas.append("sigue preguntando «En cada fecha, ¿cuántos números cobran?» (con la lista debe deducirlo)")
-            if g.opt(p, r"^Varios en la misma fecha", 4):
-                p.wait_for_timeout(1200)
-                g.opt(p, r"^10 por fecha", 4)
+        elif t.startswith("¿Cuántas fechas"):
+            faltas.append("sigue preguntando «¿Cuántas fechas dura el san?» (con la lista debe deducirlo)")
+            tocar(p, r"^Seguir$", espera=8)
         elif t.startswith("¿A quién se le paga") and directo:
             tocar(p, r"^Directo a quien cobra", espera=8)
         else:

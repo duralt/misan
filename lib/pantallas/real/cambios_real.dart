@@ -22,6 +22,16 @@ String _dia(DateTime? d) => d == null ? '' : fechaCorta(d);
 /// «Viernes 18 de diciembre de 2026».
 String _diaLargo(DateTime d) => '${fechaLarga(d)} de ${d.year}';
 
+/// Qué pasa después de «Pedir el cambio» con [b]: [otro] y [organiza] son como se nombran esas dos personas.
+String explicacionDeCambio(String sanId, TurnoParaCambiar b, {required String otro, required String organiza}) {
+  final LibroReal l = sanesReales.libro;
+  final String? fila = l.filaOrganiza(sanId);
+  if (l.esSinAppFila(b.miembroId)) return '$otro no tiene la app: lo aprueba quien organiza ($organiza).';
+  final bool soyYo = fila != null && l.misFilas.contains(fila);
+  if (soyYo || fila == b.miembroId) return 'Le pediremos a $otro que acepte.';
+  return 'Le pediremos a $otro que acepte. Después lo aprueba quien organiza ($organiza).';
+}
+
 /// Los turnos míos que todavía no llegan: sus posiciones en la lista de fechas del san.
 List<int> misTurnosPorVenir(San san) {
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
@@ -149,15 +159,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
     return (nombre: fila == null ? 'quien organiza' : _corto(l.nombreDe(fila)), soyYo: fila != null && l.misFilas.contains(fila));
   }
 
-  String _explicacion(TurnoParaCambiar b) {
-    final ({String nombre, bool soyYo}) o = _organiza;
-    if (sanesReales.libro.esSinAppFila(b.miembroId)) {
-      return '${b.nombre} no tiene la app: lo aprueba quien organiza (${o.nombre}).';
-    }
-    final bool esOrganiza = sanesReales.libro.filaOrganiza(widget.san.id) == b.miembroId;
-    if (o.soyYo || esOrganiza) return 'Le pediremos a ${b.nombre} que acepte.';
-    return 'Le pediremos a ${b.nombre} que acepte. Después lo aprueba quien organiza (${o.nombre}).';
-  }
+  String _explicacion(TurnoParaCambiar b) => explicacionDeCambio(widget.san.id, b, otro: b.nombre, organiza: _organiza.nombre);
 
   /// La clave de [unaVez] de «Pedir el cambio» (la misma apaga el botón mientras envía).
   String get _clavePedir => 'pedir-cambio-${widget.san.id}';

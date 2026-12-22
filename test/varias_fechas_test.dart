@@ -339,7 +339,7 @@ void main() {
     await escribirCampo(tester, 'Nombre del san', 'San de Excel');
     await seguirPregunta(tester);
     // Las fechas del Excel ya dicen cada cuánto y el primer pago: queda cuántos cobran por fecha.
-    await tocarTexto(tester, 'Uno solo');
+    await durarFechas(tester);
     expect(find.text('¿Cómo se decide quién cobra primero?'), findsNothing);
     await tocarTexto(tester, 'Directo a quien cobra');
     await tocarTexto(tester, 'No');
@@ -455,7 +455,7 @@ void main() {
     await seguirPregunta(tester);
     await escribirCampo(tester, 'Números', '7');
     await seguirPregunta(tester);
-    await tocarTexto(tester, 'Uno solo');
+    await durarFechas(tester);
     expect(find.text('¿Cómo se decide quién cobra primero?'), findsOneWidget);
     expect(find.text(textoSubtituloAMano), findsOneWidget);
     expect(find.text(textoSubtituloSorteo(1)), findsOneWidget);
