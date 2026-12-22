@@ -71,6 +71,9 @@ Future<void> llegarAlResumen(
   String orden = 'Que lo sortee la app',
   bool pagaAMi = false,
 
+  /// Por números: enciende «Dejar que cada quien diga cuándo prefiere cobrar» antes de decidir el orden.
+  bool pideFecha = false,
+
   /// Se detiene en «¿Cobras comisión por organizar?» sin responder.
   bool pararEnComision = false,
 
@@ -96,6 +99,7 @@ Future<void> llegarAlResumen(
     if (numeros != null) await escribirCampo(tester, 'Números', numeros);
     await seguirPregunta(tester);
     await durarFechas(tester, porFecha == null ? null : int.parse(numeros ?? '100') ~/ int.parse(porFecha));
+    if (pideFecha) await tocarTexto(tester, 'Dejar que cada quien diga cuándo prefiere cobrar');
     if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) await tocarTexto(tester, orden);
     if (find.text('Sin tope').evaluate().isNotEmpty && maximoMenos == null) {
       await tocarTexto(tester, 'Sin tope');

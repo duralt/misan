@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:misan/datos.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/nuevo.dart';
 import 'package:misan/pantallas/real/avisos_real.dart';
 import 'package:misan/pantallas/real/barra_san_real.dart' show textoOfrecerLibres;
 import 'package:misan/real/avisos_reales.dart';
 
+import 'nuevo_ayuda.dart';
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
 
@@ -55,6 +55,69 @@ void main() {
     expect(destinoDeAviso(aviso('tu_fecha'), sanEsMio: true)!.ruta, '/mi-fecha/s-1');
     expect(destinoDeAviso(aviso('numeros_libres'), sanEsMio: true)!.ruta, '/tomar-mas/s-1');
     expect(destinoDeAviso(aviso('tu_fecha'), sanEsMio: false), isNull);
+  });
+
+  testWidgets('crear: con el interruptor encendido el resumen lo dice y se manda pide_fecha', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    prepararReal(f);
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MisanApp(rutaInicial: '/nuevo'));
+    await tester.pumpAndSettle();
+    await llegarAlResumen(tester, porNumeros: true, porFecha: '10', cadaQuienElige: true, pideFecha: true);
+    expect(find.text('Fecha preferida'), findsOneWidget);
+    expect(find.text('Cada quien la dice'), findsOneWidget);
+    await tocarTexto(tester, 'Crear san');
+    expect((datosDe(f, 'crear_san')['p']! as Map<Object?, Object?>)['pide_fecha'], true);
+    await cerrar(tester);
+  });
+
+  testWidgets('invitación: pedir más de lo que queda pregunta «Solo quedan 2, ¿los tomas?»', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    f.respuestasRpc['ver_invitacion'] = <Object?>[
+      <String, Object?>{
+        'nombre': 'San del colmado',
+        'modalidad': 'por_numeros',
+        'frecuencia': 'quincenal',
+        'cuota': 1000,
+        'cupo': 6,
+        'numeros_por_fecha': 3,
+        'tope_por_persona': 3,
+        'organizadora': 'Berta Luna',
+        'lugares_libres': 2,
+        'medios': false,
+        'ganancia_pct': 0,
+        'ganancia_por_numero': 0,
+      }
+    ];
+    prepararReal(f);
+    await abrir(tester, '/u/ABCDEFGH');
+    await tocar(tester, find.text('Aceptar invitación'));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tocar(tester, find.byTooltip('Uno más'));
+    await tocar(tester, find.byTooltip('Uno más'));
+    expect(find.text('Solo quedan 2, ¿los tomas?'), findsOneWidget);
+    await tocar(tester, find.text('Sí, los tomo'));
+    expect(find.textContaining('2 números · Pagas'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('quien organiza ofrece los números que quedan a quienes ya están', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['sanes']![0]['estado'] = 'formando';
+    f.tablas['sanes']![0]['cupo'] = 8;
+    f.tablas['sanes']![0]['organizadora_id'] = 'p-1';
+    f.tablas['miembros']![0]['rol'] = 'miembro';
+    f.tablas['miembros']![1]['rol'] = 'organizadora';
+    f.respuestasRpc['ofrecer_libres'] = 2;
+    prepararReal(f);
+    await abrir(tester, '/san/s-1');
+    await tocar(tester, find.text('Ofrecer los 4 que quedan a quienes ya están'));
+    expect(datosDe(f, 'ofrecer_libres'), <String, Object?>{'p_san': 's-1'});
+    expect(find.text('Listo: les avisamos a 2 personas.'), findsOneWidget);
+    await cerrar(tester);
   });
 
   testWidgets('invitación: paso 2 «¿Cuándo prefieres cobrar?», y al entrar se guarda con decir_fecha',
