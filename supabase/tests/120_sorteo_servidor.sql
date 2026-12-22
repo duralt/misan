@@ -272,7 +272,7 @@ select public.responder_invitacion((select id from public.miembros where san_id 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.ru', public.sortear_reparto(current_setting('t.u')::uuid)::text, true);
 select is((current_setting('t.ru')::jsonb ->> 'ok')::boolean, false, 'Sin reparto posible el sorteo dice que no');
-select matches(current_setting('t.ru')::jsonb ->> 'mensaje', '^A (Darío|Junior) Prueba no le caben sus números juntos\.$', 'Y dice a quién no le caben los números');
+select matches(current_setting('t.ru')::jsonb ->> 'mensaje', '^No cuadra todavía: a (Darío|Junior) Prueba le tocan 3 números juntos y no queda una fecha con ese espacio\. Cámbiale la cantidad a alguien o ponle la fecha a mano\.$', 'Y dice a quién no le caben los números');
 reset role;
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.activar_san(current_setting('t.u')::uuid) $$, 'P0001', 'Falta sortear el orden.', 'No se activa un san por sorteo sin sorteo');
