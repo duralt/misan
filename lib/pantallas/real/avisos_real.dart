@@ -43,6 +43,9 @@ DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   if (t == 'pago_enviado') return const DestinoDeAviso('/validar');
   if (t == 'san_borrado') return null;
   if (!sanEsMio || a.sanId == null) return null;
+  // 0.42.0: tras la rifa, mi fecha; si sobran números, tomar más.
+  if (t == 'tu_fecha') return DestinoDeAviso('/mi-fecha/${a.sanId}');
+  if (t == 'numeros_libres') return DestinoDeAviso('/tomar-mas/${a.sanId}');
   if ((t == 'pago_revisado' || t == 'recordatorio') && a.fechaId != null) {
     return DestinoDeAviso('/pagar', ArgumentosPagarReal(a.sanId!, a.fechaId!));
   }
@@ -108,6 +111,9 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     if (tipo == 'se_unio' || tipo == 'invitacion' || tipo == 'invitacion_respondida') return IconoMiSan.invitacion;
     if (tipo == 'pago_enviado') return IconoMiSan.comprobante;
     if (tipo == 'pago_revisado') return IconoMiSan.verificado;
+    if (tipo == 'tu_fecha') return IconoMiSan.sorteo;
+    if (tipo == 'numeros_libres') return IconoMiSan.ronda;
+    if (tipo == 'tomo_mas') return IconoMiSan.persona;
     if (tipo.startsWith('salida')) return IconoMiSan.persona;
     if (tipo.startsWith('division') || tipo.startsWith('fecha_cambiada')) return IconoMiSan.cambio;
     return IconoMiSan.recordatorio;

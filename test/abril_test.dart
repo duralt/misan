@@ -234,7 +234,7 @@ void main() {
     await escribirCampo(tester, 'Nombre del san', 'San Abril');
     await seguirPregunta(tester);
     // Cuántos cobran por fecha ya lo dice la lista (10): no se pregunta.
-    expect(find.text('En cada fecha, ¿cuántos números cobran?'), findsNothing);
+    expect(find.text('¿Cuántas fechas dura el san?'), findsNothing);
     if (find.text('¿A quién se le paga la cuota?').evaluate().isNotEmpty) await tocarTexto(tester, 'Directo a quien cobra');
     if (find.text('¿Cobras comisión por organizar?').evaluate().isNotEmpty) await tocarTexto(tester, 'No');
     expect(find.text('Así queda tu san'), findsOneWidget);

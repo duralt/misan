@@ -2155,7 +2155,7 @@ void main() {
     await seguirPregunta(tester);
     await seguirPregunta(tester);
     await seguirPregunta(tester);
-    await tocarTexto(tester, 'Uno solo');
+    await durarFechas(tester);
     await tester.tap(find.textContaining('Hasta ').first);
     await tester.pumpAndSettle();
     expect(find.text('¿Quién reparte los números?'), findsOneWidget);

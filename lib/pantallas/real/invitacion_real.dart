@@ -10,10 +10,11 @@ import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
+import '../../widgets/caja_eleccion.dart';
 import '../../widgets/cerrar_hoja.dart';
 import '../../widgets/grupo.dart';
 import '../../widgets/iconos.dart';
-import '../../widgets/registro.dart' show ErrorConIcono;
+import '../../widgets/registro.dart' show CabezaRegistro, ErrorConIcono;
 import 'celular_obligatorio.dart';
 import '../importar.dart' show verFechasAMedida;
 
@@ -86,6 +87,27 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   bool _sePuedeEntrar = false;
   Timer? _espera;
 
+  /// 0.42.0: lo que responde `fechas_para_pedir` (solo por números); nulo si no aplica.
+  FechasParaPedir? _fechas;
+
+  /// En «¿Cuándo prefieres cobrar?» (paso 2), y la fecha que prefiere (nulo: «Me da igual»).
+  bool _paso2 = false;
+  int? _prefiere;
+
+  bool get _pregunta => _fechas?.pregunta ?? false;
+
+  /// Las cantidades que se pueden elegir según `fechas_para_pedir`; nulo si no hay lista.
+  List<int>? get _opciones => _fechas?.opciones;
+
+  /// El botón principal queda apagado un momento: un segundo toque rápido no sigue sin leer.
+  void _bloquearUnMomento() {
+    _sePuedeEntrar = false;
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _sePuedeEntrar = true);
+    });
+  }
+
   @override
   void dispose() {
     _espera?.cancel();
@@ -105,15 +127,19 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     });
     try {
       final InvitacionReal? inv = await verInvitacionReal(widget.clave);
+      final FechasParaPedir? fechas =
+          inv == null || !inv.porNumeros ? null : await fechasParaPedirReal(inv.clave, inv.escala);
       if (!mounted) return;
       setState(() {
         _inv = inv;
+        _fechas = fechas;
         if (inv != null) {
           // En un san de medios donde lo más que se puede llevar es menos de 1 número (tope o lugares de ½), se
           // empieza en ese máximo; si no, en 1 número, como siempre.
           final int tope = inv.tope ?? inv.libres;
           final int maximo = inv.libres < tope ? inv.libres : tope;
           _unidades = maximo >= 1 && maximo < inv.escala ? maximo : inv.escala;
+          _ajustarCantidad(inv);
         }
         _cargando = false;
       });
@@ -126,6 +152,100 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         _error = e.mensaje;
         _cargando = false;
       });
+    }
+  }
+
+  /// La cantidad elegida tiene que ser una de [_opciones]: si no, 1 número o lo más cercano por debajo.
+  void _ajustarCantidad(InvitacionReal inv) {
+    final List<int>? op = _opciones;
+    if (op == null || op.contains(_unidades)) return;
+    final List<int> menores = <int>[for (final int x in op) if (x < _unidades) x];
+    _unidades = op.contains(inv.escala) ? inv.escala : (menores.isEmpty ? op.first : menores.last);
+  }
+
+  /// La cantidad anterior que se puede llevar (nulo si no hay).
+  int? _menos(InvitacionReal inv) {
+    final List<int>? op = _opciones;
+    if (op != null) {
+      final List<int> m = <int>[for (final int x in op) if (x < _unidades) x];
+      return m.isEmpty ? null : m.last;
+    }
+    final int a = anteriorCantidad(_unidades, inv.escala);
+    return a >= 1 ? a : null;
+  }
+
+  /// La siguiente cantidad que se puede llevar (nulo si no hay).
+  int? _mas(InvitacionReal inv, int maximo) {
+    final List<int>? op = _opciones;
+    if (op != null) {
+      final List<int> m = <int>[for (final int x in op) if (x > _unidades && x <= maximo) x];
+      return m.isEmpty ? null : m.first;
+    }
+    final int s = siguienteCantidad(_unidades, inv.escala);
+    return s <= maximo ? s : null;
+  }
+
+  /// «+» cuando lo que frena es lo que queda (y no el tope por persona): se ofrece tomar eso.
+  bool _pideMasDeLoQueQueda(InvitacionReal inv) {
+    final int s = siguienteCantidad(_unidades, inv.escala);
+    final int? porPersona = inv.tope ?? inv.numerosPorFecha;
+    return s > inv.libres &&
+        porPersona != null &&
+        s <= porPersona &&
+        (_opciones == null || _opciones!.contains(inv.libres));
+  }
+
+  /// «Solo quedan 2, ¿los tomas?». Verdadero si dice que sí (y queda esa cantidad elegida).
+  Future<bool> _tomarLoQueQueda(InvitacionReal inv, int quedan) async {
+    final bool uno = quedan <= inv.escala;
+    final String cuanto = cantidadSola(quedan, inv.escala);
+    final bool? si = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext d) => AlertDialog(
+        content: Text(uno ? 'Solo queda $cuanto, ¿lo tomas?' : 'Solo quedan $cuanto, ¿los tomas?'),
+        actions: <Widget>[
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('No')),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(uno ? 'Sí, lo tomo' : 'Sí, los tomo')),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return false;
+    setState(() => _unidades = quedan);
+    return true;
+  }
+
+  /// Lo que dice «Solo quedan N números», en unidades; nulo si el mensaje es otro.
+  int? _quedanSegun(String mensaje, int escala) {
+    final RegExpMatch? m = RegExp(r'^Solo quedan? (\d+(?:[.,]\d+)?)').firstMatch(mensaje);
+    final double? n = m == null ? null : double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    return n == null ? null : (n * escala).round();
+  }
+
+  /// Vuelve a leer la invitación sin la rueda de carga (cambió lo que queda).
+  Future<void> _releer() async {
+    try {
+      final InvitacionReal? inv = await verInvitacionReal(widget.clave);
+      if (inv == null) return;
+      final FechasParaPedir? fechas = !inv.porNumeros ? null : await fechasParaPedirReal(inv.clave, inv.escala);
+      if (!mounted) return;
+      setState(() {
+        _inv = inv;
+        _fechas = fechas;
+      });
+    } on ErrorDeServidor {
+      // Se queda lo que había.
+    }
+  }
+
+  /// Después de entrar, la fecha preferida. Si no se pudo guardar, ya está dentro: se dice aparte.
+  Future<String?> _guardarPreferida(String? sanId) async {
+    final int? n = _prefiere;
+    if (!_paso2 || n == null || sanId == null) return null;
+    try {
+      await decirFechaReal(sanId, n);
+      return null;
+    } on ErrorDeServidor catch (e) {
+      return e.mensaje;
     }
   }
 
@@ -145,15 +265,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (!_confirmando) {
       setState(() {
         _confirmando = true;
-        _sePuedeEntrar = false;
-      });
-      _espera?.cancel();
-      _espera = Timer(const Duration(milliseconds: 600), () {
-        if (mounted) setState(() => _sePuedeEntrar = true);
+        _bloquearUnMomento();
       });
       return;
     }
     if (!_sePuedeEntrar) return;
+    if (_pregunta && !_paso2) {
+      setState(() {
+        _paso2 = true;
+        _prefiere = null;
+        _error = null;
+        _bloquearUnMomento();
+      });
+      return;
+    }
     setState(() {
       _uniendo = true;
       _error = null;
@@ -161,14 +286,26 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     try {
       final String? id = await unirseReal(inv.clave, inv.porNumeros ? _unidades : 1, inv.porNumeros ? inv.escala : 1);
       guardarInvitacion(null);
+      final String? falloFecha = await _guardarPreferida(id);
       if (!mounted) return;
       nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
       if (id != null) nav.pushNamed('/san/$id');
-      avisar(context, 'Ya estás en ${inv.nombre}.');
+      avisar(context, falloFecha == null ? 'Ya estás en ${inv.nombre}.' : 'Ya estás en ${inv.nombre}. $falloFecha');
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
+      final int? quedan = inv.porNumeros ? _quedanSegun(e.mensaje, inv.escala) : null;
+      if (quedan != null && quedan > 0 && quedan < _unidades) {
+        await _releer();
+        if (!mounted) return;
+        setState(() => _uniendo = false);
+        if (_opciones == null || _opciones!.contains(quedan)) {
+          if (await _tomarLoQueQueda(inv, quedan) && mounted) await _unirme();
+          return;
+        }
+      }
       setState(() {
         _uniendo = false;
+        _paso2 = false;
         _error = e.sesionVencida ? null : e.mensaje;
       });
     }
@@ -253,8 +390,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       );
       if (seguro != true || !mounted) return;
     }
-    if (acepta && (!await _esTuya(inv) || !mounted)) return;
-    if (acepta && (!await _conCelular() || !mounted)) return;
+    if (acepta && !_paso2) {
+      if (!await _esTuya(inv) || !mounted) return;
+      if (!await _conCelular() || !mounted) return;
+      if (_pregunta) {
+        setState(() {
+          _paso2 = true;
+          _prefiere = null;
+          _error = null;
+          _bloquearUnMomento();
+        });
+        return;
+      }
+    }
+    if (acepta && _paso2 && !_sePuedeEntrar) return;
     setState(() {
       _uniendo = true;
       _error = null;
@@ -263,10 +412,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       guardarInvitacion(null);
       if (acepta) {
         final String? id = await aceptarInvitacionReal(widget.clave);
+        final String? falloFecha = await _guardarPreferida(id);
         if (!mounted) return;
         nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
         if (id != null) nav.pushNamed('/san/$id');
-        avisar(context, 'Ya estás en ${inv.nombre}.');
+        avisar(context, falloFecha == null ? 'Ya estás en ${inv.nombre}.' : 'Ya estás en ${inv.nombre}. $falloFecha');
       } else {
         await rechazarInvitacionReal(widget.clave);
         if (!mounted) return;
@@ -277,6 +427,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (!mounted) return;
       setState(() {
         _uniendo = false;
+        _paso2 = false;
         _error = e.sesionVencida ? null : e.mensaje;
       });
     }
@@ -680,9 +831,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                 IconButton(
                   tooltip: 'Uno menos',
                   icon: const Icon(Icons.remove_rounded),
-                  onPressed: anteriorCantidad(_unidades, inv.escala) >= 1
-                      ? () => setState(() => _unidades = anteriorCantidad(_unidades, inv.escala))
-                      : null,
+                  onPressed: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
                 ),
                 // El número elegido, entre «−» y «+».
                 SizedBox(
@@ -693,9 +842,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                 IconButton(
                   tooltip: 'Uno más',
                   icon: const Icon(Icons.add_rounded),
-                  onPressed: siguienteCantidad(_unidades, inv.escala) <= maximo
-                      ? () => setState(() => _unidades = siguienteCantidad(_unidades, inv.escala))
-                      : null,
+                  onPressed: _mas(inv, maximo) != null
+                      ? () => setState(() => _unidades = _mas(inv, maximo)!)
+                      : (_pideMasDeLoQueQueda(inv) ? () => _tomarLoQueQueda(inv, inv.libres) : null),
                 ),
               ],
             ),
@@ -703,6 +852,125 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         ]),
     ];
   }
+
+  /// Los números que lleva quien está respondiendo, en unidades.
+  int _llevo(InvitacionReal inv) => inv.personal ? (inv.numeros ?? inv.escala) : _unidades;
+
+  /// «12 de enero»; con el año solo si ese día se repite en el san.
+  String _nombreDeFecha(FechaParaPedir f, List<FechaParaPedir> todas) {
+    final bool repetida =
+        todas.where((FechaParaPedir x) => x.fecha.day == f.fecha.day && x.fecha.month == f.fecha.month).length > 1;
+    return repetida ? '${diaDelMesLargo(f.fecha)} de ${f.fecha.year}' : diaDelMesLargo(f.fecha);
+  }
+
+  String _cuantasLaPidieron(FechaParaPedir f) {
+    final bool mia = _prefiere == f.n;
+    final int n = f.pedidas + (mia ? 1 : 0);
+    if (n == 0) return 'Nadie la ha pedido';
+    final String base = n == 1 ? 'La pidió 1' : 'La pidieron $n';
+    return mia ? '$base, contigo' : base;
+  }
+
+  /// Paso 2 (maquetas 5 y 6): «¿Cuándo prefieres cobrar?».
+  List<Widget> _cuandoPrefieres(BuildContext context, InvitacionReal inv) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan k = context.col;
+    final List<FechaParaPedir> fechas = _fechas!.fechas;
+    final int llevo = _llevo(inv);
+    final String cuantos = cantidadTexto(llevo, inv.escala);
+    final String cobro = rd(inv.cuota * llevo * fechas.length ~/ inv.escala);
+    const TextStyle fuerte = TextStyle(fontWeight: FontWeight.w700);
+    final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final double ancho = MediaQuery.sizeOf(context).width - 32;
+    final double deCada = letraGrande ? ancho : (ancho - 12) / 2;
+    return <Widget>[
+      const CabezaRegistro(
+        paso: 2,
+        total: 2,
+        progreso: false,
+        etiqueta: 'Paso 2 de 2',
+        titulo: '¿Cuándo prefieres cobrar?',
+        detalle: 'Si varios piden la misma fecha, se sortea entre ellos. No es seguro: se hará lo posible.',
+        espacioAbajo: 16,
+      ),
+      Container(
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: k.borde),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: <Widget>[
+            Text.rich(
+              TextSpan(children: <InlineSpan>[
+                const TextSpan(text: 'Llevas '),
+                TextSpan(text: cuantos, style: fuerte),
+                const TextSpan(text: ' · cobras '),
+                TextSpan(text: cobro, style: fuerte),
+              ]),
+              style: t.textTheme.bodyLarge,
+            ),
+            // En una invitación personal la cantidad la puso quien organiza.
+            if (!inv.personal) TextButton(onPressed: () => setState(() => _paso2 = false), child: const Text('Cambiar')),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      CajaEleccion(
+        titulo: 'Me da igual',
+        detalle: 'La rifa decide mi fecha.',
+        elegida: _prefiere == null,
+        alTocar: () => setState(() => _prefiere = null),
+      ),
+      const SizedBox(height: 20),
+      Text('O dinos cuál prefieres',
+          style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, color: k.tintaSuave)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        children: <Widget>[
+          for (final FechaParaPedir f in fechas)
+            SizedBox(
+              width: deCada,
+              child: CajaEleccion(
+                titulo: _nombreDeFecha(f, fechas),
+                detalle: _cuantasLaPidieron(f),
+                elegida: _prefiere == f.n,
+                resaltado: _prefiere == f.n || f.pedidas >= 3,
+                alTocar: () => setState(() => _prefiere = f.n),
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _barraPaso2(InvitacionReal inv) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Row(
+            children: <Widget>[
+              OutlinedButton.icon(
+                onPressed: _uniendo ? null : () => setState(() => _paso2 = false),
+                icon: const Icon(Icons.arrow_back_rounded),
+                label: const Text('Atrás'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _uniendo || !_sePuedeEntrar ? null : (inv.personal ? () => _responder(true) : _unirme),
+                  child: const Text('Aceptar invitación', textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -746,15 +1014,41 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           const SizedBox(height: 12),
         ]);
       }
-      hijos.addAll(_detalle(context, inv));
+      hijos.addAll(_paso2 && _pregunta ? _cuandoPrefieres(context, inv) : _detalle(context, inv));
     }
+    final bool enPaso2 = _paso2 && _pregunta && inv != null;
     final bool puede = inv != null && inv.libres > 0 && !_lleno(inv) && !_uniendo;
     final bool personal = inv != null && inv.personal;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Invitación'), leading: BotonVolver(haySesion ? '/inicio' : '/entrar')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
+    final ThemeData t = Theme.of(context);
+    final Widget pantalla = Scaffold(
+      appBar: AppBar(
+        title: enPaso2
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text('Invitación'),
+                  Text(inv.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.labelSmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ],
+              )
+            : const Text('Invitación'),
+        leading: enPaso2
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => setState(() => _paso2 = false),
+              )
+            : BotonVolver(haySesion ? '/inicio' : '/entrar'),
+      ),
+      body: ListView(
+          key: ValueKey<bool>(enPaso2), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: hijos),
       bottomNavigationBar: inv == null || _yaNoSeEntra(inv) || (!personal && _cerrado(inv))
           ? null
+          : enPaso2
+          ? _barraPaso2(inv)
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -765,7 +1059,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                               Expanded(
                                 child: FilledButton(
                                   onPressed: _uniendo ? null : () => _responder(true),
-                                  child: const Text('Aceptar'),
+                                  child: Text(_pregunta ? 'Seguir' : 'Aceptar'),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -791,7 +1085,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                               Expanded(
                                 child: FilledButton(
                                   onPressed: puede && (!_confirmando || _sePuedeEntrar) ? _unirme : null,
-                                  child: Text(_confirmando ? 'Sí, entrar' : 'Aceptar invitación'),
+                                  child: Text(_confirmando ? (_pregunta ? 'Seguir' : 'Sí, entrar') : 'Aceptar invitación'),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -805,6 +1099,14 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                           )),
               ),
             ),
+    );
+    // En el paso 2, «atrás» del teléfono vuelve al paso 1.
+    return PopScope(
+      canPop: !enPaso2,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) setState(() => _paso2 = false);
+      },
+      child: pantalla,
     );
   }
 }

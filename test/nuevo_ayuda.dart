@@ -24,6 +24,30 @@ Future<void> escribirCampo(WidgetTester tester, String etiqueta, String valor) a
 
 Future<void> seguirPregunta(WidgetTester tester) => tocarTexto(tester, 'Seguir');
 
+/// «¿Cuántas fechas dura el san?»: lleva el selector a [fechas] (nulo: lo más que deja) y sigue.
+Future<void> durarFechas(WidgetTester tester, [int? fechas]) async {
+  int actual() => int.parse(tester.widget<Text>(find.byKey(const Key('fechas-del-san'))).data!);
+  Future<bool> tocar(String llave) async {
+    final Finder f = find.byKey(Key(llave));
+    if (tester.widget<IconButton>(f).onPressed == null) return false;
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+    return true;
+  }
+
+  expect(find.text('¿Cuántas fechas dura el san?'), findsOneWidget);
+  if (fechas == null) {
+    while (await tocar('mas-fechas')) {}
+  } else {
+    while (actual() < fechas && await tocar('mas-fechas')) {}
+    while (actual() > fechas && await tocar('menos-fechas')) {}
+    expect(actual(), fechas);
+  }
+  await seguirPregunta(tester);
+}
+
 /// Responde las preguntas de «Nuevo san» (empezando en «¿Qué quieres hacer?» o en el nombre) hasta el
 /// resumen «Así queda tu san». Lo no dicho va con lo de siempre: quincenal 15 y 30, sorteo, directo, sin comisión.
 Future<void> llegarAlResumen(
@@ -35,7 +59,8 @@ Future<void> llegarAlResumen(
   String? personas,
   String? numeros,
 
-  /// Por números: null = «Uno solo»; si no, cuántos cobran en cada fecha.
+  /// Por números: null = lo más largo que deja el selector (con 60 números o menos, un número por fecha);
+  /// si no, cuántos cobran en cada fecha.
   String? porFecha,
 
   /// Por números: null = «Los que quiera».
@@ -45,6 +70,9 @@ Future<void> llegarAlResumen(
   /// (conectado, 0.33.0) también se pregunta: «Que lo sortee la app» o «Yo pongo las fechas».
   String orden = 'Que lo sortee la app',
   bool pagaAMi = false,
+
+  /// Por números: enciende «Dejar que cada quien diga cuándo prefiere cobrar» antes de decidir el orden.
+  bool pideFecha = false,
 
   /// Se detiene en «¿Cobras comisión por organizar?» sin responder.
   bool pararEnComision = false,
@@ -70,14 +98,8 @@ Future<void> llegarAlResumen(
   if (porNumeros) {
     if (numeros != null) await escribirCampo(tester, 'Números', numeros);
     await seguirPregunta(tester);
-    if (porFecha == null) {
-      await tocarTexto(tester, 'Uno solo');
-    } else {
-      await tocarTexto(tester, 'Varios en la misma fecha');
-      // Las opciones válidas vienen calculadas: «4 por fecha · 5 fechas».
-      final int n = int.parse(numeros ?? '100');
-      await tocarTexto(tester, '$porFecha por fecha · ${n ~/ int.parse(porFecha)} fechas');
-    }
+    await durarFechas(tester, porFecha == null ? null : int.parse(numeros ?? '100') ~/ int.parse(porFecha));
+    if (pideFecha) await tocarTexto(tester, 'Dejar que cada quien diga cuándo prefiere cobrar');
     if (find.text('¿Cómo se decide quién cobra primero?').evaluate().isNotEmpty) await tocarTexto(tester, orden);
     if (find.text('Sin tope').evaluate().isNotEmpty && maximoMenos == null) {
       await tocarTexto(tester, 'Sin tope');

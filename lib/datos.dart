@@ -140,6 +140,9 @@ String fechaLarga(DateTime d) {
   return '${dia[0].toUpperCase()}${dia.substring(1)} ${d.day} de ${_mesesLargos[d.month - 1]}';
 }
 
+/// «12 de enero» (0.42.0).
+String diaDelMesLargo(DateTime d) => '${d.day} de ${_mesesLargos[d.month - 1]}';
+
 // ---------- 0.34.0: fechas a la medida ----------
 
 /// El valor de `frecuencia` de un san con fechas a la medida (las trae la lista, no siguen un calendario).
@@ -411,6 +414,7 @@ class SanNuevo {
     this.sinTope = false,
     this.fechasAMedida,
     this.migrar = false,
+    this.pideFecha = false,
   }) {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
@@ -442,6 +446,9 @@ class SanNuevo {
   /// 0.40.0: un san que ya empezó en libreta, Excel o WhatsApp y se pasa a MiSan («Migrar un san»): acepta fechas
   /// pasadas y lleva el orden a mano.
   final bool migrar;
+
+  /// 0.42.0: por números con sorteo: cada quien puede decir cuándo prefiere cobrar (no es seguro).
+  final bool pideFecha;
 
   bool get aMedida => fechasAMedida != null;
 

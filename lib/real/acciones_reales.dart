@@ -70,6 +70,8 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'entran_solos': n.entranSolos,
     // 0.40.0: «Migrar un san»: el servidor acepta fechas pasadas y lo deja «por migrar».
     if (n.migrar) 'migrar': true,
+    // 0.42.0: solo por números con sorteo: cada quien puede decir cuándo prefiere cobrar.
+    if (porNumeros && n.pideFecha && n.orden == OrdenSan.sorteo && !n.aMedida && !n.migrar) 'pide_fecha': true,
   };
 }
 
@@ -916,4 +918,112 @@ Future<Map<String, ({String estado, String nombre})>?> leerGenteDelServidor(Stri
     for (final ({String fila, String nombre, String estado}) g in sanesReales.genteDe(sanId))
       g.fila: (estado: g.estado, nombre: g.nombre),
   };
+}
+
+// ---------- 0.42.0: fecha preferida, aviso tras la rifa y números que sobran ----------
+
+int _enteroDe(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
+
+/// Una fecha del san y cuántas personas la prefieren.
+class FechaParaPedir {
+  const FechaParaPedir({required this.n, required this.fecha, required this.pedidas});
+
+  final int n;
+  final DateTime fecha;
+  final int pedidas;
+}
+
+/// Lo que responde `fechas_para_pedir` al tomar números.
+class FechasParaPedir {
+  const FechasParaPedir({required this.pideFecha, required this.opciones, required this.fechas});
+
+  final bool pideFecha;
+
+  /// Las cantidades que todavía dejan cuadrar el san, en unidades del modelo; nulo si no aplica.
+  final List<int>? opciones;
+  final List<FechaParaPedir> fechas;
+
+  /// Se pregunta «¿Cuándo prefieres cobrar?».
+  bool get pregunta => pideFecha && fechas.isNotEmpty;
+}
+
+/// `fechas_para_pedir` (se ve sin sesión, como `ver_invitacion`). Nulo si no aplica o el servidor aún no la tiene: la
+/// invitación funciona como siempre.
+Future<FechasParaPedir?> fechasParaPedirReal(String clave, int escala) async {
+  try {
+    final Object? r = await servidor.rpc('fechas_para_pedir', <String, Object?>{'p_clave': claveOCodigo(clave)});
+    if (r is! Map) return null;
+    final Object? op = r['opciones'];
+    final List<int> opciones = <int>[
+      if (op is List)
+        for (final Object? x in op) unidadesDe(x, escala),
+    ]..sort();
+    final Object? f = r['fechas'];
+    return FechasParaPedir(
+      pideFecha: r['pide_fecha'] == true,
+      // Sin ninguna cantidad que cuadre, no se filtra: responde el servidor al entrar.
+      opciones: opciones.isEmpty ? null : opciones,
+      fechas: <FechaParaPedir>[
+        if (f is List)
+          for (final Object? x in f)
+            if (x is Map && DateTime.tryParse('${x['fecha']}') != null)
+              FechaParaPedir(
+                  n: _enteroDe(x['n']), fecha: DateTime.tryParse('${x['fecha']}')!, pedidas: _enteroDe(x['pedidas'])),
+      ],
+    );
+  } on ErrorDeServidor {
+    return null;
+  }
+}
+
+/// La fecha que prefiero (`decir_fecha`).
+Future<void> decirFechaReal(String sanId, int n) async {
+  await vigilarSesion(() => servidor.rpc('decir_fecha', <String, Object?>{'p_san': sanId, 'p_n': n}));
+}
+
+/// Lo que pasó con la fecha que pedí en el último sorteo (`mi_sorteo`).
+class MiSorteo {
+  const MiSorteo({this.pidio, this.salio = false, this.pidieron = 0, this.cabian = 0});
+
+  /// La fecha que pedí: la fecha misma o su número, como la mande el servidor; nulo si no pedí.
+  final Object? pidio;
+  final bool salio;
+  final int pidieron;
+  final int cabian;
+
+  /// La fecha que pedí, dadas las [fechas] del san.
+  DateTime? fechaPedida(List<DateTime> fechas) {
+    final Object? p = pidio;
+    if (p == null) return null;
+    final DateTime? d = p is String ? DateTime.tryParse(p) : null;
+    if (d != null) return d;
+    final int n = _enteroDe(p);
+    return n >= 1 && n <= fechas.length ? fechas[n - 1] : null;
+  }
+}
+
+/// Nulo si no hay sorteo, o si el servidor todavía no tiene la función.
+Future<MiSorteo?> miSorteoReal(String sanId) async {
+  try {
+    final Object? r = await vigilarSesion(() => servidor.rpc('mi_sorteo', <String, Object?>{'p_san': sanId}));
+    if (r is! Map) return null;
+    return MiSorteo(
+      pidio: r['pidio_fecha'],
+      salio: r['salio'] == true,
+      pidieron: _enteroDe(r['pidieron']),
+      cabian: _enteroDe(r['cabian']),
+    );
+  } on ErrorDeServidor catch (e) {
+    if (e.sesionVencida) rethrow;
+    return null;
+  }
+}
+
+/// «Ofrecer los que quedan»: devuelve a cuántas personas se les avisó.
+Future<int> ofrecerLibresReal(String sanId) async =>
+    _enteroDe(await vigilarSesion(() => servidor.rpc('ofrecer_libres', <String, Object?>{'p_san': sanId})));
+
+/// Tomar más números de un san que se está armando ([unidades] de más).
+Future<void> tomarMasReal(String sanId, int unidades, int escala) async {
+  await _llamarYLeer('tomar_mas', <String, Object?>{'p_san': sanId, 'p_numeros': numerosDelServidor(unidades, escala)});
 }

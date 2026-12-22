@@ -144,6 +144,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   bool _kVarios = false;
   bool _maxPongo = false;
 
+  /// 0.42.0: se tocó «−» o «+» en «¿Cuántas fechas dura el san?»: esa duración se respeta.
+  bool _duracionTocada = false;
+
+  /// 0.42.0: «Dejar que cada quien diga cuándo prefiere cobrar» (por números con sorteo).
+  bool _pideFecha = false;
+
   /// Por números con fechas a mano (0.33.0): «Pongo un máximo» (si no, «Sin tope») y ese máximo.
   bool _topeAMano = false;
   int _topeMano = 2;
@@ -431,6 +437,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'topeAMano': _topeAMano,
         'topeMano': _topeMano,
         'kVarios': _kVarios,
+        'duracionTocada': _duracionTocada,
+        'pideFecha': _pideFecha,
         'codigo': _codigo,
         'nombre': _nombre.text,
         'cuota': _cuota.text,
@@ -509,6 +517,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _topeAMano = (c['topeAMano'] as bool?) ?? false;
     _topeMano = (c['topeMano'] as int?) ?? _topeMano;
     _kVarios = (c['kVarios'] as bool?) ?? false;
+    _duracionTocada = (c['duracionTocada'] as bool?) ?? false;
+    _pideFecha = (c['pideFecha'] as bool?) ?? false;
     _nombre.text = (c['nombre'] as String?) ?? '';
     _cuota.text = (c['cuota'] as String?) ?? '';
     _valor.text = (c['valor'] as String?) ?? _valor.text;
@@ -1029,6 +1039,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       topePersonas: modoReal && _porNumeros ? _topePersonas : null,
       fechasAMedida: _medida,
       migrar: _migrar && modoReal,
+      pideFecha: _pideFecha && _preguntaOrdenNumeros && !_aMano,
     );
 
   void _crear() {
@@ -1295,11 +1306,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
   }
 
-  /// Cuántos números pueden cobrar por fecha para que el reparto sea parejo y queden al menos 2 fechas.
-  List<int> get _kValidos => <int>[
-        for (int d = 2; d <= _numeros ~/ 2; d++)
-          if (_numeros % d == 0) d,
-      ];
+  /// 0.42.0: la duración que se enseña: la ya elegida si sirve para estos números; si no, la que propone la app.
+  void _asegurarDuracion() {
+    final List<int> v = duracionesDe(_numeros);
+    if (v.isEmpty) return;
+    final bool puesta = (_duracionTocada || _marca(_Q.porFecha)) && v.contains(_fechasPorNumeros);
+    if (!puesta) _ponerDuracion(duracionPropuesta(v));
+  }
+
+  /// El san dura [fechas]: de ahí salen los números que cobran en cada una.
+  void _ponerDuracion(int fechas) {
+    _kFecha = _numeros ~/ fechas;
+    _kVarios = _kFecha > 1;
+    _kCtl.text = '$_kFecha';
+    _sincronizar();
+  }
 
   /// Las fechas que tendría el san por números con lo respondido (0 si no cuadra).
   int get _fechasPorNumeros => _kFecha > 0 && _numeros > 0 && _numeros % _kFecha == 0 ? _numeros ~/ _kFecha : 0;
@@ -1327,7 +1348,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.cuantas:
         return _errorDe(q) == null;
       case _Q.porFecha:
-        return _errorDe(q) == null && !(_kVarios && _kFecha < 2);
+        return _errorDe(q) == null && duracionesDe(_numeros).contains(_fechasPorNumeros);
       default:
         return true;
     }
@@ -1631,8 +1652,142 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               _avanzar();
             }),
           ]),
+          // Con las fechas a mano no aplica.
+          if (!(_marca(_Q.orden) && _aMano)) ...<Widget>[
+            const SizedBox(height: 16),
+            _grupoOpciones(<Widget>[
+              MergeSemantics(
+                child: Fila(
+                  titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
+                  subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
+                  alTocar: () => setState(() => _pideFecha = !_pideFecha),
+                  fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
+                ),
+              ),
+            ]),
+          ],
         ],
       );
+
+  /// 0.42.0 (maquetas 3 y 4): «−» y «+» saltan solo entre las duraciones que reparten parejo; debajo, lo que sale.
+  List<Widget> _cuerpoDuracion(ThemeData t) {
+    final ColoresMiSan k = context.col;
+    final List<int> v = duracionesDe(_numeros);
+    if (v.isEmpty) {
+      return <Widget>[
+        ErrorConIcono(
+            'Con $_numeros números no se puede repartir parejo en varias fechas. Cambia cuántos números tiene el san.'),
+      ];
+    }
+    final int d = _fechasPorNumeros;
+    final int i = v.indexOf(d);
+    final String? error = _errorDe(_Q.porFecha);
+    final CuentasPorNumeros cu = _cuentas;
+    final DateTime? ultimo = _diasOk && cu.cuadra ? _fechasSan.last : null;
+
+    void elegir(int fechas) => setState(() {
+          _duracionTocada = true;
+          _ponerDuracion(fechas);
+        });
+
+    Widget boton(IconData icono, String nombre, Key llave, int? a) => IconButton.filled(
+          key: llave,
+          tooltip: nombre,
+          icon: Icon(icono),
+          iconSize: 28,
+          style: IconButton.styleFrom(
+            fixedSize: const Size(56, 56),
+            backgroundColor: k.tinta,
+            foregroundColor: k.tarjeta,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          onPressed: a == null ? null : () => elegir(a),
+        );
+
+    Widget caja(Color fondo, Widget hijo) => Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: fondo,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: k.borde),
+          ),
+          child: hijo,
+        );
+
+    final List<(String, String)> filas = <(String, String)>[
+      ('En cada fecha se reúnen', rd(_reparteValor)),
+      ('Cobran en cada fecha', contar(_porFecha, 'número', 'números')),
+      ('Cada número cobra', rd(cu.cadaNumeroCobra)),
+      if (ultimo != null) ('Termina', '${diaDelMesLargo(ultimo)} de ${ultimo.year}'),
+    ];
+    return <Widget>[
+      caja(
+        k.tarjeta,
+        Row(
+          children: <Widget>[
+            boton(Icons.remove_rounded, 'Una fecha menos', const Key('menos-fechas'), i > 0 ? v[i - 1] : null),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: MergeSemantics(
+                  child: Column(
+                    children: <Widget>[
+                      Text('$d',
+                          key: const Key('fechas-del-san'), style: estiloTitulo(48, altura: 1.1, color: k.tinta)),
+                      Text('fechas', style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            boton(Icons.add_rounded, 'Una fecha más', const Key('mas-fechas'),
+                i >= 0 && i + 1 < v.length ? v[i + 1] : null),
+          ],
+        ),
+      ),
+      if (error != null) ...<Widget>[
+        const SizedBox(height: 12),
+        ErrorConIcono(error),
+      ] else if (cu.cuadra) ...<Widget>[
+        const SizedBox(height: 12),
+        caja(
+          Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Tu san de ${contar(_numeros, 'número', 'números')} de ${rd(_valorNumero)}',
+                  style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              for (int f = 0; f < filas.length; f++) ...<Widget>[
+                if (f > 0) Divider(height: 1, thickness: 1, color: k.borde),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: MergeSemantics(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(filas[f].$1, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(filas[f].$2,
+                              textAlign: TextAlign.end,
+                              style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      Text(notaDeDuraciones(_numeros, v), style: t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
+    ];
+  }
 
   /// «¿Cuántos números puede llevar una persona?» con fechas a mano (0.33.0): sin tope por defecto.
   ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaMaximoAMano(ThemeData t, ColorScheme c) {
@@ -1947,61 +2102,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ],
         );
       case _Q.porFecha:
-        final List<int> validos = _kValidos;
+        _asegurarDuracion();
         return (
-          titulo: 'En cada fecha, ¿cuántos números cobran?',
-          ayuda: null,
-          seguir: _kVarios ? _kFecha >= 2 : _marca(_Q.porFecha),
-          cuerpo: <Widget>[
-            _grupoOpciones(<Widget>[
-              _opcion('Uno solo', 'Una fecha por cada número', !_kVarios && _kFecha == 1 && _marca(_Q.porFecha), () {
-                _kVarios = false;
-                _kFecha = 1;
-                _sincronizar();
-                if (_errorDe(_Q.porFecha) == null) {
-                  _avanzar();
-                } else {
-                  setState(() {});
-                }
-              }),
-              _opcion('Varios en la misma fecha', 'El san termina más rápido', _kVarios, () {
-                setState(() {
-                  _kVarios = true;
-                  _kFecha = 1;
-                  _sincronizar();
-                });
-              }),
-            ]),
-            if (_kVarios) ...<Widget>[
-              const SizedBox(height: 16),
-              if (validos.isEmpty)
-                ErrorConIcono(
-                    'Con $_numeros números no se puede repartir parejo en varias fechas. Cambia cuántos números tiene el san.')
-              else
-                _grupoOpciones(<Widget>[
-                  for (final int d in validos)
-                    _opcion('$d por fecha · ${_numeros ~/ d} fechas', '', _kFecha == d, () {
-                      _kFecha = d;
-                      _sincronizar();
-                      if (_errorDe(_Q.porFecha) == null) {
-                        _avanzar();
-                      } else {
-                        setState(() {});
-                      }
-                    }),
-                ]),
-              if (_kFecha >= 2 && _errorDe(_Q.porFecha) != null)
-                Padding(padding: const EdgeInsets.only(top: 8), child: ErrorConIcono(_errorDe(_Q.porFecha)!)),
-              if (_kFecha >= 2 && _errorDe(_Q.porFecha) == null && _cuentas.cuadra)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(fraseDeCuentas(_cuentas), style: t.textTheme.bodyLarge!.copyWith(color: c.onSurface)),
-                  ),
-                ),
-            ],
-          ],
+          titulo: '¿Cuántas fechas dura el san?',
+          ayuda: 'La app te propone una. Cámbiala si quieres.',
+          seguir: true,
+          cuerpo: _cuerpoDuracion(t),
         );
       case _Q.maximo:
         if (_aMano) return _preguntaMaximoAMano(t, c);
@@ -2215,7 +2321,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.cuantas:
         return _porNumeros ? 'Cambiar cuántos números' : 'Cambiar cuántas personas';
       case _Q.porFecha:
-        return 'Cambiar cuántos cobran por fecha';
+        return 'Cambiar cuántas fechas dura';
       case _Q.maximo:
         return 'Cambiar el máximo por persona';
       case _Q.reparte:
@@ -2423,6 +2529,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
             if (_preguntaOrdenNumeros)
               _filaResumen('Quién cobra primero', _aMano ? 'Tú pones las fechas' : 'Lo sortea la app', _Q.orden),
+            if (_preguntaOrdenNumeros && !_aMano)
+              _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.orden),
             _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
@@ -2648,6 +2756,30 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       ),
     );
   }
+}
+
+/// 0.42.0: cuántas fechas puede durar un san de [numeros] números: las que reparten parejo, de 2 a 60.
+List<int> duracionesDe(int numeros) => <int>[
+      for (int d = 2; d <= 60 && d <= numeros; d++)
+        if (numeros % d == 0) d,
+    ];
+
+/// La que propone la app: la más cercana a 10 (en un empate, la menor). [validas] va en orden y no vacía.
+int duracionPropuesta(List<int> validas) =>
+    validas.reduce((int a, int b) => (b - 10).abs() < (a - 10).abs() ? b : a);
+
+/// La nota bajo el selector: hasta 5 duraciones, las más parecidas a la propuesta (en proporción), en orden.
+String notaDeDuraciones(int numeros, List<int> validas) {
+  if (validas.length == 1) return 'Con $numeros números solo puede durar ${validas.first} fechas.';
+  final int p = duracionPropuesta(validas);
+  double lejos(int d) => d > p ? d / p : p / d;
+  final List<int> cerca = <int>[...validas]..sort((int a, int b) {
+      final int c = lejos(a).compareTo(lejos(b));
+      return c != 0 ? c : a.compareTo(b);
+    });
+  final List<int> v = cerca.take(5).toList()..sort();
+  final String lista = '${v.sublist(0, v.length - 1).join(', ')} o ${v.last}';
+  return 'Con $numeros números puede durar $lista fechas: son las que reparten parejo.';
 }
 
 /// H8: lo que dice «Que lo sortee la app» en la pregunta del orden de un san por números.
