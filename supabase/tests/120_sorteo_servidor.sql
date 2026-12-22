@@ -272,7 +272,7 @@ select public.responder_invitacion((select id from public.miembros where san_id 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select set_config('t.ru', public.sortear_reparto(current_setting('t.u')::uuid)::text, true);
 select is((current_setting('t.ru')::jsonb ->> 'ok')::boolean, false, 'Sin reparto posible el sorteo dice que no');
-select matches(current_setting('t.ru')::jsonb ->> 'mensaje', '^A (Darío|Junior) Prueba no le caben sus números juntos\.$', 'Y dice a quién no le caben los números');
+select matches(current_setting('t.ru')::jsonb ->> 'mensaje', '^No cuadra todavía: a (Darío|Junior) Prueba le tocan 3 números juntos y no queda una fecha con ese espacio\. Cámbiale la cantidad a alguien o ponle la fecha a mano\.$', 'Y dice a quién no le caben los números');
 reset role;
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select throws_ok($$ select public.activar_san(current_setting('t.u')::uuid) $$, 'P0001', 'Falta sortear el orden.', 'No se activa un san por sorteo sin sorteo');
@@ -323,7 +323,8 @@ select is((select telefono_validado_en is not null from public.personas_privado 
 -- Tope de pasos agotado: no es «no cabe», no cuenta y no deja nada
 -- =====================================================================
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
-select set_config('t.t', public.crear_san('{"nombre":"Tope","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":36,"numeros_por_fecha":3,"tope_por_persona":2,"primer_pago":"2027-11-01","mis_numeros":2}'::jsonb)::text, true);
+-- 0.42.0: por números ya se prueba que no cabe; el tope de pasos se ve con el reparto de cuota igual
+select set_config('t.t', public.crear_san('{"nombre":"Tope","modalidad":"igual","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":36,"numeros_por_fecha":3,"tope_por_persona":2,"primer_pago":"2027-11-01","mis_numeros":2}'::jsonb)::text, true);
 reset role;
 insert into public.miembros (san_id, nombre, numeros, estado, unido)
 select current_setting('t.t')::uuid, 'Persona tope ' || i, 2, 'activo', now() from generate_series(1, 17) i;
