@@ -465,8 +465,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   bool _cerrado(InvitacionReal inv) => !inv.personal && inv.entranSolos == false;
 
   /// Lo que cobra una vez quien entra por el enlace: lo que paga en cada fecha (sus números por el valor del número)
-  /// por las fechas del san. Nulo si no se sabe.
-  ({int total, int veces, int paga})? _veCuantoCobra(InvitacionReal inv) {
+  /// por las fechas del san. [detalle] es la línea de abajo: en «por números», la cantidad por lo que cobra un número.
+  /// Nulo si no se sabe.
+  ({int total, String detalle})? _veCuantoCobra(InvitacionReal inv) {
     if (inv.personal) return null;
     int veces;
     if (inv.porNumeros) {
@@ -477,8 +478,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       veces = inv.cupo;
     }
     if (veces <= 0) return null;
-    final int paga = inv.porNumeros ? inv.cuota * _unidades ~/ inv.escala : inv.cuota;
-    return (total: paga * veces, veces: veces, paga: paga);
+    if (!inv.porNumeros) return (total: inv.cuota * veces, detalle: '$veces × ${rd(inv.cuota)}');
+    return (
+      total: inv.cuota * _unidades ~/ inv.escala * veces,
+      detalle: '${cantidadTexto(_unidades, inv.escala)} × ${rd(inv.cuota * veces)}',
+    );
   }
 
   /// Lo que paga por fecha quien recibe una invitación personal: sus números por el valor del número.
@@ -700,7 +704,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     // F89: un san lleno no muestra cuentas ni botones de entrar: solo el aviso y «Volver a Inicio».
     final bool lleno = _lleno(inv);
     final bool llenoDePersonas = _personasLlenas(inv);
-    final ({int total, int veces, int paga})? cobra = _veCuantoCobra(inv);
+    final ({int total, String detalle})? cobra = _veCuantoCobra(inv);
     return <Widget>[
       Text(
         inv.porSalida && (inv.saleNombre ?? '').isNotEmpty
@@ -817,7 +821,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuenta),
             titulo: 'Cobras ${rd(cobra.total)} una vez',
-            subtitulo: '${cobra.veces} × ${rd(cobra.paga)}',
+            subtitulo: cobra.detalle,
           ),
         if (!inv.personal)
           Fila(

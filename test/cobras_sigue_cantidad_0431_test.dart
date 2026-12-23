@@ -59,19 +59,19 @@ void main() {
   testWidgets('san por números: «Cobras» sigue la cantidad al subir y al bajar', (WidgetTester tester) async {
     await abrir(tester);
     await ver(tester, find.text('Cobras RD\$8,000 una vez'));
-    expect(find.text('8 × RD\$1,000'), findsOneWidget);
+    expect(find.text('1 número × RD\$8,000'), findsOneWidget);
 
     await aceptar(tester);
     await tocar(tester, find.byTooltip('Uno más'));
     expect(find.text('2 números · Pagas RD\$2,000 cada quincena'), findsOneWidget);
     await ver(tester, find.text('Cobras RD\$16,000 una vez'));
-    expect(find.text('8 × RD\$2,000'), findsOneWidget);
+    expect(find.text('2 números × RD\$8,000'), findsOneWidget);
     expect(find.text('Cobras RD\$8,000 una vez'), findsNothing);
 
     await ver(tester, find.byTooltip('Uno menos'), paso: -200);
     await tocar(tester, find.byTooltip('Uno menos'));
     await ver(tester, find.text('Cobras RD\$8,000 una vez'));
-    expect(find.text('8 × RD\$1,000'), findsOneWidget);
+    expect(find.text('1 número × RD\$8,000'), findsOneWidget);
     expect(find.text('Cobras RD\$16,000 una vez'), findsNothing);
     await cerrar(tester);
   });
@@ -82,7 +82,7 @@ void main() {
     await tocar(tester, find.byTooltip('Uno menos'));
     expect(find.text('medio número · Pagas RD\$500 cada quincena'), findsOneWidget);
     await ver(tester, find.text('Cobras RD\$4,000 una vez'));
-    expect(find.text('8 × RD\$500'), findsOneWidget);
+    expect(find.text('medio número × RD\$8,000'), findsOneWidget);
     await cerrar(tester);
   });
 }

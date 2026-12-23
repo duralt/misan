@@ -1,16 +1,72 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/datos.dart';
 import 'package:misan/real/mensajes.dart';
 
 void main() {
   const String e = 'https://duralt.github.io/misan/beta/#/u/ABCDEFGH';
 
-  test('A1: el enlace general lleva quién invita, el san, la cuota y el enlace al final', () {
-    expect(
-        mensajeEnlaceGeneral(organiza: 'Ana', san: 'San de prueba', cuota: 500, frecuencia: 'cada semana', enlace: e),
-        'Ana te invita a su san “San de prueba” en MiSan: RD\$500 cada semana. '
-        'Entra aquí para ver los detalles y aceptar: $e');
+  group('A1: el enlace general', () {
+    const String inicio = 'Alexis D. te invita a su san “San Enero - Mayo 2027” en MiSan. Es de RD\$1,000 por número, ';
+    const String fin = 'Entra aquí para ver los detalles y aceptar: $e';
+    String porNumeros({int? tope = 5, int escala = 1, bool eligen = true, String cada = 'cada quincena (12 y 27)'}) =>
+        mensajeEnlaceGeneral(
+            organiza: 'Alexis D.', san: 'San Enero - Mayo 2027', cuota: 1000, cada: cada, porNumeros: true,
+            cobra: 8000, topeUnidades: tope, escala: escala, eligen: eligen, enlace: e);
+    const String cobra = 'Cada número cobra RD\$8,000 una vez. ';
+
+    test('por números con tope 5', () {
+      expect(porNumeros(), '${inicio}cada quincena (12 y 27), y puedes llevar hasta 5 números. $cobra$fin');
+    });
+
+    test('con tope 1', () {
+      expect(porNumeros(tope: 1), '${inicio}cada quincena (12 y 27), un número por persona. $cobra$fin');
+    });
+
+    test('con medios', () {
+      expect(porNumeros(tope: 10, escala: 2),
+          '${inicio}cada quincena (12 y 27), y puedes llevar desde medio número hasta 5. $cobra$fin');
+      expect(porNumeros(tope: 5, escala: 2), contains('desde medio número hasta 2½. '));
+      expect(porNumeros(tope: 1, escala: 2), '${inicio}cada quincena (12 y 27), medio número por persona. $cobra$fin');
+    });
+
+    test('sin tope, o repartidos por quien organiza: no dice cuántos se pueden llevar', () {
+      final String solo = '${inicio}cada quincena (12 y 27). $cobra$fin';
+      expect(porNumeros(tope: null), solo);
+      expect(porNumeros(eligen: false), solo);
+    });
+
+    test('a la medida', () {
+      const String cada = 'en cada una de las 10 fechas (la primera, el 17 de diciembre)';
+      expect(porNumeros(cada: cada), '$inicio$cada, y puedes llevar hasta 5 números. $cobra$fin');
+    });
+
+    test('igual, con las personas y sin saberlas', () {
+      String igual(int? personas) => mensajeEnlaceGeneral(
+          organiza: 'Ana', san: 'San de prueba', cuota: 500, cada: 'cada semana', personas: personas, enlace: e);
+      expect(
+          igual(6),
+          'Ana te invita a su san “San de prueba” en MiSan. Es de RD\$500 cada semana entre 6 personas: cada quien '
+          'cobra RD\$3,000 una vez. $fin');
+      expect(igual(null), 'Ana te invita a su san “San de prueba” en MiSan. Es de RD\$500 cada semana. $fin');
+    });
+
+    test('con los datos de un san por números que se está armando', () {
+      const Miembro org = Gente.marisol;
+      const San san = San(
+          id: 's-1', nombre: 'San del colmado', rol: Rol.administras, cuota: 1000, frecuencia: 'quincenal',
+          numeros: 40, ganancia: 0, entrega: 40000, fechaCuota: '', proximo: 0, tuNumero: 0,
+          administradora: 'Marisol C.', turnos: <Turno>[], cuotas: <CuotaMiembro>[], gracia: 1,
+          orden: OrdenSan.sorteo, ordenFecha: '', ordenPor: '', modalidad: ModalidadSan.porNumeros,
+          valorNumero: 1000, topeNumeros: 5, numerosPorFecha: 5, quienOrganiza: org,
+          participaciones: <Participacion>[Participacion(org, 1)],
+          calendario: Calendario(Frecuencia.quincenal, <int>[12, 27]));
+      expect(
+          mensajeEnlaceDelSan(san, e),
+          'Marisol C. te invita a su san “San del colmado” en MiSan. Es de RD\$1,000 por número, cada quincena (12 y 27), '
+          'y puedes llevar hasta 5 números. Cada número cobra RD\$8,000 una vez. $fin');
+    });
   });
 
   group('A2: invitación personal', () {
